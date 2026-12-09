@@ -12,7 +12,7 @@ La discussion avec René est une fenêtre unique qui suit la PO d'un écran à l
 
 ## Ouvrir René
 
-La discussion commence sous la forme d'une pastille en bas à gauche de l'écran. Au repos, elle affiche « Demander à René » avec son raccourci, « ⌘K » sur Mac et « Ctrl K » ailleurs ; l'infobulle dit « Ouvrir ou réduire : ⌘K ». Quand une conversation est en cours, la pastille affiche « René · » suivi du titre du fil (coupé à la largeur de la pastille ; le titre entier s'affiche au survol), pour que la PO voie quel fil elle rouvre.
+À la première visite, René s'ouvre ancré à gauche, à côté de la page (voir « Ancrée » plus bas). Réduite, la discussion est une pastille en bas à gauche de l'écran. Au repos, elle affiche « Demander à René » avec son raccourci, « ⌘K » sur Mac et « Ctrl K » ailleurs ; l'infobulle dit « Ouvrir ou réduire : ⌘K ». Quand une conversation est en cours, la pastille affiche « René · » suivi du titre du fil (coupé à la largeur de la pastille ; le titre entier s'affiche au survol), pour que la PO voie quel fil elle rouvre.
 
 La pastille a deux autres états : « Réponse en cours… » avec un point violet qui pulse pendant que René écrit, et « Nouvelle réponse » avec un point quand une réponse est arrivée alors que la fenêtre était réduite.
 
@@ -20,7 +20,7 @@ La pastille a deux autres états : « Réponse en cours… » avec un point viol
 - Fenêtre ouverte et curseur dedans, le même raccourci la réduit en pastille. Fenêtre ouverte et curseur ailleurs, il place le curseur dans la zone de saisie.
 - La pastille se déplace n'importe où à l'écran : appuyez dessus et bougez de plus de quelques pixels (un déplacement plus court est un clic, qui ouvre la fenêtre), ou donnez-lui le focus et utilisez les flèches (« Flèches du clavier pour déplacer la pastille »). Elle reste dans l'écran et, tant que le panneau latéral est ouvert, à sa gauche.
 
-L'état de la fenêtre (ouverte ou réduite, flottante ou ancrée, taille, position, position de la pastille) est mémorisé par navigateur. Le fil ouvert l'est aussi : un rechargement ramène la même conversation, et une réponse en cours d'écriture continue pendant que la PO change d'écran.
+L'état de la fenêtre (ouverte ou réduite, flottante ou ancrée, taille, position, position de la pastille) est mémorisé par navigateur : après la première visite, René s'ouvre comme la PO l'a laissé. Le fil ouvert l'est aussi : un rechargement ramène la même conversation, et une réponse en cours d'écriture continue pendant que la PO change d'écran.
 
 ## Tailles de la fenêtre
 
@@ -78,7 +78,7 @@ Une puce est suivie de « voir ». Un clic envoie à René une question toute pr
 
 ## La zone de saisie et la ligne en dessous
 
-Le champ dit « Posez une question… @ pour citer un objet, / pour une compétence ». Un fil neuf et vide affiche « Posez vos questions sur les retours clients, le classement, les bugs ou une story. Chaque chiffre vient des données, chaque source s'ouvre d'un clic. » et les suggestions de l'écran ([Poser une question à René](/fr/assistant/asking/#les-suggestions-de-départ)). Un message fait 2 000 caractères au plus.
+Le champ dit « Posez une question à René… » ; la ligne en dessous commence par les deux raccourcis qu'il ouvre : « @ un objet · / une compétence ». Un fil neuf et vide affiche « Posez vos questions sur les retours clients, le classement, les bugs ou une story. Chaque chiffre vient des données, chaque source s'ouvre d'un clic. » et les suggestions de l'écran ([Poser une question à René](/fr/assistant/asking/#les-suggestions-de-départ)). Un message fait 2 000 caractères au plus.
 
 - « Envoyer » envoie le message ; « Envoi… » s'affiche pendant l'envoi. Pendant que René écrit, le bouton devient « Arrêter la réponse ».
 - Pendant une réponse, la fenêtre affiche sa phase : « En attente du modèle : il termine une autre demande… », « Réflexion… », « Consultation des données… », « Rédaction de la réponse… », puis « Vérification des chiffres… ». Une story en cours de rédaction affiche « Rédaction de la story… » avec ses étapes (« lecture de la demande », « premier jet », « relecture INVEST », « correction », « estimation »).
@@ -131,7 +131,7 @@ Les raccourcis de toute l'application sont listés sur [Lire un écran](/fr/app/
 | <kbd>↑</kbd> <kbd>↓</kbd> <kbd>Entrée</kbd> <kbd>Échap</kbd> | Historique | Parcourir les lignes (« Flèches pour parcourir, Entrée pour ouvrir, Échap pour fermer »), ouvrir un fil, fermer l'historique. |
 | <kbd>Entrée</kbd> <kbd>Échap</kbd> | Renommer un fil | Enregistrer, annuler. |
 
-L'indication sous la saisie dit la même chose : « Entrée pour envoyer · Maj+Entrée pour aller à la ligne · Échap pour arrêter ou réduire ».
+L'indication sous la saisie dit la même chose, après les deux raccourcis : « @ un objet · / une compétence · Entrée pour envoyer · Maj+Entrée pour aller à la ligne · Échap pour arrêter ou réduire ». Dans une fenêtre étroite, elle est coupée à la fin ; la ligne entière s'affiche au survol.
 
 ## À lire aussi
 

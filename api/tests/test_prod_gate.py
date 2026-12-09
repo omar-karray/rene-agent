@@ -275,7 +275,7 @@ def test_the_sign_in_page_wears_renes_logo_and_favicon(services: Services) -> No
     assets = PROD / "authelia" / "assets"
     assert (assets / "logo.png").read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
     assert (assets / "favicon.ico").read_bytes().startswith(b"\x00\x00\x01\x00")  # an icon resource
-    assert config["theme"] == "auto"  # light or dark as the system says, like René's own « Système »
+    assert config["theme"] == "dark"  # dark, like René's own default (PR #22)
 
 
 def test_the_example_users_file_holds_no_usable_hash() -> None:

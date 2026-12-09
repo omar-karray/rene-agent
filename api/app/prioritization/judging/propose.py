@@ -1,4 +1,4 @@
-"""`propose_moscow` v2 (V2): one call per request, a MoSCoW ceiling from code's facts (review D7).
+"""`propose_moscow` v3 (V2, T9.8): one call per request, a MoSCoW ceiling from code's facts (review D7).
 
 - What the model reads: the OKRs and the principles (system); the request's title and code's facts (`<faits>`:
   Impact and its justification, the OKR it serves, Reach by segment, what the documentation says of the

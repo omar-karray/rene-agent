@@ -44,10 +44,10 @@ Une pastille « Derrière &lt;réf&gt; » apparaît à côté du titre du vole
 
 Chaque ligne montre, de gauche à droite et de haut en bas :
 
-- le canal (icône et nom), la date, et le compte avec son segment (« TPE / PME », « ETI », « Grand compte »), ou « Sans compte identifié » quand l'expéditeur n'est pas un client connu ; « relayé par l'équipe » marque un message écrit par l'équipe Cadenza pour un client ; le drapeau ambre « Signalé » marque un message adressé à une IA, que René lit comme une donnée et n'exécute jamais ;
+- le canal (icône et nom), la date et l'heure d'arrivée, et le compte avec son segment (« TPE / PME », « ETI », « Grand compte »), ou « Sans compte identifié » quand l'expéditeur n'est pas un client connu ; « relayé par l'équipe » marque un message écrit par l'équipe Cadenza pour un client ; le drapeau ambre « Signalé » marque un message adressé à une IA, que René lit comme une donnée et n'exécute jamais ;
 - la clé du retour (`FB-<n>`), une petite pastille, à droite ;
 - les deux premières lignes du message, avec les mots du client ;
-- la lecture de René sur une ligne violette : le type, « urgence 2/3 » et les thèmes auxquels le retour appartient ; un message non lu dit « Pas encore lu par René » ;
+- la lecture de René sur une ligne violette : le type, « urgence 2/3 » et les thèmes auxquels le retour appartient ; un message que René n'a pas encore lu est marqué comme un e-mail non lu : un point bleu dans la marge, son texte en demi-gras, et « Pas encore lu par René » en bleu sur cette ligne ;
 - à droite, une flèche et les références Plane des éléments du backlog qu'il atteint.
 
 La ligne sélectionnée a un filet neutre à gauche et une teinte légère. Le violet est réservé à ce que le modèle a écrit.

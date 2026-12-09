@@ -480,8 +480,8 @@ export const fr = {
     quadrantChart: (n: number) => `Graphique valeur / effort de ${plural(n, "demande", "demandes")}, détaillé dans les listes ci-dessous.`,
   },
   /*
-   * Priorisation v2 (TV.1, review §7.5): the plan over a horizon, features and bugs in two lanes, the what-if by code,
-   * the PO's corrections through the change log. Every number is the API's, formatted by lib/i18n/locale.
+   * Priorisation v2 (TV.1, review §7.5): the plan over a horizon, features then bugs in foldable blocks, the what-if
+   * by code, the PO's corrections through the change log. Every number is the API's, formatted by lib/i18n/locale.
    */
   plan: {
     run: "Relancer la priorisation",
@@ -530,13 +530,13 @@ export const fr = {
         `${committed} points engagés sur ${features} pour les fonctionnalités`,
     },
     tabs: { label: "Vue du plan", plan: "Plan", valueEffort: "Valeur / effort" },
-    lanes: "Voies du plan",
     features: "Fonctionnalités",
     featureCount: (n: number) => plural(n, "fonctionnalité", "fonctionnalités"),
     featuresHint:
       "Dans l'ordre du plan : MoSCoW d'abord, RICE à l'intérieur de chaque catégorie. Le rang RICE reste en colonne. Les demandes épinglées au prochain sprint passent en tête.",
     bugs: "Bugs",
     bugsHint: "Triés par gravité, dans la réserve. Un bug n'est jamais classé avec les fonctionnalités.",
+    bugsNotInPlane: "Les bugs ne partent pas dans Plane : transmettez-les à l'équipe.",
     bugsNow: (n: number) => `${plural(n, "bug S1", "bugs S1")} à traiter maintenant`,
     bugsNowShort: (n: number) => `${n} S1`,
     bugCount: (n: number) => plural(n, "bug", "bugs"),
@@ -1245,12 +1245,12 @@ export const fr = {
     intro:
       "Posez vos questions sur les retours clients, le classement, les bugs ou une story. Chaque chiffre vient des données, chaque source s'ouvre d'un clic.",
     log: `Conversation avec ${BRAND.name}`,
-    placeholder: "Posez une question… @ pour citer un objet, / pour une compétence",
+    placeholder: `Posez une question à ${BRAND.name}…`,
     send: "Envoyer",
     stop: "Arrêter la réponse",
-    hint: "Entrée pour envoyer · Maj+Entrée pour aller à la ligne · Échap pour arrêter ou réduire",
+    hint: "@ un objet · / une compétence · Entrée pour envoyer · Maj+Entrée pour aller à la ligne · Échap pour arrêter ou réduire",
     /** The same keys where the conversation cannot be reduced (the console's fixed panel). */
-    hintFixed: "Entrée pour envoyer · Maj+Entrée pour aller à la ligne · Échap pour arrêter",
+    hintFixed: "@ un objet · / une compétence · Entrée pour envoyer · Maj+Entrée pour aller à la ligne · Échap pour arrêter",
     /**
      * The subject bar above the composer (ADR-061, amended 2026-12-07): the one object the conversation is about,
      * chosen by the PO only, and the object open on screen as a hint they may make the subject or stop sending.

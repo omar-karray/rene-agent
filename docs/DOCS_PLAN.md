@@ -684,7 +684,7 @@ themes; « Notifications et alertes » 30 vs 15.
 
 **Inventory**: `plan.*` except `whatIf`, `pin`, `explain` (those on `app/adjusting-the-plan`); `ranking.*` keys still
 used (check with `git grep 'ranking\.' web/app`), `strategy.*`. Sources:
-`priorisation/{priorisation-screen,horizon-card,plan-lanes,quadrant-chart,prioritize-run,use-plan}.tsx`,
+`priorisation/{priorisation-screen,horizon-card,plan-blocks,quadrant-chart,prioritize-run,use-plan}.tsx`,
 `_components/{plan-why,plan-parts}.tsx`, `web/lib/plan.ts`.
 **Example**: `curl -s http://copilot.localhost/api/plan | jq '.features[:2]'` (verify the route). Demo: n°1
 « Journaliser et exporter les actions des administrateurs » (7 accounts, effort 8 from René's size L, flag

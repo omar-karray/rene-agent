@@ -69,7 +69,7 @@ The chat's model chip and the model choice in « Réglages » use status words
 
 ## Two-pane workspaces
 
-« Flux » and « Priorisation » show two panes side by side (the feed and the backlog; the plan and the bugs) around a divider.
+« Flux » shows two panes side by side (the feed and the backlog) around a divider.
 
 - **Drag the divider** to set the width of the panes; the layout is stored per browser. « Largeur des colonnes » (Width of the columns) is its name for screen readers, and its tooltip says « Glisser pour régler la largeur, double-clic pour revenir à la répartition par défaut (flèches au clavier). » (Drag to set the width, double-click to return to the default split, arrow keys on the keyboard.)
 - **Double-click the divider**, or press <kbd>Enter</kbd> on it, to return to the default split.

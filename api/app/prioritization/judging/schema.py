@@ -30,7 +30,7 @@ class ImpactAnswer(BaseModel):
 
 
 class MoscowAnswer(BaseModel):
-    """`propose_moscow` v2: a ceiling from code's facts (no customer text, so no citation)."""
+    """`propose_moscow` v3: a ceiling from code's facts (no customer text, so no citation)."""
 
     justification: str = Field(
         min_length=10, max_length=500, description="Une ou deux phrases : faits et stratégie → catégorie."
@@ -39,7 +39,7 @@ class MoscowAnswer(BaseModel):
 
 
 class RationaleAnswer(BaseModel):
-    """`explain_ranks` v4: the customer need in plain words and the trade-off, citing needs (D8)."""
+    """`explain_ranks` v5: the customer need in plain words and the trade-off, citing needs (D8)."""
 
     text: str = Field(
         min_length=60,

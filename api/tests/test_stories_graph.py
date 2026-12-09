@@ -146,7 +146,7 @@ class StandInDrafter:
 
     async def _call(self, router: LLMRouter, prompt: str, story_input: StoryInput) -> Drafted:
         needs = "\n".join(f"{n}. {need.statement}" for n, need in enumerate(story_input.needs, 1))
-        messages = [SystemMessage(f"{prompt} (stand-in)"), HumanMessage(f"<besoin>{needs}</besoin>")]
+        messages = [SystemMessage(f"{prompt} (stand-in)"), HumanMessage(f"<demande>{needs}</demande>")]
         result = await router.structured(StoryDraft, messages)
         return Drafted(
             story=to_story(result.value, story_input),

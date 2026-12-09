@@ -35,6 +35,15 @@
   launch with control (TC.32): `repeat` new sessions on the set (one per pass, each scored on its own, two
   compared), each asking the set's first `limit` questions in each chat given. What `make eval-assistant`
   calls (`cli.py`), so a run from the terminal is a session here.
+- `GET /console/bench/sessions/{id}/selection?only=&layer=&chat=`: the « Select » menu's presets with the
+  cells each holds now, and `only` resolved (TC.34 part 1, `selection.py`: presets, ids, ranges, chats); 422
+  with why for a selection that names nothing (« q99 not in this set »).
+- `POST /console/bench/sessions/{id}/relaunch {only, layer?, chat?, chats?, mode?, replay?, new_session?,
+  label?, writes?}` → 202: that selection asked again (TC.34 parts 2 to 3): in this session or a new one, as a
+  launch asks it or, `replay`, each cell with the questions it follows in a new conversation; no `chats`:
+  each chat on the model of its latest answers here (`make eval-assistant SESSION=<id>`). Cells queued or
+  running, a chat with no model, the recording, a question that writes without the opt-in: skipped with why;
+  409 when nothing is left to ask.
 - `GET /console/bench/history?set_id=`: the sessions of the set and of every other version of its source,
   newest first, each with its set, version, models, prompt versions (rule 6) and code's totals per chat.
 - `GET /console/bench/results?sessions=<id,id,…>`: one bench pass across sets, model against model (ADR-096,
@@ -43,6 +52,12 @@
   on the whole pass, completeness, and the trend over the golden source's versions. 404 for an unknown
   session, 422 for a list that is not ids. Rows a stopped API left `running` in the sessions read are written
   `failed` (`interrupted`) first.
+- `GET /console/bench/results/compare[?sessions=<id,id,…> | ?a=<id>[:a|b]&b=<id>[:a|b]]`: two sides compared
+  (TC.34 part 8, `versus.py`): model against model, the first two models over the selection `results` reads
+  (the same `sessions`, else the golden pass); else two runs, two sessions of any sets or one session's two
+  decks (422 for `sessions` with a side). The totals and their difference, per area (per layer within one
+  set) the two sides' tallies, the questions met across the sides with the verdicts that moved, and per side
+  the tools called, the intent's routes and code's gates.
 - `POST /console/bench/thread-sets {thread_id}` → 201: one of René's threads as a question set (TC.31,
   ADR-093, `recording.py`): the PO's messages in order, René's recorded answers, provider `thread`; no model
   call. 404 for an unknown thread, 409 while a turn of it runs, 422 for a thread with no message of the PO or
@@ -62,7 +77,7 @@ one read.
 The turns run in this API process (`runner.py`): a closed tab never stops a « launch all ».
 """
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from functools import lru_cache
@@ -76,6 +91,7 @@ from app.assistant.dependencies import Ctx, Threads
 from app.assistant.graph.state import PageContext
 from app.assistant.hub import Hub
 from app.assistant.refs import RefError, parse_ref
+from app.assistant.tools.sets.names import TOOLSET_NAMES
 from app.bench.golden import GOLDEN, GoldenRule, read_rules
 from app.bench.model import (
     INTERRUPTED,
@@ -111,12 +127,27 @@ from app.bench.resolve import Lineages, lineages, version_of
 from app.bench.results import Results, Selection, SessionInput, SessionRef, area_of, results, trend
 from app.bench.runner import WRITES_LANE, BenchRunner, Conversation, Job, Ports, Turns, Withdraw, lane_of
 from app.bench.score import UNRECORDED_TOOLSET, Comparison, SessionScore, Tally, compare, score_session
+from app.bench.selection import (
+    PRESET_LABELS,
+    PRESETS,
+    Cell,
+    CellRef,
+    CellState,
+    Preset,
+    Resolved,
+    SelectionError,
+    Skip,
+    resolve,
+    states_of,
+    with_follows,
+)
 from app.bench.sources import GOLDEN_PREFIX
 from app.bench.store import BenchStore, FlaggedTexts, SqlBenchStore, SqlFlaggedTexts
 from app.bench.turns import LiveThreads, LiveTurns, RunReader, SqlRunReader
+from app.bench.versus import EMPTY, Versus, deck_side, model_sides, versus
 from app.changes.service import Changes
 from app.changes.store import SqlChangeStore
-from app.core.llm import LLMRouter
+from app.core.llm import PROVIDERS, LLMRouter
 from app.core.settings import Settings, get_settings
 from app.db.models import BenchMode, BenchSlot
 from app.db.session import get_sessionmaker
@@ -529,14 +560,16 @@ def _scenarios(questions: list[SetQuestion]) -> list[list[SetQuestion]]:
 
 
 def _order(
-    questions: list[SetQuestion], slots: list[BenchSlot], shared: bool
+    questions: list[SetQuestion], slots: list[BenchSlot], shared: bool, cells: Collection[Cell] | None = None
 ) -> list[tuple[SetQuestion, BenchSlot]]:
     """The order the jobs run in. By default question by question, René A before René B. In the shared
     writes lane (ADR-100), scenario by scenario, each chat's steps whole: René A's scenario ends, and is
-    taken back, before René B's starts on the same rows."""
+    taken back, before René B's starts on the same rows. `cells`: a selection's (TC.34), the others left."""
     if not shared:
-        return [(q, slot) for q in questions for slot in slots]
-    return [(q, slot) for group in _scenarios(questions) for slot in slots for q in group]
+        ordered = [(q, slot) for q in questions for slot in slots]
+    else:
+        ordered = [(q, slot) for group in _scenarios(questions) for slot in slots for q in group]
+    return ordered if cells is None else [(q, slot) for q, slot in ordered if (q.id, slot) in cells]
 
 
 async def _jobs(
@@ -546,12 +579,15 @@ async def _jobs(
     questions: list[SetQuestion],
     chats: dict[BenchSlot, ModelChoice],
     mode: BenchMode,
+    cells: Collection[Cell] | None = None,
+    notes_of: int | None = None,
 ) -> list[Job]:
     """The jobs in the order they run (`_order`); in conversation, each in its chat's current conversation.
-    A launch on two chats with a question that writes runs in one lane (`WRITES_LANE`)."""
+    A launch on two chats with a question that writes runs in one lane (`WRITES_LANE`). `cells`: only those
+    (a selection, TC.34); `notes_of`: the session whose edited texts are sent (a relaunch into a new one)."""
     session_id = session.id
     shared = len(chats) > 1 and any(q.writes for q in questions)
-    notes = {n.question_id: n for n in await store.notes(session_id)}
+    notes = {n.question_id: n for n in await store.notes(notes_of or session_id)}
     conversations = (
         await _conversations(store, runner, session_id, chats, shared)
         if mode == BenchMode.CONVERSATION
@@ -559,7 +595,7 @@ async def _jobs(
     )
     opened: dict[BenchSlot, dict[str, Conversation]] = {slot: {} for slot in SLOTS}
     jobs = []
-    for q, slot in _order(questions, [s for s in SLOTS if s in chats], shared):
+    for q, slot in _order(questions, [s for s in SLOTS if s in chats], shared, cells):
         choice = chats[slot]
         conversation = (
             _conversation_of(q, conversations.get(slot), opened[slot])
@@ -664,6 +700,209 @@ async def launch(
         queued += runner.enqueue(jobs, ports)
         sessions.append(await _session(store, session.id))
     return Launched(sessions=sessions, queued=queued, skipped=skipped)
+
+
+# ── Relaunch any selection (TC.34 parts 1 to 3) ────────────────────────────────────────────────────────
+
+
+async def _states(
+    store: BenchStore,
+    runner: BenchRunner,
+    session: SessionView,
+    qs: QuestionSet,
+    golden: Path,
+    flagged: FlaggedTexts,
+) -> dict[Cell, CellState]:
+    """Each cell of the session now: code's verdict on its latest answer, and whether it waits or runs."""
+    pending = runner.pending(session.id)
+    await store.settle_orphans(session.id, pending, INTERRUPTED)
+    scored = await _score(store, session, qs, golden, flagged)
+    return states_of(scored.answers, pending)
+
+
+def _resolved(
+    only: str, qs: QuestionSet, states: Mapping[Cell, CellState], layer: str | None, chat: BenchSlot | None
+) -> Resolved:
+    try:
+        return resolve(only, qs.questions, states, layer, chat)
+    except SelectionError as e:
+        raise HTTPException(status_code=422, detail=str(e)) from e
+
+
+class PresetView(BaseModel):
+    """A preset of the « Select » menu: the cells a relaunch would ask now, and how many more it holds that
+    are queued or running (skipped)."""
+
+    name: Preset
+    label: str
+    cells: list[CellRef]
+    pending: int
+
+
+class SelectionView(BaseModel):
+    presets: list[PresetView]
+    layers: list[str]  # the set's, in the order they first appear
+    resolved: Resolved | None = None  # `only`'s, when given
+
+
+@router.get("/sessions/{session_id}/selection")
+async def selection(
+    session_id: int,
+    store: Store,
+    runner: Runner,
+    directory: DirDep,
+    golden: GoldenDep,
+    flagged: FlaggedDep,
+    only: Annotated[str | None, Query(max_length=2000)] = None,
+    layer: Annotated[str | None, Query(max_length=40)] = None,
+    chat: Annotated[BenchSlot | None, Query()] = None,
+) -> SelectionView:
+    """The « Select » menu's presets with the cells each holds now, and `only` resolved (the syntax field,
+    the command's `ONLY=`): one resolution for both, by code (`selection.py`). 422 with why for a selection
+    that names nothing."""
+    session = await _session(store, session_id)
+    qs = _set(directory, session.set_id)
+    states = await _states(store, runner, session, qs, golden, flagged)
+    presets = []
+    for name in PRESETS:
+        found = _resolved(name, qs, states, layer, chat)
+        presets.append(
+            PresetView(name=name, label=PRESET_LABELS[name], cells=found.cells, pending=len(found.skipped))
+        )
+    return SelectionView(
+        presets=presets,
+        layers=list(dict.fromkeys(q.layer for q in qs.questions)),
+        resolved=_resolved(only, qs, states, layer, chat) if only is not None else None,
+    )
+
+
+class Relaunch(BaseModel):
+    """A relaunch of a selection (TC.34): `only` (presets and cells, `selection.py`), kept to `layer` and one
+    `chat` when given; `chats`: each chat's model (none given: each chat on the model of its latest answers
+    in this session, the command's default); `replay`: each cell with the questions it follows, in a new
+    conversation of its chat (else as a launch asks: alone, or the next turn of the chat's conversation);
+    `new_session`: into a new session on the set (`label`), the selection read on this one; `writes`: the
+    questions that write are asked too (ASSISTANT_WRITES on)."""
+
+    only: str = Field(default="all", max_length=2000)
+    layer: str | None = Field(default=None, max_length=40)
+    chat: BenchSlot | None = None
+    chats: dict[BenchSlot, ModelChoice] = Field(default_factory=dict)
+    mode: BenchMode = BenchMode.ALONE
+    replay: bool = False
+    new_session: bool = False
+    label: str | None = Field(default=None, max_length=LABEL_CHARS)
+    writes: bool = False
+
+
+class Relaunched(BaseModel):
+    session: SessionView  # where the turns run: this session, or the new one
+    queued: int
+    cells: list[CellRef]  # the selection asked
+    followed: list[CellRef]  # a replay's: the questions they follow, asked before them
+    skipped: list[Skip]  # selected but not asked, with why
+
+
+def _latest_choice(answers: Iterable[AnswerView], slot: BenchSlot) -> ModelChoice | None:
+    """The chat's model as its latest answer in the session ran: provider, model and tool set."""
+    mine = [a for a in answers if a.slot == slot and a.provider in PROVIDERS]
+    if not mine:
+        return None
+    last = max(mine, key=lambda a: (a.asked_at, a.id))
+    tools = last.toolset if last.toolset in TOOLSET_NAMES else None
+    return ModelChoice.model_validate({"provider": last.provider, "model": last.model, "tools": tools})
+
+
+def _askable(
+    cells: list[CellRef],
+    qs: QuestionSet,
+    chats: Mapping[BenchSlot, ModelChoice],
+    writes: bool,
+    writes_on: bool,
+) -> tuple[list[CellRef], list[Skip]]:
+    """The cells a relaunch can ask, and the others with why: the recording, a chat with no model, a
+    question that writes without the opt-in (409 when opted in with writes off)."""
+    by_id = {q.id: q for q in qs.questions}
+    if writes and not writes_on and any(by_id[c.question].writes for c in cells):
+        raise HTTPException(status_code=409, detail=WRITES_OFF)
+    kept: list[CellRef] = []
+    skipped: list[Skip] = []
+    for c in cells:
+        name = f"René {c.slot.upper()}"
+        if is_recording(qs) and c.slot == RECORDED_SLOT:
+            why = f"{name} is the recorded conversation: never asked again"
+        elif c.slot not in chats:
+            why = f"{name} has no model: none given, and no answer in this session to take it from"
+        elif by_id[c.question].writes and not writes:
+            why = "it writes (a draft, a proposal): opt in to writes, with ASSISTANT_WRITES on"
+        else:
+            kept.append(c)
+            continue
+        skipped.append(Skip(question=c.question, slot=c.slot, why=why))
+    return kept, skipped
+
+
+def _nothing(skipped: list[Skip]) -> HTTPException:
+    said = "; ".join(f"{s.question}:{s.slot.value} {s.why}" for s in skipped[:5])
+    more = f" (and {len(skipped) - 5} more)" if len(skipped) > 5 else ""
+    return HTTPException(status_code=409, detail=f"nothing to ask{': ' + said + more if said else ''}")
+
+
+@router.post("/sessions/{session_id}/relaunch", status_code=202)
+async def relaunch(
+    session_id: int,
+    body: Relaunch,
+    store: Store,
+    runner: Runner,
+    directory: DirDep,
+    golden: GoldenDep,
+    flagged: FlaggedDep,
+    llm: LLM,
+    ports: PortsDep,
+    settings: SettingsDep,
+) -> Relaunched:
+    """The selection resolved on this session (`selection.py`), then asked as a launch asks it: every check
+    runs before anything is queued or a session written, so a refused relaunch leaves nothing behind."""
+    session = await _session(store, session_id)
+    qs = _set(directory, session.set_id)
+    mode = BenchMode.CONVERSATION if body.replay else body.mode
+    states = await _states(store, runner, session, qs, golden, flagged)
+    resolved = _resolved(body.only, qs, states, body.layer, body.chat)
+    answers = await store.answers(session_id)
+    chats = dict(body.chats) or {
+        slot: choice
+        for slot in SLOTS
+        if body.chat in (None, slot) and (choice := _latest_choice(answers, slot)) is not None
+    }
+    cells, refused = _askable(resolved.cells, qs, chats, body.writes, settings.assistant_writes)
+    skipped = resolved.skipped + refused
+    if not cells:
+        raise _nothing(skipped)
+    followed = with_follows(cells, qs.questions) if body.replay else []
+    asked = {(c.question, c.slot) for c in [*cells, *followed]}
+    used = {slot: chats[slot] for slot in SLOTS if any(slot == s for _, s in asked)}
+    _check_recording(qs, used, mode)
+    _check_models(llm, list(used.values()))
+    if body.new_session:
+        label = clean(body.label) or f"Relaunch of #{session.id} · {datetime.now(UTC):%Y-%m-%d %H:%M}"
+        target = await store.create_session(qs.set, label)
+        await store.keep_answers(kept_answers(qs, target.id))  # a thread set's René A (TC.31)
+    else:
+        target = session
+        if body.replay and not runner.new_conversations(session_id, list(used)):
+            raise HTTPException(
+                status_code=409,
+                detail="a conversation of this session has turns queued or running: stop first to replay",
+            )
+    questions = [q for q in qs.questions if any((q.id, slot) in asked for slot in SLOTS)]
+    jobs = await _jobs(store, runner, target, questions, used, mode, asked, notes_of=session.id)
+    return Relaunched(
+        session=await _session(store, target.id),
+        queued=runner.enqueue(jobs, ports),
+        cells=cells,
+        followed=followed,
+        skipped=skipped,
+    )
 
 
 @router.post("/sessions/{session_id}/conversations", status_code=201)
@@ -953,6 +1192,7 @@ class _Reader:
                 questions=[q.id for q in qs.questions],
                 answers=answers,
                 score=await _score(self.store, session, qs, self.golden, self.flagged, self.rules, answers),
+                angles={q.id: q.angle for q in qs.questions},
             )
         return self.read[session.id]
 
@@ -1027,6 +1267,25 @@ async def _trend_inputs(reader: _Reader) -> tuple[list[SessionInput], dict[str, 
     return out, areas
 
 
+async def _selected(
+    reader: _Reader, runner: BenchRunner, ids: list[int] | None
+) -> tuple[list[SessionInput], Selection]:
+    """The selection « Results » reads, its cards and its comparison alike: the sessions given (`ids`), else
+    the golden pass (`_default`); each read once, rows a stopped API left `running` settled first."""
+    if ids is None:
+        chosen, selection = await _default(reader)
+    else:
+        chosen = [await _session(reader.store, i) for i in ids]  # 404 for an unknown one, before any read
+        selection = Selection(mode="given", line="", sessions=[])
+    for session in chosen:
+        await reader.store.settle_orphans(session.id, runner.pending(session.id), INTERRUPTED)
+    items = [await reader.input(session) for session in chosen]
+    selection.sessions = [_ref(i) for i in items]
+    if selection.mode == "given":
+        selection.line = _given_line(items)
+    return items, selection
+
+
 @router.get("/results")
 async def bench_results(
     store: Store,
@@ -1039,18 +1298,7 @@ async def bench_results(
 ) -> Results:
     """One bench pass across sets: the sessions given, else the golden pass (`_default`), scored by code."""
     reader = _Reader(store, directory, golden, flagged, _lineages(settings, directory), read_rules(golden))
-    ids = _session_ids(sessions)
-    if ids is None:
-        chosen, selection = await _default(reader)
-    else:
-        chosen = [await _session(store, i) for i in ids]  # 404 for an unknown one, before anything is read
-        selection = Selection(mode="given", line="", sessions=[])
-    for session in chosen:
-        await store.settle_orphans(session.id, runner.pending(session.id), INTERRUPTED)
-    items = [await reader.input(session) for session in chosen]
-    selection.sessions = [_ref(i) for i in items]
-    if selection.mode == "given":
-        selection.line = _given_line(items)
+    items, selection = await _selected(reader, runner, _session_ids(sessions))
     found = results(items, selection)
     trend_items, areas = await _trend_inputs(reader)
     series = trend(trend_items, areas)
@@ -1060,3 +1308,59 @@ async def bench_results(
         else "no trend yet: no golden version has a session where a model answered every question"
     )
     return found.model_copy(update={"trend": series, "trend_note": note})
+
+
+# ── Results, the comparison: two sides (TC.34 part 8) ───────────────────────────────────────────────
+
+
+def _side_spec(raw: str) -> tuple[int, BenchSlot | None]:
+    """`138` (every answer of the session) or `138:a` (its deck René A)."""
+    session, _, deck = raw.strip().partition(":")
+    try:
+        return int(session), BenchSlot(deck.lower()) if deck else None
+    except ValueError as e:
+        raise HTTPException(
+            status_code=422,
+            detail=f"a side is a session id, with its deck if any (138 or 138:a), got {raw!r}",
+        ) from e
+
+
+@router.get("/results/compare")
+async def results_compare(
+    store: Store,
+    runner: Runner,
+    directory: DirDep,
+    golden: GoldenDep,
+    flagged: FlaggedDep,
+    settings: SettingsDep,
+    sessions: Annotated[str | None, Query(max_length=2000)] = None,
+    a: Annotated[str | None, Query(max_length=20)] = None,
+    b: Annotated[str | None, Query(max_length=20)] = None,
+) -> Versus:
+    """Two sides compared (`versus.py`). Model against model: the first two models over the selection
+    « Results » reads (`_selected`: the `sessions` given, else the golden pass), with its line. Two runs:
+    `a` and `b` each a session, or one session's deck (`138:a`), on any set. 404 for an unknown session,
+    422 for a side that is not one, one side given alone, or `sessions` with a side."""
+    reader = _Reader(store, directory, golden, flagged, _lineages(settings, directory), read_rules(golden))
+    if a is None and b is None:
+        items, selection = await _selected(reader, runner, _session_ids(sessions))
+        first, second = [*model_sides(items), EMPTY, EMPTY][:2]
+        return versus("pass", f"{selection.line} · model against model", first, second)
+    if sessions is not None and sessions.strip():
+        raise HTTPException(
+            status_code=422,
+            detail="sessions reads a selection model against model; a and b compare two runs: give one or the"
+            " other",
+        )
+    if a is None or b is None:
+        raise HTTPException(status_code=422, detail="give both sides, a and b, or neither (the golden pass)")
+    specs = [_side_spec(a), _side_spec(b)]
+    found = [
+        await _session(store, sid) for sid, _ in specs
+    ]  # 404 for an unknown one, before anything is read
+    for session in found:
+        await store.settle_orphans(session.id, runner.pending(session.id), INTERRUPTED)
+    left, right = [
+        deck_side(await reader.input(session), deck) for session, (_, deck) in zip(found, specs, strict=True)
+    ]
+    return versus("sessions", f"{left.label} against {right.label}", left, right)

@@ -5,7 +5,7 @@ import { AiText } from "../_components/ai";
 import { useLocale, useT } from "@/components/locale";
 import { ObjectKey } from "@/components/object-key";
 import type { FeedItem } from "@/lib/flux";
-import { formatDate } from "@/lib/i18n/locale";
+import { formatDateMinute } from "@/lib/i18n/locale";
 import { cn } from "@/lib/utils";
 import { BacklogKey } from "../_components/backlog-key";
 import { PANEL_TRIGGER } from "../_components/feedback-sheet";
@@ -17,6 +17,8 @@ import { ChannelIcon } from "./channel-icon";
  * never HTML or Markdown. What René read (kind, urgency, theme, needs) is AI-produced and set in the AI style;
  * ids and counts are code's, in Plex Mono. A click opens the product's one feedback view in the side panel, over the
  * backlog column (with Flux's own backlog links); the row stays selected, its backlog items lit on the right.
+ * A feedback René has not read yet is marked like an unread mail: a sky dot in the margin, its excerpt in medium
+ * weight, its reading line in the info colour (a signal colour, always with its text: « Pas encore lu par René »).
  */
 
 type Props = {
@@ -30,14 +32,16 @@ export function FeedRow({ item, selected, onOpen }: Props) {
   const locale = useLocale();
   const f = t.flux.feed;
   const r = item.reading;
+  const unread = !r.analysed;
   return (
     // Chosen: a quiet tint and a neutral rule on the left (violet stays for what the model wrote).
     <li
       className={cn(
-        "border-l-2 border-l-transparent transition-colors",
+        "relative border-l-2 border-l-transparent transition-colors",
         selected && "border-l-foreground bg-muted/50",
       )}
     >
+      {unread && <span aria-hidden className="absolute top-[1.1rem] left-1 size-1.5 rounded-full bg-info-dot" />}
       <button
         type="button"
         aria-haspopup="dialog"
@@ -53,7 +57,7 @@ export function FeedRow({ item, selected, onOpen }: Props) {
           <ChannelIcon channel={item.channel} />
           <span>{t.common.channels[item.channel]}</span>
           <span aria-hidden>·</span>
-          <time dateTime={item.received_at} className="font-mono tabular-nums">{formatDate(item.received_at, locale)}</time>
+          <time dateTime={item.received_at} className="font-mono tabular-nums">{formatDateMinute(item.received_at, locale)}</time>
           <span aria-hidden>·</span>
           {item.account ? (
             <span className="text-foreground">
@@ -72,7 +76,7 @@ export function FeedRow({ item, selected, onOpen }: Props) {
           )}
           <ObjectKey type="feedback" id={item.id} className="ml-auto" />
         </span>
-        <span lang="fr" className="line-clamp-2 text-sm leading-5 text-foreground">
+        <span lang="fr" className={cn("line-clamp-2 text-sm leading-5 text-foreground", unread && "font-medium")}>
           {item.excerpt}
         </span>
         <span className="flex min-h-4 flex-wrap items-center gap-x-2 text-xs">
@@ -103,7 +107,7 @@ function Reading({ item }: { item: FeedItem }) {
   const t = useT();
   const f = t.flux.feed;
   const r = item.reading;
-  if (!r.analysed) return <span className="text-muted-foreground">{f.unanalysed}</span>;
+  if (!r.analysed) return <span className="text-info">{f.unanalysed}</span>;
   const parts = [
     r.kind ? t.feedback.kinds[r.kind] : null,
     r.urgency !== null ? f.urgency(r.urgency) : null,

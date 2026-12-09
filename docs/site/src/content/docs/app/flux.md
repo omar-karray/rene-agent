@@ -44,10 +44,10 @@ A chip « Derrière &lt;ref&gt; » (Behind &lt;ref&gt;) appears beside the pan
 
 Each row shows, from left to right and top to bottom:
 
-- the channel (icon and name), the date, and the account with its segment (« TPE / PME », « ETI », « Grand compte »), or « Sans compte identifié » (No identified account) when the sender is not a known customer; « relayé par l'équipe » (relayed by the team) marks a message written by Cadenza staff for a customer; the amber flag « Signalé » (Flagged) marks a message addressed to an AI, which René reads as data and never obeys;
+- the channel (icon and name), the date and time of arrival, and the account with its segment (« TPE / PME », « ETI », « Grand compte »), or « Sans compte identifié » (No identified account) when the sender is not a known customer; « relayé par l'équipe » (relayed by the team) marks a message written by Cadenza staff for a customer; the amber flag « Signalé » (Flagged) marks a message addressed to an AI, which René reads as data and never obeys;
 - the feedback's key (`FB-<n>`), a small chip, at the right;
 - the first two lines of the message, in the customer's own words;
-- René's reading on one violet line: the kind, « urgence 2/3 » and the themes the feedback belongs to; a message not read yet says « Pas encore lu par René »;
+- René's reading on one violet line: the kind, « urgence 2/3 » and the themes the feedback belongs to; a message René has not read yet is marked like an unread e-mail: a blue dot in the margin, its text in medium weight, and « Pas encore lu par René » (Not yet read by René) in blue on this line;
 - at the right, an arrow and the Plane references of the backlog items it reaches.
 
 The selected row has a neutral rule on its left and a light tint. Violet is kept for what the model wrote.

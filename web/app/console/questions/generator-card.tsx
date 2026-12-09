@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ChevronDown, ChevronRight, FileUp, Lock, MessagesSquare, Pencil, Plus, Sparkles } from "lucide-react";
+import { ChevronDown, ChevronRight, FileUp, Lock, MessagesSquare, Plus, Sparkles } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { ofSet } from "@/lib/bench-activity";
 import { actionTitle, READ_ONLY_TITLE } from "@/lib/account";
 import { cn } from "@/lib/utils";
-import { READ_ONLY_HOVER, useCanAct } from "../_components/can-act";
+import { useCanAct } from "../_components/can-act";
 import { GeneratorMark, GenModelChip } from "../_components/generated";
 import {
   LAYER_LABEL,
@@ -24,19 +24,20 @@ import {
 import { ActivityDot, useBenchActivity } from "./bench-activity";
 import { CopyButton } from "./copy-button";
 import { ImportDialog } from "./import-dialog";
-import { DuplicateButton, ResolveButton } from "./lead-sets";
 import { SetEditDialog } from "./set-edit-dialog";
+import { SetMenu } from "./set-menu";
 import { ThreadDialog } from "./thread-dialog";
 
 /*
  * The question sets as the workbench's first card (lane D, one view): the set in use (picked from the list, its title
- * editable and copyable, its id copyable) on one line; unfolded, the generator's form as it was (`set-form.tsx`) and
+ * editable) and « Set ▾ », its actions in one menu (`set-menu.tsx`: copy its id or title, Duplicate, Edit questions,
+ * Resolve on today's state, older versions), on one line; unfolded, the generator's form as it was (`set-form.tsx`) and
  * how the set in use was made (the model, its cost, the state it read, what the checks dropped). « New set ▾ »
  * generates one (unfolds the form), imports a set file (TC.25, `import-dialog.tsx`) or takes one of René's real
  * conversations by its thread id (TC.31, `thread-dialog.tsx`). A set the generator writes, the import reads or a
  * conversation gives lands in the workbench below, ready to launch; the card then folds.
  *
- * The lead's sets (TC.32, `lead-sets.tsx`): « Resolve on today's state » writes each lead source's next version; the
+ * The lead's sets (TC.32, `lead-sets.tsx`, from « Set ▾ »): « Resolve on today's state » writes each lead source's next version; the
  * picker shows the latest of each (« older versions » shows the rest). « Duplicate » copies the set in use, and a set
  * that is not the lead's takes « Edit questions » (`set-edit-dialog.tsx`).
  *
@@ -90,7 +91,6 @@ function SetTitle({ qs, readOnly: lead }: { qs: QuestionSet; readOnly: boolean }
           rename.error && "border-bad",
         )}
       />
-      {qs.title && <CopyButton text={qs.title} label="Copy question set title" />}
     </span>
   );
 }
@@ -296,12 +296,6 @@ export function GeneratorCard({
                 ))}
               </SelectContent>
             </Select>
-            {superseded > 0 && (
-              <label className="flex items-center gap-1 text-[11px] text-muted-foreground" title="Earlier versions of the lead's sets, kept with their sessions">
-                <input type="checkbox" className="accent-foreground" checked={older} onChange={(e) => setOlder(e.target.checked)} />
-                older versions ({superseded})
-              </label>
-            )}
             {current && (
               <SetTitle
                 key={`${current.set}:${current.title ?? ""}`}
@@ -325,27 +319,22 @@ export function GeneratorCard({
                 conversation
               </span>
             )}
-            <span className="font-mono text-[11px] text-muted-foreground">{setId}</span>
-            <CopyButton text={setId} label="Copy question set id" />
-            <DuplicateButton setId={setId} onDuplicated={(copy) => onResolved(null, copy.set)} />
-            {current && !inUse?.read_only && !current.from_thread && (
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={!canAct}
-                title={actionTitle(canAct)}
-                className={cn(!canAct && READ_ONLY_HOVER)}
-                onClick={() => setEditing(true)}
-              >
-                <Pencil aria-hidden /> Edit questions
-              </Button>
-            )}
+            <SetMenu
+              setId={setId}
+              title={current?.title ?? null}
+              editable={Boolean(current && !inUse?.read_only && !current.from_thread)}
+              onEdit={() => setEditing(true)}
+              onDuplicated={(copy) => onResolved(null, copy.set)}
+              onResolved={(resolved) => resolved[0] && onResolved(resolved, resolved[0].set.set)}
+              superseded={superseded}
+              older={older}
+              onOlder={setOlder}
+            />
           </>
         ) : (
           <span className="text-sm text-muted-foreground">No question set yet: generate or import one.</span>
         )}
         <span className="ml-auto" />
-        <ResolveButton onResolved={(resolved) => resolved[0] && onResolved(resolved, resolved[0].set.set)} />
         {/* Not modal: the import dialog opens as the menu closes, and a modal menu would still hold the focus. */}
         <DropdownMenu modal={false}>
           <DropdownMenuTrigger asChild>

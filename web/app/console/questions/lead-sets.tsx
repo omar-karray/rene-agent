@@ -1,12 +1,7 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Copy, LoaderCircle, RefreshCw } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { actionTitle } from "@/lib/account";
 import { ofSet } from "@/lib/bench-activity";
-import { cn } from "@/lib/utils";
-import { READ_ONLY_HOVER, useCanAct } from "../_components/can-act";
 import { LAYER_LABEL, questionSetsApi, type ResolvedSet, type SetSummary } from "./api";
 import { ActivityDot, useBenchActivity } from "./bench-activity";
 
@@ -17,62 +12,28 @@ import { ActivityDot, useBenchActivity } from "./bench-activity";
  * owner's to edit; the lead's sets stay read-only. `make bench-resolve` runs the same route.
  */
 
-export function ResolveButton({ onResolved }: { onResolved: (resolved: ResolvedSet[]) => void }) {
+/** « Resolve on today's state » (in the set menu): every lead source as its next version, by code. */
+export function useResolve(onResolved: (resolved: ResolvedSet[]) => void) {
   const queryClient = useQueryClient();
-  const canAct = useCanAct();
-  const resolve = useMutation({
+  return useMutation({
     mutationFn: () => questionSetsApi.resolve(null),
     onSuccess: async (resolved) => {
       await queryClient.invalidateQueries({ queryKey: ["question-sets"] });
       onResolved(resolved);
     },
   });
-  return (
-    <>
-      <Button
-        size="sm"
-        variant="outline"
-        disabled={resolve.isPending || !canAct}
-        className={cn(!canAct && READ_ONLY_HOVER)}
-        title={actionTitle(
-          canAct,
-          "Bind every lead source (golden files, questions, focus, writes) on today's data, by code: each becomes a new version, the older ones stay",
-        )}
-        onClick={() => resolve.mutate()}
-      >
-        {resolve.isPending ? <LoaderCircle className="animate-spin" aria-hidden /> : <RefreshCw aria-hidden />} Resolve on today&apos;s
-        state
-      </Button>
-      {resolve.error && <span className="text-xs text-bad">{resolve.error.message}</span>}
-    </>
-  );
 }
 
-export function DuplicateButton({ setId, onDuplicated }: { setId: string; onDuplicated: (copy: SetSummary) => void }) {
+/** « Duplicate » (in the set menu): a copy of the set in use, the owner's to edit. */
+export function useDuplicate(setId: string, onDuplicated: (copy: SetSummary) => void) {
   const queryClient = useQueryClient();
-  const canAct = useCanAct();
-  const duplicate = useMutation({
+  return useMutation({
     mutationFn: () => questionSetsApi.duplicate(setId),
     onSuccess: async (copy) => {
       await queryClient.invalidateQueries({ queryKey: ["question-sets", "sets"] });
       onDuplicated(copy);
     },
   });
-  return (
-    <Button
-      size="sm"
-      variant="outline"
-      disabled={duplicate.isPending || !canAct}
-      className={cn(!canAct && READ_ONLY_HOVER)}
-      title={actionTitle(
-        canAct,
-        duplicate.error?.message ?? "A copy of this set, yours to edit: reword a question, correct what it expects, add or remove questions",
-      )}
-      onClick={() => duplicate.mutate()}
-    >
-      <Copy aria-hidden /> Duplicate
-    </Button>
-  );
 }
 
 /** What the last « Resolve » wrote: each source's new version (or « unchanged » at its latest), and what today's data could not resolve. */

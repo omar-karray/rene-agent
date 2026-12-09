@@ -48,8 +48,8 @@ def test_the_list_has_every_prompt_in_pipeline_order_with_its_use_and_calls(log:
     body = TestClient(app).get("/console/prompts").json()
     assert [p["name"] for p in body] == [u.prompt for u in USAGES]
     extract = body[0]
-    assert extract["name"] == "read_feedback" and extract["version"] == "6"
-    assert extract["history"][0].startswith("v1 (T4.1)") and len(extract["history"]) == 6
+    assert extract["name"] == "read_feedback" and extract["version"] == "7"
+    assert extract["history"][0].startswith("v1 (T4.1)") and len(extract["history"]) == 7
     assert (extract["graph"], extract["nodes"], extract["schema_name"]) == (
         "analyze",
         ["read_feedback"],
@@ -93,7 +93,7 @@ def test_prompts_outside_the_log_or_sent_as_messages_say_so(log: FakeLog) -> Non
 def test_the_detail_has_the_texts_the_slots_the_schema_and_the_last_calls(log: FakeLog) -> None:
     body = TestClient(app).get("/console/prompts/draft_story").json()
     assert body["system"].startswith("Tu ") and "<!--" not in body["system"] + body["user"]
-    assert "<besoin>\n{besoin}\n</besoin>" in body["user"]
+    assert "<demande>\n{demande}\n</demande>" in body["user"]
     slots = {s["name"]: s for s in body["slots"]}
     assert slots["modules"] == {
         "name": "modules",
@@ -103,10 +103,10 @@ def test_the_detail_has_the_texts_the_slots_the_schema_and_the_last_calls(log: F
         "source": None,
         "delimiter": None,
     }
-    assert (slots["besoin"]["untrusted"], slots["besoin"]["customer"], slots["besoin"]["delimiter"]) == (
+    assert (slots["demande"]["untrusted"], slots["demande"]["customer"], slots["demande"]["delimiter"]) == (
         True,
         True,
-        "besoin",
+        "demande",
     )
     assert slots["retours"]["delimiter"] == "retour_client"  # rendered by code, not in the file
     assert (

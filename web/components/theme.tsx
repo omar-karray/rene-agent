@@ -14,8 +14,8 @@ import {
 
 /*
  * The colour theme as a tiny external store, like the locale (components/locale.tsx): localStorage holds the choice,
- * `prefers-color-scheme` answers « Système ». The server snapshot is light, which is what the static HTML says; the
- * boot script in the root layout has already put `.dark` on <html> when needed, so nothing flashes.
+ * `prefers-color-scheme` answers « Système ». The server snapshot is the default (dark), which is what the static HTML
+ * says; the boot script in the root layout has already set `.dark` on <html> to the real choice, so nothing flashes.
  */
 
 const listeners = new Set<() => void>();
@@ -43,7 +43,7 @@ export function useThemeChoice(): ThemeChoice {
 
 /** What is shown right now (« Système » resolved), for code that cannot read CSS (a Mermaid diagram's theme). */
 export function useResolvedTheme(): ResolvedTheme {
-  return useSyncExternalStore(subscribe, getResolved, () => "light");
+  return useSyncExternalStore(subscribe, getResolved, () => resolveTheme(DEFAULT_THEME, false));
 }
 
 export function setThemeChoice(theme: ThemeChoice) {
@@ -69,7 +69,7 @@ function applyTheme(resolved: ResolvedTheme) {
 export function ThemeSync() {
   const resolved = useResolvedTheme();
   useEffect(() => {
-    // The hydration pass renders the server snapshot (light); wait for the real one before touching <html>.
+    // The hydration pass renders the server snapshot (the default); wait for the real one before touching <html>.
     if (resolved !== getResolved()) return;
     applyTheme(resolved);
   }, [resolved]);

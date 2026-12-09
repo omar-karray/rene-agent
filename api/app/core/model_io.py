@@ -35,10 +35,12 @@ from app.core.llm import Check, LLMOutputError, LLMRouter, LLMUnavailable
 # customer words), the documentation grounding judges needs against (ADR-059: a customer quote must not
 # forge a wiki section), the requests a theme is named from (ADR-069), the theme's problems a story is
 # drafted against, and what the INVEST critic reads beside the story (TV.1 S1, S2: model text written from
-# customer words; `probleme` covers `<problemes>`, `besoin` covers `<besoins_cites>`).
+# customer words; `probleme` covers `<problemes>`, `besoin` covers `<besoins_cites>`), and the group of
+# needs a request is written from (T9.8: `<groupe>`, René's statements in buckets and customer quotes);
+# `demande` also wraps the request a story is drafted from (T9.8, `draft_story` / `revise_story` v3).
 _DELIMITER = re.compile(
     r"<(/?)(retour_client|besoin|candidat|faits|ticket|story|critique|documentation|section|demande"
-    r"|probleme|autres_stories)",
+    r"|probleme|autres_stories|groupe)",
     re.IGNORECASE,
 )
 

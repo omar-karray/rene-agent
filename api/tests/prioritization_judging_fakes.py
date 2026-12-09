@@ -72,6 +72,7 @@ def need(
             suspicious_instruction=suspicious,
             need_id=need_id,
             resolution=resolution,
+            documented=bool(sections),
         ),
         statement=statement or f"Besoin {need_id} exprimé par {account}",
         quotes=tuple(quotes),

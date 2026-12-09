@@ -6,7 +6,6 @@ import { useLocale } from "@/components/locale";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { TwoPanes, useTwoPaneWorkspace } from "@/components/workspace/two-panes";
 import type { Dictionary } from "@/lib/i18n/fr";
 import { DICTIONARIES, formatDateTime, type Locale } from "@/lib/i18n/locale";
 import { formatKey } from "@/lib/keys";
@@ -30,25 +29,20 @@ import { PageHeader } from "../_components/text";
 import { HorizonCard } from "./horizon-card";
 import { LensExplainer, useStrategy } from "./lens-explainer";
 import { PlanControls } from "./plan-controls";
-import { BugPane, PlanPane } from "./plan-lanes";
+import { BugsBlock, FeaturesBlock, usePlanBlocks } from "./plan-blocks";
 import { PrioritizeProgress, usePrioritizeRun } from "./prioritize-run";
 import { QuadrantChart } from "./quadrant-chart";
 import { usePlan, usePlanPreview, type WhatIf } from "./use-plan";
 import { WhatIfBar } from "./what-if-bar";
-import { BUGS_PANE_ID, PLAN_PANE_ID, PLAN_SHORTCUTS, PLAN_WORKSPACE, type PlanPaneId } from "./workspace";
-
-/** Below these widths a pane stops being readable: the divider stops there. */
-const MIN_PLAN_PX = 520;
-const MIN_BUGS_PX = 280;
 
 /**
  * Priorisation (/priorisation, TV.1 review §7.5; TU.12's clarity pass): the plan over the horizon. Top to bottom: the
  * run that judged it and what waits (new requests not assessed, assessments older than their feedback), « Relancer la
  * priorisation » and its progress; the plan's three settings, each saying what it changes (the lens, the horizon, the
  * next-sprint line); the simulation, when the PO tries something, as a mode with its banner; the horizon sentence and
- * its capacity bar; then the plan in a two-pane workspace like Flux's (features in plan order with the next-sprint line
- * and the requests not ranked, beside the bugs by severity in their reserve: resizable, foldable, remembered); the
- * value/effort chart as the other tab.
+ * its capacity bar; then the plan, stacked: the features in plan order with the next-sprint line and the requests not
+ * ranked, then the bugs by severity in their reserve, each block foldable and its fold remembered; the value/effort
+ * chart as the other tab.
  *
  * A request's title or « Pourquoi ? » opens its side panel (`?request=`): its place, why, René's explanation and the
  * « Simuler » fields, which write into this page's simulation (lent through `usePanelPage`). René's own simulation
@@ -242,9 +236,9 @@ function RunLine({ plan, locale, t }: { plan: PlanView; locale: Locale; t: Dicti
 }
 
 /**
- * The plan and the value/effort chart as two tabs. The plan is the two-pane workspace (TU.12): features left, bugs
- * right, growing with their rows (the page scrolls, not the panes); while a simulation runs, its frame is dashed like
- * the banner, so the ghost moves read as the simulation's.
+ * The plan and the value/effort chart as two tabs. The plan is one frame, full width: the features block, then the
+ * bugs block, each foldable (the page scrolls; the features table no longer shares the width). While a simulation
+ * runs, the frame is dashed like the banner, so the ghost moves read as the simulation's.
  */
 function PlanTabs({
   plan,
@@ -259,8 +253,7 @@ function PlanTabs({
   locale: Locale;
   t: Dictionary;
 }) {
-  const workspace = useTwoPaneWorkspace(PLAN_WORKSPACE);
-  const [tab, setTab] = useState<PlanPaneId>("plan");
+  const blocks = usePlanBlocks();
   return (
     <Tabs defaultValue="plan" className="gap-4">
       <TabsList variant="line" aria-label={t.plan.tabs.label}>
@@ -268,32 +261,25 @@ function PlanTabs({
         <TabsTrigger value="value_effort">{t.plan.tabs.valueEffort}</TabsTrigger>
       </TabsList>
       <TabsContent value="plan">
-        <TwoPanes
-          workspace={workspace}
-          tab={tab}
-          onTab={setTab}
-          tabsLabel={t.plan.lanes}
-          resizeLabel={t.common.panes.resize}
-          resizeHint={t.common.panes.resizeHint}
-          shortcuts={PLAN_SHORTCUTS}
-          className={cn(simulating && "border-dashed border-info-line")}
-          slots={[
-            {
-              pane: "plan",
-              id: PLAN_PANE_ID,
-              tab: t.plan.features,
-              minPx: MIN_PLAN_PX,
-              render: (fold) => <PlanPane plan={plan} moves={moves} fold={fold} locale={locale} t={t} />,
-            },
-            {
-              pane: "bugs",
-              id: BUGS_PANE_ID,
-              tab: t.plan.bugs,
-              minPx: MIN_BUGS_PX,
-              render: (fold) => <BugPane bugs={plan.bugs} fold={fold} locale={locale} t={t} />,
-            },
-          ]}
-        />
+        <div
+          className={cn("flex flex-col divide-y rounded-xl border bg-background", simulating && "border-dashed border-info-line")}
+        >
+          <FeaturesBlock
+            plan={plan}
+            moves={moves}
+            folded={blocks.folded("features")}
+            onToggle={() => blocks.toggle("features")}
+            locale={locale}
+            t={t}
+          />
+          <BugsBlock
+            plan={plan}
+            folded={blocks.folded("bugs")}
+            onToggle={() => blocks.toggle("bugs")}
+            locale={locale}
+            t={t}
+          />
+        </div>
       </TabsContent>
       <TabsContent value="value_effort">
         {plan.value_effort && plan.features.length > 0 ? (

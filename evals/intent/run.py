@@ -14,8 +14,10 @@ Scored here, by code (hard rule 1):
 
 - the intent: right or not per case; accuracy overall and per expected kind, the confusions listed;
 - the slots: for a what-if, the read's arguments equal the expected ones exactly (as `simulate_ranking` is
-  called with them: requests by key, absent levers left out);
-- the route: a what-if to the simulation, a docs question to the docs search, anything else to the agent loop;
+  called with them: requests by key, absent levers left out); a what-if labelled `simulation: null` (a
+  relative value, which the read never computes) expects a read that supposes nothing;
+- the route: a what-if to the simulation (one labelled `simulation: null` to the agent loop), a docs question
+  to the docs search, anything else to the agent loop;
   the fallback rate is the share of cases whose read did not hold (a refused read, a low confidence, a slot
   code refused), whatever their kind;
 - the cost: model calls (a retry is a second one), seconds per model read (mean, median, max), tokens of the
@@ -56,6 +58,7 @@ from app.assistant.intent import (
     read,
     route_of,
     simulation_args,
+    supposes,
 )
 from app.assistant.refs import ObjectRef, parse_ref
 from app.assistant.tools.readers.simulate import SimulateRankingArgs
@@ -81,7 +84,7 @@ class Case:
     why: str
     message: str
     kind: str
-    simulation: dict[str, Any] | None  # as `simulate_ranking` is called: requests by key
+    simulation: dict[str, Any] | None  # as `simulate_ranking` is called: requests by key; None: none expected
     before: str | None
     selection: ObjectRef | None
     designated: tuple[ObjectRef, ...]
@@ -108,7 +111,8 @@ def _case(raw: Mapping[str, Any]) -> Case:
     if not str(raw.get("why") or "").strip():
         raise ValueError(f"{case_id}: every case says why")
     expected = raw.get("simulation")
-    if (expected is not None) != (kind == "what_if"):
+    # a what-if states its simulation, null when it supposes no value the tool can take (a relative one)
+    if ("simulation" in raw) != (kind == "what_if") or (kind != "what_if" and expected is not None):
         raise ValueError(f"{case_id}: a what-if, and only a what-if, gives its simulation")
     message = str(raw["message"])
     named = raw.get("designated")
@@ -149,8 +153,12 @@ def score(case: Case, reading: Reading) -> dict[str, Any]:
     route, fallback = route_of(reading, case.allowed(), BOUND)
     read_args = None if reading.simulation is None else simulation_args(reading.simulation)
     kind_ok = reading.kind == case.kind
-    slots_ok = None if case.simulation is None else kind_ok and read_args == case.simulation
-    route_ok = route == EXPECTED_ROUTE.get(case.kind, "agent")
+    # a read that supposes nothing (null, or no change, lens nor horizon) is compared as None
+    supposed = read_args if supposes(reading.simulation) else None
+    slots_ok = None if case.kind != "what_if" else kind_ok and supposed == case.simulation
+    nothing = case.kind == "what_if" and case.simulation is None  # a relative value: the agent loop
+    expected_route = "agent" if nothing else EXPECTED_ROUTE.get(case.kind, "agent")
+    route_ok = route == expected_route
     return {
         "expected": case.kind,
         "kind": reading.kind,

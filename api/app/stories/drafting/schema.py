@@ -12,7 +12,9 @@ from app.stories.model import MAX_CRITERIA, MAX_LIST, MIN_CRITERIA, Criterion
 
 class StoryDraft(BaseModel):
     title: str = Field(min_length=5, max_length=120, description="Verbe à l'infinitif + objet, sans point.")
-    persona: str = Field(min_length=1, max_length=40, description="L'identifiant du persona, entre crochets.")
+    persona: str = Field(
+        min_length=1, max_length=40, description="L'identifiant du persona, sans les crochets."
+    )
     as_a: str = Field(min_length=3, max_length=150, description="Le rôle, après « En tant que ».")
     i_want: str = Field(min_length=5, max_length=300, description="Une capacité, après « je veux ».")
     so_that: str = Field(min_length=5, max_length=300, description="Le bénéfice, après « afin que ».")

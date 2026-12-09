@@ -24,12 +24,13 @@ log = logging.getLogger(__name__)
 
 
 async def prefetch(
-    ctx: AssistantContext, named: Sequence[ObjectRef], turn: int
+    ctx: AssistantContext, named: Sequence[ObjectRef], turn: int, *, seed_keys: bool
 ) -> tuple[list[AnyMessage], list[dict[str, Any]], Refs, list[Card]]:
     """The objects the PO named or pointed at, fetched by code before the model's first turn: per object a
     call of the tool set's reader (`get_object` in v1, `get_items` in v2; id `pre-…`) and its result, its
     chip marked `auto` (« trouvé par René »), its focus card. A refusal (no such object) or a reader that
-    fails is the result's `erreur`, which the model reads; the turn goes on."""
+    fails is the result's `erreur`, which the model reads; the turn goes on. `seed_keys`: whether the PO wrote
+    a « BL-<n> » (`result_message`)."""
     tool = ctx.toolset.read_tool
     messages: list[AnyMessage] = []
     entries: list[dict[str, Any]] = []
@@ -57,7 +58,7 @@ async def prefetch(
         chip = {**tool_chip(call_id, tool.name, result, ms, error), "auto": True}
         await ctx.emit({"type": "tool_result", **chip})
         messages.append(AIMessage("", tool_calls=[{"name": tool.name, "args": args, "id": call_id}]))
-        messages.append(result_message(call_id, tool.name, result))
+        messages.append(result_message(call_id, tool.name, result, seed_keys=seed_keys))
         entries.append({"kind": "tool", "turn": turn, "args": args, **chip})
         found = merge_refs(found, result.refs)
     return messages, entries, found, cards

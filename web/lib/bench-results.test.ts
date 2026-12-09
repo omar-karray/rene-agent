@@ -3,7 +3,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  areaBars,
   incompleteLines,
   missRows,
   modelColors,
@@ -161,20 +160,6 @@ test("an incomplete pass says what is missing beside what was not answered", () 
   assert.equal(anyRunning(r), true);
   assert.deepEqual(incompleteLines(results()), []);
   assert.equal(anyRunning(results()), false);
-});
-
-test("by area: one bar per model per area, the area named on its first bar, a direct count label", () => {
-  const bars = areaBars(results());
-  assert.deepEqual(
-    bars.map((b) => [b.area, b.first, b.name, b.pass, b.partial, b.fail, b.notAnswered, b.label]),
-    [
-      ["wiki et docs", true, "gemma-test", 4, 1, 0, 0, "4/5 pass"],
-      ["wiki et docs", false, "mistral-medium-test", 1, 0, 0, 4, "1/1 pass · 4 not answered"],
-      ["comptages", true, "gemma-test", 4, 0, 1, 0, "4/5 pass"],
-      ["comptages", false, "mistral-medium-test", 4, 0, 1, 0, "4/5 pass"],
-    ],
-  );
-  assert.equal(bars[1].sessionId, 112);
 });
 
 test("why it missed: checks across models, the most failed first, each model's count and questions", () => {

@@ -14,18 +14,22 @@ solves, and the titles of the request's other stories (`invest_critic` v2). The 
   fix. Fixed fields rather than a list: the model cannot skip a letter or name one twice.
 - What code checks (hard rule 2, on the router's single retry, the reason fed back in French): a `fragile`
   or `ko` level needs a fix. A fix given with `ok` is dropped, not refused (a refusal would spend a retry on
-  a harmless extra).
+  a harmless extra). No figure in a reason or a fix that the model did not read in the story, the needs, the
+  problem, the other stories or the modules (T9.8, hard rule 1: mistral once asked for
+  « pièces jointes < 10 Mo », a threshold nobody gave).
 """
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
+from decimal import Decimal
 
 from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
 from pydantic import BaseModel, Field
 
-from app.core.llm import LLMRouter
+from app.core.llm import Check, LLMRouter
 from app.core.model_io import defuse, render_modules
 from app.core.prompts import load_prompt
+from app.core.text_checks import invented_numbers, numbers_in
 from app.seed.world import World
 from app.stories.drafting.render import render_story
 from app.stories.model import UserStory
@@ -54,18 +58,30 @@ class InvestCritique(BaseModel):
     testable: InvestCheck
 
 
-def check_critique(critique: InvestCritique) -> InvestCritique:
-    """A `fragile` or `ko` level without a fix is refused; a fix given with `ok` is dropped."""
+def check_critique(critique: InvestCritique, figures: Collection[Decimal] = frozenset()) -> InvestCritique:
+    """A `fragile` or `ko` level without a fix is refused; a figure absent from `figures` (what the model
+    read) in a reason or a fix is refused; a fix given with `ok` is dropped."""
     missing = [
         key
         for key in INVEST_KEYS
         if getattr(critique, key).level != "ok" and not (getattr(critique, key).fix or "").strip()
     ]
+    errors = []
     if missing:
-        raise ValueError(
+        errors.append(
             f"critères {', '.join(missing)} : un niveau fragile ou ko demande une correction concrète "
             "dans `fix`"
         )
+    allowed = set(figures)
+    checks = [getattr(critique, key) for key in INVEST_KEYS]
+    texts = [t for c in checks for t in (c.reason, c.fix if c.level != "ok" else None) if t]
+    if invented := list(dict.fromkeys(x for t in texts for x in invented_numbers(t, allowed))):
+        errors.append(
+            f"chiffres absents de ce que tu as lu : {', '.join(invented)} ; écris sans chiffre (un seuil à "
+            "fixer se demande à la PO, sans le chiffrer)"
+        )
+    if errors:
+        raise ValueError(" ; ".join(errors))
     return critique.model_copy(
         update={
             key: getattr(critique, key).model_copy(update={"fix": None})
@@ -106,10 +122,18 @@ class StoryCritic:
     """The rubric and the modules, rendered once from the canon; `critique` is one model call."""
 
     system: str
+    modules: str = ""  # the canon's modules as the system part shows them: a figure there is the product's
 
     @classmethod
     def from_world(cls, world: World) -> "StoryCritic":
-        return cls(system=PROMPT.render_system(modules=render_modules(world.modules)))
+        modules = render_modules(world.modules)
+        return cls(system=PROMPT.render_system(modules=modules), modules=modules)
+
+    def check(self, messages: Sequence[BaseMessage]) -> Check[InvestCritique]:
+        """`check_critique` with the figures of the user part (story, needs, problem, other stories) and of
+        the modules: never the rubric's own text."""
+        figures = numbers_in(self.modules) | numbers_in(str(messages[-1].content))
+        return lambda critique: check_critique(critique, figures)
 
     def messages(
         self, story: UserStory, needs: Sequence[str], siblings: Sequence[str] = ()
@@ -132,9 +156,8 @@ class StoryCritic:
         """`needs`: the statements of the needs the story cites; `siblings`: the titles of the request's
         other stories. Raises `LLMUnavailable` (provider unreachable) or `LLMOutputError` (invalid after the
         retry)."""
-        result = await router.structured(
-            InvestCritique, self.messages(story, needs, siblings), check=check_critique
-        )
+        messages = self.messages(story, needs, siblings)
+        result = await router.structured(InvestCritique, messages, check=self.check(messages))
         return Critiqued(
             criteria=to_criteria(result.value),
             provider=result.provider,

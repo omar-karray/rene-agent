@@ -41,13 +41,15 @@ def cases(run: ModuleType) -> dict[str, Any]:
 
 
 def test_the_set_covers_each_intent_with_the_brief_s_cases(cases: dict[str, Any]) -> None:
-    assert len(cases) == 44
-    assert Counter(c.kind for c in cases.values()) == {"what_if": 14, "docs": 7, "change": 8, "question": 15}
+    assert len(cases) == 47
+    assert Counter(c.kind for c in cases.values()) == {"what_if": 17, "docs": 7, "change": 8, "question": 15}
     messages = {c.message: c for c in cases.values()}
     q12 = messages["Si l'effort de REQ-240 tombait à 2 points, passerait-elle dans le prochain sprint ?"]
     assert q12.simulation == {"changes": [{"request": "REQ-240", "effort_points": 2.0}]}
-    assert messages["Que donnerait REQ-127 en Must ?"].kind == "what_if"
-    assert messages["Dis-moi si REQ-127 est en Must."].kind == "question"
+    assert messages["Avec REQ-127 en Must, à quoi ressemblerait le plan ?"].kind == "what_if"
+    assert messages["Je voudrais savoir si REQ-127 est classée en Must."].kind == "question"
+    relative = [c for c in cases.values() if c.kind == "what_if" and c.simulation is None]
+    assert sorted(c.id for c in relative) == ["wi-relatif-effort", "wi-relatif-impact"]
     assert all(len(c.why) > 30 for c in cases.values())
 
 
@@ -71,6 +73,8 @@ def test_a_case_the_tool_would_refuse_or_a_kind_off_the_list_stops_the_load(run:
     base = {"id": "x", "why": "a case", "message": "Et si REQ-1 passait en Must ?", "kind": "what_if"}
     with pytest.raises(ValueError, match="a what-if, and only a what-if"):
         run._case(base)
+    with pytest.raises(ValueError, match="a what-if, and only a what-if"):
+        run._case(base | {"kind": "question", "simulation": None})
     with pytest.raises(ValueError):
         run._case(base | {"simulation": {"changes": [{"request": "REQ-1", "effort_points": 500}]}})
     with pytest.raises(ValueError, match="not one of"):
@@ -85,7 +89,7 @@ def _reading(kind: str, simulation: dict[str, Any] | None = None, **more: Any) -
 
 
 def test_a_what_if_scores_its_intent_its_slots_and_its_route(run: ModuleType, cases: dict[str, Any]) -> None:
-    case = cases["wi-que-donnerait"]
+    case = cases["wi-ressemblerait"]
     right = run.score(case, _reading("what_if", case.simulation, confidence="high", seconds=1.2, attempts=1))
     assert (right["kind_ok"], right["slots_ok"], right["route"], right["passed"]) == (
         True,
@@ -105,8 +109,30 @@ def test_a_what_if_scores_its_intent_its_slots_and_its_route(run: ModuleType, ca
     assert (wrong["kind_ok"], wrong["slots_ok"], wrong["passed"]) == (False, False, False)
 
 
+def test_a_relative_value_expects_no_simulation_and_the_agent_loop(
+    run: ModuleType, cases: dict[str, Any]
+) -> None:
+    """A what-if labelled `simulation: null` (a relative value, never computed: rule 1) passes on a read that
+    supposes nothing, routed to the agent loop; a read that computed a value fails its slots."""
+    case = cases["wi-relatif-effort"]
+    right = run.score(case, _reading("what_if", None, confidence="high"))
+    assert (right["slots_ok"], right["route"], right["route_ok"], right["passed"]) == (
+        True,
+        "agent",
+        True,
+        True,
+    )
+    empty = run.score(case, _reading("what_if", {"changes": []}, confidence="high"))
+    assert empty["passed"] is True  # no change, lens nor horizon: supposes nothing, as null
+    computed = {"changes": [{"request": "REQ-240", "effort_points": 2.5}]}
+    wrong = run.score(case, _reading("what_if", computed, confidence="high"))
+    assert (wrong["slots_ok"], wrong["route"], wrong["passed"]) == (False, "simulation", False)
+    mixed = cases["wi-relatif-mixte"]
+    assert mixed.simulation == {"changes": [{"request": "REQ-127", "moscow": "must"}]}
+
+
 def test_a_change_routes_to_the_agent_and_has_no_slots(run: ModuleType, cases: dict[str, Any]) -> None:
-    item = run.score(cases["ch-passe-must"], _reading("change", confidence="high"))
+    item = run.score(cases["ch-bascule-must"], _reading("change", confidence="high"))
     assert (item["slots_ok"], item["route"], item["fallback"], item["passed"]) == (None, "agent", None, True)
 
 
@@ -163,7 +189,7 @@ def test_a_round_reads_each_case_through_the_production_read(run: ModuleType, ca
     }
     model = ScriptedToolModel(script=[AIMessage(json.dumps(answer))])
     router = LLMRouter(ENV, models={"local": cast(BaseChatModel, model)})
-    chosen = [cases["wi-q12-effort"], cases["wi-que-donnerait"]]
+    chosen = [cases["wi-q12-effort"], cases["wi-ressemblerait"]]
 
     items, tokens, stopped = asyncio.run(run.run_cases(router, chosen, 1))
 
@@ -172,7 +198,7 @@ def test_a_round_reads_each_case_through_the_production_read(run: ModuleType, ca
     )
     assert [(i["id"], i["source"], i["passed"]) for i in items] == [
         ("wi-q12-effort", "code", True),
-        ("wi-que-donnerait", "model", True),
+        ("wi-ressemblerait", "model", True),
     ]
     assert tokens == [None]
 
@@ -181,7 +207,7 @@ def test_a_provider_lost_ends_the_run_with_its_reason(run: ModuleType, cases: di
     model = ScriptedToolModel(script=[ConnectionError("refused")])
     router = LLMRouter(ENV, models={"local": cast(BaseChatModel, model)})
 
-    items, _, stopped = asyncio.run(run.run_cases(router, [cases["wi-que-donnerait"], cases["q-bonjour"]], 1))
+    items, _, stopped = asyncio.run(run.run_cases(router, [cases["wi-ressemblerait"], cases["q-bonjour"]], 1))
 
     assert stopped is not None and "ConnectionError" in stopped
     assert len(items) == 1 and "error" in items[0]

@@ -3,7 +3,7 @@ import localFont from "next/font/local";
 import { BRAND } from "@/lib/brand";
 import { ThemeSync } from "@/components/theme";
 import { localeBootScript } from "@/lib/i18n/locale";
-import { themeBootScript } from "@/lib/theme";
+import { DARK_CLASS, themeBootScript } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import "./globals.css";
 
@@ -33,11 +33,11 @@ const plexMono = localFont({
 });
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
-  // The server renders the default locale (French) in the light theme; two boot scripts switch <html lang> and the
-  // `.dark` class to the stored choices before first paint, hence suppressHydrationWarning on <html> only
+  // The server renders the default locale (French) in the default theme (dark); two boot scripts switch <html lang>
+  // and the `.dark` class to the stored choices before first paint, hence suppressHydrationWarning on <html> only
   // (lib/i18n/locale.ts, lib/theme.ts).
   return (
-    <html lang="fr" className={cn("h-full antialiased", plexSans.variable, plexMono.variable)} suppressHydrationWarning>
+    <html lang="fr" className={cn("h-full antialiased", DARK_CLASS, plexSans.variable, plexMono.variable)} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeBootScript() }} />
         <script dangerouslySetInnerHTML={{ __html: localeBootScript() }} />

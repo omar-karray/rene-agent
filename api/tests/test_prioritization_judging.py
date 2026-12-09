@@ -100,7 +100,7 @@ def test_assess_check_refuses_an_unknown_citation_okr_or_figure_then_normalises(
     assert check(answer(okr="")).okr is None
 
 
-# ── propose_moscow v2 ───────────────────────────────────────────────────────────────────────────────
+# ── propose_moscow v3 ───────────────────────────────────────────────────────────────────────────────
 
 
 def score_of(source=SMS, level: str = "high", tshirt: str = "M"):  # type: ignore[no-untyped-def]
@@ -144,7 +144,7 @@ def test_propose_check_refuses_a_figure_of_its_own() -> None:
     )
 
 
-# ── explain_ranks v4 ────────────────────────────────────────────────────────────────────────────────
+# ── explain_ranks v5 ────────────────────────────────────────────────────────────────────────────────
 
 
 def a_plan(*sources, ceilings=None, pins=None):  # type: ignore[no-untyped-def]
@@ -262,7 +262,8 @@ EXAMPLES = (
     "procès-verbal",
     "procès-verbaux",
     "traîne une semaine",
-    "surlignage",
+    "garder les filtres",
+    "d'une visite à l'autre",
     "je le verrais mieux",
     "fax",
 )
@@ -271,11 +272,12 @@ DATA = ("evals", "seed/data", "seed/world", "seed/docs")
 
 def test_the_three_prompts_are_versioned_and_their_examples_are_absent_from_the_data() -> None:
     for prompt, version, wave in (
-        (assess.PROMPT, "3", "V2"),
-        (propose.PROMPT, "2", "V2"),
-        (explain.PROMPT, "4", "W3"),
+        (assess.PROMPT, "4", "T9.8"),
+        (propose.PROMPT, "3", "T9.8"),
+        (explain.PROMPT, "5", "T9.8"),
     ):
-        assert prompt.version == version and prompt.history[0].startswith(f"v{version} (TV.1 {wave}")
+        assert prompt.version == version  # its own entry in the history, oldest first or not, names its wave
+        assert any(h.startswith(f"v{version} (") and wave in h.split(")")[0] for h in prompt.history)
         text = (PROMPTS_DIR / f"{prompt.name}.md").read_text(encoding="utf-8")
         assert "Exemples (inventés" in text
     found = [

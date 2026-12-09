@@ -69,7 +69,7 @@ La pastille de modèle de la conversation et le choix du modèle dans « Régla
 
 ## Les espaces à deux volets
 
-« Flux » et « Priorisation » montrent deux volets côte à côte (le flux et le backlog ; le plan et les bugs) autour d'un séparateur.
+« Flux » montre deux volets côte à côte (le flux et le backlog) autour d'un séparateur.
 
 - **Faites glisser le séparateur** pour régler la largeur des volets ; la disposition est mémorisée par navigateur. « Largeur des colonnes » est son nom pour les lecteurs d'écran, et son infobulle dit « Glisser pour régler la largeur, double-clic pour revenir à la répartition par défaut (flèches au clavier). »
 - **Double-cliquez sur le séparateur**, ou appuyez sur <kbd>Entrée</kbd> dessus, pour revenir à la répartition par défaut.

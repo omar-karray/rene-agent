@@ -352,9 +352,20 @@ USER_SLOTS: Mapping[str, SlotSource] = {
         "retour_client",
     ),
     "besoin": SlotSource(
-        "the need(s): René's statements in buckets, or a request's title and description, customer quotes",
+        "the need: a request's title and description, or René's statements, customer quotes",
         True,
         "besoin",
+    ),
+    "groupe": SlotSource(
+        "a group of needs to write requests from: René's statements in buckets, customer quotes",
+        True,
+        "groupe",
+    ),
+    "demande": SlotSource(
+        "the request a story is drafted from: its title and description, model text written from customer "
+        "words",
+        True,
+        "demande",
     ),
     "besoins": SlotSource(
         "one feedback's or one request's needs: René's statements written from customer text, the "

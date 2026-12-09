@@ -179,7 +179,7 @@ async def test_a_rationale_is_written_again_only_when_its_facts_moved() -> None:
     rows = await latest(judgments)
     assert rows[1].run_id == 2 and rows[1].judgment.rationale_run_id == 2
     assert rows[1].fingerprint == judgments.rows[0].fingerprint  # the judgment kept, its fingerprint too
-    assert rows[1].facts.prompt_versions["explain_ranks"] == "explain_ranks v4"
+    assert rows[1].facts.prompt_versions["explain_ranks"] == "explain_ranks v5"
 
 
 async def test_only_the_horizon_is_explained_and_the_pos_ceiling_wins() -> None:

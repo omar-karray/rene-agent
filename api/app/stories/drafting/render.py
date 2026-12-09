@@ -2,9 +2,9 @@
 
 Trusted canon in the system part (the modules, the personas, the reference story as the format example, the
 cited wiki headings); untrusted text in the user part, delimited and defused (`model_io.defuse`, rule 11): the
-request (`<besoin>`, model text), each need shown as a `<retour_client index="n">` block (René's statement,
+request (`<demande>`, model text), each need shown as a `<retour_client index="n">` block (René's statement,
 the customer's verbatim quotes, channel, segment, module, and what the documentation says of it when it is a
-known limit or a confirmed defect), the theme's problems numbered (`<problemes>`, model text). v1's
+known limit or a reported defect), the theme's problems numbered (`<problemes>`, model text). v1's
 `render_personas` and `render_example` move here unchanged, with `reference_example`, `render_story` and
 `render_critique` (the critic, the revision and the estimate read a story in the same field form).
 """
@@ -19,11 +19,11 @@ from app.stories.model import UserStory
 from app.stories.review.invest import InvestCriterion
 
 NO_SEGMENT = "inconnu"  # the sender matched no account
-GROUNDED_AS: Mapping[Resolution, str] = {"known_limit": "limite connue", "defect": "défaut confirmé"}
+GROUNDED_AS: Mapping[Resolution, str] = {"known_limit": "limite connue", "defect": "défaut signalé"}
 
 
 def render_request(story_input: StoryInput) -> str:
-    """The request's title and description, delimited (by the template's `<besoin>`) and defused: model text
+    """The request's title and description, delimited (by the template's `<demande>`) and defused: model text
     written from customer words."""
     return defuse(f"Titre : {story_input.title}\nDescription : {story_input.description}")
 

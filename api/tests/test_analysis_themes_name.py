@@ -67,8 +67,8 @@ def answering(*answers: dict[str, Any] | Exception) -> SchemaModel:
     return SchemaModel(answer)
 
 
-def test_the_prompt_is_v2_its_instructions_hold_no_customer_slot_and_it_speaks_of_requests() -> None:
-    assert PROMPT.ref == "name_themes v2" and len(PROMPT.history) == 2
+def test_the_prompt_is_v3_its_instructions_hold_no_customer_slot_and_it_speaks_of_requests() -> None:
+    assert PROMPT.ref == "name_themes v3" and len(PROMPT.history) == 3
     system = PROMPT.render_system()
     assert "<demande" in system and "user_problems" in system and "Aucun chiffre" in system
 

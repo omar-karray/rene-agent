@@ -78,7 +78,9 @@ _IN_WORDS: dict[Relation, str] = {
 class ComparisonAnswer(BaseModel):
     """The reason comes before the verdict, so the model compares in words before it picks a relation."""
 
-    reference_id: str = Field(max_length=10, description="L'identifiant de la référence, par exemple BL-03.")
+    reference_id: str = Field(
+        max_length=10, description="L'identifiant de la référence, tel qu'il est listé ci-dessus."
+    )
     why: str = Field(min_length=10, max_length=300)
     relation: AnswerRelation
 

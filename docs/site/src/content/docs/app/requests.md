@@ -72,7 +72,7 @@ A bug request carries a severity badge, « Bug · S1 », « Bug · S2 » or 
 
 **Blocking** means at least 2 accounts reported it at urgency 3 (something is broken). **Wide** means at least 5 accounts, or one enterprise account. The age of the reports is shown but does not change the severity. The page states the rule with the numbers in use (« Bloquant : au moins 2 comptes en urgence 3 (quelque chose est cassé). Large : au moins 5 comptes, ou un grand compte. L'ancienneté s'affiche, elle ne change pas la gravité. ») and lists the facts: the accounts blocked (« aucun compte bloqué », « 1 compte bloqué », « 9 comptes bloqués »), the accounts touched with the enterprise ones among them, when the bug was reported (« signalé du … au … »), the reports of the last 14 days, and « Voir les n signalements lus » (see the reports read). A feedback addressed to an AI is set aside and named: « Retour … écarté : il contient des instructions adressées à l'IA. »
 
-In the demo data, 18 bugs are triaged: 11 are S1, one is S2 and 6 are S3. The most severe, « Rétablir la fiabilité des réponses de l'assistant Spart AI », is S1 with 18 accounts. [Bug triage](/method/bug-triage/) explains the rule; the bugs are listed by severity in the right-hand pane of « Priorisation » ([Prioritization](/app/prioritization/#the-lanes)).
+In the demo data, 18 bugs are triaged: 11 are S1, one is S2 and 6 are S3. The most severe, « Rétablir la fiabilité des réponses de l'assistant Spart AI », is S1 with 18 accounts. [Bug triage](/method/bug-triage/) explains the rule; the bugs are listed by severity in the « Bugs » block of « Priorisation », under the features ([Prioritization](/app/prioritization/#features-and-bugs)).
 
 ## Related
 

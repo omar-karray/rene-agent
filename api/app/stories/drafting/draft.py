@@ -1,7 +1,7 @@
 """`StoryDrafter` (S1): the draft and the revision, one model call each, checked by code (hard rule 2).
 
-`draft` reads a `StoryInput` (`draft_story` v2); `revise` reads the same input, the current story under the
-same need numbers, and the critic's fixes (`revise_story` v2). Both answer a `StoryDraft`, go through the same
+`draft` reads a `StoryInput` (`draft_story` v3); `revise` reads the same input, the current story under the
+same need numbers, and the critic's fixes (`revise_story` v3). Both answer a `StoryDraft`, go through the same
 checks (`check.check_draft`) and mapping (`check.to_story`), so a revision can only cite what a draft could.
 They raise `LLMUnavailable` (provider unreachable) or `LLMOutputError` (invalid after the retry).
 
@@ -26,7 +26,7 @@ from app.core.redaction import Pseudonymizer
 from app.seed.world import World
 from app.stories.basis.model import StoryInput
 from app.stories.basis.problems import problem_index
-from app.stories.drafting.check import check_draft, to_story
+from app.stories.drafting.check import check_draft, source_figures, to_story
 from app.stories.drafting.render import (
     reference_example,
     render_critique,
@@ -91,7 +91,7 @@ class StoryDrafter:
 
     def _blocks(self, story_input: StoryInput) -> dict[str, str]:
         return {
-            "besoin": render_request(story_input),
+            "demande": render_request(story_input),
             "problemes": render_problems(story_input.problems),
             "retours": render_needs(story_input.needs, self.module_names),
         }
@@ -117,7 +117,10 @@ class StoryDrafter:
         self, router: LLMRouter, story_input: StoryInput, messages: list[BaseMessage]
     ) -> Structured[StoryDraft]:
         lexicon = await self.names.lexicon()
-        check = check_draft(len(story_input.needs), len(story_input.problems), self.persona_ids, lexicon)
+        figures = source_figures(story_input, self.modules)
+        check = check_draft(
+            len(story_input.needs), len(story_input.problems), self.persona_ids, lexicon, figures
+        )
         return await router.structured(StoryDraft, messages, check=check)
 
     @staticmethod

@@ -6,7 +6,6 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
-  LabelList,
   Line,
   LineChart,
   Tooltip,
@@ -20,7 +19,6 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   anyRunning,
-  areaBars,
   count,
   incompleteLines,
   missRows,
@@ -34,7 +32,6 @@ import {
   tiles,
   trendRows,
   unansweredLine,
-  type AreaBar,
   type MissRow,
   type ModelColor,
   type ModelRef,
@@ -46,6 +43,8 @@ import { cn } from "@/lib/utils";
 import { QueryError } from "../_components/status";
 import { benchApi } from "./bench-api";
 import { CodeGatesSection } from "./bench-code-gates";
+import { VersusSection } from "./bench-versus";
+import { SessionsPicker } from "./session-picker";
 
 /*
  * « Results » (ADR-096): one bench pass across sets, model against model. By default the latest golden pass (the
@@ -54,19 +53,15 @@ import { CodeGatesSection } from "./bench-code-gates";
  * lib/bench-results.ts. Answers are grouped by the model that answered, whatever the chat. A turn that never got its
  * chance is « not answered », out of every rate, said in a banner with its cause. Each chart has a table view; a
  * click opens the session's Score in the workbench. Colour: one per model (blue, magenta, grey for any further one),
- * verdicts in the signal colours with their labels; English only (ADR-025). « Code's gates » (TC.34a,
- * `bench-code-gates.tsx`): what code refused on the answers' way, in tables.
+ * in every chart and every popover beside the model's name; verdicts in the signal colours with their labels; English
+ * only (ADR-025). « Code's gates » (TC.34a, `bench-code-gates.tsx`): what code refused on the answers' way, in tables.
+ * « Comparison » (TC.34 part 8, `bench-versus.tsx`) took the place of « By area »: two sides per area, what changed,
+ * the tools, and a side panel with each answer and its trace.
  */
 
 const POLL_MS = 5000;
 const AXIS_TICK = { className: "fill-muted-foreground font-mono text-xs" };
 const COLOR: Record<ModelColor, string> = { "model-1": "var(--model-1)", "model-2": "var(--model-2)", "model-other": "var(--model-other)" };
-const VERDICTS = [
-  { key: "pass", label: "pass", fill: "var(--ok-dot)" },
-  { key: "partial", label: "partial", fill: "var(--warn-dot)" },
-  { key: "fail", label: "fail", fill: "var(--bad-dot)" },
-  { key: "notAnswered", label: "not answered", fill: "var(--dot-off)" },
-] as const;
 
 export function BenchResults({ onOpen }: { onOpen: (at: OpenAt) => void }) {
   const [given, setGiven] = useState<number[] | null>(null);
@@ -82,12 +77,12 @@ export function BenchResults({ onOpen }: { onOpen: (at: OpenAt) => void }) {
       <SelectionBar results={r} given={given} onGiven={setGiven} />
       {results.error && <QueryError error={results.error} />}
       {!r && results.isPending && <Skeleton className="h-64" />}
-      {r && <Body r={r} onOpen={onOpen} />}
+      {r && <Body r={r} given={given} onOpen={onOpen} />}
     </div>
   );
 }
 
-function Body({ r, onOpen }: { r: Results; onOpen: (at: OpenAt) => void }) {
+function Body({ r, given, onOpen }: { r: Results; given: number[] | null; onOpen: (at: OpenAt) => void }) {
   const setOf = new Map(r.selection.sessions.map((s) => [s.session_id, s.set_id]));
   const open = (session: number, question: string | null = null) => {
     const setId = setOf.get(session);
@@ -108,12 +103,7 @@ function Body({ r, onOpen }: { r: Results; onOpen: (at: OpenAt) => void }) {
       <Banners r={r} />
       <Tiles r={r} />
       <ModelLegend models={r.models} colors={colors} />
-      <Section
-        title="By area"
-        hint="Each area's session, one bar per model: code's verdicts, and the turns that were not answered. Click a bar to open the session's Score."
-        chart={<AreaChart r={r} onOpen={open} />}
-        table={<AreaTable r={r} onOpen={open} />}
-      />
+      <VersusSection given={given} onOpen={onOpen} />
       <WhyMissed r={r} colors={colors} onOpen={open} />
       <CodeGatesSection r={r} onOpen={open} />
       <Section
@@ -153,6 +143,13 @@ function SelectionBar({
         <Button size="sm" variant="outline" aria-pressed={given === null} className={cn(given === null && "bg-muted")} onClick={() => onGiven(null)}>
           Latest golden pass
         </Button>
+        <SessionsPicker
+          shown={results?.selection.sessions ?? []}
+          onRead={(ids) => {
+            setDraft(ids.join(", "));
+            onGiven(ids);
+          }}
+        />
         <form
           className="flex items-center gap-1.5"
           onSubmit={(e) => {
@@ -161,7 +158,7 @@ function SelectionBar({
           }}
         >
           <label htmlFor="results-sessions" className="text-xs text-muted-foreground">
-            or sessions
+            or type ids
           </label>
           <Input
             id="results-sessions"
@@ -287,169 +284,10 @@ function Section({ title, hint, chart, table, below }: { title: string; hint: st
 const TH = "py-1 pr-3 text-left font-normal text-muted-foreground";
 const TD = "py-1 pr-3 font-mono tabular-nums";
 
+type TipOf = { r: Results; colors: Map<string, ModelColor> };
+
 function Tip({ children }: { children: ReactNode }) {
   return <div className="max-w-80 space-y-0.5 rounded-md border bg-popover px-3 py-2 text-xs shadow-sm">{children}</div>;
-}
-
-// ── By area ─────────────────────────────────────────────────────────────────────────────────────────────────────
-
-const ROW_PX = 26;
-
-function AreaChart({ r, onOpen }: { r: Results; onOpen: (session: number) => void }) {
-  const bars = areaBars(r);
-  const byId = new Map(bars.map((b) => [b.id, b]));
-  // the direct label rides on a hair of a bar at the stack's end: Recharts draws no label on a bar of no size
-  const data = bars.map((b) => ({ ...b, end: 0.0001 }));
-  // whole-answer ticks up to the longest bar (the hair would push an automatic domain to the next round number)
-  const most = Math.max(1, ...bars.map((b) => b.pass + b.partial + b.fail + b.notAnswered));
-  const step = Math.max(1, Math.ceil(most / 4));
-  const ticks = Array.from({ length: Math.floor(most / step) + 1 }, (_, i) => i * step);
-  return (
-    <figure className="space-y-2">
-      <VerdictLegend />
-      <div role="img" aria-label={`Code's verdicts per area and model, ${bars.length} bars; the table view lists them`}>
-        <BarChart
-          responsive
-          layout="vertical"
-          data={data}
-          style={{ width: "100%", height: bars.length * ROW_PX + 32 }}
-          margin={{ top: 4, right: 210, bottom: 4, left: 8 }}
-          barCategoryGap={4}
-        >
-          <CartesianGrid horizontal={false} strokeDasharray="2 4" className="stroke-border" />
-          <XAxis type="number" domain={[0, most + 0.001]} ticks={ticks} tick={AXIS_TICK} axisLine={false} tickLine={false} />
-          <YAxis
-            type="category"
-            dataKey="id"
-            width={250}
-            axisLine={false}
-            tickLine={false}
-            interval={0}
-            tick={(props: { x: number | string; y: number | string; payload: { value: unknown } }) => (
-              <AreaTick x={Number(props.x)} y={Number(props.y)} bar={byId.get(String(props.payload.value))} />
-            )}
-          />
-          <Tooltip cursor={{ className: "fill-muted/60" }} content={(props) => <AreaTip {...props} />} />
-          {VERDICTS.map((v) => (
-            <Bar
-              key={v.key}
-              dataKey={v.key}
-              stackId="v"
-              fill={v.fill}
-              stroke="var(--background)"
-              strokeWidth={1}
-              isAnimationActive={false}
-              className="cursor-pointer"
-              onClick={(entry) => onOpen((entry as unknown as { payload: AreaBar }).payload.sessionId)}
-            />
-          ))}
-          <Bar dataKey="end" stackId="v" fill="transparent" isAnimationActive={false}>
-            <LabelList
-              dataKey="label"
-              content={(props) => (
-                // a plain <text>: Recharts' own label wraps when the bar ends near the plot's edge
-                <text
-                  x={Number(props.x) + Number(props.width) + 6}
-                  y={Number(props.y) + Number(props.height) / 2}
-                  dy={4}
-                  className="fill-muted-foreground font-mono text-xs"
-                >
-                  {String(props.value)}
-                </text>
-              )}
-            />
-          </Bar>
-        </BarChart>
-      </div>
-    </figure>
-  );
-}
-
-function AreaTick({ x, y, bar }: { x: number; y: number; bar: AreaBar | undefined }) {
-  if (!bar) return null;
-  return (
-    <g transform={`translate(${x},${y})`}>
-      {bar.first && (
-        <text x={-238} dy={-1} textAnchor="start" className="fill-foreground text-xs" lang="fr">
-          {bar.area.length > 22 ? `${bar.area.slice(0, 21)}…` : bar.area}
-        </text>
-      )}
-      <text dx={-6} dy={4} textAnchor="end" className="fill-muted-foreground font-mono text-[11px]">
-        {bar.name.length > 26 ? `${bar.name.slice(0, 25)}…` : bar.name}
-      </text>
-    </g>
-  );
-}
-
-function AreaTip({ active, payload }: Pick<TooltipContentProps<ValueType, NameType>, "active" | "payload">) {
-  const bar = active ? (payload?.[0]?.payload as AreaBar | undefined) : undefined;
-  if (!bar) return null;
-  return (
-    <Tip>
-      <p className="font-medium">
-        <span lang="fr">{bar.area}</span> · {bar.name}
-      </p>
-      <p className="font-mono tabular-nums">
-        ✓ {bar.pass} · ~ {bar.partial} · ✗ {bar.fail} · {bar.notAnswered} not answered
-        {bar.running ? ` · ${bar.running} running` : ""}
-        {bar.unchecked ? ` · ${bar.unchecked} for you to judge` : ""}
-      </p>
-      <p className="text-muted-foreground">
-        pass rate {percent(bar.passRate)} of {bar.judged} judged · session #{bar.sessionId} · click to open its Score
-      </p>
-    </Tip>
-  );
-}
-
-function VerdictLegend() {
-  return (
-    <ul className="flex flex-wrap gap-x-4 text-xs text-muted-foreground" aria-label="Verdicts">
-      {VERDICTS.map((v) => (
-        <li key={v.key} className="flex items-center gap-1.5">
-          <span aria-hidden className="inline-block size-2.5 rounded-sm" style={{ background: v.fill }} />
-          {v.label}
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-function AreaTable({ r, onOpen }: { r: Results; onOpen: (session: number) => void }) {
-  return (
-    <table className="w-full text-xs">
-      <thead>
-        <tr>
-          {["Area", "Model", "Pass", "Partial", "Fail", "Not answered", "Pass rate", "Session"].map((h) => (
-            <th key={h} className={TH}>
-              {h}
-            </th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {areaBars(r).map((b) => (
-          <tr key={b.id} className="border-t">
-            <td className="py-1 pr-3" lang="fr">
-              {b.first ? b.area : ""}
-            </td>
-            <td className="py-1 pr-3 font-mono">{b.name}</td>
-            <td className={TD}>{b.pass}</td>
-            <td className={TD}>{b.partial}</td>
-            <td className={TD}>{b.fail}</td>
-            <td className={TD}>{b.notAnswered}</td>
-            <td className={TD}>
-              {percent(b.passRate)} <span className="text-muted-foreground">of {b.judged}</span>
-            </td>
-            <td className="py-1 pr-3">
-              <Button size="xs" variant="link" className="h-auto p-0 font-mono" onClick={() => onOpen(b.sessionId)}>
-                #{b.sessionId}
-              </Button>
-            </td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  );
 }
 
 // ── Why it missed ───────────────────────────────────────────────────────────────────────────────────────────────
@@ -539,7 +377,7 @@ function MissChart({
         <CartesianGrid horizontal={false} strokeDasharray="2 4" className="stroke-border" />
         <XAxis type="number" allowDecimals={false} tick={AXIS_TICK} axisLine={false} tickLine={false} />
         <YAxis type="category" dataKey="label" width={140} tick={AXIS_TICK} axisLine={false} tickLine={false} interval={0} />
-        <Tooltip cursor={{ className: "fill-muted/60" }} content={(props) => <MissTip {...props} r={r} />} />
+        <Tooltip cursor={{ className: "fill-muted/60" }} content={(props) => <MissTip {...props} r={r} colors={colors} />} />
         {r.models.map((m) => (
           <Bar
             key={m.key}
@@ -558,7 +396,7 @@ function MissChart({
   );
 }
 
-function MissTip({ active, payload, r }: Pick<TooltipContentProps<ValueType, NameType>, "active" | "payload"> & { r: Results }) {
+function MissTip({ active, payload, r, colors }: Pick<TooltipContentProps<ValueType, NameType>, "active" | "payload"> & TipOf) {
   const row = active ? (payload?.[0]?.payload as MissRow | undefined) : undefined;
   if (!row) return null;
   return (
@@ -567,7 +405,8 @@ function MissTip({ active, payload, r }: Pick<TooltipContentProps<ValueType, Nam
         {row.label} <span className="font-mono text-muted-foreground">{row.check}</span>
       </p>
       {r.models.map((m) => (
-        <p key={m.key} className="font-mono tabular-nums">
+        <p key={m.key} className="flex items-center gap-1.5 font-mono tabular-nums">
+          <Swatch color={colors.get(m.key) ?? "model-other"} />
           {m.name}: {row.counts[m.key] ?? 0}
         </p>
       ))}
@@ -638,7 +477,7 @@ function SpeedChart({ r, colors }: { r: Results; colors: Map<string, ModelColor>
             unit=" s"
           />
           <YAxis type="category" dataKey="label" width={110} tick={AXIS_TICK} axisLine={false} tickLine={false} />
-          <Tooltip cursor={{ className: "fill-muted/60" }} content={(props) => <SpeedTip {...props} r={r} />} />
+          <Tooltip cursor={{ className: "fill-muted/60" }} content={(props) => <SpeedTip {...props} r={r} colors={colors} />} />
           {r.models.map((m) => (
             <Bar
               key={m.key}
@@ -657,14 +496,15 @@ function SpeedChart({ r, colors }: { r: Results; colors: Map<string, ModelColor>
   );
 }
 
-function SpeedTip({ active, payload, r }: Pick<TooltipContentProps<ValueType, NameType>, "active" | "payload"> & { r: Results }) {
+function SpeedTip({ active, payload, r, colors }: Pick<TooltipContentProps<ValueType, NameType>, "active" | "payload"> & TipOf) {
   const row = active ? (payload?.[0]?.payload as ReturnType<typeof speedRows>[number] | undefined) : undefined;
   if (!row) return null;
   return (
     <Tip>
       <p className="font-medium">{row.label}</p>
       {r.models.map((m) => (
-        <p key={m.key} className="font-mono tabular-nums">
+        <p key={m.key} className="flex items-center gap-1.5 font-mono tabular-nums">
+          <Swatch color={colors.get(m.key) ?? "model-other"} />
           {m.name}: {secs(row.values[m.key])} over {r.speed[m.key]?.answers ?? 0} answers
         </p>
       ))}
@@ -722,7 +562,7 @@ function TrendChart({ r, colors }: { r: Results; colors: Map<string, ModelColor>
         <CartesianGrid vertical={false} strokeDasharray="2 4" className="stroke-border" />
         <XAxis dataKey="label" tick={AXIS_TICK} axisLine={{ className: "stroke-border" }} tickLine={false} padding={{ left: 24, right: 24 }} />
         <YAxis domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} unit="%" width={44} tick={AXIS_TICK} axisLine={false} tickLine={false} />
-        <Tooltip cursor={{ className: "stroke-border" }} content={(props) => <TrendTip {...props} r={r} />} />
+        <Tooltip cursor={{ className: "stroke-border" }} content={(props) => <TrendTip {...props} r={r} colors={colors} />} />
         {r.trend.map((s) => {
           const color = COLOR[colors.get(s.model) ?? "model-other"];
           return (
@@ -760,7 +600,7 @@ function TrendChart({ r, colors }: { r: Results; colors: Map<string, ModelColor>
   );
 }
 
-function TrendTip({ active, payload, r }: Pick<TooltipContentProps<ValueType, NameType>, "active" | "payload"> & { r: Results }) {
+function TrendTip({ active, payload, r, colors }: Pick<TooltipContentProps<ValueType, NameType>, "active" | "payload"> & TipOf) {
   const row = active ? (payload?.[0]?.payload as TrendRow | undefined) : undefined;
   if (!row) return null;
   return (
@@ -771,6 +611,7 @@ function TrendTip({ active, payload, r }: Pick<TooltipContentProps<ValueType, Na
         const name = r.models.find((m) => m.key === s.model)?.name ?? s.model;
         return (
           <p key={s.model} className="font-mono tabular-nums">
+            <Swatch color={colors.get(s.model) ?? "model-other"} className="mr-1.5 align-middle" />
             {name}: {point ? `${percent(point.pass_rate)} (${point.passed}/${point.judged})` : "no complete session"}
             {point?.partial && <span className="block font-sans text-warn">partial: no {point.missing.join(", ")}</span>}
           </p>

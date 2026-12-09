@@ -42,6 +42,7 @@ import { TestCard } from "./test-card";
  * A chat with « No model » is left out of ▶ and ↻. In conversation, ▶ and ↻ ask the question as the next turn of each chat's conversation (↻ asks it again as a new
  * turn: replaying the conversation up to it comes later, with the scenarios). On a set taken from a real conversation
  * (TC.31), the recorded chat is never asked, and code expects nothing of the question: the PO's verdict judges it.
+ * Beside each chat's dot, a checkbox puts that turn in the relaunch selection (TC.34 part 2, `bench-selection.tsx`).
  */
 
 const FIELD =
@@ -129,7 +130,20 @@ function IconAction({ icon: Icon, label, hint, disabled, onClick }: { icon: Luci
   );
 }
 
-function StatusDots({ question, slots, scores }: { question: BenchQuestion; slots: readonly Slot[]; scores: Partial<Record<Slot, AnswerScore>> | null }) {
+function StatusDots({
+  question,
+  slots,
+  scores,
+  ticked,
+  onTick,
+}: {
+  question: BenchQuestion;
+  slots: readonly Slot[];
+  scores: Partial<Record<Slot, AnswerScore>> | null;
+  /** The cells ticked for a relaunch (TC.34 part 2), and how to tick one. */
+  ticked: Record<Slot, boolean>;
+  onTick: (slot: Slot) => void;
+}) {
   return (
     <span className="flex shrink-0 items-center gap-1.5">
       {slots.map((slot) => {
@@ -137,6 +151,15 @@ function StatusDots({ question, slots, scores }: { question: BenchQuestion; slot
         const words = `René ${slot.toUpperCase()}: ${DOT[state].label}`;
         return (
           <span key={slot} className="flex items-center gap-0.5">
+            <input
+              type="checkbox"
+              checked={ticked[slot]}
+              onChange={() => onTick(slot)}
+              onClick={(e) => e.stopPropagation()}
+              aria-label={`Select ${question.id} in René ${slot.toUpperCase()} for a relaunch`}
+              title={`Select ${question.id} in René ${slot.toUpperCase()} for a relaunch`}
+              className="size-3 accent-foreground"
+            />
             <span aria-hidden className="font-mono text-[10px] text-muted-foreground" title={words}>
               {slot.toUpperCase()}
             </span>
@@ -274,6 +297,8 @@ export function BenchQuestionCard({
   mode,
   conversations,
   scores,
+  ticked,
+  onTick,
   unfolded,
   onFold,
   onAsk,
@@ -290,6 +315,9 @@ export function BenchQuestionCard({
   conversations: Record<Slot, Conversation> | undefined;
   /** Code's verdict per chat on the latest answer; null: the session is not scored. */
   scores: Partial<Record<Slot, AnswerScore>> | null;
+  /** The cells ticked for a relaunch (TC.34 part 2), and how to tick one. */
+  ticked: Record<Slot, boolean>;
+  onTick: (slot: Slot) => void;
   unfolded: boolean;
   onFold: () => void;
   onAsk: (slots: Slot[]) => void;
@@ -395,7 +423,7 @@ export function BenchQuestionCard({
           </>
         )}
         <span className="ml-auto flex shrink-0 items-center gap-1">
-          <StatusDots question={question} slots={shownSlots.length ? shownSlots : SLOTS} scores={scores} />
+          <StatusDots question={question} slots={shownSlots.length ? shownSlots : SLOTS} scores={scores} ticked={ticked} onTick={onTick} />
           <IconAction icon={Play} label={`Launch ${question.id}`} hint={launchHint} disabled={fresh.length === 0} onClick={() => onAsk(fresh)} />
           <IconAction icon={RotateCw} label={`Relaunch ${question.id}`} hint={relaunchHint} disabled={again.length === 0} onClick={() => onAsk(again)} />
         </span>

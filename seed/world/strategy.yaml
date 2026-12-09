@@ -71,8 +71,8 @@ scoring:
       value: 3
       label: Massif
       rubric: >
-        Débloque directement un OKR du semestre (signature ou renouvellement Enterprise, churn TPE / PME)
-        ou lève un blocage qui empêche les clients concernés d'utiliser Cadenza.
+        Débloque directement un OKR du semestre (un de ses résultats clés attend cette demande) ou lève
+        un blocage qui empêche les clients concernés d'utiliser Cadenza.
   # Confiance (TV.1, décision 4) : quatre critères, volume en comptes distincts, diversité, accord, et
   # l'ancrage (au moins un besoin que la documentation confirme : limite connue ou défaut). high_criteria
   # remplis ou plus → high, medium_criteria → medium, moins → low. min_items reste celui du classement v1

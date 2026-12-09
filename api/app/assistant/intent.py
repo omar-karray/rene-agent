@@ -57,7 +57,7 @@ NONE = "(aucun)"
 
 
 class IntentAnswer(BaseModel):
-    """`read_intent` v1: what the PO wants, how sure the read is, and a what-if's arguments."""
+    """`read_intent.md` v3's answer: what the PO wants, how sure the read is, a what-if's arguments."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -145,7 +145,7 @@ async def read_by_model(router: LLMRouter, asked: Asked) -> Reading:
         value.kind,
         "model",
         confidence=value.confidence,
-        simulation=value.simulation if value.kind == "what_if" else None,
+        simulation=pruned(value.simulation) if value.kind == "what_if" else None,
         seconds=round(result.seconds, 2),
         attempts=result.attempts,
         tokens=result.tokens,
@@ -155,6 +155,17 @@ async def read_by_model(router: LLMRouter, asked: Asked) -> Reading:
 async def read(router: LLMRouter, asked: Asked) -> Reading:
     """Code's read when it holds, else the model's."""
     return read_by_code(asked) or await read_by_model(router, asked)
+
+
+def pruned(simulation: SimulateRankingArgs | None) -> SimulateRankingArgs | None:
+    """The simulation the model read, without the changes that carry no value (a request named, nothing
+    supposed of it: « moitié moins d'effort » has no figure to read, Gemma, intent eval 2026-12-09); None
+    when nothing is left to suppose, so the agent loop takes the turn (rule 1: the router computes none)."""
+    if simulation is None:
+        return None
+    kept = [c for c in simulation.changes if c.impact_level or c.effort_points or c.moscow]
+    left = simulation.model_copy(update={"changes": kept})
+    return left if supposes(left) else None
 
 
 def supposes(simulation: SimulateRankingArgs | None) -> bool:

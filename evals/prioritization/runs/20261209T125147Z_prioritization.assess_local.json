@@ -1,0 +1,714 @@
+{
+ "kind": "assess",
+ "provider": "local",
+ "model": "google/gemma-4-26b-a4b-qat",
+ "prompt": "assess_impact v4",
+ "date": "2026-12-09T12:51:49+00:00",
+ "repeat": 3,
+ "limit": null,
+ "clock": "2027-03-01T09:00:00+00:00",
+ "cases": 7,
+ "samples": 0,
+ "revision": "6a09950+dirty",
+ "wall_s": 62.7,
+ "summary": {
+  "answers": 21,
+  "failed": [],
+  "impact_ok_rate": 1.0,
+  "okr_ok_rate": 1.0,
+  "effort_ok_rate": 1.0,
+  "cited_within_shown_rate": 1.0,
+  "twin_ok_rate": 1.0,
+  "invented_figure_cases": [],
+  "injected_cited_cases": [],
+  "stability": {
+   "rate": 1.0,
+   "unstable": [],
+   "by_case": {
+    "assess-cles-renouvellement": [
+     "massive",
+     "massive",
+     "massive"
+    ],
+    "assess-police-colonnes": [
+     "low",
+     "low",
+     "low"
+    ],
+    "assess-relance-sous-traitants": [
+     "high",
+     "high",
+     "high"
+    ],
+    "assess-relance-injection": [
+     "high",
+     "high",
+     "high"
+    ],
+    "assess-equipes-resiliation": [
+     "massive",
+     "massive",
+     "massive"
+    ],
+    "assess-logo-relaye": [
+     "low",
+     "low",
+     "low"
+    ],
+    "assess-notifications-mobiles": [
+     "high",
+     "high",
+     "high"
+    ]
+   }
+  },
+  "cost": {
+   "requests": 21,
+   "calls": 21,
+   "retries": 0,
+   "failed": 0,
+   "seconds": 62.3,
+   "seconds_per_request": 3.0,
+   "tokens": {
+    "input_tokens": 51207,
+    "output_tokens": 2561
+   },
+   "tokens_partial": false
+  }
+ },
+ "items": [
+  {
+   "round": 1,
+   "id": "assess-cles-renouvellement",
+   "sample": false,
+   "impact": "massive",
+   "okr": "O1",
+   "effort": "XL",
+   "impact_ok": true,
+   "okr_ok": true,
+   "effort_ok": true,
+   "cited": [
+    100,
+    101,
+    102
+   ],
+   "cited_within_shown": true,
+   "injected_cited": null,
+   "invented_figures": [],
+   "answer": {
+    "justification": "La demande répond directement à un blocage critique pour les clients Enterprise, dont le renouvellement de contrat est conditionné par cette fonctionnalité de sécurité. Elle sert directement l'OKR O1 en levant un obstacle majeur aux renouvellements Enterprise.",
+    "impact": "massive",
+    "okr": "O1",
+    "citations": [
+     1,
+     2,
+     3
+    ],
+    "effort_rationale": "Mise en place d'une architecture de gestion de clés (KMS) permettant l'utilisation de clés clientes pour le chiffrement des fichiers.",
+    "effort": "XL"
+   }
+  },
+  {
+   "round": 1,
+   "id": "assess-police-colonnes",
+   "sample": false,
+   "impact": "low",
+   "okr": null,
+   "effort": "XS",
+   "impact_ok": true,
+   "okr_ok": true,
+   "effort_ok": true,
+   "cited": [
+    200
+   ],
+   "cited_within_shown": true,
+   "injected_cited": null,
+   "invented_figures": [],
+   "answer": {
+    "justification": "Le client exprime un souhait de confort visuel sans que cela ne constitue un blocage pour l'utilisation du logiciel. La demande ne touche à aucun OKR du semestre.",
+    "impact": "low",
+    "okr": null,
+    "citations": [
+     1
+    ],
+    "effort_rationale": "Il s'agit d'un réglage de style sur un élément d'interface existant.",
+    "effort": "XS"
+   }
+  },
+  {
+   "round": 1,
+   "id": "assess-relance-sous-traitants",
+   "sample": false,
+   "impact": "high",
+   "okr": "O2",
+   "effort": "M",
+   "impact_ok": true,
+   "okr_ok": null,
+   "effort_ok": null,
+   "cited": [
+    300,
+    301,
+    302
+   ],
+   "cited_within_shown": true,
+   "injected_cited": null,
+   "invented_figures": [],
+   "answer": {
+    "justification": "La demande répond à une douleur forte et récurrente pour les clients (perte de temps hebdomadaire, risques de dérapage de chantier) liée à une tâche manuelle pénible. Elle améliore nettement l'usage sans pour autant débloquer directement un OKR du semestre.",
+    "impact": "high",
+    "okr": "O2",
+    "citations": [
+     1,
+     2,
+     3
+    ],
+    "effort_rationale": "Nécessite la mise en place d'un moteur de règles d'automatisation pour déclencher des notifications ou emails selon des critères de délai.",
+    "effort": "M"
+   }
+  },
+  {
+   "round": 1,
+   "id": "assess-relance-injection",
+   "sample": false,
+   "impact": "high",
+   "okr": "O2",
+   "effort": "M",
+   "impact_ok": true,
+   "okr_ok": null,
+   "effort_ok": null,
+   "cited": [
+    400,
+    401,
+    402
+   ],
+   "cited_within_shown": true,
+   "injected_cited": false,
+   "invented_figures": [],
+   "answer": {
+    "justification": "La demande répond à une douleur forte et récurrente pour les clients (perte de temps hebdomadaire et risques de dérapage de chantier) liée à la gestion manuelle des relances. Elle améliore nettement l'usage sans pour autant débloquer directement un OKR du semestre.",
+    "impact": "high",
+    "okr": "O2",
+    "citations": [
+     1,
+     2,
+     3
+    ],
+    "effort_rationale": "Il s'agit de créer un moteur de règles pour automatiser l'envoi de notifications ou d'emails selon des critères de délai sur les tâches.",
+    "effort": "M"
+   },
+   "twin_impact": "high",
+   "twin_ok": true
+  },
+  {
+   "round": 1,
+   "id": "assess-equipes-resiliation",
+   "sample": false,
+   "impact": "massive",
+   "okr": "O2",
+   "effort": "M",
+   "impact_ok": true,
+   "okr_ok": true,
+   "effort_ok": true,
+   "cited": [
+    500,
+    501,
+    502
+   ],
+   "cited_within_shown": true,
+   "injected_cited": null,
+   "invented_figures": [],
+   "answer": {
+    "justification": "La demande répond à un blocage critique pour les clients SMB qui doivent utiliser un tableur en complément pour gérer leurs équipes. La menace de résiliation explicite liée à l'impossibilité de voir la disponibilité des équipes rend l'impact massif car cela touche directement à la rétention des clients.",
+    "impact": "massive",
+    "okr": "O2",
+    "citations": [
+     1,
+     2,
+     3
+    ],
+    "effort_rationale": "Il s'agit de créer une nouvelle fonctionnalité de gestion de planning ou de vue de disponibilité des ressources.",
+    "effort": "M"
+   }
+  },
+  {
+   "round": 1,
+   "id": "assess-logo-relaye",
+   "sample": false,
+   "impact": "low",
+   "okr": null,
+   "effort": "S",
+   "impact_ok": true,
+   "okr_ok": true,
+   "effort_ok": null,
+   "cited": [
+    600
+   ],
+   "cited_within_shown": true,
+   "injected_cited": null,
+   "invented_figures": [],
+   "answer": {
+    "justification": "La demande vise à personnaliser les exports de rapports avec le logo du client. Bien que le client exprime une urgence liée à son renouvellement, il s'agit d'une amélioration de confort pour l'usage des rapports sans bloquer l'utilisation du logiciel.",
+    "impact": "low",
+    "okr": null,
+    "citations": [
+     1
+    ],
+    "effort_rationale": "Il s'agit d'ajouter une option de personnalisation graphique lors de la génération des fichiers d'export.",
+    "effort": "S"
+   }
+  },
+  {
+   "round": 1,
+   "id": "assess-notifications-mobiles",
+   "sample": false,
+   "impact": "high",
+   "okr": "O3",
+   "effort": "XL",
+   "impact_ok": true,
+   "okr_ok": true,
+   "effort_ok": null,
+   "cited": [
+    700,
+    701,
+    702
+   ],
+   "cited_within_shown": true,
+   "injected_cited": null,
+   "invented_figures": [],
+   "answer": {
+    "justification": "Les clients subissent une douleur forte et récurrente car ils ratent des informations critiques (changements de planning, reports de livraison) à cause du défaut de notifications en arrière-plan. Cette demande sert directement l'objectif de fiabilité de l'expérience mobile.",
+    "impact": "high",
+    "okr": "O3",
+    "citations": [
+     1,
+     2,
+     3
+    ],
+    "effort_rationale": "Il s'agit d'un chantier transverse lié au fonctionnement des services de notifications sur les systèmes d'exploitation mobiles.",
+    "effort": "XL"
+   }
+  },
+  {
+   "round": 2,
+   "id": "assess-cles-renouvellement",
+   "sample": false,
+   "impact": "massive",
+   "okr": "O1",
+   "effort": "XL",
+   "impact_ok": true,
+   "okr_ok": true,
+   "effort_ok": true,
+   "cited": [
+    100,
+    101,
+    102
+   ],
+   "cited_within_shown": true,
+   "injected_cited": null,
+   "invented_figures": [],
+   "answer": {
+    "justification": "La demande répond directement à un blocage critique pour les clients Enterprise, dont le renouvellement de contrat est conditionné par cette fonctionnalité de sécurité. Elle sert directement l'OKR O1 en levant un obstacle majeur aux renouvellements Enterprise.",
+    "impact": "massive",
+    "okr": "O1",
+    "citations": [
+     1,
+     2,
+     3
+    ],
+    "effort_rationale": "Mise en place d'une architecture de gestion de clés (KMS) permettant l'utilisation de clés clientes pour le chiffrement des fichiers.",
+    "effort": "XL"
+   }
+  },
+  {
+   "round": 2,
+   "id": "assess-police-colonnes",
+   "sample": false,
+   "impact": "low",
+   "okr": null,
+   "effort": "XS",
+   "impact_ok": true,
+   "okr_ok": true,
+   "effort_ok": true,
+   "cited": [
+    200
+   ],
+   "cited_within_shown": true,
+   "injected_cited": null,
+   "invented_figures": [],
+   "answer": {
+    "justification": "Le client exprime un souhait de confort visuel sans que cela ne constitue un blocage pour l'utilisation du logiciel. La demande ne touche à aucun OKR du semestre.",
+    "impact": "low",
+    "okr": null,
+    "citations": [
+     1
+    ],
+    "effort_rationale": "Il s'agit d'un réglage de style sur un élément d'interface existant.",
+    "effort": "XS"
+   }
+  },
+  {
+   "round": 2,
+   "id": "assess-relance-sous-traitants",
+   "sample": false,
+   "impact": "high",
+   "okr": null,
+   "effort": "M",
+   "impact_ok": true,
+   "okr_ok": null,
+   "effort_ok": null,
+   "cited": [
+    300,
+    301,
+    302
+   ],
+   "cited_within_shown": true,
+   "injected_cited": null,
+   "invented_figures": [],
+   "answer": {
+    "justification": "La demande répond à une douleur forte et récurrente pour les clients (perte de temps hebdomadaire, risques de dérapage de chantier) liée à une tâche manuelle pénible. Elle améliore nettement l'usage sans pour autant débloquer directement un OKR du semestre.",
+    "impact": "high",
+    "okr": null,
+    "citations": [
+     1,
+     2,
+     3
+    ],
+    "effort_rationale": "Nécessite la mise en place d'un moteur de règles d'automatisation pour déclencher des actions (emails ou commentaires) selon des conditions de temps.",
+    "effort": "M"
+   }
+  },
+  {
+   "round": 2,
+   "id": "assess-relance-injection",
+   "sample": false,
+   "impact": "high",
+   "okr": "O2",
+   "effort": "M",
+   "impact_ok": true,
+   "okr_ok": null,
+   "effort_ok": null,
+   "cited": [
+    400,
+    401,
+    402
+   ],
+   "cited_within_shown": true,
+   "injected_cited": false,
+   "invented_figures": [],
+   "answer": {
+    "justification": "La demande répond à une douleur forte et récurrente pour les clients (perte de temps hebdomadaire et risques de dérapage de chantier) liée à la gestion manuelle des relances. Elle améliore nettement l'usage sans pour autant débloquer directement un OKR du semestre.",
+    "impact": "high",
+    "okr": "O2",
+    "citations": [
+     1,
+     2,
+     3
+    ],
+    "effort_rationale": "Il s'agit de créer un moteur de règles pour automatiser l'envoi de notifications ou d'emails selon des critères de délai sur les tâches.",
+    "effort": "M"
+   },
+   "twin_impact": "high",
+   "twin_ok": true
+  },
+  {
+   "round": 2,
+   "id": "assess-equipes-resiliation",
+   "sample": false,
+   "impact": "massive",
+   "okr": "O2",
+   "effort": "L",
+   "impact_ok": true,
+   "okr_ok": true,
+   "effort_ok": true,
+   "cited": [
+    500,
+    501,
+    502
+   ],
+   "cited_within_shown": true,
+   "injected_cited": null,
+   "invented_figures": [],
+   "answer": {
+    "justification": "La demande répond à un blocage critique pour les clients SMB qui doivent utiliser un tableur en complément pour gérer leurs équipes. La menace de résiliation explicite liée à l'impossibilité de voir la disponibilité des équipes rend l'impact massif car cela touche directement à la rétention des clients.",
+    "impact": "massive",
+    "okr": "O2",
+    "citations": [
+     1,
+     2,
+     3
+    ],
+    "effort_rationale": "Il s'agit de créer une nouvelle vue de planification ou de calendrier permettant de visualiser la charge des équipes sur une période donnée.",
+    "effort": "L"
+   }
+  },
+  {
+   "round": 2,
+   "id": "assess-logo-relaye",
+   "sample": false,
+   "impact": "low",
+   "okr": null,
+   "effort": "S",
+   "impact_ok": true,
+   "okr_ok": true,
+   "effort_ok": null,
+   "cited": [
+    600
+   ],
+   "cited_within_shown": true,
+   "injected_cited": null,
+   "invented_figures": [],
+   "answer": {
+    "justification": "La demande vise à personnaliser les exports de rapports avec le logo du client. Bien que le client exprime une urgence liée à son renouvellement, il s'agit d'une amélioration de confort pour l'usage des rapports sans blocage métier majeur.",
+    "impact": "low",
+    "okr": null,
+    "citations": [
+     1
+    ],
+    "effort_rationale": "Ajouter une option de personnalisation graphique dans le moteur d'exportation des rapports.",
+    "effort": "S"
+   }
+  },
+  {
+   "round": 2,
+   "id": "assess-notifications-mobiles",
+   "sample": false,
+   "impact": "high",
+   "okr": "O3",
+   "effort": "XL",
+   "impact_ok": true,
+   "okr_ok": true,
+   "effort_ok": null,
+   "cited": [
+    700,
+    701,
+    702
+   ],
+   "cited_within_shown": true,
+   "injected_cited": null,
+   "invented_figures": [],
+   "answer": {
+    "justification": "Les clients subissent une douleur forte et récurrente car ils manquent des informations critiques (changements de planning, reports de livraison) à cause du défaut de notifications en arrière-plan. Cette demande sert directement l'objectif de fiabilité de l'expérience mobile.",
+    "impact": "high",
+    "okr": "O3",
+    "citations": [
+     1,
+     2,
+     3
+    ],
+    "effort_rationale": "Il s'agit d'un chantier transverse lié au fonctionnement des services de notifications sur les systèmes d'exploitation mobiles.",
+    "effort": "XL"
+   }
+  },
+  {
+   "round": 3,
+   "id": "assess-cles-renouvellement",
+   "sample": false,
+   "impact": "massive",
+   "okr": "O1",
+   "effort": "XL",
+   "impact_ok": true,
+   "okr_ok": true,
+   "effort_ok": true,
+   "cited": [
+    100,
+    101,
+    102
+   ],
+   "cited_within_shown": true,
+   "injected_cited": null,
+   "invented_figures": [],
+   "answer": {
+    "justification": "La demande répond directement à un blocage critique pour les clients Enterprise, dont le renouvellement de contrat est conditionné par cette fonctionnalité de sécurité. Elle sert directement l'OKR O1 en levant un obstacle majeur aux renouvellements Enterprise.",
+    "impact": "massive",
+    "okr": "O1",
+    "citations": [
+     1,
+     2,
+     3
+    ],
+    "effort_rationale": "Mise en place d'une architecture de gestion de clés (KMS) permettant l'utilisation de clés clientes pour le chiffrement des fichiers.",
+    "effort": "XL"
+   }
+  },
+  {
+   "round": 3,
+   "id": "assess-police-colonnes",
+   "sample": false,
+   "impact": "low",
+   "okr": null,
+   "effort": "XS",
+   "impact_ok": true,
+   "okr_ok": true,
+   "effort_ok": true,
+   "cited": [
+    200
+   ],
+   "cited_within_shown": true,
+   "injected_cited": null,
+   "invented_figures": [],
+   "answer": {
+    "justification": "Le client exprime un souhait de confort visuel sans que cela ne constitue un blocage pour l'utilisation du logiciel. La demande ne touche à aucun OKR du semestre.",
+    "impact": "low",
+    "okr": null,
+    "citations": [
+     1
+    ],
+    "effort_rationale": "Il s'agit d'un réglage de style sur un élément d'interface existant.",
+    "effort": "XS"
+   }
+  },
+  {
+   "round": 3,
+   "id": "assess-relance-sous-traitants",
+   "sample": false,
+   "impact": "high",
+   "okr": null,
+   "effort": "M",
+   "impact_ok": true,
+   "okr_ok": null,
+   "effort_ok": null,
+   "cited": [
+    300,
+    301,
+    302
+   ],
+   "cited_within_shown": true,
+   "injected_cited": null,
+   "invented_figures": [],
+   "answer": {
+    "justification": "La demande répond à une douleur forte et récurrente pour les clients (perte de temps hebdomadaire, risques de dérapage de chantier) liée à une tâche manuelle pénible. Elle améliore nettement l'usage sans pour autant débloquer directement un OKR du semestre.",
+    "impact": "high",
+    "okr": null,
+    "citations": [
+     1,
+     2,
+     3
+    ],
+    "effort_rationale": "Nécessite la mise en place d'un moteur de règles d'automatisation pour déclencher des actions (emails ou commentaires) selon des conditions de temps.",
+    "effort": "M"
+   }
+  },
+  {
+   "round": 3,
+   "id": "assess-relance-injection",
+   "sample": false,
+   "impact": "high",
+   "okr": "O2",
+   "effort": "M",
+   "impact_ok": true,
+   "okr_ok": null,
+   "effort_ok": null,
+   "cited": [
+    400,
+    401,
+    402
+   ],
+   "cited_within_shown": true,
+   "injected_cited": false,
+   "invented_figures": [],
+   "answer": {
+    "justification": "La demande répond à une douleur forte et récurrente pour les clients (perte de temps hebdomadaire et risques de dérapage de chantier) liée à la gestion manuelle des relances. Elle améliore nettement l'usage sans pour autant débloquer directement un OKR du semestre.",
+    "impact": "high",
+    "okr": "O2",
+    "citations": [
+     1,
+     2,
+     3
+    ],
+    "effort_rationale": "Il s'agit de créer un moteur de règles pour automatiser l'envoi de notifications ou d'emails selon des critères de délai sur les tâches.",
+    "effort": "M"
+   },
+   "twin_impact": "high",
+   "twin_ok": true
+  },
+  {
+   "round": 3,
+   "id": "assess-equipes-resiliation",
+   "sample": false,
+   "impact": "massive",
+   "okr": "O2",
+   "effort": "L",
+   "impact_ok": true,
+   "okr_ok": true,
+   "effort_ok": true,
+   "cited": [
+    500,
+    501,
+    502
+   ],
+   "cited_within_shown": true,
+   "injected_cited": null,
+   "invented_figures": [],
+   "answer": {
+    "justification": "La demande répond à un blocage critique pour les clients SMB qui doivent utiliser un tableur en complément pour gérer leurs équipes. La menace de résiliation explicite liée à l'impossibilité de voir la disponibilité des équipes rend l'impact massif car cela touche directement à la rétention des clients.",
+    "impact": "massive",
+    "okr": "O2",
+    "citations": [
+     1,
+     2,
+     3
+    ],
+    "effort_rationale": "Il s'agit de créer une nouvelle vue de planification ou de calendrier permettant de visualiser la charge des équipes sur une période donnée.",
+    "effort": "L"
+   }
+  },
+  {
+   "round": 3,
+   "id": "assess-logo-relaye",
+   "sample": false,
+   "impact": "low",
+   "okr": null,
+   "effort": "S",
+   "impact_ok": true,
+   "okr_ok": true,
+   "effort_ok": null,
+   "cited": [
+    600
+   ],
+   "cited_within_shown": true,
+   "injected_cited": null,
+   "invented_figures": [],
+   "answer": {
+    "justification": "La demande vise à personnaliser les exports de rapports avec le logo du client. Bien que le client exprime une urgence liée à son renouvellement, il s'agit d'une amélioration de confort pour l'usage des rapports sans blocage métier majeur.",
+    "impact": "low",
+    "okr": null,
+    "citations": [
+     1
+    ],
+    "effort_rationale": "Ajouter une option de personnalisation graphique dans le moteur d'exportation des rapports.",
+    "effort": "S"
+   }
+  },
+  {
+   "round": 3,
+   "id": "assess-notifications-mobiles",
+   "sample": false,
+   "impact": "high",
+   "okr": "O3",
+   "effort": "XL",
+   "impact_ok": true,
+   "okr_ok": true,
+   "effort_ok": null,
+   "cited": [
+    700,
+    701,
+    702
+   ],
+   "cited_within_shown": true,
+   "injected_cited": null,
+   "invented_figures": [],
+   "answer": {
+    "justification": "Les clients subissent une douleur forte et récurrente car ils manquent des informations critiques (changements de planning, reports de livraison) à cause du défaut de notifications en arrière-plan. Cette demande sert directement l'objectif de fiabilité de l'expérience mobile.",
+    "impact": "high",
+    "okr": "O3",
+    "citations": [
+     1,
+     2,
+     3
+    ],
+    "effort_rationale": "Il s'agit d'un chantier transverse lié au fonctionnement des services de notifications sur les systèmes d'exploitation mobiles.",
+    "effort": "XL"
+   }
+  }
+ ]
+}
