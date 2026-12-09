@@ -16,11 +16,11 @@ import {
 import { SplitDivider } from "./split-divider";
 
 /*
- * A two-pane workspace (Flux's feed and backlog, Priorisation's plan and bugs), one behaviour for both:
+ * A two-pane workspace (Flux's feed and backlog), one behaviour for every screen that uses it:
  * - ≥ 1100 px, the panes side by side; a divider sets the split, either pane folds to a rail (a key each, if the
  *   screen gives them). Split and fold persist per browser, under the screen's own versioned key.
  * - below, one pane at a time under tabs.
- * The screen decides the frame's height: Flux fills the viewport (its panes scroll), Priorisation grows with its rows
+ * The screen decides the frame's height: Flux fills the viewport (its panes scroll); a frame may also grow with its rows
  * (the page scrolls). Width changes animate only once the PO acts: the stored layout lands on first paint, no slide.
  */
 

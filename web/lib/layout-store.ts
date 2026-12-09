@@ -3,10 +3,10 @@
 import { useCallback, useSyncExternalStore } from "react";
 
 /*
- * A screen's layout, one per browser (where its dividers sit, which panes are folded): a tiny external store over
- * localStorage. The server renders `fallback`, the stored layout takes over once hydrated. Keys are versioned: a later
- * shape gets a new key, and old browsers fall back to the default instead of misreading. Flux's workspace and the
- * console's question workbench each keep theirs.
+ * A screen's layout, one per browser (where its dividers sit, which panes or blocks are folded): a tiny external store
+ * over localStorage. The server renders `fallback`, the stored layout takes over once hydrated. Keys are versioned: a
+ * later shape gets a new key, and old browsers fall back to the default instead of misreading. Flux's workspace,
+ * Priorisation's plan blocks and the console's question workbench each keep theirs.
  */
 
 export type LayoutStore<T> = {

@@ -5,8 +5,8 @@ import { cn } from "@/lib/utils";
 import type { SplitLimits } from "@/lib/workspace-layout";
 
 /*
- * The hairline between two panes of a workspace, draggable (Flux's feed and backlog, Priorisation's plan and bugs, the
- * console's question workbench). Vertical, it sits between a left and a right pane and sets the left one's share of the
+ * The hairline between two panes of a workspace, draggable (Flux's feed and backlog, the console's question
+ * workbench). Vertical, it sits between a left and a right pane and sets the left one's share of the
  * width; horizontal, between a top and a bottom pane and sets the top one's share of the height. Its words come from
  * the screen that uses it: the product's dictionaries, English in the console.
  */

@@ -1,13 +1,21 @@
 "use client";
 
-import { Fragment } from "react";
-import { Bug, ListOrdered } from "lucide-react";
+import { Fragment, useCallback, type ReactNode } from "react";
+import { Bug, ChevronRight, ListOrdered, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Pane } from "@/components/workspace/pane";
-import type { PaneFold } from "@/components/workspace/two-panes";
 import type { Dictionary } from "@/lib/i18n/fr";
 import { formatDate, formatNumber, type Locale } from "@/lib/i18n/locale";
-import { featureSections, pinOf, type BugItem, type FeatureItem, type MoveView, type PlanNotRanked, type PlanView } from "@/lib/plan";
+import { createLayoutStore } from "@/lib/layout-store";
+import { featureSections, pinOf, type FeatureItem, type MoveView, type PlanNotRanked, type PlanView } from "@/lib/plan";
+import {
+  DEFAULT_PLAN_BLOCKS,
+  isBlockFolded,
+  parsePlanBlocks,
+  PLAN_BLOCKS_KEY,
+  planBlockCounts,
+  togglePlanBlock,
+  type PlanBlockId,
+} from "@/lib/plan-blocks";
 import { SEGMENTS } from "@/lib/product";
 import { cn } from "@/lib/utils";
 import { AiText } from "../_components/ai";
@@ -25,48 +33,127 @@ import { PinMarker, PinnedOverCapacity } from "../_components/plan-pin";
 import { IsolatedTag, TITLE_LINK } from "../_components/request-tags";
 import { SignalBadge } from "../_components/status";
 import { Num, SectionLabel } from "../_components/text";
-import { BUGS_PANE_ID, PLAN_PANE_ID } from "./workspace";
+
+/*
+ * The « Plan » tab, stacked (TU.12 follow-up, owner 2026-12-09): the features block at full width, then the bugs
+ * block, each folding under its header. The folds are kept per browser (`lib/plan-blocks.ts`): the server renders both
+ * open, the stored folds take over once hydrated.
+ */
 
 const COLUMNS = 10; // the features table's columns, for the section and cut-line rows
 
+const BLOCKS_STORE = createLayoutStore(PLAN_BLOCKS_KEY, parsePlanBlocks, DEFAULT_PLAN_BLOCKS);
+
+/** Which blocks are folded, and the toggle the headers call. */
+export function usePlanBlocks(): { folded: (id: PlanBlockId) => boolean; toggle: (id: PlanBlockId) => void } {
+  const state = BLOCKS_STORE.useLayout();
+  const toggle = useCallback((id: PlanBlockId) => BLOCKS_STORE.write(togglePlanBlock(BLOCKS_STORE.read(), id)), []);
+  return { folded: (id) => isBlockFolded(state, id), toggle };
+}
+
 /**
- * « Fonctionnalités » (review §7.5 point 2), the workspace's left pane (TU.12): the plan in plan order, cut into its
- * MoSCoW categories (Won't reads « Pas cet horizon »), the RICE rank as a column, the next-sprint line drawn after the
+ * One foldable block of the plan: a header that is its fold button (chevron, icon, title, a mono count, an optional
+ * note), then its hints and its body, hidden while folded (kept mounted).
+ */
+function PlanBlock({
+  id,
+  title,
+  icon: Icon,
+  count,
+  countLabel,
+  note,
+  folded,
+  onToggle,
+  intro,
+  children,
+}: {
+  id: PlanBlockId;
+  title: string;
+  icon: LucideIcon;
+  count: number;
+  /** The count in words, for screen readers. */
+  countLabel: string;
+  /** After the count, on the header (the bugs' S1). */
+  note?: ReactNode;
+  folded: boolean;
+  onToggle: () => void;
+  /** Hint lines under the header. */
+  intro: ReactNode;
+  children: ReactNode;
+}) {
+  const bodyId = `plan-block-${id}`;
+  return (
+    <section aria-labelledby={`${bodyId}-title`}>
+      <h2 id={`${bodyId}-title`}>
+        <button
+          type="button"
+          aria-expanded={!folded}
+          aria-controls={bodyId}
+          onClick={onToggle}
+          className="group flex w-full items-center gap-2 rounded-xl px-4 py-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-inset"
+        >
+          <ChevronRight
+            aria-hidden
+            className={cn(
+              "size-4 shrink-0 text-muted-foreground transition-transform group-hover:text-foreground motion-reduce:transition-none",
+              !folded && "rotate-90",
+            )}
+          />
+          <Icon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+          <span className="text-sm font-medium">{title}</span>
+          <span aria-hidden className="font-mono text-xs text-muted-foreground tabular-nums">
+            · {count}
+          </span>
+          <span className="sr-only">, {countLabel}</span>
+          {note}
+        </button>
+      </h2>
+      <div id={bodyId} hidden={folded}>
+        <div className="flex flex-col gap-1 px-4 pb-3">{intro}</div>
+        {children}
+      </div>
+    </section>
+  );
+}
+
+/**
+ * « Fonctionnalités » (review §7.5 point 2), the plan's first block: the plan in plan order, cut into its MoSCoW
+ * categories (Won't reads « Pas cet horizon »), the RICE rank as a column, the next-sprint line drawn after the
  * `cut_line`-th row; under it, the requests not ranked and why. The PO's pinned rows carry a pin (her pinned-in ones
- * open the plan, ADR-092), and the pane says when they exceed the sprint's points. A what-if's moves show as ghost
+ * open the plan, ADR-092), and the block says when they exceed the sprint's points. A what-if's moves show as ghost
  * arrows on the rows they move (« irait en n° 2 »): nothing is saved. Every number is the API's.
  */
-export function PlanPane({
+export function FeaturesBlock({
   plan,
   moves,
-  fold,
+  folded,
+  onToggle,
   locale,
   t,
 }: {
   plan: PlanView;
   moves: ReadonlyMap<number, MoveView>;
-  fold: PaneFold;
+  folded: boolean;
+  onToggle: () => void;
   locale: Locale;
   t: Dictionary;
 }) {
+  const count = planBlockCounts(plan).features;
   return (
-    <Pane
-      id={PLAN_PANE_ID}
-      label={t.plan.features}
+    <PlanBlock
+      id="features"
       title={t.plan.features}
       icon={ListOrdered}
-      side="left"
-      count={plan.features.length}
-      countLabel={t.plan.featureCount(plan.features.length)}
-      toolbar={
-        <div className="flex flex-col gap-1 px-4 pb-3">
+      count={count}
+      countLabel={t.plan.featureCount(count)}
+      folded={folded}
+      onToggle={onToggle}
+      intro={
+        <>
           <p className="text-xs text-muted-foreground">{t.plan.featuresHint}</p>
           <PinnedOverCapacity view={plan} locale={locale} t={t} />
-        </div>
+        </>
       }
-      labels={t.common.panes}
-      shortcut="["
-      {...fold}
     >
       {plan.features.length === 0 ? (
         <p className="border-t p-5 text-sm text-muted-foreground">{t.plan.empty}</p>
@@ -74,7 +161,7 @@ export function PlanPane({
         <FeatureTable plan={plan} moves={moves} locale={locale} t={t} />
       )}
       <NotRankedList items={plan.unscored} t={t} />
-    </Pane>
+    </PlanBlock>
   );
 }
 
@@ -198,7 +285,7 @@ function FeatureRow({
           </span>
         )}
       </td>
-      <td className="max-w-80 px-3 py-2.5">
+      <td className="min-w-60 px-3 py-2.5">
         <p className="flex items-start gap-1.5">
           {item.waiting_proposal_id != null && <ProposalDot t={t} />}
           <PinMarker pin={pinOf(item)} t={t} />
@@ -268,29 +355,53 @@ function FeatureRow({
 }
 
 /**
- * « Bugs », the workspace's right pane (TU.12): by severity, inside the reserve, S1 first with its banner (review §7.5
- * point 2). Folded, its rail still says how many S1 wait.
+ * « Bugs » (review §7.5 point 2), the plan's second block: by severity, inside the reserve, S1 first with its banner.
+ * Triaged by René, never sent to Plane (ADR-042): the block says so. Folded, its header still says how many S1 wait.
  */
-export function BugPane({ bugs, fold, locale, t }: { bugs: BugItem[]; fold: PaneFold; locale: Locale; t: Dictionary }) {
-  const now = bugs.filter((b) => b.now).length;
+export function BugsBlock({
+  plan,
+  folded,
+  onToggle,
+  locale,
+  t,
+}: {
+  plan: PlanView;
+  folded: boolean;
+  onToggle: () => void;
+  locale: Locale;
+  t: Dictionary;
+}) {
+  const { bugs: count, s1: now } = planBlockCounts(plan);
+  const { bugs } = plan;
   const f = t.plan.bugFacts;
   return (
-    <Pane
-      id={BUGS_PANE_ID}
-      label={t.plan.bugs}
+    <PlanBlock
+      id="bugs"
       title={t.plan.bugs}
       icon={Bug}
-      side="right"
-      count={bugs.length}
-      countLabel={t.plan.bugCount(bugs.length)}
-      railNote={now > 0 ? t.plan.bugsNowShort(now) : null}
-      toolbar={<p className="px-4 pb-3 text-xs text-muted-foreground">{t.plan.bugsHint}</p>}
-      labels={t.common.panes}
-      shortcut="]"
-      {...fold}
+      count={count}
+      countLabel={t.plan.bugCount(count)}
+      note={
+        now > 0 && (
+          <>
+            <span aria-hidden className="font-mono text-xs font-medium text-bad tabular-nums">
+              · {t.plan.bugsNowShort(now)}
+            </span>
+            <span className="sr-only">, {t.plan.bugsNow(now)}</span>
+          </>
+        )
+      }
+      folded={folded}
+      onToggle={onToggle}
+      intro={
+        <>
+          <p className="text-xs text-muted-foreground">{t.plan.bugsHint}</p>
+          <p className="text-xs text-muted-foreground">{t.plan.bugsNotInPlane}</p>
+        </>
+      }
     >
       {now > 0 && (
-        <p role="status" className="mx-3 mb-3 rounded-md border border-bad-line bg-bad-subtle px-3 py-2 text-sm font-medium text-bad">
+        <p role="status" className="mx-4 mb-3 rounded-md border border-bad-line bg-bad-subtle px-3 py-2 text-sm font-medium text-bad">
           {t.plan.bugsNow(now)}
         </p>
       )}
@@ -302,7 +413,7 @@ export function BugPane({ bugs, fold, locale, t }: { bugs: BugItem[]; fold: Pane
             const last = bug.last ? formatDate(bug.last, locale) : null;
             const segments = SEGMENTS.filter((s) => bug.accounts[s]);
             return (
-              <li key={bug.request_id} className="flex flex-col gap-1 p-3 text-sm">
+              <li key={bug.request_id} className="flex flex-col gap-1 px-4 py-3 text-sm">
                 <p className="flex flex-wrap items-center gap-2">
                   <SignalBadge signal={bug.severity} title={t.triage.levels[bug.severity]}>
                     {t.triage.badge(bug.severity)}
@@ -331,11 +442,11 @@ export function BugPane({ bugs, fold, locale, t }: { bugs: BugItem[]; fold: Pane
           })}
         </ul>
       )}
-    </Pane>
+    </PlanBlock>
   );
 }
 
-/** « Non classées », each with its reason, in French: the plan pane's last block. */
+/** « Non classées », each with its reason, in French: the features block's last part. */
 function NotRankedList({ items, t }: { items: PlanNotRanked[]; t: Dictionary }) {
   if (items.length === 0) return null;
   return (
