@@ -16,6 +16,8 @@ import {
 } from "@/lib/guided";
 import { formatKey } from "@/lib/keys";
 import type { Dictionary } from "@/lib/i18n/fr";
+import { ObjectKey } from "@/components/object-key";
+import { AiText } from "../ai";
 import { Num } from "../text";
 import { ProposalCard } from "./proposal-card";
 import { KeyedText, RefChip } from "./refs";
@@ -72,11 +74,15 @@ export function GuidedStep({ step, onGuided }: { step: Step; onGuided?: OnGuided
       )}
       {story && story.length > 0 && (
         <div className="flex flex-col gap-1">
-          {story.map((line, i) => (
-            <p key={i}>
-              <KeyedText text={line} />
-            </p>
-          ))}
+          {story.map((line, i) =>
+            typeof line === "string" ? (
+              <p key={i}>
+                <KeyedText text={line} />
+              </p>
+            ) : (
+              <NothingToPlace key={i} head={line.head} feedbackId={line.feedbackId} warned={line.warned} />
+            ),
+          )}
         </div>
       )}
       {view && <Where view={view} />}
@@ -152,10 +158,12 @@ function Where({ view }: { view: NonNullable<Step["view"]> }) {
  * René's story of a step, in the UI's words from code's data (`guided.lines.story`): what the answer did, a feedback
  * named behind the card, each feedback read and what he found, another proposal of the same feedback, the totals.
  */
-function storyLines(story: GuidedStory, current: number | null, t: Dictionary): string[] {
+type StoryLine = string | { head: string; feedbackId: number; warned: string };
+
+function storyLines(story: GuidedStory, current: number | null, t: Dictionary): StoryLine[] {
   const s = t.flux.guided.story;
   const fb = (id: number) => formatKey("feedback", id);
-  const lines: string[] = [];
+  const lines: StoryLine[] = [];
   const a = story.answered;
   if (a) {
     const applied = a.outcome === "applied" || a.outcome === "edited";
@@ -172,12 +180,51 @@ function storyLines(story: GuidedStory, current: number | null, t: Dictionary): 
   story.took.forEach((took, i) => {
     const following = i > 0 || (a !== null && !took.again);
     const head = `${following ? `${s.following} ` : ""}${s.took(fb(took.feedback_id), took.again)} : `;
-    if (took.needs === 0 || took.proposals === 0) lines.push(head + s.nothing);
-    else lines.push(head + s.found(took.needs) + (took.proposals > 1 ? ` ${s.first}` : ""));
+    const warned = took.flagged ? ` ${s.flaggedNow}` : "";
+    if (took.needs === 0 || took.proposals === 0) lines.push({ head, feedbackId: took.feedback_id, warned });
+    else lines.push(head + s.found(took.needs) + (took.proposals > 1 ? ` ${s.first}` : "") + warned);
   });
   if (story.another) lines.push(s.another);
   if (story.found && story.found.feedback > 0) lines.push(s.total(story.found));
+  const flagged = story.found?.flagged ?? [];
+  if (flagged.length > 0) lines.push(s.flaggedEnd(flagged.map(fb).join(", "), flagged.length));
   return lines;
+}
+
+/**
+ * A feedback with nothing to propose. A compliment is said as one, with the customer's account and the key sentence
+ * of René's reading (« Super content du serveur MCP »); anything else, « rien à vous proposer ». The feedback is read
+ * from the API (its kind, key quote and account: the reading René just saved), never from the model's words.
+ */
+function NothingToPlace({ head, feedbackId, warned }: { head: string; feedbackId: number; warned: string }) {
+  const t = useT();
+  const s = t.flux.guided.story;
+  const feedback = useQuery({ queryKey: ["feedback", feedbackId], queryFn: () => api.feedback(feedbackId) });
+  const f = feedback.data;
+  if (f?.kind !== "praise") {
+    return (
+      <p>
+        <KeyedText text={head + s.nothing + warned} />
+      </p>
+    );
+  }
+  return (
+    <p>
+      <KeyedText text={head + s.praise} />
+      {f.account && (
+        <>
+          {" "}
+          {f.account.name} <ObjectKey type="account" label={f.account.id} className="text-xs" /> {s.happy}
+        </>
+      )}
+      {f.key_quote && (
+        <>
+          {" "}
+          <AiText lang="fr">« {f.key_quote} »</AiText>
+        </>
+      )}
+    </p>
+  );
 }
 
 /** Why code refused the step; a title's own problem after it. */

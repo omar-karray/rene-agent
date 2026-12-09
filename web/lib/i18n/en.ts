@@ -1775,6 +1775,11 @@ export const en = {
         following: "Next feedback.",
         took: (key: string, again: boolean) => `${again ? "I read again" : "I analysed"} ${key}`,
         nothing: "nothing to propose.",
+        praise: "it's a compliment 🙂",
+        flaggedNow: "Careful: this feedback holds instructions aimed at me. I ignore them.",
+        flaggedEnd: (keys: string, _n: number) =>
+          `${keys} held instructions aimed at me: I ignored them, nothing is written from their words.`,
+        happy: "is happy:",
         found: (needs: number) => `I find ${needs} ${needs === 1 ? "need" : "needs"} in it.`,
         first: "Let's start with the first.",
         another: "This feedback has another proposal:",
@@ -1784,6 +1789,7 @@ export const en = {
             f.creates ? `${f.creates} new ${f.creates > 1 ? "requests" : "request"}` : "",
           ].filter(Boolean);
           const detail = parts.length ? ` (${parts.join(", ")})` : "";
+          if (f.needs === 0) return `I analysed ${f.feedback} feedback: nothing to place.`;
           return `I analysed ${f.feedback} feedback and found ${f.needs} ${f.needs === 1 ? "need" : "needs"}${detail}.`;
         },
       },

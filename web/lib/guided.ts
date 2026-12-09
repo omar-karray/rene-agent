@@ -84,9 +84,18 @@ export type GuidedRefusal = "not_on_screen" | "nothing_waiting" | "not_paused" |
 export type GuidedButton = { action: GuidedAction | "resume"; proposal_id?: number; title?: string };
 
 /** What the session found, counted by code: feedback taken, their open needs, those joining a request, new requests. */
-export type GuidedFound = { feedback: number; needs: number; joins: number; creates: number };
+export type GuidedFound = { feedback: number; needs: number; joins: number; creates: number; flagged?: number[] };
 /** A feedback the step read, and what René found in it (`again`: read again after « Réanalyser »). */
-export type GuidedTook = { feedback_id: number; needs: number; proposals: number; joins: number; creates: number; again: boolean };
+export type GuidedTook = {
+  feedback_id: number;
+  needs: number;
+  proposals: number;
+  joins: number;
+  creates: number;
+  /** Its text held an instruction aimed at the AI (rule 11): René says he ignores it. */
+  flagged?: boolean;
+  again: boolean;
+};
 /** What the PO's answer did, with the proposal's own words (the need and the request it joined, or the new title). */
 export type GuidedAnswered = {
   outcome: GuidedOutcome;

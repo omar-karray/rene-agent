@@ -221,6 +221,7 @@ def took_of(driven: Driven) -> list[dict[str, Any]]:
             "proposals": seen["proposals"],
             "joins": seen.get("joins", 0),
             "creates": seen.get("creates", 0),
+            "flagged": "flagged" in seen["notes"],
             "again": driven.move == "reread" and i == len(taken) - 1,
         }
         for i, seen in enumerate(taken)
@@ -261,12 +262,28 @@ def _took_line(took: Mapping[str, Any], *, following: bool) -> str:
     key = format_key("feedback", took["feedback_id"])
     verb = "J'ai relu" if took["again"] else "J'ai analysé"
     head = f"{'Retour suivant. ' if following else ''}{verb} {key}"
+    warned = " " + FLAGGED_NOW if took["flagged"] else ""
     if took["needs"] == 0 or took["proposals"] == 0:
-        return f"{head} : rien à vous proposer."
+        return f"{head} : rien à vous proposer.{warned}"
     line = f"{head} : j'y trouve {_needs(took['needs'])}."
     if took["proposals"] > 1:
         line += " Je commence par le premier."
-    return line
+    return line + warned
+
+
+FLAGGED_NOW = "Attention : ce retour contient des consignes qui me sont adressées. Je les ignore."
+
+
+def _flagged_line(found: Found) -> str:
+    """The session's end: the feedback that held instructions aimed at René, said again."""
+    if not found.flagged:
+        return ""
+    keys = ", ".join(format_key("feedback", i) for i in found.flagged)
+    held = "contenait" if len(found.flagged) == 1 else "contenaient"
+    return (
+        f"{keys} {held} des consignes qui m'étaient adressées : je les ai ignorées, rien n'est rédigé à "
+        "partir de ses mots."
+    )
 
 
 def _found_line(found: Found) -> str:
@@ -279,6 +296,8 @@ def _found_line(found: Found) -> str:
         plural = "s" if found.creates > 1 else ""
         parts.append(f"{found.creates} nouvelle{plural} demande{plural}")
     detail = f" ({', '.join(parts)})" if parts else ""
+    if found.needs == 0:
+        return f"J'ai analysé {_feedback(found.feedback)} : rien à ranger."
     return f"J'ai analysé {_feedback(found.feedback)} et trouvé {_needs(found.needs)}{detail}."
 
 
@@ -298,7 +317,8 @@ def story_lines(told: Mapping[str, Any], before: GuidedView | None) -> list[str]
     if told["another"]:
         lines.append("Ce retour porte une autre proposition :")
     if told["found"] is not None:
-        lines.append(_found_line(Found.model_validate(told["found"])))
+        found = Found.model_validate(told["found"])
+        lines += [_found_line(found), _flagged_line(found)]
     return [line for line in lines if line]
 
 

@@ -75,6 +75,7 @@ class Found(BaseModel):
     needs: int = 0
     joins: int = 0
     creates: int = 0
+    flagged: list[int] = []  # the feedback whose text held an instruction aimed at the AI (rule 11), in order
 
 
 def found_in(seen: list[Seen]) -> Found:
@@ -83,6 +84,7 @@ def found_in(seen: list[Seen]) -> Found:
         needs=sum(s.get("needs", 0) for s in seen),
         joins=sum(s.get("joins", 0) for s in seen),
         creates=sum(s.get("creates", 0) for s in seen),
+        flagged=[s["feedback_id"] for s in seen if "flagged" in s["notes"]],
     )
 
 
