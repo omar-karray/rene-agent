@@ -146,3 +146,53 @@ def test_the_offer_lives_one_message_and_a_quoted_customer_sentence_asks_nothing
     chat.ask("oui", selected(12))
     # « Rédige une story » quoted from a customer is no ask of hers (rule 11): the classic injection world
     assert drafts.started == []
+
+
+# ── Rev 2 layer 0: the beta's failures, expected to fail until their layer (strict: unmark them then) ────
+# Thread 3921ae00. The PO's own words, as typed in the beta: the replay of a failure, not phrasing-set text.
+@pytest.mark.xfail(strict=True, reason="rev 2 layer 3: L2.2, the wording gates go (ADR-112)")
+@pytest.mark.parametrize("message", ["crée moi le draft", "rediger le draf", "une autre storie"])
+def test_a_story_asked_in_the_po_s_own_typed_words_is_drafted(message: str) -> None:
+    """`STORY_INTENT` missed these three asks, so `draft_story` on the request the PO selected was refused as
+    « pas demandé » six times. Rev 2: provenance (the PO selected it) bounds the write, not a regex."""
+    drafts = FakeDrafts()
+    chat = Chat(
+        tool_call("draft_story", request="REQ-12"),
+        STOP,
+        answer_json("Le brouillon attend votre validation."),
+        drafts=drafts,
+    )
+    chat.ask(message, selected(12))
+    assert drafts.started == [12]
+
+
+@pytest.mark.xfail(strict=True, reason="rev 2 layer 3: L2 rule 2 and L5.1, code drafts on « oui » (ADR-112)")
+@pytest.mark.parametrize(
+    ("offered_with", "drafted_with"),
+    [
+        ("REQ-12", "REQ-1"),  # the offer recorded, then the model retypes another key on « oui »
+        ("REQ-1", "REQ-12"),  # the model's first call named a key the PO never named: no offer recorded
+    ],
+)
+def test_a_oui_after_rene_s_offer_drafts_the_offered_request_whatever_key_the_model_types(
+    offered_with: str, drafted_with: str
+) -> None:
+    """The PO selected REQ-12 and René offered its story; the « oui » drafted nothing. Two causes in code:
+    on « oui » the model retyped another key (the beta: `REQ-1`) and was refused, though code holds the
+    offered request (`offered_draft`); and when René's first call named a key the PO never named, the refusal
+    is a plain `ToolError`, so no offer is recorded at all. Rev 2 makes the call itself; the model never
+    retypes the key. The same flow with the right key twice passes today (since ADR-110:
+    `test_a_oui_after_rene_s_offer_drafts_that_request_s_story`)."""
+    drafts = FakeDrafts()
+    chat = Chat(
+        tool_call("draft_story", request=offered_with),
+        STOP,
+        answer_json("Voulez-vous un brouillon de story pour cette demande ?"),
+        tool_call("draft_story", request=drafted_with),
+        STOP,
+        answer_json("Le brouillon attend votre validation."),
+        drafts=drafts,
+    )
+    chat.ask("Qu'en est-il de la demande 12 ?", selected(12))
+    chat.ask("oui", selected(12))
+    assert drafts.started == [12]

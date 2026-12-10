@@ -14,6 +14,7 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from langchain_core.messages import AIMessage
 
 from app.analysis.guided import session
 from app.analysis.guided.graph import GuidedContext
@@ -463,6 +464,30 @@ def test_reanalyser_typed_or_pressed_reads_the_feedback_again() -> None:
     card = chat.step()["view"]["proposal_id"]
     chat.press("Réanalyser", action="reread", proposal_id=card)
     assert chat.step()["view"]["tally"]["reread"] == 2 and chat.step()["view"]["feedback_id"] == 1
+
+
+# ── Rev 2 layer 0: the beta's failures, expected to fail until their layer (strict: unmark them then) ────
+
+
+@pytest.mark.xfail(strict=True, reason="rev 2 layer 3: L2.1, code's lines reach the model as notes (ADR-112)")
+def test_code_s_lines_never_reach_the_model_as_its_own_words() -> None:
+    """Thread 99da089d: René said « J'ai créé la nouvelle demande » with no tool call. The plan's hypothesis,
+    « taught by the transcript », confirmed here: every line code writes for a guided step (« C'est fait : la
+    demande … est créée. ») is kept in the thread as an `AIMessage` (`graph/events.say`), so on the next free
+    question the model reads code's outcomes as things it said itself, and imitates them. Rev 2: code's lines
+    reach the model as trusted notes, never as its own messages."""
+    chat = chat_on(script=(STOP, STOP, answer_json("La proposition suivante attend votre décision.")))
+    chat.ask("/analyser")
+    chat.ask("oui")
+    assert "C'est fait : la demande « Notifications par SMS » est créée." in chat.text()
+    code_lines = [a["text"] for a in chat.answers() if "guided" in a]  # written by code, no model
+
+    chat.ask("Et maintenant, on en est où ?")
+
+    said_by_the_model = [
+        str(m.content) for call in chat.model.seen for m in call if isinstance(m, AIMessage) and m.content
+    ]
+    assert code_lines and not set(code_lines) & set(said_by_the_model)
 
 
 def run(coroutine: Any) -> Any:

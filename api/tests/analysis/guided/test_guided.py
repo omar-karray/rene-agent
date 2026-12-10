@@ -11,14 +11,16 @@ The world: five unread feedback.
 - #5 holds two needs far apart (the Gantt PDF export, Asana attachments): two new requests, two proposals.
 """
 
+import asyncio
 from collections.abc import Iterator
+from contextlib import suppress
 from dataclasses import replace
 
 import pytest
 from fastapi.testclient import TestClient
 
 from app.analysis.guided import session
-from app.analysis.guided.graph import GRAPH
+from app.analysis.guided.graph import GRAPH, GuidedDecision
 from app.analysis.guided.queue import Progress, arrivals, put_next, queue_of
 from app.analysis.guided.routes import get_guided_context, refuse_while_busy
 from app.analysis.guided.session import Found
@@ -324,6 +326,91 @@ def test_the_reading_is_said_before_it_starts() -> None:
     world.ctx = replace(world.ctx, on_reading=listen)
     world.start()
     assert told == [1, 2]  # the praise read, nothing to propose, then FB-2
+
+
+# ── Rev 2 layer 0: the beta's failures, expected to fail until their layer (strict: unmark them then) ────
+# Thread 99da089d. A step that dies is simulated where the reread runs: `on_reading` is called inside
+# `read_feedback`, after `apply_decision`'s checkpoint.
+
+
+async def _killed(feedback_id: int) -> None:
+    raise RuntimeError(f"the step died while reading FB-{feedback_id} again")
+
+
+@pytest.mark.xfail(strict=True, reason="rev 2 layer 1: L3.1, a crashed step is seen and resumed (ADR-113)")
+def test_a_reread_that_dies_after_its_checkpoint_is_not_done_and_resumes() -> None:
+    """« Réanalyser » gave no answer at all: the reread's step died after its checkpoint, the session saw no
+    interrupt waiting and read it as `done` (`session.view_of`), and « Reprendre » did nothing (not paused).
+    Rev 2: the session reads `snapshot.next`, says the step crashed, and resumes it."""
+    world = World(TWO, SMS)
+    world.start()
+    world.ctx = replace(world.ctx, on_reading=_killed)
+    with suppress(RuntimeError):  # rev 2 may answer with the crash instead of raising it
+        world.decide("reread")
+    world.ctx = replace(world.ctx, on_reading=None)
+
+    assert world.view().status != "done"
+    view = world.resume()
+    assert (view.status, view.feedback_id) == ("waiting", 1)  # FB-1 read again, its card waiting
+    assert all("stats" in row for row in world.runs.runs.values())  # every step's run row closed
+
+
+@pytest.mark.xfail(
+    strict=True, reason="rev 2 layer 1: L3.3, a named feedback is queued even when read (ADR-113)"
+)
+def test_a_named_feedback_already_read_is_taken_again() -> None:
+    """`/analyser FB-885` answered « tous sont déjà lus »: the queue takes unread feedback only, so a named
+    one already read was dropped (`queue.queue_of`). Rev 2: the queue accepts the feedback the PO names even
+    when read (the chat asks « je le réanalyse ? » first, layer 4a)."""
+    world = World(SMS, PRAISE)
+    world.start()
+    world.decide("reject")  # FB-1 read, its need left open; FB-2 is praise: the queue is done
+    assert world.view().status == "done"
+
+    view = run(session.start(world.ctx, first=1))
+    assert (view.status, view.feedback_id) == ("waiting", 1)
+
+
+# ── Rev 2 layer 0, L1.4: the cancellation test ────────────────────────────────────────────────────────
+
+
+@pytest.mark.xfail(strict=True, reason="rev 2 layer 1: L1.4 and L3.1, a cancelled reread resumes (ADR-113)")
+def test_a_reread_step_cancelled_midway_resumes_and_is_never_read_as_done() -> None:
+    """The chat turn that runs a guided step is cancelled (the PO stops it, the connection drops, the server
+    restarts) while the step reads a feedback again. Today `CancelledError` is not an `Exception`: the step's
+    run row is never closed, and the session, checkpointed after `apply_decision`, reads as `done`. Rev 2: the
+    step is shielded from the turn or seen as crashed; either way it is not `done`, it resumes to the
+    feedback's card, and every run row is closed."""
+
+    async def scenario() -> None:
+        world = World(TWO, SMS)
+        first = await session.start(world.ctx)
+        assert first.proposal_id is not None
+        reading, gate = asyncio.Event(), asyncio.Event()
+
+        async def held(feedback_id: int) -> None:
+            reading.set()
+            await gate.wait()  # the reread is under way when the turn is cancelled
+
+        stepped = replace(world.ctx, on_reading=held)
+        decision = GuidedDecision(proposal_id=first.proposal_id, action="reread")
+        turn = asyncio.create_task(session.decide(stepped, decision))
+        await reading.wait()
+        turn.cancel()
+        with suppress(asyncio.CancelledError):
+            await turn
+        gate.set()
+        others = [t for t in asyncio.all_tasks() if t is not asyncio.current_task()]
+        await asyncio.gather(*others, return_exceptions=True)  # a shielded step ends on its own
+
+        view = await session.session_view(world.ctx)
+        assert view.status != "done"
+        if view.status != "waiting":
+            view = await session.resume(world.ctx)
+        assert (view.status, view.feedback_id) == ("waiting", 1)
+        assert all("stats" in row for row in world.runs.runs.values())
+
+    run(scenario())
 
 
 # ── The routes ──────────────────────────────────────────────────────────────────────────────────────
