@@ -5,7 +5,7 @@
 # PO's messages as keys or as « la demande 34 », « thème 12 ».
 #
 # 1. Replayed offline: `make test` loads this file and plays every step code performs through the real service
-#    on the in-memory store (api/tests/test_eval_writes.py), on the scratch state `start` seeds (each alias with
+#    on the in-memory store (api/tests/bench/test_writes_scenarios.py), on the scratch state `start` seeds (each alias with
 #    its title); René's expected proposals are written as his tool would. Each scenario is scored by code on the
 #    end state: the titles, the rows gone, the themes, the change log, the proposals. What it proves: no write
 #    without an approved proposal, the same state after a replay, undo restores, customer text never triggers

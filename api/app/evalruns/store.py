@@ -10,7 +10,7 @@ once, from any process: a run is never `running` forever.
 **A row is closed once.** `close` writes only a `running` row: a run the PO stopped stays stopped when its
 runner, killed a moment later, would have written `done`; an interrupted row stays interrupted.
 
-The tests use a store in memory on the same protocol (`tests/test_evalruns.py`).
+The tests use a store in memory on the same protocol (`tests/evalruns/test_evalruns.py`).
 """
 
 import contextlib

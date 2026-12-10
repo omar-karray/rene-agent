@@ -1,4 +1,4 @@
-"""Helpers other test files import, moved out of `tests/test_assistant_routes.py` (TQ pass)."""
+"""Helpers other test files import, first written for `tests/assistant/test_routes.py`."""
 
 import json
 from collections.abc import Iterator
@@ -15,7 +15,7 @@ from app.core.llm import LLMRouter
 from app.main import app
 from app.platform.llm import get_llm_router
 from tests.assistant.support.chat import ENV, Chat
-from tests.fakes import MemoryThreads
+from tests.support.fakes import MemoryThreads
 
 
 def connect(

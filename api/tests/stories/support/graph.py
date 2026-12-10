@@ -1,4 +1,4 @@
-"""Helpers other test files import, moved out of `tests/test_stories_graph.py` (TQ pass)."""
+"""Helpers other test files import, first written for `tests/stories/test_graph.py`."""
 
 import json
 from collections import Counter
@@ -27,8 +27,8 @@ from app.stories.model import NeedRef, UserStory
 from app.stories.review.critic import StoryCritic
 from app.stories.review.invest import InvestCriterion
 from tests.stories.support.estimation import estimate_answer
+from tests.stories.support.fakes import FakePlane, MemoryBasisStore, MemoryExports, MemoryStoriesStore
 from tests.stories.support.review import WORLD, RecordingModel, critique
-from tests.stories_fakes import FakePlane, MemoryBasisStore, MemoryExports, MemoryStoriesStore
 from tests.support.calls import ENV
 
 CRITIC = StoryCritic.from_world(WORLD)

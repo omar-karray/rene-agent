@@ -1,8 +1,8 @@
-"""Helpers other test files import, moved out of `tests/test_prioritization_ranking.py` (TQ pass)."""
+"""Helpers other test files import, first written for `tests/prioritization/test_ranking.py`."""
 
 from app.prioritization.context import PrioritizationContext
-from tests.prioritization_fakes import MemoryJudgmentStore, MemoryOverrideStore, MemoryRunStore
-from tests.prioritization_judging_fakes import INJECTION, ScriptedModel, context, need, report, request
+from tests.prioritization.support.fakes import MemoryJudgmentStore, MemoryOverrideStore, MemoryRunStore
+from tests.prioritization.support.judging import INJECTION, ScriptedModel, context, need, report, request
 
 SMS = request(
     1,

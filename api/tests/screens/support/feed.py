@@ -1,4 +1,4 @@
-"""Helpers other test files import, moved out of `tests/test_feed_routes.py` (TQ pass)."""
+"""Helpers other test files import, first written for `tests/screens/test_feed.py`."""
 
 from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta

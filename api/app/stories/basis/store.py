@@ -1,5 +1,5 @@
 """What a story draft reads of its request in Postgres (S1), behind a Protocol the tests fake
-(`tests/stories_fakes.py`).
+(`tests/stories/support/fakes.py`).
 
 `request_for_draft` reads the request (shown title, description, kind, centroid), its needs (`feedback_need`:
 statement, quotes, module, resolution, the grounding's cited sections, the vector) with their feedback's

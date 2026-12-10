@@ -1,4 +1,4 @@
-"""Helpers other test files import, moved out of `tests/test_analysis_themes_graph.py` (TQ pass)."""
+"""Helpers other test files import, first written for `tests/analysis/themes/test_graph.py`."""
 
 import math
 import re
@@ -11,7 +11,7 @@ from app.analysis.requests.model import OpenNeed, RequestPlan
 from app.analysis.themes.model import ThemeName
 from app.core.embeddings import Vector
 from app.domain.vocabulary import NeedKind
-from tests.analysis_fakes import (
+from tests.analysis.support.fakes import (
     MemoryReadingStore,
     MemoryRequestStore,
     MemoryRunStore,

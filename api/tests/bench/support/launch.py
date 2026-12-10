@@ -1,4 +1,4 @@
-"""Helpers other test files import, moved out of `tests/test_bench_launch.py` (TQ pass)."""
+"""Helpers other test files import, first written for `tests/bench/test_launch.py`."""
 
 from collections.abc import Iterator
 from pathlib import Path
@@ -13,7 +13,7 @@ from app.questiongen.routes import get_facts_reader, get_pipeline_runners
 from app.questiongen.store import QuestionSet
 from tests.bench.support.runner import SET_ID, Bench, bench_client, question, question_set
 from tests.bench.support.score import Flagged
-from tests.oracle_facts import REPO, facts
+from tests.support.oracle_facts import REPO, facts
 
 LOCAL = {"provider": "local"}
 

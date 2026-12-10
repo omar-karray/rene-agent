@@ -1,4 +1,4 @@
-"""Helpers other test files import, moved out of `tests/test_knowledge.py` (TQ pass)."""
+"""Helpers other test files import, first written for `tests/retrieval/test_knowledge.py`."""
 
 import re
 from collections.abc import Collection, Mapping, Sequence

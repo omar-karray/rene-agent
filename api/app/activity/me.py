@@ -2,7 +2,7 @@
 
 In production the gate (Authelia, ADR-071) sets `Remote-User` and, beside it, `Remote-Name`, `Remote-Email`
 and `Remote-Groups` (comma-separated) on every request it lets through; Traefik deletes any a client sent
-first (`infra/prod/traefik/dynamic.yml`, `tests/test_prod_gate.py`). They are read here the way
+first (`infra/prod/traefik/dynamic.yml`, `tests/platform/test_prod_gate.py`). They are read here the way
 `current_user` reads `Remote-User` (`scope.py`): from the raw headers, never declared as header parameters
 (the OpenAPI schema does not invite clients to send them), and a header sent twice is refused (400).
 Without `Remote-User` there is no gate: the person is `local`, the other headers are ignored, and there is no

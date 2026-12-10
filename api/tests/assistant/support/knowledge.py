@@ -1,4 +1,4 @@
-"""Helpers other test files import, moved out of `tests/test_assistant_knowledge.py` (TQ pass)."""
+"""Helpers other test files import, first written for `tests/assistant/tools/readers/test_knowledge.py`."""
 
 from collections.abc import Collection
 from typing import Any

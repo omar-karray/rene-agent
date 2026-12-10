@@ -7,7 +7,7 @@ launch, no model, provider or storage switch, no check that writes. The product'
 approvals, renames, pushes) are not restricted here.
 
 **Enforced in the API, not only in the web.** The web greys the console's buttons from `GET /me`'s `can_act`;
-a request sent by hand gets the same 403 here. `tests/test_console_read_only.py` walks every route of the app:
+a request sent by hand gets the same 403 here. `tests/console/test_read_only.py` walks every route of the app:
 each one that is not a read is guarded by one of these dependencies or named, with its reason, in an
 allowlist, so a console action added without a guard fails `make test`.
 

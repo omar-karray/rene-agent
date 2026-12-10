@@ -12,7 +12,7 @@ and its siblings) and writes through a closed vocabulary (`domain.changes.Write`
 or put back with its id, the PO's override of a request's priority (`set_priority`: a new PO `score` row,
 TV.1 V3). This is the one place in the code that writes `po_title`, `po_label` and the PO's
 four facts of ADR-065 (`po_kept_at`, `excluded_at`; `reading_frozen_at` is cleared only by
-`changes/keep.forget`): `tests/test_changes_guard.py` holds every other module to it. After the writes,
+`changes/keep.forget`): `tests/changes/test_guard.py` holds every other module to it. After the writes,
 `refresh` makes what is derived from the needs follow (G2): the requests' centroids and evidence, the themes'
 members and centroids, with the analysis stores' own functions.
 

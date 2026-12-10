@@ -1,4 +1,4 @@
-"""Helpers other test files import, moved out of `tests/test_catalog_routes.py` (TQ pass)."""
+"""Helpers other test files import, first written for `tests/screens/test_catalog.py`."""
 
 from collections.abc import Collection
 from datetime import UTC, datetime, timedelta

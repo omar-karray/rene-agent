@@ -4,8 +4,8 @@ twin under `fr/`, written from `domain/method.py`'s catalogue: the public page s
   cd api && uv run python -m app.screens.method           write both pages   (make method-docs)
   cd api && uv run python -m app.screens.method --check   exit 1 when a page differs from the code
 
-`tests/test_method_docs.py` runs the check offline: a changed rule (in `strategy.yaml` or a constant) fails
-the tests until the pages are regenerated. The pages are generated, never edited by hand.
+`tests/screens/test_method_docs.py` runs the check offline: a changed rule (in `strategy.yaml` or a constant)
+fails the tests until the pages are regenerated. The pages are generated, never edited by hand.
 """
 
 import argparse

@@ -14,6 +14,9 @@ This page explains how René is checked and what the checks have measured. It is
 - **Fake models.** The graphs run on fake chat models and a fake embedder. Plane and Mailpit answer from responses recorded on the running instances. Paused graphs use an in-memory checkpointer. No model, no network and no running service is needed.
 - **Pure domain logic, tested first.** Scoring, triage, clustering and the reading's checks are pure functions with no input or output, no model and no clock, so their tests are exact.
 - **The safety paths are tests, not promises.** The cloud client cannot exist without a masker. A flagged message never changes a score. A quote must be verbatim. Embeddings never use the cloud provider. The knowledge index cannot read internal documents.
+- **René's model contract is frozen.** Everything the chat model sees, the system prompt and every tool description, argument schema and result, is compared byte for byte with a stored file. A change to what the model reads fails the suite until the file is written again on purpose, and that change then calls for a new run of the golden question set.
+- **Laid out like the code.** `api/tests/` mirrors `api/app/`: the tests of a module sit at the same path under `tests/`, so the tests of `app/prioritization/rules/scoring.py` are in `tests/prioritization/rules/test_scoring.py`. The fakes a package's tests share live in that package's `support/` folder, and no test file imports another. Repository paths come from one place, `tests/support/paths.py`.
+- **Every deploy waits for it.** CI runs `make lint` and `make test` before anything is deployed, on every push to `main`. The whole suite takes about a minute.
 
 ## Lint
 

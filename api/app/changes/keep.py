@@ -1,6 +1,6 @@
 """What « Reset analysis » keeps of what the PO shaped (ADR-065), and what the reading leaves alone.
 
-The PO's changes write four facts, one timestamp each, and nothing else does (`tests/test_changes_guard.py`):
+The PO's changes write four facts, one timestamp each, and nothing else does (`tests/changes/test_guard.py`):
 `theme.po_kept_at`, `request.po_kept_at` (she renamed, merged into, moved or placed into it),
 `feedback_need.excluded_at` (« Pas une demande ») and `feedback.reading_frozen_at` (the reading is hers).
 

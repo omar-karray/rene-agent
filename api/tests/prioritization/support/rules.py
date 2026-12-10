@@ -1,4 +1,4 @@
-"""Helpers other test files import, moved out of `tests/test_scoring.py` (TQ pass)."""
+"""Helpers other test files import, first written for `tests/prioritization/rules/test_scoring.py`."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""Helpers other test files import, moved out of `tests/test_analysis_guided.py` (TQ pass)."""
+"""Helpers other test files import, first written for `tests/analysis/guided/test_guided.py`."""
 
 import asyncio
 import re
@@ -17,7 +17,7 @@ from app.analysis.requests.model import OpenNeed, RequestPlan
 from app.changes.service import Changes
 from app.core.llm import LLMUnavailable
 from app.domain.vocabulary import REQUESTABLE
-from tests.analysis_fakes import (
+from tests.analysis.support.fakes import (
     MemoryReadingStore,
     MemoryRequestStore,
     MemoryRunStore,
@@ -27,7 +27,7 @@ from tests.analysis_fakes import (
     need,
     reading,
 )
-from tests.changes_fakes import MemoryChangeStore
+from tests.changes.support.fakes import MemoryChangeStore
 
 SMS = "Bonjour, je voudrais recevoir les alertes par SMS quand une tâche est en retard."
 

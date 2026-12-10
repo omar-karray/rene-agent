@@ -1,4 +1,4 @@
-"""Helpers other test files import, moved out of `tests/test_bench_layout.py` (TQ pass)."""
+"""Helpers other test files import, first written for `tests/test_bench_layout.py`."""
 
 import shutil
 import subprocess

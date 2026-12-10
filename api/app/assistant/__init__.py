@@ -15,6 +15,6 @@ At this level: `turn.py` runs one turn end to end, `views.py` builds what each m
 `checkpoint.py` reads a thread between turns, `threads.py` keeps the conversation list, and `routes.py`,
 `hub.py` and `dependencies.py` serve the chat API. The prompts stay in `app/prompts/` (`assistant_*.md`).
 
-`tests/test_assistant_contract.py` freezes what the model sees (tool schemas of both sets, rendered prompts,
+`tests/assistant/test_contract.py` freezes what the model sees (tool schemas of both sets, rendered prompts,
 budgets, tool results, refusals, failure texts) against `tests/fixtures/assistant_contract.json` (ADR-088).
 """

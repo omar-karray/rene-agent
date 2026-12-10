@@ -3,7 +3,7 @@
  * drawn once by hand so the picture never jumps while a run goes (no auto-layout, no graph library).
  *
  * The data lives in `graph-layouts.json`, beside this module, so the API's tests can read it too:
- * `api/tests/test_graph_layouts.py` fails when a layout and its graph drift apart (a node without a position, a
+ * `api/tests/console/test_graph_layouts.py` fails when a layout and its graph drift apart (a node without a position, a
  * position or an edge the graph does not have, a model step not marked as one). This module gives the JSON its
  * types and checks the few values the type system cannot see in a JSON import.
  *

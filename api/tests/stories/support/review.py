@@ -1,4 +1,4 @@
-"""Helpers other test files import, moved out of `tests/test_stories_review.py` (TQ pass)."""
+"""Helpers other test files import, first written for `tests/stories/review/test_review.py`."""
 
 import json
 from collections.abc import Sequence
@@ -20,7 +20,7 @@ OK_REASON = "La story est claire et livrable seule."
 
 
 class RecordingModel(JsonChatModel):
-    """The structured fake of `test_calls`, keeping each list of messages it was sent."""
+    """The structured fake of `tests/runtime/test_calls.py`, keeping each list of messages it was sent."""
 
     sent: list[list[BaseMessage]] = Field(default_factory=list)
 

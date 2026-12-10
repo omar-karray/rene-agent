@@ -1,4 +1,4 @@
-"""Helpers other test files import, moved out of `tests/test_bench.py` (TQ pass)."""
+"""Helpers other test files import, first written for `tests/bench/test_bench.py`."""
 
 import asyncio
 import itertools

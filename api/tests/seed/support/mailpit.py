@@ -1,4 +1,4 @@
-"""Helpers other test files import, moved out of `tests/test_seed_load.py` (TQ pass)."""
+"""Helpers other test files import, first written for `tests/seed/test_load.py`."""
 
 from app.connectors.mailpit import MailpitClient, MailSummary
 

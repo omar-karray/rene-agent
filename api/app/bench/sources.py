@@ -12,7 +12,7 @@
   `expect_proposal` and `expect_refusal` carried. The scenarios name their targets by aliases (REQ-34, the
   offline replay's scratch keys); the file's `bind` gives each alias a handle, and a message names the
   bound object through a marker. The PO's button steps (decide, undo, rename…) stay the offline replay's
-  (`tests/test_eval_writes.py`): a message after one is marked `unplayed`, not asked live.
+  (`tests/bench/test_writes_scenarios.py`): a message after one is marked `unplayed`, not asked live.
 
 Every source becomes the same row (`SourceQuestion`): the eval's keys, plus what the bench needs to ask and
 score it. Parsing is strict: an unknown key, an unbound name, a follow-up of nothing is a `SourceError`

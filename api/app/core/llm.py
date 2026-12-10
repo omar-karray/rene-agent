@@ -391,7 +391,8 @@ type StreamEvent[V: BaseModel] = Partial | Retry | Final[V]
 
 def attempt_config(attempt: int) -> RunnableConfig:
     """The config of one structured attempt: its number as metadata, for the callback handlers. LangGraph's
-    own metadata (the node) still reaches them through the inherited callback manager (`test_trace.py`)."""
+    own metadata (the node) still reaches them through the inherited callback manager
+    (`tests/runtime/test_trace.py`)."""
     return {"metadata": {ATTEMPT: attempt}}
 
 

@@ -9,12 +9,13 @@ itself when the API checked it, so the panel draws it as a chip. Skipped where N
 import json
 import shutil
 import subprocess
-from pathlib import Path
 from typing import Any
 
 import pytest
 
-MODULE = Path(__file__).resolve().parents[2] / "web/lib/chat-view.ts"
+from tests.support import paths
+
+MODULE = paths.REPO / "web/lib/chat-view.ts"
 NODE = shutil.which("node") or ""  # "": no Node, every test skipped
 
 

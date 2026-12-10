@@ -1,4 +1,4 @@
-"""Helpers other test files import, moved out of `tests/test_assistant_tools.py` (TQ pass)."""
+"""Helpers other test files import, first written for `tests/assistant/tools/test_readers.py`."""
 
 import asyncio
 from collections.abc import Collection, Sequence
@@ -32,7 +32,7 @@ from app.screens.feedback import FeedbackRow, RequestLink, ThemeLink
 from app.screens.requests import RequestDetail, feature_priority
 from app.screens.triage import TriageView
 from app.stories.store import Status, StoryRow
-from tests.assistant_plans import PLAN, plan_for, preview_for
+from tests.assistant.support.plans import PLAN, plan_for, preview_for
 
 NOW = datetime(2026, 12, 4, 9, 0, tzinfo=UTC)
 
@@ -413,7 +413,7 @@ class FakeData:
         return {i: ref for i, ref in {"wi-1": "CAD-185"}.items() if i in item_ids}
 
     async def backlog(self) -> BacklogIndex | None:
-        return None  # Plane down; the backlog's own world is in tests/test_assistant_backlog.py
+        return None  # Plane down; the backlog's own world is in tests/assistant/tools/readers/test_backlog.py
 
     def work_item_url(self, ref: str) -> str:
         return f"http://plane.test/cadenza/browse/{ref}/"
@@ -431,7 +431,7 @@ class FakeData:
     def clock(self) -> datetime:
         return NOW
 
-    # An empty knowledge index; its world is in tests/test_assistant_knowledge.py (lane B2).
+    # An empty knowledge index; its world is in tests/assistant/tools/readers/test_knowledge.py (lane B2).
     async def search_knowledge(
         self, query: str, *, source: Source, lang: Lang, limit: int
     ) -> list[KnowledgeHit]:

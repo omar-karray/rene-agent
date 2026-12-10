@@ -1,4 +1,4 @@
-"""Helpers other test files import, moved out of `tests/test_ingest_graph.py` (TQ pass)."""
+"""Helpers other test files import, first written for `tests/ingest/test_graph.py`."""
 
 from collections.abc import Collection, Sequence
 from dataclasses import dataclass, field
@@ -15,7 +15,7 @@ from app.ingest.store import FeedbackKey, Relayed, Unattributed
 from app.seed import load
 from app.seed.scenario import FeedbackItem, default_seed_dir
 from app.seed.world import load_world
-from tests.fakes import FakePlane
+from tests.support.fakes import FakePlane
 
 PARIS = ZoneInfo("Europe/Paris")
 

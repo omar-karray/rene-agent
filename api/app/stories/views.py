@@ -49,7 +49,7 @@ class ReviewDecision(BaseModel):
 
 class StoryOutcome(BaseModel):
     """Where a story stands after an invocation (a draft, a decision, a retried push). René's draft-story tool
-    reads `story_id`; `tests/test_tv1_contract.py` pins v1's fields."""
+    reads `story_id`; `tests/stories/test_packages_contract.py` pins v1's fields."""
 
     run_id: int
     story_id: int

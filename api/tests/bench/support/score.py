@@ -1,4 +1,4 @@
-"""Helpers other test files import, moved out of `tests/test_bench_score.py` (TQ pass)."""
+"""Helpers other test files import, first written for `tests/bench/test_score.py`."""
 
 from collections.abc import Collection, Mapping
 from datetime import timedelta

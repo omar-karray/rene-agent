@@ -3,7 +3,7 @@
 The guided analysis (`app/analysis/guided/`) places one feedback's needs at a time and asks the PO before any
 write; the automated run (`graphs/plan_requests.py`) places every open need and saves at once. Both go through
 the same pure functions, so the PO is shown exactly what the automated run would have done
-(`tests/test_analysis_requests_place.py` holds the two equal on the same needs):
+(`tests/analysis/requests/test_place.py` holds the two equal on the same needs):
 
 1. `group.attach`: a need joins the saved request of its kind that clustering would have merged it into;
 2. `group.new_groups`: the needs left, grouped per kind;

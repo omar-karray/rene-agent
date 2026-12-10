@@ -9,12 +9,13 @@ own); `make lint-web` still type-checks the module."""
 import json
 import shutil
 import subprocess
-from pathlib import Path
 from typing import Any
 
 import pytest
 
-MODULE = Path(__file__).resolve().parents[2] / "web/lib/chat-choice.ts"
+from tests.support import paths
+
+MODULE = paths.REPO / "web/lib/chat-choice.ts"
 NODE = shutil.which("node") or ""  # "": no Node, every test skipped
 
 

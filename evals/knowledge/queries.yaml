@@ -7,7 +7,7 @@
 #
 # Written in the PO's words, not the headings' (« peut-on sortir le Gantt en PDF » for « limites connues »), so
 # the cosine half is not handed the answer. A test checks that every expected section exists in the chunker's
-# output (tests/test_eval_knowledge.py): a renamed heading fails `make test`, not the live eval.
+# output (tests/evals/test_knowledge.py): a renamed heading fails `make test`, not the live eval.
 
 - id: gantt-pdf
   query: Est-ce qu'on peut sortir le diagramme de Gantt en PDF pour un client ?

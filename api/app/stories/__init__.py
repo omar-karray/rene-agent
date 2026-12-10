@@ -19,7 +19,7 @@ At this level: `model.py` (the story and its basis, the contract), `store.py` (t
 `inflight.py` (one draft per request, S2), `context.py` (what a run receives), `routes.py` (the endpoints) and
 `views.py` (the API shapes,
 the contract of the UI pass). René's draft-story tool reads `graphs/runner.py` and `store.py`;
-`tests/test_tv1_contract.py` pins what it relies on.
+`tests/stories/test_packages_contract.py` pins what it relies on.
 
 The v1 graph (`app/graphs/stories*.py`) was deleted at S2's cutover. Stubs raise
 `NotImplementedError("<phase> · <what>")` naming the phase that fills them.

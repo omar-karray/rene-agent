@@ -1,4 +1,4 @@
-"""Helpers other test files import, moved out of `tests/test_seedgen_routes.py` (TQ pass)."""
+"""Helpers other test files import, first written for `tests/seedgen/test_routes.py`."""
 
 import json
 from collections.abc import Sequence

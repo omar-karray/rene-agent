@@ -1,3 +1,3 @@
-"""Helpers other test files import, moved out of `tests/test_console_read_only.py` (TQ pass)."""
+"""Helpers other test files import, first written for `tests/console/test_read_only.py`."""
 
 REVIEWER = {"Remote-User": "rev", "Remote-Groups": "reviewers"}

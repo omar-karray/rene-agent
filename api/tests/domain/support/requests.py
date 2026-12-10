@@ -1,4 +1,4 @@
-"""Helpers other test files import, moved out of `tests/test_requests.py` (TQ pass)."""
+"""Helpers other test files import, first written for `tests/domain/test_requests.py`."""
 
 from collections.abc import Sequence
 

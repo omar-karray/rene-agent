@@ -1,4 +1,4 @@
-"""Helpers other test files import, moved out of `tests/test_assistant_counts.py` (TQ pass)."""
+"""Helpers other test files import, first written for `tests/assistant/tools/readers/test_counts.py`."""
 
 import re
 from typing import Any

@@ -9,7 +9,7 @@
 # acted. Only the gate may set it. `remote-strip` deletes every `Remote-*` header a client sent (an empty value
 # deletes the header in Traefik), then `authelia`'s forward-auth copies the signed-in person's headers from
 # Authelia's answer onto the request. A route Authelia lets through without a session (a `bypass` rule) therefore
-# reaches the app with NO `Remote-User`, never a forged one. Checked by api/tests/test_prod_gate.py.
+# reaches the app with NO `Remote-User`, never a forged one. Checked by api/tests/platform/test_prod_gate.py.
 # No hostname here: they are read from the environment by compose.prod.yml and Authelia's template.
 
 http:

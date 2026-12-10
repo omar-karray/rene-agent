@@ -1,4 +1,4 @@
-"""Helpers other test files import, moved out of `tests/test_assistant_graph.py` (TQ pass)."""
+"""Helpers other test files import, first written for `tests/assistant/graph/test_graph.py`."""
 
 import asyncio
 from datetime import UTC, datetime
@@ -16,7 +16,7 @@ from app.core.llm import LLMRouter
 from app.domain.vocabulary import Segment
 from app.retrieval.feedback_search import SearchHit
 from tests.assistant.support.world import FakeData, FakeDrafts
-from tests.fakes import ScriptedToolModel
+from tests.support.fakes import ScriptedToolModel
 
 ENV = {
     "LMSTUDIO_URL": "http://mac-mini.test:1234/v1",

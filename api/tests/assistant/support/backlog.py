@@ -1,4 +1,4 @@
-"""Helpers other test files import, moved out of `tests/test_assistant_backlog.py` (TQ pass)."""
+"""Helpers other test files import, first written for `tests/assistant/tools/readers/test_backlog.py`."""
 
 import asyncio
 from collections.abc import Sequence
@@ -15,7 +15,7 @@ from app.connectors.plane import NewWorkItem, State
 from app.connectors.relay import Sender, relayed_html
 from app.screens.feedback import FeedbackRow
 from tests.assistant.support.world import INJECTION, SIGNATURE, FakeData, row
-from tests.fakes import FakePlane
+from tests.support.fakes import FakePlane
 
 SENT = datetime(2026, 11, 20, 9, 30, tzinfo=UTC)
 

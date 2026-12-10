@@ -1,5 +1,5 @@
 """The model's judgments, one per request, in the `score` table (agent rows), behind a Protocol the tests fake
-(`tests/prioritization_fakes.py`). Review D4 and D6, migration 0022.
+(`tests/prioritization/support/fakes.py`). Review D4 and D6, migration 0022.
 
 - A run saves one agent row per request it judged: the `Judgment` in `details`, its `fingerprint`, its
   `facts`, the run's id, provider and model, the factors at run time (history). It saves what it judged even

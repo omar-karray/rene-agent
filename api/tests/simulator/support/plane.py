@@ -1,4 +1,4 @@
-"""Helpers other test files import, moved out of `tests/test_simulate.py` (TQ pass)."""
+"""Helpers other test files import, first written for `tests/simulator/test_simulate.py`."""
 
 import itertools
 import json

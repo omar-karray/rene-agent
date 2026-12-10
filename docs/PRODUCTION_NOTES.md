@@ -170,7 +170,7 @@ decision: **ADR-071**.
   presigned POST, which Plane v1.5.1 uses for every browser upload, and the 8 GB server has room for silo
   (~100 MB). R2 stays only as the off-server backup target (encrypted rclone copies, lifecycle + bucket lock).
 - One login: `infra/prod/authelia/` (configuration template, `users.example.yml`); `Remote-*` stripped at the entry
-  point before forward-auth; `current_user` refuses an ambiguous header; `api/tests/test_prod_gate.py`.
+  point before forward-auth; `current_user` refuses an ambiguous header; `api/tests/platform/test_prod_gate.py`.
 - CI: `.github/workflows/ci.yml` gains the web build, the image builds (no push) and a `prod` job (compose config,
   shellcheck, actionlint). CD: `.github/workflows/cd.yml`, manual only.
 - Server: `infra/prod/bootstrap.sh` (idempotent, not run); `deploy.sh` (activate, rollback, status); `backup.sh` /

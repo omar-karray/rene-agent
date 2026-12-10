@@ -1,4 +1,4 @@
-"""Helpers other test files import, moved out of `tests/test_llm.py` (TQ pass)."""
+"""Helpers other test files import, first written for `tests/core/test_llm.py`."""
 
 import asyncio
 from typing import Any, Literal

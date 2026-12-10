@@ -9,14 +9,14 @@ TypeScript; `make lint-web` still type-checks the module."""
 
 import json
 import subprocess
-from pathlib import Path
 from typing import Any
 
 import pytest
 
+from tests.support import paths
 from tests.support.node import NODE, _node_strips_types
 
-MODULE = Path(__file__).resolve().parents[2] / "web/app/console/questions/bench-layout.ts"
+MODULE = paths.REPO / "web/app/console/questions/bench-layout.ts"
 
 
 pytestmark = pytest.mark.skipif(not _node_strips_types(), reason="needs Node that runs TypeScript (22.6+)")

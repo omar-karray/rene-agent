@@ -1,5 +1,5 @@
 """What the story graph reads and writes of stories and runs in Postgres (S2), behind a Protocol the tests
-fake (`tests/stories_fakes.py`). What a draft reads of the request is `basis/store.py`'s (S1).
+fake (`tests/stories/support/fakes.py`). What a draft reads of the request is `basis/store.py`'s (S1).
 
 - `story` rows: created by the draft with the graph's `thread_id`, the run that drafted it (`drafted_run_id`),
   the batch that started it (`batch_run_id`) and what it read (`basis`); each later node saves its own result
@@ -15,7 +15,7 @@ fake (`tests/stories_fakes.py`). What a draft reads of the request is `basis/sto
   for the runs that use the model), `last_run` the latest run of a graph (the latest batch's report).
 
 The names René's draft-story tool imports (`Status`, `StoryRow`, `RequestNotFound`, `NotAStory`) keep v1's
-shapes: `tests/test_tv1_contract.py` pins them.
+shapes: `tests/stories/test_packages_contract.py` pins them.
 """
 
 from collections.abc import Collection

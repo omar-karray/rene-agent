@@ -1,4 +1,4 @@
-"""Helpers other test files import, moved out of `tests/test_model_per_graph.py` (TQ pass)."""
+"""Helpers other test files import, first written for `tests/platform/test_models.py`."""
 
 import json
 from pathlib import Path
@@ -20,7 +20,8 @@ KEYED_ENV = {**LOCAL_ENV, "MISTRAL_API_KEY": "test-key"}
 
 
 class NoMasking:
-    """A masker that changes nothing: these tests are about routing, `test_llm_masking.py` about masking."""
+    """A masker that changes nothing: these tests are about routing, `tests/core/test_llm_masking.py` about
+    masking."""
 
     async def begin(self) -> Masking:
         return NO_MASKING

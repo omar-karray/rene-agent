@@ -446,7 +446,7 @@ names is described (quote it if it is a visible text).
 
 ### Anchor contract (frozen headings)
 
-Code links to these sections (`api/app/domain/method.py` `DocLink`s, checked by `api/tests/test_method_docs.py`;
+Code links to these sections (`api/app/domain/method.py` `DocLink`s, checked by `api/tests/screens/test_method_docs.py`;
 `api/app/method_docs.py`'s note). The heading text must be **exactly** this, in both twins. Lane 3 retargets the
 `DocLink`s to these anchors after the pages land.
 
@@ -1087,10 +1087,10 @@ Order:
 - **M0** (code strings, after the reorg merge): in `api/app/domain/method.py` set `REFERENCE_PAGE = "method/reference"`,
   retarget every `DocLink` to the anchor contract (section 3), fix stale code-path strings that the reorg moved
   (`git grep` each); in `api/app/method_docs.py` retarget the note's link to `/assistant/asking/#method-questions`
-  (FR `/fr/assistant/asking/#questions-de-méthode`) and its docstring; in `api/tests/test_method_docs.py` update the
+  (FR `/fr/assistant/asking/#questions-de-méthode`) and its docstring; in `api/tests/screens/test_method_docs.py` update the
   two path asserts; in `api/app/questiongen/subjects.py` set `METHOD_PAGES` to the method pages. Then
   `make method-docs`, remove the old `app/method.md` pair, and run
-  `cd api && uv run pytest tests/test_method_docs.py tests/test_method.py -q` and `make lint`. The anchor test only
+  `cd api && uv run pytest tests/screens/test_method_docs.py tests/domain/test_method.py -q` and `make lint`. The anchor test only
   passes once the anchored pages exist: run M0's test last in the lane, after lanes 1 and 2 merge, or write the
   frozen headings into the stubs at Step 0 (preferred: lane 2 puts every frozen heading in its stub).
 - Then `method/index`, `understanding-feedback`, `rice`, `plan`, `strategy-lenses`, `bug-triage`, `stories`.
@@ -1108,7 +1108,7 @@ These read the old page paths and need a decision or a stack:
   `core/decisions`: re-anchor them to the new pages (golden sets are lead-written), then `make knowledge-index`,
   `make knowledge-eval`, and the assistant eval.
 - `api/app/retrieval/knowledge_search.py` `LEGACY` / `RENE_LEAVES_OUT` and the `legacy` case in
-  `api/tests/test_knowledge.py`: dead once `legacy/` is gone.
+  `api/tests/retrieval/test_knowledge.py`: dead once `legacy/` is gone.
 - `api/app/retrieval/chunking.py` `DECISIONS_PAGE = "core/decisions"`: dead once the page is gone.
 - `api/app/assistant/tools/readers/method.py` docstring mentions `app/method` and `legacy/`.
 - Rebuild the knowledge index after the site lands, so René reads the new pages.
@@ -1164,7 +1164,7 @@ rg -n -i '\b(FB|REQ|TH|US|CAD|ACC|RUN|BL)[-\s]?\d' docs/site/src/content/docs -g
 - [ ] `pnpm --dir docs/site run build` green (astro build + `docs_lint.py`).
 - [ ] Redirects: for each row of 2.3, the built `dist/<from>/index.html` exists and points at the target (both
       languages).
-- [ ] `make method-docs` produces no diff; `cd api && uv run pytest tests/test_method_docs.py tests/test_method.py -q`
+- [ ] `make method-docs` produces no diff; `cd api && uv run pytest tests/screens/test_method_docs.py tests/domain/test_method.py -q`
       green.
 - [ ] `make lint` clean (M0 touched `api/`).
 - [ ] Spot-read: three random pages per lane, EN and FR, read by the lead against 1.2–1.6.

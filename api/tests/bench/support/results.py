@@ -1,4 +1,4 @@
-"""Helpers other test files import, moved out of `tests/test_bench_results.py` (TQ pass)."""
+"""Helpers other test files import, first written for `tests/bench/test_results.py`."""
 
 from collections.abc import Sequence
 from datetime import timedelta
@@ -15,7 +15,7 @@ from app.questiongen.store import SetQuestion
 from tests.bench.support.launch import launch
 from tests.bench.support.runner import T0, Bench
 from tests.bench.support.score import answer, q
-from tests.oracle_facts import REPO, facts
+from tests.support.oracle_facts import REPO, facts
 
 A, B = BenchSlot.A, BenchSlot.B
 

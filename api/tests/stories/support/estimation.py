@@ -1,4 +1,4 @@
-"""Helpers other test files import, moved out of `tests/test_stories_estimation.py` (TQ pass)."""
+"""Helpers other test files import, first written for `tests/stories/estimation/test_estimation.py`."""
 
 import json
 from typing import Any

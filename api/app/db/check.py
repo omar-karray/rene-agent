@@ -11,7 +11,7 @@ Nothing is left behind: probe rows are rolled back and the probe thread is delet
 
 These checks need the running stack, so they are not in `make test` (offline, hard rule 7). The developer
 console runs the same `db_check` inside the API (TC.9, `POST /console/checks/database`). The probe graph
-also runs offline on an in-memory saver (tests/test_checkpointer.py): same graph, two savers.
+also runs offline on an in-memory saver (tests/db/test_checkpointer.py): same graph, two savers.
 """
 
 from __future__ import annotations

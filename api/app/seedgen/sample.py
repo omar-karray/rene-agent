@@ -1,7 +1,7 @@
 """Flux's « Recevoir un retour client » (owner, 2026-12-09, ADR-109): one random customer feedback, written by
 the generator, reviewed by the PO, delivered to its channel, read by ingest, then analysed with René.
 
-A product action, open to every signed-in person (reviewers included, `tests/test_console_read_only.py`): it
+A product action, open to every signed-in person (reviewers included, `tests/console/test_read_only.py`): it
 writes fictional data only, through the console generator's own functions (`routes.start_generation`,
 `review_item`, `load_accepted`), so the two doors cannot drift. The console's generator routes stay an
 admin's.

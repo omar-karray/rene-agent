@@ -9,9 +9,10 @@ people or customer organisations, any e-mail address, phone number or URL is a f
 
 Scope, stated plainly: the calls the graphs log (analysis, prioritize, stories, assistant). The question-set
 writer runs outside any graph run and logs no call: its masking is proven by the offline tests
-(`tests/test_questiongen.py`), like every call shape (`tests/test_llm_masking.py`). The feedback generator is
-not scanned: it sends only the fictional canon on purpose, behind its own guard (ADR-050), and logs no call.
-A name absent from our data is not in the lexicon, so this check cannot see it either (ADR-058).
+(`tests/questiongen/test_questiongen.py`), like every call shape (`tests/core/test_llm_masking.py`). The
+feedback generator is not scanned: it sends only the fictional canon on purpose, behind its own guard
+(ADR-050), and logs no call. A name absent from our data is not in the lexicon, so this check cannot see it
+either (ADR-058).
 
 Read-only: one SELECT, nothing written, nothing sent anywhere.
 """

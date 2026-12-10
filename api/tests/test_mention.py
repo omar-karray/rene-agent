@@ -9,12 +9,13 @@ in with the key and one space, and puts the caret after it. Skipped where Node c
 import json
 import shutil
 import subprocess
-from pathlib import Path
 from typing import Any
 
 import pytest
 
-MODULE = Path(__file__).resolve().parents[2] / "web/lib/mention.ts"
+from tests.support import paths
+
+MODULE = paths.REPO / "web/lib/mention.ts"
 NODE = shutil.which("node") or ""  # "": no Node, every test skipped
 
 
