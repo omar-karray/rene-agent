@@ -1,6 +1,6 @@
-"""René's model contract, frozen (ADR-088): everything the chat model sees, byte for byte, on both tool sets.
+"""René's model contract, frozen (ADR-088): everything the chat model sees, byte for byte, on his tool set.
 
-The fixture `tests/fixtures/assistant_contract.json` holds, for `v1` and `v2`:
+The fixture `tests/fixtures/assistant_contract.json` holds, for the six general tools (`v2`, ADR-110):
 
 - every bound tool as the chat model receives it (name, description, JSON arguments schema), writes on and
   off, and each set's own words (reader, prompt slots, gists, the reminder's lines, revision, token weight);
@@ -87,7 +87,7 @@ from tests.retrieval.support.knowledge import indexed, make_repo, searcher
 FIXTURE = Path(__file__).parent / "fixtures" / "assistant_contract.json"
 WRITE = os.environ.get("ASSISTANT_CONTRACT_WRITE") == "1"
 THREAD = "chat-contract"
-SETS: tuple[ToolSetName, ...] = ("v1", "v2")
+SETS: tuple[ToolSetName, ...] = ("v2",)  # René's one tool set since TC.35 (ADR-110)
 LONG = 160  # a string longer than this is stored once in `texts` and referred to by its index
 CANON = load_world()
 
@@ -433,34 +433,6 @@ def calls(knowledge: Knowledge) -> dict[ToolSetName, list[tuple[str, dict[str, A
     objects = ["REQ-11", "REQ-14", "FB-102", "FB-208", "TH-1", "US-7", cad, "ACC-01", "module:gantt"]
     objects += [f"wiki:{wiki}", f"doc:{doc}"]
     return {
-        "v1": [
-            ("search_feedback", {"query": "export Gantt"}),
-            ("count_feedback", {"days": 30, "group_by": "canal"}),
-            ("count_feedback", {"days": 30, "group_by": "channel"}),
-            ("count_feedback", {"sujet": "Gantt"}),
-            ("get_themes", {"spikes_only": True}),
-            ("get_ranking", {"top": 3}),
-            ("get_ranking", {"lens": "inconnue"}),
-            *[("get_object", {"ref": ref}) for ref in objects],
-            ("get_object", {"ref": "REQ-999"}),
-            ("search_backlog", {"query": "export Gantt"}),
-            ("search_backlog", {"query": "x", "by_rene": True}),
-            ("search_wiki", {"query": "export PDF Gantt"}),
-            ("search_docs", {"query": "la fenêtre du chat"}),
-            ("get_product_modules", {}),
-            ("get_product_modules", {"module": "gantt"}),
-            ("list_accounts", {"sort": "mrr"}),
-            ("get_bug_triage", {}),
-            ("get_method", {}),
-            ("get_method", {"topic": "rice"}),
-            ("get_activity", {}),
-            ("get_activity", {"since": "latest"}),
-            ("get_activity", {"since": 3}),
-            ("draft_story", {"request": "REQ-12"}),
-            ("draft_story", {"request": "REQ-14"}),
-            ("propose_rename", {"ref": "REQ-11", "title": "Export complet du Gantt"}),
-            ("propose_priority", {"request": "REQ-14", "moscow": "must", "note": "Bloque les comptes"}),
-        ],
         "v2": [
             ("get_items", {"refs": objects[:8]}),
             *[("get_items", {"refs": [ref]}) for ref in objects],
@@ -575,17 +547,6 @@ def tool_results(knowledge: Knowledge) -> dict[str, list[dict[str, Any]]]:
 
 
 def vocabulary(name: ToolSetName) -> dict[str, tuple[str, dict[str, Any]]]:
-    if name == "v1":
-        return {
-            "search": ("search_feedback", {"query": "export Gantt"}),
-            "read": ("get_object", {"ref": "REQ-11"}),
-            "bad": ("get_object", {"ref": "XYZ"}),
-            "rank": ("get_ranking", {}),
-            "count": ("count_feedback", {"days": 30}),
-            "themes": ("get_themes", {"spikes_only": True}),
-            "section": ("get_object", {"ref": "{wiki}"}),
-            "many": ("get_object", {"ref": "REQ-14"}),
-        }
     return {
         "search": ("search", {"query": "export Gantt", "scope": "feedback"}),
         "read": ("get_items", {"refs": ["REQ-11"]}),
@@ -801,7 +762,6 @@ def snapshot() -> dict[str, Any]:
                 "main": main_thread(name, knowledge),
                 "budget": budget_thread(name, knowledge),
                 "failure": failure_thread(name, knowledge),
-                # skills are written in v2's tools: on v1 a command starts nothing (`binding.SKILL_SETS`)
                 **({"skill": skill_thread(name, knowledge)} if name in SKILL_SETS else {}),
             }
             for name in SETS
@@ -830,7 +790,7 @@ def test_the_model_sees_exactly_the_frozen_contract() -> None:
     assert text == frozen, "what the model sees changed: diff the fixture to see where (module docstring)"
 
 
-def test_the_contract_covers_every_tool_of_both_sets() -> None:
+def test_the_contract_covers_every_tool_of_the_set() -> None:
     knowledge = Knowledge()
     covered = {name: {row["tool"] for row in rows} for name, rows in tool_results(knowledge).items()}
     for name in SETS:
