@@ -1,4 +1,4 @@
-/** Fake sets for the Sets page's render checks: the shapes `/console/question-sets/*` serves, no network. */
+/** Fake sets for the sets card's render checks: the shapes `/console/question-sets/*` serves, no network. */
 import type { QuestionSet, SetSummary } from "./api";
 
 export function summary(more: Partial<SetSummary> = {}): SetSummary {

@@ -1,35 +1,35 @@
 "use client";
 
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { FileUp, LoaderCircle, Upload } from "lucide-react";
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { BENCH } from "../dictionary";
-import { IMPORT_BYTES } from "./api";
+import { IMPORT_BYTES, SETS_KEY, setsApi, type Imported } from "./api";
+
+/*
+ * « New set ▾ → Import set » (TC.25, ADR-083): a set file's YAML, pasted or picked (read here, in the browser), sent
+ * to `POST /console/question-sets/sets/import`. The API checks it against the set model and writes it as a new set
+ * (its own id, `provider: imported`); this dialog only reads the file and shows what the API refused.
+ */
 
 const W = BENCH.sets.importing;
 const KB = IMPORT_BYTES / 1024;
 const bytes = (text: string) => new TextEncoder().encode(text).length;
 
-/**
- * « Import set » (TC.25): a set file's YAML, pasted or picked (read here, in the browser), sent as is. The API checks it
- * against the set model and writes it as a new set with its own id; this dialog only reads the file and shows what
- * the API refused (`error`).
- */
 export function ImportDialog({
   open,
   onOpenChange,
-  pending,
-  error,
-  onImport,
+  onImported,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  pending: boolean;
-  error: string | null;
-  onImport: (text: string) => void;
+  /** The set is written: the page opens it in the workbench. */
+  onImported: (imported: Imported) => void;
 }) {
+  const queryClient = useQueryClient();
   const fileInput = useRef<HTMLInputElement>(null);
   const [text, setText] = useState("");
   const [fileName, setFileName] = useState<string | null>(null);
@@ -37,8 +37,19 @@ export function ImportDialog({
   const size = bytes(text);
   const tooLarge = size > IMPORT_BYTES;
 
+  const send = useMutation({
+    mutationFn: () => setsApi.importSet(text),
+    onSuccess: async (imported) => {
+      await queryClient.invalidateQueries({ queryKey: [...SETS_KEY, "sets"] });
+      setText("");
+      setFileName(null);
+      onImported(imported);
+    },
+  });
+
   const pick = async (file: File | undefined) => {
     setFileError(null);
+    send.reset();
     if (!file) return;
     if (file.size > IMPORT_BYTES) {
       setFileError(W.tooLarge(file.name, KB));
@@ -55,6 +66,7 @@ export function ImportDialog({
           <DialogTitle>{W.title}</DialogTitle>
           <DialogDescription>{W.description(KB)}</DialogDescription>
         </DialogHeader>
+
         <div className="flex flex-wrap items-center gap-2">
           <input
             ref={fileInput}
@@ -76,31 +88,35 @@ export function ImportDialog({
             {W.size(size / 1024, KB)}
           </span>
         </div>
+
         <Textarea
           value={text}
           onChange={(e) => {
             setText(e.target.value);
             setFileName(null);
+            send.reset();
           }}
           spellCheck={false}
           aria-label={W.yaml}
-          aria-invalid={tooLarge || error !== null || undefined}
+          aria-invalid={tooLarge || send.isError || undefined}
           placeholder={W.placeholder}
           className="field-sizing-fixed h-72 resize-y font-mono text-xs"
         />
+
         {fileError && <p className="text-xs text-bad">{fileError}</p>}
-        {error && (
+        {send.error && (
           <div role="alert" className="space-y-1 text-xs text-bad">
             <p>{W.refused}</p>
-            <pre className="max-h-40 overflow-auto font-mono whitespace-pre-wrap">{error}</pre>
+            <pre className="max-h-40 overflow-auto font-mono whitespace-pre-wrap">{send.error.message}</pre>
           </div>
         )}
+
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             {BENCH.sets.cancel}
           </Button>
-          <Button disabled={text.trim() === "" || tooLarge || pending} onClick={() => onImport(text)}>
-            {pending ? <LoaderCircle className="animate-spin" aria-hidden /> : <Upload aria-hidden />} {W.submit}
+          <Button disabled={text.trim() === "" || tooLarge || send.isPending} onClick={() => send.mutate()}>
+            {send.isPending ? <LoaderCircle className="animate-spin" aria-hidden /> : <Upload aria-hidden />} {W.submit}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -261,12 +261,12 @@ export function ToolFilter({
                     key={t.name}
                     type="button"
                     aria-pressed={ticked.has(t.name)}
-                    title={`${t.name}: ${W.tools.sets(t.sets)}${t.opt_in ? W.tools.optIn : ""}`}
+                    title={`${t.name}: ${W.tools.setTitle(t.sets)}${t.opt_in ? W.tools.optIn : ""}`}
                     onClick={() => onChange(toggled(value, t.name, order))}
                     className={cn(CHIP, "inline-flex items-center gap-1 font-mono")}
                   >
                     {t.name}
-                    <span className="font-sans text-[10px] text-muted-foreground/80">·{W.tools.sets(t.sets)}</span>
+                    <span className="font-sans text-[10px] text-muted-foreground/80">{W.tools.setBadge(t.sets)}</span>
                   </button>
                 ))}
             </span>

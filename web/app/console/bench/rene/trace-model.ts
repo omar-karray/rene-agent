@@ -133,3 +133,14 @@ export function factsLine(facts: AnswerFacts): string {
   if (facts.refused_by.length) parts.push(w.refusedBy(checksText(facts.refused_by)));
   return parts.join(" · ");
 }
+
+/** Whether the trace has anything code refused or mended: the folded line is then marked. */
+export function codeStepped(trace: Trace): boolean {
+  return (
+    trace.unlisted_refused > 0 ||
+    trace.calls.some((c) => c.outcome === "refused") ||
+    trace.attempts.length > 0 ||
+    trace.dropped_links.length > 0 ||
+    trace.reworded.length > 0
+  );
+}
