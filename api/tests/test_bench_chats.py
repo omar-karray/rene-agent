@@ -15,7 +15,7 @@ from typing import Any
 
 import pytest
 
-from tests.test_bench_layout import NODE, _node_strips_types
+from tests.support.node import NODE, _node_strips_types
 
 MODULE = Path(__file__).resolve().parents[2] / "web/app/console/questions/bench-chats.ts"
 

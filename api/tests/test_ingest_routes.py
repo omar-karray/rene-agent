@@ -2,7 +2,6 @@
 last event holds the per-channel report. Offline, on the frozen dataset seeded into the ingest fakes."""
 
 import asyncio
-import json
 from collections.abc import Iterator, Sequence
 from contextlib import nullcontext
 from pathlib import Path
@@ -20,7 +19,8 @@ from app.runtime.graph_runs import GraphRunner, get_ingest_runner, get_trace_hub
 from app.runtime.trace import TraceHub
 from app.seed import load
 from app.seed.scenario import default_seed_dir
-from tests.test_ingest_graph import NOW, PARIS, TOTAL, Sources, _sources
+from tests.ingest.support.graph import NOW, PARIS, TOTAL, Sources, _sources
+from tests.ingest.support.routes import read_events
 
 
 @pytest.fixture(scope="module")
@@ -50,13 +50,6 @@ def start(client: TestClient) -> int:
     assert started.status_code == 202
     run_id: int = started.json()["run_id"]
     return run_id
-
-
-def read_events(client: TestClient, run_id: int) -> list[dict[str, Any]]:
-    with client.stream("GET", f"/runs/{run_id}/trace") as response:  # ends with the run
-        assert response.status_code == 200
-        body = "".join(response.iter_text())
-    return [json.loads(line[len("data: ") :]) for line in body.splitlines() if line.startswith("data: ")]
 
 
 def test_a_run_answers_at_once_then_its_trace_ends_with_the_report_per_channel(

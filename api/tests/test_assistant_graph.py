@@ -6,112 +6,36 @@ stories are the fakes of `test_assistant_tools`; the checkpointer is LangGraph's
 
 import asyncio
 from collections.abc import Sequence
-from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any, get_args
 
 import httpx
 import pytest
 from langchain_core.messages import AIMessage, BaseMessage, SystemMessage, ToolMessage
-from langgraph.checkpoint.memory import InMemorySaver
 
 from app.assistant.answers.answer import Answer, Ref
 from app.assistant.answers.check import check_answer
 from app.assistant.answers.fallback import CLARIFY, FALLBACK
 from app.assistant.checkpoint import read_thread
 from app.assistant.graph.agent import MAX_ROUNDS
-from app.assistant.graph.state import PAGE_LABEL, AssistantContext, Page, PageContext
-from app.assistant.refs import RecordType
-from app.assistant.tools.env import ToolEnv
+from app.assistant.graph.state import PAGE_LABEL, Page, PageContext
 from app.assistant.tools.ports import StoryCard
-from app.assistant.turn import TurnOutcome, run_turn
-from app.core.llm import LLMRouter, LLMUnavailable
+from app.assistant.turn import run_turn
+from app.core.llm import LLMUnavailable
 from app.domain.vocabulary import Segment
 from app.retrieval.feedback_search import SearchHit
-from tests.fakes import ScriptedToolModel, answer_json, tool_call, with_usage
-from tests.test_assistant_tools import HITS, INJECTION, SIGNATURE, FakeData, FakeDrafts, card, hit
-
-ENV = {
-    "LMSTUDIO_URL": "http://mac-mini.test:1234/v1",
-    "LMSTUDIO_MODEL": "gemma-test",
-    "LLM_PROVIDER": "local",
-}
-DEMO_NOW = datetime(2026, 12, 4, 9, 0, tzinfo=UTC)
-THREAD = "chat-test"
-STOP = AIMessage("")  # a tool turn with no tool call: the model has what it needs
-
-
-class MemoryRuns:
-    def __init__(self) -> None:
-        self.runs: dict[int, dict[str, Any]] = {}
-
-    async def start_run(self, provider: str, model: str, thread_id: str) -> int:
-        self.runs[len(self.runs) + 1] = {
-            "provider": provider,
-            "model": model,
-            "stats": {"thread_id": thread_id},
-        }
-        return len(self.runs)
-
-    async def finish_run(self, run_id: int, stats: dict[str, Any]) -> None:
-        self.runs[run_id]["stats"] = stats
-
-
-class Chat:
-    """One test's world: the model, the readers, the stories, the checkpointer and the events emitted."""
-
-    def __init__(self, *script: Any, data: FakeData | None = None, drafts: FakeDrafts | None = None) -> None:
-        self.model = ScriptedToolModel(script=list(script))
-        self.data = data or FakeData()
-        self.drafts = drafts or FakeDrafts()
-        self.saver = InMemorySaver()
-        self.runs = MemoryRuns()
-        self.events: list[dict[str, Any]] = []
-
-    def context(self) -> AssistantContext:
-        async def emit(event: dict[str, Any]) -> None:
-            self.events.append(event)
-
-        return AssistantContext(
-            router=LLMRouter(ENV, models={"local": self.model}),
-            tools=ToolEnv(data=self.data, drafts=self.drafts),
-            checkpointer=self.saver,
-            runs=self.runs,
-            demo_now=DEMO_NOW,
-            emit=emit,
-            clock=lambda: DEMO_NOW,
-        )
-
-    def ask(self, question: str, page: PageContext | None = None) -> TurnOutcome:
-        return asyncio.run(run_turn(self.context(), THREAD, question, page))
-
-    def kinds(self) -> list[str]:
-        return [e["type"] if e["type"] != "status" else f"status:{e['phase']}" for e in self.events]
-
-    def answers(self) -> list[dict[str, Any]]:
-        return [e for e in self.events if e["type"] == "answer"]
-
-    def streamed_text(self) -> str:
-        return "".join(e["text"] for e in self.events if e["type"] == "token")
-
-    def system_seen(self, call: int) -> str:
-        return str(self.model.seen[call][0].content)
-
-    def block_seen(self, call: int, tag: str) -> str:
-        """A volatile block the model received in a call (`contexte_ecran`, `focus`): at the end of the PO's
-        message, never in the instructions (ADR-061: the prompt cache)."""
-        opening = f"<{tag}>\n"
-        assert opening not in self.system_seen(call)
-        text = next(str(m.content) for m in reversed(self.model.seen[call]) if opening in str(m.content))
-        return text[text.index(f"<{tag}>") + len(tag) + 2 : text.index(f"</{tag}>")].strip()
-
-    def screen_seen(self, call: int) -> str:
-        return self.block_seen(call, "contexte_ecran")
-
-
-def everything_seen(model: ScriptedToolModel) -> str:
-    return "\n".join(repr(m) for call in model.seen for m in call)
-
+from tests.assistant.support.chat import (
+    DEMO_NOW,
+    STOP,
+    THREAD,
+    Blocking,
+    Chat,
+    Collide,
+    MemoryRuns,
+    everything_seen,
+)
+from tests.assistant.support.world import HITS, INJECTION, SIGNATURE, FakeData, FakeDrafts, card, hit
+from tests.fakes import answer_json, tool_call, with_usage
 
 # ── The path: one tool, then a streamed answer checked by code ──────────────────────────────────────
 
@@ -862,13 +786,6 @@ def test_what_a_prefetch_shows_never_picks_a_request_for_a_story() -> None:
 # ── A bare number: code chooses, or asks (ADR-060) ──────────────────────────────────────────────────
 
 
-class Collide(FakeData):
-    """Feedback 12 exists too: « #12 » names a feedback and a request."""
-
-    async def exists(self, kind: RecordType, ref_id: int) -> bool:
-        return (kind, ref_id) == ("feedback", 12) or await super().exists(kind, ref_id)
-
-
 def test_a_bare_number_with_one_match_is_read_as_that_object() -> None:
     chat = Chat(STOP, answer_json("[Export Gantt PDF](REQ-11) est 1re."))
     chat.ask("Où en est le #11 ?")  # only a request bears 11
@@ -1021,21 +938,6 @@ def test_customer_text_cannot_close_its_block() -> None:
 
 
 # ── Stopped and crashed turns ───────────────────────────────────────────────────────────────────────
-
-
-class Blocking(FakeData):
-    """A search that never ends: the turn is stopped while the tool runs."""
-
-    def __init__(self) -> None:
-        super().__init__()
-        self.started = asyncio.Event()
-
-    async def search(
-        self, query: str, *, theme_id: int | None, segment: Segment | None, limit: int
-    ) -> list[SearchHit]:
-        self.started.set()
-        await asyncio.Event().wait()
-        return []  # pragma: no cover
 
 
 def _dangling_then_new_turn(chat: Chat, restart: bool) -> list[BaseMessage]:

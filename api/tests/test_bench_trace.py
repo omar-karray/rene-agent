@@ -24,8 +24,17 @@ from app.bench.score import score_answer
 from app.bench.store import RUN_STATS, run_facts
 from app.bench.trace import REFUSAL_CHECKS, RefusalCheck, refusal_checks, shown_reason, trace_of
 from app.db.models import BenchErrorKind, BenchSlot, BenchStatus
-from tests.test_bench_results import GEMMA, GEMMA_KEY, MEDIUM, MEDIUM_KEY, QS, SELECTION, row, session_input
-from tests.test_bench_score import answer, q
+from tests.bench.support.results import (
+    GEMMA,
+    GEMMA_KEY,
+    MEDIUM,
+    MEDIUM_KEY,
+    QS,
+    SELECTION,
+    row,
+    session_input,
+)
+from tests.bench.support.score import answer, q
 
 A, B = BenchSlot.A, BenchSlot.B
 

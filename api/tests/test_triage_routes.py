@@ -1,7 +1,7 @@
 """`GET /triage` (TT.4): every bug request with its severity and the inputs behind it, on a fake reader."""
 
 from collections.abc import Iterator
-from datetime import UTC, datetime, timedelta
+from datetime import timedelta
 from typing import Any
 
 import pytest
@@ -10,44 +10,8 @@ from fastapi.testclient import TestClient
 from app.main import app
 from app.prioritization.rules.triage import TriageRules
 from app.screens.catalog import get_now
-from app.screens.triage import BugRow, ReportRow, get_triage_reader, get_triage_rules
-
-NOW = datetime(2026, 12, 4, 8, 0, tzinfo=UTC)
-
-
-def report(request: int, feedback: int, account: str | None, **fields: Any) -> ReportRow:
-    values: dict[str, Any] = {
-        "request_id": request,
-        "feedback_id": feedback,
-        "kind": "bug",
-        "account_id": account,
-        "segment": "smb",
-        "urgency": 3,
-        "received_at": NOW - timedelta(days=20),
-        "suspicious": False,
-    }
-    return ReportRow.model_validate(values | fields)
-
-
-class FakeReader:
-    def __init__(self) -> None:
-        self.bug_rows = [
-            BugRow(id=4, title="Photos iPad", theme_id=9),
-            BugRow(id=2, title="Push Android", theme_id=3),
-            BugRow(id=7, title="Bug sans preuve", theme_id=None),
-        ]
-        self.report_rows = [
-            *(report(2, 10 + n, f"ACC-{n:02d}", received_at=NOW - timedelta(days=n)) for n in range(1, 6)),
-            report(2, 20, "ACC-01", suspicious=True),
-            report(4, 30, "ACC-09", urgency=2, segment="enterprise"),
-            report(4, 31, None, urgency=2),
-        ]
-
-    async def bugs(self) -> list[BugRow]:
-        return self.bug_rows
-
-    async def reports(self) -> list[ReportRow]:
-        return self.report_rows
+from app.screens.triage import get_triage_reader, get_triage_rules
+from tests.screens.support.triage import NOW, FakeReader
 
 
 @pytest.fixture

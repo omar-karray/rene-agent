@@ -20,8 +20,8 @@ from app.main import app
 from app.stories.basis.model import BacklogLink, StoryInput
 from app.stories.drafting.draft import Drafted
 from app.stories.routes import get_stories_context
-from tests.test_stories_graph import PROBLEMS, QUOTE_11, StandInDrafter, World, answer, passing, request
-from tests.test_stories_review import critique
+from tests.stories.support.graph import PROBLEMS, QUOTE_11, StandInDrafter, World, answer, passing, request
+from tests.stories.support.review import critique
 
 
 @pytest.fixture

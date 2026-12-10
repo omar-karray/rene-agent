@@ -45,10 +45,10 @@ from app.runtime.graph_runs import (
     get_reset_runner,
 )
 from tests.analysis_fakes import StoredRequest
+from tests.changes.support.ops import request as request_state
+from tests.changes.support.ops import world
 from tests.changes_fakes import AXIS, MemoryChangeStore, Tables
-from tests.test_changes_ops import request as request_state
-from tests.test_changes_ops import world
-from tests.test_prioritization_ranking import setup
+from tests.prioritization.support.ranking import setup
 
 THREAD = "chat-priorites"
 REQ34 = Target("request", 34)

@@ -7,8 +7,8 @@ from app.backlog.snapshot import BacklogSnapshot, PlaneUnavailable, SnapshotCach
 from app.backlog.work_items import matched_work_item, snapshot_refs, work_item_link
 from app.core.links import work_item_url
 from app.core.settings import Settings
-from tests.test_backlog_routes import SNAPSHOT
-from tests.test_catalog_routes import CAD_7
+from tests.backlog.support.routes import SNAPSHOT
+from tests.screens.support.catalog import CAD_7
 
 pytestmark = pytest.mark.anyio
 SETTINGS = Settings(plane_public_url="http://plane.test/", plane_workspace_slug="cadenza")

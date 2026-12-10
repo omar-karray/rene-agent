@@ -8,7 +8,6 @@ by key or name, and an ambiguous name refused with its candidates, never guessed
 """
 
 import asyncio
-import re
 from collections.abc import Iterator
 from datetime import datetime, timedelta
 from typing import Any
@@ -46,12 +45,13 @@ from app.screens.feed import (
     get_feed_reader,
     grouped_count_query,
 )
+from tests.assistant.support.chat import STOP, Chat
+from tests.assistant.support.counts import Recorder, where
+from tests.assistant.support.world import FakeData, FakeDrafts
+from tests.backlog.support.routes import ROWS, FakeLinks
 from tests.fakes import answer_json, tool_call
-from tests.test_assistant_graph import STOP, Chat
-from tests.test_assistant_tools import FakeData, FakeDrafts
-from tests.test_backlog_routes import ROWS, FakeLinks
-from tests.test_feed_routes import NOW, FakeReader, Plane, sql
-from tests.test_scoring import RULES
+from tests.prioritization.support.rules import RULES
+from tests.screens.support.feed import NOW, FakeReader, Plane, sql
 
 ACCOUNTS = [
     AccountRow(id="ACC-01", name="Groupe Hexalis", segment="enterprise"),
@@ -89,14 +89,6 @@ def count(args: dict[str, Any], data: CountingData | None = None) -> ToolResult:
 
 
 # ── SQL ─────────────────────────────────────────────────────────────────────────────────────────────
-
-
-def where(query: Any) -> str:
-    """The WHERE clause of a compiled statement, up to its GROUP BY / ORDER BY / LIMIT."""
-    text = sql(query)
-    return re.split(r"\b(?:GROUP BY|ORDER BY|LIMIT)\b", re.split(r"\sWHERE\s", text, maxsplit=1)[1])[
-        0
-    ].strip()
 
 
 ALL = FeedFilters(
@@ -153,37 +145,6 @@ def test_counts_are_sql_count_and_group_by_never_rows() -> None:
     segment = sql(grouped_count_query(ALL, "segment"))
     assert "FROM feedback LEFT OUTER JOIN account ON account.id = feedback.account_id" in segment
     assert "GROUP BY account.segment ORDER BY count(*) DESC, account.segment" in segment
-
-
-class Recorder:
-    """An `async_sessionmaker` stand-in: records every statement, answers from a script."""
-
-    def __init__(self, *answers: Any) -> None:
-        self.statements: list[str] = []
-        self.answers = list(answers)
-
-    def __call__(self) -> "Recorder":
-        return self
-
-    async def __aenter__(self) -> "Recorder":
-        return self
-
-    async def __aexit__(self, *_: object) -> None:
-        return None
-
-    async def execute(self, statement: Any) -> "Recorder":
-        self.statements.append(sql(statement))
-        self.answer = self.answers.pop(0)
-        return self
-
-    def scalar_one(self) -> Any:
-        return self.answer
-
-    def tuples(self) -> "Recorder":
-        return self
-
-    def all(self) -> Any:
-        return self.answer
 
 
 def test_the_reader_runs_the_statement_feed_runs_for_its_total() -> None:

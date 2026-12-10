@@ -13,8 +13,8 @@ import pytest
 from app.core.embeddings import EmbeddingUnavailable, FakeEmbedder, Vector
 from app.retrieval.reembed import Section, run_reembed, theme_centroids
 from app.retrieval.vectors import Reading, feedback_vectors, need_text_of
+from tests.console.support.seed import FakeRunLog
 from tests.fakes import DownEmbedder
-from tests.test_console_seed import FakeRunLog
 
 pytestmark = pytest.mark.anyio
 

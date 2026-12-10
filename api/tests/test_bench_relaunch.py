@@ -12,8 +12,8 @@ import pytest
 from app.bench import cli
 from app.bench.model import ModelChoice
 from app.db.models import BenchSlot
-from tests.test_bench import Bench, question, question_set
-from tests.test_bench_launch import LOCAL, setup, with_writes
+from tests.bench.support.launch import LOCAL, setup, with_writes
+from tests.bench.support.runner import Bench, question, question_set
 
 # A model named: the relaunch takes a chat's model from its latest answer, and the scripted turns record the
 # model they were given (an unnamed one reads « local-configured », which the router does not allow).

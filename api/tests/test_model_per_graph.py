@@ -5,16 +5,13 @@ the whole run. Precedence: the PO's chat choice > the console's assignment > the
 """
 
 import asyncio
-import json
 import re
 from collections.abc import Iterator
 from dataclasses import replace
 from pathlib import Path
-from typing import Any, cast
 
 import pytest
 from fastapi.testclient import TestClient
-from langchain_core.language_models.chat_models import BaseChatModel
 
 from app.analysis.graphs import pipeline
 from app.analysis.graphs.runner import run_analysis
@@ -23,7 +20,6 @@ from app.console.eval_scores import latest_scores
 from app.console.graphs import GRAPHS
 from app.console.models import MISTRAL_ONLY, MODEL_GRAPHS, get_assignment_store, get_evals_dir
 from app.core.llm import LLMRouter, ModelChoice, ModelProvider
-from app.core.redaction import NO_MASKING, Masking
 from app.main import app
 from app.platform.llm import get_llm_router
 from tests.analysis_fakes import (
@@ -34,69 +30,30 @@ from tests.analysis_fakes import (
     need,
     reading,
 )
+from tests.assistant.support.api import connect
+from tests.assistant.support.chat import STOP, Chat
 from tests.fakes import ScriptedToolModel, answer_json
-from tests.test_assistant_graph import STOP, Chat
-from tests.test_assistant_routes import connect
-from tests.test_llm import ScriptedModel, Verdict, ok
+from tests.platform.support.models import (
+    KEYED_ENV,
+    LOCAL_ENV,
+    MemoryAssignments,
+    NoMasking,
+    Row,
+    reading_run,
+    router,
+    write,
+)
+from tests.support.llm import ScriptedModel, Verdict, ok
 
 pytestmark = pytest.mark.anyio
 
 APP_DIR = Path(__file__).resolve().parents[1] / "app"
-LOCAL_ENV = {
-    "LMSTUDIO_URL": "http://mac-mini.test:1234/v1",
-    "LMSTUDIO_MODEL": "gemma-test",
-    "LLM_PROVIDER": "local",
-}
-KEYED_ENV = {**LOCAL_ENV, "MISTRAL_API_KEY": "test-key"}
 ANSWER = "La demande 999 n'existe pas."
 
 
 @pytest.fixture
 def anyio_backend() -> str:
     return "asyncio"
-
-
-class NoMasking:
-    """A masker that changes nothing: these tests are about routing, `test_llm_masking.py` about masking."""
-
-    async def begin(self) -> Masking:
-        return NO_MASKING
-
-
-type Row = ModelProvider | ModelChoice  # a bare provider: a row whose model is NULL (the default)
-
-
-def choice(row: Row) -> ModelChoice:
-    return ModelChoice(row) if isinstance(row, str) else row
-
-
-class MemoryAssignments:
-    """`model_assignment` in memory: the console's rows."""
-
-    def __init__(self, rows: dict[str, Row] | None = None) -> None:
-        self.rows: dict[str, Row] = rows if rows is not None else {}  # the caller's, live
-
-    async def choice_of(self, graph: str) -> ModelChoice | None:
-        row = self.rows.get(graph)
-        return None if row is None else choice(row)
-
-    async def all(self) -> dict[str, ModelChoice]:
-        return {graph: choice(row) for graph, row in self.rows.items()}
-
-    async def assign(self, graph: str, chosen: ModelChoice | None) -> None:
-        if chosen is None:
-            self.rows.pop(graph, None)
-        else:
-            self.rows[graph] = chosen
-
-
-def router(rows: dict[str, Row] | None = None, env: dict[str, str] | None = None, **models: Any) -> LLMRouter:
-    return LLMRouter(
-        env or KEYED_ENV,
-        models={name: cast(BaseChatModel, m) for name, m in models.items()},
-        masker=NoMasking(),
-        assignments=MemoryAssignments(rows),
-    )
 
 
 # ── the rule: for_graph ─────────────────────────────────────────────────────────────────────────────
@@ -206,23 +163,6 @@ def test_a_chat_turn_runs_on_the_pos_choice_else_the_console_default() -> None:
 
 
 # ── the console's API ───────────────────────────────────────────────────────────────────────────────
-
-
-def write(path: Path, body: dict[str, Any]) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(body), encoding="utf-8")
-
-
-def reading_run(provider: str, date: str, accuracy: float) -> dict[str, Any]:
-    return {
-        "meta": {
-            "provider": provider,
-            "model": f"{provider}-model",
-            "prompt": "read_feedback v4",
-            "date": date,
-        },
-        "metrics": {"items": 40, "kind_accuracy": accuracy},
-    }
 
 
 @pytest.fixture

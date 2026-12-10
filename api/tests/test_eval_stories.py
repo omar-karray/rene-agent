@@ -21,7 +21,7 @@ from app.seed.world import load_world
 from app.stories.drafting.draft import StoryDrafter
 from app.stories.model import Criterion, NeedRef, UserStory
 from app.stories.review.invest import INVEST_KEYS, InvestCriterion
-from tests.test_calls import ENV, JsonChatModel
+from tests.support.calls import ENV, JsonChatModel
 
 RUN_PY = Path(__file__).resolve().parents[2] / "evals" / "stories" / "run.py"
 WORLD = load_world()

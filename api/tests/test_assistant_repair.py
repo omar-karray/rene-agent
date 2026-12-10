@@ -16,9 +16,9 @@ from app.assistant.answers.check import AnswerCheck, Refused, check_answer
 from app.assistant.answers.fallback import FALLBACK
 from app.assistant.answers.wording import reword_links
 from app.assistant.refs import ObjectRef
+from tests.assistant.support.chat import STOP, Chat
+from tests.assistant.support.knowledge import Hits, hit
 from tests.fakes import answer_json, tool_call
-from tests.test_assistant_graph import STOP, Chat
-from tests.test_assistant_knowledge import Hits, hit
 
 HEADING = "Import Trello : user story"  # the fake index's section 172, as in test_assistant_citations
 TRELLO = hit(172, excerpt="Une carte Trello devient une user story.", heading=HEADING)

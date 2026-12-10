@@ -74,15 +74,15 @@ from app.retrieval.knowledge_search import KnowledgeHit, KnowledgeSearch, Knowle
 from app.seed.world import load_world
 from tests.activity_fakes import FakeActivityLog
 from tests.activity_window import EVENTS, RUNS
+from tests.assistant.support.backlog import WORLD as BACKLOG
+from tests.assistant.support.canon import ACTIVITY, CUSTOMERS
+from tests.assistant.support.chat import DEMO_NOW, ENV, STOP, MemoryRuns
+from tests.assistant.support.knowledge import section_id
+from tests.assistant.support.world import FakeDrafts, card
+from tests.assistant.support.world_v2 import V2Data
 from tests.changes_fakes import MemoryChangeStore
 from tests.fakes import ScriptedToolModel, answer_json, tool_call
-from tests.test_assistant_backlog import WORLD as BACKLOG
-from tests.test_assistant_canon import ACTIVITY, CUSTOMERS
-from tests.test_assistant_graph import DEMO_NOW, ENV, STOP, MemoryRuns
-from tests.test_assistant_knowledge import section_id
-from tests.test_assistant_tools import FakeDrafts, card
-from tests.test_assistant_v2 import V2Data
-from tests.test_knowledge import indexed, make_repo, searcher
+from tests.retrieval.support.knowledge import indexed, make_repo, searcher
 
 FIXTURE = Path(__file__).parent / "fixtures" / "assistant_contract.json"
 WRITE = os.environ.get("ASSISTANT_CONTRACT_WRITE") == "1"

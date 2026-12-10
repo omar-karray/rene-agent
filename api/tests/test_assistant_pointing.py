@@ -10,9 +10,9 @@ keeps its own question.
 from app.assistant.graph.state import PageContext
 from app.assistant.memory.focus import Focus, follow_up
 from app.assistant.refs import NO_OTHER, ObjectRef, ask_pointed
+from tests.assistant.support.chat import STOP
+from tests.assistant.support.world_v2 import V2Chat
 from tests.fakes import answer_json, tool_call
-from tests.test_assistant_graph import STOP
-from tests.test_assistant_v2 import V2Chat
 
 REQ11, REQ12 = ObjectRef("request", 11), ObjectRef("request", 12)
 TH7 = ObjectRef("theme", 7)

@@ -29,9 +29,9 @@ from app.assistant.tools.tool import render_result
 from app.domain.activity import WINDOW_LINES, RunReport
 from tests.activity_fakes import T0, FakeActivityLog, event
 from tests.activity_window import EVENTS, RUNS
-from tests.fakes import tool_call
-from tests.test_assistant_graph import STOP, THREAD, Chat, answer_json
-from tests.test_assistant_tools import env
+from tests.assistant.support.chat import STOP, THREAD, Chat
+from tests.assistant.support.world import env
+from tests.fakes import answer_json, tool_call
 
 PARIS = ZoneInfo("Europe/Paris")
 

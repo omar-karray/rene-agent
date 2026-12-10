@@ -21,9 +21,9 @@ from app.assistant.threads import (
     project,
     title_of,
 )
+from tests.assistant.support.api import connect, follow, thread_of
+from tests.assistant.support.chat import DEMO_NOW, STOP, THREAD, Blocking, Chat
 from tests.fakes import MemoryThreads, answer_json, tool_call
-from tests.test_assistant_graph import DEMO_NOW, STOP, THREAD, Blocking, Chat
-from tests.test_assistant_routes import connect, follow, thread_of
 
 T0 = datetime(2026, 12, 4, 9, 0, tzinfo=UTC)
 

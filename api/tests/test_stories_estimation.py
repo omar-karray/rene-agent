@@ -3,9 +3,8 @@ by similarity, every refusal the code makes, and what code sets on the result, o
 fake chat model)."""
 
 import asyncio
-import json
 from collections.abc import Sequence
-from typing import Any, cast
+from typing import cast
 
 import pytest
 from langchain_core.language_models import BaseChatModel
@@ -13,39 +12,14 @@ from langchain_core.messages import AIMessage
 
 from app.core.embeddings import FakeEmbedder, Vector
 from app.core.llm import LLMOutputError, LLMRouter
-from app.stories.estimation.estimate import PROMPT, RELATION_OF, Estimated, StoryEstimator
+from app.stories.estimation.estimate import PROMPT, Estimated, StoryEstimator
 from app.stories.estimation.references import reference_story, references_of
 from app.stories.model import UserStory
-from tests.test_calls import ENV
-from tests.test_stories_review import WORLD, RecordingModel, story
+from tests.stories.support.estimation import RELATIONS_AT, SAID, estimate_answer
+from tests.stories.support.review import WORLD, RecordingModel, story
+from tests.support.calls import ENV
 
 REFERENCE_POINTS = {"BL-01": 2, "BL-02": 3, "BL-03": 5, "BL-04": 8, "BL-05": 13}
-RELATIONS_AT = {  # one consistent set of relations per estimate the tests use
-    5: {"BL-01": "plus_grosse", "BL-02": "plus_grosse", "BL-03": "comparable", "BL-04": "plus_petite"},
-    8: {"BL-01": "plus_grosse", "BL-02": "plus_grosse", "BL-03": "plus_grosse", "BL-04": "comparable"},
-    13: {"BL-01": "plus_grosse", "BL-02": "plus_grosse", "BL-03": "plus_grosse", "BL-04": "plus_grosse"},
-    21: {"BL-01": "plus_grosse", "BL-02": "plus_grosse", "BL-03": "plus_grosse", "BL-04": "plus_grosse"},
-}
-RELATIONS_AT[5]["BL-05"] = RELATIONS_AT[8]["BL-05"] = "plus_petite"
-RELATIONS_AT[13]["BL-05"] = "comparable"
-RELATIONS_AT[21]["BL-05"] = "plus_grosse"
-SAID = {v: k for k, v in RELATION_OF.items()}  # the model's words for a stored relation
-
-
-def estimate_answer(points: int = 5, **changes: Any) -> AIMessage:
-    value: dict[str, Any] = {
-        "comparisons": [
-            {"reference_id": rid, "relation": SAID[rel], "why": "Le même genre de travail, plus ou moins."}
-            for rid, rel in RELATIONS_AT[points].items()
-        ],
-        "points": points,
-        "rationale": (
-            "La story reprend une vue qui existe déjà. Elle reste en dessous de BL-04, qui créait une vue."
-        ),
-        "drivers": [{"area": "interface", "why": "Un nouveau rendu de la vue Gantt."}],
-        "split": [],
-    }
-    return AIMessage(json.dumps(value | changes, ensure_ascii=False))
 
 
 class CountingEmbedder(FakeEmbedder):

@@ -36,7 +36,7 @@ from app.stories.drafting.render import (
 from app.stories.drafting.schema import StoryDraft
 from app.stories.model import NeedRef, UserStory
 from app.stories.review.invest import INVEST_KEYS, InvestCriterion
-from tests.test_calls import ENV, JsonChatModel
+from tests.support.calls import ENV, JsonChatModel
 
 REPO = Path(__file__).resolve().parents[2]
 WORLD = load_world()

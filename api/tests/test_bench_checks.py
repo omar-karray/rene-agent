@@ -25,7 +25,7 @@ from app.bench.score import (
 )
 from app.db.models import BenchErrorKind
 from app.questiongen.store import FocusExpected, SetQuestion
-from tests.test_bench_score import answer, by_name, failed, q
+from tests.bench.support.score import answer, by_name, failed, q
 
 REQ, THEME = "REQ-11", "TH-1"
 

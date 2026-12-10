@@ -19,9 +19,9 @@ from app.domain.method import KEYS, REFERENCE_PAGE, MethodRules
 from app.retrieval.chunking import Lang, Source
 from app.retrieval.knowledge_search import SectionLink
 from app.seed.world import load_world
+from tests.assistant.support.chat import STOP, Chat
+from tests.assistant.support.world import FakeData, FakeDrafts
 from tests.fakes import answer_json, tool_call
-from tests.test_assistant_graph import STOP, Chat
-from tests.test_assistant_tools import FakeData, FakeDrafts
 
 STRATEGY = load_world().strategy
 

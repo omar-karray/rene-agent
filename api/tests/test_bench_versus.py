@@ -12,9 +12,8 @@ import pytest
 from app.bench.model import RunFacts
 from app.bench.versus import EMPTY, deck_side, model_sides, tool_use, versus
 from app.db.models import BenchSlot
-from tests.test_bench import Bench
-from tests.test_bench_launch import LOCAL, setup
-from tests.test_bench_results import (
+from tests.bench.support.launch import LOCAL, setup
+from tests.bench.support.results import (
     GEMMA,
     MEDIUM,
     RIGHT,
@@ -25,6 +24,7 @@ from tests.test_bench_results import (
     row,
     session_input,
 )
+from tests.bench.support.runner import Bench
 
 A, B = BenchSlot.A, BenchSlot.B
 

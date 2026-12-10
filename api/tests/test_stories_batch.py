@@ -29,7 +29,7 @@ from app.stories.graphs.runner import ModelBusy, batch_report, outcome_of, run_b
 from app.stories.routes import get_stories_context
 from app.stories.views import BatchItem, BatchReport, BatchRequest, StoryOutcome
 from tests.prioritization_samples import plan_of, scored
-from tests.test_stories_graph import StandInDrafter, World, need, passing, request
+from tests.stories.support.graph import StandInDrafter, World, need, passing, request
 
 # Five features, ranked by reach: request 1 first (6 accounts) … request 5 last (2 accounts); 6 is « Pas cet
 # horizon ». Every feature fits the 96-point horizon as Must.

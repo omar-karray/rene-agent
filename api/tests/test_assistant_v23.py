@@ -36,13 +36,13 @@ from app.changes.service import Changes, ProposalView, TargetRef
 from app.domain.changes import ChangeDetail, Naming, Target
 from app.prioritization.overrides.model import Override
 from app.stories.basis.select import NoNeedToShow
+from tests.assistant.support.api import connect, follow, thread_of
+from tests.assistant.support.chat import DEMO_NOW, STOP, THREAD, Chat
+from tests.assistant.support.world import FakeData, FakeDrafts
+from tests.assistant.support.world_v2 import V2Chat, V2Data
 from tests.assistant_plans import EMPTY_PLAN, PLAN
 from tests.changes_fakes import MemoryChangeStore
 from tests.fakes import answer_json, tool_call
-from tests.test_assistant_graph import DEMO_NOW, STOP, THREAD, Chat
-from tests.test_assistant_routes import connect, follow, thread_of
-from tests.test_assistant_tools import FakeData, FakeDrafts
-from tests.test_assistant_v2 import V2Chat, V2Data
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -313,13 +313,13 @@ def test_a_merged_request_says_where_it_went() -> None:
             return None if request_id == 99 else await super().request_detail(request_id, lens)
 
     with pytest.raises(ToolError, match="fusionnée dans REQ-11"):
-        from tests.test_assistant_tools import call
+        from tests.assistant.support.world import call
 
         call("get_object", {"ref": "REQ-99"}, ToolEnv(data=Merged(), drafts=FakeDrafts()))
 
 
 def test_a_theme_reads_every_customer_problem_of_the_analysis() -> None:
-    from tests.test_assistant_tools import call
+    from tests.assistant.support.world import call
 
     data = call("get_object", {"ref": "TH-1"}).data
     assert data["problemes"] and all("probleme" in p for p in data["problemes"])

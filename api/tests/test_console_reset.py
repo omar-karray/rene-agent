@@ -42,7 +42,7 @@ from app.runtime.graph_runs import (
     get_trace_hub,
 )
 from app.runtime.trace import TraceHub
-from tests.test_console_seed import FakeRunLog, read_events
+from tests.console.support.seed import FakeRunLog, read_events
 
 FIXTURES = Path(__file__).parent / "fixtures" / "plane"
 BASE = "http://plane.test"

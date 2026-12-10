@@ -1,58 +1,16 @@
 """The LLM call log (TC.4): each model call of a run as sent and as answered, offline (fake chat models)."""
 
 import asyncio
-from typing import Any, TypedDict, cast
+from typing import cast
 from uuid import uuid4
 
 from langchain_core.language_models import BaseChatModel
-from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage, ToolMessage
-from langchain_core.runnables import Runnable, RunnableLambda
 from langgraph.graph import END, START, StateGraph
-from pydantic import BaseModel, ValidationError
 
 from app.core.llm import LLMRouter
-from app.runtime.calls import CallLog, CallRecord, sha, split_messages
-
-ENV = {
-    "LMSTUDIO_URL": "http://mac-mini.test:1234/v1",
-    "LMSTUDIO_MODEL": "gemma-test",
-    "LLM_PROVIDER": "local",
-}
-RULES = "Tu analyses un retour client."
-
-
-class State(TypedDict, total=False):
-    done: bool
-
-
-class Answer(BaseModel):
-    ok: bool
-
-
-class JsonChatModel(GenericFakeChatModel):
-    """Structured output the way ChatOpenAI builds it: the chat model runs, then a parser."""
-
-    def with_structured_output(self, schema: Any, **_: Any) -> Runnable[Any, Any]:  # type: ignore[override]
-        def parse(message: BaseMessage) -> dict[str, Any]:
-            try:
-                parsed = schema.model_validate_json(str(message.content))
-            except ValidationError as e:
-                return {"raw": message, "parsed": None, "parsing_error": e}
-            return {"raw": message, "parsed": parsed, "parsing_error": None}
-
-        return self | RunnableLambda(parse)
-
-
-class MemorySink:
-    def __init__(self, fail: bool = False) -> None:
-        self.saved: list[tuple[int, CallRecord]] = []
-        self.fail = fail
-
-    async def save(self, run_id: int, call: CallRecord) -> None:
-        if self.fail:
-            raise RuntimeError("database down")
-        self.saved.append((run_id, call))
+from app.runtime.calls import CallLog, sha, split_messages
+from tests.support.calls import ENV, RULES, Answer, JsonChatModel, MemorySink, State
 
 
 def run_one_structured_call(sink: MemorySink, answers: list[AIMessage]) -> None:

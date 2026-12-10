@@ -15,7 +15,7 @@ from app.core.llm import ATTEMPT, LLMRouter
 from app.runtime.call_numbers import CallNumbers
 from app.runtime.calls import CallLog, CallRecord
 from app.runtime.trace import TraceHandler, TraceHub, counts, is_retry
-from tests.test_calls import ENV, RULES, Answer, JsonChatModel, MemorySink, State
+from tests.support.calls import ENV, RULES, Answer, JsonChatModel, MemorySink, State
 
 pytestmark = pytest.mark.anyio
 

@@ -27,11 +27,11 @@ from app.assistant.refs import ObjectRef
 from app.assistant.skills.registry import SKILLS
 from app.assistant.tools.sets.toolset import SKILL_TOOLS, WRITE_TOOLS
 from app.assistant.turn import TurnOutcome, run_turn
+from tests.analysis.support.guided import FLAGGED, PRAISE, SMS, TWO, World
+from tests.assistant.support.api import connect, follow, thread_of
+from tests.assistant.support.chat import STOP, THREAD, Chat
+from tests.assistant.support.world_v2 import V2Chat
 from tests.fakes import answer_json
-from tests.test_analysis_guided import FLAGGED, PRAISE, SMS, TWO, World
-from tests.test_assistant_graph import STOP, THREAD, Chat
-from tests.test_assistant_routes import connect, follow, thread_of
-from tests.test_assistant_v2 import V2Chat
 
 
 class GuidedChat(V2Chat):

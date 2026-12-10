@@ -5,11 +5,9 @@ other feedback. Offline.
 """
 
 from collections.abc import Sequence
-from datetime import datetime
 from email.message import EmailMessage
 from email.utils import parsedate_to_datetime
 from pathlib import Path
-from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -30,31 +28,17 @@ from app.seedgen.loader import (
     written_at,
 )
 from tests.fakes import FakePlane
+from tests.seed.support.mailpit import FakeMailpit
+from tests.seedgen.support.loader import CLOCK, PARIS, Accounts
 from tests.seedgen_fakes import batch, item
-from tests.test_seed_load import FakeMailpit
 
 pytestmark = pytest.mark.anyio
-PARIS = ZoneInfo("Europe/Paris")
-CLOCK = datetime(2026, 12, 4, 9, 0, tzinfo=PARIS)  # the golden state's DEMO_NOW
 INBOX = "support@cadenza.test"
 
 
 @pytest.fixture
 def anyio_backend() -> str:
     return "asyncio"
-
-
-class Accounts:
-    def __init__(self) -> None:
-        self.rows: dict[object, dict[str, object]] = {}
-
-    async def insert(self, rows: Sequence[dict[str, object]]) -> int:
-        new = [r for r in rows if r["id"] not in self.rows]
-        self.rows.update({r["id"]: r for r in new})
-        return len(new)
-
-    async def ids_by_domain(self) -> dict[str, str]:
-        return {str(r["domain"]).lower(): str(i) for i, r in self.rows.items()}
 
 
 class Tools:

@@ -1,11 +1,9 @@
 """`POST /console/seed/run` (TC.6): `make seed` from the console, as a background run recorded and traced like
 the graph runs. Offline: the targets are a fake seeder, the run row a fake log."""
 
-import json
 from collections.abc import Iterator
 from contextlib import nullcontext
 from pathlib import Path
-from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
@@ -19,6 +17,7 @@ from app.runtime.graph_runs import GraphRunner, get_ingest_runner, get_seed_runn
 from app.runtime.trace import TraceHub
 from app.seed import load
 from app.seed.load import TARGETS, Outcome, Target
+from tests.console.support.seed import Busy, FakeRunLog, read_events
 
 SEEDED: dict[Target, list[Outcome]] = {
     "accounts": [Outcome("accounts", 30, 0)],
@@ -45,23 +44,6 @@ class FakeSeeder:
         again = target in self.seeded
         self.seeded.append(target)
         return [Outcome(o.target, 0, o.created) if again else o for o in SEEDED[target]]
-
-
-class FakeRunLog:
-    def __init__(self) -> None:
-        self.runs: dict[int, dict[str, Any]] = {}
-
-    async def start(self, graph: str) -> int:
-        run_id = len(self.runs) + 1
-        self.runs[run_id] = {"graph": graph, "stats": None}
-        return run_id
-
-    async def finish(self, run_id: int, stats: dict[str, Any]) -> None:
-        self.runs[run_id]["stats"] = stats
-
-
-class Busy(GraphRunner):
-    busy = True  # type: ignore[assignment]
 
 
 @pytest.fixture
@@ -92,13 +74,6 @@ def start(client: TestClient) -> int:
     assert started.status_code == 202
     run_id: int = started.json()["run_id"]
     return run_id
-
-
-def read_events(client: TestClient, run_id: int) -> list[dict[str, Any]]:
-    with client.stream("GET", f"/runs/{run_id}/trace") as response:  # ends with the run
-        assert response.status_code == 200
-        body = "".join(response.iter_text())
-    return [json.loads(line[len("data: ") :]) for line in body.splitlines() if line.startswith("data: ")]
 
 
 def test_a_seed_answers_at_once_then_its_trace_seeds_each_target_in_order(

@@ -30,13 +30,13 @@ from app.retrieval.chunking import Lang, Source, chunk_page
 from app.retrieval.knowledge import read_pages
 from app.retrieval.knowledge_search import KnowledgeSection, PageSection, SectionLink
 from app.seed.world import load_world
+from tests.assistant.support.backlog import WORLD as BACKLOG
+from tests.assistant.support.backlog import BacklogData
+from tests.assistant.support.canon import CanonData
+from tests.assistant.support.chat import STOP, Chat
+from tests.assistant.support.world import FakeDrafts
 from tests.fakes import answer_json, tool_call
-from tests.test_assistant_backlog import WORLD as BACKLOG
-from tests.test_assistant_backlog import BacklogData
-from tests.test_assistant_canon import CanonData
-from tests.test_assistant_graph import STOP, Chat
-from tests.test_assistant_tools import FakeDrafts
-from tests.test_knowledge import REPO
+from tests.retrieval.support.knowledge import REPO
 
 CANON = load_world()
 PORTAL = next(m for m in CANON.modules if m.id == "client_portal")

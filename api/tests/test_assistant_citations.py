@@ -36,10 +36,10 @@ from app.assistant.tools.tool import render_result
 from app.assistant.views import ANSWER, NUDGE, SYSTEM, system_text
 from app.screens.requests import RequestDetail
 from tests.activity_fakes import FakeActivityLog, event
+from tests.assistant.support.chat import STOP, Chat
+from tests.assistant.support.knowledge import Hits, hit
+from tests.assistant.support.world import FakeData, FakeDrafts, card
 from tests.fakes import answer_json, tool_call
-from tests.test_assistant_graph import STOP, Chat
-from tests.test_assistant_knowledge import Hits, hit
-from tests.test_assistant_tools import FakeData, FakeDrafts, card
 
 # What a model reads and could copy: never a realistic key (ADR-072).
 REALISTIC_KEY = re.compile(r"\b[A-Z]{2,4}-\d+\b|\b(?:wiki|doc):\d+\b")

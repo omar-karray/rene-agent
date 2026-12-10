@@ -39,12 +39,12 @@ from app.assistant.tools.result import ToolResult
 from app.assistant.tools.sets.v2 import V2, V2_TOOLS, StoryArgs
 from app.assistant.tools.writes.organise import ProposeDeleteArgs, ProposeMoveArgs
 from app.assistant.tools.writes.priority import ProposePriorityArgs
+from tests.assistant.support.chat import STOP, THREAD, Chat
+from tests.assistant.support.knowledge import Hits, hit
+from tests.assistant.support.world import FakeDrafts
+from tests.assistant.support.world_v2 import V2Chat, V2Data
 from tests.assistant_plans import feature, plan_of
 from tests.fakes import answer_json, tool_call
-from tests.test_assistant_graph import STOP, THREAD, Chat
-from tests.test_assistant_knowledge import Hits, hit
-from tests.test_assistant_tools import FakeDrafts
-from tests.test_assistant_v2 import V2Chat, V2Data
 
 REQ11, REQ12, REQ14 = ObjectRef("request", 11), ObjectRef("request", 12), ObjectRef("request", 14)
 

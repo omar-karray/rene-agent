@@ -17,8 +17,8 @@ from app.analysis.requests.match import (
 from app.connectors.plane import NewWorkItem, PlaneError, Project, WorkItem, html_text
 from app.core.settings import Settings
 from app.domain.requests import Draft, ThemeGroup, Voice
+from tests.domain.support.requests import known, voice
 from tests.fakes import FakePlane
-from tests.test_requests import known, voice
 
 pytestmark = pytest.mark.anyio
 

@@ -46,9 +46,9 @@ from app.assistant.tools.sets.v2 import V2
 from app.core.llm import LLMRouter
 from app.core.redaction import PLACEHOLDER, Names, Pseudonymizer, StaticNames
 from app.screens.feedback import FeedbackRow
+from tests.assistant.support.chat import ENV, STOP, everything_seen
+from tests.assistant.support.world_v2 import V2Chat, V2Data
 from tests.fakes import ScriptedToolModel, answer_json, tool_call
-from tests.test_assistant_graph import ENV, STOP, everything_seen
-from tests.test_assistant_v2 import V2Chat, V2Data
 
 QUESTION = "Où en est REQ-12 dans le plan ?"
 EFFORT = "Si l'effort de REQ-12 tombait à 1 point, passerait-elle dans le prochain sprint ?"

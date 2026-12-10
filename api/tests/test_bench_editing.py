@@ -43,8 +43,8 @@ from app.questiongen.store import (
     write_set,
 )
 from app.runtime.graph_runs import GraphRunner
+from tests.bench.support.runner import SET_ID, T0, question, question_set
 from tests.oracle_facts import REPO, facts
-from tests.test_bench import SET_ID, T0, question, question_set
 
 COPY_ID = "qs-20261208-100000-C0P1"
 

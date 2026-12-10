@@ -8,24 +8,15 @@ conversation switch reads « conversation » or falls back to « alone ». Skipp
 TypeScript; `make lint-web` still type-checks the module."""
 
 import json
-import shutil
 import subprocess
 from pathlib import Path
 from typing import Any
 
 import pytest
 
+from tests.support.node import NODE, _node_strips_types
+
 MODULE = Path(__file__).resolve().parents[2] / "web/app/console/questions/bench-layout.ts"
-NODE = shutil.which("node") or ""  # "": no Node, every test skipped
-
-
-def _node_strips_types() -> bool:
-    if not NODE:
-        return False
-    probe = subprocess.run(
-        [NODE, "-p", "process.features.typescript ?? ''"], capture_output=True, text=True, check=False
-    )
-    return probe.returncode == 0 and probe.stdout.strip() in {"strip", "transform"}
 
 
 pytestmark = pytest.mark.skipif(not _node_strips_types(), reason="needs Node that runs TypeScript (22.6+)")

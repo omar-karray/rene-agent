@@ -41,7 +41,7 @@ from app.bench.turns import GONE, LOST, LiveTurns
 from app.core.settings import get_settings
 from app.db.migrate import alembic_config
 from app.db.models import BenchErrorKind, BenchSlot, BenchStatus
-from tests.test_bench import LOCAL, FakeTurns, _run_all, answered_entries, job
+from tests.bench.support.runner import LOCAL, FakeTurns, _run_all, answered_entries, job
 
 KIND = BenchErrorKind
 MIGRATION = (

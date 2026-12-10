@@ -14,8 +14,8 @@ from app.stories.delivery.export import export_story
 from app.stories.delivery.plane import feedback_links, feedback_url, plane_payload, preview, push
 from app.stories.delivery.render import to_html, to_markdown
 from app.stories.model import NeedRef
+from tests.stories.support.review import story
 from tests.stories_fakes import NOW, PROJECT, FakePlane, MemoryExports
-from tests.test_stories_review import story
 
 STATEMENT = "Exporter le Gantt complet en PDF A3 pour le point client"
 QUOTE = "Il nous faut le Gantt complet en PDF, en A3"

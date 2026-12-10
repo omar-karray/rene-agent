@@ -22,8 +22,8 @@ from app.assistant.refs import ObjectRef
 from app.assistant.tools.result import ToolResult
 from app.assistant.tools.sets.toolset import WRITE_TOOLS
 from app.assistant.tools.sets.v1 import V1
+from tests.assistant.support.chat import STOP, THREAD, Chat, Collide
 from tests.fakes import answer_json, tool_call
-from tests.test_assistant_graph import STOP, THREAD, Chat, Collide
 
 REQ11 = ObjectRef("request", 11)
 REQ12 = ObjectRef("request", 12)

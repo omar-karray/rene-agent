@@ -23,9 +23,9 @@ from app.main import app
 from app.platform.llm import get_lab_router, get_llm_router
 from app.questiongen.routes import writer_of
 from app.seedgen.routes import generator_config
-from tests.test_assistant_graph import Chat
-from tests.test_assistant_routes import connect
-from tests.test_model_per_graph import KEYED_ENV, MemoryAssignments, NoMasking
+from tests.assistant.support.api import connect
+from tests.assistant.support.chat import Chat
+from tests.platform.support.models import KEYED_ENV, MemoryAssignments, NoMasking
 
 pytestmark = pytest.mark.anyio
 

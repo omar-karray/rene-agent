@@ -24,11 +24,11 @@ from app.core.storage import LocalBackend, Storage
 from app.main import app
 from app.platform.storage import get_storage
 from app.runtime.graph_runs import GraphRunner, get_analysis_runner, get_prioritize_runner
+from tests.assistant.support.api import connect, follow, thread_of
+from tests.assistant.support.chat import STOP, Chat
+from tests.console.support.read_only import REVIEWER
 from tests.fakes import answer_json
-from tests.test_assistant_graph import STOP, Chat
-from tests.test_assistant_routes import connect, follow, thread_of
 
-REVIEWER = {"Remote-User": "rev", "Remote-Groups": "reviewers"}
 ADMIN = {"Remote-User": "owner", "Remote-Groups": "reviewers,admins"}
 NO_GROUP = {"Remote-User": "someone"}
 READS = {"GET", "HEAD", "OPTIONS"}

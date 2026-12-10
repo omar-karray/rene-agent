@@ -25,9 +25,9 @@ from app.changes.ops.move import MoveArgs
 from app.changes.ops.place import PlaceArgs
 from app.changes.service import Changes
 from app.domain.changes import Target
+from tests.analysis.support.themes import Namer, context, feedback_vectors, need
 from tests.analysis_fakes import MemoryRequestStore, MemoryThemeStore
 from tests.changes_fakes import MemoryChangeStore
-from tests.test_analysis_themes_graph import Namer, context, feedback_vectors, need
 
 pytestmark = pytest.mark.anyio
 

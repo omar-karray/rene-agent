@@ -12,9 +12,9 @@ from app.assistant.checkpoint import read_entries
 from app.assistant.failure import OTHER, TIMEOUT, TurnFailure, describe_failure
 from app.assistant.turn import run_turn
 from app.core.llm import LLMUnavailable, ProviderConfig
+from tests.assistant.support.chat import STOP, THREAD, Chat
+from tests.assistant.support.world import FakeData
 from tests.fakes import answer_json
-from tests.test_assistant_graph import STOP, THREAD, Chat
-from tests.test_assistant_tools import FakeData
 
 MISTRAL = ProviderConfig.from_env("mistral", {"MISTRAL_API_KEY": "k"})
 LOCAL = ProviderConfig.from_env("local", {"LOCAL_LLM_URL": "http://box.test/v1", "LOCAL_LLM_LABEL": "Box 2"})

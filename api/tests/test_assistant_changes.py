@@ -21,10 +21,10 @@ from app.assistant.tools.writes.rename import ProposeRenameArgs, asks_to_rename,
 from app.changes.graph import ChangesContext
 from app.changes.service import Changes, Decision
 from app.domain.changes import Naming, Target
+from tests.assistant.support.chat import STOP, THREAD, Chat
+from tests.assistant.support.world import FakeData, FakeDrafts
 from tests.changes_fakes import MemoryChangeStore
 from tests.fakes import answer_json, tool_call
-from tests.test_assistant_graph import STOP, THREAD, Chat
-from tests.test_assistant_tools import FakeData, FakeDrafts
 
 REQ = Target("request", 34)
 THEME = Target("theme", 1)  # the theme the search hits of `test_assistant_tools` belong to

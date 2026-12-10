@@ -25,11 +25,10 @@ from app.screens.catalog import get_catalog_reader, get_now
 from app.screens.requests import RequestSources, build_request_detail, feature_priority, get_story_rows
 from app.screens.triage import get_triage_reader, get_triage_rules
 from app.stories.store import Status, StoryRow
-from tests import test_catalog_routes as catalog
-from tests import test_triage_routes as triage
+from tests.backlog.support.routes import item
 from tests.prioritization_fakes import MemoryJudgmentStore, MemoryRunStore
 from tests.prioritization_judging_fakes import ScriptedModel, context, need, report, request
-from tests.test_backlog_routes import item
+from tests.screens.support import catalog, triage
 
 # The catalog's requests: 1 a feature of theme 1 matched to CAD-7, 2 a bug of theme 2, 3 a feature in no
 # theme; and two more the plan cannot place: 5 has no analysed evidence, 6 was saved after the run.

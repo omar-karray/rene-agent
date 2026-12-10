@@ -6,8 +6,6 @@ and nothing else.
 """
 
 import asyncio
-import itertools
-import json
 import re
 from collections.abc import Iterator
 from datetime import datetime, timedelta
@@ -15,12 +13,9 @@ from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
 
-import httpx
 import pytest
-import respx
 from fastapi.testclient import TestClient
 
-from app.connectors.plane import PlaneClient
 from app.connectors.relay import parse_relayed
 from app.core.settings import Settings, get_settings
 from app.core.storage import LocalBackend, Storage
@@ -46,14 +41,11 @@ from app.simulator.simulate import (
     written_at,
 )
 from tests.fakes import FakePlane
-from tests.test_ingest_graph import NOW, PARIS, Sources, _sources
+from tests.ingest.support.graph import NOW, PARIS, Sources, _sources
+from tests.simulator.support.plane import PID, REPO, RecordedPlane
 
-REPO = default_seed_dir().parent
 SIGNAL = "offline_mobile"
 CLOCK = datetime(2026, 12, 4, 9, 0, tzinfo=ZoneInfo("Europe/Paris"))  # the golden state's DEMO_NOW
-FIXTURES = Path(__file__).parent / "fixtures" / "plane"
-WS = "http://plane.test/api/v1/workspaces/cadenza"
-PID = "cf24222c-7621-4ac8-a78c-b8d17f758286"
 
 
 @pytest.fixture(scope="module")
@@ -230,47 +222,6 @@ def test_ingest_stores_the_injection_once(seeded: Sources, signal: Signal, world
 
 
 # ── The endpoint, on a recorded Plane ───────────────────────────────────────────────────────────────
-
-
-class RecordedPlane:
-    """Plane's intake API as recorded (`intake_page.json`), with state: what was created is listed after."""
-
-    def __init__(self) -> None:
-        self.router = respx.Router(assert_all_mocked=True, base_url=WS)
-        self.intake: list[dict[str, Any]] = []
-        self.template = json.loads((FIXTURES / "intake_page.json").read_text(encoding="utf-8"))["results"][0]
-        projects = json.loads((FIXTURES / "projects.json").read_text(encoding="utf-8"))
-        projects["results"][0]["identifier"] = load.PROJECT_IDENTIFIER
-        self._ids = (f"00000000-0000-4000-8000-{n:012d}" for n in itertools.count(1))
-        self.router.get("/projects/").respond(json=projects)
-        self.router.get(f"/projects/{PID}/intake-issues/").mock(side_effect=self._list)
-        self.router.post(f"/projects/{PID}/intake-issues/").mock(side_effect=self._create)
-        self.router.patch(url__regex=rf"/projects/{PID}/work-items/(?P<item>[^/]+)/$").mock(
-            side_effect=self._tag
-        )
-
-    def client(self) -> PlaneClient:
-        return PlaneClient(
-            "http://plane.test", "key", "cadenza", transport=httpx.MockTransport(self.router.handler)
-        )
-
-    def _list(self, request: httpx.Request) -> httpx.Response:
-        return httpx.Response(200, json={"results": self.intake, "next_page_results": False})
-
-    def _create(self, request: httpx.Request) -> httpx.Response:
-        issue = json.loads(request.content)["issue"]
-        detail = self.template["issue_detail"] | issue | {"id": next(self._ids), "external_source": None}
-        created = self.template | {"id": next(self._ids), "issue": detail["id"], "issue_detail": detail}
-        self.intake.append(created)
-        return httpx.Response(201, json=created)
-
-    def _tag(self, request: httpx.Request, item: str) -> httpx.Response:
-        found = next(i for i in self.intake if i["issue"] == item)  # only the ticket just created
-        found["issue_detail"] |= json.loads(request.content)
-        return httpx.Response(200, json=found["issue_detail"])
-
-    def calls(self) -> list[tuple[str, str]]:
-        return [(c.request.method, c.request.url.path) for c in self.router.calls]
 
 
 @pytest.fixture

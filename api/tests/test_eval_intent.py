@@ -18,8 +18,8 @@ from langchain_core.messages import AIMessage
 from app.assistant.intent import PROMPT, Reading
 from app.assistant.tools.readers.simulate import SimulateRankingArgs
 from app.core.llm import LLMRouter
+from tests.assistant.support.chat import ENV
 from tests.fakes import ScriptedToolModel
-from tests.test_assistant_graph import ENV
 
 ROOT = Path(__file__).resolve().parents[2]
 RUN_PY = ROOT / "evals" / "intent" / "run.py"

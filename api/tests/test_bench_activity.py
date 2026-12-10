@@ -18,7 +18,7 @@ from app.bench.model import SessionActivity, SlotActivity
 from app.bench.runner import BenchRunner, Job, Ports
 from app.db.models import BenchSlot
 from app.questiongen.store import write_set
-from tests.test_bench import (
+from tests.bench.support.runner import (
     LOCAL,
     MISTRAL,
     SET_ID,
@@ -29,7 +29,7 @@ from tests.test_bench import (
     question,
     question_set,
 )
-from tests.test_console_read_only import REVIEWER
+from tests.console.support.read_only import REVIEWER
 
 A, B = BenchSlot.A, BenchSlot.B
 OTHER_SET = "qs-20261207-100000-EF12"

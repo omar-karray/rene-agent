@@ -18,7 +18,7 @@ from app.bench.selection import (
     with_follows,
 )
 from app.db.models import BenchErrorKind, BenchSlot, BenchStatus
-from tests.test_bench_score import answer, q
+from tests.bench.support.score import answer, q
 
 A, B = BenchSlot.A, BenchSlot.B
 RIGHT = "rang 3 [REQ-3](REQ-3)"

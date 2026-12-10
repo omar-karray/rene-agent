@@ -68,11 +68,11 @@ from app.seedgen.sample import (
     get_works,
     sample_settings,
 )
+from tests.ingest.support.graph import _sources
+from tests.seedgen.support.loader import Accounts
+from tests.seedgen.support.routes import RecordedMailpit
 from tests.seedgen_fakes import FictionModel, batch, fiction_client, item
-from tests.test_ingest_graph import _sources
-from tests.test_seedgen_loader import Accounts
-from tests.test_seedgen_routes import RecordedMailpit
-from tests.test_simulate import REPO, RecordedPlane
+from tests.simulator.support.plane import REPO, RecordedPlane
 
 PARIS = ZoneInfo("Europe/Paris")
 DEMO_NOW = datetime(2026, 12, 4, 9, 0, tzinfo=PARIS)  # the golden state's: earlier than the real clock

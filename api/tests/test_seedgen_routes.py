@@ -7,20 +7,15 @@ are fakes).
 """
 
 import asyncio
-import json
 import time
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator
 from contextlib import nullcontext
-from email.message import EmailMessage
 from pathlib import Path
 from typing import Any
 
-import httpx
 import pytest
-import respx
 from fastapi.testclient import TestClient
 
-from app.connectors.mailpit import MailpitClient
 from app.core.settings import Settings, get_settings
 from app.core.storage import LocalBackend, Storage
 from app.ingest.normalize import INAPP_PREFIX
@@ -51,37 +46,14 @@ from app.seedgen.routes import (
     get_mailpit_factory,
     get_plane_factory,
 )
+from tests.ingest.support.graph import Sources, _sources
+from tests.ingest.support.routes import read_events
+from tests.seedgen.support.loader import CLOCK, Accounts
+from tests.seedgen.support.routes import RecordedMailpit
 from tests.seedgen_fakes import FictionModel, batch, fiction_client, item
-from tests.test_ingest_graph import Sources, _sources
-from tests.test_ingest_routes import read_events
-from tests.test_seedgen_loader import CLOCK, Accounts
-from tests.test_simulate import REPO, RecordedPlane
+from tests.simulator.support.plane import REPO, RecordedPlane
 
-MAILPIT = Path(__file__).parent / "fixtures" / "mailpit"
 BATCH = "gen-20261205-101500-AB12"
-
-
-class RecordedMailpit:
-    """Mailpit's search as recorded (`search.json`), with state: a message sent is found after."""
-
-    def __init__(self) -> None:
-        self.router = respx.Router(assert_all_mocked=True, base_url="http://mailpit.test/api/v1")
-        self.page = json.loads((MAILPIT / "search.json").read_text(encoding="utf-8"))
-        self.sent: list[EmailMessage] = []
-        self.router.get("/search").mock(side_effect=self._search)
-
-    def client(self) -> MailpitClient:
-        return MailpitClient("http://mailpit.test", transport=httpx.MockTransport(self.router.handler))
-
-    def send(self, host: str, port: int, messages: Sequence[EmailMessage]) -> None:
-        self.sent.extend(messages)
-
-    def _search(self, request: httpx.Request) -> httpx.Response:
-        template = self.page["messages"][0]
-        found = [template] + [template | {"MessageID": m["Message-ID"].strip("<>")} for m in self.sent]
-        start = int(request.url.params["start"])
-        page = self.page | {"messages": found[start:], "messages_count": len(found), "total": len(found)}
-        return httpx.Response(200, json=page)
 
 
 class Busy(GraphRunner):

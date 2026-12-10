@@ -7,7 +7,7 @@ import json
 import re
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Literal, cast
+from typing import Any, cast
 
 import httpx
 import httpx2
@@ -16,7 +16,6 @@ import pytest
 from fastapi.testclient import TestClient
 from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage, ToolMessage
-from langchain_core.runnables import RunnableLambda
 from pydantic import BaseModel
 
 from app.core.llm import (
@@ -39,6 +38,7 @@ from app.core.llm import (
 from app.main import app
 from app.platform.llm import get_llm_router
 from tests.fakes import ScriptedToolModel, tool_call, with_usage
+from tests.support.llm import ScriptedModel, Verdict, ok
 
 pytestmark = pytest.mark.anyio
 
@@ -53,41 +53,6 @@ LOCAL_ENV = {
 @pytest.fixture
 def anyio_backend() -> str:
     return "asyncio"
-
-
-class Verdict(BaseModel):
-    kind: Literal["bug", "feature_request"]
-
-
-class ScriptedModel:
-    """Stands in for a chat model: each call returns the next scripted structured output (or raises it)."""
-
-    def __init__(self, outputs: list[Any], delay: float = 0.0) -> None:
-        self.outputs = list(outputs)
-        self.delay = delay
-        self.calls: list[list[BaseMessage]] = []
-        self.kwargs: dict[str, Any] = {}
-        self.active = 0
-        self.max_active = 0
-
-    def with_structured_output(self, schema: type[BaseModel], **kwargs: Any) -> RunnableLambda[Any, Any]:
-        self.kwargs = kwargs
-        return RunnableLambda(self._call)
-
-    async def _call(self, messages: list[BaseMessage]) -> Any:
-        self.calls.append(list(messages))
-        self.active += 1
-        self.max_active = max(self.max_active, self.active)
-        await asyncio.sleep(self.delay)
-        self.active -= 1
-        out = self.outputs.pop(0)
-        if isinstance(out, Exception):
-            raise out
-        return out
-
-
-def ok(kind: str = "bug") -> dict[str, Any]:
-    return {"parsed": Verdict.model_validate({"kind": kind}), "parsing_error": None, "raw": None}
 
 
 def invalid(error: str = "kind: Input should be 'bug' or 'feature_request'") -> dict[str, Any]:

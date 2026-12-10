@@ -32,11 +32,10 @@ from tests.analysis_fakes import (
     need,
     reading,
 )
+from tests.assistant.support.api import connect
+from tests.assistant.support.chat import STOP, Chat
 from tests.fakes import ScriptedToolModel, answer_json
-from tests.test_assistant_graph import STOP, Chat
-from tests.test_assistant_routes import connect
-from tests.test_llm import ScriptedModel, Verdict, ok
-from tests.test_model_per_graph import (
+from tests.platform.support.models import (
     KEYED_ENV,
     MemoryAssignments,
     NoMasking,
@@ -45,6 +44,7 @@ from tests.test_model_per_graph import (
     router,
     write,
 )
+from tests.support.llm import ScriptedModel, Verdict, ok
 
 pytestmark = pytest.mark.anyio
 

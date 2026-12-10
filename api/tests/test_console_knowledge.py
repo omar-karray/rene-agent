@@ -41,9 +41,9 @@ from app.runtime.graph_runs import (
     get_trace_hub,
 )
 from app.runtime.trace import TraceHub
+from tests.console.support.seed import Busy, FakeRunLog, read_events
 from tests.fakes import DownEmbedder
-from tests.test_console_seed import Busy, FakeRunLog, read_events
-from tests.test_knowledge import GANTT, FakeChunkQueries, FakeChunkStore, make_repo
+from tests.retrieval.support.knowledge import GANTT, FakeChunkQueries, FakeChunkStore, make_repo
 
 RUNNERS = (
     (get_knowledge_runner, "knowledge"),

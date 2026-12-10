@@ -57,8 +57,8 @@ from app.questiongen.store import (
     read_set,
     write_set,
 )
-from tests.test_assistant_graph import Chat
-from tests.test_bench import BENCH_ENV, T0, FakeTurns, MemoryBench, question, question_set, recorder
+from tests.assistant.support.chat import Chat
+from tests.bench.support.runner import BENCH_ENV, T0, FakeTurns, MemoryBench, question, question_set, recorder
 
 THREAD = "chat-30bd8410804d4e71a76ea42210b81965"
 SET_ID = "qs-20261208-090000-ABCD"

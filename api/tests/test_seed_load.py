@@ -12,7 +12,6 @@ import pytest
 from sqlalchemy.dialects import postgresql
 
 from app.connectors import mailpit as mailpit_module
-from app.connectors.mailpit import MailpitClient, MailSummary
 from app.connectors.relay import parse_relayed
 from app.core.settings import Settings
 from app.core.storage import LocalBackend, Storage
@@ -20,6 +19,7 @@ from app.seed import load
 from app.seed.scenario import FeedbackItem, default_seed_dir
 from app.seed.world import BacklogItem, load_world
 from tests.fakes import FakePlane
+from tests.seed.support.mailpit import FakeMailpit
 
 pytestmark = pytest.mark.anyio
 
@@ -158,28 +158,6 @@ def test_email_carries_a_past_date_a_stable_id_and_no_label(
     assert parsed["From"].addresses[0].display_name == "Élodie Marchetti"
     assert parsed["Subject"] == item.subject
     _no_gold_label(raw.decode())
-
-
-class FakeMailpit(MailpitClient):
-    def __init__(self) -> None:
-        super().__init__("http://mailpit.test")
-        self.ids: list[str] = []
-
-    async def search(self, query: str) -> list[MailSummary]:
-        return [
-            MailSummary.model_validate(
-                {
-                    "ID": str(n),
-                    "MessageID": m,
-                    "From": {"Address": "x@y.test"},
-                    "To": [],
-                    "Subject": "",
-                    "Created": "2026-12-10T10:00:00Z",
-                    "Tags": [],
-                }
-            )
-            for n, m in enumerate(self.ids)
-        ]
 
 
 async def test_mailpit_sends_only_missing_mail(
