@@ -97,7 +97,9 @@ def fields_of(model: type[BaseModel]) -> dict[str, str]:
 
 def test_start_story_keeps_v1s_signature() -> None:
     params = inspect.signature(runner.start_story).parameters
-    assert list(params) == ["context", "request_id", "watchers"]
+    # v1's call still works: rev 2 added one keyword with its default (ADR-114, several stories per request)
+    assert list(params) == ["context", "request_id", "another", "watchers"]
+    assert params["another"].kind is inspect.Parameter.KEYWORD_ONLY and params["another"].default is False
     assert params["request_id"].annotation is int
     assert params["watchers"].kind is inspect.Parameter.KEYWORD_ONLY
     assert params["watchers"].default == ()

@@ -23,6 +23,7 @@ const STATE_SIGNAL: Record<StoryState, Signal> = {
   approved: "ok",
   pushed: "ok",
   rejected: "quiet",
+  deleted: "quiet", // never listed (a deleted story leaves every list), named for the type
 };
 
 /**

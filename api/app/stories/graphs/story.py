@@ -5,12 +5,16 @@ Plane. Wiring only; v1's shape and step names kept (ADR-038, ADR-044, ADR-053).
                            ▲          ▲         │                       ├─ reject ─ END
                            │          └ revise ─┘ (≤ 2, then estimate)   │
                            └─────────────────────────────────────────────┘ regenerate
+                                                   review ⏸ ─ edit ─ apply_edit ─ review ⏸   (rev 2)
 
 - `load_request`: the draft's input (`basis.select.story_input`): `NotAStory` for a bug request (D4).
 - `draft`, `revise` (S1's drafter), `invest_critic` (reads the needs behind the story, D9), `estimate`: as v1;
   a failed critique, revision or estimate never stops the graph (`StepFailure` on the row).
 - `review`: `interrupt()` and nothing else (hard rule 4): LangGraph re-runs an interrupted node from its
   start.
+- `apply_edit` (rev 2, ADR-114): the PO's words saved while the story waits (`edit`), the evidence kept as
+  code set it, the verdict and the estimate marked `stale` when the text changed; back to `review`, nothing
+  sent. The edit lives in the thread's state, so the approval that follows sends it.
 - `approve`: the PO's words, the evidence (ids and needs) kept as code set them, status `approved`.
 - `push_to_plane` (D5, D6, D11): the payload by code, idempotent. **A failed push** records `push_error` and
   raises, leaving the thread pending at this node; `runner.retry_push` re-invokes the same thread
@@ -240,35 +244,67 @@ async def review(state: StoryState) -> StoryState:
     return {"decision": ReviewDecision.model_validate(answer).model_dump(mode="json")}
 
 
+AFTER_REVIEW = {"approve": "approve", "reject": "reject", "regenerate": "draft", "edit": "apply_edit"}
+
+
 def after_review(state: StoryState) -> str:
-    return {"approve": "approve", "reject": "reject", "regenerate": "draft"}[state["decision"]["action"]]
+    return AFTER_REVIEW[state["decision"]["action"]]
 
 
 CODE_FIELDS = ("evidence_ids", "evidence_needs", "problem", "module")  # set by code, never by the PO's edits
 
 
-async def approve(state: StoryState, runtime: Context) -> StoryState:
+class Edited(TypedDict, total=False):
+    """What the PO's words change in the state and on the row: the story, and the stale aids if any."""
+
+    story: UserStory
+    verdict: InvestVerdict | None
+    estimate: Estimate | None
+
+
+def with_pos_words(state: StoryState) -> tuple[StoryState, Edited]:
     """The PO's words, code's evidence: the citations, the problem and the module stay as code set them.
-    When the approved text differs from the reviewed one, the verdict and the estimate are marked `stale`
-    (they describe the agent's text); the points stay."""
+    When the text differs from the reviewed one, the verdict and the estimate are marked `stale` (they
+    describe another text); the points stay. Returns the state's update and what the row saves."""
     reviewed = UserStory.model_validate(state["story"])
     decision = ReviewDecision.model_validate(state["decision"])
     story = reviewed
     if decision.story is not None:
         story = decision.story.model_copy(update={name: getattr(reviewed, name) for name in CODE_FIELDS})
-    update: StoryState = {"story": story.model_dump(mode="json"), "status": "approved"}
-    verdict, estimated = None, None
+    update: StoryState = {"story": story.model_dump(mode="json")}
+    saved: Edited = {"story": story, "verdict": None, "estimate": None}
     if story != reviewed:
         if (verdict := verdict_of(state)) is not None:
-            verdict = verdict.model_copy(update={"stale": True})
-            update["critique"] = verdict.model_dump(mode="json")
+            stale_verdict = verdict.model_copy(update={"stale": True})
+            saved["verdict"] = stale_verdict
+            update["critique"] = stale_verdict.model_dump(mode="json")
         if (estimated := estimate_of(state)) is not None:
-            estimated = estimated.model_copy(update={"stale": True})
-            update["estimate"] = estimated.model_dump(mode="json")
-    await runtime.context.store.update_story(
-        state["story_id"], story=story, status="approved", invest=verdict, estimate=estimated
+            stale_estimate = estimated.model_copy(update={"stale": True})
+            saved["estimate"] = stale_estimate
+            update["estimate"] = stale_estimate.model_dump(mode="json")
+    return update, saved
+
+
+async def apply_edit(state: StoryState, runtime: Context) -> StoryState:
+    """The PO's edit at the review (`edit`): saved on the row and in the thread, then back to the review."""
+    update, saved = with_pos_words(state)
+    await runtime.context.store.edit_story(
+        state["story_id"], saved["story"], invest=saved["verdict"], estimate=saved["estimate"]
     )
     return update
+
+
+async def approve(state: StoryState, runtime: Context) -> StoryState:
+    """The PO's words, code's evidence (`with_pos_words`), status `approved`."""
+    update, saved = with_pos_words(state)
+    await runtime.context.store.update_story(
+        state["story_id"],
+        story=saved["story"],
+        status="approved",
+        invest=saved["verdict"],
+        estimate=saved["estimate"],
+    )
+    return {**update, "status": "approved"}
 
 
 async def push_to_plane(state: StoryState, runtime: Context) -> StoryState:
@@ -323,6 +359,7 @@ def build_graph() -> StateGraph[StoryState, StoriesContext, StoryState, StorySta
     graph.add_node("revise", revise)
     graph.add_node("estimate", estimate)
     graph.add_node("review", review)
+    graph.add_node("apply_edit", apply_edit)
     graph.add_node("approve", approve)
     graph.add_node("push_to_plane", push_to_plane)
     graph.add_node("export", export)
@@ -334,7 +371,8 @@ def build_graph() -> StateGraph[StoryState, StoriesContext, StoryState, StorySta
     graph.add_conditional_edges("invest_critic", after_critic, ["revise", "estimate"])
     graph.add_conditional_edges("revise", after_revise, ["invest_critic", "estimate"])
     graph.add_edge("estimate", "review")
-    graph.add_conditional_edges("review", after_review, ["approve", "reject", "draft"])
+    graph.add_conditional_edges("review", after_review, ["approve", "reject", "draft", "apply_edit"])
+    graph.add_edge("apply_edit", "review")
     graph.add_edge("approve", "push_to_plane")
     graph.add_edge("push_to_plane", "export")
     graph.add_edge("export", END)

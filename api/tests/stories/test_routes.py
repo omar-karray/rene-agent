@@ -194,9 +194,67 @@ def test_an_unknown_persona_is_a_422_and_the_story_still_waits(client: TestClien
     assert world.plane.items == []
 
 
-def test_edits_come_with_approve_only(client: TestClient) -> None:
+def test_edits_come_with_approve_or_edit_only(client: TestClient) -> None:
     story = draft(client)["story"]
     assert client.post("/stories/1/resume", json={"action": "reject", "story": story}).status_code == 422
+    assert client.post("/stories/1/resume", json={"action": "edit"}).status_code == 422
+
+
+def test_an_edit_saves_the_pos_words_and_the_story_waits_again(client: TestClient, world: World) -> None:
+    story = draft(client)["story"]
+    body = client.post(
+        "/stories/1/resume", json={"action": "edit", "story": {**story, "title": "Le Gantt en A3"}}
+    )
+
+    assert body.status_code == 200, body.text
+    assert (body.json()["status"], body.json()["waiting"]) == ("draft", True)
+    stored = client.get("/stories/1").json()
+    assert (stored["story"]["title"], stored["waiting"]) == ("Le Gantt en A3", True)
+    assert stored["plane_preview"]["name"] == "Le Gantt en A3"  # what an approval would now send
+    assert world.plane.items == []
+
+
+def test_another_draft_beside_the_waiting_one(client: TestClient) -> None:
+    draft(client)
+    assert draft(client)["story_id"] == 1  # handed back
+    another = client.post("/stories/draft", json={"request_id": 7, "another": True})
+    assert another.status_code == 201 and another.json()["story_id"] == 2
+    assert [r["story_id"] for r in client.get("/stories", params={"request_id": 7}).json()] == [2, 1]
+
+
+def test_delete_and_restore_a_draft(client: TestClient, world: World) -> None:
+    draft(client)
+    deleted = client.delete("/stories/1")
+    assert deleted.status_code == 200 and deleted.json()["deleted_at"] is not None
+    assert client.get("/stories").json() == []
+    stored = client.get("/stories/1").json()  # read by id, marked: it waits for nothing
+    assert (stored["waiting"], stored["plane_preview"], stored["request_id"]) == (False, None, 7)
+    assert stored["deleted_at"] is not None
+    assert client.post("/stories/1/resume", json={"action": "approve"}).status_code == 409
+
+    restored = client.post("/stories/1/restore")
+    assert restored.status_code == 200 and restored.json()["deleted_at"] is None
+    assert [(r["story_id"], r["waiting"]) for r in client.get("/stories").json()] == [(1, True)]
+    assert world.plane.items == []
+
+
+def test_a_sent_story_is_refused_deletion_with_the_reason(client: TestClient) -> None:
+    draft(client)
+    client.post("/stories/1/resume", json={"action": "approve"})
+    refused = client.delete("/stories/1")
+    assert refused.status_code == 409 and "Plane" in refused.json()["detail"]
+    assert client.delete("/stories/404").status_code == 404
+    assert client.post("/stories/404/restore").status_code == 404
+
+
+def test_a_deleted_story_without_its_request_reads_sans_demande(client: TestClient, world: World) -> None:
+    draft(client)
+    client.delete("/stories/1")
+    world.store.request_gone(7)
+
+    stored = client.get("/stories/1")
+    assert stored.status_code == 200 and stored.json()["request_id"] is None
+    assert client.post("/stories/1/restore").status_code == 409
 
 
 def test_regenerate_then_reject(client: TestClient, world: World) -> None:

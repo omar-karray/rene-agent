@@ -48,6 +48,7 @@ const STORY_SIGNAL: Record<StoryState, Signal> = {
   approved: "ok",
   pushed: "ok",
   rejected: "neutral",
+  deleted: "quiet", // never listed (a deleted story leaves every list), named for the type
 };
 
 /** The small neutral « Demande » tag, the same wherever a request is named. */

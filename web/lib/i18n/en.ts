@@ -798,7 +798,10 @@ export const en = {
       approved: "Approved",
       pushed: "Sent",
       rejected: "Rejected",
+      deleted: "Deleted",
     },
+    /** A deleted story whose request was deleted after it (rev 2, ADR-114). */
+    noRequest: "No request",
     one: "One request",
     basis: {
       problem: "Problem solved",

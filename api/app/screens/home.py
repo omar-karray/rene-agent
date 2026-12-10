@@ -130,7 +130,7 @@ class SqlHomeReader:
             )
             themes = await session.scalar(select(func.count()).select_from(Theme))
             kinds = await _counts(session, CustomerRequest.kind)
-            statuses = await _counts(session, Story.status)
+            statuses = await _counts(session, Story.status, Story.deleted_at.is_(None))  # live (ADR-114)
         return LastRuns(
             analysis=_stamp(analysis),
             themes=themes or 0,
@@ -142,9 +142,9 @@ class SqlHomeReader:
         )
 
 
-async def _counts(session: AsyncSession, column: Any) -> dict[str, int]:
-    """Rows per value of a closed-vocabulary column, keyed by the value."""
-    rows = (await session.execute(select(column, func.count()).group_by(column))).tuples()
+async def _counts(session: AsyncSession, column: Any, *where: Any) -> dict[str, int]:
+    """Rows per value of a closed-vocabulary column, keyed by the value, among the rows `where` keeps."""
+    rows = (await session.execute(select(column, func.count()).where(*where).group_by(column))).tuples()
     return {str(value): n for value, n in rows}
 
 

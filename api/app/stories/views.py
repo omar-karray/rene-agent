@@ -1,9 +1,10 @@
 """What the story endpoints take and answer (the contract of S2's and S3's routes and of the UI pass; review
 §8.6).
 
-- `POST /stories/draft {request_id}` → `StoryOutcome` (waiting at the review). `POST /stories/{id}/resume`
-  takes a `ReviewDecision` → `StoryOutcome`. `POST /stories/{id}/push` retries a failed push → `StoryOutcome`
-  (D6).
+- `POST /stories/draft {request_id, another?}` → `StoryOutcome` (waiting at the review).
+  `POST /stories/{id}/resume` takes a `ReviewDecision` → `StoryOutcome`. `POST /stories/{id}/push` retries a
+  failed push → `StoryOutcome` (D6). `DELETE /stories/{id}` and `POST /stories/{id}/restore` → `StoryDeletion`
+  (rev 2, ADR-114: a soft delete and its undo).
 - `GET /stories` → `StoryListItem` rows; `GET /stories/{id}` → `StoryView`: the story as stored, the needs it
   cites with their words, the problem it solves, the Plane preview while it waits, the push error once it
   failed.
@@ -29,18 +30,25 @@ from app.stories.store import Status
 # ── The PO's decision (the `interrupt()`'s answer) ──────────────────────────────────────────────────
 
 
+ReviewAction = Literal["approve", "reject", "regenerate", "edit"]
+WITH_STORY: frozenset[str] = frozenset({"approve", "edit"})  # the actions that may carry the PO's words
+
+
 class ReviewDecision(BaseModel):
-    """Approve (with the edited story, or as drafted), reject, or ask for another draft."""
+    """Approve (with the edited story, or as drafted), reject, ask for another draft, or `edit` (rev 2,
+    ADR-114): save the PO's words and wait at the review again, nothing sent."""
 
     model_config = ConfigDict(frozen=True)
 
-    action: Literal["approve", "reject", "regenerate"]
-    story: UserStory | None = None  # the PO's edits, with `approve` only
+    action: ReviewAction
+    story: UserStory | None = None  # the PO's edits: with `approve`, or required with `edit`
 
     @model_validator(mode="after")
-    def _edits_only_on_approve(self) -> "ReviewDecision":
-        if self.story is not None and self.action != "approve":
-            raise ValueError("an edited story comes with `approve` only")
+    def _edits_with_their_action(self) -> "ReviewDecision":
+        if self.story is not None and self.action not in WITH_STORY:
+            raise ValueError("an edited story comes with `approve` or `edit` only")
+        if self.story is None and self.action == "edit":
+            raise ValueError("`edit` comes with the edited story")
         return self
 
 
@@ -122,8 +130,11 @@ class PlanePreview(BaseModel):
 
 
 class StoryView(BaseModel):
+    """`deleted_at` set: the PO deleted it (rev 2, ADR-114); it waits for nothing, and its `request_id` is
+    None once its request was deleted too (« sans demande »)."""
+
     story_id: int
-    request_id: int
+    request_id: int | None
     status: Status
     waiting: bool
     story: UserStory
@@ -145,6 +156,16 @@ class StoryView(BaseModel):
     ranking_run_id: int | None = None  # the plan the request's rank was read from (`story.basis`)
     rank: int | None = None
     generated_by: GeneratedBy | None = None
+    deleted_at: datetime | None = None
+
+
+class StoryDeletion(BaseModel):
+    """`DELETE /stories/{id}` and `POST /stories/{id}/restore`: where the story stands after the call."""
+
+    story_id: int
+    request_id: int | None  # None: deleted with its request (« sans demande »), it cannot come back
+    status: Status
+    deleted_at: datetime | None
 
 
 # ── A batch (`draft_stories`) ───────────────────────────────────────────────────────────────────────

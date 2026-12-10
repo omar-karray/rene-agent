@@ -27,6 +27,13 @@ test("storyState: waiting first, then an approved story whose push failed, else 
   assert.equal(storyState({ status: "rejected" }), "rejected");
 });
 
+test("storyState: a deleted story reads deleted, whatever its status (rev 2, ADR-114)", () => {
+  const at = "2026-12-11T09:00:00+01:00";
+  assert.equal(storyState({ status: "draft", waiting: true, deleted_at: at }), "deleted");
+  assert.equal(storyState({ status: "rejected", deleted_at: at }), "deleted");
+  assert.equal(storyState({ status: "draft", deleted_at: null }), "draft");
+});
+
 test("inTab: each tab its question, in the API's order", () => {
   const rows = [
     row(1, { waiting: true }),

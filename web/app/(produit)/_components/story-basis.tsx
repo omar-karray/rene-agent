@@ -91,7 +91,7 @@ export function StoryBasis({ view, locale, t }: { view: StoryView; locale: Local
 function PlanPlace({ view, locale, t }: { view: StoryView; locale: Locale; t: Dictionary }) {
   const b = t.stories.basis;
   const plan = usePlan(null);
-  const place = placeOf(plan.data, view.request_id);
+  const place = view.request_id == null ? null : placeOf(plan.data, view.request_id);
   const feature = place?.lane === "feature" ? place.item : null;
   if (view.rank == null && !feature) return null;
   return (

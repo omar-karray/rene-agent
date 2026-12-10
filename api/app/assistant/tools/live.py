@@ -91,7 +91,6 @@ from app.seed.world import Module, World
 from app.stories.context import StoriesContext
 from app.stories.graphs.runner import list_stories, start_story, waiting_story
 from app.stories.store import Status, StoryRow
-from app.stories.views import StoryOutcome
 
 
 @dataclass(frozen=True)
@@ -269,8 +268,11 @@ class SqlAssistantData:
             "theme": Theme.id,
             "story": Story.id,
         }[kind]
+        found = select(table).where(table == ref_id)
+        if kind == "story":  # a deleted story is gone for René (ADR-114)
+            found = found.where(Story.deleted_at.is_(None))
         async with self.sessions() as session:
-            return await session.scalar(select(table).where(table == ref_id)) is not None
+            return await session.scalar(found) is not None
 
     async def requests(self) -> list[RequestRow]:
         return await self.catalog.requests()  # the Demandes page's reader
@@ -320,58 +322,49 @@ class _StepWatcher(AsyncCallbackHandler):
             await self._on_step(str(node))
 
 
-# Drafts in flight, by request: kept from the garbage collector, and joined by a second ask (module-wide: the
-# API builds one `StoriesDrafts` per request).
-_drafting: dict[int, asyncio.Task[StoryOutcome]] = {}
-
-
-def _forget(request_id: int, task: "asyncio.Task[StoryOutcome]") -> None:
-    """Drops a finished draft from `_drafting`, unless a newer one for the request replaced it."""
-    if _drafting.get(request_id) is task:
-        del _drafting[request_id]
-
-
 class StoriesDrafts:
-    """`StoryDrafts` on the stories graph itself.
+    """`StoryDrafts` on the stories graph itself, through its runner (`stories.graphs.runner`).
 
-    A draft runs as its own task, created in an empty context: the stories graph then starts as a root
-    graph with its own thread and checkpointer, not as a subgraph of the chat's graph (LangGraph would
-    otherwise read the chat's run config from the context, and the story's `interrupt()` would pause the chat
-    turn). The chat awaits it through `asyncio.shield`: stopping the turn leaves the draft running to the PO's
-    review.
+    A draft goes through the process's in-flight registry (`stories/inflight.py`): it runs as its own task,
+    created in an empty context, so the stories graph starts as a root graph with its own thread and
+    checkpointer, not as a subgraph of the chat's graph (LangGraph would otherwise read the chat's run config
+    from the context, and the story's `interrupt()` would pause the chat turn); the chat awaits it through
+    `asyncio.shield`, so stopping the turn leaves the draft running to the PO's review; and a second ask for
+    the same request, from the chat or the page, joins it. A request may hold several stories (ADR-114):
+    `waiting` lists them all, `draft(another=True)` writes one more. A deleted story is gone for René: no
+    card.
     """
 
     def __init__(self, context: StoriesContext) -> None:
         self._context = context
 
-    async def waiting_for(self, request_id: int) -> StoryCard | None:
-        """The newest draft of this request paused at the PO's review, if any."""
-        for item in await list_stories(self._context, "draft"):  # newest first
-            if item.request_id == request_id and item.waiting:
-                return await self.card(item.story_id)
-        return None
+    async def waiting(self, request_id: int) -> list[StoryCard]:
+        """The request's drafts paused at the PO's review, newest first."""
+        cards = []
+        for item in await list_stories(self._context, "draft", request_id):  # newest first, live only
+            if item.waiting and (card := await self.card(item.story_id)) is not None:
+                cards.append(card)
+        return cards
 
-    async def draft(self, request_id: int, on_step: OnStep) -> StoryCard:
+    async def draft(self, request_id: int, on_step: OnStep, *, another: bool = False) -> StoryCard:
         """Joins a draft of this request still in flight (a stopped turn's, asked again) rather than start a
-        second story; otherwise starts one."""
-        loop = asyncio.get_running_loop()
-        task = _drafting.get(request_id)
-        if task is None or task.done() or task.get_loop() is not loop:
-            run = start_story(self._context, request_id, watchers=[_StepWatcher(on_step)])
-            task = loop.create_task(run, context=contextvars.Context())
-            _drafting[request_id] = task
-            task.add_done_callback(partial(_forget, request_id))
-        outcome = await asyncio.shield(task)
+        second story; otherwise starts one (`start_story`, which hands back a waiting draft unless
+        `another`)."""
+        outcome = await start_story(
+            self._context, request_id, another=another, watchers=[_StepWatcher(on_step)]
+        )
         card = await self.card(outcome.story_id)
         if card is None:  # pragma: no cover  (the row was just written)
             raise ToolError("la story rédigée est introuvable")
         return card
 
     async def card(self, story_id: int) -> StoryCard | None:
-        """Where the story stands, read from its record and its graph; None: no such story."""
+        """Where the story stands, read from its record and its graph; None: no such story, or deleted."""
         try:
             record, waiting = await waiting_story(self._context, story_id)
         except LookupError:
+            return None
+        if record.deleted_at is not None or record.request_id is None:
             return None
         invest = record.invest
         return StoryCard(

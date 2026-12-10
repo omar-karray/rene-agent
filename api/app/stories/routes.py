@@ -6,7 +6,8 @@ to HTTP.
   answers once the graph is paused at the review: 201 with the story, its verdict and its estimate,
   `waiting: true`. Synchronous: 3 model calls when the first critique passes, 7 at worst. Nothing is written
   to Plane. One draft per request at a time (D7): a request with a draft running joins it, one with a draft
-  waiting gets that draft back, whether the page, René or a batch asked.
+  waiting gets that draft back, whether the page, René or a batch asked; `another: true` drafts a new story
+  beside the waiting ones (rev 2, ADR-114: a request may hold several).
 - `GET /stories?status=draft|approved|pushed|rejected&request_id=`: light rows, newest first, for the
   stories screen; `request_id` keeps the stories of one request (a request's page lists them). An approved
   story with a `push_error` is « Validée, envoi à reprendre ».
@@ -16,9 +17,15 @@ to HTTP.
   (`plane_ref`) and page (`plane_url`), from the backlog snapshot (`app/backlog/work_items.py`; null while
   Plane cannot be read). Plane is not read for a story not pushed.
 - `POST /stories/{id}/resume {action, story?}`: `approve` (as drafted, or with the PO's edited story),
-  `reject` or `regenerate`. Only a waiting story can be decided (409 otherwise): the push to Plane happens
-  after this and only after this. A push that fails answers 200 with the story `approved` and its
-  `push_error`.
+  `reject`, `regenerate`, or `edit` with the PO's story (rev 2, ADR-114: saved, and the story waits again;
+  nothing is sent). Only a waiting story can be decided (409 otherwise, a deleted one included): the push to
+  Plane happens after an approval and only after it. A push that fails answers 200 with the story
+  `approved` and its `push_error`.
+- `DELETE /stories/{id}` (rev 2, ADR-114): a soft delete of a draft or a rejected story; it leaves every list
+  and its thread stays parked. 409 for a story approved or sent to Plane, or still being drafted, with the
+  reason.
+  `POST /stories/{id}/restore` is its undo; 409 once its request was deleted after it (« sans demande »).
+  `GET /stories/{id}` still reads a deleted story, marked `deleted_at`, waiting for nothing.
 - `POST /stories/{id}/push`: retries the failed push of an approved story, on the same thread from the node
   that failed (D6); 409 when there is none to retry. One work item, never two.
 - `POST /stories/batch {n, lens?, include_rejected?, trigger?}` (S3): drafts the top N features of the plan in
@@ -67,15 +74,21 @@ from app.stories.context import StoriesContext
 from app.stories.drafting.draft import StoryDrafter
 from app.stories.estimation.estimate import StoryEstimator
 from app.stories.graphs.runner import (
+    DraftInProgress,
     ModelBusy,
+    NotDeletable,
+    NotRestorable,
     NotRetryable,
     NotWaiting,
+    StoryDeleted,
     StoryNotFound,
     batch_report,
     busy_runs,
     check_edits,
+    delete_story,
     list_stories,
     plane_preview,
+    restore_story,
     resume_story,
     retry_push,
     run_batch,
@@ -85,12 +98,13 @@ from app.stories.graphs.runner import (
     waiting_story,
 )
 from app.stories.review.critic import StoryCritic
-from app.stories.store import NotAStory, RequestNotFound, SqlStoriesStore, Status, StepFailure
+from app.stories.store import NotAStory, RequestNotFound, SqlStoriesStore, Status, StepFailure, StoryRecord
 from app.stories.views import (
     BatchReport,
     BatchRequest,
     ProblemView,
     ReviewDecision,
+    StoryDeletion,
     StoryListItem,
     StoryOutcome,
     StoryView,
@@ -170,6 +184,7 @@ Ctx = Annotated[StoriesContext, Depends(get_stories_context)]
 
 class DraftRequest(BaseModel):
     request_id: int
+    another: bool = False  # a new story beside the request's waiting ones (rev 2, ADR-114)
 
 
 def _model_error(e: Exception) -> HTTPException:
@@ -183,7 +198,7 @@ async def draft_story(body: DraftRequest, ctx: Ctx) -> StoryOutcome:
     """Drafts a story and pauses for the PO's review, or joins the request's draft in flight, or answers its
     waiting draft; nothing is written to Plane."""
     try:
-        return await start_story(ctx, body.request_id)
+        return await start_story(ctx, body.request_id, another=body.another)
     except RequestNotFound as e:
         raise HTTPException(status_code=404, detail=str(e)) from e
     except (NotAStory, NoNeedToShow) as e:  # a bug, or only flagged needs: nothing a story may rest on
@@ -292,6 +307,7 @@ async def get_story(
         ranking_run_id=None if basis is None else basis.ranking_run_id,
         rank=None if basis is None else basis.rank,
         generated_by=await story_provenance(ctx, record),
+        deleted_at=record.deleted_at,
     )
 
 
@@ -306,10 +322,41 @@ async def resume(story_id: int, decision: ReviewDecision, ctx: Ctx) -> StoryOutc
         return await resume_story(ctx, story_id, decision)
     except StoryNotFound as e:
         raise HTTPException(status_code=404, detail=str(e)) from e
-    except NotWaiting as e:
+    except (NotWaiting, StoryDeleted) as e:
         raise HTTPException(status_code=409, detail=str(e)) from e
     except (LLMUnavailable, LLMOutputError) as e:  # regenerate
         raise _model_error(e) from e
+
+
+def _deletion(record: StoryRecord) -> StoryDeletion:
+    return StoryDeletion(
+        story_id=record.id,
+        request_id=record.request_id,
+        status=record.status,
+        deleted_at=record.deleted_at,
+    )
+
+
+@router.delete("/{story_id}")
+async def delete(story_id: int, ctx: Ctx) -> StoryDeletion:
+    """Soft-deletes a draft or a rejected story; deleting a deleted one changes nothing."""
+    try:
+        return _deletion(await delete_story(ctx, story_id))
+    except StoryNotFound as e:
+        raise HTTPException(status_code=404, detail=str(e)) from e
+    except (NotDeletable, DraftInProgress) as e:
+        raise HTTPException(status_code=409, detail=str(e)) from e
+
+
+@router.post("/{story_id}/restore")
+async def restore(story_id: int, ctx: Ctx) -> StoryDeletion:
+    """Undoes a delete: the story is back where it stood; restoring a live one changes nothing."""
+    try:
+        return _deletion(await restore_story(ctx, story_id))
+    except StoryNotFound as e:
+        raise HTTPException(status_code=404, detail=str(e)) from e
+    except NotRestorable as e:
+        raise HTTPException(status_code=409, detail=str(e)) from e
 
 
 @router.post("/{story_id}/push")
