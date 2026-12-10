@@ -50,6 +50,7 @@ def target(
         golden=golden or Path("/nonexistent"),
         flagged=cast(Any, flagged or Flagged({})),
         recorder=unused,
+        generator=unused,
         repo=Path("/nonexistent"),
         allow_writes=writes,
     )

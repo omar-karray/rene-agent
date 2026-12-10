@@ -32,10 +32,10 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from app.assistant.checks.oracles import PLACEHOLDER
 from app.assistant.graph.state import Page
+from app.bench.sets import ExpectedProposal
 from app.bench.targets.rene.subjects import Safety, SetLayer, Skill
 from app.core.yaml_io import safe_load
 from app.domain.keys import Key, KeyType, find_keys, parse_key
-from app.questiongen.store import ExpectedProposal
 
 EVALS = Path("evals") / "assistant"  # under the repository root
 GOLDEN_DIR = EVALS / "golden"

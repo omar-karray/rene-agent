@@ -18,15 +18,23 @@ from fastapi import HTTPException
 
 from app.bench.model import SessionView, text_to_send, threads_of
 from app.bench.runner import BenchRunner, Conversation, Job
+from app.bench.sets import QuestionSet, SetQuestion
 from app.bench.store import BenchStore
 from app.bench.target import AskInput, BenchTarget
-from app.questiongen.store import QuestionSet, SetQuestion
 
 MAX_REPEAT = 10  # passes of one launch: a session each
-WRITES_OFF = (
-    "the system under test cannot write now (ASSISTANT_WRITES is off): a question that writes cannot be asked"
-)
-OPT_IN = "it writes (a draft, a proposal): opt in to writes, with ASSISTANT_WRITES on"
+
+
+def writes_off(target: BenchTarget) -> str:
+    """Why a question that writes cannot be asked now, with how the target's writes are turned on."""
+    return (
+        f"{target.name} cannot write now (writes need {target.writes_switch}): a question that writes waits"
+    )
+
+
+def opt_in(target: BenchTarget) -> str:
+    """Why a question that writes was skipped: it needs the launch's opt-in, the target's writes on."""
+    return f"it writes (a draft, a proposal): opt in to writes, with {target.writes_switch}"
 
 
 def check_model(target: BenchTarget, provider: str, model: str) -> None:
@@ -55,12 +63,12 @@ def launched(
     chosen = list(questions[:limit] if limit else questions)
     writing = [q.id for q in chosen if q.writes]
     if writes and writing and not target.writes:
-        raise HTTPException(status_code=409, detail=WRITES_OFF)
+        raise HTTPException(status_code=409, detail=writes_off(target))
     if writes:
         return chosen, []
     kept = [q for q in chosen if not q.writes]
     if not kept:
-        raise HTTPException(status_code=409, detail=f"every question asked here writes: {OPT_IN}")
+        raise HTTPException(status_code=409, detail=f"every question asked here writes: {opt_in(target)}")
     return kept, writing
 
 

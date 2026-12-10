@@ -18,9 +18,7 @@ from typing import Any
 import pytest
 
 from app.assistant.checks.oracles import Facts, FeedbackFact, NeedFact, RequestFact, Unresolved
-from app.bench.targets.rene.resolve import lineages, resolve_set, resolve_sources, resolved_question
-from app.bench.targets.rene.sources import Source, SourceQuestion, pick, read_source, sources
-from app.questiongen.store import (
+from app.bench.sets import (
     GOLDEN_PROVIDER,
     RESOLVED_PROVIDER,
     ExpectedCite,
@@ -29,6 +27,8 @@ from app.questiongen.store import (
     read_set,
     write_set,
 )
+from app.bench.targets.rene.resolve import lineages, resolve_set, resolve_sources, resolved_question
+from app.bench.targets.rene.sources import Source, SourceQuestion, pick, read_source, sources
 from app.seed.world import load_world
 from tests.support.oracle_facts import EVALS, FLAGGED, REPO, facts
 from tests.support.oracle_facts import NOW as NOW_FACTS

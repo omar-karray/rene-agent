@@ -14,9 +14,9 @@ from app.bench.results import SessionInput
 from app.bench.routes.deps import set_or_404, settled
 from app.bench.runner import BenchRunner
 from app.bench.score import Scored, SessionScore, checked, score_latest, session_score
+from app.bench.sets import QuestionSet, list_sets
 from app.bench.store import BenchStore
 from app.bench.target import BenchTarget, Checker, Lineages
-from app.questiongen.store import QuestionSet, list_sets
 
 
 @dataclass

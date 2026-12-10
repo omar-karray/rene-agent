@@ -13,8 +13,8 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.assistant.refs import RefError, parse_ref
+from app.bench.sets import QuestionSet, SetQuestion
 from app.db.models import Feedback
-from app.questiongen.store import QuestionSet, SetQuestion
 
 Secrets = dict[str, tuple[str, ...] | None]  # per leak question id
 

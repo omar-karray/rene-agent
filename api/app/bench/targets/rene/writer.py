@@ -21,13 +21,13 @@ from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.assistant.checks.oracles import PLACEHOLDER
+from app.bench.sets.model import TITLE_CHARS
 from app.bench.targets.rene.subjects import ANGLE_BY_KEY, Subject
 from app.core.instruction import EMAIL, URL
 from app.core.llm import Check
 from app.core.model_io import defuse
 from app.core.prompts import load_prompt
 from app.core.text_checks import invented_numbers, numbers_in
-from app.questiongen.store import TITLE_CHARS
 
 PROMPT = load_prompt("questiongen")
 TITLE_PROMPT = load_prompt("questiongen_title")

@@ -13,8 +13,8 @@ from typing import Any
 from app.bench.model import AnswerView, SessionView
 from app.bench.results import Selection, SessionInput
 from app.bench.score import checked, score_latest, session_score
+from app.bench.sets import QuestionSet, SetQuestion, SetSource, write_set
 from app.db.models import BenchErrorKind, BenchMode, BenchStatus
-from app.questiongen.store import QuestionSet, SetQuestion, SetSource, write_set
 from tests.bench.support.client import Bench
 from tests.bench.support.sets import T0, answer, q, question, question_set
 from tests.bench.support.target import FakeTarget, ScriptedChecker

@@ -5,17 +5,15 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from app.bench.model import AnswerView
-from app.bench.targets.rene.subjects import SetSettings
-from app.db.models import BenchErrorKind, BenchStatus
-from app.questiongen.store import (
+from app.bench.sets import (
     Expected,
     ExpectedCite,
     ExpectedFigure,
     QuestionSet,
     SetQuestion,
-    StateRead,
     Usage,
 )
+from app.db.models import BenchErrorKind, BenchStatus
 
 T0 = datetime(2026, 12, 7, 9, 0, tzinfo=UTC)
 SET_ID = "qs-20261207-090000-ABCD"
@@ -40,23 +38,11 @@ def question(qid: str, text: str, **more: Any) -> SetQuestion:
 
 
 def question_set(*questions: SetQuestion, set_id: str = SET_ID, **more: Any) -> QuestionSet:
-    state = StateRead(
-        demo_now=T0,
-        analysis_run=280,
-        prioritize_run=237,
-        feedback=541,
-        themes=36,
-        requests=54,
-        ranked=33,
-        stories=1,
-        backlog=35,
-        accounts=52,
-        sections=1254,
-    )
+    # The target's own shape (here René's): the core stores it, never reads into it.
+    state = {"demo_now": T0.isoformat(), "analysis_run": 280, "prioritize_run": 237, "requests": 54}
     return QuestionSet(
         set=set_id,
         created_at=T0,
-        settings=SetSettings(),
         provider="mistral",
         model="mistral-medium-test",
         prompts={"questiongen": "1"},

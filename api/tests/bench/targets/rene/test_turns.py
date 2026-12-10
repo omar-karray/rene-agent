@@ -17,12 +17,12 @@ from langgraph.checkpoint.memory import InMemorySaver
 
 from app.assistant.checkpoint import read_entries
 from app.assistant.hub import AssistantHub
+from app.bench.sets import SetQuestion
 from app.bench.target import AskInput, Started, TurnRefused, TurnResult
 from app.bench.targets.rene import turns as live
 from app.bench.targets.rene.ending import RunRecord
 from app.bench.targets.rene.turns import GONE, LOST, LiveTurn, LiveTurns, message_of
 from app.db.models import BenchErrorKind, BenchStatus
-from app.questiongen.store import SetQuestion
 from tests.assistant.support.chat import STOP, Chat, MemoryRuns
 from tests.bench.support.sets import question
 from tests.support.fakes import MemoryThreads, answer_json, tool_call, with_usage

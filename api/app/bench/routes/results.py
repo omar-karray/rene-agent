@@ -26,11 +26,11 @@ from app.bench.naming import new_name
 from app.bench.results import Results, Selection, SessionInput, SessionRef, area_of, results, trend
 from app.bench.routes.deps import Runner, SetsDir, Store, Target, session_or_404
 from app.bench.routes.reading import Reader
+from app.bench.sets import SetSummary, ThreadSource, summary
 from app.bench.store import SessionFilter
 from app.bench.target import RecordingRefused
 from app.bench.versus import EMPTY, Versus, model_sides, session_side, versus
 from app.db.models import BenchMode
-from app.questiongen.store import SetSummary, ThreadSource, summary
 
 router = APIRouter(prefix="/console/bench", tags=["console"])
 

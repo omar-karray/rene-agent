@@ -59,10 +59,10 @@ from app.bench.routes.deps import (
 from app.bench.routes.reading import Reader
 from app.bench.runner import Ports
 from app.bench.score import Tally
+from app.bench.sets import Expected, QuestionSet, SetQuestion, ThreadSource
 from app.bench.store import NameTaken, SessionFilter
 from app.bench.target import ModelOption
 from app.db.models import BenchMode
-from app.questiongen.store import Expected, QuestionSet, SetQuestion, ThreadSource
 
 router = APIRouter(prefix="/console/bench", tags=["console"])
 

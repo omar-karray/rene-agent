@@ -8,9 +8,12 @@ graded 1 to 5 by the PO.
 - **An answer** is one row per question and attempt: a relaunch is a new row, so a question's history stays.
   The row keeps its own copy of the question sent and of the answer, the keys it cited, the tools it called,
   its time and tokens, the PO's grade and comment, and points at its run (SET NULL) and its thread (as text).
-- **The core and its targets** (`target.py`): the core (sessions, runner, store, score, selection, results,
-  versus, report, routes) never imports the system under test; René's side lives in `targets/rene/`, plugged
-  in once (`targets/plug.py`). His turns run for real, in this API process: a closed tab never stops a launch.
+- **The sets** (`sets/`): the set format, its files, the import and the generator's frame; what generated
+  questions are about is the target's (`subjects()`).
+- **The core and its targets** (`target.py`): the core (sets, sessions, runner, store, score, selection,
+  results, versus, report, routes) never reaches the system under test, directly or through another module
+  (`tests/bench/test_boundary.py` walks the graph); René's side lives in `targets/rene/`, plugged in once
+  (`targets/plug.py`). His turns run for real, in this API process: a closed tab never stops a launch.
 - **One turn per provider at a time** (`runner.py`): the self-hosted server holds one model, so two local
   sessions answer one after the other; a local session and a cloud one answer side by side.
 - **The report** (`report.py`): Markdown for a person, JSON complete, with the questions, the code's expected

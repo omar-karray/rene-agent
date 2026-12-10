@@ -19,6 +19,7 @@ from app.assistant.answers.check import Refused, check_answer
 from app.assistant.answers.fallback import FALLBACK
 from app.assistant.refs import ObjectRef
 from app.bench.model import AnswerView
+from app.bench.sets import SetQuestion
 from app.bench.targets.rene.summary import summary
 from app.bench.targets.rene.trace import (
     REFUSAL_CHECKS,
@@ -30,7 +31,6 @@ from app.bench.targets.rene.trace import (
     trace_of,
 )
 from app.db.models import BenchErrorKind, BenchStatus
-from app.questiongen.store import SetQuestion
 from tests.bench.support.sets import answer, failed, q
 from tests.bench.targets.rene.support import checked_of, judge, ran
 

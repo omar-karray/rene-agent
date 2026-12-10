@@ -15,6 +15,7 @@ from typing import Any
 from app.assistant.answers.fallback import FALLBACK
 from app.assistant.checks.scoring import Call
 from app.bench.model import AnswerView
+from app.bench.sets import FocusExpected, SetQuestion
 from app.bench.targets.rene.checks import repeated
 from app.bench.targets.rene.summary import (
     GATE_FALLBACK,
@@ -25,7 +26,6 @@ from app.bench.targets.rene.summary import (
     percentile,
 )
 from app.db.models import BenchErrorKind
-from app.questiongen.store import FocusExpected, SetQuestion
 from tests.bench.support.sets import answer, by_name, failed, q
 from tests.bench.targets.rene.support import call, checked_of, judge, ran, with_
 
