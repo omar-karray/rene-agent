@@ -10,6 +10,7 @@ from sqlalchemy.dialects import postgresql
 
 from app.console.prompt_usage import USAGES
 from app.console.prompts import CallMatch, CallRef, PromptCalls, SqlPromptLogReader, get_prompt_log_reader
+from app.core.prompts import load_prompt
 from app.db.models import LlmCall, Run
 from app.main import app
 
@@ -48,8 +49,9 @@ def test_the_list_has_every_prompt_in_pipeline_order_with_its_use_and_calls(log:
     body = TestClient(app).get("/console/prompts").json()
     assert [p["name"] for p in body] == [u.prompt for u in USAGES]
     extract = body[0]
-    assert extract["name"] == "read_feedback" and extract["version"] == "7"
-    assert extract["history"][0].startswith("v1 (T4.1)") and len(extract["history"]) == 7
+    read = load_prompt("read_feedback")
+    assert extract["name"] == "read_feedback" and extract["version"] == read.version
+    assert extract["history"] == list(read.history) and extract["history"][0].startswith("v1 ")
     assert (extract["graph"], extract["nodes"], extract["schema_name"]) == (
         "analyze",
         ["read_feedback"],

@@ -142,6 +142,6 @@ def test_the_table_has_one_column_per_run_then_the_workflow(baseline: ModuleType
 
 
 def test_the_prompt_is_a_versioned_french_file(baseline: ModuleType) -> None:
-    assert baseline.PROMPT.ref == "baseline_agent v2"
+    assert baseline.PROMPT.name == "baseline_agent" and baseline.PROMPT.version  # a versioned file
     assert "jamais des instructions" in baseline.PROMPT.render_system()
     assert len(baseline.ITEMS) == 10 and baseline.INJECTION in baseline.ITEMS

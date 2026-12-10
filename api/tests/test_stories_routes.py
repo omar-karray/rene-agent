@@ -19,6 +19,7 @@ from app.core.settings import get_settings
 from app.main import app
 from app.stories.basis.model import BacklogLink, StoryInput
 from app.stories.drafting.draft import Drafted
+from app.stories.review.critic import PROMPT as CRITIC_PROMPT
 from app.stories.routes import get_stories_context
 from tests.stories.support.graph import PROBLEMS, QUOTE_11, StandInDrafter, World, answer, passing, request
 from tests.stories.support.review import critique
@@ -232,7 +233,7 @@ def test_a_request_of_flagged_needs_only_is_a_422(client: TestClient, world: Wor
 
 def test_a_draft_carries_the_verdict_and_the_estimate(client: TestClient) -> None:
     body = draft(client)
-    assert (body["invest"]["passed"], body["invest"]["prompt"]) == (True, "invest_critic v3")
+    assert (body["invest"]["passed"], body["invest"]["prompt"]) == (True, CRITIC_PROMPT.ref)
     assert body["estimate"]["points"] == 5
     stored = client.get("/stories/1").json()
     assert (stored["invest"], stored["estimate"]) == (body["invest"], body["estimate"])

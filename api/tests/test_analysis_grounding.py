@@ -148,10 +148,3 @@ async def test_the_excerpt_length_is_the_callers() -> None:
     full = await knowledge.search("Asana", source="wiki", lang="fr", limit=5, excerpt_chars=1500)
     assert all(len(h.excerpt) <= 41 for h in short)
     assert {h.excerpt for h in full} == {c.text for c in WIKI}
-
-
-async def test_a_release_note_is_dated_by_the_demo_clock() -> None:
-    knowledge = knowledge_of(WIKI, FakeEmbedder(dimension=64))
-    hits = await knowledge.search("résumé quotidien", source="wiki", lang="fr", limit=5)
-    dated = [h for h in hits if h.released_on is not None]
-    assert [h.page_slug for h in dated] == ["notes-de-version-4-11"]

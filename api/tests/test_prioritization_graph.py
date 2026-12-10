@@ -9,6 +9,7 @@ import pytest
 
 from app.prioritization.context import PrioritizationContext
 from app.prioritization.graphs.runner import run_prioritization
+from app.prioritization.judging.explain import PROMPT as EXPLAIN_PROMPT
 from app.prioritization.judging.schema import ImpactAnswer, MoscowAnswer, RationaleAnswer
 from app.prioritization.judging.store import StoredJudgment
 from app.prioritization.overrides.model import Override
@@ -179,7 +180,7 @@ async def test_a_rationale_is_written_again_only_when_its_facts_moved() -> None:
     rows = await latest(judgments)
     assert rows[1].run_id == 2 and rows[1].judgment.rationale_run_id == 2
     assert rows[1].fingerprint == judgments.rows[0].fingerprint  # the judgment kept, its fingerprint too
-    assert rows[1].facts.prompt_versions["explain_ranks"] == "explain_ranks v5"
+    assert rows[1].facts.prompt_versions["explain_ranks"] == EXPLAIN_PROMPT.ref
 
 
 async def test_only_the_horizon_is_explained_and_the_pos_ceiling_wins() -> None:

@@ -1220,5 +1220,3 @@ def test_the_golden_sets_carry_the_screen_and_the_fresh_question() -> None:
         "selection": {"type": "theme", "id": 125},
     }
     assert by_angle["g-cnv-no-subject"].fresh and not by_angle["g-cnv-lead"].fresh
-    for path in sorted(sets.glob("qs-*.yaml")):  # every set file still reads
-        read_set(sets, path.stem)

@@ -12,6 +12,7 @@ from app.prioritization import ranking
 from app.prioritization.graphs import runner
 from app.prioritization.graphs.prioritize import GRAPH, PrioritizeState
 from app.prioritization.graphs.runner import explain_on_demand, requests_changed, start_after_analysis
+from app.prioritization.judging.explain import PROMPT as EXPLAIN_PROMPT
 from app.prioritization.judging.schema import RationaleAnswer
 from app.prioritization.judging.store import RationaleAuthor
 from app.prioritization.rules.plan import Plan
@@ -106,7 +107,7 @@ async def test_explain_on_demand_writes_one_rationale_on_the_latest_judgment_in_
     assert len(judgments.rows) == rows  # in place: no new row, the movement column unmoved
     stored = (await judgments.latest())[2]
     assert stored.judgment == judgment and stored.run_id == 1 and judgment.rationale_run_id == 2
-    assert stored.facts.prompt_versions["explain_ranks"] == "explain_ranks v5"
+    assert stored.facts.prompt_versions["explain_ranks"] == EXPLAIN_PROMPT.ref
     assert runs.stats[2] == {
         "trigger": "on_demand",
         "request_id": 2,

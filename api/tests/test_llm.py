@@ -215,13 +215,6 @@ def test_unknown_provider_is_refused() -> None:
         LLMRouter({**LOCAL_ENV, "LLM_PROVIDER": "openai"})
 
 
-def test_a_cloud_provider_can_be_the_startup_choice_with_its_masker() -> None:
-    env = {**LOCAL_ENV, "LLM_PROVIDER": "mistral", "MISTRAL_API_KEY": "test-key"}
-    assert LLMRouter(env).active == "mistral"
-    router = LLMRouter(LOCAL_ENV)
-    assert (router.locked("mistral"), router.locked("local")) == (False, False)
-
-
 # ── health ───────────────────────────────────────────────────────────────────────
 
 

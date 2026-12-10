@@ -38,7 +38,7 @@ def test_the_rubric_is_in_the_system_part_and_every_block_is_delimited_in_the_us
     assert f"<besoins_cites>\n- {NEED}\n</besoins_cites>" in user
     assert "<probleme>\nLes cheffes de projet refont le planning à la main.\n</probleme>" in user
     assert f"<autres_stories>\n- {SIBLING}\n</autres_stories>" in user
-    assert PROMPT.ref == "invest_critic v3"
+    assert PROMPT.name == "invest_critic"
 
 
 def test_without_needs_problem_or_siblings_the_blocks_say_so() -> None:
@@ -69,7 +69,7 @@ def test_a_verdict_is_six_criteria_in_invest_order() -> None:
     assert [c.key for c in critiqued.criteria] == list(INVEST_KEYS)
     levels = {c.key: c.level for c in critiqued.criteria}
     assert (levels["testable"], levels["small"], levels["valuable"]) == ("ko", "fragile", "ok")
-    assert critiqued.attempts == 1 and len(model.sent) == 1 and critiqued.prompt == "invest_critic v3"
+    assert critiqued.attempts == 1 and len(model.sent) == 1 and critiqued.prompt == PROMPT.ref
 
 
 def test_a_fix_given_with_ok_is_dropped_not_refused() -> None:

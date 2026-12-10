@@ -3,7 +3,7 @@
 The prompt blocks (needs, problems, request: delimited and defused, rule 11), the checks on the router's
 single retry (persona, cited needs, problem number, duplicate criteria, customer names, figures absent from
 the inputs), the mapping by code (`evidence_ids` stay feedback ids, rule 5; `evidence_needs`, `problem`,
-`module`), the revision under the same numbers, and the two v3 prompt files (headers, invented examples
+`module`), the revision under the same numbers, and the two prompt files (headers, invented examples
 absent from the data).
 """
 
@@ -186,7 +186,7 @@ def test_a_draft_cites_needs_and_names_its_problem_and_code_maps_both() -> None:
     drafted, model = draft(answer())
     story = drafted.story
 
-    assert (drafted.attempts, drafted.prompt, drafted.problem_index) == (1, "draft_story v3", 2)
+    assert (drafted.attempts, drafted.prompt, drafted.problem_index) == (1, PROMPT.ref, 2)
     assert story.persona_id == "sophie" and story.so_that == "il puisse s'organiser avant le week-end"
     assert story.evidence_needs == (
         NeedRef(feedback_id=40, position=0),
@@ -327,7 +327,7 @@ def test_a_revision_reads_the_story_under_the_drafts_numbers_and_is_checked_alik
     assert "small [ko] : Raison. Correction : Réduire." in text(user)
     assert "Notifications · Limites" in text(system) and "## Exemple de format" not in text(system)
     assert "citations [7]" in text(model.sent[1][-1])  # same checks as a draft, same single retry
-    assert (revised.prompt, revised.attempts, revised.problem_index) == ("revise_story v3", 2, 1)
+    assert (revised.prompt, revised.attempts, revised.problem_index) == (REVISE_PROMPT.ref, 2, 1)
     assert revised.story.evidence_ids == ("40",)
 
 
@@ -341,10 +341,11 @@ def test_a_story_whose_problem_is_no_longer_shown_is_revised_with_none() -> None
 # ── The prompt files (rule 6) ───────────────────────────────────────────────────────────────────────
 
 
-def test_both_prompts_are_v3_with_their_history() -> None:
-    assert (PROMPT.ref, REVISE_PROMPT.ref) == ("draft_story v3", "revise_story v3")
+def test_both_prompts_are_versioned_with_their_history() -> None:
+    assert (PROMPT.name, REVISE_PROMPT.name) == ("draft_story", "revise_story")
     for prompt in (PROMPT, REVISE_PROMPT):
-        assert [h.split()[0] for h in prompt.history] == ["v1", "v2", "v3"]
+        # every version since v1 has its entry, oldest first, the current one last
+        assert [h.split()[0] for h in prompt.history] == [f"v{n}" for n in range(1, int(prompt.version) + 1)]
 
 
 # The invented examples of the two prompts: none may come from the data the evals score (a prompt that quotes

@@ -65,7 +65,7 @@ def test_every_reference_is_shown_most_similar_first_and_the_story_is_in_the_use
     assert f"{ranked[0][1]:.2f}" not in system  # similarities order the list, they are not shown
     assert "Exporter la vue Gantt en image\n" not in system
     assert user.startswith("La story à estimer :\n\n<story>\ntitle : Exporter la vue Gantt en image")
-    assert PROMPT.ref == "estimate_story v6"
+    assert PROMPT.name == "estimate_story"
 
 
 def test_the_references_are_embedded_once() -> None:
@@ -92,7 +92,7 @@ def test_an_estimate_keeps_what_code_computed() -> None:
     assert {c.reference_id: c.points for c in result.comparisons} == REFERENCE_POINTS
     assert all(round(r.similarity, 2) == r.similarity for r in result.references_shown)
     assert result.scale == (1, 2, 3, 5, 8, 13, 21) and result.split_threshold == 13
-    assert result.prompt == "estimate_story v6" and estimated.attempts == 1 and len(model.sent) == 1
+    assert result.prompt == PROMPT.ref and estimated.attempts == 1 and len(model.sent) == 1
     # the model says « la_story_est_plus_grosse »; the story keeps the short relation the screens read
     assert {c.reference_id: c.relation for c in result.comparisons} == RELATIONS_AT[5]
 

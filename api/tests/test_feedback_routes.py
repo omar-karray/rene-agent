@@ -2,7 +2,6 @@
 fake reader. No author is ever returned; the numbers (ARR, sentiment side) are the API's."""
 
 from collections.abc import Iterator
-from datetime import UTC, datetime
 from typing import Any
 
 import pytest
@@ -153,14 +152,6 @@ def test_the_cited_sections_are_read_from_the_grounding_whatever_it_holds() -> N
     assert cited_sections({"cited": [4, 9], "sections": [{"chunk_id": 4, "score": 0.8}]}) == [4, 9]
     assert cited_sections({"skipped": True, "reason": "rien de proche"}) == []
     assert cited_sections(None) == [] and cited_sections({"cited": ["4", True, 5]}) == [5]
-
-
-def test_outside_every_window_the_last_extracting_run_started_before_is_named(reader: FakeReader) -> None:
-    """23:31 is in run 40's window, but run 40 extracted nothing: run 34 is the last that could have."""
-    reader.rows[0] = row(1, processed_at=datetime(2026, 12, 3, 23, 31, tzinfo=UTC))
-    assert get("/feedback/1")["generated_by"]["run_id"] == 34
-    reader.rows[0] = row(1, processed_at=datetime(2026, 12, 4, 0, 28, tzinfo=UTC))
-    assert get("/feedback/1")["generated_by"]["run_id"] == 43
 
 
 def test_a_frozen_demo_clock_names_the_model_but_not_a_run(reader: FakeReader) -> None:

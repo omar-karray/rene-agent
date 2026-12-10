@@ -1,4 +1,4 @@
-"""The `name_themes` call (ADR-069, prompt `name_themes` v2), offline on a scripted model: what the model
+"""The `name_themes` call (ADR-069, prompt `name_themes`), offline on a scripted model: what the model
 reads (delimited, defused, no flagged quote, no counts), what code refuses (a label that reads like another
 theme's, an invented figure) on the single retry, and what happens when the retry fails or the provider is
 down."""
@@ -67,8 +67,9 @@ def answering(*answers: dict[str, Any] | Exception) -> SchemaModel:
     return SchemaModel(answer)
 
 
-def test_the_prompt_is_v3_its_instructions_hold_no_customer_slot_and_it_speaks_of_requests() -> None:
-    assert PROMPT.ref == "name_themes v3" and len(PROMPT.history) == 3
+def test_the_prompt_is_versioned_its_instructions_hold_no_customer_slot_and_it_speaks_of_requests() -> None:
+    assert PROMPT.ref == f"name_themes v{PROMPT.version}"
+    assert any(h.startswith(f"v{PROMPT.version} ") for h in PROMPT.history)  # its own entry in the history
     system = PROMPT.render_system()
     assert "<demande" in system and "user_problems" in system and "Aucun chiffre" in system
 

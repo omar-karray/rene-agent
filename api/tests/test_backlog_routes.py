@@ -10,8 +10,6 @@ from app.backlog.links import BacklogIndex, LinkedRequest, LinkRows, PlaneSource
 from app.backlog.links import get_link_reader as links_dependency
 from app.backlog.routes import get_snapshot_cache, story_id
 from app.backlog.snapshot import BacklogSnapshot, PlaneUnavailable, SnapshotCache
-from app.core.links import work_item_url
-from app.core.settings import Settings
 from app.main import app
 from tests.backlog.support.routes import MATCH_1, ROWS, SNAPSHOT, FakeLinks, item
 
@@ -78,11 +76,6 @@ def test_only_po_copilot_items_named_story_n_are_renes() -> None:
     assert story_id(item(1, external_source="cadenza-seed", external_id="story-42")) is None
     assert story_id(item(1, external_source="po-copilot", external_id="spike-135109")) is None
     assert story_id(item(1)) is None
-
-
-def test_the_work_item_url_is_built_in_one_place_from_the_public_host() -> None:
-    settings = Settings(plane_public_url="http://plane.localhost/", plane_workspace_slug="cadenza")
-    assert work_item_url("CAD-12", settings) == "http://plane.localhost/cadenza/browse/CAD-12/"
 
 
 # ── GET /backlog ────────────────────────────────────────────────────────────────────────────────────

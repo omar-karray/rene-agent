@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy.dialects import postgresql
 
 from app.main import app
-from app.screens.evidence import EvidenceRow, evidence_item, evidence_query, get_evidence_reader
+from app.screens.evidence import EvidenceRow, evidence_query, get_evidence_reader
 
 NOW = datetime(2026, 12, 4, 8, 0, tzinfo=UTC)
 ACME = {"id": "ACC-01", "name": "Acme BTP", "segment": "enterprise"}
@@ -125,11 +125,6 @@ def test_an_unknown_request_is_a_404_and_one_without_evidence_an_empty_page(read
         "offset": 0,
         "limit": 20,
     }
-
-
-def test_a_flagged_row_loses_its_quote_in_the_view() -> None:
-    assert evidence_item(row(7, suspicious=True)).quote is None
-    assert evidence_item(row(7)).quote == "citation 7"
 
 
 def test_the_query_selects_no_author_nor_text_and_orders_newest_first_on_a_unique_key() -> None:

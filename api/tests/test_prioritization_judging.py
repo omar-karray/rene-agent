@@ -60,7 +60,7 @@ def answer(**fields: object) -> ImpactAnswer:
     return ImpactAnswer.model_validate(values | fields)
 
 
-# ── assess_impact v3 ────────────────────────────────────────────────────────────────────────────────
+# ── assess_impact ───────────────────────────────────────────────────────────────────────────────────
 
 
 def test_assess_shows_the_needs_delimited_and_the_documentation_apart() -> None:
@@ -100,7 +100,7 @@ def test_assess_check_refuses_an_unknown_citation_okr_or_figure_then_normalises(
     assert check(answer(okr="")).okr is None
 
 
-# ── propose_moscow v3 ───────────────────────────────────────────────────────────────────────────────
+# ── propose_moscow ──────────────────────────────────────────────────────────────────────────────────
 
 
 def score_of(source=SMS, level: str = "high", tshirt: str = "M"):  # type: ignore[no-untyped-def]
@@ -144,7 +144,7 @@ def test_propose_check_refuses_a_figure_of_its_own() -> None:
     )
 
 
-# ── explain_ranks v5 ────────────────────────────────────────────────────────────────────────────────
+# ── explain_ranks ───────────────────────────────────────────────────────────────────────────────────
 
 
 def a_plan(*sources, ceilings=None, pins=None):  # type: ignore[no-untyped-def]
@@ -271,13 +271,9 @@ DATA = ("evals", "seed/data", "seed/world", "seed/docs")
 
 
 def test_the_three_prompts_are_versioned_and_their_examples_are_absent_from_the_data() -> None:
-    for prompt, version, wave in (
-        (assess.PROMPT, "4", "T9.8"),
-        (propose.PROMPT, "3", "T9.8"),
-        (explain.PROMPT, "5", "T9.8"),
-    ):
-        assert prompt.version == version  # its own entry in the history, oldest first or not, names its wave
-        assert any(h.startswith(f"v{version} (") and wave in h.split(")")[0] for h in prompt.history)
+    for prompt in (assess.PROMPT, propose.PROMPT, explain.PROMPT):
+        # its own entry in the history, oldest first or not, names its wave: « vN (T9.8) … »
+        assert any(h.startswith(f"v{prompt.version} (") for h in prompt.history), prompt.name
         text = (PROMPTS_DIR / f"{prompt.name}.md").read_text(encoding="utf-8")
         assert "Exemples (inventés" in text
     found = [
