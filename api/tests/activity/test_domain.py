@@ -52,6 +52,10 @@ ONE_OF_EACH = [
     event(12, "settings.changed", "po", setting="model", graph="analyze"),
     event(13, "batch.loaded", "po", written=6, batch="b-1", by_channel={"email": 6}),
     event(14, "analysis.reset", "po", scope="grouping", cleared={"requests": 9, "themes": 3, "needs": 40}),
+    event(17, "proposal.decided", "po", refs=("REQ-34",), status="rejected"),
+    event(18, "story.edited", "po", refs=("US-8", "REQ-35")),
+    event(19, "story.deleted", "po", refs=("US-8", "REQ-35")),
+    event(20, "story.push_failed", "po", refs=("US-7", "REQ-34")),
 ]
 
 
@@ -74,6 +78,10 @@ def test_every_type_makes_one_fact() -> None:
         ["réglage : modèle de l'analyse changé"],
         ["1 lot généré chargé : 6 retours déposés (e-mail 6)"],
         ["analyse réinitialisée (regroupement) : 9 demandes effacées ; 3 thèmes effacés"],
+        ["proposition ignorée : REQ-34"],
+        ["story US-8 modifiée par la PO (REQ-35)"],
+        ["story US-8 supprimée par la PO (REQ-35)"],
+        ["story US-7 non envoyée dans Plane (REQ-34)"],
     ]
 
 

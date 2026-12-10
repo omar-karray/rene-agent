@@ -6,8 +6,9 @@ entry, run one after the other and the second sees the first's outcome. The uniq
 (`proposal_id`, `undoes_id`) are the last guard: a violation is `AlreadyLogged`, and the service reads what
 won.
 
-An operation reads the rows it changes as snapshots (`request`, `theme`, `need`: `domain.changes.RequestState`
-and its siblings) and writes through a closed vocabulary (`domain.changes.Write`): the PO's own text
+An operation reads the rows it changes as snapshots (`request`, `theme`, `need`, `feedback`: `domain.changes.
+RequestState` and its siblings: a request counts its live stories, rev 2, ADR-114) and writes through a closed
+vocabulary (`domain.changes.Write`): the PO's own text
 (`set_own`), the keep mark (`keep`), a request's theme, needs into a request or set aside, a request deleted
 or put back with its id, the PO's override of a request's priority (`set_priority`: a new PO `score` row,
 TV.1 V3). This is the one place in the code that writes `po_title`, `po_label` and the PO's
@@ -36,21 +37,32 @@ from app.activity.log import stage
 from app.analysis.requests.store import recenter_request, rewrite_evidence
 from app.analysis.themes.store import recenter_theme, rewrite_members
 from app.db.models import (
+    BugStatus,
     ChangeLog,
     ChangeProposal,
     ChatThread,
     CustomerRequest,
+    Feedback,
     FeedbackNeed,
     Framework,
     RequestKind,
     RequestStatus,
     Score,
     ScoreSource,
+    Severity,
     Story,
     Theme,
 )
 from app.domain.activity import NewEvent
-from app.domain.changes import NeedState, RequestRow, RequestState, Target, TargetType, ThemeState
+from app.domain.changes import (
+    FeedbackState,
+    NeedState,
+    RequestRow,
+    RequestState,
+    Target,
+    TargetType,
+    ThemeState,
+)
 from app.domain.vocabulary import ChangeActor, ChangeOperation, ChangeVia, ProposalStatus
 from app.prioritization.overrides.model import Override
 
@@ -107,13 +119,19 @@ class ChangeTx(Protocol):
     """One transaction's reads and writes."""
 
     async def request(self, request_id: int, *, lock: bool = False) -> RequestState | None:
-        """The request, its needs and its stories and PO priority (its current override); None when it does
-        not exist."""
+        """The request, its needs, its live stories (the soft-deleted ones apart) and PO priority (its
+        current override); None when it does not exist."""
         ...
 
-    async def theme(self, theme_id: int, *, lock: bool = False) -> ThemeState | None: ...
+    async def theme(self, theme_id: int, *, lock: bool = False) -> ThemeState | None:
+        """The theme and its requests; None when it does not exist."""
+        ...
 
     async def need(self, need_id: int, *, lock: bool = False) -> NeedState | None: ...
+
+    async def feedback(self, feedback_id: int, *, lock: bool = False) -> FeedbackState | None:
+        """The feedback's facts and its needs (rev 2: `exclude`, `include`, the need operations)."""
+        ...
 
     async def set_own(self, target: Target, own: str | None) -> None: ...
 
@@ -129,7 +147,11 @@ class ChangeTx(Protocol):
         """A theme deleted since (by a reset) leaves the request unthemed."""
         ...
 
-    async def set_needs(self, need_ids: Collection[int], request_id: int | None, excluded: bool) -> None: ...
+    async def set_needs(
+        self, need_ids: Collection[int], request_id: int | None, excluded: bool, later: bool = False
+    ) -> None:
+        """Both facts written each time: a need placed in a request is no longer set aside."""
+        ...
 
     async def delete_request(self, request_id: int) -> None: ...
 
@@ -288,6 +310,9 @@ class SqlChangeTx:
             r.first_run_id,
             r.po_title,
             r.po_kept_at,
+            r.bug_status,
+            r.po_severity,
+            r.po_severity_note,
         ).where(r.id == request_id)
         found = (await self._session.execute(query.with_for_update() if lock else query)).one_or_none()
         if found is None:
@@ -295,7 +320,11 @@ class SqlChangeTx:
         needs = await self._session.scalars(
             select(FeedbackNeed.id).where(FeedbackNeed.request_id == request_id).order_by(FeedbackNeed.id)
         )
-        stories = await self._session.scalar(select(func.count()).where(Story.request_id == request_id))
+        stories = (
+            await self._session.execute(
+                select(Story.id, Story.deleted_at).where(Story.request_id == request_id).order_by(Story.id)
+            )
+        ).all()
         latest_po = await self._session.scalar(
             select(Score.details)
             .where(Score.request_id == request_id, Score.source == ScoreSource.PO)
@@ -303,7 +332,7 @@ class SqlChangeTx:
             .limit(1)
         )
         override = Override.model_validate(latest_po or {})
-        i, title, description, theme, kind, plane, status, match, run, own, kept = found
+        i, title, description, theme, kind, plane, status, match, run, own, kept, bug, severity, note = found
         return RequestState(
             row=RequestRow(
                 id=i,
@@ -317,31 +346,78 @@ class SqlChangeTx:
                 first_run_id=run,
                 po_title=own,
                 po_kept_at=kept,
+                bug_status=None if bug is None else bug.value,
+                po_severity=None if severity is None else severity.value,
+                po_severity_note=note,
             ),
             need_ids=tuple(needs),
-            stories=stories or 0,
+            stories=sum(1 for _, deleted in stories if deleted is None),
             po_priority=not override.empty,
             override=override,
+            deleted_stories=tuple(story for story, deleted in stories if deleted is not None),
         )
 
     async def theme(self, theme_id: int, *, lock: bool = False) -> ThemeState | None:
         query = select(Theme.id, Theme.label, Theme.po_label, Theme.po_kept_at).where(Theme.id == theme_id)
         found = (await self._session.execute(query.with_for_update() if lock else query)).one_or_none()
-        return (
-            None
-            if found is None
-            else ThemeState(id=found[0], label=found[1], po_label=found[2], po_kept_at=found[3])
+        if found is None:
+            return None
+        requests = await self._session.scalars(
+            select(CustomerRequest.id)
+            .where(CustomerRequest.theme_id == theme_id)
+            .order_by(CustomerRequest.id)
+        )
+        return ThemeState(
+            id=found[0], label=found[1], po_label=found[2], po_kept_at=found[3], request_ids=tuple(requests)
         )
 
     async def need(self, need_id: int, *, lock: bool = False) -> NeedState | None:
         n = FeedbackNeed
-        query = select(n.id, n.feedback_id, n.request_id, n.excluded_at, n.statement).where(n.id == need_id)
+        query = select(
+            n.id,
+            n.feedback_id,
+            n.request_id,
+            n.excluded_at,
+            n.statement,
+            n.later_at,
+            n.po_statement,
+            n.kind,
+            n.origin,
+        ).where(n.id == need_id)
         found = (await self._session.execute(query.with_for_update() if lock else query)).one_or_none()
         if found is None:
             return None
-        i, feedback, request, excluded, statement = found
+        i, feedback, request, excluded, statement, later, po_statement, kind, origin = found
         return NeedState(
-            id=i, feedback_id=feedback, request_id=request, excluded=excluded is not None, statement=statement
+            id=i,
+            feedback_id=feedback,
+            request_id=request,
+            excluded=excluded is not None,
+            statement=statement,
+            later=later is not None,
+            po_statement=po_statement,
+            kind=kind.value,
+            origin=origin.value,
+        )
+
+    async def feedback(self, feedback_id: int, *, lock: bool = False) -> FeedbackState | None:
+        f = Feedback
+        query = select(f.id, f.excluded_at, f.reading_frozen_at, f.suspicious_instruction).where(
+            f.id == feedback_id
+        )
+        found = (await self._session.execute(query.with_for_update() if lock else query)).one_or_none()
+        if found is None:
+            return None
+        needs = await self._session.scalars(
+            select(FeedbackNeed.id).where(FeedbackNeed.feedback_id == feedback_id).order_by(FeedbackNeed.id)
+        )
+        i, excluded, frozen, flagged = found
+        return FeedbackState(
+            id=i,
+            excluded=excluded is not None,
+            frozen=frozen is not None,
+            flagged=bool(flagged),
+            need_ids=tuple(needs),
         )
 
     async def set_own(self, target: Target, own: str | None) -> None:
@@ -374,7 +450,9 @@ class SqlChangeTx:
             .values(theme_id=_existing_theme(theme_id))
         )
 
-    async def set_needs(self, need_ids: Collection[int], request_id: int | None, excluded: bool) -> None:
+    async def set_needs(
+        self, need_ids: Collection[int], request_id: int | None, excluded: bool, later: bool = False
+    ) -> None:
         if not need_ids:
             return
         held = select(FeedbackNeed.request_id).where(FeedbackNeed.id.in_(sorted(need_ids)))
@@ -385,7 +463,11 @@ class SqlChangeTx:
         await self._session.execute(
             update(FeedbackNeed)
             .where(FeedbackNeed.id.in_(sorted(need_ids)))
-            .values(request_id=request_id, excluded_at=func.now() if excluded else None)
+            .values(
+                request_id=request_id,
+                excluded_at=func.now() if excluded else None,
+                later_at=func.now() if later else None,
+            )
         )
 
     async def delete_request(self, request_id: int) -> None:
@@ -413,6 +495,9 @@ class SqlChangeTx:
                 first_run_id=row.first_run_id,
                 po_title=row.po_title,
                 po_kept_at=row.po_kept_at,
+                bug_status=None if row.bug_status is None else BugStatus(row.bug_status),
+                po_severity=None if row.po_severity is None else Severity(row.po_severity),
+                po_severity_note=row.po_severity_note,
             )
         )
 

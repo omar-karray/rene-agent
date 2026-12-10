@@ -17,7 +17,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from app.changes.service import UndoState
-from app.domain.vocabulary import ChangeActor, ChangeVia, ProposalStatus, Segment
+from app.domain.vocabulary import ChangeActor, ChangeVia, ProposalStatus, Segment, Severity
 from app.prioritization.judging.explain import WhyLines
 from app.prioritization.overrides.model import Override
 from app.prioritization.rules.factors import EffortSource
@@ -31,7 +31,6 @@ from app.prioritization.rules.scoring import (
     Quadrant,
     TShirt,
 )
-from app.prioritization.rules.triage import Severity
 from app.screens.provenance import GeneratedBy
 
 NotRankedReason = Literal["no_scorable_evidence", "not_judged", "judging_failed"]

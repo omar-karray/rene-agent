@@ -29,6 +29,7 @@ from langchain_core.runnables import RunnableConfig, RunnableLambda
 from app.console.assignments import live_router
 from app.core.model_io import Answers, CallReport
 from app.core.settings import get_settings
+from app.domain.vocabulary import Severity
 from app.prioritization import ranking
 from app.prioritization.context import POSITIONS, RUN_GRAPH, PrioritizationContext, live_context
 from app.prioritization.evidence.select import open_need_ids, select_needs
@@ -40,7 +41,6 @@ from app.prioritization.judging.store import Judgment
 from app.prioritization.rules import plan as planning
 from app.prioritization.rules.plan import Plan
 from app.prioritization.rules.scoring import MoSCoW
-from app.prioritization.rules.triage import Severity
 from app.prioritization.views import RunSummary
 from app.runtime.call_numbers import CallNumbers
 from app.runtime.calls import CallLog

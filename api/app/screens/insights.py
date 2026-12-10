@@ -17,8 +17,7 @@ from typing import Literal
 from fastapi import APIRouter
 from pydantic import BaseModel
 
-from app.domain.vocabulary import Channel
-from app.prioritization.rules.triage import Severity
+from app.domain.vocabulary import Channel, Severity
 from app.screens.catalog import Now, ThemeView, build_themes
 from app.screens.catalog import Reader as CatalogReader
 from app.screens.catalog import Rules as ScoringRulesDep

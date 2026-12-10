@@ -556,7 +556,21 @@ STORY_DONE: dict[str, tuple[str, str]] = {
     "story.rejected": ("rejetée", "par la PO"),
     "story.approved": ("validée", "par la PO"),
     "story.pushed": ("envoyée", "dans Plane"),
+    # rev 2 (ADR-114): its kinds are in the vocabulary from layer 1; the story graph writes them from layer 4b
+    "story.edited": ("modifiée", "par la PO"),
+    "story.deleted": ("supprimée", "par la PO"),
+    "story.push_failed": ("non envoyée", "dans Plane"),  # the send failed
 }
+# A proposal decided (rev 2, ADR-117 (5)), by its outcome (`data.status`, `ProposalStatus` but `waiting`).
+PROPOSAL_DONE = {"applied": "appliquée", "rejected": "ignorée", "stale": "périmée"}
+
+
+def _proposal_line(events: Sequence[Event]) -> str:
+    """« proposition ignorée : REQ-34 »; several, « 2 propositions décidées : REQ-34, TH-3 »."""
+    keys = _keys(_refs(events))
+    if len(events) > 1:
+        return f"{len(events)} propositions décidées : {keys}"
+    return f"proposition {PROPOSAL_DONE.get(str(events[0].data.get('status', '')), 'décidée')} : {keys}"
 
 
 def _story_line(events: Sequence[Event]) -> str:
@@ -617,6 +631,8 @@ def _event_fact(kind: str, events: Sequence[Event], person: str | None) -> Fact:
         head = _change_line(events)
     elif kind in STORY_DONE:
         head = _story_line(events)
+    elif kind == "proposal.decided":
+        head = _proposal_line(events)
     elif kind == "backlog.changed":
         summed = {key: sum(_count(e.data, key) for e in events) for key, _, _ in BACKLOG_COUNTS}
         head, results = "backlog Plane modifié", tuple(_counted(summed, BACKLOG_COUNTS))

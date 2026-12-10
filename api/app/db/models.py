@@ -194,6 +194,21 @@ class ChangeOperation(StrEnum):
     REANALYSE = "reanalyse"
     REPRIORITIZE = "reprioritize"  # a PO override of a ranking (TV.1, `app/prioritization/overrides/`)
     CREATE = "create"  # a new request René wrote in the guided analysis, the PO's to accept (P7, 0026)
+    # Rev 2 (0028, ADR-117): the rest of the one action set, each named in `domain.vocabulary.ChangeOperation`
+    EXCLUDE = "exclude"  # a whole feedback out of the analysis (« hors analyse »)
+    INCLUDE = "include"  # and back in
+    RELEASE = "release"  # a need out of its request, « plus tard » or « sans suite »
+    CREATE_THEME = "create_theme"
+    MERGE_THEME = "merge_theme"
+    DELETE_THEME = "delete_theme"  # an empty theme only
+    EDIT_NEED = "edit_need"  # the PO's sentence (`po_statement`), the kind
+    SPLIT_NEED = "split_need"
+    MERGE_NEEDS = "merge_needs"  # two needs of the same feedback
+    ADD_NEED = "add_need"  # a need René missed (`origin` = po)
+    DELETE_NEED = "delete_need"  # « ce besoin n'existe pas »
+    BUG_STATUS = "bug_status"  # `request.bug_status`
+    BUG_SEVERITY = "bug_severity"  # `request.po_severity` and its note
+    RECLASSIFY = "reclassify"  # « ce n'est pas un bug », or the reverse
 
 
 class ProposalStatus(StrEnum):
@@ -303,6 +318,11 @@ class ActivityType(StrEnum):
     SETTINGS_CHANGED = "settings.changed"  # a model per graph (the console)
     BATCH_LOADED = "batch.loaded"  # a generated batch loaded into the channels (TC.13)
     ANALYSIS_RESET = "analysis.reset"
+    # Rev 2 (0029, ADR-115, ADR-117): what René hears that the feed did not record yet
+    PROPOSAL_DECIDED = "proposal.decided"  # applied, ignored or stale, whoever decided it
+    STORY_EDITED = "story.edited"  # through the story graph's `edit` action
+    STORY_DELETED = "story.deleted"  # soft (`story.deleted_at`)
+    STORY_PUSH_FAILED = "story.push_failed"  # the send to Plane failed (`story.push_error`)
 
 
 class ActivityActor(StrEnum):
@@ -313,10 +333,44 @@ class ActivityActor(StrEnum):
 
 
 class StoryStatus(StrEnum):
+    """Mirrors `domain.vocabulary.StoryStatus`. A soft delete is not a status (`Story.deleted_at`)."""
+
     DRAFT = "draft"
     APPROVED = "approved"
     PUSHED = "pushed"
     REJECTED = "rejected"  # the PO declined the draft at the interrupt (T6.4)
+
+
+class StoryKind(StrEnum):
+    """Mirrors `domain.vocabulary.StoryKind` (0029, ADR-119): a bug sheet lives in the story store, on the
+    story graph's pattern (review, edit, reject, soft delete, the send behind the PO's `interrupt()`)."""
+
+    STORY = "story"
+    BUG = "bug"
+
+
+class NeedOrigin(StrEnum):
+    """Mirrors `domain.vocabulary.NeedOrigin` (0028, ADR-118): René's reading, or the PO's own need."""
+
+    READING = "reading"
+    PO = "po"
+
+
+class Severity(StrEnum):
+    """Mirrors `domain.vocabulary.Severity`: code's triage levels (ADR-042), the PO's override (0029,
+    ADR-119)."""
+
+    S1 = "S1"
+    S2 = "S2"
+    S3 = "S3"
+
+
+class BugStatus(StrEnum):
+    """Mirrors `domain.vocabulary.BugStatus` (0029, ADR-119): the PO's decision on a bug before it is sent."""
+
+    TO_TRIAGE = "to_triage"  # « à trier »: also how a bug with no decision (NULL) reads
+    TO_FIX = "to_fix"  # « à corriger »: it takes its place in the sprint's bug reserve
+    WONT_FIX = "wont_fix"  # « ne sera pas corrigé »: her reason is in the change log
 
 
 def choice(enum: type[StrEnum], name: str) -> Enum:
@@ -440,6 +494,32 @@ class Feedback(Base):
     # The PO froze this feedback's reading (P6a, 0023, ADR-065): the reading never replaces it, and a reset of
     # the readings keeps it. A kept need freezes its feedback too, by code (`app/changes/keep.py`).
     reading_frozen_at: Mapped[datetime | None]
+    # « Hors analyse » (rev 2, 0028, ADR-113, ADR-117): the PO took the whole feedback out of the analysis
+    # (`exclude`; `include` brings it back). Not `reading_frozen_at`, which keeps a reading the PO shaped:
+    # this one keeps the feedback out of every « analyse » queue. Written by `app/changes/` only.
+    excluded_at: Mapped[datetime | None]
+
+
+class FeedbackClaim(Base):
+    """A feedback taken by one person's analysis session (rev 2, LU, 0027, ADR-116): two readers on one
+    feedback would replace each other's needs (`analysis/reading/store.py`), so a session claims it first.
+
+    One row per feedback, so a claim is taken atomically (an insert, or an update of an expired row, wins
+    once). The row is deleted when the claim is released: every need of the feedback decided, « Arrêter », or
+    no decision for 30 minutes, counted from `active_at` (the claim, then each decision). Both times are
+    written by code from the project's clock (rule 13, `DEMO_NOW`), never by the database's, so the expiry
+    reads one clock: hence no server default. Transient: « Reset analysis » may drop the rows."""
+
+    __tablename__ = "feedback_claim"
+    __table_args__ = (
+        CheckConstraint("active_at >= claimed_at", name="active_after_claim"),
+        Index(None, "username"),
+    )
+
+    feedback_id: Mapped[int] = mapped_column(ForeignKey("feedback.id", ondelete="CASCADE"), primary_key=True)
+    username: Mapped[str] = mapped_column(String(64))  # the claimer (`activity.scope.current_user`)
+    claimed_at: Mapped[datetime]
+    active_at: Mapped[datetime]  # the claim, then each decision: the 30 minutes count from here
 
 
 class Theme(Base):
@@ -483,6 +563,10 @@ class CustomerRequest(Base):
     with similarities, verdict, reason); NULL until Plane could be read."""
 
     __tablename__ = "request"
+    __table_args__ = (
+        CheckConstraint("kind = 'bug' OR (bug_status IS NULL AND po_severity IS NULL)", name="bug_facts"),
+        CheckConstraint("po_severity_note IS NULL OR po_severity IS NOT NULL", name="severity_note"),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     title: Mapped[str] = mapped_column(String(300))
@@ -504,6 +588,13 @@ class CustomerRequest(Base):
     # The PO shaped this request (P6a, 0023, ADR-065): « Reset analysis » keeps it, its id, texts and needs,
     # unless the reset forgets the PO's decisions. Written by `app/changes/` only.
     po_kept_at: Mapped[datetime | None]
+    # A bug's own facts, the PO's (rev 2, LB, 0029, ADR-119), written by `app/changes/` only and held to bug
+    # requests by a CHECK (« ce n'est pas un bug » clears them before the kind changes). `bug_status`: her
+    # decision before sending, NULL read as « à trier »; her reason for « ne sera pas corrigé » is in the
+    # change log. `po_severity`: her override beside code's triage (ADR-042), with its note.
+    bug_status: Mapped[BugStatus | None] = mapped_column(choice(BugStatus, "bug_status"))
+    po_severity: Mapped[Severity | None] = mapped_column(choice(Severity, "po_severity"))
+    po_severity_note: Mapped[str | None] = mapped_column(Text)
 
 
 class FeedbackNeed(Base):
@@ -515,12 +606,26 @@ class FeedbackNeed(Base):
     (`position`, unique per feedback); a feedback read again has its needs replaced. Its vector is made from
     the statement and the quotes, as a document; NULL until the model server embeds it (the next reading run
     selects `embedding IS NULL`). `request_id` is set by grouping (`app/analysis/requests`), NULL while the
-    need is open; deleting a request reopens its needs (`ON DELETE SET NULL`)."""
+    need is open; deleting a request reopens its needs (`ON DELETE SET NULL`).
+
+    Rev 2 (0028, ADR-113, ADR-118): a need is a full object. Its `id` is the number of its key, `BES-n`
+    (« besoin »): ids are never reused (the sequence is never restarted, `e2e/stack.py`), so a key names one
+    need for good, and a need replaced by an applied reread gets a new one. The PO may correct it
+    (`po_statement`, shown instead of `statement`, as `po_title` is for a request) or add one René missed
+    (`origin` = `po`). « Plus tard » (`later_at`) and « Sans suite » (`excluded_at`) are the two ways a need
+    is set aside: one at a time, and only while it is in no request (`aside_open`). The PO's facts are
+    written by `app/changes/` only."""
 
     __tablename__ = "feedback_need"
-    __table_args__ = (UniqueConstraint("feedback_id", "position"),)
+    __table_args__ = (
+        UniqueConstraint("feedback_id", "position"),
+        CheckConstraint("later_at IS NULL OR excluded_at IS NULL", name="one_aside"),
+        CheckConstraint(
+            "request_id IS NULL OR (later_at IS NULL AND excluded_at IS NULL)", name="aside_open"
+        ),
+    )
 
-    id: Mapped[int] = mapped_column(primary_key=True)
+    id: Mapped[int] = mapped_column(primary_key=True)  # BES-n's n
     feedback_id: Mapped[int] = mapped_column(ForeignKey("feedback.id", ondelete="CASCADE"))
     position: Mapped[int] = mapped_column(SmallInteger)  # 0, 1, … in the order the reading gave them
     kind: Mapped[NeedKind] = mapped_column(choice(NeedKind, "kind"))
@@ -541,7 +646,17 @@ class FeedbackNeed(Base):
     grounding: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     grounded_run_id: Mapped[int | None] = mapped_column(ForeignKey("run.id"))
     # « Pas une demande » (P6a, 0023, ADR-065): the PO set this need aside; grouping never reads it again.
+    # Rev 2 calls it « Sans suite » (ADR-113): out for good, unless the PO brings it back.
     excluded_at: Mapped[datetime | None]
+    # « Plus tard » (rev 2, 0028, ADR-113): open and waiting; it comes back in the next « analyse ».
+    later_at: Mapped[datetime | None]
+    # The PO's own sentence (rev 2, 0028, ADR-118): shown instead of René's `statement`, which is kept; never
+    # written by a run.
+    po_statement: Mapped[str | None] = mapped_column(Text)
+    # Who found it (rev 2, 0028, ADR-118): René's reading, or the PO (`add_need`, a split's new half).
+    origin: Mapped[NeedOrigin] = mapped_column(
+        choice(NeedOrigin, "origin"), server_default=NeedOrigin.READING.value
+    )
 
 
 class Evidence(Base):
@@ -590,12 +705,26 @@ class Score(Base):
 
 
 class Story(Base):
-    """A user story and its LangGraph thread: the PO's approval resumes `thread_id` (`interrupt()`)."""
+    """A user story and its LangGraph thread: the PO's approval resumes `thread_id` (`interrupt()`).
+
+    Rev 2 (0029, ADR-114, ADR-119): a request may hold several; a bug sheet is a row of `kind` `bug`, on the
+    same graph. A draft or a rejected story may be soft-deleted (`deleted_at`; never one approved or sent,
+    `deleted_unsent`): its thread stays parked and « Annuler » clears the mark. A deleted story no longer
+    holds its request (`domain.changes.removable` counts live stories only), so the request may be merged or
+    deleted: its `request_id` then becomes NULL (`ON DELETE SET NULL`), which only a deleted story may hold
+    (`live_has_request`). The undo of that request's delete puts the link back (`domain.changes.
+    LinkStories`); a story whose request is gone stays deleted."""
 
     __tablename__ = "story"
+    __table_args__ = (
+        CheckConstraint("request_id IS NOT NULL OR deleted_at IS NOT NULL", name="live_has_request"),
+        CheckConstraint("deleted_at IS NULL OR status IN ('draft', 'rejected')", name="deleted_unsent"),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    request_id: Mapped[int] = mapped_column(ForeignKey("request.id"), index=True)
+    # NULL only on a deleted story whose request was deleted after it (see the class docstring)
+    request_id: Mapped[int | None] = mapped_column(ForeignKey("request.id", ondelete="SET NULL"), index=True)
+    kind: Mapped[StoryKind] = mapped_column(choice(StoryKind, "kind"), server_default=StoryKind.STORY.value)
     payload: Mapped[dict[str, Any]]  # the `UserStory` schema, as validated
     points: Mapped[int | None]  # the relative estimate's points (T6.3): Effort once approved
     invest: Mapped[dict[str, Any] | None]  # the INVEST critic's last verdict, or why there is none (T6.2)
@@ -613,6 +742,8 @@ class Story(Base):
     push_error: Mapped[str | None] = mapped_column(Text)  # the last failed push to Plane; cleared on success
     # The story this one was split from (splitting a large story into sub-stories, a later phase).
     parent_story_id: Mapped[int | None] = mapped_column(ForeignKey("story.id", ondelete="SET NULL"))
+    # Soft delete (rev 2, 0029, ADR-114): every story reader shows live stories only.
+    deleted_at: Mapped[datetime | None]
 
 
 class ChatThread(Base):
@@ -623,10 +754,15 @@ class ChatThread(Base):
     question, cut by code, or the PO's rename), where it was started, when it last moved, its number of
     exchanges, and its text for the search. `text` is the questions and answers as written; `search` the same
     with the title, folded (lower case, no accents) so a search ignores both. `title` is NULL until the first
-    question: such a row is not listed. `origin` is NULL for a conversation older than this table."""
+    question: such a row is not listed. `origin` is NULL for a conversation older than this table.
+
+    Rev 2 (0027, ADR-116): a conversation is its owner's, the signed-in person (`activity.scope.
+    current_user`): every list, search, read and stream sees the person's own threads only. `local` is the
+    person without a gate (the default, as for `activity_event.username`), so the local stack stays one user.
+    The beta's threads were given their owner by 0027, from the activity feed where it knew."""
 
     __tablename__ = "chat_thread"
-    __table_args__ = (Index(None, "updated_at"),)
+    __table_args__ = (Index(None, "updated_at"), Index(None, "username", "updated_at"))
 
     id: Mapped[str] = mapped_column(String(64), primary_key=True)  # the LangGraph thread id, `chat-<uuid>`
     title: Mapped[str | None] = mapped_column(String(80))
@@ -636,6 +772,7 @@ class ChatThread(Base):
     turns: Mapped[int] = mapped_column(server_default="0")
     text: Mapped[str] = mapped_column(Text, server_default="")
     search: Mapped[str] = mapped_column(Text, server_default="")
+    username: Mapped[str] = mapped_column(String(64), server_default="local")
 
 
 class KnowledgeChunk(Base):

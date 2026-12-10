@@ -20,6 +20,7 @@ from app.db.models import (
     BenchSlot,
     BenchStatus,
     BenchVerdict,
+    BugStatus,
     ChangeActor,
     ChangeOperation,
     ChangeVia,
@@ -30,10 +31,13 @@ from app.db.models import (
     Framework,
     Moscow,
     NeedKind,
+    NeedOrigin,
     ProposalStatus,
     RequestStatus,
     ScoreSource,
     Segment,
+    Severity,
+    StoryKind,
     StoryStatus,
 )
 
@@ -61,6 +65,7 @@ SECTION_5 = {
     "bench_answer",
     "activity_event",
     "eval_run",
+    "feedback_claim",
 }
 
 
@@ -151,13 +156,20 @@ def test_feedback_keeps_the_model_that_produced_its_vector() -> None:
         ("feedback_theme", ("feedback_id", "feedback.id")),
         ("feedback_theme", ("theme_id", "theme.id")),
         ("score", ("request_id", "request.id")),
-        ("story", ("request_id", "request.id")),
     ],
 )
 def test_evidence_is_enforced_by_foreign_keys(table: str, link: tuple[str, str]) -> None:
     """Hard rule 5: a theme, a score or a story can always be traced back to feedback rows."""
     assert link in foreign_keys(table)
     assert not TABLES[table].c[link[0]].nullable
+
+
+def test_a_live_story_is_always_traced_to_its_request() -> None:
+    """Hard rule 5 for stories since rev 2 (0029, ADR-114): the column is nullable only so that a request may
+    be deleted after one of its stories was soft-deleted; a live story always holds it (a CHECK), and a
+    deleted one keeps the needs it was drafted from in its `basis`."""
+    assert ("request_id", "request.id") in foreign_keys("story")
+    assert checks("story")["ck_story_live_has_request"] == "request_id IS NOT NULL OR deleted_at IS NOT NULL"
 
 
 def test_evidence_and_theme_links_are_unique_pairs() -> None:
@@ -199,6 +211,11 @@ def test_a_theme_records_the_runs_that_created_and_last_fed_it() -> None:
         ("eval_run", "provider", AssignedProvider),
         ("eval_run", "source", EvalSource),
         ("eval_run", "status", EvalStatus),
+        ("feedback_need", "origin", NeedOrigin),
+        ("story", "kind", StoryKind),
+        ("request", "bug_status", BugStatus),
+        ("request", "po_severity", Severity),
+        ("change_log", "operation", ChangeOperation),
     ],
 )
 def test_vocabularies_are_varchar_with_a_named_check(table: str, column: str, vocabulary: type) -> None:
@@ -301,3 +318,85 @@ def test_an_activity_event_names_who_did_it_and_outlives_its_run() -> None:
     assert "refs JSONB DEFAULT '[]' NOT NULL" in event and "data JSONB DEFAULT '{}' NOT NULL" in event
     on_delete = {fk.parent.name: fk.ondelete for fk in TABLES["activity_event"].foreign_keys}
     assert on_delete == {"run_id": "SET NULL"}
+
+
+# ── Rev 2 (0027 to 0029, ADR-113 to ADR-119) ─────────────────────────────────────────────────────────
+
+
+def checks(table: str) -> dict[str, str]:
+    return {str(c.name): str(c.sqltext) for c in TABLES[table].constraints if isinstance(c, CheckConstraint)}
+
+
+def test_a_conversation_has_its_owner_listed_by_owner() -> None:
+    """LU (ADR-116): `local` without a gate, as `activity_event.username`; the list reads it by owner."""
+    assert "username VARCHAR(64) DEFAULT 'local' NOT NULL" in ddl("chat_thread")
+    indexes = {tuple(c.name for c in i.columns) for i in TABLES["chat_thread"].indexes}
+    assert ("username", "updated_at") in indexes
+
+
+def test_a_feedback_is_claimed_once_and_its_claim_goes_with_it() -> None:
+    """LU (ADR-116): one row per feedback (the primary key is the atomic claim); times written by code."""
+    claim = ddl("feedback_claim")
+    assert "CONSTRAINT pk_feedback_claim PRIMARY KEY (feedback_id)" in claim
+    assert "claimed_at TIMESTAMP WITH TIME ZONE NOT NULL," in claim  # no server default: the project's clock
+    assert "active_at TIMESTAMP WITH TIME ZONE NOT NULL," in claim
+    on_delete = {fk.parent.name: fk.ondelete for fk in TABLES["feedback_claim"].foreign_keys}
+    assert on_delete == {"feedback_id": "CASCADE"}
+    assert checks("feedback_claim") == {"ck_feedback_claim_active_after_claim": "active_at >= claimed_at"}
+
+
+def test_a_feedback_out_of_the_analysis_is_its_own_fact() -> None:
+    """L4 (ADR-113): « hors analyse » is not `reading_frozen_at`."""
+    feedback = ddl("feedback")
+    assert "excluded_at TIMESTAMP WITH TIME ZONE," in feedback
+    assert "reading_frozen_at TIMESTAMP WITH TIME ZONE," in feedback
+
+
+def test_a_need_is_set_aside_one_way_and_only_while_open() -> None:
+    """L4 (ADR-113): « plus tard » or « sans suite », never both, never inside a request."""
+    assert (
+        checks("feedback_need").items()
+        >= {
+            "ck_feedback_need_one_aside": "later_at IS NULL OR excluded_at IS NULL",
+            "ck_feedback_need_aside_open": "request_id IS NULL OR (later_at IS NULL AND excluded_at IS NULL)",
+        }.items()
+    )
+
+
+def test_a_need_keeps_renes_sentence_beside_the_pos_and_its_origin() -> None:
+    """LN (ADR-118): `po_statement` beside `statement`; every need read so far comes from the reading."""
+    need = ddl("feedback_need")
+    assert "statement TEXT NOT NULL," in need and "po_statement TEXT," in need
+    assert "origin VARCHAR(7) DEFAULT 'reading' NOT NULL" in need
+
+
+def test_a_story_may_be_deleted_softly_never_once_sent() -> None:
+    """L5 (ADR-114): a deleted story keeps its row; only a deleted one may lose its request, which then
+    becomes NULL rather than blocking the request's delete; a bug sheet is a story row of kind `bug`."""
+    story = ddl("story")
+    assert "deleted_at TIMESTAMP WITH TIME ZONE," in story
+    assert "request_id INTEGER," in story  # nullable
+    assert "kind VARCHAR(5) DEFAULT 'story' NOT NULL" in story
+    on_delete = {fk.parent.name: fk.ondelete for fk in TABLES["story"].foreign_keys}
+    assert on_delete["request_id"] == "SET NULL"
+    assert (
+        checks("story").items()
+        >= {
+            "ck_story_live_has_request": "request_id IS NOT NULL OR deleted_at IS NOT NULL",
+            "ck_story_deleted_unsent": "deleted_at IS NULL OR status IN ('draft', 'rejected')",
+        }.items()
+    )
+
+
+def test_a_requests_bug_facts_belong_to_bugs_only() -> None:
+    """LB (ADR-119): the PO's status and severity hold on a bug request; a note needs its severity."""
+    request = ddl("request")
+    for column in ("bug_status VARCHAR(9),", "po_severity VARCHAR(2),", "po_severity_note TEXT,"):
+        assert column in request
+    assert (
+        checks("request").items()
+        >= {
+            "ck_request_bug_facts": "kind = 'bug' OR (bug_status IS NULL AND po_severity IS NULL)",
+            "ck_request_severity_note": "po_severity_note IS NULL OR po_severity IS NOT NULL",
+        }.items()
+    )

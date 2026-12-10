@@ -111,7 +111,9 @@ def test_every_feedback_column_is_either_ingests_or_renes_reading() -> None:
         "raw_text",
     }
     reading = set(READING_COLUMNS) | set(EMBEDDING_COLUMNS)
-    pos = {"reading_frozen_at"}  # the PO's (ADR-065): a reset keeps it, unless it forgets her decisions
+    # The PO's (ADR-065): a reset keeps them. `excluded_at` (« hors analyse », rev 2 L4.7) joins the facts a
+    # reset that forgets her decisions clears (`changes/keep.MARKS`) with its operation, `exclude`.
+    pos = {"reading_frozen_at", "excluded_at"}
     assert ingest.isdisjoint(reading) and pos.isdisjoint(ingest | reading)
     assert set(table(Feedback).columns.keys()) == ingest | reading | pos  # a new column is classified here
 

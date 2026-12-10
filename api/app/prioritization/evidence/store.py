@@ -232,7 +232,9 @@ class SqlEvidenceStore:
             )
             points: dict[int, dict[int, int]] = defaultdict(dict)
             for request_id, story_id, story_points in await session.execute(stories_query):
-                if story_points is not None:  # the query keeps pointed stories only; the column is nullable
+                # the query keeps pointed stories only, approved or sent, so never deleted and always on their
+                # request (`story.deleted_unsent`, `story.live_has_request`); both columns are nullable
+                if story_points is not None and request_id is not None:
                     points[request_id][story_id] = story_points
         return sources_of(requests, needs, sections, points)
 

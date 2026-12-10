@@ -29,15 +29,13 @@ from __future__ import annotations
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.domain.requests import BUG_MIN_ACCOUNTS
 from app.domain.trends import Trend, trend
-from app.domain.vocabulary import SEGMENTS, FeedbackKind, Segment
+from app.domain.vocabulary import SEGMENTS, FeedbackKind, Segment, Severity
 
-Severity = Literal["S1", "S2", "S3"]
 URGENT = 3  # the top of extraction's urgency scale (1..3)
 
 

@@ -221,7 +221,10 @@ class SqlLinkReader:
             ids = [r[0] for r in requests]
             evidence_q = select(Evidence.request_id, Evidence.feedback_id).where(Evidence.request_id.in_(ids))
             evidence = (await session.execute(evidence_q)).tuples().all() if ids else []
-            stories = (await session.execute(stories_q)).tuples().all()
+            # a sent story is never deleted, so it holds its request (`story.live_has_request`)
+            stories = [
+                (i, r, p) for i, r, p in (await session.execute(stories_q)).tuples().all() if r is not None
+            ]
             sourced = (await session.execute(sourced_q)).tuples().all()
         return assemble_rows(requests, evidence, stories, sourced)
 
