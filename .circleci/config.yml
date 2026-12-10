@@ -129,7 +129,7 @@ jobs:
           name: make lint-web
           command: make lint-web
       - run:
-          # the web's pure modules, on Node's own test runner (lib/*.test.ts)
+          # the web's pure modules (lib/*.test.ts) and the bench's render checks (*.test.tsx), on Node's test runner
           name: pnpm test
           command: cd web && pnpm test
       - run:

@@ -1,0 +1,163 @@
+/** The Results page's words (`/console/bench/results`): the pass across sets, model against model, two runs. */
+const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString("en")} ${n === 1 ? one : many}`;
+
+export const results = {
+  title: "Results",
+  // ── The selection ──
+  selection: {
+    defaultPass: "Default pass",
+    defaultHint: "the latest session of each model on each area's latest set",
+    pick: "Pick sessions",
+    typeIds: "or type ids",
+    idsPlaceholder: "112, 113, 114",
+    read: "Read",
+    edit: "Edit this selection",
+    refused: "Session ids only, separated by commas or spaces.",
+    source: (line: string, read: string) => `${line} · reads ${read} · every number counted by code from the stored answers`,
+    reads: (ids: number[]) => (ids.length ? `${plural(ids.length, "session")} (${ids.map((id) => `#${id}`).join(", ")})` : "no session"),
+  },
+  picker: {
+    title: "Sessions to read",
+    filter: "Filter by name, description or model",
+    model: "Model",
+    anyModel: "any model",
+    none: "No session matches.",
+    picked: (n: number) => `${plural(n, "session")} picked`,
+    clear: "Clear",
+    read: "Read these",
+    remove: (name: string) => `Remove ${name}`,
+  },
+  // ── Empty and incomplete ──
+  empty: {
+    noSession: "No session to read. Launch a session on the default pass's sets (or make eval-assistant SET=golden), then come back.",
+    noAnswer: "These sessions hold no answer yet: launch them from Sessions.",
+  },
+  banner: {
+    title: "Incomplete pass: the rates read only what was answered.",
+    unanswered: (total: number, causes: string[]) =>
+      `${plural(total, "answer")} not answered: ${causes.join(", ")}; ask them again from their session`,
+    noSessionOn: (areas: string[]) => `No session yet on ${areas.join(", ")}`,
+    modelMissing: (name: string, sessions: number[]) =>
+      `${name} has no session on the set${sessions.length === 1 ? "" : "s"} of ${sessions.map((id) => `#${id}`).join(", ")}`,
+    unasked: (n: number) => `${plural(n, "question")} never asked to a model`,
+    running: (n: number) => `${plural(n, "answer")} still running`,
+  },
+  // ── The headline ──
+  tiles: {
+    label: "Each model over the pass",
+    passRate: "pass rate",
+    passLine: (passed: number, judged: number) => `${passed} of ${judged} judged`,
+    answered: "answered",
+    notAnswered: (n: number) => `${n} not answered`,
+    everyTurn: "every turn",
+    median: "median",
+    perAnswer: "seconds per answer",
+    tokens: "tokens",
+    tokensPerAnswer: (input: number, output: number) =>
+      `${Math.round(input).toLocaleString("en")} in · ${Math.round(output).toLocaleString("en")} out`,
+    tokensNote: "per answer",
+    noTokens: "not reported",
+    grade: "PO's grade",
+    notGraded: "not graded yet",
+  },
+  legend: "Models",
+  variants: (v: string[]) => `ran with ${v.join(", ")}`,
+  // ── A section ──
+  view: { chart: "chart", table: "table", label: (title: string) => `${title}: view` },
+  // ── Why it missed ──
+  why: {
+    title: "Why it missed",
+    hint: "The checks that failed in fail and partial answers, per model. Click a bar or a count to list the answers; each opens beside the page.",
+    clean: "No failed check: every judged answer passed.",
+    check: "Check",
+    chartLabel: (n: number) => `Failed checks per model, ${n} checks; the table view lists them`,
+    clickHint: "click a bar to list its answers",
+    listed: (model: string, check: string, n: number) => `${model} · ${check}: ${plural(n, "answer")}`,
+    close: "close",
+  },
+  // ── Speed ──
+  speed: {
+    title: "Speed",
+    hint: "Seconds per answer, from every answered turn of the pass together (never an average of per-session figures).",
+    median: "median (p50)",
+    p95: "p95",
+    chartLabel: "Median and p95 seconds per answer, per model; the table view lists them",
+    timeouts: (line: string) => `Timeouts (not answered, out of the figures): ${line}`,
+    over: (value: string, n: number) => `${value} over ${plural(n, "answer")}`,
+    head: ["Model", "Answers", "p50", "p95", "Mean", "Timeouts", "Tokens in", "Tokens out", "Per answer"],
+    notReported: "not reported",
+  },
+  // ── Trend ──
+  trend: {
+    title: "Trend",
+    hint: "Pass rate per version of the pass, from the latest complete session of each area.",
+    none: "No version of the pass has a complete session yet.",
+    chartLabel: (n: number) => `Pass rate per version, ${n} versions; the table view lists them`,
+    hollow: "A hollow point is partial: an area had no complete session of that model at that version.",
+    version: "Version",
+    point: (rate: string, passed: number, judged: number) => `${rate} (${passed}/${judged})`,
+    noPoint: "no complete session",
+    sessions: (ids: number[]) => `sessions ${ids.map((id) => `#${id}`).join(", ")}`,
+    partial: (areas: string[]) => `partial: no ${areas.join(", ")}`,
+    of: (label: string) => `version ${label}`,
+  },
+  // ── Layers, areas, the target's figures ──
+  layers: { title: "By layer", layer: "Layer", notAnswered: (n: number) => ` · ${n} n/a` },
+  areas: {
+    title: "By area",
+    hint: "Each area's session per model: code's pass rate and the PO's grades. Unfold an area for the target's own figures there.",
+    area: "Area",
+    open: (area: string) => `Show the target's figures on ${area}`,
+  },
+  figures: {
+    title: (target: string) => `${target}'s figures`,
+    hint: (target: string) => `What ${target} counts over each model's answered turns of the whole pass: its own figures, beside code's counts.`,
+    none: "No figure for this model.",
+  },
+  grades: {
+    line: (mean: string, share: string, graded: number, answered: number) => `${mean} · ${share} · graded ${graded} of ${answered}`,
+  },
+  // ── The comparison ──
+  versus: {
+    title: "Comparison",
+    hint: "Two sides, question by question. Model against model reads the selection above; two runs sets one session against another (before and after a prompt, a tool set, a model). Click a bar, a row or a question for each answer, its trace and its grade.",
+    models: "Model against model",
+    runs: "Two runs",
+    side: (s: string) => `side ${s}`,
+    sidePlaceholder: "138",
+    compare: "Compare",
+    sideHint: "a session id, any set: one session against another",
+    pickBoth: "Pick side A and side B, then Compare.",
+    nothing: "Nothing answered on either side yet.",
+    tallies: "Each side's verdicts and the difference",
+    against: (diff: string) => `B against A: ${diff}`,
+    noDifference: "no difference",
+    line: (line: string, by: string) => `${line} · per ${by} · every number counted by code from the stored answers`,
+    sides: "Sides",
+    chartNote: (by: string) => `pass rate per ${by}, over the answers code judged`,
+    chartLabel: (by: string, n: number) => `Pass rate per ${by}, side A against side B, ${n} rows; the table view lists them`,
+    head: (by: "area" | "layer") => [by === "area" ? "Area" : "Layer", "A", "A rate", "B", "B rate", "B against A", "Changed"],
+    verdictsDiffer: "verdicts differ: ",
+    more: (n: number) => ` · and ${n} more`,
+    noChange: "no verdict changed",
+    clickHint: "click for each answer and its trace",
+    changed: "What changed",
+    changedLabel: "Questions whose verdicts differ between the sides",
+    noChanged: "No question has a different verdict on the two sides.",
+    figures: (target: string) => `${target}'s figures, per side`,
+    tally: { pass: "pass", partial: "partial", fail: "fail", notAnswered: "not answered" },
+  },
+  // ── The side panel ──
+  panel: {
+    notAsked: "Not asked on this side.",
+    notJudged: "not judged",
+    whole: "the whole answer",
+    less: "less",
+    session: (id: number, question: string) => `#${id} · ${question}`,
+    trace: "Trace",
+    gone: "This answer is gone (its session was deleted).",
+    noText: "No answer text.",
+    comment: "PO's comment",
+    checks: "Code's checks",
+  },
+} as const;

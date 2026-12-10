@@ -21,7 +21,7 @@ import { GeneratorMark } from "@/components/generated";
 /*
  * The console's sections, by job (TC.23, ADR-080): « Architecture », a plain link; « Pipeline », one page per stage
  * (`STAGES`, the order the data flows), then what the runs left (Runs, Activity) and the stack's checks (Utilities);
- * « Agent », René's chat and the prompts his graphs send; the dataset generator and the assistant workbench behind
+ * « Agent », René's chat and the prompts his graphs send; the dataset generator and the bench (ADR-120) behind
  * « Playground » (TC.13, TC.25, in the generators' amber); « Settings » (Providers, Models, Assignments). The playground and the reference pages once behind « More » were dropped on
  * 2026-12-08 (ADR-077). « René » on the right opens the product. Below 1024 px all of them sit in one menu, grouped
  * the same way. Same build as René's top bar (the active link underlined on the bar's hairline, a menu's trigger while
@@ -52,7 +52,7 @@ const AGENT: Groups = [
 const PLAYGROUND: Groups = [
   [
     { href: "/console/generate", label: "Dataset generator" }, // fictional feedback, from the canon
-    { href: "/console/questions", label: "Assistant workbench" }, // question sets asked to René's chat, scored
+    { href: "/console/bench", label: "Bench" }, // question sets asked to one model per session, graded (ADR-120)
   ],
 ];
 // Settings (ADR-121): where models run (Providers), the verified catalog (Models), and which model each graph calls
