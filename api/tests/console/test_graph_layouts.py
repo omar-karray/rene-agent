@@ -1,7 +1,7 @@
 """The console's live graph (TC.12) draws each pipeline graph from a hand layout,
 `web/app/console/runs/graph-layouts.json`: these tests fail when a layout and its graph drift apart.
 
-The console has no test runner of its own, so the guard sits here, where the graphs are: the JSON the console
+The guard sits here, where the graphs are (they compile only in Python): the JSON the console
 imports is read as is (one source, no generated copy) and compared with each compiled graph as LangGraph
 describes it, its stages open (`runtime/drawing.py`: the `analyze` run's reading stage is drawn as its own
 steps, the names the live trace gives): the same steps, the same edges with the same conditional flag

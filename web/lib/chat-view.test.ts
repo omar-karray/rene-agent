@@ -1,7 +1,10 @@
-// A tool call's label on René's chips (TU.13): precise by its arguments for the general tools, never the tool's name.
+// René's thread as the panel lays it out (lib/chat-view.ts): a tool call's label on the chips (TU.13), precise by its
+// arguments for the general tools, never the tool's name; consecutive tool calls of a turn as one block; a chip's
+// words from the tools' labels; a checked key written in an answer made a link. `node --test` strips the types.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { toolLabel, type ToolWords } from "./chat-view.ts";
+import type { ChatEntry } from "./assistant.ts";
+import { labelOf, linkKeys, segments, threadLabels, toolLabel, type ToolWords } from "./chat-view.ts";
 
 const WORDS: ToolWords = {
   names: { get_items: "Lecture de fiches", list_items: "Liste", count_items: "Comptage", search: "Recherche" },
@@ -33,4 +36,57 @@ test("an argument the tables do not know falls back to the tool's label", () => 
 test("a tool with no label gets the neutral one, never its own name", () => {
   assert.equal(toolLabel("some_new_tool", {}, WORDS), "Lecture des données");
   assert.equal(toolLabel("constructor", {}, WORDS), "Lecture des données");
+});
+
+// ── The thread's blocks, labels and links ─────────────────────────────────────────────────────────────
+
+function tool(turn: number, id: string, labels?: Record<string, string>): ChatEntry {
+  const summary = { count: 1, ids: {}, ...(labels ? { labels } : {}) };
+  return { kind: "tool", turn, id, name: "get_items", args: {}, summary };
+}
+const user = (turn: number): ChatEntry => ({ kind: "user", turn, text: "?", at: null });
+const answer = (turn: number): ChatEntry =>
+  ({ kind: "answer", turn, text: "!", refs: [], fallback: false, at: null }) as unknown as ChatEntry;
+
+test("consecutive tool calls of a turn are one block", () => {
+  const entries = [user(1), tool(1, "a"), tool(1, "b"), tool(1, "c"), answer(1), user(2), tool(2, "d"), answer(2)];
+  const shape = segments(entries).map((s) => (s.kind === "tools" ? [s.kind, s.tools.map((t) => t.id)] : [s.kind, s.entry.kind]));
+  assert.deepEqual(shape, [
+    ["entry", "user"],
+    ["tools", ["a", "b", "c"]],
+    ["entry", "answer"],
+    ["entry", "user"],
+    ["tools", ["d"]],
+    ["entry", "answer"],
+  ]);
+});
+
+test("tool calls of two turns are two blocks, even side by side", () => {
+  const laid = segments([tool(1, "a"), tool(2, "b")]);
+  assert.deepEqual(
+    laid.map((s) => (s.kind === "tools" ? s.turn : null)),
+    [1, 2],
+  );
+});
+
+test("a chip's words come from the tools' labels, the latest winning", () => {
+  const entries = [
+    tool(1, "a", { "request:11": "Export Gantt" }),
+    tool(1, "b", { "request:11": "Export Gantt PDF", "theme:1": "Exports" }),
+    tool(1, "c"), // no labels: an older thread
+  ];
+  assert.deepEqual(Object.fromEntries(threadLabels(entries)), { "request:11": "Export Gantt PDF", "theme:1": "Exports" });
+  assert.equal(labelOf(threadLabels(entries), { type: "theme", id: 1 }), "Exports");
+});
+
+test("a checked key written in the text becomes a link to itself", () => {
+  assert.equal(
+    linkKeys("REQ-34 est en tête, devant REQ-12.", new Set(["REQ-34", "REQ-12"])),
+    "[REQ-34](REQ-34) est en tête, devant [REQ-12](REQ-12).",
+  );
+});
+
+test("links, code spans and unchecked keys stay as written", () => {
+  const text = "Voir [SSO SAML](REQ-12), `REQ-12`, REQ-99 et XREQ-12.";
+  assert.equal(linkKeys(text, new Set(["REQ-12"])), text);
 });

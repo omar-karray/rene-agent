@@ -1,7 +1,7 @@
 """The product's display name (ADR-048): one constant per codebase, technical identifiers unchanged.
 
-The web part reads repository files, like the console tests: the web app has no test runner of its own,
-and the check is about where the name is written, not about rendering.
+The web part reads repository files, beside the API's constant it is compared with: the check is about where
+the name is written, not about rendering.
 """
 
 import re

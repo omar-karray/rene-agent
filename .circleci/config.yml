@@ -129,6 +129,10 @@ jobs:
           name: make lint-web
           command: make lint-web
       - run:
+          # the web's pure modules, on Node's own test runner (lib/*.test.ts)
+          name: pnpm test
+          command: cd web && pnpm test
+      - run:
           # the production build (standalone server), as the image builds it; the proxy URL only declares a rewrite
           name: pnpm build
           command: cd web && API_PROXY_URL=http://copilot.localhost pnpm build

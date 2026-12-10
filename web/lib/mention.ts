@@ -3,7 +3,7 @@
  * key, ADR-060, in place of `@query`). René needs nothing more: code finds keys in the message and reads the object
  * first (api: `domain.keys.find_keys`, the graph's `prefetch`).
  *
- * No runtime import: api/tests/test_mention.py runs it under Node.
+ * No runtime import: `mention.test.ts` runs it under Node.
  */
 
 /** `start`: the `@`; `end`: the end of the word the caret is in; `query`: what is typed between the `@` and the caret. */
