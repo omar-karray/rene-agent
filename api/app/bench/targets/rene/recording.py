@@ -44,25 +44,24 @@ from app.assistant.graph.state import PageContext
 from app.assistant.refs import ObjectRef
 from app.assistant.tools.sets.toolset import SKILL_TOOLS, WRITE_TOOLS
 from app.bench.model import KeptAnswer
-from app.bench.target import RecordingRefused
-from app.bench.targets.rene.ending import RunRecord, TurnEnd, TurnReason, filled
-from app.bench.targets.rene.subjects import Layer, SetSettings
-from app.core.llm import ModelProvider
-from app.core.redaction import EMAIL
-from app.db.models import BenchErrorKind, BenchStatus
-from app.questiongen.store import (
-    THREAD_ID,
+from app.bench.sets.model import (
     THREAD_PROVIDER,
     TITLE_CHARS,
     Expected,
     QuestionSet,
     RecordedAnswer,
     SetQuestion,
-    StateRead,
     ThreadSource,
     Usage,
     clean_title,
 )
+from app.bench.target import RecordingRefused
+from app.bench.targets.rene.ending import RunRecord, TurnEnd, TurnReason, filled
+from app.bench.targets.rene.questions import StateRead
+from app.bench.targets.rene.subjects import Layer, SetSettings
+from app.core.llm import ModelProvider
+from app.core.redaction import EMAIL
+from app.db.models import BenchErrorKind, BenchStatus
 
 LAYER: Layer = "objects"  # code does not classify the PO's words: every question of a thread set in one layer
 ANGLE = "thread"  # no golden rule names it
@@ -117,14 +116,6 @@ def refusal(read: ThreadRead) -> RecordingRefused | None:
     if not any(e.get("kind") == "user" for e in read.entries):
         return RecordingRefused(422, f"{read.thread_id} holds no message of the PO: nothing to ask")
     return None
-
-
-def valid_thread_id(value: str) -> str:
-    """A pasted thread id, trimmed; `ValueError` when it is not one (`chat-` and 32 hex digits)."""
-    value = value.strip()
-    if not THREAD_ID.match(value):
-        raise ValueError("a chat thread id reads chat- then 32 hex digits (the chat's header shows it)")
-    return value
 
 
 # ── The thread's turns ──────────────────────────────────────────────────────────────────────────────
@@ -294,13 +285,13 @@ def thread_set(
         title=(title or f"Conversation {read.thread_id}")[:TITLE_CHARS],
         title_edited=True,  # code's words (the history's title), not a generator's
         created_at=created_at,
-        settings=SetSettings(),  # not generated: the generator's defaults, unused
+        settings=SetSettings().model_dump(mode="json"),  # not generated: the generator's defaults, unused
         provider=THREAD_PROVIDER,
         model=models[0] if models else UNKNOWN_MODEL,
         prompts={},
         usage=Usage(),
         seconds=0.0,
-        state=state,
+        state=state.model_dump(mode="json"),
         questions=questions,
         from_thread=ThreadSource(thread_id=read.thread_id, title=title),
     )

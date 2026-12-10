@@ -28,6 +28,7 @@ from app.assistant.routes import Message, NewThreadBody, create_thread, start_tu
 from app.assistant.threads import ThreadStore, thread_runs
 from app.bench.target import AskInput, Started, TurnRefused, TurnResult
 from app.bench.targets.rene.ending import RunRecord, TurnEnd, TurnReason, filled, kind_of_cause, next_turn
+from app.bench.targets.rene.questions import screen
 from app.bench.targets.rene.recording import ThreadRead, ThreadRun
 from app.core.llm import PROVIDERS, LLMRouter, ModelProvider
 from app.db.models import BenchErrorKind, Run
@@ -131,7 +132,7 @@ class LiveTurns:
             turn = 1
         else:
             turn = next_turn(await read_entries(self.ctx.checkpointer, thread_id))
-        message = message_of(q.text, q.question.screen(), provider, q.model)
+        message = message_of(q.text, screen(q.question), provider, q.model)
         try:
             run_id = await start_turn(self.hub, self.ctx, self.llm, self.threads, thread_id, message)
         except HTTPException as e:

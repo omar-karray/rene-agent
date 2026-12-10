@@ -17,7 +17,7 @@ The two generators are chosen here too, their model on Mistral only (`MISTRAL_ON
 Mistral first, through the PII masking). Each row carries that one provider (`GraphModel.only`) with the lab's
 models (`MISTRAL_LAB_MODELS`) beside the product's, so the owner picks the cost of what writes the console's
 batches and Flux's « Recevoir un retour client » (`seedgen.routes.get_llm_factory`), and the question sets
-(`questiongen.routes.writer_of`). `chosen_model` reads a row's choice for them.
+(`bench.targets.rene.generator.writer_of`). `chosen_model` reads a row's choice for them.
 
 Fixed, never chosen here: embeddings (on the self-hosted server or in process, rule 12), and the PO's own
 choice for the chat, which the app sends with each message and which overrides the `assistant` default for

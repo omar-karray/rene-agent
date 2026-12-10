@@ -30,6 +30,19 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel
 
 from app.bench.routes.deps import get_sets_dir
+from app.bench.sets import (
+    Dropped,
+    QuestionSet,
+    SetQuestion,
+    SetSummary,
+    Shortfall,
+    list_sets,
+    new_set_id,
+    read_set,
+    refusal,
+    summary,
+    write_set,
+)
 from app.bench.targets.rene.editing import (
     EditRefused,
     NewQuestion,
@@ -37,25 +50,13 @@ from app.bench.targets.rene.editing import (
     add_question,
     duplicate,
     edit_question,
-    refusal,
     remove_question,
 )
+from app.bench.targets.rene.generator import FactsReader
 from app.bench.targets.rene.resolve import lineages, resolve_sources
 from app.bench.targets.rene.sources import SourceError, read_source, sources
-from app.bench.targets.rene.subjects import Shortfall
+from app.bench.targets.rene.wiring import get_facts_reader, get_pipeline_runners
 from app.core.settings import Settings, get_settings
-from app.questiongen.routes import FactsReader, get_facts_reader, get_pipeline_runners
-from app.questiongen.store import (
-    Dropped,
-    QuestionSet,
-    SetQuestion,
-    SetSummary,
-    list_sets,
-    new_set_id,
-    read_set,
-    summary,
-    write_set,
-)
 from app.runtime.graph_runs import GraphRunner, busy_graph
 
 router = APIRouter(prefix="/console/question-sets", tags=["console"])

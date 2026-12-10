@@ -30,6 +30,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.analysis.graphs import pipeline as analysis
 from app.analysis.need_reader import kind_rows
 from app.assistant.graph.build import GRAPH as ASSISTANT_GRAPH
+from app.bench.sets import generate as questiongen
 from app.changes import graph as changes
 from app.changes.shown import theme_label
 from app.console.prompt_usage import prompts_of_call
@@ -37,7 +38,6 @@ from app.db.models import Feedback, FeedbackNeed, LlmCall, LlmSystemPrompt, Run,
 from app.db.session import get_sessionmaker
 from app.ingest import graph as ingest
 from app.prioritization.graphs import prioritize
-from app.questiongen import graph as questiongen
 from app.runtime.drawing import drawn
 from app.seedgen import graph as seedgen
 from app.stories.graphs import batch as story_batch

@@ -48,21 +48,7 @@ from app.assistant.checks.oracles import (
     render_text,
     resolve_all,
 )
-from app.bench.target import Lineages
-from app.bench.targets.rene.sources import (
-    GOLDEN_PREFIX,
-    TITLES,
-    Source,
-    SourceQuestion,
-    ids_of,
-    pick,
-    read_source,
-    sources,
-)
-from app.bench.targets.rene.subjects import MAX_SIZE, MIN_SIZE, SetSettings, Shortfall
-from app.domain.keys import KEY_TYPES, find_keys, format_key
-from app.questiongen.graph import state_read, target_keys
-from app.questiongen.store import (
+from app.bench.sets import (
     GOLDEN_PROVIDER,
     RESOLVED_PROVIDER,
     Dropped,
@@ -74,11 +60,26 @@ from app.questiongen.store import (
     QuestionSet,
     SetQuestion,
     SetSource,
+    Shortfall,
     Usage,
     list_sets,
     new_set_id,
     write_set,
 )
+from app.bench.target import Lineages
+from app.bench.targets.rene.generator import state_read, target_keys
+from app.bench.targets.rene.sources import (
+    GOLDEN_PREFIX,
+    TITLES,
+    Source,
+    SourceQuestion,
+    ids_of,
+    pick,
+    read_source,
+    sources,
+)
+from app.bench.targets.rene.subjects import MAX_SIZE, MIN_SIZE, SetSettings
+from app.domain.keys import KEY_TYPES, find_keys, format_key
 
 RESOLVER = "code"  # a resolved set's `model`: no model call wrote it
 
@@ -270,13 +271,13 @@ def resolve_set(
         title=title,
         title_edited=True,  # code names it from its source, no generator wrote it
         created_at=now,
-        settings=SetSettings(size=min(max(len(questions), MIN_SIZE), MAX_SIZE)),
+        settings=SetSettings(size=min(max(len(questions), MIN_SIZE), MAX_SIZE)).model_dump(mode="json"),
         provider=GOLDEN_PROVIDER if source.kind == "golden" else RESOLVED_PROVIDER,
         model=RESOLVER,
         prompts={},
         usage=Usage(),
         seconds=round(seconds, 1),
-        state=state_read(facts),
+        state=state_read(facts).model_dump(mode="json"),
         shortfall=[
             Shortfall(layer=layer, asked=n, got=got[layer]) for layer, n in asked.items() if got[layer] < n
         ],

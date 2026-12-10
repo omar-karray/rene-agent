@@ -18,6 +18,16 @@ from fastapi.testclient import TestClient
 
 from app.assistant.checks.oracles import Facts
 from app.bench.routes.deps import get_sets_dir
+from app.bench.sets import (
+    COPY_PROVIDER,
+    GOLDEN_PROVIDER,
+    Expected,
+    ExpectedCite,
+    ExpectedFigure,
+    QuestionSet,
+    read_set,
+    write_set,
+)
 from app.bench.targets.rene.editing import (
     CUSTOM_ANGLE,
     EditRefused,
@@ -31,20 +41,11 @@ from app.bench.targets.rene.editing import (
 )
 from app.bench.targets.rene.resolve import resolve_sources
 from app.bench.targets.rene.set_routes import get_repo_dir
+from app.bench.targets.rene.wiring import get_facts_reader, get_pipeline_runners
 from app.main import app
-from app.questiongen.routes import get_facts_reader, get_pipeline_runners
-from app.questiongen.store import (
-    COPY_PROVIDER,
-    GOLDEN_PROVIDER,
-    Expected,
-    ExpectedCite,
-    ExpectedFigure,
-    QuestionSet,
-    read_set,
-    write_set,
-)
 from app.runtime.graph_runs import GraphRunner
 from tests.bench.support.sets import SET_ID, T0, question, question_set
+from tests.bench.targets.rene.support import OFFLINE_RENE
 from tests.support.oracle_facts import REPO, facts
 
 COPY_ID = "qs-20261208-100000-C0P1"
@@ -170,6 +171,7 @@ def client(tmp_path: Path) -> Iterator[tuple[TestClient, Path, dict[str, Any]]]:
             get_repo_dir: lambda: REPO,
             get_facts_reader: lambda: read,
             get_pipeline_runners: lambda: knobs["runners"],
+            **OFFLINE_RENE,
         }
     )
     try:

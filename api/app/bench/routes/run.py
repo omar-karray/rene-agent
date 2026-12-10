@@ -28,14 +28,14 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.bench.model import DESCRIPTION_CHARS, NewSession, SessionView, clean
 from app.bench.naming import NAME_CHARS
 from app.bench.routes.asking import (
-    OPT_IN,
-    WRITES_OFF,
     check_askable,
     check_model,
     current_conversation,
     in_order,
     jobs_of,
     launched,
+    opt_in,
+    writes_off,
 )
 from app.bench.routes.deps import Runner, SetsDir, Store, Target, question_or_404, session_or_404, set_or_404
 from app.bench.routes.reading import Reader
@@ -53,9 +53,9 @@ from app.bench.selection import (
     states_of,
     with_follows,
 )
+from app.bench.sets import QuestionSet
 from app.bench.store import NameTaken
 from app.db.models import BenchMode
-from app.questiongen.store import QuestionSet
 
 router = APIRouter(prefix="/console/bench", tags=["console"])
 
@@ -86,7 +86,7 @@ async def ask_one(
     check_askable(session)
     question = question_or_404(set_or_404(directory, session.set_id), body.question_id)
     if question.writes and not target.writes:
-        raise HTTPException(status_code=409, detail=f"{question.id} writes: {WRITES_OFF}")
+        raise HTTPException(status_code=409, detail=f"{question.id} writes: {writes_off(target)}")
     check_model(target, session.provider, session.model)
     if (state := runner.state((session_id, question.id))) is not None:
         raise HTTPException(status_code=409, detail=f"{question.id} is already {state}")
@@ -209,11 +209,11 @@ def _writable(
     in while the target may not write)."""
     writing = {q.id for q in qs.questions if q.writes}
     if writes and not target.writes and writing & set(chosen):
-        raise HTTPException(status_code=409, detail=WRITES_OFF)
+        raise HTTPException(status_code=409, detail=writes_off(target))
     if writes:
         return chosen, []
     return [q for q in chosen if q not in writing], [
-        Skip(question=q, why=OPT_IN) for q in chosen if q in writing
+        Skip(question=q, why=opt_in(target)) for q in chosen if q in writing
     ]
 
 

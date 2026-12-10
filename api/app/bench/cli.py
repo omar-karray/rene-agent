@@ -113,7 +113,9 @@ def latest_sets(client: httpx.Client, wanted: str) -> list[str]:
         return [wanted]
     found = [s for s in _ok(client.get(f"{SETS}/sources")) if wanted in (s["key"], s["kind"])]
     if not found:
-        raise BenchCliError(f"no source {wanted!r}: golden, golden:<area>, questions, focus, writes or qs-…")
+        raise BenchCliError(
+            f"no source {wanted!r}: a source's key or kind ({SETS}/sources lists them) or qs-…"
+        )
     missing = [s["key"] for s in found if not s["versions"]]
     if missing:
         raise BenchCliError(f"{', '.join(missing)} never resolved: run make bench-resolve first")
@@ -295,7 +297,7 @@ def parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="python -m app.bench.cli", description=__doc__.splitlines()[0])
     sub = p.add_subparsers(dest="command", required=True)
     r = sub.add_parser("run", help="launch a set on the bench, wait, print its score")
-    r.add_argument("--set", default=None, help="golden, golden:<area>, questions, focus, writes or qs-…")
+    r.add_argument("--set", default=None, help="a source's key or kind (the target's lead sources) or qs-…")
     r.add_argument("--session", type=int, default=None, help="ask again in this session (no new session)")
     r.add_argument(
         "--only", default="all", help="with --session: a preset (not_pass…) or questions (q01 q05)"
@@ -304,7 +306,11 @@ def parser() -> argparse.ArgumentParser:
     r.add_argument("--limit", type=int, default=None, help="the set's first questions only")
     r.add_argument("--repeat", type=int, default=1, help="passes, a session each")
     r.add_argument("--mode", choices=["auto", *(m.value for m in BenchMode)], default="auto")
-    r.add_argument("--writes", action="store_true", help="ask the questions that write (ASSISTANT_WRITES on)")
+    r.add_argument(
+        "--writes",
+        action="store_true",
+        help="ask the questions that write too (its refusal says how to allow it)",
+    )
     r.add_argument("--strict", action="store_true", help="exit 1 when a gate is not met")
     r.add_argument("--poll", type=float, default=POLL_SECONDS, help=argparse.SUPPRESS)
     s = sub.add_parser("resolve", help="resolve the lead's sources on today's state")

@@ -44,7 +44,7 @@ from dataclasses import dataclass
 from itertools import pairwise
 from typing import Any, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import Field, field_validator, model_validator
 
 from app.assistant.checks.oracles import (
     CHANNEL_LABEL,
@@ -61,6 +61,9 @@ from app.assistant.checks.oracles import (
 from app.assistant.checks.scoring import QUESTION_TOOLS
 from app.assistant.tools.sets.registry import TOOLSETS
 from app.assistant.tools.sets.v2 import V2_NAMES
+from app.bench.sets.generate import GenSettings, Picked
+from app.bench.sets.generate import Subject as FrameSubject
+from app.bench.sets.model import Shortfall
 from app.core.instruction import MAX_INSTRUCTION, Instruction
 from app.domain.keys import format_key, parse_key
 from app.seedgen.plan import deal
@@ -394,14 +397,13 @@ def _subject_key(value: str) -> str:
     return str(key)
 
 
-class SetSettings(BaseModel):
+class SetSettings(GenSettings):
     """What the PO asks for in the console. `size`: the questions dealt over the layers; `layers` per layer
     (the console sends counts summing to `size`; `None`: « auto », the eval's own mix); `follow_ups` on top.
     `tools`: René's tools to test (None: every tool but the opt-in ones); `subjects`: typed keys to ask
     about (empty: code picks). `categories`: the golden areas to deal from (None: all); a layer none of their
-    angles serves is refused above 0, and « conversation » needs follow-ups (its questions are follow-ups)."""
-
-    model_config = ConfigDict(extra="forbid", frozen=True)
+    angles serves is refused above 0, and « conversation » needs follow-ups (its questions are follow-ups).
+    `seed` (the frame's, `GenSettings`): the same state, settings and seed give the same subjects."""
 
     size: int = Field(default=10, ge=MIN_SIZE, le=MAX_SIZE)
     layers: dict[Layer, int] | None = None  # weights; counts when they sum to `size`
@@ -410,7 +412,6 @@ class SetSettings(BaseModel):
     tools: list[str] | None = Field(default=None, min_length=1)
     subjects: list[str] = Field(default_factory=list, max_length=MAX_SUBJECTS)
     instruction: Instruction = Field(default=None, max_length=MAX_INSTRUCTION)  # steers the wording only
-    seed: int = Field(default=1, ge=0, le=2**31 - 1)
 
     @field_validator("tools")
     @classmethod
@@ -1340,6 +1341,7 @@ ANGLES: tuple[Angle, ...] = (
 
 ANGLE_BY_KEY: Mapping[str, Angle] = {a.key: a for a in ANGLES}
 FollowedBy = Literal["follow_up"]  # a shortfall of follow-ups, beside the layers'
+FOLLOW_UP: FollowedBy = "follow_up"
 
 
 def category_angles(category: Category) -> tuple[Angle, ...]:
@@ -1356,20 +1358,16 @@ def dealable(category: Category) -> bool:
     return any(a.candidates is not None and not a.opt_in for a in category_angles(category))
 
 
-class Subject(BaseModel):
-    """One question to write: its angle (by key), its object's handles and description, its register. A
-    follow-up names the subject it follows (`follows`, its index) and what that one was about (`lead`)."""
+class Subject(FrameSubject):
+    """One question to write (the frame's `Subject`: its number, angle, layer and the subject it follows),
+    with its object's handles and description and its register. A follow-up also says what its lead was about
+    (`lead`)."""
 
-    model_config = ConfigDict(frozen=True)
-
-    index: int  # 1-based, the question's number in the set
-    angle: str
     layer: Layer
     bind: dict[str, dict[str, Any]]
     about: str
     style: str
     skill: Skill | None = None  # None: the angle's
-    follows: int | None = None
     lead: str | None = None  # the lead's `about`, its markers dropped: what the conversation is about
 
     @property
@@ -1384,20 +1382,6 @@ class Subject(BaseModel):
     @property
     def tested(self) -> Skill:
         return self.skill or ANGLE_BY_KEY[self.angle].skill
-
-
-class Shortfall(BaseModel):
-    """A layer (or the follow-ups) the state and the filters could not fill: fewer objects than asked."""
-
-    layer: SetLayer | FollowedBy
-    asked: int
-    got: int
-
-
-@dataclass(frozen=True)
-class Picked:
-    subjects: list[Subject]
-    shortfall: list[Shortfall]
 
 
 def focus_of(subjects: Sequence[str]) -> Focus:
@@ -1525,7 +1509,7 @@ def _follow_up(
     return chosen
 
 
-def pick_subjects(settings: SetSettings, facts: Facts) -> Picked:
+def pick_subjects(settings: SetSettings, facts: Facts) -> Picked[Subject]:
     """One subject per question, layer by layer in the eval's order, the angles of a layer in turn; then
     the follow-ups, each right after its lead."""
     rng = random.Random(f"questiongen:{settings.seed}")
@@ -1542,7 +1526,7 @@ def pick_subjects(settings: SetSettings, facts: Facts) -> Picked:
             if (found := _follow_up(dealt[position], settings, facts, left, turn)) is not None:
                 followed[position] = found
         if len(followed) < settings.follow_ups:
-            shortfall.append(Shortfall(layer="follow_up", asked=settings.follow_ups, got=len(followed)))
+            shortfall.append(Shortfall(layer=FOLLOW_UP, asked=settings.follow_ups, got=len(followed)))
 
     ordered: list[tuple[_Dealt, int | None]] = []  # (dealt, its lead's place in `ordered`)
     for position, first in enumerate(dealt):

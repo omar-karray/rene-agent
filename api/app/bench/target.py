@@ -7,6 +7,8 @@ the core imports René's modules, so another project copies the core and writes 
 
 What a target says, and why each piece is its own:
 
+- **`writes`, `writes_switch`**: whether the target may write now (a question that writes is asked only
+  then, on the opt-in), and how its writes are turned on, in its own words: the core's refusals name it.
 - **`models()`**: what a session may run on, each with why it cannot answer now (a key missing, a model not
   allowed). A session's model is fixed at creation, so the check runs before anything is written.
 - **`ask()`**: one turn, started; the handle (`RunningTurn`) says where it runs (its thread, its run), waits
@@ -28,6 +30,12 @@ What a target says, and why each piece is its own:
   session; None: the target records nothing.
 - **`lineages()`**: which sets are versions of one source (René: the lead's golden and resolved files), and
   which sources make the default pass Results reads and the trend follows (René: the golden areas).
+- **`check_set()`**: a set file's data against the target's words (its layers, safety cases, skills,
+  screens, its generator's settings, its thread ids), which the core's set format keeps as plain strings: an
+  import and a thread note are refused with these problems beside the format's.
+- **`subjects()`**: what the generator's frame writes questions about (`app.bench.sets.generate`): the
+  target's settings, state, subjects, the calls that word them and the questions they become; None: the
+  target has no generator (sets are imported or written by hand).
 
 A question reaches the target as the set wrote it (`SetQuestion`, the set file's format) with the text to send
 (the PO's edit, else the set's).
@@ -42,8 +50,9 @@ from typing import Any, Literal, Protocol
 from pydantic import BaseModel, Field
 
 from app.bench.model import AnswerView, KeptAnswer
+from app.bench.sets.generate import SubjectSource
+from app.bench.sets.model import QuestionSet, SetQuestion
 from app.db.models import BenchErrorKind, BenchStatus
-from app.questiongen.store import QuestionSet, SetQuestion
 
 Verdict = Literal["pass", "partial", "fail"]
 
@@ -228,6 +237,11 @@ class BenchTarget(Protocol):
         """Whether the target may write now: a question that writes is asked only then, on the opt-in."""
         ...
 
+    @property
+    def writes_switch(self) -> str:
+        """How the target's writes are turned on, in its words (René names his setting): refusals print it."""
+        ...
+
     def models(self) -> list[ModelOption]: ...
 
     async def ask(self, q: AskInput) -> RunningTurn:
@@ -247,3 +261,9 @@ class BenchTarget(Protocol):
     def recordings(self) -> Recordings | None: ...
 
     def lineages(self, sets: Sequence[QuestionSet]) -> Lineages: ...
+
+    def check_set(self, data: Mapping[str, Any]) -> list[str]:
+        """A set file's data against the target's words, one line per problem (`questions.3.layer: …`)."""
+        ...
+
+    def subjects(self) -> SubjectSource[Any, Any, Any] | None: ...

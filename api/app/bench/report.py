@@ -13,14 +13,15 @@ person (the calls counted and timed per node, their texts left to the JSON and t
 
 from collections.abc import Mapping, Sequence
 from datetime import datetime
+from typing import Any
 
 from pydantic import BaseModel
 
 from app.bench.grade import GRADES
 from app.bench.model import AnswerView, NoteView, SessionView, by_question, in_order, text_to_send, threads_of
+from app.bench.sets import Expected, QuestionSet
 from app.bench.store import CallRecord, RunCalls
 from app.db.models import BenchMode
-from app.questiongen.store import Expected, QuestionSet, StateRead
 
 RUN_GONE = "its run is gone (deleted): its model calls went with it"
 NO_RUN = "no run: the turn never started"
@@ -71,7 +72,7 @@ class SetInfo(BaseModel):
     provider: str  # the model that wrote the questions
     model: str
     instruction: str | None
-    state: StateRead
+    state: dict[str, Any]  # what the target's data held when the set was written
 
 
 class Report(BaseModel):
@@ -136,7 +137,7 @@ def build(
             created_at=qs.created_at,
             provider=qs.provider,
             model=qs.model,
-            instruction=qs.settings.instruction,
+            instruction=qs.instruction,
             state=qs.state,
         ),
         questions=questions,
@@ -252,6 +253,13 @@ def _expected_md(q: ReportQuestion) -> list[str]:
     return lines
 
 
+def _state(state: Mapping[str, Any]) -> str:
+    """The state a set was written on, in the target's words: `analysis run 280, ranked 12, …`."""
+    return ", ".join(
+        f"{key.replace('_', ' ')} {'—' if value is None else value}" for key, value in state.items()
+    )
+
+
 def as_markdown(report: Report) -> str:
     s, qs = report.session, report.set
     lines = [
@@ -264,8 +272,7 @@ def as_markdown(report: Report) -> str:
     lines += [
         f"- Set: {f'{qs.title} · ' if qs.title else ''}{qs.set}"
         f" (written {qs.created_at:%Y-%m-%d %H:%M} by {qs.provider} · {qs.model})",
-        f"- Set written on: analysis run {qs.state.analysis_run or '—'}, prioritize run"
-        f" {qs.state.prioritize_run or '—'}, demo date {qs.state.demo_now:%Y-%m-%d}",
+        f"- Set written on: {_state(qs.state)}",
         f"- Session {s.id}, started {s.created_at:%Y-%m-%d %H:%M};"
         f" exported {report.exported_at:%Y-%m-%d %H:%M} UTC",
         "",

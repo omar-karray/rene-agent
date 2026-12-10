@@ -3,8 +3,9 @@
 The owner benches a variant of a set (a question reworded, an expected figure corrected, a question added)
 without touching the lead's: « Duplicate » writes a copy (provider `copy`, `copy_of` the set it came from),
 and only a set that is not read-only takes edits: a question's text and its expected figures and cites, a
-question added or removed, the title (`questiongen.routes`' title route). The lead's sets (golden, resolved)
-refuse every edit: their sessions compare over time only while their questions stay as written.
+question added or removed, the title (the core's title route, `app/bench/routes/sets.py`). The lead's
+sets (golden, resolved) refuse every edit: their sessions compare over time only while their questions stay
+as written.
 
 A copy keeps what its questions need to be asked and scored as the original: its angle (the golden rules read
 by it), its page, selection, follows, the recorded answers of a set taken from a thread (its recorded
@@ -24,15 +25,16 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.assistant.graph.state import MAX_QUESTION_CHARS
 from app.assistant.refs import OBJECT_TYPES
-from app.bench.targets.rene.subjects import SetLayer
-from app.core.redaction import EMAIL
-from app.questiongen.store import (
+from app.bench.sets import (
     COPY_PROVIDER,
     TITLE_CHARS,
     Expected,
     QuestionSet,
     SetQuestion,
+    refusal,
 )
+from app.bench.targets.rene.subjects import SetLayer
+from app.core.redaction import EMAIL
 
 CUSTOM_ANGLE = "custom"  # a question the owner added: no generator angle, no golden rule
 
@@ -61,18 +63,6 @@ class NewQuestion(BaseModel):
     tools: list[str] = Field(default_factory=list)
     expected: Expected = Field(default_factory=Expected)
     follows: str | None = None
-
-
-def refusal(qs: QuestionSet) -> str | None:
-    """Why the set takes no edit, or None: the lead's sets are read-only."""
-    if qs.source is not None:
-        return (
-            f"{qs.set} is version {qs.source.version} of {qs.source.key}, resolved from the lead's file:"
-            " read-only (duplicate it to edit)"
-        )
-    if qs.read_only:
-        return f"{qs.set} is a golden set: read-only in the console (ADR-074; duplicate it to edit)"
-    return None
 
 
 def _editable(qs: QuestionSet) -> QuestionSet:

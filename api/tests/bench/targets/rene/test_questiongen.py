@@ -1,6 +1,7 @@
-"""René's question sets (`app/questiongen`): code picks the objects and computes the expected facts, the model
-words the question, the set is a file the eval runner reads. Offline: the eval's hand-made state, a fake chat
-model behind the real router, the console's endpoints on a temporary folder."""
+"""René's question generator (`app/bench/targets/rene/generator.py`, on the core's frame): code picks
+the objects and computes the expected facts, the model words the question, the set is a file the eval runner
+reads. Offline: the eval's hand-made state, a fake chat model behind the real router, the console's endpoints
+on a temporary folder."""
 
 import itertools
 import re
@@ -25,6 +26,20 @@ from app.assistant.checks.oracles import Facts, render_text, resolve_all
 from app.assistant.checks.scoring import QUESTION_TOOLS, choices
 from app.assistant.tools.sets.registry import TOOLSETS
 from app.assistant.tools.sets.v2 import V2
+from app.bench.routes.deps import get_sets_dir
+from app.bench.sets import (
+    IMPORT_BYTES,
+    IMPORTED_PROVIDER,
+    QuestionSet,
+    SetImportError,
+    import_set,
+    list_sets,
+    read_set,
+)
+from app.bench.sets import SET_ID as SET_ID_FORM
+from app.bench.sets.generate import GRAPH, GenContext, generate_set
+from app.bench.sets.job import SetJob, get_set_job
+from app.bench.targets.rene.generator import ReneSubjects, writer_of
 from app.bench.targets.rene.resolve import resolved_question
 from app.bench.targets.rene.sources import SourceQuestion, pick, read_source, sources
 from app.bench.targets.rene.subjects import (
@@ -46,31 +61,8 @@ from app.bench.targets.rene.subjects import (
     pick_subjects,
     tool_names,
 )
-from app.core.llm import LLMRouter
-from app.core.redaction import Names, Pseudonymizer, StaticNames
-from app.main import app
-from app.platform.llm import get_llm_router
-from app.questiongen.graph import GRAPH, QuestionGenContext, generate_set
-from app.questiongen.routes import (
-    SetJob,
-    get_facts_reader,
-    get_pipeline_runners,
-    get_question_model,
-    get_set_job,
-    get_sets_dir,
-    writer_of,
-)
-from app.questiongen.store import (
-    IMPORT_BYTES,
-    IMPORTED_PROVIDER,
-    QuestionSet,
-    SetImportError,
-    import_set,
-    list_sets,
-    read_set,
-)
-from app.questiongen.store import SET_ID as SET_ID_FORM
-from app.questiongen.writer import (
+from app.bench.targets.rene.wiring import get_facts_reader, get_pipeline_runners
+from app.bench.targets.rene.writer import (
     QuestionDraft,
     SetTitle,
     question_check,
@@ -78,8 +70,14 @@ from app.questiongen.writer import (
     title_check,
     title_messages,
 )
+from app.console.models import ModelChoice, get_assignment_store
+from app.core.llm import LLMRouter
+from app.core.redaction import Names, Pseudonymizer, StaticNames
+from app.main import app
+from app.platform.llm import get_llm_router
 from app.runtime.graph_runs import GraphRunner
 from app.seedgen.plan import deal
+from tests.bench.targets.rene.support import OFFLINE_RENE
 from tests.support.oracle_facts import ENV, NOW, REPO
 from tests.support.oracle_facts import EVALS as HERE
 from tests.support.oracle_facts import facts as eval_facts
@@ -189,9 +187,14 @@ async def _generate(
     async def read() -> Facts:
         return facts or state()
 
-    ctx = QuestionGenContext(
-        llm=router(model),
-        read_facts=read,
+    llm = router(model)
+
+    async def nothing_chosen() -> str | None:
+        return None
+
+    ctx = GenContext(
+        source=ReneSubjects(facts=read, llm=llm, chosen=nothing_chosen),
+        llm=llm,
         out_dir=tmp_path,
         set_id=SET_ID,
         created_at=NOW,
@@ -556,11 +559,11 @@ async def test_a_set_holds_the_eval_s_shape_and_facts_computed_by_code(tmp_path:
     assert len(qs.questions) == 12 and qs.dropped == [] and qs.shortfall == []
     assert (qs.provider, qs.model) == ("local", "gemma-test")
     assert qs.prompts == {"questiongen": "3", "questiongen_title": "2"}
-    assert qs.settings.instruction == "en comité produit"  # the set says how it was made
+    assert qs.instruction == "en comité produit"  # the set says how it was made
     assert (qs.title, qs.title_edited) == ("Statut des demandes et des thèmes", False)
     assert len(model.sent) == 12 and len(model.titled) == 1  # one title for the whole set
     assert qs.usage.calls == 13 and qs.usage.input_tokens == 12 * 300 + 500
-    assert (qs.state.analysis_run, qs.state.ranked, qs.state.backlog) == (90, 2, 5)
+    assert (qs.state["analysis_run"], qs.state["ranked"], qs.state["backlog"]) == (90, 2, 5)
     assert [q.id for q in qs.questions] == [f"q{n:02d}" for n in range(1, 13)]
     for n, q in enumerate(qs.questions, start=1):
         # what the bench's resolver would write for the same question on the same state (TC.32)
@@ -633,6 +636,16 @@ class Busy(GraphRunner):
     busy = True  # type: ignore[assignment]
 
 
+class NoChoice:
+    """The console's model choices, none made (no database)."""
+
+    async def all(self) -> dict[str, ModelChoice]:
+        return {}
+
+    async def assign(self, graph: str, choice: ModelChoice | None) -> None:
+        return None
+
+
 @pytest.fixture
 def client(tmp_path: Path) -> Iterator[TestClient]:
     async def read() -> Facts:
@@ -640,7 +653,8 @@ def client(tmp_path: Path) -> Iterator[TestClient]:
 
     overrides: dict[Any, Any] = {
         get_sets_dir: lambda: tmp_path,
-        get_question_model: lambda: None,  # nothing chosen in the console: Mistral's default (no database)
+        get_assignment_store: lambda: NoChoice(),  # nothing chosen in the console: Mistral's default
+        **OFFLINE_RENE,  # René's chat is not asked here
         get_llm_router: lambda: router(QuestionModel()),
         get_facts_reader: lambda: read,
         get_pipeline_runners: lambda: [GraphRunner("ingest"), GraphRunner("analyze")],
