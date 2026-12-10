@@ -338,7 +338,7 @@ class FakeTurns:
         self.peak_total = max(self.peak_total, sum(self.active.values()))
         self.started.append((choice.provider, text))
         self.contexts[text] = context
-        self.toolsets[n] = choice.tools or "v1"  # the global setting when the chat names none
+        self.toolsets[n] = choice.tools or "v2"  # the global setting when the chat names none
         self._asked.set()
         return Asked(
             thread_id=thread,

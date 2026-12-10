@@ -88,7 +88,7 @@ def test_the_last_attempt_with_another_fault_is_refused_with_every_reason() -> N
 
 def _chat(*answers: str) -> Chat:
     return Chat(
-        tool_call("search_wiki", query="import Trello"),
+        tool_call("search", scope="wiki", query="import Trello"),
         STOP,
         *(answer_json(a) for a in answers),
         data=Hits({"fr": [TRELLO]}),

@@ -10,8 +10,7 @@ keeps its own question.
 from app.assistant.graph.state import PageContext
 from app.assistant.memory.focus import Focus, follow_up
 from app.assistant.refs import NO_OTHER, ObjectRef, ask_pointed
-from tests.assistant.support.chat import STOP
-from tests.assistant.support.world_v2 import V2Chat
+from tests.assistant.support.chat import STOP, Chat
 from tests.fakes import answer_json, tool_call
 
 REQ11, REQ12 = ObjectRef("request", 11), ObjectRef("request", 12)
@@ -100,7 +99,7 @@ def test_the_question_fits_the_word_and_names_the_candidates_by_key() -> None:
 
 
 def test_a_pointing_word_in_a_new_conversation_gets_code_s_question_and_no_model_call() -> None:
-    chat = V2Chat()  # an empty script: any model call fails the test
+    chat = Chat()  # an empty script: any model call fails the test
     chat.ask("Pourquoi celle-ci est-elle en tête ?")
     (answer,) = chat.answers()
     assert answer["clarify"] is True and answer["text"].startswith("Laquelle ?")
@@ -109,7 +108,7 @@ def test_a_pointing_word_in_a_new_conversation_gets_code_s_question_and_no_model
 
 
 def test_a_pointing_word_after_a_list_names_the_candidates_of_its_type() -> None:
-    chat = V2Chat(
+    chat = Chat(
         tool_call("list_items", type="request", sort="rank"),
         STOP,
         answer_json("[Export Gantt PDF](REQ-11) puis [SSO SAML](REQ-12)."),
@@ -124,7 +123,7 @@ def test_a_pointing_word_after_a_list_names_the_candidates_of_its_type() -> None
 
 
 def test_a_pointing_word_with_the_object_on_screen_is_read_as_before() -> None:
-    chat = V2Chat(STOP, answer_json("[Export Gantt PDF](REQ-11) est 1re."))
+    chat = Chat(STOP, answer_json("[Export Gantt PDF](REQ-11) est 1re."))
     page = PageContext.model_validate({"page": "priorisation", "selection": {"type": "request", "id": 11}})
     chat.ask("Pourquoi celle-ci est-elle en tête ?", page)
     (answer,) = chat.answers()
@@ -134,7 +133,7 @@ def test_a_pointing_word_with_the_object_on_screen_is_read_as_before() -> None:
 
 
 def test_a_selection_the_data_no_longer_holds_is_said_by_the_screen_not_asked_back() -> None:
-    chat = V2Chat(STOP, STOP, answer_json("Cette demande est introuvable."))
+    chat = Chat(STOP, STOP, answer_json("Cette demande est introuvable."))
     page = PageContext.model_validate({"page": "priorisation", "selection": {"type": "request", "id": 404}})
     chat.ask("Explique ce score", page)
     (answer,) = chat.answers()

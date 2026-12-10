@@ -14,7 +14,6 @@ from fastapi.testclient import TestClient
 
 from app.assistant.hub import AssistantHub
 from app.assistant.memory.budget import ContextBudget
-from app.assistant.tools.sets.v1 import V1
 from app.assistant.tools.sets.v2 import V2
 from tests.assistant.support.api import connect, events, follow, thread_of
 from tests.assistant.support.chat import STOP, Blocking, Chat
@@ -24,7 +23,7 @@ from tests.fakes import answer_json, tool_call, with_usage
 @pytest.fixture
 def answering() -> Iterator[tuple[TestClient, Chat]]:
     chat = Chat(
-        with_usage(tool_call("search_feedback", query="Gantt"), 1200, 20),
+        with_usage(tool_call("search", scope="feedback", query="Gantt"), 1200, 20),
         with_usage(STOP, 1500, 2),
         with_usage(answer_json("Deux retours : [FB-101](FB-101), [FB-102](FB-102)."), 1800, 60),
     )
@@ -150,7 +149,7 @@ def test_a_lost_model_ends_the_turn_with_a_retryable_error() -> None:
 def test_a_running_turn_refuses_a_second_message_and_stops_on_demand() -> None:
     data = Blocking()
     chat = Chat(
-        tool_call("search_feedback", "c1", query="Gantt"),
+        tool_call("search", "c1", scope="feedback", query="Gantt"),
         STOP,
         STOP,  # the next turn calls no tool: reminded once
         answer_json("Reprenons."),
@@ -213,7 +212,7 @@ def test_the_focus_is_read_and_set_between_turns_and_the_next_turn_reads_it() ->
 
 def test_a_focus_edit_is_refused_for_an_unknown_thread_a_missing_object_or_a_running_turn() -> None:
     data = Blocking()
-    chat = Chat(tool_call("search_feedback", "c1", query="Gantt"), data=data)
+    chat = Chat(tool_call("search", "c1", scope="feedback", query="Gantt"), data=data)
     for client in connect(chat):
         assert client.get("/assistant/threads/chat-nope/focus").status_code == 404
         assert client.put("/assistant/threads/chat-nope/focus", json={}).status_code == 404
@@ -234,26 +233,24 @@ def test_a_focus_edit_is_refused_for_an_unknown_thread_a_missing_object_or_a_run
         follow(client, thread)
 
 
-def test_a_message_may_ask_its_own_tool_set_and_its_run_says_which() -> None:
-    """The workbench compares the two sets chat by chat (ADR-073): a message may name its set, `v1` | `v2` or
-    an old name (`six`, `classic`, read as them, ADR-084); the product chat sends none and keeps the global
-    setting. The run row says which set answered and its revision."""
+def test_a_message_may_name_a_tool_set_and_its_run_says_which() -> None:
+    """A message may name its set (ADR-073); René has one since TC.35, so a retired name (`v1`, `classic`,
+    `six`) is read as `v2`, silently, and an unknown one is refused (ADR-110). The product chat sends none and
+    keeps the global setting. The run row says which set answered and its revision."""
     chat = Chat(*[STOP, STOP, answer_json("Bonjour.")] * 3)
     for client in connect(chat):
         thread = thread_of(client)
         url = f"/assistant/threads/{thread}/messages"
         assert client.post(url, json={"text": "x", "tools": "nine"}).status_code == 422
-        assert client.post(url, json={"text": "Bonjour", "tools": "six"}).status_code == 202
+        assert client.post(url, json={"text": "Bonjour", "tools": "v1"}).status_code == 202
         follow(client, thread)
-        assert client.post(url, json={"text": "Bonjour", "tools": "v2"}).status_code == 202
+        assert client.post(url, json={"text": "Bonjour", "tools": "six"}).status_code == 202
         follow(client, thread)
         assert client.post(url, json={"text": "Bonjour"}).status_code == 202
         follow(client, thread)
-    first, last = chat.model.tools[0], chat.model.tools[-1]
-    assert [t["function"]["name"] for t in first] == list(V2.reads)
-    assert [t["function"]["name"] for t in last] == list(V1.reads)  # the context's: the global setting
+    assert all([t["function"]["name"] for t in bound] == list(V2.reads) for bound in chat.model.tools)
     recorded = [(r["stats"]["toolset"], r["stats"]["toolset_revision"]) for r in chat.runs.runs.values()]
-    assert recorded == [("v2", "v2.6"), ("v2", "v2.6"), ("v1", "v1.0")]
+    assert recorded == [("v2", "v2.6")] * 3
 
 
 def test_the_usage_reports_the_context_window_of_the_settings() -> None:

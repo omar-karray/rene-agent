@@ -13,7 +13,6 @@ from pydantic import ValidationError
 from app.assistant.tools.env import ToolEnv
 from app.assistant.tools.readers.method import NO_SECTION, GetMethodArgs
 from app.assistant.tools.result import ToolError, ToolResult
-from app.assistant.tools.sets.v1 import V1, V1_TOOLS
 from app.assistant.tools.sets.v2 import V2, V2_TOOLS
 from app.domain.method import KEYS, REFERENCE_PAGE, MethodRules
 from app.retrieval.chunking import Lang, Source
@@ -57,7 +56,7 @@ class MethodData(FakeData):
 
 
 def method(data: MethodData | None = None, **args: Any) -> ToolResult:
-    tool = V1_TOOLS["get_method"]
+    tool = V2_TOOLS["get_method"]
     env = ToolEnv(data=data or MethodData(), drafts=FakeDrafts())
     return asyncio.run(tool.run(tool.spec.args.model_validate(args), env))
 
@@ -121,34 +120,24 @@ def test_words_naming_no_topic_say_so_list_the_topics_and_point_to_the_docs_and_
     assert {"sujet": "rapprochement_backlog", "titre": "Le rapprochement avec le backlog"} in data["sujets"]
     note = data["note"]
     assert "ne nomme aucun sujet de la méthode" in note
-    assert "l'application ou de la console de René" in note and "search_docs" in note
-    assert "produit Cadenza : search_wiki" in note
+    assert "l'application ou de la console de René" in note and "search(scope=docs)" in note
+    assert "produit Cadenza : search(scope=wiki)" in note
+    assert "search_docs" not in note and "search_wiki" not in note  # René's own tool words only
     assert result.count == 0 and result.refs == {}  # nothing citable
 
 
-def test_v2_reads_the_miss_in_its_own_words() -> None:
-    tool = V2_TOOLS["get_method"]
-    env = ToolEnv(data=MethodData(), drafts=FakeDrafts())
-    result = asyncio.run(tool.run(tool.spec.args.model_validate({"topic": "<police d'affichage>"}), env))
-    assert "search(scope=docs)" in result.data["note"] and "search(scope=wiki)" in result.data["note"]
-    assert "search_docs" not in result.data["note"]
-
-
-def test_method_and_docs_say_apart_what_each_answers_in_both_sets() -> None:
+def test_method_and_docs_say_apart_what_each_answers() -> None:
     """One line each (lane E4): method = how René analyses and scores; docs = how the app and the console
     work. Read where the model reads it: the tool descriptions and the no-tool reminder's lines."""
-    for tools, docs in ((V1_TOOLS, V1_TOOLS["search_docs"]), (V2_TOOLS, V2_TOOLS["search"])):
-        method_line = tools["get_method"].spec.description
-        assert (
-            "Comment René analyse et classe, jamais comment marchent l'application ou la console"
-            in method_line
-        )
-        assert "comment marchent son application et sa console" in docs.spec.description
-        assert "boutons, actions, réglages" in docs.spec.description
-    for toolset in (V1, V2):
-        readers = toolset.readers()
-        assert "comment René analyse et classe (regroupement, RICE, MoSCoW, tri des bugs)" in readers
-        assert "écrans, boutons, actions, réglages" in readers
+    method_line, docs = V2_TOOLS["get_method"].spec.description, V2_TOOLS["search"].spec.description
+    assert (
+        "Comment René analyse et classe, jamais comment marchent l'application ou la console" in method_line
+    )
+    assert "comment marchent son application et sa console" in docs
+    assert "boutons, actions, réglages" in docs
+    readers = V2.readers()
+    assert "comment René analyse et classe (regroupement, RICE, MoSCoW, tri des bugs)" in readers
+    assert "écrans, boutons, actions, réglages" in readers
 
 
 def test_the_themes_topic_is_analysis_v2s() -> None:
@@ -166,7 +155,7 @@ def test_the_arguments_are_strict() -> None:
         GetMethodArgs.model_validate({"topic": "r"})
     assert (
         "rice"
-        in V1_TOOLS["get_method"].spec.schema()["function"]["parameters"]["properties"]["topic"][
+        in V2_TOOLS["get_method"].spec.schema()["function"]["parameters"]["properties"]["topic"][
             "description"
         ]
     )

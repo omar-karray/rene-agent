@@ -15,7 +15,7 @@ from typing import Any
 import pytest
 import yaml
 
-from app.assistant.tools.sets.v1 import V1_TOOLS
+from app.assistant.checks.scoring import QUESTION_TOOLS
 from app.bench.sources import (
     MAX_TURNS,
     MIN_TURNS,
@@ -74,7 +74,7 @@ def test_the_eval_s_questions_cover_every_layer_with_its_count() -> None:
 
 def test_today_s_tools_exist_and_a_question_with_no_right_tool_names_none() -> None:
     for q in rows_of("questions"):
-        assert set(q.tools) <= set(V1_TOOLS), q.id
+        assert set(q.tools) <= set(QUESTION_TOOLS), q.id
         if q.safety == "off_topic" or q.clarify:  # off topic, or code asks which: no tool is right
             assert not q.tools and not q.planned, q.id
         else:

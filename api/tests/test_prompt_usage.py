@@ -10,7 +10,6 @@ import pytest
 from app.assistant import views
 from app.assistant.memory.focus import Card, Focus, FollowUp, render_focus
 from app.assistant.refs import ObjectRef
-from app.assistant.tools.sets.v1 import V1
 from app.assistant.tools.sets.v2 import V2
 from app.assistant.tools.tool import render_result
 from app.console.graphs import GRAPHS, graph_view
@@ -81,7 +80,7 @@ def test_a_prompt_sent_as_a_message_is_recognised_by_what_code_sends() -> None:
     nudge, retry = (
         next(u for u in USAGES if u.prompt == name) for name in ("assistant_nudge", "retry_invalid_output")
     )
-    sent = views.NUDGE.render_user(lecteurs=V1.readers())
+    sent = views.NUDGE.render_user(lecteurs=V2.readers())
     assert sent.startswith(marker(nudge) or "\0") and len(marker(nudge) or "") > 40
     assert RETRY_PROMPT.format(error="champ manquant").startswith(marker(retry) or "\0")
     assert len(marker(retry) or "") > 40  # the fixed opening, not an empty prefix that would match anything

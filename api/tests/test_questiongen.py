@@ -22,9 +22,8 @@ from pydantic import BaseModel, ValidationError
 
 from app.assistant.checks import oracles
 from app.assistant.checks.oracles import Facts, render_text, resolve_all
-from app.assistant.checks.scoring import choices
+from app.assistant.checks.scoring import QUESTION_TOOLS, choices
 from app.assistant.tools.sets.registry import TOOLSETS
-from app.assistant.tools.sets.v1 import V1
 from app.assistant.tools.sets.v2 import V2
 from app.bench.resolve import resolved_question
 from app.bench.sources import SourceQuestion, pick, read_source, sources
@@ -216,7 +215,7 @@ def test_the_layers_are_the_eval_s() -> None:
 
 def test_every_angle_names_tools_of_both_sets_and_its_v2_calls_agree_with_the_eval() -> None:
     for angle in ANGLES:
-        assert set(angle.tools) <= set(V1.reads), angle.key
+        assert set(angle.tools) <= set(QUESTION_TOOLS), angle.key
         v2 = {call.split("(")[0] for call in angle.v2_calls}
         assert v2 <= set(V2.reads), angle.key
         # the eval accepts, for a six run, the six's calls of the classic tools the question expects
@@ -228,9 +227,10 @@ def test_every_angle_names_tools_of_both_sets_and_its_v2_calls_agree_with_the_ev
 
 
 def test_every_tool_of_either_set_has_a_group_and_an_angle() -> None:
-    """The tool list is René's own (`TOOLSETS`): a tool added to a set without a group or an angle fails."""
+    """The tool list is the questions' words (`QUESTION_TOOLS`) and René's live set (`TOOLSETS`): a tool added
+    to either without a group or an angle fails."""
     names = tool_names()
-    assert set(names) == {t for s in TOOLSETS.values() for t in s.reads}
+    assert set(names) == {*QUESTION_TOOLS, *(t for s in TOOLSETS.values() for t in s.reads)}
     assert names["get_method"] == ("v1", "v2") and names["get_items"] == ("v2",)
     asked = {t for a in ANGLES for t in a.tool_names}
     for name in names:

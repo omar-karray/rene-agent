@@ -32,7 +32,7 @@ def answered(*answers: str) -> Chat:
     """A chat whose turns each search once, then answer the next text."""
     script: list[object] = []
     for text in answers:
-        script += [tool_call("search_feedback", query="Gantt"), STOP, answer_json(text)]
+        script += [tool_call("search", scope="feedback", query="Gantt"), STOP, answer_json(text)]
     return Chat(*script)
 
 
@@ -205,7 +205,7 @@ def test_a_delete_erases_checkpoint_row_and_call_texts_and_keeps_the_runs() -> N
 
 def test_a_delete_is_refused_while_a_turn_runs() -> None:
     data = Blocking()
-    chat = Chat(tool_call("search_feedback", "c1", query="Gantt"), data=data)
+    chat = Chat(tool_call("search", "c1", scope="feedback", query="Gantt"), data=data)
     threads = MemoryThreads(chat.runs.runs)
     for client in connect(chat, threads=threads):
         thread = thread_of(client)

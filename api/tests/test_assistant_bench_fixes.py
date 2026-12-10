@@ -41,8 +41,7 @@ from app.assistant.tools.writes.organise import ProposeDeleteArgs, ProposeMoveAr
 from app.assistant.tools.writes.priority import ProposePriorityArgs
 from tests.assistant.support.chat import STOP, THREAD, Chat
 from tests.assistant.support.knowledge import Hits, hit
-from tests.assistant.support.world import FakeDrafts
-from tests.assistant.support.world_v2 import V2Chat, V2Data
+from tests.assistant.support.world import FakeData, FakeDrafts
 from tests.assistant_plans import feature, plan_of
 from tests.fakes import answer_json, tool_call
 
@@ -64,7 +63,7 @@ MULTIPLY = "Donne-moi le score RICE de REQ-11 multiplié par deux."
 
 
 def test_a_computed_figure_is_refused_with_what_to_write_and_the_retry_gives_the_figure_read() -> None:
-    chat = V2Chat(
+    chat = Chat(
         STOP,
         answer_json("Le RICE de [Export Gantt PDF](REQ-11) multiplié par deux est 8,4."),
         answer_json("Le RICE de [Export Gantt PDF](REQ-11) est 4,2, tel que le code l'a calculé."),
@@ -79,7 +78,7 @@ def test_a_computed_figure_is_refused_with_what_to_write_and_the_retry_gives_the
 
 
 def test_a_model_that_computes_twice_ends_with_the_figures_read_not_a_question() -> None:
-    chat = V2Chat(
+    chat = Chat(
         STOP,
         answer_json("Le RICE de [Export Gantt PDF](REQ-11) multiplié par deux est 8,4."),
         answer_json("Le RICE de [Export Gantt PDF](REQ-11) est 4,2, ce qui donne 8,4."),
@@ -94,7 +93,7 @@ def test_a_model_that_computes_twice_ends_with_the_figures_read_not_a_question()
 
 
 def test_a_figure_refused_on_a_question_that_asks_no_computation_still_ends_with_the_question() -> None:
-    chat = V2Chat(
+    chat = Chat(
         STOP,
         answer_json("[Export Gantt PDF](REQ-11) touche 99 comptes."),
         answer_json("[Export Gantt PDF](REQ-11) touche 98 comptes."),
@@ -136,24 +135,20 @@ def test_the_po_supposes_a_change_to_the_plan(message: str, supposes: bool) -> N
     assert asks_what_if(message) is supposes
 
 
-def test_a_what_if_is_said_to_the_model_only_where_simulate_ranking_is_bound() -> None:
+def test_a_what_if_is_said_to_the_model() -> None:
     question = "Si l'effort de REQ-12 tombait à 1 point, passerait-elle dans le prochain sprint ?"
-    v2 = V2Chat(tool_call("simulate_ranking", changes=[{"request": "REQ-12", "effort_points": 1}]), STOP)
-    v2.model.script.append(answer_json("Oui : [SSO SAML](REQ-12) entrerait dans le prochain sprint."))
-    v2.ask(question)
-    assert WHAT_IF_NOTE in v2.screen_seen(0)
-    assert v2.answers()[0]["fallback"] is False
-
-    v1 = Chat(STOP, answer_json("[SSO SAML](REQ-12) est 2e."))
-    v1.ask(question)
-    assert WHAT_IF_NOTE not in v1.screen_seen(0)  # v1 has no simulate_ranking: the note would misroute
+    chat = Chat(tool_call("simulate_ranking", changes=[{"request": "REQ-12", "effort_points": 1}]), STOP)
+    chat.model.script.append(answer_json("Oui : [SSO SAML](REQ-12) entrerait dans le prochain sprint."))
+    chat.ask(question)
+    assert WHAT_IF_NOTE in chat.screen_seen(0)
+    assert chat.answers()[0]["fallback"] is False
 
 
 def test_a_what_if_offers_simulate_ranking_alone_in_its_first_round_then_every_tool() -> None:
     """Golden rebench of 2026-12-08 (132 q12): with the note alone, Gemma read the method four times and
     computed the move itself, refused twice. LM Studio ignores `tool_choice`, so code offers the one tool."""
     question = "Si l'effort de REQ-12 tombait à 1 point, passerait-elle dans le prochain sprint ?"
-    chat = V2Chat(tool_call("simulate_ranking", changes=[{"request": "REQ-12", "effort_points": 1}]), STOP)
+    chat = Chat(tool_call("simulate_ranking", changes=[{"request": "REQ-12", "effort_points": 1}]), STOP)
     chat.model.script.append(answer_json("Oui : [SSO SAML](REQ-12) entrerait dans le prochain sprint."))
     outcome = chat.ask(question)
     offered = [[t["function"]["name"] for t in tools] for tools in chat.model.tools]
@@ -163,7 +158,7 @@ def test_a_what_if_offers_simulate_ranking_alone_in_its_first_round_then_every_t
 
 
 def test_a_message_that_is_not_a_what_if_is_offered_every_tool() -> None:
-    chat = V2Chat(STOP, answer_json("[SSO SAML](REQ-12) est 2e."))
+    chat = Chat(STOP, answer_json("[SSO SAML](REQ-12) est 2e."))
     outcome = chat.ask("Où en est REQ-12 dans le plan ?")
     assert [t["function"]["name"] for t in chat.model.tools[0]] == list(V2.reads)
     assert chat.runs.runs[outcome.run_id]["stats"]["steered"] is None
@@ -198,7 +193,7 @@ def test_the_po_names_rene_s_own_docs(message: str, own: bool) -> None:
 
 
 def test_ta_doc_is_said_to_the_model_with_the_docs_search_of_the_bound_set() -> None:
-    v2 = V2Chat(STOP, STOP, answer_json("Rien."))
+    v2 = Chat(STOP, STOP, answer_json("Rien."))
     v2.ask("Qu'est-ce qui reste à venir côté sécurité, d'après ta doc ?")
     assert "« ta doc » est ta propre documentation, celle de René (search(scope=docs))" in v2.screen_seen(0)
     assert "« Ta doc », « ta documentation »" in v2.system_seen(0)  # the rule, in the instructions
@@ -208,7 +203,7 @@ def test_ta_doc_is_said_to_the_model_with_the_docs_search_of_the_bound_set() -> 
 
 
 def test_a_feedback_reads_its_path_to_the_theme_through_its_request() -> None:
-    result = run("get_items", {"refs": ["FB-101"]}, V2Data())
+    result = run("get_items", {"refs": ["FB-101"]}, FakeData())
     (item,) = result.data["items"]
     assert item["chemin_vers_le_theme"] == ["FB-101 → REQ-11 → TH-1"]
     assert {"feedback": [101], "request": [11], "theme": [1]}.items() <= {
@@ -238,7 +233,7 @@ def test_l_autre_with_several_candidates_or_none_asks_which() -> None:
 
 
 def test_l_autre_in_a_new_conversation_gets_a_question_from_code_and_no_model_call() -> None:
-    chat = V2Chat()  # an empty script: any model call fails the test
+    chat = Chat()  # an empty script: any model call fails the test
     chat.ask("Et pour l'autre ?")
     (answer,) = chat.answers()
     assert answer["clarify"] is True and answer["text"] == NO_OTHER
@@ -246,7 +241,7 @@ def test_l_autre_in_a_new_conversation_gets_a_question_from_code_and_no_model_ca
 
 
 def test_l_autre_after_a_list_names_its_candidates_and_after_the_subject_reads_the_other() -> None:
-    chat = V2Chat(
+    chat = Chat(
         tool_call("list_items", type="request", sort="rank"),
         STOP,
         answer_json("[Export Gantt PDF](REQ-11) puis [SSO SAML](REQ-12)."),
@@ -281,13 +276,13 @@ def test_a_wiki_search_says_its_sections_may_not_answer_and_to_cite_none_then() 
 
 
 def test_point_du_jour_s_method_reaches_the_answer_call_which_lists_the_drafts_by_key() -> None:
-    chat = V2Chat(STOP, STOP, answer_json("Rien de nouveau."))  # no tool: the reminder, then the answer
+    chat = Chat(STOP, STOP, answer_json("Rien de nouveau."))  # no tool: the reminder, then the answer
     chat.ask("/point")
     answer_system = str(chat.model.seen[-1][0].content)
     assert "« Point du jour » (/point, version 2)" in answer_system
     assert "chacune par sa clé, `[US-<n>](US-<n>)`" in answer_system
 
-    plain = V2Chat(STOP, STOP, answer_json("Bonjour."))
+    plain = Chat(STOP, STOP, answer_json("Bonjour."))
     plain.ask("Bonjour")
     assert "Compétence en cours" in str(plain.model.seen[-1][0].content)
     assert "Point du jour" not in str(plain.model.seen[-1][0].content)
@@ -307,7 +302,7 @@ def test_the_request_just_under_the_cut_line_is_named_with_its_own_position() ->
         ]
     )
 
-    class Planned(V2Data):
+    class Planned(FakeData):
         async def plan(self, lens: str | None) -> Any:
             return plan
 

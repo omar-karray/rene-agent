@@ -23,20 +23,17 @@ from app.assistant.memory.history import current, earlier, message_tokens
 from app.assistant.memory.results import fit_results, turn_data
 from app.assistant.skills.model import Skill
 from app.assistant.skills.registry import NONE, active_text, catalogue
-from app.assistant.tools.sets.names import ToolSetName
 from app.assistant.tools.sets.toolset import ToolSet
-from app.assistant.tools.sets.v1 import V1
-from app.core.prompts import Prompt, load_prompt
+from app.assistant.tools.sets.v2 import V2
+from app.core.prompts import load_prompt
 
 log = logging.getLogger(__name__)
 
 
 SYSTEM = load_prompt("assistant_system")
 ANSWER = load_prompt("assistant_answer")
-# The no-tool reminder: one file for both sets, the bound set's readers written in by code (`ToolSet.readers`,
-# ADR-075).
+# The no-tool reminder: one file, the bound tools' readers written in by code (`ToolSet.readers`, ADR-075).
 NUDGE = load_prompt("assistant_nudge")
-NUDGES: dict[ToolSetName, Prompt] = {"v1": NUDGE, "v2": NUDGE}
 
 
 NO_TOOL = "(aucun outil appelé pour cette question)"  # the answer call's data when no tool ran
@@ -80,7 +77,7 @@ def tool_view(
     budget: ContextBudget,
     *,
     writes: bool = False,
-    toolset: ToolSet = V1,
+    toolset: ToolSet = V2,
     skill: Skill | None = None,
 ) -> tuple[list[BaseMessage], Report]:
     """The agent's view and its budget report. The stable part first, so the model server reuses its prompt
@@ -99,9 +96,7 @@ def tool_view(
         SYSTEM.render_user(question=question, contexte=screen, focus=focus, activite=activity)
     )
     reminded = state.get("nudged") and state.get("rounds", 0) == 0  # until a tool has run this turn
-    nudge = (
-        [HumanMessage(NUDGES[toolset.name].render_user(lecteurs=toolset.readers(bound)))] if reminded else []
-    )
+    nudge = [HumanMessage(NUDGE.render_user(lecteurs=toolset.readers(bound)))] if reminded else []
     sizes = {
         "instructions": estimate_tokens(system) + sum(message_tokens(m) for m in nudge),
         "tools": toolset.tokens(writes, None if skill is None else skill.tools),

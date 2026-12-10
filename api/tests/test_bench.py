@@ -252,12 +252,13 @@ def test_the_bench_message_carries_the_slot_s_provider_and_model() -> None:
 
 
 def test_a_chat_may_name_its_tool_set_and_the_message_carries_it() -> None:
-    """The workbench compares the classic tools and the six chat by chat (ADR-073), as it compares models; a
-    choice stored by the browser before ADR-084 names a set by its old name, read as today's."""
+    """A chat may name its tool set (ADR-073) and the message carries it. René has one set since TC.35: a
+    choice stored by the browser under a retired name (`v1`, `classic`, `six`) is read as `v2`, silently
+    (ADR-110); an unknown name is still refused."""
     v2 = ModelChoice(provider="local", tools="v2")
     assert message_of("Combien ?", None, v2).tools == "v2"
-    assert ModelChoice(provider="local", tools="six").tools == "v2"  # type: ignore[arg-type]
-    assert ModelChoice.model_validate({"provider": "local", "tools": "classic"}).tools == "v1"
+    for retired in ("v1", "classic", "six"):
+        assert ModelChoice.model_validate({"provider": "local", "tools": retired}).tools == "v2", retired
     with pytest.raises(ValidationError):
         ModelChoice.model_validate({"provider": "local", "tools": "nine"})
 
@@ -531,7 +532,7 @@ class RunsOf:
 def test_a_bench_question_is_a_real_turn_of_a_fresh_console_thread(tmp_path: Path) -> None:
     write_set(tmp_path, question_set())
     chat = Chat(
-        with_usage(tool_call("search_feedback", query="Gantt"), 1200, 20),
+        with_usage(tool_call("search", scope="feedback", query="Gantt"), 1200, 20),
         with_usage(STOP, 1500, 2),
         with_usage(answer_json("Deux retours : [FB-101](FB-101), [FB-102](FB-102)."), 1800, 60),
     )
@@ -556,8 +557,8 @@ def test_a_bench_question_is_a_real_turn_of_a_fresh_console_thread(tmp_path: Pat
     assert latest["answer"] == "Deux retours : [FB-101](FB-101), [FB-102](FB-102)."
     assert latest["refs"] == ["FB-101", "FB-102"]
     assert [(t["name"], t.get("auto", False)) for t in latest["tools"]] == [
-        ("get_object", True),  # TH-72, named in the question: fetched by code first
-        ("search_feedback", False),
+        ("get_items", True),  # TH-72, named in the question: fetched by code first
+        ("search", False),
     ]
     assert (latest["input_tokens"], latest["output_tokens"]) == (4500, 82)
     assert (latest["provider"], latest["model"], latest["run_id"]) == ("local", "gemma-test", 1)
@@ -894,21 +895,20 @@ def test_an_answer_reads_its_tool_set_from_its_run_row_without_a_column() -> Non
     assert "toolset" not in {c.name for c in BenchAnswer.__table__.columns}  # no migration (ADR-073)
 
 
-def test_launch_all_with_one_model_and_two_tool_sets_names_the_session_by_both(bench: Bench) -> None:
-    """A = medium · v1, B = medium · v2 (ADR-073): each chat's answers say which set answered and its revision
-    (ADR-084), and the session is named by both. A body naming a set by its old name (`classic`) is read as
-    today's."""
+def test_launch_all_with_a_retired_tool_set_runs_today_s_and_names_the_session_by_it(bench: Bench) -> None:
+    """Each chat's answers say which set answered and its revision (ADR-084), and the session is named by
+    them. A body naming a retired set (`v1`, `classic`) runs on `v2` (ADR-110); an unknown one is refused."""
     sid = bench.session()
     medium = {"provider": "mistral", "model": "mistral-medium-test"}
-    chats = {"a": {**medium, "tools": "classic"}, "b": {**medium, "tools": "v2"}}
+    chats = {"a": {**medium, "tools": "classic"}, "b": {**medium, "tools": "v1"}}
     assert _ask_all(bench, sid, chats, "alone").status_code == 202
     detail = bench.settle(sid)
     latest = {s: detail["questions"][0]["chats"][s]["latest"] for s in "ab"}
     assert {s: (a["toolset"], a["toolset_revision"]) for s, a in latest.items()} == {
-        "a": ("v1", "v1.0"),
+        "a": ("v2", "v2.6"),
         "b": ("v2", "v2.6"),
     }
-    assert detail["session"]["name"] == "A mistral-medium-test · v1.0 · B mistral-medium-test · v2.6"
+    assert detail["session"]["name"] == "A mistral-medium-test · v2.6 · B mistral-medium-test · v2.6"
     bad = {"a": {**medium, "tools": "nine"}}
     assert _ask_all(bench, sid, bad, "alone").status_code == 422
 

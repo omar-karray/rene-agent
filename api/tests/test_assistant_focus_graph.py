@@ -21,7 +21,7 @@ from app.assistant.memory.history import TOOLS_USED
 from app.assistant.refs import ObjectRef
 from app.assistant.tools.result import ToolResult
 from app.assistant.tools.sets.toolset import WRITE_TOOLS
-from app.assistant.tools.sets.v1 import V1
+from app.assistant.tools.sets.v2 import V2
 from tests.assistant.support.chat import STOP, THREAD, Chat, Collide
 from tests.fakes import answer_json, tool_call
 
@@ -49,7 +49,9 @@ class FocusChat(Chat):
         return asyncio.run(write_focus(self.context(), THREAD, primary, working))
 
     def prefetched(self, turn_events: list[dict[str, Any]]) -> list[str]:
-        return [e["args"]["ref"] for e in turn_events if e["type"] == "tool_call" and e.get("auto")]
+        return [
+            r for e in turn_events if e["type"] == "tool_call" and e.get("auto") for r in e["args"]["refs"]
+        ]
 
     def turn_events(self, turn: int) -> list[dict[str, Any]]:
         """The events of one turn (1-based), from its `user` event to the next."""
@@ -91,7 +93,7 @@ def test_what_the_po_named_is_the_focus_and_celle_ci_reads_it_again_next_turn() 
 
 def test_the_others_are_the_last_list_without_the_subject() -> None:
     chat = FocusChat(
-        tool_call("get_ranking", top=2),
+        tool_call("list_items", type="request", sort="rank", limit=2),
         STOP,
         answer_json("[Export Gantt PDF](REQ-11) puis [SSO SAML](REQ-12)."),
         STOP,
@@ -189,7 +191,7 @@ def test_on_a_new_thread_the_selection_is_a_hint_not_the_subject() -> None:
 
 
 def test_an_object_the_model_fetched_never_becomes_the_subject() -> None:
-    chat = FocusChat(tool_call("get_object", ref="TH-1"), STOP, answer_json("Le thème monte."))
+    chat = FocusChat(tool_call("get_items", refs=["TH-1"]), STOP, answer_json("Le thème monte."))
     chat.ask("Qu'est-ce qui monte le plus ?")
     assert chat.focus().primary is None and not chat.focus().holds(TH1)
 
@@ -198,7 +200,7 @@ def test_a_list_the_model_fetched_is_the_working_set_never_the_subject() -> None
     chat = FocusChat(
         STOP,
         answer_json("[Export Gantt PDF](REQ-11) est 1re."),
-        tool_call("get_ranking", top=2),
+        tool_call("list_items", type="request", sort="rank", limit=2),
         STOP,
         answer_json("[Export Gantt PDF](REQ-11) puis [SSO SAML](REQ-12)."),
     )
@@ -212,8 +214,8 @@ def test_a_list_the_model_fetched_is_the_working_set_never_the_subject() -> None
 def test_an_object_fetched_after_customer_words_never_enters_the_focus() -> None:
     """Rule 11: the search read quotes; the model's next fetch may have been chosen by one of them."""
     chat = FocusChat(
-        tool_call("search_feedback", query="Gantt"),
-        tool_call("get_object", ref="REQ-12"),
+        tool_call("search", scope="feedback", query="Gantt"),
+        tool_call("get_items", refs=["REQ-12"]),
         STOP,
         answer_json("Voir [#101](FB-101)."),
     )
@@ -320,7 +322,9 @@ def test_the_instructions_stay_byte_for_byte_the_same_while_screen_and_focus_cha
 
 def test_each_call_reports_its_tokens_per_block_in_the_run_s_stats() -> None:
     chat = FocusChat(
-        tool_call("get_ranking", top=2), STOP, answer_json("[Export Gantt PDF](REQ-11) est 1re.")
+        tool_call("list_items", type="request", sort="rank", limit=2),
+        STOP,
+        answer_json("[Export Gantt PDF](REQ-11) est 1re."),
     )
     outcome = chat.ask("Quel est le top 2 ?", page("priorisation", "request", 12))
 
@@ -328,7 +332,7 @@ def test_each_call_reports_its_tokens_per_block_in_the_run_s_stats() -> None:
     assert [c["call"] for c in stats["context"]] == ["agent", "agent", "answer"]
     first, second, answering = stats["context"]
     assert list(first["blocks"]) == list(BLOCKS)
-    assert first["blocks"]["tools"] == V1.tokens(False) and answering["blocks"]["tools"] == 0
+    assert first["blocks"]["tools"] == V2.tokens(False) and answering["blocks"]["tools"] == 0
     assert first["blocks"]["results"] == 0 < second["blocks"]["results"]
     assert first["blocks"]["screen"] > 0 and first["blocks"]["focus"] > 0
     assert all(c["total"] == sum(c["blocks"].values()) for c in stats["context"])
@@ -343,8 +347,8 @@ def test_the_oldest_results_of_a_turn_become_their_keys_when_even_abridged_they_
     """Past the abridged form (ADR-072, `tests/test_assistant_citations.py`), a result is its keys, under a
     note that says its figures are gone (never « déjà lu plus haut »: the model may never have seen it)."""
     chat = FocusChat(
-        tool_call("get_themes"),
-        tool_call("get_ranking", top=2),
+        tool_call("list_items", type="theme"),
+        tool_call("list_items", type="request", sort="rank", limit=2),
         STOP,
         answer_json("[Export Gantt PDF](REQ-11) est 1re."),
         budget=ContextBudget(results=10),

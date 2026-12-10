@@ -18,19 +18,17 @@ from app.analysis.views import NeedView
 from app.assistant.checkpoint import read_focus
 from app.assistant.graph.state import AssistantContext
 from app.assistant.memory.focus import card_of
-from app.assistant.refs import ObjectRef
+from app.assistant.refs import ObjectRef, parse_ref
 from app.assistant.tools.args import CompactArgs, compact_schema
 from app.assistant.tools.env import ToolEnv
 from app.assistant.tools.readers import items as items_reader
 from app.assistant.tools.readers.activity import SPEC as ACTIVITY_SPEC
 from app.assistant.tools.readers.activity import get_activity
 from app.assistant.tools.readers.items import GetItemsArgs
-from app.assistant.tools.readers.objects import GetObjectArgs, trend_facts
+from app.assistant.tools.readers.objects import FETCHABLE, fetch_object, trend_facts
 from app.assistant.tools.result import ToolError, ToolResult, figures
 from app.assistant.tools.sets.names import stored_toolset
 from app.assistant.tools.sets.registry import TOOLSETS
-from app.assistant.tools.sets.toolset import WRITE_TOOLS
-from app.assistant.tools.sets.v1 import V1, V1_TOOLS
 from app.assistant.tools.sets.v2 import ACTIVITY, V2, V2_NAMES, V2_TOOLS, v2_notes, v2_words
 from app.assistant.tools.text import defuse
 from app.assistant.views import system_text
@@ -39,19 +37,18 @@ from app.screens.feed import Cursor
 from tests.assistant.support.backlog import WORLD as BACKLOG
 from tests.assistant.support.backlog import BacklogData
 from tests.assistant.support.canon import CanonData
-from tests.assistant.support.chat import STOP, THREAD
+from tests.assistant.support.chat import STOP, THREAD, Chat
 from tests.assistant.support.knowledge import KnowledgeData, section_id
-from tests.assistant.support.world import NOW, FakeData, FakeDrafts, card
-from tests.assistant.support.world_v2 import NEED_VIEWS, V2Chat, V2Data
+from tests.assistant.support.world import NEED_VIEWS, NOW, FakeData, FakeDrafts, card
 from tests.fakes import answer_json, tool_call
 from tests.retrieval.support.knowledge import indexed, make_repo, searcher
 
 # ── The world: test_assistant_tools' fixtures, and the reads only the six make ──────────────────────
 
 
-def run(name: str, args: dict[str, Any], data: V2Data | None = None) -> ToolResult:
+def run(name: str, args: dict[str, Any], data: FakeData | None = None) -> ToolResult:
     tool = V2_TOOLS[name]
-    tool_env = ToolEnv(data=data or V2Data(), drafts=FakeDrafts())
+    tool_env = ToolEnv(data=data or FakeData(), drafts=FakeDrafts())
     return asyncio.run(tool.run(tool.spec.args.model_validate(args), tool_env))
 
 
@@ -79,13 +76,6 @@ def test_a_compact_schema_keeps_what_the_model_reads_and_drops_the_rest() -> Non
     }
     with pytest.raises(ValidationError):
         Args.model_validate({"other": 1})  # still strict
-
-
-def test_v2_costs_fewer_tokens_than_v1_and_shares_the_write_tool() -> None:
-    assert V2.tokens(False) < V1.tokens(False)
-    for toolset in TOOLSETS.values():
-        assert toolset.tokens(True) > toolset.tokens(False)
-        assert set(toolset.bound(True)) - set(toolset.reads) == set(WRITE_TOOLS)
 
 
 def test_every_v2_description_says_which_questions_it_answers_and_names_no_v1_tool() -> None:
@@ -136,50 +126,52 @@ def _world(kind: str, tmp_path: Path) -> tuple[str, FakeData]:
         )
         section = section_id(store, source, "fr", slug, anchor)
         return f"{kind}:{section}", KnowledgeWorld(searcher(store))
-    return {"request": "REQ-11", "theme": "TH-1", "feedback": "FB-102", "story": "US-7"}[kind], V2Data()
+    return {"request": "REQ-11", "theme": "TH-1", "feedback": "FB-102", "story": "US-7"}[kind], FakeData()
 
 
-# What the six add to classic's object, per type: a feedback's needs carry their request and their quotes.
+# What the six add to the fetcher's object, per type: a feedback's needs carry their request and quotes.
 V2_ADDS: dict[str, set[str]] = {"feedback": {"request_ref", "citations"}}
 
 
-def _holds(v2: Any, v1: Any, path: str = "") -> list[str]:
-    """Where the six's object differs from classic's, but for what it adds (a field more in a row)."""
-    if isinstance(v1, dict) and isinstance(v2, dict):
-        missing = [f"{path}.{k}: absent" for k in v1 if k not in v2]
-        return missing + [d for k in v1 if k in v2 for d in _holds(v2[k], v1[k], f"{path}.{k}")]
-    if isinstance(v1, list) and isinstance(v2, list) and len(v2) == len(v1):
-        return [d for i, (a, b) in enumerate(zip(v2, v1, strict=True)) for d in _holds(a, b, f"{path}[{i}]")]
-    return [] if v2 == v1 else [f"{path}: {v2!r} != {v1!r}"]
+def _holds(v2: Any, want: Any, path: str = "") -> list[str]:
+    """Where the six's object differs from the fetcher's, but for what it adds (a field more in a row)."""
+    if isinstance(want, dict) and isinstance(v2, dict):
+        missing = [f"{path}.{k}: absent" for k in want if k not in v2]
+        return missing + [d for k in want if k in v2 for d in _holds(v2[k], want[k], f"{path}.{k}")]
+    if isinstance(want, list) and isinstance(v2, list) and len(v2) == len(want):
+        return [
+            d for i, (a, b) in enumerate(zip(v2, want, strict=True)) for d in _holds(a, b, f"{path}[{i}]")
+        ]
+    return [] if v2 == want else [f"{path}: {v2!r} != {want!r}"]
 
 
-def _added(v2: Any, v1: Any) -> set[str]:
-    """The field names the six's object has that classic's has not, at any depth."""
-    if isinstance(v1, dict) and isinstance(v2, dict):
-        return {k for k in v2 if k not in v1} | {n for k in v1 if k in v2 for n in _added(v2[k], v1[k])}
-    if isinstance(v1, list) and isinstance(v2, list):
-        return {n for a, b in zip(v2, v1, strict=False) for n in _added(a, b)}
+def _added(v2: Any, want: Any) -> set[str]:
+    """The field names the six's object has that the fetcher's has not, at any depth."""
+    if isinstance(want, dict) and isinstance(v2, dict):
+        return {k for k in v2 if k not in want} | {n for k in want if k in v2 for n in _added(v2[k], want[k])}
+    if isinstance(want, list) and isinstance(v2, list):
+        return {n for a, b in zip(v2, want, strict=False) for n in _added(a, b)}
     return set()
 
 
 @pytest.mark.parametrize(
     "kind", ["request", "theme", "feedback", "story", "backlog", "account", "module", "wiki", "doc"]
 )
-def test_one_object_read_by_its_key_is_the_v1_object(kind: str, tmp_path: Path) -> None:
-    """Lane v2.2 (ADR-084): `get_items` on one key shows the object `get_object` shows, built by the same
-    fetcher (no second projection), in the six's words; what it adds is named (`SIX_ADDS`); its citable refs
-    are classic's. P5's golden pass: the six's summary lost 3 of 11 object questions on both models."""
+def test_one_object_read_by_its_key_is_the_fetcher_s_object(kind: str, tmp_path: Path) -> None:
+    """Lane v2.2 (ADR-084): `get_items` on one key shows the object its fetcher builds (`fetch_object`, no
+    second projection), in the six's words; what it adds is named (`V2_ADDS`); its citable refs are the
+    fetcher's. P5's golden pass: the six's summary lost 3 of 11 object questions on both models."""
     key, data = _world(kind, tmp_path)
     tool_env = ToolEnv(data=data, drafts=FakeDrafts({12: card()}))
-    v1 = asyncio.run(V1_TOOLS["get_object"].run(GetObjectArgs.model_validate({"ref": key}), tool_env))
+    fetched = asyncio.run(fetch_object(parse_ref(key, FETCHABLE), tool_env))
     v2 = asyncio.run(V2_TOOLS["get_items"].run(GetItemsArgs.model_validate({"refs": [key]}), tool_env))
 
     (item,) = v2.data["items"]
-    expected = v2_notes(v1.data)
+    expected = v2_notes(fetched.data)
     assert _holds(item, expected) == []
     assert _added(item, expected) == V2_ADDS.get(kind, set())
-    assert v2.refs == v1.refs  # what an answer may cite: the object's keys, as in classic
-    assert v2.links == v1.links
+    assert v2.refs == fetched.refs  # what an answer may cite: the object's keys, as the fetcher gives them
+    assert v2.links == fetched.links
 
 
 def test_a_list_row_keeps_one_shape_with_its_relations_as_counts_and_five_keys() -> None:
@@ -223,7 +215,7 @@ def test_a_key_with_no_object_is_missing_with_the_reason_in_v2_words() -> None:
 
 
 def test_a_merged_key_is_read_at_its_new_key_and_says_so() -> None:
-    data = V2Data(merged={ObjectRef("request", 15): ObjectRef("request", 11)})
+    data = FakeData(merged={ObjectRef("request", 15): ObjectRef("request", 11)})
     result = run("get_items", {"refs": ["REQ-15"]}, data)
 
     assert result.data["redirected"] == [{"from": "REQ-15", "to": "REQ-11", "comment": "fusionnée par la PO"}]
@@ -309,7 +301,7 @@ def test_a_list_pages_with_its_cursor_and_its_total_does_not_move() -> None:
 
 
 def test_feedback_lists_page_flux_and_take_flux_s_own_count_as_total() -> None:
-    data = V2Data()
+    data = FakeData()
     result = run("list_items", {"type": "feedback", "channel": "email", "days": 30, "limit": 2}, data)
 
     assert result.data["total"] == 37  # Flux's count for the filters, never the rows shown
@@ -366,7 +358,7 @@ def test_stories_are_listed_with_their_request_and_plane_keys() -> None:
 
 
 def test_a_feedback_count_is_count_feedback_s_with_its_split() -> None:
-    data = V2Data()
+    data = FakeData()
     result = run("count_items", {"type": "feedback", "group_by": "channel", "account": "ACC-05"}, data)
 
     assert (result.data["total"], result.data["accounts"]) == (37, 9)
@@ -385,8 +377,8 @@ def test_other_types_are_counted_and_split_by_code() -> None:
 # ── search ──────────────────────────────────────────────────────────────────────────────────────────
 
 
-def test_search_runs_the_v1_search_of_its_scope_with_rows_as_items() -> None:
-    data = V2Data()
+def test_search_runs_its_scope_s_reader_with_rows_as_items() -> None:
+    data = FakeData()
     result = run("search", {"query": "export Gantt", "scope": "feedback", "limit": 2}, data)
 
     assert result.data["scope"] == "feedback" and "extrait" in result.data  # an excerpt, never a count
@@ -432,7 +424,7 @@ def test_a_trend_carries_its_signed_difference_written_by_code_both_sets() -> No
     assert falling["ecart"].startswith("-3 ") and Decimal(3) in figures(falling)  # the check reads 3
     assert trend_facts(4, 4)["ecart"].startswith("0 ")
     (theme,) = run("get_items", {"refs": ["TH-1"]}).data["items"]
-    assert theme["trend"]["ecart"].startswith("+4 ")  # the six's object: classic's
+    assert theme["trend"]["ecart"].startswith("+4 ")  # the six's object: the fetcher's
 
 
 def test_sections_to_read_next_are_shown_but_no_relation() -> None:
@@ -468,22 +460,17 @@ def test_the_descriptions_tell_the_docs_from_the_wiki_the_triage_and_the_period(
     assert "kind=bug, status=new" in counting and "tous les bugs : sans status" in counting
     assert "kind=bug sans status : le tri des bugs" in V2_TOOLS["list_items"].spec.description
     assert "days seulement si la question nomme une période" in V2_TOOLS["count_items"].spec.description
-    # the reminder's lines of both sets say the same of each corpus (`gists`)
-    assert "la documentation de René, la tienne" in V1.gists["search_docs"]
+    # the reminder's lines say the same of each corpus (`gists`)
     assert "la documentation de René, la tienne" in V2.gists["search"]
-    assert "le wiki interne de Cadenza" in V1.gists["search_wiki"]
     assert "le wiki interne de Cadenza" in V2.gists["search"]
-    assert "le tri des bugs" in V1.gists["get_bug_triage"] and "le tri des bugs" in V2.gists["list_items"]
-    assert "by_rene" in V1.gists["search_backlog"] and "by_rene" in V2.gists["list_items"]
+    assert "le tri des bugs" in V2.gists["list_items"] and "by_rene" in V2.gists["list_items"]
 
 
 # ── The flag ────────────────────────────────────────────────────────────────────────────────────────
 
 
-def test_the_instructions_name_each_set_s_reader() -> None:
-    v1 = system_text(datetime(2026, 12, 4, tzinfo=UTC), V1)
+def test_the_instructions_name_the_set_s_reader() -> None:
     v2 = system_text(datetime(2026, 12, 4, tzinfo=UTC), V2)
-    assert "lu avec `get_object` avant toi" in v1 and "`ref` de `get_object` est toujours une clé (" in v1
     assert (
         "lu avec `get_items` avant toi" in v2
         and "`refs` de `get_items` est toujours une liste de clés (" in v2
@@ -491,19 +478,16 @@ def test_the_instructions_name_each_set_s_reader() -> None:
     assert "get_object" not in v2
 
 
-def test_the_flag_picks_v2_by_default_and_v1_stays_selectable_old_names_read_as_new() -> None:
-    """Lane E5 (ADR-082): P5 decided, the six (v2 since ADR-084) are the product's default; the classic set
-    (v1) is still accepted, and so are the old names, read as the new ones. The graph's own default stays v1
-    on purpose: the product always passes the setting's set, and the graph tests' fixture world speaks
-    classic."""
+def test_the_flag_runs_v2_and_a_retired_name_chosen_runs_it_too() -> None:
+    """TC.35 (ADR-110): v2, the six general tools, is René's one set. A choice that names a retired set
+    (`v1`, `classic`, `six`) runs v2, silently; an unknown name is still refused. The graph's own default is
+    v2 too."""
     assert Settings.model_fields["assistant_tools"].default == "v2"
-    assert Settings.model_validate({"assistant_tools": "v1"}).assistant_tools == "v1"
-    assert Settings.model_validate({"assistant_tools": "classic"}).assistant_tools == "v1"
-    assert Settings.model_validate({"assistant_tools": "six"}).assistant_tools == "v2"
+    for retired in ("v1", "classic", "six", "v2"):
+        assert Settings.model_validate({"assistant_tools": retired}).assistant_tools == "v2", retired
     with pytest.raises(ValidationError):
         Settings.model_validate({"assistant_tools": "nine"})
-    assert AssistantContext.__dataclass_fields__["toolset"].default is V1
-    assert set(V1.reads) == set(V1_TOOLS)
+    assert AssistantContext.__dataclass_fields__["toolset"].default is V2
     assert list(V2.reads) == [
         "get_items",
         "list_items",
@@ -519,18 +503,19 @@ def test_the_flag_picks_v2_by_default_and_v1_stays_selectable_old_names_read_as_
 
 def test_the_env_names_a_set_by_its_old_name_too(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("ASSISTANT_TOOLS", "classic")
-    assert Settings().assistant_tools == "v1"
+    assert Settings().assistant_tools == "v2"  # retired: today's set runs
     monkeypatch.setenv("ASSISTANT_TOOLS", "six")
     assert Settings().assistant_tools == "v2"
 
 
-def test_each_set_has_its_name_and_its_revision() -> None:
-    """ADR-084: v1.0 the classic set; v2.0 ADR-068's six, v2.1 lane E5's, v2.2 lane v2.2's, v2.3 ADR-091's,
-    v2.4 ADR-099's, v2.5 its amendment, v2.6 ADR-100."""
-    assert [(s.name, s.revision) for s in TOOLSETS.values()] == [("v1", "v1.0"), ("v2", "v2.6")]
+def test_the_set_has_its_name_and_its_revision_and_records_keep_theirs() -> None:
+    """ADR-084: v2.0 ADR-068's six, v2.1 lane E5's, v2.2 lane v2.2's, v2.3 ADR-091's, v2.4 ADR-099's, v2.5
+    its amendment, v2.6 ADR-100. v1.0, the classic set, is gone (TC.35); records that say it ran keep it."""
+    assert [(s.name, s.revision) for s in TOOLSETS.values()] == [("v2", "v2.6")]
     assert all(s.revision.startswith(f"{s.name}.") for s in TOOLSETS.values())
-    # a stored record's set (a run's stats, the bench's join): an old name read as today's, nothing rewritten
-    assert [stored_toolset(v) for v in ("six", "classic", "v2", "", None, "other")] == [
+    # a stored record's set (a run's stats, the bench's join): an old name read as what it meant, never v2
+    assert [stored_toolset(v) for v in ("v1", "six", "classic", "v2", "", None, "other")] == [
+        "v1",
         "v2",
         "v1",
         "v2",
@@ -544,7 +529,7 @@ def test_each_set_has_its_name_and_its_revision() -> None:
 
 
 def test_a_turn_binds_v2_and_tells_the_model_its_reader() -> None:
-    chat = V2Chat(STOP, STOP, answer_json("Bonjour !"))
+    chat = Chat(STOP, STOP, answer_json("Bonjour !"))
     chat.ask("Bonjour")
 
     assert [t["function"]["name"] for t in chat.model.tools[0]] == list(V2.reads)
@@ -554,7 +539,7 @@ def test_a_turn_binds_v2_and_tells_the_model_its_reader() -> None:
 
 
 def test_a_named_object_is_prefetched_with_get_items_and_becomes_the_focus_with_its_card() -> None:
-    chat = V2Chat(STOP, answer_json("[Export Gantt PDF](REQ-11) est 1re."))
+    chat = Chat(STOP, answer_json("[Export Gantt PDF](REQ-11) est 1re."))
     chat.ask("Où en est la demande 11 ?")
 
     call = next(e for e in chat.events if e["type"] == "tool_call")
@@ -567,7 +552,7 @@ def test_a_named_object_is_prefetched_with_get_items_and_becomes_the_focus_with_
 
 
 def test_a_list_the_model_asked_for_becomes_the_working_set_with_cards() -> None:
-    chat = V2Chat(
+    chat = Chat(
         tool_call("list_items", type="request", sort="rank"),
         STOP,
         answer_json("[Export Gantt PDF](REQ-11) puis [SSO SAML](REQ-12)."),

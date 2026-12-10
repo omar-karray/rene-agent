@@ -1,6 +1,6 @@
 """« Analyser les retours » (TC.37): the guided analysis as a René skill driven by code, offline.
 
-The chat runs on a scripted chat model (`V2Chat`); the guided session is the real one (graph, session layer,
+The chat runs on a scripted chat model (`Chat`); the guided session is the real one (graph, session layer,
 change service) on the fake analysis world of `test_analysis_guided` (five unread feedback, fake reading and
 writing models, an in-memory checkpointer). What a test checks: which messages code runs as a step with no
 chat-model call, what the step leaves in the thread (the text code wrote, the data the chat draws), the
@@ -30,11 +30,10 @@ from app.assistant.turn import TurnOutcome, run_turn
 from tests.analysis.support.guided import FLAGGED, PRAISE, SMS, TWO, World
 from tests.assistant.support.api import connect, follow, thread_of
 from tests.assistant.support.chat import STOP, THREAD, Chat
-from tests.assistant.support.world_v2 import V2Chat
 from tests.fakes import answer_json
 
 
-class GuidedChat(V2Chat):
+class GuidedChat(Chat):
     """René's chat with the guided session of `world` (the Flux panel's), and `busy`: another run's reason."""
 
     def __init__(self, world: World, *script: Any) -> None:
@@ -347,14 +346,10 @@ def test_a_refused_title_a_resume_with_nothing_stopped_and_oui_with_nothing_wait
     assert chat.step()["refused"] == "nothing_waiting" and chat.text().startswith("Aucune proposition")
 
 
-def test_without_a_session_here_the_command_says_so_and_on_v1_it_is_no_command() -> None:
-    chat = V2Chat()
+def test_without_a_session_here_the_command_says_so() -> None:
+    chat = Chat()
     chat.ask("/analyser")
     assert chat.answers()[-1]["guided"]["refused"] == "unavailable" and chat.model.seen == []
-
-    legacy = Chat(STOP, STOP, answer_json("Bonjour."))  # v1: no skill, the command is a plain message
-    legacy.ask("/analyser")
-    assert "guided" not in legacy.answers()[-1] and legacy.model.seen  # René answered it
 
 
 # ── What René says of each step ─────────────────────────────────────────────────────────────────

@@ -11,8 +11,9 @@ Pure: no I/O, no model call (hard rule 1, code computes). Each function says how
   before the model (the prefetch: its call id starts with `pre-`, its chip says `auto`) that the question
   accepts counts as « resolved by code ». A question that accepts no tool passes when René calls none. In a
   `v2` turn (ADR-068), each v1 tool a question names is the v2 call that replaces it (`V2_CHOICES`). A
-  turn's set is `v1` or `v2`; older stored names are read as them (`as_toolset`, ADR-084), so every
-  recorded run or test card scores on its own set.
+  turn's recorded set is `v1` or `v2`; older stored names are read as them (`as_toolset`, ADR-084), so every
+  recorded run or test card scores on its own set. René runs `v2` only since TC.35 (ADR-110); the v1 names
+  stay as the words a question uses for the tools it expects (`QUESTION_TOOLS`).
 - **Figures** (`stated_numbers`): the numbers an answer states, as René's own check reads them (links, keys
   and list markers aside), a number grouped by thousands (« 1 000 ») read whole; « 5.0 » is 5. An expected
   figure may also be stated in French words (`stated_figures`: « deux » to « douze », « vingt »,
@@ -38,16 +39,16 @@ from typing import Any
 from app.assistant.answers.check import prose
 from app.assistant.checks.oracles import Cite, Figure, figures_in, fold
 from app.assistant.refs import OBJECT_TYPES, RefError, links, parse_ref
-from app.assistant.tools.sets.names import TOOLSET_NAMES, ToolSetName, stored_toolset
+from app.assistant.tools.sets.names import RECORDED_TOOLSETS, RecordedToolSet, stored_toolset
 
-ToolSet = ToolSetName  # `v1` | `v2` (ADR-084)
+ToolSet = RecordedToolSet  # what a turn ran: `v1` | `v2` (ADR-084); only `v2` runs today (ADR-110)
 
 
 def as_toolset(value: object, default: ToolSet = "v1") -> ToolSet:
-    """The tool set a record names, an older stored name read as today's; `default` when it names
+    """The tool set a record names, an older stored name read as the one it meant; `default` when it names
     none, or none this scorer knows."""
     named = stored_toolset(value)
-    return named if named in TOOLSET_NAMES else default
+    return named if named in RECORDED_TOOLSETS else default
 
 
 Ref = tuple[str, int]  # an object as (type, id)
@@ -107,6 +108,27 @@ V2_CHOICES: dict[str, tuple[Choice, ...]] = {
     "get_news": (_v2("get_activity"),),
     "list_stories": (_v2("list_items", type="story"),),
 }
+
+
+# The words a question uses for the tools it expects (a set file's `tools`, a generated angle's): v1's
+# thirteen read tools, in their order, each scored on the v2 calls that replace it (`V2_CHOICES`), and the
+# tools both sets share, which are themselves. René runs v2 only (ADR-110); these names stay the questions'
+# vocabulary, so no set file is rewritten.
+SHARED_TOOLS: tuple[str, ...] = ("get_method", "get_activity", "draft_story")
+QUESTION_TOOLS: tuple[str, ...] = (
+    "search_feedback",
+    "count_feedback",
+    "get_themes",
+    "get_ranking",
+    "get_object",
+    "search_backlog",
+    "search_wiki",
+    "search_docs",
+    "get_product_modules",
+    "list_accounts",
+    "get_bug_triage",
+    *SHARED_TOOLS,
+)
 
 
 def choices(accepted: Collection[str], toolset: str) -> tuple[Choice, ...]:

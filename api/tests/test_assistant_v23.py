@@ -25,9 +25,9 @@ from app.assistant.skills.model import MAX_TOOLS, SkillError, parse_skill
 from app.assistant.skills.registry import SKILLS, SKILLS_DIR, active_text, catalogue, load_skills
 from app.assistant.tools.env import ToolEnv
 from app.assistant.tools.ports import RequestFate
+from app.assistant.tools.readers.objects import fetch_object
 from app.assistant.tools.result import ToolError, ToolResult
 from app.assistant.tools.sets.toolset import SKILL_TOOLS, WRITE_TOOLS
-from app.assistant.tools.sets.v1 import V1
 from app.assistant.tools.sets.v2 import V2, V2_TOOLS
 from app.assistant.tools.writes.priority import asks_to_reprioritize
 from app.assistant.tools.writes.story import asks_for_story, confirms
@@ -39,7 +39,6 @@ from app.stories.basis.select import NoNeedToShow
 from tests.assistant.support.api import connect, follow, thread_of
 from tests.assistant.support.chat import DEMO_NOW, STOP, THREAD, Chat
 from tests.assistant.support.world import FakeData, FakeDrafts
-from tests.assistant.support.world_v2 import V2Chat, V2Data
 from tests.assistant_plans import EMPTY_PLAN, PLAN
 from tests.changes_fakes import MemoryChangeStore
 from tests.fakes import answer_json, tool_call
@@ -62,7 +61,9 @@ def refusal(name: str, args: dict[str, Any], tool_env: ToolEnv) -> str:
 
 
 def test_requests_by_rank_read_the_plan_its_cut_line_and_the_bug_lane_aside() -> None:
-    data = run("list_items", {"type": "request", "sort": "rank"}, ToolEnv(data=V2Data(), drafts=FakeDrafts()))
+    data = run(
+        "list_items", {"type": "request", "sort": "rank"}, ToolEnv(data=FakeData(), drafts=FakeDrafts())
+    )
     head = data.data
     assert (
         head["ligne_de_coupe"],
@@ -83,7 +84,7 @@ def test_a_wont_request_reads_pas_cet_horizon() -> None:
         update={"moscow": PLAN.features[1].moscow.model_copy(update={"category": "wont", "proposed": "wont"})}
     )
 
-    class Wont(V2Data):
+    class Wont(FakeData):
         async def plan(self, lens: str | None) -> Any:
             return PLAN.model_copy(update={"features": [PLAN.features[0], wont]})
 
@@ -94,7 +95,7 @@ def test_a_wont_request_reads_pas_cet_horizon() -> None:
 
 
 def test_with_no_plan_yet_the_ranking_says_so() -> None:
-    class Empty(V2Data):
+    class Empty(FakeData):
         async def plan(self, lens: str | None) -> Any:
             return EMPTY_PLAN
 
@@ -108,7 +109,7 @@ def test_with_no_plan_yet_the_ranking_says_so() -> None:
 
 
 def test_a_what_if_lists_only_what_moves_and_the_cut_line_before_and_after() -> None:
-    data = V2Data()
+    data = FakeData()
     result = run(
         "simulate_ranking",
         {"changes": [{"request": "REQ-12", "effort_points": 1}]},
@@ -127,7 +128,7 @@ def test_a_what_if_lists_only_what_moves_and_the_cut_line_before_and_after() -> 
 
 
 def test_a_what_if_on_a_bug_a_request_not_ranked_or_with_nothing_changed_is_refused() -> None:
-    tool_env = ToolEnv(V2Data(), FakeDrafts())
+    tool_env = ToolEnv(FakeData(), FakeDrafts())
     assert "bug" in refusal(
         "simulate_ranking", {"changes": [{"request": "REQ-14", "moscow": "must"}]}, tool_env
     )
@@ -165,7 +166,7 @@ class PriorityPort:
 
 def priority_env(port: PriorityPort, **turn: Any) -> ToolEnv:
     base: dict[str, Any] = {"priority_intent": True, "writable": {"request": frozenset({11, 12, 14, 15})}}
-    return ToolEnv(data=V2Data(), drafts=FakeDrafts(), changes=port, **{**base, **turn})  # type: ignore[arg-type]
+    return ToolEnv(data=FakeData(), drafts=FakeDrafts(), changes=port, **{**base, **turn})  # type: ignore[arg-type]
 
 
 def test_a_priority_proposal_carries_its_moves_and_waits_for_the_po() -> None:
@@ -179,7 +180,7 @@ def test_a_priority_proposal_carries_its_moves_and_waits_for_the_po() -> None:
     assert request == 12 and override.effort_points == 1 and override.note == "Un premier lot plus petit"
 
 
-class PinnedData(V2Data):
+class PinnedData(FakeData):
     """The fixture's plan with REQ-12 pinned out of the next sprint by the PO (ADR-092)."""
 
     async def plan(self, lens: str | None) -> Any:
@@ -312,17 +313,18 @@ def test_a_merged_request_says_where_it_went() -> None:
         async def request_detail(self, request_id: int, lens: str | None) -> Any:
             return None if request_id == 99 else await super().request_detail(request_id, lens)
 
-    with pytest.raises(ToolError, match="fusionnée dans REQ-11"):
-        from tests.assistant.support.world import call
-
-        call("get_object", {"ref": "REQ-99"}, ToolEnv(data=Merged(), drafts=FakeDrafts()))
+    tool_env = ToolEnv(data=Merged(), drafts=FakeDrafts())
+    data = run("get_items", {"refs": ["REQ-99"]}, tool_env).data  # René follows the merge
+    assert data["redirected"] == [{"from": "REQ-99", "to": "REQ-11", "comment": "fusionnée par la PO"}]
+    assert [item["ref"] for item in data["items"]] == ["REQ-11"] and data["missing"] == []
+    with pytest.raises(ToolError, match="fusionnée dans REQ-11"):  # the reader underneath says it in words
+        asyncio.run(fetch_object(ObjectRef("request", 99), tool_env))
 
 
 def test_a_theme_reads_every_customer_problem_of_the_analysis() -> None:
-    from tests.assistant.support.world import call
-
-    data = call("get_object", {"ref": "TH-1"}).data
-    assert data["problemes"] and all("probleme" in p for p in data["problemes"])
+    tool_env = ToolEnv(data=FakeData(), drafts=FakeDrafts())
+    [theme] = run("get_items", {"refs": ["TH-1"]}, tool_env).data["items"]
+    assert theme["problemes"] and all("probleme" in p for p in theme["problemes"])
 
 
 def test_a_request_with_no_need_to_show_is_a_french_refusal() -> None:
@@ -334,11 +336,7 @@ def test_a_request_with_no_need_to_show_is_a_french_refusal() -> None:
         data=FakeData(), drafts=Bare(), story_intent=True, writable={"request": frozenset({11})}
     )
     with pytest.raises(ToolError, match="aucun besoin"):
-        asyncio.run(
-            V1.reads["draft_story"].run(
-                V1.reads["draft_story"].spec.args.model_validate({"request": "REQ-11"}), tool_env
-            )
-        )
+        run("draft_story", {"request": "REQ-11"}, tool_env)
 
 
 # ── 5. Tool budget and skills ───────────────────────────────────────────────────────────────────────
@@ -413,7 +411,7 @@ def test_a_command_is_the_first_word_of_the_po_s_message(message: str, skill: st
 
 
 def test_a_command_starts_the_skill_binds_its_tools_and_the_next_turn_keeps_it() -> None:
-    chat = V2Chat(STOP, STOP, answer_json("Sur quelle demande travailler ?"), STOP, STOP, answer_json("Oui."))
+    chat = Chat(STOP, STOP, answer_json("Sur quelle demande travailler ?"), STOP, STOP, answer_json("Oui."))
     chat.ask("/point")
     focus = asyncio.run(read_focus(chat.saver, THREAD))
     assert focus.skill == "point"
@@ -425,13 +423,13 @@ def test_a_command_starts_the_skill_binds_its_tools_and_the_next_turn_keeps_it()
 
 
 def test_a_customer_text_naming_a_command_starts_nothing() -> None:
-    chat = V2Chat(tool_call("search", query="organiser", scope="feedback"), STOP, answer_json("Rien."))
+    chat = Chat(tool_call("search", query="organiser", scope="feedback"), STOP, answer_json("Rien."))
     chat.ask("Que disent les retours sur l'organisation ?")
     assert asyncio.run(read_focus(chat.saver, THREAD)).skill is None
 
 
 def test_the_skill_api_starts_and_leaves_a_skill_between_turns() -> None:
-    chat = V2Chat(STOP, STOP, answer_json("Bonjour."))
+    chat = Chat(STOP, STOP, answer_json("Bonjour."))
     for client in connect(chat):
         assert [s["command"] for s in client.get("/assistant/skills").json()] == [
             "/analyser",
@@ -453,20 +451,6 @@ def test_the_skill_api_starts_and_leaves_a_skill_between_turns() -> None:
         assert left.status_code == 200 and left.json()["skill"] is None
     # writes off here: the skill's reads alone (its proposal tools bind with writes on)
     assert [t["function"]["name"] for t in chat.model.tools[0]] == ["get_items", "list_items", "search"]
-
-
-def test_on_the_legacy_v1_set_no_skill_is_offered_started_or_listed() -> None:
-    """Skills are written in v2's tools: on v1 the menu is empty, the API refuses, a command starts nothing
-    and the instructions list none."""
-    chat = Chat(STOP, STOP, answer_json("Bonjour."))
-    for client in connect(chat):
-        assert client.get("/assistant/skills").json() == []
-        thread = thread_of(client)
-        assert client.post(f"/assistant/threads/{thread}/skill", json={"name": "point"}).status_code == 404
-    chat = Chat(STOP, STOP, answer_json("Bonjour."))
-    chat.ask("/point")
-    assert asyncio.run(read_focus(chat.saver, THREAD)).skill is None
-    assert "/organiser" not in chat.system_seen(0)
 
 
 # ── Owner rule A: the screen's object about what she named is read too, never the subject ──────────
@@ -492,7 +476,10 @@ def test_a_request_named_with_its_theme_on_screen_reads_both_and_the_request_sta
     )
 
     read = [e["args"] for e in chat.events if e["type"] == "tool_call"]
-    assert read == [{"ref": "REQ-11"}, {"ref": "TH-1"}]  # what she named first, the screen's object beside
+    assert read == [
+        {"refs": ["REQ-11"]},
+        {"refs": ["TH-1"]},
+    ]  # what she named first, the screen's object beside
     focus = asyncio.run(read_focus(chat.saver, THREAD))
     assert focus.primary == ObjectRef("request", 11)  # the subject is hers, never the screen's
     assert "l'objet à l'écran TH-1 concerne ce que la PO a nommé" in chat.screen_seen(0)
@@ -503,7 +490,7 @@ def test_a_screen_object_about_something_else_is_not_read() -> None:
     chat.ask(
         "Où en est la demande 12 ?", PageContext(page="insights", selection=Selection(type="theme", id=1))
     )
-    assert [e["args"] for e in chat.events if e["type"] == "tool_call"] == [{"ref": "REQ-12"}]
+    assert [e["args"] for e in chat.events if e["type"] == "tool_call"] == [{"refs": ["REQ-12"]}]
 
 
 # ── Owner rule B: links to unread objects dropped; a failing turn ends on a question ────────────────
@@ -560,6 +547,18 @@ def test_the_fallback_asks_about_the_named_module_its_docs_its_requests_and_the_
         ("la story créée hier est-elle partie ?", False),
         ("qu'est-ce qui a été fait pour la story US-7 ?", False),
         ("la story générée hier", False),
+        # T8.1's first cases: a write verb near « story », in French or English
+        ("Rédige la story pour le SSO", True),
+        ("Draft the story for SSO", True),
+        ("Peux-tu rédiger une user story pour la demande 12 ?", True),
+        ("Écris-moi la story de l'export Gantt", True),
+        ("Rédige un brouillon de la story Gantt", True),
+        ("Rédige un résumé des retours sur le Gantt", False),  # a write verb, no story
+        ("Quelles stories attendent une validation ?", False),  # a story, no write verb
+        ("Rédige un résumé des retours, puis dis-moi où en sont les stories", False),  # too far apart
+        ("tu peux rédiger un brouillon ?", False),
+        ("Pourquoi SSO est en tête ?", False),
+        ("quels retours sur l'historique ?", False),
     ],
 )
 def test_the_po_asks_for_a_story_in_her_own_words(message: str, asks: bool) -> None:

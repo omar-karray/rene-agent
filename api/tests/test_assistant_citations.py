@@ -29,8 +29,6 @@ from app.assistant.refs import ObjectRef
 from app.assistant.skills.registry import SKILLS, active_text
 from app.assistant.tools.env import ToolEnv
 from app.assistant.tools.readers.knowledge import keys_in_sections
-from app.assistant.tools.readers.objects import fetch_object
-from app.assistant.tools.sets.v1 import V1
 from app.assistant.tools.sets.v2 import V2
 from app.assistant.tools.tool import render_result
 from app.assistant.views import ANSWER, NUDGE, SYSTEM, system_text
@@ -71,14 +69,15 @@ class BudgetChat(Chat):
 
 
 def tokens_of(key: str, data: FakeData) -> tuple[int, int]:
-    """A request's `get_object` result in tokens, whole and abridged, as the view sends them."""
+    """A request's `get_items` result in tokens, whole and abridged, as the view sends them."""
     from app.assistant.memory.budget import abridge
     from app.assistant.memory.results import ABRIDGED
-    from app.assistant.refs import parse_ref
 
-    result = asyncio.run(fetch_object(parse_ref(key), ToolEnv(data=data, drafts=FakeDrafts())))
-    whole = estimate_tokens(render_result("get_object", result.data))
-    short = estimate_tokens(render_result("get_object", {ABRIDGED: ABRIDGED_NOTE, **abridge(result.data)}))
+    tool = V2.read_tool
+    args = tool.spec.args.model_validate({"refs": [key]})
+    result = asyncio.run(tool.run(args, ToolEnv(data=data, drafts=FakeDrafts())))
+    whole = estimate_tokens(render_result(tool.name, result.data))
+    short = estimate_tokens(render_result(tool.name, {ABRIDGED: ABRIDGED_NOTE, **abridge(result.data)}))
     return whole, short
 
 
@@ -131,7 +130,7 @@ def test_a_figure_only_the_other_request_gave_is_still_refused() -> None:
 def test_a_second_read_of_the_same_object_in_the_turn_is_a_short_note() -> None:
     data = Requests()
     chat = Chat(
-        tool_call("get_object", ref="req-11"),  # code already read it: the prefetch
+        tool_call("get_items", refs=["req-11"]),  # code already read it: the prefetch
         STOP,
         answer_json("[Export Gantt PDF](REQ-11) touche 18 comptes."),
         data=data,
@@ -150,12 +149,12 @@ def test_a_second_read_of_the_same_object_in_the_turn_is_a_short_note() -> None:
 def test_a_read_with_other_arguments_still_runs() -> None:
     data = Requests()
     chat = Chat(
-        tool_call("get_object", ref="REQ-11", lens="retention_smb"),
+        tool_call("get_items", refs=["REQ-11"], expand=["accounts"]),
         STOP,
         answer_json("[Export Gantt PDF](REQ-11) touche 18 comptes."),
         data=data,
     )
-    chat.ask("Et REQ-11 sous la lentille rétention ?")
+    chat.ask("Et les comptes de REQ-11 ?")
     assert data.requests_read == [11, 11]
 
 
@@ -224,7 +223,7 @@ def test_a_section_link_must_name_that_section() -> None:
 def test_a_section_read_in_an_earlier_turn_is_not_citable() -> None:
     borrowed = "Les bugs sont triés par sévérité ([Import Trello : user story](wiki:172))."
     chat = Chat(
-        tool_call("search_wiki", query="import Trello"),
+        tool_call("search", scope="wiki", query="import Trello"),
         STOP,
         answer_json("Une carte devient une story ([Import Trello : user story](wiki:172))."),
         STOP,
@@ -292,7 +291,7 @@ def test_keys_in_a_section_text_are_refs_when_they_exist_else_no_longer_keys() -
 def test_a_search_s_section_cites_what_exists_and_never_offers_a_missing_key() -> None:
     measured = hit(9, source="docs", excerpt=MEASURED, heading="Mesuré en réel")
     chat = Chat(
-        tool_call("search_docs", query="mesuré en réel Flux"),
+        tool_call("search", scope="docs", query="mesuré en réel Flux"),
         STOP,
         answer_json("La section [Mesuré en réel](doc:9) cite [CAD-7](CAD-7) avec 23 retours."),
         data=Backlog({"fr": [measured]}),
@@ -318,7 +317,7 @@ def test_no_prompt_and_no_tool_spec_a_model_reads_holds_a_realistic_key() -> Non
         + ANSWER.render_user(donnees="d", **blocks)
         for skill in (None, *SKILLS.values())
     }
-    for toolset in (V1, V2):
+    for toolset in (V2,):
         read[f"assistant_nudge ({toolset.name})"] = NUDGE.render_user(lecteurs=toolset.readers())
         system = system_text(datetime(2026, 12, 4, tzinfo=UTC), toolset)
         read[f"assistant_system ({toolset.name})"] = system + SYSTEM.render_user(**blocks)

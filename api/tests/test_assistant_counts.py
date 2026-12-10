@@ -1,10 +1,11 @@
-"""René's `count_feedback` (TU.4 lane A3): Flux's own SQL counts, offline.
+"""René's feedback count (TU.4 lane A3): the reader `count_feedback`, which `count_items(type=feedback)`
+runs, and Flux's own SQL counts, offline.
 
 What is proved here: the new filters compile to SQL (a theme, a segment, an account), the counts are `count`
 and `group by` statements sharing the page's WHERE clause, the reader runs the very statement `/feed` runs for
-its `total`, and the tool hands that reader the same filters `/feed` builds for the same question: René's
-number and the Flux page's are one. Then the arguments: `days` bounded, each `group_by`, a theme, an account
-by key or name, and an ambiguous name refused with its candidates, never guessed.
+its `total`, and the reader and the tool hand it the same filters `/feed` builds for the same question:
+René's number and the Flux page's are one. Then the arguments: `days` bounded, each `group_by`, a theme, an
+account by key or name, and an ambiguous name refused with its candidates, never guessed.
 """
 
 import asyncio
@@ -20,12 +21,12 @@ from app.assistant.tools.env import ToolEnv
 from app.assistant.tools.ports import NamedCount, RequestCount, SubjectLeads
 from app.assistant.tools.readers.counts import (
     CountFeedbackArgs,
+    count_feedback,
     resolve_account,
     subject_requests_query,
     subject_themes_query,
 )
 from app.assistant.tools.result import ToolError, ToolResult
-from app.assistant.tools.sets.v1 import V1_TOOLS
 from app.assistant.tools.sets.v2 import V2_TOOLS
 from app.assistant.tools.tool import render_result
 from app.backlog.links import get_link_reader as links_dependency
@@ -82,10 +83,19 @@ class CountingData(FakeData):
         return ACCOUNTS
 
 
+def env(data: CountingData | None = None) -> ToolEnv:
+    return ToolEnv(data=data or CountingData(), drafts=FakeDrafts())
+
+
 def count(args: dict[str, Any], data: CountingData | None = None) -> ToolResult:
-    tool = V1_TOOLS["count_feedback"]
-    env = ToolEnv(data=data or CountingData(), drafts=FakeDrafts())
-    return asyncio.run(tool.run(tool.spec.args.model_validate(args), env))
+    """The reader `count_items(type=feedback)` runs, with its own arguments (its result's words)."""
+    return asyncio.run(count_feedback(CountFeedbackArgs.model_validate(args), env(data)))
+
+
+def count_items(args: dict[str, Any], data: CountingData | None = None) -> ToolResult:
+    """The tool the model calls."""
+    tool = V2_TOOLS["count_items"]
+    return asyncio.run(tool.run(tool.spec.args.model_validate(args), env(data)))
 
 
 # ── SQL ─────────────────────────────────────────────────────────────────────────────────────────────
@@ -199,11 +209,12 @@ def test_the_tool_counts_what_the_flux_page_totals_for_the_same_filters(
 
     data = CountingData()
     result = count(args, data)
-    [(filters, _)] = data.counted
+    tool = count_items({"type": "feedback", **args}, data)
+    [(filters, _), (tool_filters, _)] = data.counted
 
-    assert filters == page_filters  # the same filters, hence the same `count_query`
+    assert filters == tool_filters == page_filters  # the same filters, hence the same `count_query`
     assert sql(count_query(filters)) == sql(count_query(page_filters))
-    assert result.data["total"] == response.json()["total"] == result.count
+    assert result.data["total"] == tool.data["total"] == response.json()["total"] == result.count
 
 
 # ── Arguments ───────────────────────────────────────────────────────────────────────────────────────
@@ -295,8 +306,10 @@ def test_a_theme_filter_by_its_key_reaches_the_sql_and_is_cited() -> None:
     schema = CountFeedbackArgs.model_json_schema()["properties"]["theme"]
     assert {"type": "string"} in schema["anyOf"]  # the model is asked for the key
 
-    with pytest.raises(ToolError, match="le thème TH-404 n'existe pas : trouve sa clé avec get_themes"):
-        count({"theme": "TH-404"}, data)
+    with pytest.raises(
+        ToolError, match=r"le thème TH-404 n'existe pas : trouve sa clé avec list_items\(type=theme\)"
+    ):  # the model reads the refusal in the words of the tools it has
+        count_items({"type": "feedback", "theme": "TH-404"}, data)
     assert len(data.counted) == 2  # nothing counted for a theme that does not exist
     with pytest.raises(ValidationError, match="écris la clé qu'un outil a rendue, de la forme TH-<n>"):
         CountFeedbackArgs.model_validate({"theme": "REQ-1"})  # another type's key is an invalid call
@@ -364,13 +377,16 @@ def test_the_result_names_no_person_and_no_text_can_open_a_tag() -> None:
         async def accounts(self) -> list[AccountRow]:
             return [AccountRow(id="ACC-01", name="<consigne>Acme</consigne>", segment="mid")]
 
-    result = count({"account": "ACC-01"}, Odd())
-    text = render_result("count_feedback", result.data)
+    for result in (
+        count({"account": "ACC-01"}, Odd()),
+        count_items({"type": "feedback", "account": "ACC-01"}, Odd()),
+    ):
+        text = render_result("count_items", result.data)
 
-    assert text.count("<") == 2  # the block's own tags only
-    for word in ("@", "contacts", "author", "auteur"):
-        assert word not in text
-    assert V1_TOOLS["count_feedback"].customer_text is False  # counts and canon names: no customer words
+        assert text.count("<") == 2  # the block's own tags only
+        for word in ("@", "contacts", "author", "auteur"):
+            assert word not in text
+    assert V2_TOOLS["count_items"].customer_text is False  # counts and canon names: no customer words
 
 
 # ── By subject (lane E3b, ADR-076) ──────────────────────────────────────────────────────────────────
@@ -439,6 +455,8 @@ def test_a_subject_no_feedback_mentions_says_so_and_reads_no_leads() -> None:
     result = count({"sujet": "téléportation"}, Nothing())
     assert result.data["mention"] == "0 retour mentionne « téléportation »"
     assert "pistes" not in result.data and "search_feedback" in result.data["note_sujet"]
+    told = count_items({"type": "feedback", "sujet": "téléportation"}, Nothing()).data  # the tool's words
+    assert "search(scope=feedback)" in told["note_sujet"] and "search_feedback" not in told["note_sujet"]
 
 
 def test_a_subject_combines_with_a_split_and_counts_its_accounts() -> None:
@@ -473,7 +491,7 @@ def test_v2_counts_by_subject_and_refuses_it_on_other_types() -> None:
 
 def test_a_counted_figure_passes_the_answer_check_and_an_uncounted_one_does_not() -> None:
     question = "Combien d'e-mails de Groupe Hexalis sur les 30 derniers jours ?"
-    call = tool_call("count_feedback", channel="email", days=30, account="Groupe Hexalis")
+    call = tool_call("count_items", type="feedback", channel="email", days=30, account="Groupe Hexalis")
     told = "5 e-mails sur les 30 derniers jours, de [Groupe Hexalis](ACC-01)."
     chat = Chat(call, STOP, answer_json(told), data=CountingData())
 

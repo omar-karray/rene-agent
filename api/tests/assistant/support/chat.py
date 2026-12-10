@@ -10,6 +10,7 @@ from langgraph.checkpoint.memory import InMemorySaver
 from app.assistant.graph.state import AssistantContext, PageContext
 from app.assistant.refs import RecordType
 from app.assistant.tools.env import ToolEnv
+from app.assistant.tools.sets.v2 import V2
 from app.assistant.turn import TurnOutcome, run_turn
 from app.core.llm import LLMRouter
 from app.domain.vocabulary import Segment
@@ -72,6 +73,7 @@ class Chat:
             demo_now=DEMO_NOW,
             emit=emit,
             clock=lambda: DEMO_NOW,
+            toolset=V2,  # René's tool set (ADR-110)
         )
 
     def ask(self, question: str, page: PageContext | None = None) -> TurnOutcome:

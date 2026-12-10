@@ -11,8 +11,9 @@ questions, about the objects the live state holds, with what a right answer stat
   only make sense in a conversation (ADR-070). Seeded: the same state, settings and seed give the same
   subjects (rule 13).
 - **code computes** what a right answer holds: the handle resolved on the state read (the figures, the
-  objects to cite), and the tools a good answer calls first in both of René's tool sets
-  (`app/assistant/tools/sets/registry.TOOLSETS`): each question's test card. The model never sees, writes or
+  objects to cite), and the tools a good answer calls first, in the questions' words and in René's tool set
+  (`app/assistant/checks/scoring.QUESTION_TOOLS`, `app/assistant/tools/sets/registry.TOOLSETS`): each
+  question's test card. The model never sees, writes or
   guesses an expected fact (rule 1).
 - **the model writes** the question only, in French, the way a PO types it, with the object's markers
   (`{req.key}`) kept verbatim; one structured call per question, checked by code, one retry with the error

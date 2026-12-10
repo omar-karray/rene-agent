@@ -16,7 +16,7 @@ from app.assistant.tools.env import ToolEnv
 from app.assistant.tools.live import ChatProposals
 from app.assistant.tools.result import ToolError, ToolResult
 from app.assistant.tools.sets.registry import TOOLSETS
-from app.assistant.tools.sets.toolset import WRITE_TOOLS, ToolSet
+from app.assistant.tools.sets.toolset import WRITE_TOOLS
 from app.assistant.tools.writes.rename import ProposeRenameArgs, asks_to_rename, target_of
 from app.changes.graph import ChangesContext
 from app.changes.service import Changes, Decision
@@ -155,13 +155,14 @@ def test_no_proposal_when_the_writes_are_off() -> None:
         run(tool.run(tool.spec.args.model_validate({"ref": "REQ-34", "title": "X"}), env))
 
 
-@pytest.mark.parametrize("toolset", TOOLSETS.values(), ids=list(TOOLSETS))
-def test_the_flag_binds_the_write_tool_and_nothing_applies(toolset: ToolSet) -> None:
-    assert "propose_rename" not in toolset.reads and "propose_rename" not in toolset.bound(False)
-    assert set(toolset.bound(True)) == {*toolset.reads, "propose_rename", "propose_priority"}
-    assert not {"propose_merge", "propose_move", "propose_delete"} & set(toolset.bound(True))  # skill only
-    model_visible = {*toolset.bound(True)}
-    assert not {n for n in model_visible if any(w in n for w in ("apply", "decide", "undo", "applique"))}
+def test_the_flag_binds_the_write_tool_and_nothing_applies() -> None:
+    for toolset in TOOLSETS.values():  # every set René may bind, today `v2` alone (ADR-110)
+        assert "propose_rename" not in toolset.reads and "propose_rename" not in toolset.bound(False)
+        assert set(toolset.bound(True)) == {*toolset.reads, "propose_rename", "propose_priority"}
+        skill_only = {"propose_merge", "propose_move", "propose_delete"}  # bound inside a skill only
+        assert not skill_only & set(toolset.bound(True))
+        model_visible = {*toolset.bound(True)}
+        assert not {n for n in model_visible if any(w in n for w in ("apply", "decide", "undo", "applique"))}
 
 
 # ── In the chat ─────────────────────────────────────────────────────────────────────────────────────
@@ -172,7 +173,7 @@ def test_flag_off_the_tool_is_not_bound_and_a_call_to_it_is_refused() -> None:
         tool_call("propose_rename", ref="REQ-34", title="Export PDF et PNG"), STOP, OK, writes=False
     )
     chat.ask("Renomme la demande 34 en « Export PDF et PNG »")
-    assert "propose_rename" not in chat.bound(0) and "get_object" in chat.bound(0)
+    assert "propose_rename" not in chat.bound(0) and "get_items" in chat.bound(0)
     assert "outil inconnu" in str(chat.model.seen[1][-1].content)
     assert chat.proposals.store.tables.proposals == {}
 
@@ -204,7 +205,7 @@ def test_flag_on_rene_proposes_and_the_po_decides_next_turn() -> None:
 
 def test_a_target_seen_only_after_customer_words_cannot_be_renamed() -> None:
     chat = WritingChat(
-        tool_call("search_feedback", query="exports"),  # customer words: theme 1 shows up after them
+        tool_call("search", scope="feedback", query="exports"),  # customer words: theme 1 shows up after them
         tool_call("propose_rename", ref="TH-1", title="Exports"),
         STOP,
         OK,

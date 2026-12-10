@@ -1,4 +1,4 @@
-"""Builds the v2 tool set, the default (ADR-068, ADR-082): six general read tools over v1's readers.
+"""Builds the v2 tool set, René's only one (ADR-068, ADR-110): six general read tools over v1's readers.
 
 - `get_items(refs, expand)`: objects by their keys (`readers/items.py`); one key reads the object v1's
   `get_object` reads, built by the same fetcher (ADR-084);
@@ -37,7 +37,7 @@ from app.assistant.tools.readers.simulate import SimulateRankingArgs, simulate_r
 from app.assistant.tools.result import ToolError, ToolResult
 from app.assistant.tools.sets.toolset import RENE_GISTS, ToolSet
 from app.assistant.tools.tool import Tool
-from app.assistant.tools.writes.story import DraftStoryArgs, draft_story
+from app.assistant.tools.writes.story import DraftStoryArgs, NotAsked, draft_story
 from app.core.llm import ToolSpec
 
 # `get_activity` (ADR-064), the same tool as in v1.
@@ -93,6 +93,8 @@ def in_v2_words(run: Run) -> Run:
     async def v2_run(args: Any, env: ToolEnv) -> ToolResult:
         try:
             result = await run(args, env)
+        except NotAsked as e:  # keeps the request id: the tools node records it as René's offer
+            raise NotAsked(v2_words(str(e)), e.request_id) from e
         except ToolError as e:
             raise ToolError(v2_words(str(e))) from e
         return replace(result, data=v2_notes(result.data))

@@ -78,8 +78,7 @@ from tests.assistant.support.backlog import WORLD as BACKLOG
 from tests.assistant.support.canon import ACTIVITY, CUSTOMERS
 from tests.assistant.support.chat import DEMO_NOW, ENV, STOP, MemoryRuns
 from tests.assistant.support.knowledge import section_id
-from tests.assistant.support.world import FakeDrafts, card
-from tests.assistant.support.world_v2 import V2Data
+from tests.assistant.support.world import FakeData, FakeDrafts, card
 from tests.changes_fakes import MemoryChangeStore
 from tests.fakes import ScriptedToolModel, answer_json, tool_call
 from tests.retrieval.support.knowledge import indexed, make_repo, searcher
@@ -107,7 +106,7 @@ class Knowledge:
         return section_id(self.store, source, "fr", slug, anchor)
 
 
-class ContractData(V2Data):
+class ContractData(FakeData):
     """`SixData` with the backlog, the canon, the knowledge index and the method: one world for every tool.
     Number 15 is both a feedback and a request, so a bare « #15 » names two objects (code asks which)."""
 
