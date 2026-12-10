@@ -881,13 +881,26 @@ passes per event kind and outcome, in French and English.
 - **page buttons for the new actions** (§3c rule 5): taking a need out, the theme actions, feedback out and back, story delete on a page, the request-delete choice; the owner picks which after the seal;
 - editing a story already in Plane from René;
 - new services, queues or agent frameworks (project rule 9);
-- **after rev 2:** the provider platform, designed 2026-12-10:
-  - `provider/model` ids, a registry, a capability catalog;
-  - a « Vérifier ce modèle » probe and the last provider migration;
-  - Google AI Studio first (`gemma-4-26b-a4b-it` passed tools, the two-round loop and JSON;
-    `gemma-4-31b-it` was overloaded), then OpenRouter.
-  
-  The parked `llm.py` commit is on `feat/google-ai-studio`. Rotate the Google key;
+- **in rev 2, parallel to René's core (owner, 2026-12-10):** the providers and models in the console
+  (`docs/PROVIDERS_PLAN.md`, replacing lane H): providers and their keys added from the console (encrypted,
+  write-only, ADR-121 amends ADR-078), a model catalog and its model file, discovery, « Vérifier ce modèle »,
+  assignments guarded by each graph's needs, costs by code; Google AI Studio first. It starts after the bench
+  merges, on the owner's go. The parked `llm.py` commit is on `feat/google-ai-studio`. Rotate the Google key;
+- **after rev 2, the template seal (owner, 2026-12-10):** the baseline stack, minus Plane, becomes a Copier
+  template in the private repo `ai-agents-template`, for the owner's other agentic projects (`sysexier` first):
+  1. the kit extraction in this repo: the assistant runtime, per-user threads, the activity feed, auth and user
+     management, the console shell and the Next.js pattern move into `kit/`, behind small adapters (as the
+     bench, ADR-120, and the providers do), with an import test on each side;
+  2. a template agent builds `ai-agents-template`: the stack, `kit/`, and a tiny example agent (one graph, one
+     tool, one prompt, a golden set, a bench adapter); done when `make up`, `make test` and `make eval` pass on
+     the example alone, with no René code;
+  3. **an MCP server, a module of the template:** external agents (Claude Code and others) read the system and
+     act on it through the same command API (`/changes`, `/proposals`, `/activity`). Reads as tools or
+     resources; actions as proposals the PO decides on a card (an agent may apply directly only if the owner
+     allows it), logged as `actor: agent:<name>`. Rules: everything returned is masked as for a cloud provider
+     (rule 12), customer text stays marked untrusted (rule 11), nothing reaches Plane without the PO's decision
+     (rule 4), one token per person with scopes (read, propose, apply). Built after rev 2 reshapes the action
+     set, so the tool list is stable;
 - **V3:**
   - `llama-swap` + an MLX engine as the owner's general model server;
   - the Mac mini bench (Qwen 3.8 27B, Granite 4.2 8B and 30B);
