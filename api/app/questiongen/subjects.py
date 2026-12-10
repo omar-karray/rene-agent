@@ -137,6 +137,7 @@ SKILL_LABEL: Mapping[Skill, str] = {
 # The golden sets' areas, one file each (`evals/assistant/golden/<area>.yaml`, the lead's, TC.19): the
 # console's category chips. A test keeps them equal to the golden files.
 Category = Literal[
+    "actions",
     "activity",
     "backlog",
     "comparisons",
@@ -152,6 +153,9 @@ Category = Literal[
 # by hand: an angle may serve two areas, as golden questions do (a ranked request's status is both an object
 # and the ranking). Every angle has at least one area, so all ten picked deal what « All » deals.
 CATEGORY_ANGLES: Mapping[Category, tuple[str, ...]] = {
+    # g-r2-*: the changes the PO asks René for (rev 2): the request read before a change, and the story draft;
+    # the proposals (rename, merge, place, create, needs, bugs) get their angles when their rev 2 layer lands
+    "actions": ("request-status", "story-draft"),
     # g-act-*: a run's outcome, what happened since a moment or over a period (news, activity)
     "activity": ("news-recent", "activity-since", "activity-run"),
     # g-blg-*: a work item by its key or its seed key, its feedback, a search, what René created
@@ -215,6 +219,11 @@ CATEGORIES: tuple[Category, ...] = tuple(CATEGORY_ANGLES)
 # The console's words for each area (English, ADR-025): its label, what its questions ask, and what its golden
 # file holds that the generator does not write (None: nothing left out).
 CATEGORY_INFO: Mapping[Category, tuple[str, str, str | None]] = {
+    "actions": (
+        "Actions",
+        "Changes the PO asks René for in their own words: drafts, renames, moves, needs, bugs (rev 2).",
+        "proposals on a card, refusals in one line, no change claimed without a tool",
+    ),
     "activity": (
         "Activity",
         "What happened: a run's outcome, since a moment, over a period.",
