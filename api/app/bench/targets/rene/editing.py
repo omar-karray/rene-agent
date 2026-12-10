@@ -7,8 +7,8 @@ question added or removed, the title (`questiongen.routes`' title route). The le
 refuse every edit: their sessions compare over time only while their questions stay as written.
 
 A copy keeps what its questions need to be asked and scored as the original: its angle (the golden rules read
-by it), its page, selection, follows, the recorded answers of a set taken from a thread (its René A). Thread
-notes are cleared (they name the threads the PO asked the original's questions in).
+by it), its page, selection, follows, the recorded answers of a set taken from a thread (its recorded
+session). Thread notes are cleared (they name the threads the PO asked the original's questions in).
 
 An edited question's text is literal: the `{name.field}` markers are gone with the binding's object (the
 question is now about what the owner wrote), so `question` and `text` say the same. Its expected facts are

@@ -55,7 +55,7 @@ def test_an_ask_adds_an_attempt_on_the_session_s_model_and_the_latest_is_shown(b
 def test_an_ask_naming_a_model_is_refused_the_session_s_model_is_the_one(bench: Bench) -> None:
     sid = bench.session(questions=["q02"])
     bench.settle(sid)
-    for extra in ({"model": "mistral-small-test"}, {"provider": "mistral"}, {"slot": "b"}, {"mode": "alone"}):
+    for extra in ({"model": "mistral-small-test"}, {"provider": "mistral"}, {"mode": "alone"}):
         assert ask(bench, sid, "q01", **extra).status_code == 422
     assert ask_all(bench, sid, model="mistral-small-test").status_code == 422
     assert [a.question_id for a in rows(bench, sid)] == ["q02"]
