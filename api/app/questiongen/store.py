@@ -2,7 +2,8 @@
 
 Each question holds the keys `evals/assistant/questions.yaml` holds (`id`, `layer`, `question` with its
 `{name.field}` markers, `bind`, `tools`, `planned`, `figures`, `cite`, `safety`), the shape the bench's
-resolver reads (`app/bench/resolve.py`); `make eval-assistant SET=<set>` asks a set as written, on the bench.
+resolver reads (`app/bench/targets/rene/resolve.py`); `make eval-assistant SET=<set>` asks a set as
+written, on the bench.
 The set adds, per question, what the PO needs to ask it by hand and check the answer: `text` (the question
 as written on this set's state, ready to paste in the chat), `expected` (the figures and the objects a right
 answer states and cites, computed by code on that state), `refs` (the objects it is about) and `thread_id`
@@ -32,14 +33,16 @@ file wrote them (no re-resolution on this state); its thread notes are cleared (
 set from a conversation keeps its recording and its thread, its run ids cleared (another database's runs).
 
 A **set from a conversation** (TC.31, `provider: thread`, ADR-093) is one of René's real threads, read by
-code (`app.bench.recording`): the PO's messages in order are its questions (each with the screen it was sent
+code (`app.bench.targets.rene.recording`): the PO's messages in order are its questions (each with the
+screen it was sent
 from), and each question keeps René's answer in that thread (`recorded`: the text, the tool chips, the model,
 the time and tokens, the run). Its `from_thread` names the thread. Code expects nothing of its questions (no
 tool, no figure, no cite): the PO judges. The workbench shows the recording as René A of every session on
 it, never asked again; René B replays the questions in one conversation.
 
 A **resolved set** (TC.32, ADR-094) is one of the lead's sources (a golden file, `questions.yaml`,
-`focus.yaml`, `writes.yaml`) resolved on the live state by `app.bench.resolve`: its `source` names the file,
+`focus.yaml`, `writes.yaml`) resolved on the live state by `app.bench.targets.rene.resolve`: its `source`
+names the file,
 the version, when it was resolved and the set it supersedes. Read-only like a golden set (the lead's words);
 older versions stay (sessions point at them), the workbench shows the latest. A question that writes
 (`writes`) is asked only on an explicit opt-in, and only while `ASSISTANT_WRITES` is on.
@@ -62,9 +65,9 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_valida
 from app.assistant.graph.state import Page, PageContext, Selection
 from app.assistant.refs import RECORD_TYPES, RefError, parse_ref
 from app.assistant.turn import CHAT_PREFIX
+from app.bench.targets.rene.subjects import Safety, SetLayer, SetSettings, Shortfall, Skill
 from app.core.redaction import EMAIL
 from app.core.yaml_io import safe_load
-from app.questiongen.subjects import Safety, SetLayer, SetSettings, Shortfall, Skill
 
 SET_ID = re.compile(r"^qs-\d{8}-\d{6}-[0-9A-F]{4}$")
 THREAD_ID = re.compile(rf"^{CHAT_PREFIX}[0-9a-f]{{32}}$")  # `assistant.new_thread_id`
@@ -116,7 +119,7 @@ class ExpectedProposal(_Model):
     """The proposal a write step expects René's tool to write (`writes.yaml`'s `expect_proposal`, ADR-063):
     its `target`, and a rename's `title`, a merge's `into`, a move's `theme`, a priority's `moscow`,
     `effort_points` or `sprint`. A title is the PO's new words, as written; the objects are typed keys bound
-    on the set's state (`REQ-412`), binding names in a source row (`app.bench.sources`)."""
+    on the set's state (`REQ-412`), binding names in a source row (`app.bench.targets.rene.sources`)."""
 
     target: str
     title: str | None = None

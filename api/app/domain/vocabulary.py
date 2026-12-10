@@ -68,10 +68,8 @@ ProposalStatus = Literal["waiting", "applied", "rejected", "stale", "done", "rep
 # (never alone: always a proposal the PO accepted), or the automated pipeline (a run).
 ChangeActor = Literal["po", "rene", "pipeline"]
 ChangeVia = Literal["chat", "screen", "run"]
-BenchSlot = Literal["a", "b"]
 BenchMode = Literal["alone", "conversation"]
 BenchStatus = Literal["running", "done", "failed", "stopped"]
-BenchVerdict = Literal["ok", "partial", "wrong"]
 ActivityType = Literal[
     "feedback.ingested",
     "run.started",
@@ -167,10 +165,8 @@ CHANGE_OPERATIONS: tuple[ChangeOperation, ...] = get_args(ChangeOperation)
 PROPOSAL_STATUSES: tuple[ProposalStatus, ...] = get_args(ProposalStatus)
 CHANGE_ACTORS: tuple[ChangeActor, ...] = get_args(ChangeActor)
 CHANGE_VIAS: tuple[ChangeVia, ...] = get_args(ChangeVia)
-BENCH_SLOTS: tuple[BenchSlot, ...] = get_args(BenchSlot)
 BENCH_MODES: tuple[BenchMode, ...] = get_args(BenchMode)
 BENCH_STATUSES: tuple[BenchStatus, ...] = get_args(BenchStatus)
-BENCH_VERDICTS: tuple[BenchVerdict, ...] = get_args(BenchVerdict)
 ACTIVITY_TYPES: tuple[ActivityType, ...] = get_args(ActivityType)
 ACTIVITY_ACTORS: tuple[ActivityActor, ...] = get_args(ActivityActor)
 # The resolutions that make a need something to build or fix, so a request (`app/analysis/requests`): the

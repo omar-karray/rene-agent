@@ -47,33 +47,10 @@ from pydantic import BaseModel, Field, field_validator
 
 from app.assistant.checks.oracles import Facts, load_facts
 from app.assistant.dependencies import live_assistant_data
-from app.bench.editing import refusal
-from app.bench.resolve import lineages
-from app.console.models import AssignmentStore, chosen_model, get_assignment_store
-from app.core.instruction import MAX_INSTRUCTION
-from app.core.llm import LLMError, LLMRouter
-from app.core.settings import Settings, get_settings
-from app.platform.llm import get_lab_router
-from app.questiongen.graph import STEPS, QuestionGenContext, QuestionLLM, Step, generate_set
-from app.questiongen.store import (
-    IMPORT_BYTES,
-    SETS,
-    THREAD_ID,
-    TITLE_CHARS,
-    ImportedFrom,
-    QuestionSet,
-    SetImportError,
-    SetQuestion,
-    SetSummary,
-    clean_title,
-    import_set,
-    list_sets,
-    new_set_id,
-    read_set,
-    summary,
-    write_set,
-)
-from app.questiongen.subjects import (
+from app.bench.routes.deps import get_sets_dir
+from app.bench.targets.rene.editing import refusal
+from app.bench.targets.rene.resolve import lineages
+from app.bench.targets.rene.subjects import (
     ANGLES,
     CATEGORIES,
     CATEGORY_INFO,
@@ -96,6 +73,29 @@ from app.questiongen.subjects import (
     dealable,
     layers_of,
     tool_names,
+)
+from app.console.models import AssignmentStore, chosen_model, get_assignment_store
+from app.core.instruction import MAX_INSTRUCTION
+from app.core.llm import LLMError, LLMRouter
+from app.core.settings import Settings, get_settings
+from app.platform.llm import get_lab_router
+from app.questiongen.graph import STEPS, QuestionGenContext, QuestionLLM, Step, generate_set
+from app.questiongen.store import (
+    IMPORT_BYTES,
+    THREAD_ID,
+    TITLE_CHARS,
+    ImportedFrom,
+    QuestionSet,
+    SetImportError,
+    SetQuestion,
+    SetSummary,
+    clean_title,
+    import_set,
+    list_sets,
+    new_set_id,
+    read_set,
+    summary,
+    write_set,
 )
 from app.runtime.graph_runs import (
     GraphRunner,
@@ -188,10 +188,6 @@ def get_set_job() -> SetJob:
 # ── Dependencies (the tests override them) ──────────────────────────────────────────────────────────
 
 FactsReader = Callable[[], Awaitable[Facts]]
-
-
-def get_sets_dir(settings: Annotated[Settings, Depends(get_settings)]) -> Path:
-    return settings.repo_dir / SETS
 
 
 def get_facts_reader() -> FactsReader:

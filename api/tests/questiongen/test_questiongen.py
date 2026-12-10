@@ -25,8 +25,27 @@ from app.assistant.checks.oracles import Facts, render_text, resolve_all
 from app.assistant.checks.scoring import QUESTION_TOOLS, choices
 from app.assistant.tools.sets.registry import TOOLSETS
 from app.assistant.tools.sets.v2 import V2
-from app.bench.resolve import resolved_question
-from app.bench.sources import SourceQuestion, pick, read_source, sources
+from app.bench.targets.rene.resolve import resolved_question
+from app.bench.targets.rene.sources import SourceQuestion, pick, read_source, sources
+from app.bench.targets.rene.subjects import (
+    ANGLE_BY_KEY,
+    ANGLES,
+    CATEGORIES,
+    CATEGORY_ANGLES,
+    CATEGORY_INFO,
+    LAYER_INFO,
+    LAYER_MIX,
+    TOOL_GROUP,
+    SetSettings,
+    Subject,
+    _resolvable,
+    category_angles,
+    dealable,
+    focus_of,
+    layers_of,
+    pick_subjects,
+    tool_names,
+)
 from app.core.llm import LLMRouter
 from app.core.redaction import Names, Pseudonymizer, StaticNames
 from app.main import app
@@ -51,25 +70,6 @@ from app.questiongen.store import (
     read_set,
 )
 from app.questiongen.store import SET_ID as SET_ID_FORM
-from app.questiongen.subjects import (
-    ANGLE_BY_KEY,
-    ANGLES,
-    CATEGORIES,
-    CATEGORY_ANGLES,
-    CATEGORY_INFO,
-    LAYER_INFO,
-    LAYER_MIX,
-    TOOL_GROUP,
-    SetSettings,
-    Subject,
-    _resolvable,
-    category_angles,
-    dealable,
-    focus_of,
-    layers_of,
-    pick_subjects,
-    tool_names,
-)
 from app.questiongen.writer import (
     QuestionDraft,
     SetTitle,

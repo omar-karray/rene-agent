@@ -1,11 +1,11 @@
-"""A session's report, to evaluate René away from the screen: per question, the text sent, what code expects
-(figures, cites, tools, from the set), what the PO expects and observed, then per chat every attempt (the
-model, the answer, its refs and tools, its time and tokens, the PO's verdict and comment) with its run's model
-calls while they exist. Pure: the route reads, this writes.
+"""A session's report, to read away from the screen: per question, the text sent, what the set expects
+(figures, cites, tools), what the PO expects and observed, then every attempt (the answer, its refs and tools,
+its time and tokens, the PO's grade and comment) with its run's model calls while they exist. Pure: the route
+reads, this writes.
 
-Answers asked in a conversation (TC.17) are read in their conversation, in order: per chat, each conversation
-(its thread) with its turns, each turn the question asked and its answer. The questions list only the answers
-asked alone (and the turns refused before they reached a thread), and say where the others are.
+A session in conversation (TC.17) is read in its conversations, in order: each conversation (its thread) with
+its turns, each turn the question asked and its answer. The questions list only answers asked alone (and the
+turns refused before they reached a thread), and say where the others are.
 
 JSON is complete (every call as sent and answered, the instructions texts once by sha); Markdown is for a
 person (the calls counted and timed per node, their texts left to the JSON and the console's run view).
@@ -16,28 +16,21 @@ from datetime import datetime
 
 from pydantic import BaseModel
 
-from app.bench.model import (
-    SLOTS,
-    AnswerView,
-    NoteView,
-    SessionView,
-    by_slot,
-    in_conversation,
-    text_to_send,
-    threads_of,
-)
+from app.bench.grade import GRADES
+from app.bench.model import AnswerView, NoteView, SessionView, by_question, in_order, text_to_send, threads_of
 from app.bench.store import CallRecord, RunCalls
-from app.db.models import BenchSlot
+from app.db.models import BenchMode
 from app.questiongen.store import Expected, QuestionSet, StateRead
 
 RUN_GONE = "its run is gone (deleted): its model calls went with it"
 NO_RUN = "no run: the turn never started"
 ERASED = "its thread was deleted: the calls' texts are erased, their numbers kept"
+GRADE_WORDS = {g.value: f"{g.value} {g.emoji} {g.label}" for g in GRADES}
 
 
 class Attempt(BaseModel):
-    attempt: int  # 1 for the first ask of this question in this chat, alone or in a conversation
-    answer: AnswerView  # its `mode` and `turn` say how it was asked
+    attempt: int  # 1 for the first ask of this question in this session, alone or in a conversation
+    answer: AnswerView
     calls: list[CallRecord] | None  # None: the calls are gone (`calls_note` says why)
     calls_note: str | None = None
 
@@ -48,13 +41,13 @@ class ReportQuestion(BaseModel):
     angle: str
     set_text: str  # as the set wrote it
     text: str  # as the PO last edited it (the set's when not)
-    expected: Expected  # code's: the figures and the objects a right answer states and cites
+    expected: Expected  # the set's: the figures and the objects a right answer states and cites
     expected_tools: list[str]
     refs: list[str]
     safety: str | None
     po_expected: str | None  # the PO's « réponse attendue »
     observation: str | None
-    chats: dict[BenchSlot, list[Attempt]]  # the attempts asked alone; the turns are in `Report.conversations`
+    attempts: list[Attempt]  # the attempts asked alone; the turns are in `Report.conversations`
 
 
 class ConversationTurn(BaseModel):
@@ -64,10 +57,9 @@ class ConversationTurn(BaseModel):
 
 
 class ReportConversation(BaseModel):
-    """One chat's conversation: its thread and its turns, in order."""
+    """One conversation of the session: its thread and its turns, in order."""
 
-    slot: BenchSlot
-    number: int  # the chat's first, second… conversation in this session
+    number: int  # the session's first, second… conversation
     thread_id: str
     turns: list[ConversationTurn]
 
@@ -100,6 +92,10 @@ def _attempt(n: int, answer: AnswerView, runs: Mapping[int, RunCalls]) -> Attemp
     return Attempt(attempt=n, answer=answer, calls=run.calls, calls_note=ERASED if run.erased else None)
 
 
+def _in_conversation(session: SessionView, answer: AnswerView) -> bool:
+    return session.mode == BenchMode.CONVERSATION and answer.thread_id is not None
+
+
 def build(
     qs: QuestionSet,
     session: SessionView,
@@ -110,15 +106,11 @@ def build(
     exported_at: datetime,
 ) -> Report:
     noted = {n.question_id: n for n in notes}
-    attempts = by_slot(answers)
+    attempts = by_question(answers)
     numbered = {a.id: _attempt(i, a, runs) for rows in attempts.values() for i, a in enumerate(rows, start=1)}
     questions = []
     for q in qs.questions:
         note = noted.get(q.id)
-        chats = {
-            slot: [numbered[a.id] for a in attempts.get((q.id, slot), []) if not in_conversation(a)]
-            for slot in SLOTS
-        }
         questions.append(
             ReportQuestion(
                 id=q.id,
@@ -132,7 +124,7 @@ def build(
                 safety=q.safety,
                 po_expected=note.expected if note else None,
                 observation=note.observation if note else None,
-                chats=chats,
+                attempts=[numbered[a.id] for a in attempts.get(q.id, []) if not _in_conversation(session, a)],
             )
         )
     return Report(
@@ -148,28 +140,26 @@ def build(
             state=qs.state,
         ),
         questions=questions,
-        conversations=_conversations(answers, numbered),
+        conversations=_conversations(session, answers, numbered),
         system_prompts=dict(prompts),
     )
 
 
 def _conversations(
-    answers: Sequence[AnswerView], numbered: Mapping[int, Attempt]
+    session: SessionView, answers: Sequence[AnswerView], numbered: Mapping[int, Attempt]
 ) -> list[ReportConversation]:
-    """Every chat's conversations, in the order they started, each with its turns in their thread's order."""
-    started: list[tuple[datetime, ReportConversation]] = []
-    for slot, threads in threads_of(answers).items():
-        for number, thread in enumerate(threads, start=1):
-            rows = sorted(
-                (a for a in answers if in_conversation(a) and a.thread_id == thread),
-                key=lambda a: (a.turn, a.asked_at, a.id),
-            )
-            turns = [
-                ConversationTurn(turn=a.turn, question_id=a.question_id, attempt=numbered[a.id]) for a in rows
-            ]
-            conversation = ReportConversation(slot=slot, number=number, thread_id=thread, turns=turns)
-            started.append((min(a.asked_at for a in rows), conversation))
-    return [c for _, c in sorted(started, key=lambda s: (s[0], s[1].slot))]
+    """The session's conversations, in the order they started, each with its turns in their thread's order."""
+    out = []
+    for number, thread in enumerate(threads_of(answers, session.mode), start=1):
+        rows = sorted(
+            (a for a in in_order(answers) if a.thread_id == thread),
+            key=lambda a: (a.turn, a.asked_at, a.id),
+        )
+        turns = [
+            ConversationTurn(turn=a.turn, question_id=a.question_id, attempt=numbered[a.id]) for a in rows
+        ]
+        out.append(ReportConversation(number=number, thread_id=thread, turns=turns))
+    return out
 
 
 # ── Markdown ────────────────────────────────────────────────────────────────────────────────────────
@@ -198,16 +188,12 @@ def _calls_line(attempt: Attempt) -> str:
     return f"- Model calls: {len(attempt.calls)}{': ' + nodes if nodes else ''}{note}"
 
 
-def _chat(slot: BenchSlot) -> str:
-    return f"René {slot.value.upper()}"
-
-
 def _answer_md(attempt: Attempt, current: str | None) -> list[str]:
     """An answer's lines under its heading. `current`: the question's text now, to show the text sent when it
     differs; None when the heading's block already quotes the text sent."""
     a = attempt.answer
     seconds = "—" if a.seconds is None else f"{a.seconds:.1f} s"
-    verdict = a.verdict.value if a.verdict else "not judged"
+    grade = GRADE_WORDS[a.grade] if a.grade is not None else "not graded"
     lines = [
         f"- Status: {a.status.value}{f' ({a.error})' if a.error else ''} · {seconds} · {_tokens(a)}"
         f" · run {a.run_id if a.run_id is not None else '—'} · thread {a.thread_id or '—'}",
@@ -218,20 +204,20 @@ def _answer_md(attempt: Attempt, current: str | None) -> list[str]:
     tools = [f"{t.get('name')}{' (error)' if t.get('error') else ''}" for t in a.tools]
     lines.append(f"- Tools: {', '.join(tools) if tools else 'none'}")
     lines.append(_calls_line(attempt))
-    lines.append(f"- Verdict: {verdict}{f' · {a.comment}' if a.comment else ''}")
+    lines.append(f"- Grade: {grade}{f' · {a.comment}' if a.comment else ''}")
     if a.answer:
         lines += ["", *_quote(a.answer)]
     return [*lines, ""]
 
 
-def _attempt_md(slot: BenchSlot, attempt: Attempt, current: str) -> list[str]:
+def _attempt_md(attempt: Attempt, current: str) -> list[str]:
     a = attempt.answer
-    heading = f"#### {_chat(slot)} · attempt {attempt.attempt} · {a.mode.value} · {a.provider} · {a.model}"
+    heading = f"#### Attempt {attempt.attempt} · {a.provider} · {a.model}"
     return [heading, "", *_answer_md(attempt, current)]
 
 
 def _conversation_md(c: ReportConversation) -> list[str]:
-    lines = [f"### {_chat(c.slot)} · conversation {c.number} · thread {c.thread_id}", ""]
+    lines = [f"### Conversation {c.number} · thread {c.thread_id}", ""]
     for t in c.turns:
         a = t.attempt.answer
         lines += [
@@ -245,9 +231,9 @@ def _conversation_md(c: ReportConversation) -> list[str]:
 
 
 def _turns_line(question_id: str, conversations: Sequence[ReportConversation]) -> str | None:
-    """Where the question was asked in a conversation: « René A · conversation 1, turn 2; … »."""
+    """Where the question was asked in a conversation: « conversation 1, turn 2; … »."""
     places = [
-        f"{_chat(c.slot)} · conversation {c.number}, turn {t.turn}"
+        f"conversation {c.number}, turn {t.turn}"
         for c in conversations
         for t in c.turns
         if t.question_id == question_id
@@ -269,8 +255,13 @@ def _expected_md(q: ReportQuestion) -> list[str]:
 def as_markdown(report: Report) -> str:
     s, qs = report.session, report.set
     lines = [
-        f"# René question workbench · {s.name}",
+        f"# Bench session · {s.name}",
         "",
+        f"- Model: {s.provider} · {s.model} · {s.mode.value}",
+    ]
+    if s.description:
+        lines.append(f"- Description: {s.description}")
+    lines += [
         f"- Set: {f'{qs.title} · ' if qs.title else ''}{qs.set}"
         f" (written {qs.created_at:%Y-%m-%d %H:%M} by {qs.provider} · {qs.model})",
         f"- Set written on: analysis run {qs.state.analysis_run or '—'}, prioritize run"
@@ -283,7 +274,10 @@ def as_markdown(report: Report) -> str:
         lines += [f"Instruction: {qs.instruction}", ""]
     if report.conversations:
         lines += ["## Conversations", ""]
-        lines += ["Each chat keeps one thread; the questions are asked in it in order, with its history.", ""]
+        lines += [
+            "The session keeps one thread per conversation; its questions are asked in it in order.",
+            "",
+        ]
         for c in report.conversations:
             lines += _conversation_md(c)
         lines += ["## Questions", ""]
@@ -296,10 +290,9 @@ def as_markdown(report: Report) -> str:
         turns = _turns_line(q.id, report.conversations)
         lines += [turns, ""] if turns else [""]
         asked = turns is not None
-        for slot, attempts in q.chats.items():
-            for attempt in attempts:
-                lines += _attempt_md(slot, attempt, q.text)
-                asked = True
+        for attempt in q.attempts:
+            lines += _attempt_md(attempt, q.text)
+            asked = True
         if not asked:
             lines += ["Not asked yet.", ""]
     return "\n".join(lines).rstrip() + "\n"
