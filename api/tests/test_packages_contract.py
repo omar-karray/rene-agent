@@ -4,24 +4,22 @@
    story graph for v2's: `start_story`'s signature, `StoryOutcome`'s and `StoryRow`'s v1 fields, `Status`,
    `NotAStory`, `RequestNotFound`, and `evidence_ids` as feedback ids. The v1 shapes are pinned here as data,
    so the pin outlives v1's files (W3).
-2. The skeletons of `app/prioritization/` and `app/stories/`: every module imports; every `views.py` model
-   builds from a sample and round-trips through JSON; every store Protocol has its in-memory fake
-   (`tests/prioritization_fakes.py`, `tests/stories_fakes.py`) and its real implementation, with the same
-   methods, parameters and async-ness; every stub names its phase.
+2. The packages `app/prioritization/` and `app/stories/`: every module imports and says what it is; every
+   `views.py` model builds from a sample and round-trips through JSON; every store Protocol has its in-memory
+   fake (`tests/prioritization_fakes.py`, `tests/stories_fakes.py`) and its real implementation, with the
+   same methods, parameters and async-ness. Each check walks every module, model or store once and names
+   the offenders.
 """
 
-import ast
 import importlib
 import inspect
 import pkgutil
 import types
 import typing
 from datetime import UTC, datetime
-from pathlib import Path
 from typing import Any, Literal, get_args, get_origin
 
 import annotated_types
-import pytest
 from pydantic import BaseModel
 
 import app.prioritization
@@ -45,7 +43,6 @@ from app.stories.review.invest import INVEST_KEYS, InvestVerdict
 from tests import prioritization_fakes, stories_fakes
 
 PACKAGES = (app.prioritization, app.stories)
-PHASES = {"V1", "V2", "V3", "S1", "S2", "S3", "S5"}
 
 # ── 1. René's draft-story contract ──────────────────────────────────────────────────────────────────
 
@@ -141,36 +138,9 @@ def modules() -> list[str]:
     return sorted(names)
 
 
-@pytest.mark.parametrize("name", modules())
-def test_every_module_imports_and_says_what_it_is(name: str) -> None:
-    module = importlib.import_module(name)
-    assert (module.__doc__ or "").strip(), f"{name} has no docstring"
-
-
-def stubs() -> list[tuple[str, str]]:
-    """(module, message) of every `raise NotImplementedError("…")` in the two packages."""
-    found: list[tuple[str, str]] = []
-    for package in PACKAGES:
-        for path in sorted(Path(package.__path__[0]).rglob("*.py")):
-            for node in ast.walk(ast.parse(path.read_text())):
-                if (
-                    isinstance(node, ast.Raise)
-                    and isinstance(node.exc, ast.Call)
-                    and isinstance(node.exc.func, ast.Name)
-                    and node.exc.func.id == "NotImplementedError"
-                ):
-                    arg = node.exc.args[0] if node.exc.args else None
-                    message = arg.value if isinstance(arg, ast.Constant) else ""
-                    found.append((str(path), str(message)))
-    return found
-
-
-def test_every_stub_names_its_phase_and_what_it_builds() -> None:
-    found = stubs()
-    assert found, "no stubs left: drop this test"
-    for path, message in found:
-        phase, _, what = message.partition(" · ")
-        assert phase in PHASES and what.strip(), f"{path}: {message!r}"
+def test_every_module_imports_and_says_what_it_is() -> None:
+    undocumented = [name for name in modules() if not (importlib.import_module(name).__doc__ or "").strip()]
+    assert undocumented == []
 
 
 # A sample of each `views.py` model, built from its annotations: the first arm of a union, the first value of
@@ -243,11 +213,15 @@ def view_models() -> list[type[BaseModel]]:
     ]
 
 
-@pytest.mark.parametrize("model", view_models(), ids=lambda m: f"{m.__module__.split('.')[1]}.{m.__name__}")
-def test_every_view_builds_from_a_sample_and_round_trips(model: type[BaseModel]) -> None:
-    built = model.model_validate(sample(model))
-    assert model.model_validate_json(built.model_dump_json()) == built
-    assert model.model_json_schema()["title"] == model.__name__  # FastAPI can document it
+def test_every_view_builds_from_a_sample_and_round_trips() -> None:
+    broken = []
+    for model in view_models():
+        built = model.model_validate(sample(model))
+        if model.model_validate_json(built.model_dump_json()) != built:
+            broken.append(f"{model.__module__}.{model.__name__}: no round trip")
+        if model.model_json_schema()["title"] != model.__name__:  # FastAPI can document it
+            broken.append(f"{model.__module__}.{model.__name__}: schema title")
+    assert broken == []
 
 
 # Each store Protocol, its in-memory fake and the class that implements it for real.
@@ -298,13 +272,16 @@ def same_call(expected: Any, actual: Any) -> bool:
     ) == key(actual)
 
 
-@pytest.mark.parametrize(
-    ("protocol", "fake", "real"), PROTOCOLS, ids=[protocol.__name__ for protocol, _, _ in PROTOCOLS]
-)
-def test_fakes_and_real_stores_keep_their_protocols_methods(protocol: type, fake: type, real: type) -> None:
-    assert members(protocol), protocol.__name__
-    for name in members(protocol):
-        for implementation in (fake, real):
-            method = getattr(implementation, name, None)
-            assert method is not None, f"{implementation.__name__}.{name} is missing"
-            assert same_call(getattr(protocol, name), method), f"{implementation.__name__}.{name}"
+def test_fakes_and_real_stores_keep_their_protocols_methods() -> None:
+    broken = []
+    for protocol, fake, real in PROTOCOLS:
+        if not members(protocol):
+            broken.append(f"{protocol.__name__}: no method")
+        for name in members(protocol):
+            for implementation in (fake, real):
+                method = getattr(implementation, name, None)
+                if method is None:
+                    broken.append(f"{protocol.__name__}: {implementation.__name__}.{name} is missing")
+                elif not same_call(getattr(protocol, name), method):
+                    broken.append(f"{protocol.__name__}: {implementation.__name__}.{name} differs")
+    assert broken == []

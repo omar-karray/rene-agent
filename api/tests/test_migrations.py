@@ -4,7 +4,6 @@ That the migrated database matches the models is checked live by `make db-check`
 """
 
 import io
-from collections.abc import Iterator
 
 import pytest
 from alembic import command
@@ -15,17 +14,19 @@ from app.db.migrate import alembic_config, include_name
 from app.db.models import Base
 
 
-@pytest.fixture
-def offline_sql(monkeypatch: pytest.MonkeyPatch) -> Iterator[str]:
-    """The SQL of `alembic upgrade head --sql`: no connection is made in offline mode."""
-    monkeypatch.setenv("DATABASE_URL", "postgresql+psycopg://user@db.invalid/copilot")
+@pytest.fixture(scope="module")
+def offline_sql() -> str:
+    """The SQL of `alembic upgrade head --sql`: no connection is made in offline mode. Run once per module;
+    the environment and the settings cache are restored before any test reads the text."""
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setenv("DATABASE_URL", "postgresql+psycopg://user@db.invalid/copilot")
+        get_settings.cache_clear()
+        buffer = io.StringIO()
+        config = alembic_config()
+        config.output_buffer = buffer
+        command.upgrade(config, "head", sql=True)
     get_settings.cache_clear()
-    buffer = io.StringIO()
-    config = alembic_config()
-    config.output_buffer = buffer
-    command.upgrade(config, "head", sql=True)
-    yield buffer.getvalue()
-    get_settings.cache_clear()
+    return buffer.getvalue()
 
 
 def test_history_is_linear_with_one_head() -> None:

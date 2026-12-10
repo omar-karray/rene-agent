@@ -30,6 +30,7 @@ import re
 import tempfile
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import asdict
+from functools import cache
 from pathlib import Path
 from typing import Any
 
@@ -814,8 +815,14 @@ def render(contract: Mapping[str, Any]) -> str:
     return json.dumps(contract, ensure_ascii=False, indent=1, sort_keys=True) + "\n"
 
 
+@cache
+def rendered() -> str:
+    """The snapshot, rendered once per test run (each render runs every scripted conversation)."""
+    return render(snapshot())
+
+
 def test_the_model_sees_exactly_the_frozen_contract() -> None:
-    text = render(snapshot())
+    text = rendered()
     if WRITE:
         FIXTURE.parent.mkdir(exist_ok=True)
         FIXTURE.write_text(text, encoding="utf-8")
@@ -832,7 +839,7 @@ def test_the_contract_covers_every_tool_of_both_sets() -> None:
 
 
 def test_the_contract_is_deterministic() -> None:
-    assert render(snapshot()) == render(snapshot())
+    assert render(snapshot()) == rendered()
 
 
 def test_a_stored_thread_names_no_module_of_the_code() -> None:

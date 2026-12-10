@@ -324,11 +324,15 @@ def answered_entries(text: str = "Le thème TH-72 compte 16 retours.", turn: int
 
 
 class FakeTurns:
-    """René's chat, scripted: each turn answers after `delay` seconds unless stopped; it records how many
-    turns of each provider (and of each thread) run at once, and in which order the questions started."""
+    """René's chat, scripted: each turn answers after `delay` seconds (or its provider's, `delays`) unless
+    stopped; it records how many turns of each provider (and of each thread) run at once, and in which order
+    the questions started."""
 
-    def __init__(self, delay: float = 0.02, refuse: str | None = None) -> None:
+    def __init__(
+        self, delay: float = 0.02, refuse: str | None = None, delays: dict[str, float] | None = None
+    ) -> None:
         self.delay = delay
+        self.delays = delays or {}
         self.refuse = refuse
         self.active: Counter[str] = Counter()
         self.peak: Counter[str] = Counter()
@@ -375,7 +379,9 @@ class FakeTurns:
 
     async def wait(self, asked: Asked) -> TurnEnd:
         try:
-            await asyncio.wait_for(self._stops[asked.thread_id].wait(), self.delay)
+            await asyncio.wait_for(
+                self._stops[asked.thread_id].wait(), self.delays.get(asked.provider, self.delay)
+            )
             reason = "stopped"
         except TimeoutError:
             reason = "answered"
@@ -527,14 +533,14 @@ def test_a_refused_turn_is_a_failed_row_naming_the_configured_model() -> None:
 
 def test_stop_drops_the_queued_questions_and_stops_the_running_turn() -> None:
     async def scenario() -> tuple[MemoryBench, FakeTurns, int]:
-        runner, store, turns = BenchRunner(), MemoryBench(), FakeTurns(delay=5)
+        # the local turn holds until stopped; the other session's, on Mistral, answers on its own
+        runner, store, turns = BenchRunner(), MemoryBench(), FakeTurns(delay=0.01, delays={"local": 5})
         other = job("q01", BenchSlot.A, MISTRAL, session_id=2)  # another session goes on
         runner.enqueue(
             [job(q, BenchSlot.A, LOCAL) for q in ("q01", "q02", "q03")] + [other], Ports(store, turns)
         )
         await turns.until_started(2)  # q01 runs locally, the other session on Mistral
         ended = runner.stop(1)
-        turns.delay = 0.01
         await runner.idle()
         return store, turns, ended
 

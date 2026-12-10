@@ -11,17 +11,20 @@ request's title or a theme's label shows hers when she set one.
   helpers, the catalog (which selects both, to show « titre généré »), the change store, and the pipeline
   (which reads what it generated). Any other reader goes through `app/changes/shown.py`.
 - The catalog, which the request and theme pages, Insights, the home, the ranking's neighbours and René's
-  tools read, and the story draft's context are checked on recorded rows.
+  tools read, is checked on recorded rows.
+
+Each rule walks every module once and names the offenders (module → where), so a failure says which module
+broke it.
 """
 
 import ast
 import asyncio
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from functools import cache
 from pathlib import Path
 from typing import Any
 
-import pytest
 from sqlalchemy.dialects import postgresql
 
 from app.changes.shown import request_title, theme_label
@@ -39,10 +42,17 @@ GENERATED_READERS = {
     "screens/catalog.py",  # selects both, shows `domain.changes.shown`, keeps the generated one for the page
     "e2e/stack.py",  # the end-to-end check reads what the run generated
 }
+GENERATED_COLUMNS = ("CustomerRequest.title", "Theme.label")
 
 
-def modules() -> Iterator[Path]:
-    yield from sorted(p for p in APP.rglob("*.py") if "migrations" not in p.parts)
+@cache
+def sources() -> dict[str, str]:
+    """Every module of `app/` but the migrations, by its path under `app/`, read once."""
+    return {
+        str(p.relative_to(APP)): p.read_text()
+        for p in sorted(APP.rglob("*.py"))
+        if "migrations" not in p.parts
+    }
 
 
 def po_writes(source: str, columns: set[str] = PO_COLUMNS) -> list[str]:
@@ -60,6 +70,21 @@ def po_writes(source: str, columns: set[str] = PO_COLUMNS) -> list[str]:
     return found
 
 
+def generated_reads(source: str) -> list[str]:
+    """The generated columns a module selects itself, by name."""
+    return [column for column in GENERATED_COLUMNS if column in source]
+
+
+def writers(columns: set[str], allowed: set[Path]) -> dict[str, list[str]]:
+    """The modules, other than the allowed ones, that write one of the columns, with where."""
+    skip = {str(p.relative_to(APP)) for p in allowed}
+    return {
+        name: found
+        for name, source in sources().items()
+        if name not in skip and (found := po_writes(source, columns))
+    }
+
+
 def test_the_guard_sees_each_way_of_writing() -> None:
     source = (
         "update(Request).values(po_title='x')\nrow.po_label = 'y'\n"
@@ -69,16 +94,12 @@ def test_the_guard_sees_each_way_of_writing() -> None:
     assert po_writes("select(CustomerRequest.po_title)\nshown(row.po_title, row.title)\n") == []
 
 
-@pytest.mark.parametrize("path", [p for p in modules() if p != WRITER], ids=lambda p: str(p.relative_to(APP)))
-def test_no_module_but_the_change_store_writes_the_pos_titles(path: Path) -> None:
-    assert po_writes(path.read_text()) == []
+def test_no_module_but_the_change_store_writes_the_pos_titles() -> None:
+    assert writers(PO_COLUMNS, {WRITER}) == {}
 
 
-@pytest.mark.parametrize(
-    "path", [p for p in modules() if p not in KEEP_WRITERS], ids=lambda p: str(p.relative_to(APP))
-)
-def test_no_module_but_the_change_store_and_the_reset_write_the_keep_facts(path: Path) -> None:
-    assert po_writes(path.read_text(), KEEP_COLUMNS) == []
+def test_no_module_but_the_change_store_and_the_reset_write_the_keep_facts() -> None:
+    assert writers(KEEP_COLUMNS, KEEP_WRITERS) == {}
 
 
 def test_the_keep_guard_sees_each_way_of_writing() -> None:
@@ -87,8 +108,16 @@ def test_the_keep_guard_sees_each_way_of_writing() -> None:
     assert po_writes("select(Theme.po_kept_at)\nFeedbackNeed.excluded_at.is_(None)\n", KEEP_COLUMNS) == []
 
 
+def test_the_allowed_modules_exist() -> None:
+    """A renamed writer or reader would make its allowance name nothing, and the guard pass for the wrong
+    reason."""
+    missing = [str(p) for p in KEEP_WRITERS if not p.is_file()]
+    missing += [name for name in GENERATED_READERS if name not in sources()]
+    assert missing == []
+
+
 def test_the_pipeline_modules_are_among_those_guarded() -> None:
-    guarded = {str(p.relative_to(APP)) for p in modules() if p != WRITER}
+    guarded = set(sources()) - {str(WRITER.relative_to(APP))}
     pipeline = {
         "prioritization/graphs/prioritize.py",
     }
@@ -97,12 +126,20 @@ def test_the_pipeline_modules_are_among_those_guarded() -> None:
     assert any(p.startswith("analysis/themes/") for p in guarded)
 
 
-@pytest.mark.parametrize("path", list(modules()), ids=lambda p: str(p.relative_to(APP)))
-def test_readers_show_the_pos_title_through_the_helper(path: Path) -> None:
-    if str(path.relative_to(APP)) in GENERATED_READERS or path.parts[-2] == "seedgen":
-        return
-    source = path.read_text()
-    assert "CustomerRequest.title" not in source and "Theme.label" not in source
+def test_the_readers_guard_sees_each_generated_column() -> None:
+    assert generated_reads("select(CustomerRequest.title, Theme.label)") == list(GENERATED_COLUMNS)
+    assert generated_reads("select(request_title(), theme_label(), CustomerRequest.po_title)") == []
+
+
+def test_readers_show_the_pos_title_through_the_helper() -> None:
+    offenders = {
+        name: found
+        for name, source in sources().items()
+        if name not in GENERATED_READERS
+        and Path(name).parent.name != "seedgen"
+        and (found := generated_reads(source))
+    }
+    assert offenders == {}
 
 
 def sql(statement: Any) -> str:
@@ -114,7 +151,7 @@ def test_the_sql_helpers_put_the_pos_text_first() -> None:
     assert sql(theme_label()) == "coalesce(theme.po_label, theme.label)"
 
 
-# ── The catalog and the story draft, on recorded rows ───────────────────────────────────────────────
+# ── The catalog, on recorded rows ───────────────────────────────────────────────
 
 
 class Result:

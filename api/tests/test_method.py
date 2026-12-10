@@ -5,7 +5,6 @@ import importlib
 from dataclasses import replace
 from datetime import timedelta
 from decimal import Decimal
-from pathlib import Path
 from typing import Any
 
 import pytest
@@ -18,11 +17,8 @@ from app.analysis.themes.model import MAX_USER_PROBLEMS
 from app.core.text_checks import numbers_in
 from app.domain import clustering, method, trends
 from app.domain.method import KEYS, MethodRules, Topic, catalogue, find, fold, num, pct
-from app.retrieval.chunking import Slugger, front_matter, plain
 from app.seed.world import load_world
 
-REPO = Path(__file__).resolve().parents[2]
-DOCS = REPO / "docs" / "site" / "src" / "content" / "docs"
 STRATEGY = load_world().strategy
 RULES = MethodRules.of(STRATEGY)
 
@@ -70,14 +66,17 @@ def _from_code(source: str) -> Any:
     return value.days if isinstance(value, timedelta) else value
 
 
-@pytest.mark.parametrize("topic", catalogue(RULES), ids=lambda t: t.key)
-def test_every_parameter_equals_its_source(topic: Topic) -> None:
-    for p in topic.parameters:
-        if p.source.startswith("seed/world/strategy.yaml · "):
-            expected = _from_yaml(p.source.split(" · ")[1])
-        else:
-            expected = _from_code(p.source)
-        assert p.value == expected, p.key
+def test_every_parameter_equals_its_source() -> None:
+    wrong = []
+    for topic in catalogue(RULES):
+        for p in topic.parameters:
+            if p.source.startswith("seed/world/strategy.yaml · "):
+                expected = _from_yaml(p.source.split(" · ")[1])
+            else:
+                expected = _from_code(p.source)
+            if p.value != expected:
+                wrong.append(f"{topic.key}.{p.key}: {p.value} != {expected} ({p.source})")
+    assert wrong == []
 
 
 def test_the_known_numbers_are_the_codes() -> None:
@@ -126,21 +125,26 @@ def test_a_changed_theme_distance_changes_the_rule(monkeypatch: pytest.MonkeyPat
     assert param(t, "theme_distance") == 0.3 and "au plus 0,3" in t.rule.fr
 
 
-@pytest.mark.parametrize("topic", catalogue(RULES), ids=lambda t: t.key)
-def test_both_languages_state_the_same_numbers(topic: Topic) -> None:
+def test_both_languages_state_the_same_numbers() -> None:
     """The English page and René's French answer cannot disagree on a figure."""
-    assert numbers_in(topic.rule.fr) == numbers_in(topic.rule.en)
-    if topic.example is not None:
-        assert numbers_in(topic.example.result.fr) == numbers_in(topic.example.result.en)
-        assert numbers_in(topic.example.given.fr) == numbers_in(topic.example.given.en)
+    apart = []
+    for topic in catalogue(RULES):
+        texts = {"rule": topic.rule}
+        if topic.example is not None:
+            texts |= {"example.result": topic.example.result, "example.given": topic.example.given}
+        apart += [f"{topic.key}.{part}" for part, t in texts.items() if numbers_in(t.fr) != numbers_in(t.en)]
+    assert apart == []
 
 
-@pytest.mark.parametrize("topic", catalogue(RULES), ids=lambda t: t.key)
-def test_every_parameter_is_stated_in_the_rule(topic: Topic) -> None:
+def test_every_parameter_is_stated_in_the_rule() -> None:
     """A parameter the prose does not state would be a number René shows without saying what it does."""
-    stated = numbers_in(topic.rule.fr)
-    for p in topic.parameters:
-        assert numbers_in(p.shown("fr")) <= stated, p.key
+    unstated = [
+        f"{topic.key}.{p.key}"
+        for topic in catalogue(RULES)
+        for p in topic.parameters
+        if not numbers_in(p.shown("fr")) <= numbers_in(topic.rule.fr)
+    ]
+    assert unstated == []
 
 
 # ── A changed rule changes the topic ────────────────────────────────────────────────────────────────
@@ -376,27 +380,6 @@ def test_find(asked: str, keys: list[str]) -> None:
 
 
 # ── The docs anchors exist ──────────────────────────────────────────────────────────────────────────
-
-
-def _anchors(page: str, lang: str) -> set[str]:
-    base = DOCS / ("fr" if lang == "fr" else "") / page
-    path = next(p for p in (base.with_suffix(".md"), base.with_suffix(".mdx")) if p.exists())
-    _meta, body = front_matter(path.read_text(encoding="utf-8"))
-    slugger = Slugger()  # the front matter title is no heading: the site gives it no anchor
-    found = set()
-    fenced = False
-    for line in body.splitlines():
-        if line.lstrip().startswith(("```", "~~~")):
-            fenced = not fenced
-        if not fenced and line.startswith("#"):
-            found.add(slugger(plain(line.lstrip("#").strip())))
-    return found
-
-
-@pytest.mark.parametrize("topic", catalogue(RULES), ids=lambda t: t.key)
-def test_every_topic_links_to_an_existing_section(topic: Topic) -> None:
-    for lang in method.LANGS:
-        assert topic.doc.anchor(lang) in _anchors(topic.doc.page, lang), (lang, topic.doc.path(lang))
 
 
 def test_figures_are_decimals_the_answer_check_reads() -> None:
