@@ -10,8 +10,8 @@ from pathlib import Path
 import pytest
 
 from app.bench.model import INTERRUPTED, NewAnswer
+from app.bench.sets import ThreadSource
 from app.db.models import Base
-from app.questiongen.store import ThreadSource
 from tests.bench.support.client import BENCH, Bench, bench_client
 from tests.bench.support.sets import SET_ID, question, question_set
 from tests.bench.support.target import FakeTarget

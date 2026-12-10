@@ -22,8 +22,8 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.bench.sets import SetQuestion
 from app.core.yaml_io import safe_load
-from app.questiongen.store import SetQuestion
 
 GOLDEN = Path("evals") / "assistant" / "golden"  # under the repository root
 

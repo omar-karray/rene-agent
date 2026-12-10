@@ -16,12 +16,12 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
+from app.bench.targets.rene.generator import writer_of
 from app.bench.targets.rene.wiring import get_rene_turns
 from app.console.models import get_assignment_store, get_evals_dir
 from app.core.llm import LLMRouter, LLMUnavailable, ProviderConfig
 from app.main import app
 from app.platform.llm import get_lab_router, get_llm_router
-from app.questiongen.routes import writer_of
 from app.seedgen.routes import generator_config
 from tests.assistant.support.api import connect
 from tests.assistant.support.chat import Chat

@@ -1,14 +1,34 @@
 """Helpers for René's adapter tests: an answer scored the way the bench scores it, through René's checker."""
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from typing import Any
 
 from app.bench.model import AnswerView
 from app.bench.score import AnswerScore, checked, score_answer
+from app.bench.sets import SetQuestion
 from app.bench.target import Checked
 from app.bench.targets.rene.checks import ReneChecker
 from app.bench.targets.rene.golden import GoldenRule
-from app.questiongen.store import SetQuestion
+from app.bench.targets.rene.wiring import get_flagged_texts, get_rene_turns, get_thread_reader, get_withdraw
+
+
+async def _kept(thread_id: str) -> None:
+    return None
+
+
+class _NoFlagged:
+    async def flagged(self, ids: Collection[int]) -> dict[int, tuple[str, ...]]:
+        return {}
+
+
+# René built for a route that reads his sets, not his chat (the core's set routes reach him through the
+# plug): no hub, no checkpointer, no database. Merged into `app.dependency_overrides`.
+OFFLINE_RENE: dict[Any, Any] = {
+    get_rene_turns: lambda: None,
+    get_thread_reader: lambda: None,
+    get_withdraw: lambda: _kept,
+    get_flagged_texts: lambda: _NoFlagged(),
+}
 
 
 def ran(answered: AnswerView, **stats: Any) -> AnswerView:

@@ -17,8 +17,8 @@ read now:
 
 Two users, one truth (code computes, rule 1): the bench's resolver (`app/bench/targets/rene/resolve.py`
 turns a lead source's question into what a right answer states and cites, TC.32) and the question-set
-generator (`app/questiongen`: code picks the handles, the model only words the question, the expected facts
-come from here).
+generator (`app/bench/targets/rene/generator.py`: code picks the handles, the model only words the
+question, the expected facts come from here).
 
 A figure equal to 0 is not expected as a number: French says « aucun ».
 """

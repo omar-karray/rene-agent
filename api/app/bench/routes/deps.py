@@ -10,12 +10,12 @@ from fastapi import Depends, HTTPException
 
 from app.bench.model import INTERRUPTED, SessionView
 from app.bench.runner import BenchRunner
+from app.bench.sets import SETS, QuestionSet, SetQuestion, read_set
 from app.bench.store import BenchStore, SqlBenchStore
 from app.bench.target import BenchTarget
 from app.bench.targets.plug import get_target
 from app.core.settings import Settings, get_settings
 from app.db.session import get_sessionmaker
-from app.questiongen.store import SETS, QuestionSet, SetQuestion, read_set
 
 
 def get_sets_dir(settings: Annotated[Settings, Depends(get_settings)]) -> Path:

@@ -9,9 +9,9 @@ from fastapi.testclient import TestClient
 
 from app.bench.routes.deps import get_bench_runner, get_bench_store, get_sets_dir
 from app.bench.runner import BenchRunner
+from app.bench.sets import QuestionSet, write_set
 from app.bench.targets.plug import get_target
 from app.main import app
-from app.questiongen.store import QuestionSet, write_set
 from tests.bench.support.memory import MemoryBench
 from tests.bench.support.sets import SET_ID, question, question_set
 from tests.bench.support.target import FakeTarget

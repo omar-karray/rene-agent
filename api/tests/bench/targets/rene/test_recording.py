@@ -19,8 +19,17 @@ from app.assistant.answers.fallback import FALLBACK  # code's own words when Ren
 from app.assistant.checks.oracles import Facts
 from app.bench.model import AnswerView, KeptAnswer, NewSession
 from app.bench.score import Tally, score_session
+from app.bench.sets import (
+    THREAD_PROVIDER,
+    QuestionSet,
+    dump,
+    import_set,
+    read_set,
+    write_set,
+)
 from app.bench.target import RecordingRefused
 from app.bench.targets.rene.checks import UNCHECKED, ReneChecker
+from app.bench.targets.rene.questions import StateRead, screen, valid_thread_id
 from app.bench.targets.rene.recording import (
     CUT,
     MASKED,
@@ -30,19 +39,9 @@ from app.bench.targets.rene.recording import (
     refusal,
     runs_by_turn,
     thread_set,
-    valid_thread_id,
 )
 from app.bench.targets.rene.target import ReneRecordings
 from app.db.models import BenchErrorKind, BenchMode, BenchStatus
-from app.questiongen.store import (
-    THREAD_PROVIDER,
-    QuestionSet,
-    StateRead,
-    dump,
-    import_set,
-    read_set,
-    write_set,
-)
 from tests.bench.support.memory import MemoryBench
 from tests.bench.support.sets import T0, question_set
 from tests.bench.targets.rene.support import judge
@@ -166,7 +165,8 @@ def made(**more: Any) -> tuple[QuestionSet, list[str]]:
 def test_the_po_s_messages_become_the_questions_in_order_with_their_screens() -> None:
     qs, notes = made()
 
-    assert (qs.set, qs.provider, qs.created_at, qs.state) == (SET_ID, THREAD_PROVIDER, T0, STATE)
+    assert (qs.set, qs.provider, qs.created_at) == (SET_ID, THREAD_PROVIDER, T0)
+    assert StateRead.model_validate(qs.state) == STATE
     assert qs.from_thread is not None and qs.from_thread.thread_id == THREAD
     assert qs.title == "Quelles demandes sont en tête du classement ?" and qs.title_edited  # code's words
     assert qs.model == "google/gemma-4-26b-a4b-qat"
@@ -187,9 +187,9 @@ def test_the_po_s_messages_become_the_questions_in_order_with_their_screens() ->
     assert (first.page, first.selected, first.conversation, first.follows) == ("accueil", None, False, None)
     assert (second.page, second.selected, second.targets) == ("priorisation", "REQ-224", ["REQ-224"])
     assert (second.conversation, second.follows, third.follows) == (True, "t01", "t02")
-    screen = second.screen()
-    assert screen is not None and screen.selection is not None
-    assert (screen.page, screen.selection.type, screen.selection.id) == ("priorisation", "request", 224)
+    on = screen(second)
+    assert on is not None and on.selection is not None
+    assert (on.page, on.selection.type, on.selection.id) == ("priorisation", "request", 224)
     # Code expects nothing: no tool, figure or cite of its own.
     assert all(q.tools == [] and q.expected.figures == [] and q.expected.cites == [] for q in qs.questions)
     assert notes == []
@@ -264,7 +264,7 @@ def test_an_e_mail_address_is_masked_in_the_question_the_answer_and_the_tools() 
 def test_a_screen_this_version_cannot_read_is_dropped_with_a_note() -> None:
     thread = [user(1, "Et là ?", {"page": "ancienne-page", "selection": None}), answer(1, "Ici.", [])]
     qs, notes = made(entries=thread, runs=[run(1, 1)])
-    assert qs.questions[0].page is None and qs.questions[0].screen() is None
+    assert qs.questions[0].page is None and screen(qs.questions[0]) is None
     assert notes == ["t01: its screen could not be read; asked as from the home screen"]
 
 

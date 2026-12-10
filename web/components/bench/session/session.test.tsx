@@ -1,17 +1,17 @@
 /**
  * The Session page's views on fake data: the whole layout, the header (recorded or not, running or not), the score,
- * a turn open beside the chat with René's trace, and the relaunch form. The container (queries, polling) is not
- * rendered here: only what each view draws from its props.
+ * a turn open beside the chat with the target's trace, and the relaunch form. The container (queries, polling) is not
+ * rendered here: only what each view draws from its props. The target's pieces come from a fake renderer: the core
+ * draws whatever renderer is plugged in (René's own render test: `app/console/bench/rene/session.test.tsx`).
  */
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { RENE } from "@/app/console/bench/rene/renderer";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import type { Followed, SessionScore, Turn } from "../api";
 import { answer, detail, GRADES, question, SCALE, score, session, SET_ID, turns } from "../fixtures";
-import { TargetProvider } from "../target";
+import { TargetProvider, type TargetRenderer } from "../target";
 import { ChatView } from "./chat-view";
 import { QuestionList } from "./question-list";
 import { RelaunchForm } from "./relaunch-form";
@@ -24,7 +24,14 @@ const noop = () => {};
 const HEADER = { onDescribe: noop, onAskAll: noop, onStop: noop, onRemove: noop };
 const TURN_ACTIONS = { onClose: noop, onGrade: noop, onNotes: noop, onAskAgain: noop };
 const exportUrl = (format: "md" | "json") => `/api/bench/sessions/7/export?format=${format}`;
-const asRene = (node: ReactNode) => renderToStaticMarkup(<TargetProvider renderer={RENE}>{node}</TargetProvider>);
+/** A target the core knows nothing about: it says where each of its pieces is drawn. */
+const FAKE: TargetRenderer = {
+  name: "Fake",
+  Trace: ({ followed }) => <p>fake trace: {String(followed.trace?.steps)} steps</p>,
+  AnswerFacts: ({ answer }) => <span>fake facts of {answer.question_id}</span>,
+  Summary: () => <p>fake summary</p>,
+};
+const asFake = (node: ReactNode) => renderToStaticMarkup(<TargetProvider renderer={FAKE}>{node}</TargetProvider>);
 /** The header's copy buttons carry a tooltip: the console's layout provides it. */
 const withTips = (node: ReactNode) => renderToStaticMarkup(<TooltipProvider>{node}</TooltipProvider>);
 
@@ -41,21 +48,7 @@ const SCORE: SessionScore = {
 const FOLLOWED: Followed = {
   answer: turns()[1],
   score: turns()[1].score,
-  trace: {
-    calls: [{ name: "get_themes", args: { id: 73 }, outcome: "empty", rows: 0, detail: null, ms: 9, by_code: false }],
-    unlisted_refused: 0,
-    intent: null,
-    steered: null,
-    rounds: 1,
-    attempts_recorded: true,
-    attempts: [],
-    fallback: false,
-    clarified: false,
-    dropped_links: [],
-    reworded: [],
-    retried: false,
-    checks: [],
-  },
+  trace: { steps: 3 }, // the target's own shape: the core passes it to the renderer untouched
   run: {
     run_id: 602,
     erased: false,
@@ -74,7 +67,7 @@ const FOLLOWED: Followed = {
       },
     ],
   },
-  prompts: { abc: "Tu es René." },
+  prompts: { abc: "You are the assistant." },
 };
 
 test("the page shows the header, the score, the questions and the chat, with no turn open", () => {
@@ -180,14 +173,14 @@ test("in conversation, the chat groups turns under their thread; a running turn 
   assert.match(renderToStaticMarkup(<ChatView turns={[]} mode="alone" scale={SCALE} openAnswer={null} onOpen={noop} />), /Nothing asked yet\./);
 });
 
-test("with René's renderer, each answer carries what code counted in it", () => {
-  const html = asRene(<ChatView turns={turns()} mode="alone" scale={SCALE} openAnswer={null} onOpen={noop} />);
-  assert.match(html, /figures 1\/1 · cites 1\/1/);
-  assert.match(html, /figures 1\/1 · cites 0\/1/);
+test("with a target's renderer, each answer carries the facts the target draws", () => {
+  const html = asFake(<ChatView turns={turns()} mode="alone" scale={SCALE} openAnswer={null} onOpen={noop} />);
+  assert.match(html, /fake facts of q01/);
+  assert.match(html, /fake facts of q02/);
 });
 
-test("the open turn shows the verdict and why, the grade, what is expected, then René's trace and the model calls", () => {
-  const html = asRene(
+test("the open turn shows the verdict and why, the grade, what is expected, then the target's trace and the model calls", () => {
+  const html = asFake(
     <TurnPanel
       turn={turns()[1]}
       question={question("q02", "Et le 73 ?")}
@@ -205,10 +198,9 @@ test("the open turn shows the verdict and why, the grade, what is expected, then
   assert.match(html, /Your grade/);
   assert.match(html, /retours du thème/);
   assert.match(html, /Your notes/);
-  assert.match(html, /get_themes<\/code>/);
-  assert.match(html, /→ empty/);
+  assert.match(html, /fake trace: 3 steps/);
   assert.match(html, /1 · answer/);
-  assert.match(html, /Tu es René\./);
+  assert.match(html, /You are the assistant\./);
 });
 
 test("a turn not yet traced says it is reading; one that cannot be asked again says why", () => {

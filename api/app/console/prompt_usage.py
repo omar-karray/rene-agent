@@ -45,6 +45,8 @@ from app.assistant import intent as assistant_intent
 from app.assistant import views as assistant_views
 from app.assistant.answers.answer import Answer as AssistantAnswer
 from app.assistant.graph.build import GRAPH as ASSISTANT_GRAPH
+from app.bench.sets import generate as questiongen
+from app.bench.targets.rene import writer as questiongen_writer
 from app.core.llm import RETRY_PROMPT_FILE
 from app.core.prompts import PROMPTS_DIR, Prompt, load_prompt, placeholders
 from app.prioritization.graphs import prioritize
@@ -52,8 +54,6 @@ from app.prioritization.judging import assess as prioritize_assess
 from app.prioritization.judging import explain as prioritize_explain
 from app.prioritization.judging import propose as prioritize_moscow
 from app.prioritization.judging.schema import ImpactAnswer, MoscowAnswer, RationaleAnswer
-from app.questiongen import graph as questiongen
-from app.questiongen import writer as questiongen_writer
 from app.seedgen import graph as seedgen
 from app.seedgen import writers as seedgen_writers
 from app.stories.drafting import draft as stories_drafting

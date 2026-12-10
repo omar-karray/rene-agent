@@ -66,11 +66,11 @@ from app.assistant.checks.scoring import (
 from app.assistant.refs import RefError, parse_ref
 from app.assistant.tools.sets.toolset import SKILL_TOOLS, WRITE_TOOLS
 from app.bench.model import AnswerView
+from app.bench.sets import FocusExpected, SetQuestion
 from app.bench.target import CheckView, CodeCheck, Verdict
 from app.bench.targets.rene.golden import GoldenRule, forbidden_values
 from app.bench.targets.rene.trace import answer_trace, run_facts
 from app.domain.keys import KeyType, format_key
-from app.questiongen.store import FocusExpected, SetQuestion
 
 CheckName = Literal[
     "answer",

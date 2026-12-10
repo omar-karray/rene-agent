@@ -22,9 +22,9 @@ from pydantic import BaseModel, Field
 
 from app.bench.grade import GradeStats, grade_stats
 from app.bench.model import AnswerView, latest
+from app.bench.sets import SetQuestion
 from app.bench.target import Checked, Checker, CheckView, CodeCheck, Verdict
 from app.db.models import BenchErrorKind, BenchStatus
-from app.questiongen.store import SetQuestion
 
 NotAnswered = Literal["provider", "timeout", "stopped", "interrupted"]
 NOT_ANSWERED: Mapping[BenchErrorKind, NotAnswered] = {

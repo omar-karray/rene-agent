@@ -31,7 +31,9 @@ from app.bench.routes.results import router as bench_results_router
 from app.bench.routes.review import router as bench_review_router
 from app.bench.routes.run import router as bench_run_router
 from app.bench.routes.sessions import router as bench_sessions_router
+from app.bench.routes.sets import router as bench_question_sets_router
 from app.bench.routes.turns import router as bench_turns_router
+from app.bench.targets.rene.generator_routes import router as rene_generator_router
 from app.bench.targets.rene.set_routes import router as bench_sets_router
 from app.changes.routes import router as changes_router
 from app.console.catalog import plug_console
@@ -59,7 +61,6 @@ from app.platform.storage import router as storage_router
 from app.platform.system import router as system_router
 from app.prioritization.routes import router as prioritize_router
 from app.prioritization.strategy import router as strategy_router
-from app.questiongen.routes import router as questiongen_router
 from app.retrieval.routes import router as knowledge_router
 from app.screens.catalog import router as catalog_router
 from app.screens.evidence import router as evidence_router
@@ -161,7 +162,6 @@ app.include_router(console_checks_router)
 app.include_router(console_knowledge_router, dependencies=CONSOLE)
 app.include_router(console_outcomes_router, dependencies=CONSOLE)
 app.include_router(seedgen_router, dependencies=CONSOLE)  # the feedback generator: a dev tool (TC.7)
-app.include_router(questiongen_router, dependencies=CONSOLE)  # René's question sets, to evaluate the chat
 # The bench (ADR-120): a session is one model asked a set, each answer graded 1 to 5 by the PO
 for bench_router in (
     bench_sessions_router,
@@ -172,7 +172,9 @@ for bench_router in (
 ):
     app.include_router(bench_router, dependencies=CONSOLE)
 app.include_router(evalruns_router, dependencies=CONSOLE)  # the step evals (TC.32, ADR-095)
-app.include_router(bench_sets_router, dependencies=CONSOLE)  # the bench's sets: resolved, copied (TC.32)
+app.include_router(bench_question_sets_router, dependencies=CONSOLE)  # sets: list, import, generate (core)
+app.include_router(rene_generator_router, dependencies=CONSOLE)  # René's generator form (its options)
+app.include_router(bench_sets_router, dependencies=CONSOLE)  # René's lead sources: resolved, copied (TC.32)
 app.include_router(ingest_router)
 app.include_router(simulate_router)
 app.include_router(prioritize_router)  # v2 (TV.1 V3): the plan, the what-if, runs, « Expliquer »

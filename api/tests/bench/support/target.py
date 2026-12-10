@@ -13,13 +13,14 @@ works without him.
 import asyncio
 import itertools
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 from app.bench.model import AnswerView, KeptAnswer
+from app.bench.sets import QuestionSet, SetQuestion, ThreadSource, write_set
 from app.bench.target import (
     AskInput,
     Checked,
@@ -33,7 +34,6 @@ from app.bench.target import (
     TurnResult,
 )
 from app.db.models import BenchErrorKind, BenchStatus
-from app.questiongen.store import QuestionSet, SetQuestion, ThreadSource, write_set
 from tests.bench.support.sets import question, question_set
 
 GEMMA = ModelOption(provider="local", model="gemma-test", default=True)
@@ -150,7 +150,8 @@ class FakeRecordings:
 
 class FakeTarget:
     """See the module's docstring. `script`: per question id, the answer text; `refuse`: every turn refused
-    with that reason; `lose`: every turn's end lost; `allow_writes`: the target may write."""
+    with that reason; `lose`: every turn's end lost; `allow_writes`: the target may write; `source`: what
+    its generator writes about (None: it has none); `words`: the layers its sets may use (None: any)."""
 
     def __init__(
         self,
@@ -161,6 +162,8 @@ class FakeTarget:
         refuse: str | None = None,
         allow_writes: bool = False,
         recordings: FakeRecordings | None = None,
+        source: Any = None,
+        words: Sequence[str] | None = None,
     ) -> None:
         self.stats = stats if stats is not None else {}
         self.delay, self.delays = delay, delays or {}
@@ -169,6 +172,8 @@ class FakeTarget:
         self.lose = False
         self.allow_writes = allow_writes
         self.recorder = recordings
+        self.source = source
+        self.words = words
         self.active: Counter[str] = Counter()
         self.peak: Counter[str] = Counter()
         self.peak_total = 0
@@ -190,6 +195,24 @@ class FakeTarget:
     @property
     def writes(self) -> bool:
         return self.allow_writes
+
+    @property
+    def writes_switch(self) -> str:
+        return "FAKE_WRITES=1"
+
+    def check_set(self, data: Mapping[str, Any]) -> list[str]:
+        """Its words: a question's layer one of `words`, when given."""
+        if self.words is None:
+            return []
+        questions = data.get("questions") or []
+        return [
+            f"questions.{i}.layer: not a layer of the fake target"
+            for i, q in enumerate(questions)
+            if isinstance(q, dict) and q.get("layer") not in self.words
+        ]
+
+    def subjects(self) -> Any:
+        return self.source
 
     def models(self) -> list[ModelOption]:
         return list(MODELS)

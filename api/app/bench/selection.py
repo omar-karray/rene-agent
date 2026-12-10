@@ -25,8 +25,8 @@ from pydantic import BaseModel
 
 from app.bench.model import Pending
 from app.bench.score import AnswerScore, NotAnswered
+from app.bench.sets import SetQuestion
 from app.bench.target import Verdict
-from app.questiongen.store import SetQuestion
 
 Preset = Literal["all", "not_asked", "not_answered", "fail", "partial", "not_pass"]
 PRESETS: tuple[Preset, ...] = ("not_answered", "fail", "partial", "not_pass", "not_asked", "all")

@@ -2,8 +2,8 @@
 
 `yaml.CSafeLoader` is `yaml.SafeLoader` written in C: the same safe subset (plain data only, never a Python
 object), several times faster on the world, the scenario and the question sets, which the API and the tests
-read often. A loader with a hook of its own (the set import's refusal of aliases, `questiongen.store`) stays a
-subclass of `yaml.SafeLoader`: the C loader does not run Python hooks.
+read often. A loader with a hook of its own (the set import's refusal of aliases, `bench.sets.importing`)
+stays a subclass of `yaml.SafeLoader`: the C loader does not run Python hooks.
 """
 
 from typing import Any

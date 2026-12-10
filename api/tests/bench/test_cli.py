@@ -13,9 +13,9 @@ import pytest
 from app.assistant.checks.oracles import Facts
 from app.bench import cli
 from app.bench.targets.rene.set_routes import get_repo_dir
+from app.bench.targets.rene.wiring import get_facts_reader, get_pipeline_runners
 from app.db.models import BenchMode
 from app.main import app
-from app.questiongen.routes import get_facts_reader, get_pipeline_runners
 from tests.bench.support.client import Bench, bench_client
 from tests.bench.support.sets import SET_ID
 from tests.support.oracle_facts import REPO, facts
