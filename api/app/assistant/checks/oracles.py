@@ -15,10 +15,10 @@ read now:
   `resolve_all` resolves a question's bindings in order and raises `Unresolved` when the state holds no such
   object (no ranking yet, no flagged intake item).
 
-Two users, one truth (code computes, rule 1): the bench's resolver (`app/bench/resolve.py` turns a lead
-source's question into what a right answer states and cites, TC.32) and the question-set generator
-(`app/questiongen`: code picks the handles, the model only words the question, the expected facts come from
-here).
+Two users, one truth (code computes, rule 1): the bench's resolver (`app/bench/targets/rene/resolve.py`
+turns a lead source's question into what a right answer states and cites, TC.32) and the question-set
+generator (`app/questiongen`: code picks the handles, the model only words the question, the expected facts
+come from here).
 
 A figure equal to 0 is not expected as a number: French says « aucun ».
 """

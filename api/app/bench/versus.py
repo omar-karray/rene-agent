@@ -1,20 +1,18 @@
-"""« Results », the comparison (TC.34 part 8): two sides side by side. Pure: no I/O.
+"""« Results », the comparison (TC.34 part 8, ADR-120): two sides side by side. Pure: no I/O.
 
-A side is a set of answers read together: one model over the golden pass (the default: the pass's first two
-models, the self-hosted first), or one session's deck (`#138 René A`), so two sessions of any sets, or one
-session's two decks, compare the same way. What the console draws, every number counted here by code:
+A side is a set of answers read together: one model over a selection (model against model: the selection's
+first two models, the self-hosted first), or one session (two runs: a side is a session, nothing else), so two
+sessions of any sets compare the same way. What the console draws, every number counted here by code:
 
-- **the totals** per side (pass, partial, fail, not answered) and the difference, side B minus side A;
-- **per group**, the two sides' tallies and pass rates: a group is an area (the session's set) when the sides
-  span more than one, else a layer of the one set (two sessions of one set would otherwise make one row);
-- **the questions**, met across the sides by their source: a lead source's id (`angle`, so two versions of a
-  source meet) else the set's question id, each with the two sides' verdicts and reasons and where to open
-  them; those whose verdict differs between the sides (« A pass / B fail »: two sides, not a before and an
-  after) listed apart, drops first;
-- **the tools** per side, from the answers' traces (`trace.py`): each tool, how many times it ran, by code
-  (a prefetch), empty, failed, refused by code; the routes the intent took (code's simulation, code's docs
-  search, the agent loop) and its fallbacks; and code's gates (`results.code_gates`): answer attempts refused
-  per check, retries, fallbacks, steered turns.
+- **the totals** per side (pass, partial, fail, not answered), the PO's grades, and the difference, side B
+  minus side A;
+- **per group**, the two sides' tallies, pass rates and grades: a group is an area (a session's set) when the
+  sides span more than one, else a layer of the one set (two sessions of one set would make one row);
+- **the questions**, met across the sides by their source: a source's question id (`angle`, so two versions of
+  a source meet) else the set's question id, each with the two sides' verdicts, grades, reasons and where to
+  open them; those whose verdict differs between the sides (« A pass / B fail »: two sides, not a before and
+  an after) listed apart, drops first;
+- **the target's figures** per side (`BenchTarget.summarise`: René's tool calls, routes and code's gates).
 
 Not answered (ADR-096) is out of every rate, as everywhere in Results.
 """
@@ -22,13 +20,14 @@ Not answered (ADR-096) is out of every rate, as everywhere in Results.
 from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel
 
-from app.bench.results import CodeGates, Pair, SessionInput, area_of, code_gates, pairs_of
-from app.bench.score import RANK, NotAnswered, Verdict
-from app.db.models import BenchSlot
+from app.bench.grade import GradeStats, grade_stats
+from app.bench.results import Pair, SessionInput, Summarise, area_of, pairs_of, summarised
+from app.bench.score import RANK, NotAnswered
+from app.bench.target import Verdict
 
 SideKey = Literal["a", "b"]
 Located = tuple[SessionInput, Pair]
@@ -41,7 +40,7 @@ class SideInput:
     label: str
     located: Sequence[Located]
     sessions: Sequence[int]
-    slot: BenchSlot | None = None  # a session's deck; None: a model over a pass
+    description: str | None = None
 
 
 # ── The response ────────────────────────────────────────────────────────────────────────────────────
@@ -49,11 +48,12 @@ class SideInput:
 
 class Side(BaseModel):
     key: SideKey
-    label: str  # « gemma-4-26b-a4b-qat », « #138 René A · gemma-4-26b-a4b-qat »
+    label: str  # the model (« gemma-4-26b-a4b-qat ») or the session's name
+    description: str | None  # a session's description, as the PO wrote it
     models: list[str]  # the models that answered it (`provider:model`), the most answers first
     provider: str | None  # its first model's: what its colour follows
+    variants: list[str]  # what its answers ran with beyond the model (René: the tool sets)
     sessions: list[int]
-    slot: BenchSlot | None
 
 
 class SideTally(BaseModel):
@@ -63,20 +63,22 @@ class SideTally(BaseModel):
     not_answered: int = 0
     judged: int = 0
     pass_rate: float | None = None
+    grades: GradeStats
 
 
 class Cell(BaseModel):
-    """One side's answer to a question: its verdict and why, and where to open it."""
+    """One side's answer to a question: its verdict, grade and why, and where to open it."""
 
     session_id: int
     set_id: str
     question_id: str
     answer_id: int
-    slot: BenchSlot
     model: str
     verdict: Verdict | None
     not_answered: NotAnswered | None
     reasons: list[str]
+    grade: int | None
+    comment: str | None
 
 
 class Question(BaseModel):
@@ -101,22 +103,6 @@ class Group(BaseModel):
     changed: list[str]  # the keys of its questions whose verdict moved
 
 
-class ToolCount(BaseModel):
-    name: str
-    ran: int = 0  # ran (with rows, empty or failed), the model's and code's
-    by_code: int = 0  # of those, code's prefetches
-    empty: int = 0
-    failed: int = 0
-    refused: int = 0  # refused by code before it ran (an unknown tool, invalid arguments)
-
-
-class SideTools(BaseModel):
-    calls: list[ToolCount]  # the most used first
-    routes: dict[str, int]  # the intent's route per answer read: simulation, docs (code's call), agent
-    intent_fallbacks: int  # a code path that went to the agent loop
-    gates: CodeGates
-
-
 class Diff(BaseModel):
     """Side B minus side A."""
 
@@ -135,7 +121,7 @@ class Versus(BaseModel):
     diff: Diff
     groups: list[Group]
     changed: list[Question]  # drops first, then gains, in the groups' order
-    tools: dict[SideKey, SideTools]
+    target: dict[SideKey, dict[str, Any] | None]  # the target's figures per side
 
 
 # ── Counting ────────────────────────────────────────────────────────────────────────────────────────
@@ -157,11 +143,12 @@ def _tally(cells: Sequence[Cell]) -> SideTally:
         not_answered=sum(c.not_answered is not None for c in cells),
         judged=judged,
         pass_rate=None if judged == 0 else passed / judged,
+        grades=grade_stats(c.grade for c in cells if c.not_answered is None and c.verdict is not None),
     )
 
 
 def _key(item: SessionInput, question_id: str) -> str:
-    """Where two sides' answers meet: a lead source's question by its source id, any other by the set's id."""
+    """Where two sides' answers meet: a source's question by its source id, any other by the set's id."""
     if item.source is not None and question_id in item.angles:
         return f"{item.source}:{item.angles[question_id]}"
     return f"{item.set_id}:{question_id}"
@@ -174,51 +161,37 @@ def _cell(item: SessionInput, pair: Pair) -> Cell:
         set_id=item.set_id,
         question_id=s.question_id,
         answer_id=s.answer_id,
-        slot=s.slot,
         model=f"{a.provider}:{a.model}",
         verdict=s.verdict,
         not_answered=s.not_answered,
         reasons=s.reasons,
-    )
-
-
-def tool_use(located: Sequence[Located]) -> SideTools:
-    """A side's tool calls and routes, counted from its answers' traces over the turns René had."""
-    traces = [a.trace for _, (s, a) in located if s.answered]
-    counts: dict[str, ToolCount] = {}
-    for t in traces:
-        for c in t.calls:
-            row = counts.setdefault(c.name, ToolCount(name=c.name))
-            if c.outcome == "refused":
-                row.refused += 1
-                continue
-            row.ran += 1
-            row.by_code += c.by_code
-            row.empty += c.outcome == "empty"
-            row.failed += c.outcome == "failed"
-    routes = Counter(t.intent.route for t in traces if t.intent is not None and t.intent.route)
-    return SideTools(
-        calls=sorted(counts.values(), key=lambda r: (-(r.ran + r.refused), r.name)),
-        routes=dict(sorted(routes.items(), key=lambda kv: (-kv[1], kv[0]))),
-        intent_fallbacks=sum(t.intent is not None and t.intent.fallback is not None for t in traces),
-        gates=code_gates(located),
+        grade=s.grade,
+        comment=s.comment,
     )
 
 
 def _side(key: SideKey, side: SideInput) -> Side:
     models = Counter(f"{a.provider}:{a.model}" for _, (_, a) in side.located)
     ordered = [m for m, _ in models.most_common()]
+    in_time = sorted((a for _, (_, a) in side.located), key=lambda a: (a.asked_at, a.id))
     return Side(
         key=key,
         label=side.label,
+        description=side.description,
         models=ordered,
         provider=ordered[0].split(":", 1)[0] if ordered else None,
+        variants=list(dict.fromkeys(a.variant for a in in_time if a.variant)),
         sessions=list(side.sessions),
-        slot=side.slot,
     )
 
 
-def versus(mode: Literal["pass", "sessions"], line: str, a: SideInput, b: SideInput) -> Versus:
+def versus(
+    mode: Literal["pass", "sessions"],
+    line: str,
+    a: SideInput,
+    b: SideInput,
+    summarise: Summarise | None = None,
+) -> Versus:
     """Two sides compared (see the module's docstring)."""
     found: dict[str, dict[SideKey, Located]] = {}
     both: list[tuple[SideKey, SideInput]] = [("a", a), ("b", b)]
@@ -275,7 +248,7 @@ def versus(mode: Literal["pass", "sessions"], line: str, a: SideInput, b: SideIn
         ),
         groups=rows,
         changed=sorted(changed, key=lambda q: not q.dropped),
-        tools={"a": tool_use(a.located), "b": tool_use(b.located)},
+        target={"a": summarised(summarise, a.located), "b": summarised(summarise, b.located)},
     )
 
 
@@ -283,7 +256,7 @@ def versus(mode: Literal["pass", "sessions"], line: str, a: SideInput, b: SideIn
 
 
 def model_sides(items: Sequence[SessionInput]) -> list[SideInput]:
-    """A pass's models as sides, as « Results » orders them (the self-hosted first, then by answers)."""
+    """A selection's models as sides, as « Results » orders them (the self-hosted first, then by answers)."""
     located: dict[str, list[Located]] = {}
     for item in items:
         for key, pair in pairs_of(item):
@@ -301,15 +274,14 @@ def model_sides(items: Sequence[SessionInput]) -> list[SideInput]:
     ]
 
 
-def deck_side(item: SessionInput, slot: BenchSlot | None) -> SideInput:
-    """One session's deck (`slot`), or every answer of it (None)."""
-    located = [(item, pair) for _, pair in pairs_of(item) if slot is None or pair[0].slot == slot]
-    models = list(dict.fromkeys(a.model.rsplit("/", 1)[-1] for _, (_, a) in located))
-    deck = f" René {slot.upper()}" if slot is not None else ""
-    said = f" · {' → '.join(models)}" if models else " · no answer"
+def session_side(item: SessionInput) -> SideInput:
+    """One session as a side: every answer of it, under its name and description."""
     return SideInput(
-        label=f"#{item.session.id}{deck}{said}", located=located, sessions=[item.session.id], slot=slot
+        label=item.session.name,
+        located=[(item, pair) for _, pair in pairs_of(item)],
+        sessions=[item.session.id],
+        description=item.session.description,
     )
 
 
-EMPTY = SideInput(label="no second model", located=[], sessions=[])  # a pass one model answered alone
+EMPTY = SideInput(label="no second model", located=[], sessions=[])  # a selection one model answered alone

@@ -1,117 +1,56 @@
-"""The workbench's queue: which turn runs when, in this API process, and what each one writes.
+"""The bench's queue: which turn runs when, in this API process, and what each one writes.
 
 **One lane per provider.** A lane runs its jobs one after the other, in the order they came; lanes run side by
-side. So two chats on the Mac mini (`local`, one model loaded at a time) answer one after the other, a local
-chat and a Mistral chat answer together, and the bench never has more than one turn per provider going: it
-never floods the model server the PO's own chat also uses. The rule is `lane_of`, tested on its own.
+side. So two sessions on the self-hosted server (one model loaded at a time) answer one after the other, a
+local session and a cloud session answer together, and the bench never has more than one turn per provider
+going: it never floods the model server the PO's own chat also uses.
 
-**A job** is one (question, chat) asked once: a turn (`Turns.ask`), its end (`Turns.wait`), the row filled
-(`model.filled`). Alone, the turn opens a fresh thread; in a conversation (TC.17), it is the next turn of the
-chat's conversation thread (the first opens it). A job whose question and chat are already queued or running
-is not queued again. « Stop » empties the session's queues and stops its running turns; a turn stopped before
-its row exists is stopped as soon as it has one.
+**A job** is one question of one session asked once: the target starts the turn (`BenchTarget.ask`), the row
+opens with the turn's thread and run (so the chat view shows it live), the turn's end fills it. Asked alone,
+the turn opens a fresh thread; in a conversation (TC.17), it is the next turn of the session's conversation
+(the first opens it). A question queued or running in its session is not queued twice. « Stop » empties
+the session's queue and stops its running turn; a turn stopped before its row exists is stopped as soon as it
+starts.
 
-**A thread is taken back when it ends** (ADR-100): once a job's thread has no turn left in its lane (asked
-alone, the last step of a scenario, or the rest stopped), `Ports.withdraw` undoes what it applied, closes its
-waiting proposals and lifts the keep marks it alone set (`Changes.withdraw_thread`). A scenario that typed
-« oui » never leaves its merge to the next one, nor to the PO's data. Scores read the tools René called, not
-the rows, so the tidy-up changes no verdict.
+**A thread is released when it ends** (ADR-100): once a job's thread has no turn left in its lane (asked
+alone, the last step of a conversation, or the rest stopped), `BenchTarget.release` tidies what it wrote (René
+takes back the changes it applied), so the next scenario reads the data the first one read.
 
-**A writes launch on two chats shares one lane** (`WRITES_LANE`, ADR-100): both chats act on the same rows, so
-René A's scenario runs whole, is taken back, then René B's (`routes._jobs` orders them); side by side, one
-chat's applied merge would make the other's proposal stale mid-scenario. It may run beside a provider's own
-lane: launch nothing else while it runs.
+**A launch that writes has a lane of its own** (`WRITES_LANE`, ADR-100): two such sessions act on the same
+rows, so their turns run one at a time across providers, each launch whole and its threads released before
+the next one starts. That lane may run beside a provider's own: launch nothing else while it runs.
 
-**A conversation's turns run one after the other, in the order they came:** all of them wait in one lane (the
-lane its turns already wait in, else its provider's), so its thread never has two turns at once. The routes
-refuse a model of another provider while a conversation still has turns waiting (the provider rule above).
+**A conversation's turns run one after the other, in the order they came:** they all wait in one lane (the
+one its turns already wait in, else the job's own), so its thread never has two turns at once.
 
-**What runs now, across sessions** (`activity`, TC.34 part 4): each session with turns queued or running,
-its set (each job carries it) and per chat how many wait and how many run, read from the lanes: the console
-polls it for its dots and to find a session a terminal launch opened.
-
-The queue and the chats' current conversations live in memory, like the chat's turns: an API restart ends the
-queue, and the rows it left `running` are written `failed`, `interrupted` (not answered, ADR-096), when
-the session is next read (`BenchStore.settle_orphans`); a chat's conversation is then the one its latest
+The queue and each session's current conversation live in memory, like the chat's turns: an API restart ends
+the queue, and the rows it left `running` are written `failed`, `interrupted` (not answered, ADR-096), when
+the session is next read (`BenchStore.settle_orphans`); a session's conversation is then the one its latest
 answers were asked in.
 """
 
 import asyncio
 import logging
 from collections import deque
-from collections.abc import Awaitable, Callable, Sequence
-from dataclasses import dataclass, field
-from typing import Protocol
+from collections.abc import Sequence
+from dataclasses import dataclass, field, replace
 
-from app.assistant.graph.state import PageContext
-from app.bench.model import (
-    SLOTS,
-    AnswerFill,
-    ModelChoice,
-    NewAnswer,
-    Pending,
-    SessionActivity,
-    SlotActivity,
-    TurnEnd,
-    filled,
-)
+from app.bench.model import NewAnswer, Pending, SessionActivity
 from app.bench.store import BenchStore
-from app.db.models import BenchErrorKind, BenchMode, BenchSlot, BenchStatus
+from app.bench.target import AskInput, BenchTarget, RunningTurn, TurnRefused, TurnResult
+from app.db.models import BenchErrorKind, BenchStatus
 
 log = logging.getLogger(__name__)
 
-JobKey = tuple[int, str, BenchSlot]  # (session, question, chat)
-WRITES_LANE = "writes"  # a writes launch on two chats: one turn at a time across both providers
-Withdraw = Callable[[str], Awaitable[object]]  # a thread taken back when it ends (`Changes.withdraw_thread`)
-
-
-class TurnRefused(Exception):
-    """The turn could not start: the row says why, and whose doing it is (ADR-096). Our own refusal of the
-    chosen model (not configured, not allowed, masking off) is René's (`rene`, a fail); a turn the bench could
-    not start (its thread gone or busy, the database down) is `interrupted`: not answered."""
-
-    def __init__(self, why: str, kind: BenchErrorKind = BenchErrorKind.INTERRUPTED) -> None:
-        super().__init__(why)
-        self.kind = kind
-
-
-@dataclass(frozen=True)
-class Asked:
-    """A turn that started: its thread, its place in it, its run, and what the run row says it runs on."""
-
-    thread_id: str
-    turn: int
-    run_id: int
-    provider: str
-    model: str
-
-
-class Turns(Protocol):
-    """René's chat, as the bench drives it (`turns.LiveTurns`; a fake in the tests)."""
-
-    def model_name(self, choice: ModelChoice) -> str:
-        """The model a choice runs on, before any run says it (a refused turn's row)."""
-        ...
-
-    async def ask(
-        self, text: str, context: PageContext | None, choice: ModelChoice, thread_id: str | None
-    ) -> Asked:
-        """Starts a turn: the next one of `thread_id`, or the first of a fresh `console` thread (None);
-        raises `TurnRefused`."""
-        ...
-
-    async def wait(self, asked: Asked) -> TurnEnd:
-        """Waits for the turn's end; returns how it ended, its thread's entries and its run."""
-        ...
-
-    def stop(self, thread_id: str) -> None: ...
+JobKey = tuple[int, str]  # (session, question)
+WRITES_LANE = "writes"  # every launch that writes: one turn at a time across providers (ADR-100)
 
 
 @dataclass(eq=False)
 class Conversation:
-    """One chat's conversation in a session (TC.17): the thread its questions are asked in, in order.
-    `thread_id` None: a new conversation, which its first question opens. Compared by identity: the jobs of
-    one conversation hold the same object."""
+    """A session's conversation (TC.17): the thread its questions are asked in, in order. `thread_id` None: a
+    new conversation, which its first question opens. Compared by identity: the jobs of one conversation hold
+    the same object."""
 
     thread_id: str | None = None
 
@@ -119,22 +58,18 @@ class Conversation:
 @dataclass(frozen=True)
 class Job:
     session_id: int
-    question_id: str
-    slot: BenchSlot
-    text: str  # as the PO edited it, else the set's
-    context: PageContext | None
-    choice: ModelChoice
+    set_id: str  # what the bench's activity names
+    ask: AskInput  # the question, the text to send, the session's model
     conversation: Conversation | None = None  # None: asked alone, in a fresh thread
-    lane: str | None = None  # a lane of its own (`WRITES_LANE`), else its provider's
-    set_id: str = field(kw_only=True)  # its session's set: what the bench's activity names (`activity`)
+    writes: bool = False  # its launch holds a question that writes: it waits in `WRITES_LANE`
 
     @property
     def key(self) -> JobKey:
-        return (self.session_id, self.question_id, self.slot)
+        return (self.session_id, self.ask.question.id)
 
     @property
-    def mode(self) -> BenchMode:
-        return BenchMode.ALONE if self.conversation is None else BenchMode.CONVERSATION
+    def lane(self) -> str:
+        return WRITES_LANE if self.writes else self.ask.provider
 
 
 @dataclass(frozen=True)
@@ -142,26 +77,19 @@ class Ports:
     """What a job writes to and asks through, taken from the request that queued it."""
 
     store: BenchStore
-    turns: Turns
-    withdraw: Withdraw | None = None
-
-
-def lane_of(choice: ModelChoice) -> str:
-    """The queue a choice waits in: its provider. One model server, one turn at a time from the bench."""
-    return choice.provider
+    target: BenchTarget
 
 
 @dataclass
 class _Running:
     job: Job
-    turns: Turns
-    thread_id: str | None = None
+    turn: RunningTurn | None = None
     stopped: bool = False
 
     def stop(self) -> None:
         self.stopped = True
-        if self.thread_id is not None:
-            self.turns.stop(self.thread_id)
+        if self.turn is not None:
+            self.turn.stop()
 
 
 @dataclass
@@ -176,50 +104,40 @@ class _Lane:
 
 
 class BenchRunner:
-    """The bench's lanes and the chats' current conversations in this process. Every method but `idle` is
+    """The bench's lanes and the sessions' current conversations in this process. Every method but `idle` is
     synchronous: no await between a check and the change it guards, so two requests cannot queue the same job
     twice."""
 
     def __init__(self) -> None:
         self._lanes: dict[str, _Lane] = {}
-        self._conversations: dict[tuple[int, BenchSlot], Conversation] = {}
+        self._conversations: dict[int, Conversation] = {}
 
     # ── Conversations ──
 
-    def conversation(self, session_id: int, slot: BenchSlot, stored: str | None) -> Conversation:
-        """The chat's current conversation: the one this process holds, else the one its answers were last
+    def conversation(self, session_id: int, stored: str | None) -> Conversation:
+        """The session's current conversation: the one this process holds, else the one its answers were last
         asked in (`stored`: that thread, None when it has none)."""
-        return self._conversations.setdefault((session_id, slot), Conversation(stored))
-
-    def conversation_lane(self, conversation: Conversation) -> str | None:
-        """The lane where the conversation's turns are queued or running; None when none is."""
-        for name, lane in self._lanes.items():
-            if any(job.conversation is conversation for job in lane.jobs()):
-                return name
-        return None
+        return self._conversations.setdefault(session_id, Conversation(stored))
 
     def conversing(self, session_id: int) -> bool:
-        """A turn of one of the session's conversations is queued or running."""
+        """A turn of the session's conversations is queued or running."""
         return any(
             job.session_id == session_id and job.conversation is not None
             for lane in self._lanes.values()
             for job in lane.jobs()
         )
 
-    def new_conversations(self, session_id: int, slots: Sequence[BenchSlot] = SLOTS) -> bool:
-        """Starts a new conversation in each chat of the session (`slots`: those chats only; the earlier
-        conversations keep their answers); False, and nothing changes, while a turn of one of its
-        conversations is queued or running."""
+    def new_conversation(self, session_id: int) -> bool:
+        """Starts a new conversation in the session (the earlier ones keep their answers); False, and nothing
+        changes, while a turn of its conversation is queued or running."""
         if self.conversing(session_id):
             return False
-        for slot in slots:
-            self._conversations[(session_id, slot)] = Conversation()
+        self._conversations[session_id] = Conversation()
         return True
 
     def forget(self, session_id: int) -> None:
-        """The session is deleted: its conversations go."""
-        for slot in SLOTS:
-            self._conversations.pop((session_id, slot), None)
+        """The session is deleted: its conversation goes."""
+        self._conversations.pop(session_id, None)
 
     # ── The queue ──
 
@@ -231,38 +149,32 @@ class BenchRunner:
                 return "queued"
         return None
 
-    def pending(self, session_id: int) -> dict[tuple[str, BenchSlot], Pending]:
-        """The session's (question, chat) pairs queued or running now."""
-        out: dict[tuple[str, BenchSlot], Pending] = {}
+    def pending(self, session_id: int) -> dict[str, Pending]:
+        """The session's questions queued or running now."""
+        out: dict[str, Pending] = {}
         for lane in self._lanes.values():
             for job, _ in lane.queue:
                 if job.session_id == session_id:
-                    out[(job.question_id, job.slot)] = "queued"
+                    out[job.ask.question.id] = "queued"
             if lane.current is not None and lane.current.job.session_id == session_id:
-                out[(lane.current.job.question_id, lane.current.job.slot)] = "running"
+                out[lane.current.job.ask.question.id] = "running"
         return out
 
     def activity(self) -> list[SessionActivity]:
-        """Every session with turns queued or running now, by session id, each with its set and per chat how
-        many turns wait and how many run. Read from the lanes in memory: no database, cheap to poll."""
+        """Every session with turns queued or running now, by session id, with how many wait and how many run.
+        Read from the lanes in memory: no database, cheap to poll."""
         found: dict[int, SessionActivity] = {}
 
-        def chat(job: Job) -> SlotActivity:
-            session = found.setdefault(
-                job.session_id,
-                SessionActivity(
-                    session_id=job.session_id,
-                    set_id=job.set_id,
-                    slots={slot: SlotActivity() for slot in SLOTS},
-                ),
+        def of(job: Job) -> SessionActivity:
+            return found.setdefault(
+                job.session_id, SessionActivity(session_id=job.session_id, set_id=job.set_id)
             )
-            return session.slots[job.slot]
 
         for lane in self._lanes.values():
             if lane.current is not None:
-                chat(lane.current.job).running += 1
+                of(lane.current.job).running += 1
             for job, _ in lane.queue:
-                chat(job).queued += 1
+                of(job).queued += 1
         return [found[session_id] for session_id in sorted(found)]
 
     def enqueue(self, jobs: Sequence[Job], ports: Ports) -> int:
@@ -271,7 +183,7 @@ class BenchRunner:
         for job in jobs:
             if self.state(job.key) is not None:
                 continue
-            name = self._lane_for(job)
+            name = self._conversation_lane(job.conversation) or job.lane
             lane = self._lanes.setdefault(name, _Lane())
             lane.queue.append((job, ports))
             queued += 1
@@ -279,26 +191,25 @@ class BenchRunner:
                 lane.worker = asyncio.create_task(self._work(lane), name=f"bench {name}")
         return queued
 
-    def _lane_for(self, job: Job) -> str:
-        """A conversation's turn waits behind its earlier ones (one thread, one turn at a time, in order);
-        any other job in its provider's lane."""
-        if job.conversation is not None and (lane := self.conversation_lane(job.conversation)) is not None:
-            return lane
-        return job.lane or lane_of(job.choice)
+    def _conversation_lane(self, conversation: Conversation | None) -> str | None:
+        """The lane where the conversation's turns are queued or running; None when none is."""
+        if conversation is None:
+            return None
+        for name, lane in self._lanes.items():
+            if any(job.conversation is conversation for job in lane.jobs()):
+                return name
+        return None
 
     def stop(self, session_id: int) -> int:
-        """Drops the session's queued jobs and stops its running turns; returns how many jobs it ended."""
+        """Drops the session's queued jobs and stops its running turn; returns how many jobs it ended."""
         ended = 0
         for lane in self._lanes.values():
             kept = deque((j, p) for j, p in lane.queue if j.session_id != session_id)
             ended += len(lane.queue) - len(kept)
             lane.queue = kept
-            if (
-                lane.current is not None
-                and lane.current.job.session_id == session_id
-                and not lane.current.stopped
-            ):
-                lane.current.stop()
+            current = lane.current
+            if current is not None and current.job.session_id == session_id and not current.stopped:
+                current.stop()
                 ended += 1
         return ended
 
@@ -311,15 +222,16 @@ class BenchRunner:
         try:
             while lane.queue:
                 job, ports = lane.queue.popleft()
-                lane.current = running = _Running(job, ports.turns)
+                lane.current = running = _Running(job)
                 try:
                     await ask(job, ports, running)
                 except Exception:  # a bug or the database: logged, the lane goes on with the next question
-                    log.exception("bench: %s on %s failed", job.question_id, job.slot)
+                    log.exception("bench: %s of session %s failed", job.ask.question.id, job.session_id)
                 finally:
                     lane.current = None
-                if running.thread_id is not None and not _continues(job, lane):
-                    await _withdraw(ports, running.thread_id)
+                thread = running.turn.started.thread_id if running.turn is not None else None
+                if thread is not None and not _continues(job, lane):
+                    await _release(ports, thread)
         finally:
             lane.worker = None
 
@@ -329,62 +241,54 @@ def _continues(job: Job, lane: _Lane) -> bool:
     return job.conversation is not None and any(j.conversation is job.conversation for j, _ in lane.queue)
 
 
-async def _withdraw(ports: Ports, thread_id: str) -> None:
-    """Takes the ended thread back; a failure is logged, the lane goes on."""
-    if ports.withdraw is None:
-        return
+async def _release(ports: Ports, thread_id: str) -> None:
+    """The ended thread released to its target; a failure is logged, the lane goes on."""
     try:
-        await ports.withdraw(thread_id)
+        await ports.target.release(thread_id)
     except Exception:
-        log.exception("bench: taking back %s failed", thread_id)
+        log.exception("bench: releasing %s failed", thread_id)
 
 
 async def ask(job: Job, ports: Ports, running: _Running) -> None:
-    """One job: the turn (in a fresh thread, or the next of its conversation's), its row opened when it
-    starts, filled when it ends. A refused turn reached no thread: its row keeps none, and turn 1, alone or
-    not."""
-    store, turns = ports.store, ports.turns
+    """One job: the turn (in a fresh thread, or the next of its conversation's), its row opened as it starts,
+    filled when it ends. A refused turn reached no thread: its row keeps none, and turn 1."""
+    store, target = ports.store, ports.target
     opened = NewAnswer(
         session_id=job.session_id,
-        question_id=job.question_id,
-        slot=job.slot,
-        provider=job.choice.provider,
-        model=turns.model_name(job.choice),
-        question=job.text,
-        mode=job.mode,
+        question_id=job.ask.question.id,
+        provider=job.ask.provider,
+        model=job.ask.model,
+        question=job.ask.text,
     )
     conversation = job.conversation
+    thread = conversation.thread_id if conversation is not None else None
     try:
-        asked = await turns.ask(
-            job.text, job.context, job.choice, conversation.thread_id if conversation else None
-        )
+        turn = await target.ask(replace(job.ask, thread_id=thread))
     except TurnRefused as e:
-        await store.add_answer(
-            opened.model_copy(
-                update={"status": BenchStatus.FAILED, "error": str(e)[:500], "error_kind": e.kind}
-            )
-        )
+        refused = {"status": BenchStatus.FAILED, "error": str(e)[:500], "error_kind": e.kind}
+        await store.add_answer(opened.model_copy(update=refused))
         return
+    started = turn.started
     if conversation is not None:
-        conversation.thread_id = asked.thread_id  # its first turn opened it; the next ones follow in it
-    running.thread_id = asked.thread_id
+        conversation.thread_id = started.thread_id  # its first turn opened it; the next ones follow in it
+    running.turn = turn
     if running.stopped:  # « Stop » came while the turn was starting
-        turns.stop(asked.thread_id)
+        turn.stop()
     answer_id = await store.add_answer(
         opened.model_copy(
             update={
-                "thread_id": asked.thread_id,
-                "turn": asked.turn,
-                "run_id": asked.run_id,
-                "provider": asked.provider,
-                "model": asked.model,
+                "thread_id": started.thread_id,
+                "turn": started.turn,
+                "run_id": started.run_id,
+                "provider": started.provider,
+                "model": started.model,
             }
         )
     )
     try:
-        fill = filled(await turns.wait(asked), asked.turn)
-    except Exception as e:  # the thread could not be read back: the row says so, the lane goes on
-        log.exception("bench: reading the end of %s failed", asked.thread_id)
-        # the bench lost the turn's end, whatever René answered: not answered (ADR-096)
-        fill = AnswerFill.failed(f"{type(e).__name__}: {e}", BenchErrorKind.INTERRUPTED)
-    await store.finish_answer(answer_id, fill)
+        result = await turn.result()
+    except Exception as e:  # the turn could not be read back: the row says so, the lane goes on
+        log.exception("bench: reading the end of %s failed", started.thread_id)
+        # the bench lost the turn's end, whatever the target answered: not answered (ADR-096)
+        result = TurnResult.failed(f"{type(e).__name__}: {e}", BenchErrorKind.INTERRUPTED)
+    await store.finish_answer(answer_id, result)
