@@ -32,6 +32,7 @@ from langgraph.runtime import Runtime
 from pydantic import BaseModel
 
 from app.assistant.checks.oracles import Bound, Facts, cites_of, figures_of, render_text, resolve_all
+from app.bench.targets.rene.subjects import ANGLE_BY_KEY, SetSettings, Shortfall, Subject, pick_subjects
 from app.core.llm import Check, LLMError, LLMOutputError, Structured
 from app.domain.keys import KEY_TYPES, format_key
 from app.questiongen.store import (
@@ -45,7 +46,6 @@ from app.questiongen.store import (
     Usage,
     write_set,
 )
-from app.questiongen.subjects import ANGLE_BY_KEY, SetSettings, Shortfall, Subject, pick_subjects
 from app.questiongen.writer import (
     PROMPT,
     TITLE_PROMPT,

@@ -27,8 +27,12 @@ from app.analysis.routes import router as analysis_router
 from app.assistant.routes import router as assistant_router
 from app.backlog.routes import router as backlog_router
 from app.backlog.webhooks import router as webhooks_router
-from app.bench.routes import router as bench_router
-from app.bench.set_routes import router as bench_sets_router
+from app.bench.routes.results import router as bench_results_router
+from app.bench.routes.review import router as bench_review_router
+from app.bench.routes.run import router as bench_run_router
+from app.bench.routes.sessions import router as bench_sessions_router
+from app.bench.routes.turns import router as bench_turns_router
+from app.bench.targets.rene.set_routes import router as bench_sets_router
 from app.changes.routes import router as changes_router
 from app.console.checks import router as console_checks_router
 from app.console.graphs import router as console_graphs_router
@@ -152,7 +156,15 @@ app.include_router(console_knowledge_router, dependencies=CONSOLE)
 app.include_router(console_outcomes_router, dependencies=CONSOLE)
 app.include_router(seedgen_router, dependencies=CONSOLE)  # the feedback generator: a dev tool (TC.7)
 app.include_router(questiongen_router, dependencies=CONSOLE)  # René's question sets, to evaluate the chat
-app.include_router(bench_router, dependencies=CONSOLE)  # the question workbench: a set asked, judged (TC.15)
+# The bench (ADR-120): a session is one model asked a set, each answer graded 1 to 5 by the PO
+for bench_router in (
+    bench_sessions_router,
+    bench_run_router,
+    bench_review_router,
+    bench_turns_router,
+    bench_results_router,
+):
+    app.include_router(bench_router, dependencies=CONSOLE)
 app.include_router(evalruns_router, dependencies=CONSOLE)  # the step evals (TC.32, ADR-095)
 app.include_router(bench_sets_router, dependencies=CONSOLE)  # the bench's sets: resolved, copied (TC.32)
 app.include_router(ingest_router)

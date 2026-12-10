@@ -222,16 +222,10 @@ class AssignedProvider(StrEnum):
     MISTRAL = "mistral"  # the cloud API, always through the PII masking (ADR-058)
 
 
-class BenchSlot(StrEnum):
-    """The question workbench's two chats (TC.15): René A above, René B below, each on its own model."""
-
-    A = "a"
-    B = "b"
-
-
 class BenchMode(StrEnum):
-    """How a workbench question was asked (TC.17): alone in a fresh thread, or as the next turn of one
-    conversation per chat (history, focus and follow-ups as in the app)."""
+    """How a bench session asks its questions (TC.17, kept on the session since ADR-120): alone, each in a
+    fresh thread, or as the next turns of the session's conversation (history, focus and follow-ups as in the
+    app)."""
 
     ALONE = "alone"
     CONVERSATION = "conversation"
@@ -255,14 +249,6 @@ class BenchErrorKind(StrEnum):
         "interrupted"  # the bench could not run or follow the turn (the API restarted, a thread gone)
     )
     RENE = "rene"  # René's own failure (a bug, our own refusal, no answer): a fail, as any wrong answer
-
-
-class BenchVerdict(StrEnum):
-    """The PO's verdict on one answer, by hand: what the later statistics count."""
-
-    OK = "ok"
-    PARTIAL = "partial"
-    WRONG = "wrong"
 
 
 class EvalStatus(StrEnum):
@@ -753,16 +739,23 @@ class ModelAssignment(Base):
 
 
 class BenchSession(Base):
-    """One sitting of the question workbench (TC.15): a question set asked to René, on one or two models
-    side by side, and judged by the PO. The PO's evaluation records, kept apart from the analysis: « Reset
-    analysis » never touches them; `make demo-bake` keeps them."""
+    """One session of the bench (ADR-120): a question set asked to one model, the PO grading each answer. The
+    model is fixed at creation (`provider`, `model`), and so is the mode; `name` is generated from the model
+    (`app/bench/naming.py`), unique and renamable, a label and never an address (URLs use the id). A
+    `recorded` session holds a real thread's answers (a thread set, TC.31): no run, never asked. The PO's
+    evaluation records, kept apart from the analysis: « Reset analysis » never touches them."""
 
     __tablename__ = "bench_session"
     __table_args__ = (Index(None, "set_id"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     set_id: Mapped[str] = mapped_column(String(40))  # `evals/assistant/sets/<set_id>.yaml`, « qs-… »
-    label: Mapped[str] = mapped_column(String(200))
+    name: Mapped[str] = mapped_column(String(60), unique=True)
+    description: Mapped[str | None] = mapped_column(Text)
+    provider: Mapped[AssignedProvider] = mapped_column(choice(AssignedProvider, "provider"))
+    model: Mapped[str] = mapped_column(String(100))
+    mode: Mapped[BenchMode] = mapped_column(choice(BenchMode, "mode"), server_default=BenchMode.ALONE.value)
+    recorded: Mapped[bool] = mapped_column(server_default=false())
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
@@ -784,25 +777,26 @@ class BenchQuestion(Base):
 
 
 class BenchAnswer(Base):
-    """One answer of René to one question, in one chat (A or B), on one model: a relaunch is a new row. It
-    keeps its own copy of the question asked and of the answer, so it stays readable after its chat thread
-    is deleted (which erases the thread's call texts); `run_id` leads to the run's steps and model calls
-    while they exist."""
+    """One answer of the system under test to one question of a session: a relaunch is a new row. It keeps its
+    own copy of the question asked and of the answer, so it stays readable after its thread is deleted (which
+    erases the thread's call texts); `run_id` leads to the run's steps and model calls while they exist. The
+    PO's `grade` (1 to 5, `app/bench/grade.py`) and comment sit beside code's checks, never merged."""
 
     __tablename__ = "bench_answer"
-    __table_args__ = (Index(None, "session_id", "question_id", "slot", "asked_at"),)
+    __table_args__ = (
+        Index(None, "session_id", "question_id", "asked_at"),
+        CheckConstraint("grade BETWEEN 1 AND 5", name="grade"),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     session_id: Mapped[int] = mapped_column(ForeignKey("bench_session.id", ondelete="CASCADE"))
     question_id: Mapped[str] = mapped_column(String(40))
-    slot: Mapped[BenchSlot] = mapped_column(choice(BenchSlot, "slot"))
     provider: Mapped[AssignedProvider] = mapped_column(choice(AssignedProvider, "provider"))
     model: Mapped[str] = mapped_column(String(100))  # as the run recorded it
     question: Mapped[str] = mapped_column(Text)  # the text sent, after the PO's edits
     thread_id: Mapped[str | None] = mapped_column(String(64))  # kept as text: the answer outlives a thread
-    # TC.17: alone (a fresh thread) or a turn of one conversation per chat; `turn` is its place in that thread
-    # (1 for a question asked alone). The conversation is the thread: its answers share `thread_id`.
-    mode: Mapped[BenchMode] = mapped_column(choice(BenchMode, "mode"), server_default=BenchMode.ALONE.value)
+    # Its place in its thread (1 for a question asked alone); a conversation is its thread: its answers share
+    # `thread_id` (the mode is the session's)
     turn: Mapped[int] = mapped_column(SmallInteger, server_default="1")
     run_id: Mapped[int | None] = mapped_column(ForeignKey("run.id", ondelete="SET NULL"))
     status: Mapped[BenchStatus] = mapped_column(
@@ -817,7 +811,7 @@ class BenchAnswer(Base):
     error: Mapped[str | None] = mapped_column(Text)
     # Why a failed or stopped turn has no answer (ADR-096); None while running or answered
     error_kind: Mapped[BenchErrorKind | None] = mapped_column(choice(BenchErrorKind, "error_kind"))
-    verdict: Mapped[BenchVerdict | None] = mapped_column(choice(BenchVerdict, "verdict"))
+    grade: Mapped[int | None] = mapped_column(SmallInteger)  # the PO's, 1 to 5; None: not graded
     comment: Mapped[str | None] = mapped_column(Text)
     asked_at: Mapped[datetime] = mapped_column(server_default=func.now())
 

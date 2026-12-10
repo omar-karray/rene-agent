@@ -1,59 +1,52 @@
-"""Helpers other test files import, first written for `tests/bench/test_results.py`."""
+"""Sessions as Results reads them, on the scripted checker: one model per session (ADR-120).
 
-from collections.abc import Sequence
+A pass of two areas and two models is four sessions: Gemma and Mistral medium on « wiki et docs », both
+right on every question; Mistral medium and Gemma on « comptages », Gemma missing the second question (its
+cites and its figures). The same answers as the two-chat sessions they replace, so the same numbers.
+"""
+
+from collections.abc import Mapping, Sequence
 from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
-from app.assistant.checks.oracles import Facts
 from app.bench.model import AnswerView, SessionView
-from app.bench.resolve import resolve_sources
 from app.bench.results import Selection, SessionInput
-from app.bench.score import score_session
-from app.db.models import BenchErrorKind, BenchSlot, BenchStatus
-from app.questiongen.store import SetQuestion
-from tests.bench.support.launch import launch
-from tests.bench.support.runner import T0, Bench
-from tests.bench.support.score import answer, q
-from tests.support.oracle_facts import REPO, facts
+from app.bench.score import checked, score_latest, session_score
+from app.db.models import BenchErrorKind, BenchMode, BenchStatus
+from app.questiongen.store import QuestionSet, SetQuestion, SetSource, write_set
+from tests.bench.support.client import Bench
+from tests.bench.support.sets import T0, answer, q, question, question_set
+from tests.bench.support.target import FakeTarget, ScriptedChecker
 
-A, B = BenchSlot.A, BenchSlot.B
+Who = tuple[str, str]
 
-
-GEMMA = ("local", "google/gemma-test")
-
-
-MEDIUM = ("mistral", "mistral-medium-test")
-
-
-RIGHT = "rang 3 [REQ-3](REQ-3)"  # figures 1/1, cites 1/1
-
-
-QS = [q(f"q0{i}", figures=[("rang", "3")], cites=[("request", [3], "demande")]) for i in (1, 2, 3)]
-
-
+GEMMA: Who = ("local", "google/gemma-test")
+MEDIUM: Who = ("mistral", "mistral-medium-test")
+GEMMA_KEY, MEDIUM_KEY = "local:google/gemma-test", "mistral:mistral-medium-test"
+RIGHT = "pass"
+MISS = "fail:cites,figures"  # the checks a wrong count fails, as the scripted checker reads them
+QS = [q(f"q0{i}") for i in (1, 2, 3)]
 SELECTION = Selection(mode="given", line="test", sessions=[])
+SUMMARISE = FakeTarget().summarise  # the target's figures: how many answers it was given
 
 
 def row(
     aid: int,
     qid: str,
-    slot: BenchSlot,
-    who: tuple[str, str],
+    who: Who,
     text: str = RIGHT,
     *,
     seconds: float = 1.0,
     tokens: tuple[int, int] | None = (100, 10),
     kind: BenchErrorKind | None = None,
     session: int = 1,
-    cited: bool = True,
 ) -> AnswerView:
+    """One answer of `who`: `text` says code's verdict; `kind`, a turn that never got its chance."""
     status = BenchStatus.DONE if kind is None else BenchStatus.FAILED
-    refs = ["REQ-3"] if cited else []
-    made = answer(text, answer_id=aid, slot=slot, question_id=qid, refs=refs, status=status, error="e")
+    made = answer(text, answer_id=aid, session_id=session, question_id=qid, status=status)
     return made.model_copy(
         update={
-            "session_id": session,
             "provider": who[0],
             "model": who[1],
             "seconds": seconds,
@@ -70,57 +63,90 @@ def session_input(
     answers: Sequence[AnswerView],
     *,
     title: str = "Golden · wiki et docs",
+    set_id: str | None = None,
     source: str | None = "golden:knowledge",
     version: int | None = 3,
     questions: Sequence[SetQuestion] = QS,
     minutes: int = 0,
+    angles: Mapping[str, str] | None = None,
 ) -> SessionInput:
+    """A session of the model of its first answer (Gemma when none) on `set_id` (else its own set)."""
     rows = [a.model_copy(update={"session_id": sid}) for a in answers]
+    provider, model = (rows[0].provider, rows[0].model) if rows else GEMMA
     at = T0 + timedelta(minutes=minutes or sid)
+    on = set_id or f"qs-{sid}"
+    triples = score_latest(questions, rows, ScriptedChecker())
+    session = SessionView(
+        id=sid,
+        set_id=on,
+        name=f"{model.rsplit('/', 1)[-1]}-{sid:04x}",
+        description=None,
+        provider=provider,
+        model=model,
+        mode=BenchMode.ALONE,
+        recorded=False,
+        created_at=at,
+        updated_at=at,
+    )
     return SessionInput(
-        session=SessionView(id=sid, set_id=f"qs-{sid}", label="s", created_at=at, updated_at=at),
-        set_id=f"qs-{sid}",
+        session=session,
+        set_id=on,
         title=title,
         source=source,
         version=version,
         questions=[x.id for x in questions],
         answers=rows,
-        score=score_session(sid, f"qs-{sid}", questions, rows, {}, {}),
+        score=session_score(sid, on, triples, SUMMARISE),
+        angles=dict(angles or {}),
+        checked=checked(triples),
     )
 
 
-def gemma_a_medium_b(sid: int, base: int, gemma_text: str = RIGHT, **kw: Any) -> SessionInput:
-    """A session where René A is Gemma and René B is Mistral medium, every question answered."""
-    answers = []
-    for i, x in enumerate(QS):
-        answers.append(row(base + 2 * i, x.id, A, GEMMA, gemma_text))
-        answers.append(row(base + 2 * i + 1, x.id, B, MEDIUM))
-    return session_input(sid, answers, **kw)
+def one_model(sid: int, base: int, who: Who, miss: str | None = None, **kw: Any) -> SessionInput:
+    """`who` asked every question of QS; `miss`: the question it got wrong."""
+    rows = [row(base + i, x.id, who, MISS if x.id == miss else RIGHT) for i, x in enumerate(QS)]
+    return session_input(sid, rows, **kw)
 
 
-def medium_a_gemma_b(sid: int, base: int, **kw: Any) -> SessionInput:
-    """The other way round: Mistral medium in René A, Gemma in René B; Gemma misses the second question."""
-    answers = []
-    for i, x in enumerate(QS):
-        answers.append(row(base + 2 * i, x.id, A, MEDIUM))
-        miss = x.id == "q02"
-        answers.append(row(base + 2 * i + 1, x.id, B, GEMMA, "rien" if miss else RIGHT, cited=not miss))
-    return session_input(sid, answers, title="Golden · comptages", source="golden:figures", **kw)
+def wiki(first: int, base: int, gemma_text: str = RIGHT, **kw: Any) -> list[SessionInput]:
+    """« wiki et docs »: Gemma, then Mistral medium, every question right (`gemma_text`: Gemma's verdict)."""
+    on = kw.pop("set_id", f"qs-wiki-{first}")
+    gemma = [row(base + i, x.id, GEMMA, gemma_text) for i, x in enumerate(QS)]
+    return [
+        session_input(first, gemma, set_id=on, **kw),
+        one_model(first + 1, base + 10, MEDIUM, set_id=on, **kw),
+    ]
 
 
-GEMMA_KEY, MEDIUM_KEY = "local:google/gemma-test", "mistral:mistral-medium-test"
+def figures(first: int, base: int, **kw: Any) -> list[SessionInput]:
+    """« comptages »: Mistral medium right on every question, then Gemma, wrong on the second."""
+    on = kw.pop("set_id", f"qs-figures-{first}")
+    more = {"title": "Golden · comptages", "source": "golden:figures", "set_id": on, **kw}
+    return [one_model(first, base, MEDIUM, **more), one_model(first + 1, base + 10, GEMMA, "q02", **more)]
 
 
-def resolved(directory: Path, minute: int = 0, state: Facts | None = None) -> dict[str, str]:
-    """The golden source resolved once more on `state` (today's facts by default): each area's key → its
-    latest set (a resolution that changes nothing keeps the latest version)."""
-    resolutions = resolve_sources(REPO, directory, state or facts(), "golden", T0.replace(minute=minute))
-    return {r.key: r.qs.set for r in resolutions}
+# ── Sets on disk, for the routes ────────────────────────────────────────────────────────────────────
 
 
-def ran(bench: Bench, set_id: str) -> int:
-    made = launch(bench, set_id=set_id, limit=2)
-    assert made.status_code == 201, made.text
-    sid = int(made.json()["sessions"][0]["id"])
+def golden(directory: Path, set_id: str, area: str, key: str, version: int = 1) -> QuestionSet:
+    """A golden set written to `directory`: version `version` of the source `key`, titled by its area."""
+    source = SetSource(key=key, path=f"evals/{key}.yaml", version=version, resolved_at=T0)
+    qs = question_set(
+        question("q01", "Combien de retours au thème 72 ?"),
+        question("q02", "Et le 73 ?"),
+        set_id=set_id,
+        title=f"Golden · {area}",
+        provider="golden",
+        source=source,
+        created_at=T0 + timedelta(minutes=version),
+    )
+    write_set(directory, qs)
+    return qs
+
+
+def ran(bench: Bench, set_id: str, provider: str = "local", model: str | None = None) -> int:
+    """A session on `set_id` asked every question, settled; its id."""
+    body = {"set_id": set_id, "provider": provider} | ({"model": model} if model else {})
+    sid = bench.session(**body)
     bench.settle(sid)
     return sid

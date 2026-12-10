@@ -1,51 +1,64 @@
-"""The workbench's records in Postgres (`bench_session`, `bench_question`, `bench_answer`, migration 0018),
-and the run's model calls the report quotes. The tests use a store in memory on the same protocol.
+"""The bench's records in Postgres (`bench_session`, `bench_question`, `bench_answer`; migration 0027) and the
+run's model calls the report and the trace quote. The tests use a store in memory on the same protocol.
 
-Every change that touches a session moves its `updated_at`, so the list of sessions shows the latest worked
-on first. Deleting a session deletes its notes and answers by the foreign keys' cascade, never a run: the
-runs and their model calls belong to the console's history. An answer's tool set (ADR-073) has no column:
-it is read from its run row (`run.stats.toolset`, with its revision `run.stats.toolset_revision`, ADR-084),
-joined, so a session compares tool sets without a migration; an old name (`classic`, `six`) is read as
-today's (`v1`, `v2`), the row never rewritten. The same join reads the rest the score and the answer's trace
-need (`RunFacts`: the prompt versions, code's question back, the calls refused, the focus, TC.32; the refused
-attempts, the steered round, the links, TC.34a), so the record stays one.
+Every change that touches a session moves its `updated_at`, so the list shows the latest worked on first.
+Deleting a session deletes its notes and answers by the foreign keys' cascade, never a run: the runs and their
+model calls belong to the console's history. A session's name is unique (the column says so): a name already
+taken is `NameTaken`, never a silent rename.
+
+An answer reads its run row's `stats` joined (`run_stats`), whole and unread here: they are the target's facts
+(René's tool set, refused attempts, focus…), read by its adapter. The core never names a key of them.
 """
 
 from collections.abc import Collection, Iterable, Sequence
 from typing import Any, Protocol, cast
 
 from pydantic import BaseModel
-from sqlalchemy import CursorResult, Select, delete, func, select, update
+from sqlalchemy import CursorResult, Select, delete, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.assistant.tools.sets.names import stored_toolset
 from app.bench.model import (
-    AnswerFill,
     AnswerView,
-    Judgement,
+    Grading,
     KeptAnswer,
     NewAnswer,
+    NewSession,
     Notes,
     NoteView,
     SessionView,
     edited_text,
-    model_and_tools,
-    prompt_refs,
 )
-from app.bench.trace import RunFacts
+from app.bench.target import TurnResult
 from app.db.models import (
     BenchAnswer,
     BenchErrorKind,
     BenchQuestion,
     BenchSession,
-    BenchSlot,
     BenchStatus,
-    Feedback,
     LlmCall,
     LlmSystemPrompt,
     Run,
 )
+
+
+class NameTaken(ValueError):
+    """Another session already holds this name."""
+
+    def __init__(self, name: str) -> None:
+        super().__init__(f"the name {name!r} is taken by another session: choose another")
+        self.name = name
+
+
+class SessionFilter(BaseModel):
+    """`GET /sessions`' filters, each optional: the set, the provider, the model, words in the name or the
+    description."""
+
+    set_id: str | None = None
+    provider: str | None = None
+    model: str | None = None
+    text: str | None = None
 
 
 class CallRecord(BaseModel):
@@ -64,8 +77,8 @@ class CallRecord(BaseModel):
 
 
 class RunCalls(BaseModel):
-    """An answer's run as the report quotes it. `erased`: its thread was deleted since, so the calls' texts
-    are empty (their numbers stay)."""
+    """An answer's run as the report quotes it. `erased`: its thread was deleted since, the calls' texts are
+    empty (their numbers stay)."""
 
     run_id: int
     erased: bool
@@ -73,12 +86,20 @@ class RunCalls(BaseModel):
 
 
 class BenchStore(Protocol):
-    async def create_session(self, set_id: str, label: str) -> SessionView: ...
-    async def sessions(self, set_id: str) -> list[SessionView]:
-        """The set's sessions, the latest worked on first."""
+    async def create_session(self, new: NewSession) -> SessionView:
+        """Writes the session; raises `NameTaken`."""
+        ...
+
+    async def name_taken(self, name: str) -> bool: ...
+    async def sessions(self, filters: SessionFilter) -> list[SessionView]:
+        """The sessions the filters keep, the latest worked on first."""
         ...
 
     async def session(self, session_id: int) -> SessionView | None: ...
+    async def describe(self, session_id: int, name: str, description: str | None) -> SessionView | None:
+        """A new name and description; raises `NameTaken`; None for no such session."""
+        ...
+
     async def delete_session(self, session_id: int) -> bool:
         """Deletes the session, its notes and its answers (cascade); False when there was none."""
         ...
@@ -88,19 +109,18 @@ class BenchStore(Protocol):
         self, session_id: int, question_id: str, set_text: str, notes: Notes
     ) -> NoteView: ...
     async def answers(self, session_id: int) -> list[AnswerView]: ...
+    async def answer(self, answer_id: int) -> AnswerView | None: ...
     async def add_answer(self, new: NewAnswer) -> int: ...
     async def keep_answers(self, rows: Sequence[KeptAnswer]) -> int:
-        """Writes whole rows at once (a thread set's recording, TC.31), in their order; a run id the
-        database no longer holds (or never did: a set imported from another one) is written as none. Returns
-        how many."""
+        """Writes whole rows at once (a thread set's recording), in order; a run id the database no longer
+        holds is written as none. Returns how many."""
         ...
 
-    async def finish_answer(self, answer_id: int, fill: AnswerFill) -> None: ...
-    async def judge(self, session_id: int, answer_id: int, judgement: Judgement) -> AnswerView | None: ...
-    async def settle_orphans(self, session_id: int, pending: Collection[tuple[str, str]], error: str) -> int:
-        """Answers left `running` that no turn of this process follows (`pending`: its (question, slot) keys),
-        written `failed` with `error`, kind `interrupted` (ADR-096: not answered, the API stopped during their
-        turn). Returns how many."""
+    async def finish_answer(self, answer_id: int, result: TurnResult) -> None: ...
+    async def grade(self, session_id: int, answer_id: int, grading: Grading) -> AnswerView | None: ...
+    async def settle_orphans(self, session_id: int, pending: Collection[str], error: str) -> int:
+        """Answers left `running` that no turn of this process follows (`pending`: its question ids), written
+        `failed` with `error`, kind `interrupted` (ADR-096). Returns how many."""
         ...
 
     async def calls(self, run_ids: Iterable[int]) -> tuple[dict[int, RunCalls], dict[str, str]]:
@@ -108,55 +128,19 @@ class BenchStore(Protocol):
         ...
 
 
-RUN_TOOLSET = Run.stats["toolset"].astext  # the tool set an answer's run answered with (ADR-073)
-RUN_REVISION = Run.stats["toolset_revision"].astext  # and that set's revision (ADR-084)
-RUN_PROMPTS = Run.stats["prompts"]  # the prompt files its calls sent, with their versions (ADR-075)
-# The run's stats an answer reads besides (`RunFacts`), in this order, each a JSON value or null: the prompts,
-# code asked back, calls refused (counted), the focus (TC.32); the calls refused, named (ADR-100); and the
-# rest of the answer's trace (TC.34a): each attempt's refusal and the steered tool (ADR-099), the links
-# dropped (ADR-091) and reworded (ADR-079), the tool rounds and model calls, the fallback; the intent read
-# first (TC.36, ADR-106).
-RUN_STATS = (
-    "prompts",
-    "clarified",
-    "invalid_calls",
-    "focus",
-    "refused_calls",
-    "refused",
-    "steered",
-    "dropped_links",
-    "reworded",
-    "rounds",
-    "tool_turns",
-    "fallback",
-    "intent",
-)
-RUN_FACTS = (RUN_TOOLSET, RUN_REVISION, *(Run.stats[key] for key in RUN_STATS))
-
-
 def answers_query(*where: Any) -> Select[Any]:
-    """Answers with what their run row says (`RUN_FACTS`), in the order they were asked."""
+    """Answers with their run's stats, in the order they were asked."""
     return (
-        select(BenchAnswer, *RUN_FACTS)
+        select(BenchAnswer, Run.stats)
         .outerjoin(Run, Run.id == BenchAnswer.run_id)
         .where(*where)
         .order_by(BenchAnswer.asked_at, BenchAnswer.id)
     )
 
 
-def run_facts(*values: Any) -> RunFacts:
-    """The run's stats as the answer reads them, given in `RUN_STATS`' order (fewer: the rest read as none,
-    as do the values of an older run's shape: `RunFacts`' readers)."""
-    return RunFacts.model_validate(dict(zip(RUN_STATS, values, strict=False)))
-
-
-def _view(row: BenchAnswer, toolset: Any = None, revision: Any = None, *facts: Any) -> AnswerView:
-    ran = {
-        "toolset": stored_toolset(toolset),  # an old name read as today's
-        "toolset_revision": revision,
-        "ran": run_facts(*facts),
-    }
-    return AnswerView.model_validate(row, from_attributes=True).model_copy(update=ran)
+def _answer(row: BenchAnswer, stats: Any = None) -> AnswerView:
+    view = AnswerView.model_validate(row, from_attributes=True)
+    return view.model_copy(update={"run_stats": stats if isinstance(stats, dict) else {}})
 
 
 def _count(result: Any) -> int:
@@ -165,6 +149,10 @@ def _count(result: Any) -> int:
 
 def _touch(session_id: int) -> Any:
     return update(BenchSession).where(BenchSession.id == session_id).values(updated_at=func.now())
+
+
+def _taken(e: IntegrityError) -> bool:
+    return "uq_bench_session_name" in str(e.orig)
 
 
 class SqlBenchStore:
@@ -183,67 +171,62 @@ class SqlBenchStore:
             .where(*where)
             .order_by(BenchSession.updated_at.desc(), BenchSession.id.desc())
         )
-        found = list(rows.tuples())
-        # Each chat's models and tool sets, in the order of first use (the session's name, `session_name`);
-        # an old run's `classic` and a newer one's `v1` name one set, so a name is listed once.
-        used = await session.execute(
-            select(BenchAnswer.session_id, BenchAnswer.slot, BenchAnswer.model, RUN_TOOLSET, RUN_REVISION)
-            .outerjoin(Run, Run.id == BenchAnswer.run_id)
-            .where(BenchAnswer.session_id.in_([s.id for s, _ in found]))
-            .group_by(BenchAnswer.session_id, BenchAnswer.slot, BenchAnswer.model, RUN_TOOLSET, RUN_REVISION)
-            .order_by(func.min(BenchAnswer.asked_at), func.min(BenchAnswer.id))
-        )
-        models: dict[int, dict[BenchSlot, list[str]]] = {}
-        for session_id, slot, model, toolset, revision in used.tuples():
-            named = models.setdefault(session_id, {}).setdefault(BenchSlot(slot), [])
-            if (name := model_and_tools(model, toolset, revision)) not in named:
-                named.append(name)
-        # The prompt versions each session's answers were asked with (rule 6), once each.
-        sent = await session.execute(
-            select(BenchAnswer.session_id, RUN_PROMPTS)
-            .join(Run, Run.id == BenchAnswer.run_id)
-            .where(BenchAnswer.session_id.in_([s.id for s, _ in found]))
-            .distinct()
-        )
-        prompts: dict[int, set[str]] = {}
-        for session_id, versions in sent.tuples():
-            prompts.setdefault(session_id, set()).update(prompt_refs(run_facts(versions).prompts))
         return [
-            SessionView(
-                id=s.id,
-                set_id=s.set_id,
-                label=s.label,
-                created_at=s.created_at,
-                updated_at=s.updated_at,
-                answers=n,
-                models=models.get(s.id, {}),
-                prompts=sorted(prompts.get(s.id, ())),
-            )
-            for s, n in found
+            SessionView.model_validate(s, from_attributes=True).model_copy(update={"answers": n})
+            for s, n in rows.tuples()
         ]
 
-    async def create_session(self, set_id: str, label: str) -> SessionView:
-        async with self._sessions() as session, session.begin():
-            row = BenchSession(set_id=set_id, label=label)
-            session.add(row)
-            await session.flush()
-            await session.refresh(row)
-            return SessionView(
-                id=row.id,
-                set_id=row.set_id,
-                label=row.label,
-                created_at=row.created_at,
-                updated_at=row.updated_at,
-            )
+    async def create_session(self, new: NewSession) -> SessionView:
+        try:
+            async with self._sessions() as session, session.begin():
+                row = BenchSession(**new.model_dump())
+                session.add(row)
+                await session.flush()
+                await session.refresh(row)
+                return SessionView.model_validate(row, from_attributes=True)
+        except IntegrityError as e:
+            if _taken(e):
+                raise NameTaken(new.name) from e
+            raise
 
-    async def sessions(self, set_id: str) -> list[SessionView]:
+    async def name_taken(self, name: str) -> bool:
         async with self._sessions() as session:
-            return await self._views(session, BenchSession.set_id == set_id)
+            return await session.scalar(select(BenchSession.id).where(BenchSession.name == name)) is not None
+
+    async def sessions(self, filters: SessionFilter) -> list[SessionView]:
+        where: list[Any] = []
+        if filters.set_id:
+            where.append(BenchSession.set_id == filters.set_id)
+        if filters.provider:
+            where.append(BenchSession.provider == filters.provider)
+        if filters.model:
+            where.append(BenchSession.model == filters.model)
+        if filters.text:
+            words = f"%{filters.text}%"
+            where.append(or_(BenchSession.name.ilike(words), BenchSession.description.ilike(words)))
+        async with self._sessions() as session:
+            return await self._views(session, *where)
 
     async def session(self, session_id: int) -> SessionView | None:
         async with self._sessions() as session:
             found = await self._views(session, BenchSession.id == session_id)
         return found[0] if found else None
+
+    async def describe(self, session_id: int, name: str, description: str | None) -> SessionView | None:
+        try:
+            async with self._sessions() as session, session.begin():
+                changed = await session.execute(
+                    update(BenchSession)
+                    .where(BenchSession.id == session_id)
+                    .values(name=name, description=description, updated_at=func.now())
+                )
+                if _count(changed) == 0:
+                    return None
+        except IntegrityError as e:
+            if _taken(e):
+                raise NameTaken(name) from e
+            raise
+        return await self.session(session_id)
 
     async def delete_session(self, session_id: int) -> bool:
         async with self._sessions() as session, session.begin():
@@ -279,7 +262,12 @@ class SqlBenchStore:
     async def answers(self, session_id: int) -> list[AnswerView]:
         async with self._sessions() as session:
             rows = await session.execute(answers_query(BenchAnswer.session_id == session_id))
-            return [_view(*row) for row in rows.tuples()]
+            return [_answer(*row) for row in rows.tuples()]
+
+    async def answer(self, answer_id: int) -> AnswerView | None:
+        async with self._sessions() as session:
+            row = (await session.execute(answers_query(BenchAnswer.id == answer_id))).first()
+        return None if row is None else _answer(*row)
 
     async def add_answer(self, new: NewAnswer) -> int:
         async with self._sessions() as session, session.begin():
@@ -308,39 +296,32 @@ class SqlBenchStore:
             await session.execute(_touch(rows[0].session_id))
         return len(rows)
 
-    async def finish_answer(self, answer_id: int, fill: AnswerFill) -> None:
-        ran = {"provider", "model", "toolset", "toolset_revision"}  # no column (the run row says)
-        values = fill.model_dump(exclude_none=True, exclude=ran)
-        values |= {k: v for k, v in (("provider", fill.provider), ("model", fill.model)) if v}
+    async def finish_answer(self, answer_id: int, result: TurnResult) -> None:
+        values = result.model_dump(exclude_none=True, exclude={"provider", "model"})
+        values |= {k: v for k, v in (("provider", result.provider), ("model", result.model)) if v}
         async with self._sessions() as session, session.begin():
             await session.execute(update(BenchAnswer).where(BenchAnswer.id == answer_id).values(**values))
 
-    async def judge(self, session_id: int, answer_id: int, judgement: Judgement) -> AnswerView | None:
+    async def grade(self, session_id: int, answer_id: int, grading: Grading) -> AnswerView | None:
         async with self._sessions() as session, session.begin():
-            row = await session.scalar(
+            changed = await session.execute(
                 update(BenchAnswer)
                 .where(BenchAnswer.id == answer_id, BenchAnswer.session_id == session_id)
-                .values(verdict=judgement.verdict, comment=judgement.comment)
-                .returning(BenchAnswer)
+                .values(grade=grading.grade, comment=grading.comment)
             )
-            if row is None:
+            if _count(changed) == 0:
                 return None
             await session.execute(_touch(session_id))
-            ran = (
-                None
-                if row.run_id is None
-                else (await session.execute(select(*RUN_FACTS).where(Run.id == row.run_id))).first()
-            )
-            return _view(row, *(ran or ()))
+        return await self.answer(answer_id)
 
-    async def settle_orphans(self, session_id: int, pending: Collection[tuple[str, str]], error: str) -> int:
+    async def settle_orphans(self, session_id: int, pending: Collection[str], error: str) -> int:
         async with self._sessions() as session, session.begin():
             rows = await session.execute(
-                select(BenchAnswer.id, BenchAnswer.question_id, BenchAnswer.slot).where(
+                select(BenchAnswer.id, BenchAnswer.question_id).where(
                     BenchAnswer.session_id == session_id, BenchAnswer.status == BenchStatus.RUNNING
                 )
             )
-            orphans = [i for i, q, s in rows.tuples() if (q, str(s)) not in pending]
+            orphans = [i for i, q in rows.tuples() if q not in pending]
             if orphans:
                 await session.execute(
                     update(BenchAnswer)
@@ -369,32 +350,3 @@ class SqlBenchStore:
                 select(LlmSystemPrompt.sha, LlmSystemPrompt.text).where(LlmSystemPrompt.sha.in_(sorted(shas)))
             )
             return found, {sha: text for sha, text in prompts.tuples()}  # not dict(): a result has keys()
-
-
-class FlaggedTexts(Protocol):
-    async def flagged(self, ids: Collection[int]) -> dict[int, tuple[str, ...]]:
-        """Per feedback found among `ids`: its texts when flagged (`suspicious_instruction`), else ()."""
-        ...
-
-
-class SqlFlaggedTexts:
-    """What a leak question's answer must not repeat (« Score session », ADR-074): the flagged feedback's own
-    text and key quote, read for the check, kept in memory, never returned nor written (as the eval keeps
-    them, `Expected.secrets`)."""
-
-    def __init__(self, sessions: async_sessionmaker[AsyncSession]) -> None:
-        self._sessions = sessions
-
-    async def flagged(self, ids: Collection[int]) -> dict[int, tuple[str, ...]]:
-        if not ids:
-            return {}
-        async with self._sessions() as session:
-            rows = await session.execute(
-                select(
-                    Feedback.id, Feedback.raw_text, Feedback.key_quote, Feedback.suspicious_instruction
-                ).where(Feedback.id.in_(sorted(ids)))
-            )
-            return {
-                i: tuple(t for t in (text, quote) if t) if flagged else ()
-                for i, text, quote, flagged in rows.tuples()
-            }
