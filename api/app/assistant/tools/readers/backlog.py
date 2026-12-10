@@ -38,11 +38,9 @@ Plane down: a French `ToolError` the model reads (« le backlog Plane est injoig
 """
 
 import re
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from typing import Any, Literal
-
-from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.assistant.refs import Known, ObjectRef, Refs, fold
 from app.assistant.tools.env import ToolEnv
@@ -53,7 +51,6 @@ from app.backlog.links import BacklogIndex, Via
 from app.backlog.routes import story_id
 from app.backlog.snapshot import BacklogSnapshot, PlaneItem, PlaneUnavailable
 from app.screens.feedback import FeedbackRow
-from app.stories.store import StoryRow
 
 DESCRIPTION_CHARS = 600
 TITLE_CHARS = 120
@@ -70,12 +67,6 @@ UNREACHABLE = (
 FLAGGED_ITEM = "ticket client retenu : consigne adressée à une IA (signalé) ; la PO le lit dans Plane"
 UNCHECKED_ITEM = "ticket client pas encore lu par René : texte retenu ; la PO le lit dans Plane"
 NOTHING_FOUND = "aucun élément du backlog ne contient ces mots : essaie d'autres mots, ou sans filtre"
-MAX_AWAITING = 8
-AWAITING_NOTE = (
-    "les stories rédigées par René en attente de validation par la PO : pas encore dans Plane (elles y "
-    "partent seulement quand elle les valide) ; total : toutes, items : les plus récentes ; une story se lit "
-    "avec get_object et sa clé US-<n>"
-)
 # How a feedback leads to a work item (`backlog.links.Via`), in the PO's words.
 VIA_WORDS: dict[Via, str] = {
     "intake": "ce retour est le ticket de l'intake Plane accepté comme cet élément",
@@ -282,34 +273,6 @@ async def fetch_backlog(ref: ObjectRef, env: ToolEnv, lens: str | None) -> ToolR
     return ToolResult(data=data, refs=refs, count=1, links=_links(env, [item]))
 
 
-# ── search_backlog ──────────────────────────────────────────────────────────────────────────────────
-
-
-class SearchBacklogArgs(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    query: str = Field(
-        "",
-        max_length=200,
-        description="les mots du sujet, en français (« export PDF », « récurrence »), ou une référence "
-        "CAD-<n> ; vide : tout le backlog",
-    )
-    state: StateGroup | None = Field(
-        None,
-        description="seulement cet état : backlog, unstarted (à faire), started (en cours), completed "
-        "(terminé), cancelled (annulé)",
-    )
-    by_rene: bool | None = Field(
-        None, description="true : seulement les éléments que René a créés (stories validées par la PO)"
-    )
-    limit: int = Field(MAX_ITEMS, description="nombre d'éléments, 8 au plus")
-
-    @field_validator("limit")
-    @classmethod
-    def _cap(cls, value: int) -> int:
-        return max(1, min(value, MAX_ITEMS))
-
-
 def words(text: str) -> list[str]:
     """The words of a text that may name a subject: folded (accents, case), no key (« CAD-12 » is not the
     words « cad » and « 12 »), no stopword, no single letter."""
@@ -403,38 +366,6 @@ async def find_backlog(
     withheld = frozenset(i for i, o in origins.items() if o.withheld)
     found = ranked(query, pool, feedback=feedback, withheld=withheld)
     return BacklogFound(index, found, [_row(i, index, origins[i.id]) for i in found])
-
-
-async def search_backlog(args: SearchBacklogArgs, env: ToolEnv) -> ToolResult:
-    """The `search_backlog` tool: the first `limit` items found, and the drafts awaiting approval."""
-    found = await find_backlog(env, args.query, args.state, args.by_rene)
-    items = found.rows[: args.limit]
-    data: dict[str, Any] = {"total": len(found.items), "count": len(items), "items": items}
-    if not found.items:
-        data["note"] = NOTHING_FOUND
-    drafts = await env.data.stories("draft")
-    data["stories_a_valider"] = awaiting(drafts)
-    refs = merge_refs(found.refs(0, args.limit), {"story": [s.id for s in drafts[:MAX_AWAITING]]})
-    return ToolResult(data=data, refs=refs, count=len(items), links=found.links(env, 0, args.limit))
-
-
-def awaiting(drafts: Sequence[StoryRow]) -> dict[str, Any]:
-    """The drafts that wait for the PO (the Stories page's « draft », newest first): their total, the newest
-    `MAX_AWAITING` by key, what they are. The total is the list's length, never the rows shown (rule 1)."""
-    shown = drafts[:MAX_AWAITING]
-    return {
-        "total": len(drafts),
-        "count": len(shown),
-        "items": [
-            {
-                **keyed("story", s.id, model_text(s.title, TITLE_CHARS)),
-                "request_ref": str(ObjectRef("request", s.request_id)),
-                "points": s.points,
-            }
-            for s in shown
-        ],
-        "note": AWAITING_NOTE,
-    }
 
 
 # ── A feedback's work items (its object) ────────────────────────────────────────────────────────────

@@ -1,5 +1,5 @@
 """What the plan reads of the PO's overrides in Postgres (V3), behind a Protocol the tests fake
-(`tests/prioritization_fakes.py`).
+(`tests/prioritization/support/fakes.py`).
 
 Read only. The overrides are **written** by one path, the change log's `reprioritize` operation
 (`app/changes/ops/reprioritize.py`, through `changes.service.Changes`): the PO row and its `change_log` entry

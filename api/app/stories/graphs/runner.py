@@ -3,9 +3,9 @@ draft-story tool import.
 
 Each invocation of the `story` graph (a draft, a decision, a retried push) is a `run` with its steps and model
 calls, on the console's model for the graph (ADR-062), with the API's shared checkpointer. `start_story` keeps
-v1's signature exactly (René's tool calls it; `tests/test_tv1_contract.py` pins it) and goes through the
-in-flight registry (`inflight.py`, D7): a request with a draft running joins it, one with a draft waiting for
-the PO gets that draft back, never a second one.
+v1's signature exactly (René's tool calls it; `tests/stories/test_packages_contract.py` pins it) and goes
+through the in-flight registry (`inflight.py`, D7): a request with a draft running joins it, one with a draft
+waiting for the PO gets that draft back, never a second one.
 
 A push that fails at Plane (D6) is not an error of the invocation: the story is `approved` with its
 `push_error`, the outcome says so, and the run is recorded as failed. `retry_push` runs the same thread again

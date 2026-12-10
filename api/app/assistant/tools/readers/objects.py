@@ -30,12 +30,9 @@ answer's links follow it. A fetcher's errors are `ToolError`s in French that nam
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from typing import Any
 
-from pydantic import Field, field_validator
-
 from app.analysis.grounding.views import RESOLUTION_LABELS, GroundedNeedView
 from app.analysis.views import NeedView
-from app.assistant.refs import ObjectRef, ObjectType, Refs, parse_ref, work_item_number
-from app.assistant.tools.args import StrictArgs
+from app.assistant.refs import ObjectRef, ObjectType, Refs, work_item_number
 from app.assistant.tools.env import ToolEnv
 from app.assistant.tools.ports import StoryCard
 from app.assistant.tools.readers.backlog import feedback_in_plane, fetch_backlog
@@ -712,31 +709,3 @@ async def fetch_object(ref: ObjectRef, env: ToolEnv, lens: str | None = None) ->
     if fetcher is None:
         raise ToolError(f"{ref} : ce type d'objet n'est pas encore consultable")
     return await fetcher(ref, env, lens)
-
-
-class GetObjectArgs(StrictArgs):
-    ref: str = Field(
-        min_length=3,
-        max_length=60,
-        description="clé d'un objet déjà vu, nommé par la PO ou sélectionné à l'écran : REQ-<n> (demande), "
-        "FB-<n> (retour), TH-<n> (thème), US-<n> (story), CAD-<n> (élément du backlog), ACC-<n> (compte), "
-        "wiki:<n> ou doc:<n> (une section rendue par search_wiki ou search_docs), module:gantt (un module du "
-        "produit) ; <n> : le numéro qu'un outil a rendu",
-    )
-    lens: str | None = Field(
-        None, description="pour une demande seulement : lentille stratégique, comme get_ranking"
-    )
-
-    @field_validator("ref")
-    @classmethod
-    def _grammar(cls, value: str) -> str:
-        return str(parse_ref(value, FETCHABLE))  # a `RefError` (a ValueError) shows the grammar for the retry
-
-    def object(self) -> ObjectRef:
-        """The validated ref, parsed."""
-        return parse_ref(self.ref, FETCHABLE)
-
-
-async def get_object(args: GetObjectArgs, env: ToolEnv) -> ToolResult:
-    """The `get_object` tool: one object by its key."""
-    return await fetch_object(args.object(), env, args.lens)

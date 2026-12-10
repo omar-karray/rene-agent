@@ -1,6 +1,6 @@
 """What the requests stage reads and writes, behind a protocol; `SqlRequestStore` is the Postgres one.
 
-`tests/analysis_fakes.py` holds the in-memory fake with the same semantics, for graph tests.
+`tests/analysis/support/fakes.py` holds the in-memory fake with the same semantics, for graph tests.
 
 Reads: the **open** needs (a vector, no request, not set aside by the PO (« Pas une demande », ADR-065), and a
 grounding resolution that asks for something to build or fix: `vocabulary.REQUESTABLE`; a need not grounded

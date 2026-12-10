@@ -18,7 +18,7 @@ DNS, is-a.dev, Cloudflare, Tailscale, GitHub's settings or a registry is marked 
 | `infra/prod/backup.sh`, `restore.sh` | backups, restore, restore test, the golden demo state |
 | `infra/prod/is-a-dev/` | the register files (set-up A) and the NS justification (set-up B) |
 | `.circleci/config.yml` | CircleCI: the checks on every push (offline), then on `main` the deploy (`release.sh offline` from an ARM machine on the tailnet) and a rollback by hand (ADR-105) |
-| `api/tests/test_prod_gate.py` | the gate's trust boundary, tested on these files (`make test`) |
+| `api/tests/platform/test_prod_gate.py` | the gate's trust boundary, tested on these files (`make test`) |
 
 ---
 
@@ -138,7 +138,7 @@ Check after the bootstrap: `free -h` shows ≈ 7.5 GiB total and the 4 GiB swap.
    there. Nothing publishes a port but Traefik (Docker's published ports bypass ufw: the overlay's port list is the
    containers' firewall).
 
-`make test` checks all of it on the files themselves (`api/tests/test_prod_gate.py`): the middleware order, the
+`make test` checks all of it on the files themselves (`api/tests/platform/test_prod_gate.py`): the middleware order, the
 stripped headers, no router on port 80 or on all entry points, only Traefik publishing, Authelia's open routes,
 health check + restart + memory limit on every service, no IP or hash in `infra/prod/`.
 
@@ -258,7 +258,7 @@ group `admins` acts; a person in no group, or in another group, reads (it fails 
 **Not restricted (the owner decides later):** the product's own writes stay open to reviewers: the stories'
 approval and push to Plane, drafts, renames, René's proposals and their decisions, undo, the guided analysis,
 the Priorisation re-run (`/prioritize/run`, also greyed on the console), the what-if, « Expliquer », the weekly
-digest. The full list, each with its reason, is `OPEN` in `api/tests/test_console_read_only.py`: that test
+digest. The full list, each with its reason, is `OPEN` in `api/tests/console/test_read_only.py`: that test
 walks every route of the API and fails on any write that is neither guarded nor listed there.
 
 To make someone an admin: add `admins` to their `groups` in the users file (Authelia watches it: no restart;
@@ -315,7 +315,7 @@ through `current/`; a deploy that leaves Authelia's compose definition unchanged
 after it: `docker compose up -d --force-recreate authelia` (sessions live in Authelia's memory: everyone signs in
 again). The deploy that first adds the mount recreates it by itself. Today's files are René's mark
 (`docs/site/public/favicon.svg`, the indigo « R ») rendered in IBM Plex Sans. `make test` checks the mount, the key
-and that both files are a PNG and an icon (`api/tests/test_prod_gate.py`).
+and that both files are a PNG and an icon (`api/tests/platform/test_prod_gate.py`).
 
 ## 9. Storage: silo (owner, 2026-12-07)
 
@@ -476,7 +476,7 @@ Done in the repo (2026-12-07, not run against anything):
 - [x] Production overlay: images by tag, restart policies, health checks and memory limits on every service, only
       80/443 public, HTTPS with Let's Encrypt, HTTP → HTTPS, local stack unchanged.
 - [x] One login (Authelia) on every public route; `Remote-*` stripped first; open routes listed; trust boundary
-      tested (`api/tests/test_prod_gate.py`) and hardened in the API (ambiguous header refused).
+      tested (`api/tests/platform/test_prod_gate.py`) and hardened in the API (ambiguous header refused).
 - [x] Silo for both apps' files (owner), private, no published port, console on loopback only; Plane uploads work.
 - [x] CI: lint, tests, web build, docs, image builds, compose/shell/workflow checks.
 - [x] CD written, manual only; automatic rollback on a failed health check.

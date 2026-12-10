@@ -108,7 +108,7 @@ jobs:
           command: make lint-api
       - run:
           name: make test
-          command: make test
+          command: make test TEST_WORKERS=2  # the medium class's 2 vCPUs; `auto` would read the host's cores
 
   web:
     executor: node
@@ -128,6 +128,10 @@ jobs:
       - run:
           name: make lint-web
           command: make lint-web
+      - run:
+          # the web's pure modules, on Node's own test runner (lib/*.test.ts)
+          name: pnpm test
+          command: cd web && pnpm test
       - run:
           # the production build (standalone server), as the image builds it; the proxy URL only declares a rewrite
           name: pnpm build

@@ -18,10 +18,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-import yaml
-
 from app.analysis.grounding.model import Grounding, NeedToGround
 from app.analysis.reading.cases import Case, parse_resolutions
+from app.core.yaml_io import safe_load
 from app.domain.vocabulary import NeedKind, Resolution
 from app.retrieval.recall import Section, matches, mrr, parse_section, recall_at
 
@@ -51,7 +50,7 @@ class GoldPair:
 
 
 def load_pairs(path: Path) -> list[GoldPair]:
-    body = yaml.safe_load(path.read_text(encoding="utf-8"))
+    body = safe_load(path.read_text(encoding="utf-8"))
     pairs = [
         GoldPair(
             id=raw["id"],

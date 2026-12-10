@@ -23,7 +23,7 @@ from app.assistant.memory.budget import ContextBudget
 from app.assistant.refs import RecordType
 from app.assistant.tools.env import ToolEnv
 from app.assistant.tools.sets.toolset import ToolSet
-from app.assistant.tools.sets.v1 import V1
+from app.assistant.tools.sets.v2 import V2
 from app.core.llm import LLMRouter, Tokens
 from app.runtime.calls import CallSink
 
@@ -176,10 +176,9 @@ class AssistantContext:
     # The guided analysis the Flux panel shows (TC.37): « Analyser les retours » drives it by code. None: no
     # session here (a test of something else): the command says so.
     guided: GuidedSession | None = None
-    # `ASSISTANT_TOOLS` (ADR-068, ADR-084): the read tool set, `v1` (thirteen named tools) or `v2` (six
-    # general ones). The product always passes the setting's set (`dependencies.py`, v2 by default,
-    # ADR-082); this default is the graph's own, v1, the set the graph tests' fixture world is written in.
-    toolset: ToolSet = V1
+    # René's read tool set (ADR-068, ADR-084): the six general tools, `v2`, the only one since TC.35
+    # (ADR-110). The product passes the set the `ASSISTANT_TOOLS` setting resolves to (`dependencies.py`).
+    toolset: ToolSet = V2
     calls: CallSink | None = None
     emit: Emit = _ignore
     clock: Callable[[], datetime] = _utc_now  # when a message was written, shown to the PO (real time)

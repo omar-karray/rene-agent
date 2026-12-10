@@ -7,8 +7,9 @@ Pure code: no I/O, no model, no clock. Drift-proof by construction:
   stages' (`analysis/requests/group.py`, `analysis/themes/group.py`: analysis v2, ADR-069), imported;
 - every worked example is computed by calling the real pure function (`scoring.score_feature`,
   `triage.triage`, `trends.trend`, the stages' `new_groups`…), and its text is written from the result;
-- so a changed threshold changes the topic, the chat's answer and the page; `tests/test_method.py` checks
-  each number against its source, `tests/test_method_docs.py` fails when the checked-in page is stale.
+- so a changed threshold changes the topic, the chat's answer and the page; `tests/domain/test_method.py`
+checks   each number against its source, `tests/screens/test_method_docs.py` fails when the checked-in page is
+stale.
 
 A topic has a key (what the model passes), a title, the rule in short prose, an optional formula, its
 parameters (each with where it lives), an optional example, the code it comes from and the product page that
@@ -237,7 +238,7 @@ def _module(module: object) -> str:
 
 EXAMPLE_NOW = datetime(2026, 1, 31, 12, tzinfo=UTC)  # a fixed date: an example never reads the clock
 # Every « why » is a heading of a method page on the docs site (the anchor contract of the docs plan).
-# `tests/test_method_docs.py` checks each anchor against its page, in both languages.
+# `tests/screens/test_method_docs.py` checks each anchor against its page, in both languages.
 ANALYSIS_PAGE = DocLink(
     "method/understanding-feedback", Text("du-retour-au-thème", "from-feedback-to-themes")
 )  # analysis: needs → requests → themes

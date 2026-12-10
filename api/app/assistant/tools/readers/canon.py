@@ -1,7 +1,7 @@
 """Cadenza's canon as René reads it: the product's modules and the customer accounts.
 
-Two v1 tools (`get_product_modules`, `list_accounts`), two `get_object` fetchers (`module:gantt`, `ACC-05`),
-and the names code knows for the prefetch (`canon_known`).
+What `list_items` reads for modules and accounts (`module_rows`, `find_accounts`), two object fetchers
+(`module:gantt`, `ACC-05`), and the names code knows for the prefetch (`canon_known`).
 
 The canon is read as written, never retrieved by meaning:
 - **Modules**: the product catalogue, `seed/world/product.yaml` (`app/seed/world.py`, `World.modules`), the
@@ -49,7 +49,6 @@ answered with a wiki cite, not from the catalogue alone. Keys the lines write (�
 `readers/knowledge.py`'s `keys_in_lines` like any knowledge text.
 """
 
-from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime
@@ -106,7 +105,6 @@ ACCOUNTS_NOTE = (
     "qui demande une fonctionnalité et signale un bug est dans les deux) ; sante : la santé du compte suivie "
     "par l'équipe (vert, orange, rouge) ; mrr_eur : revenu mensuel récurrent, en euros"
 )
-NO_ACCOUNT = "aucun compte ne passe ces filtres : essaie sans filtre, ou une autre partie du nom"
 
 
 # ── What code knows for the resolver (pure) ─────────────────────────────────────────────────────────
@@ -309,45 +307,10 @@ async def _module_wiki(m: Module, env: ToolEnv) -> tuple[dict[str, Any], Refs, d
     return data, {"wiki": [limits.id]}, {f"wiki:{limits.id}": limits.url}
 
 
-# ── get_product_modules ─────────────────────────────────────────────────────────────────────────────
-
-
-class GetProductModulesArgs(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    status: ModuleStatus | None = Field(
-        None, description="seulement les modules de ce statut : disponible, partiel, absent"
-    )
-    module: str | None = Field(
-        None,
-        min_length=2,
-        max_length=80,
-        description="un seul module, avec ses fonctionnalités : sa clé (gantt) ou son nom (Vue Gantt)",
-    )
-
-
-async def get_product_modules(args: GetProductModulesArgs, env: ToolEnv) -> ToolResult:
-    """The catalogue's modules with their status and limits, or one module whole (`module`)."""
-    modules = env.data.modules()
-    if args.module is not None:
-        return await _module_result(find_module(args.module, modules), env)
-    shown = [m for m in modules if args.status in (None, m.status)]
-    statuses = Counter(m.status for m in modules)
-    rows, refs = await module_rows(shown, env)
-    data = {
-        "filtre": {} if args.status is None else {"statut": args.status},
-        "total": len(shown),
-        "par_statut": {s: statuses[s] for s in MODULE_STATUSES},
-        "items": rows,
-        "note": MODULES_NOTE,
-    }
-    return ToolResult(data=data, refs=refs, count=len(shown))
-
-
 async def module_rows(modules: Sequence[Module], env: ToolEnv) -> tuple[list[dict[str, Any]], Refs]:
     """Modules as a list shows them, the keys their limits write checked (ADR-072, ADR-075): « BL-30 » becomes
-    « CAD-<m> (aussi nommé BL-30) » with CAD-<m> in the refs. Both sets' lists read them here, so v1 and v2
-    show the same keys."""
+    « CAD-<m> (aussi nommé BL-30) » with CAD-<m> in the refs. Every list of modules reads them here, so each
+    shows the same keys."""
     rows = [module_row(m) for m in modules]
     quoted: list[Refs] = []
     for row in rows:
@@ -442,14 +405,6 @@ class ListAccountsArgs(BaseModel):
         return max(1, min(value, MAX_ACCOUNTS))
 
 
-def _filters_shown(args: ListAccountsArgs) -> dict[str, Any]:
-    """The filters given, as the result shows them (French names, the name asked defused)."""
-    shown: dict[str, str | None] = {"segment": args.segment, "offre": args.plan, "sante": args.health}
-    if args.query is not None:
-        shown["nom"] = model_text(args.query, 80)
-    return {k: v for k, v in shown.items() if v is not None}
-
-
 @dataclass(frozen=True)
 class AccountsFound:
     """Every account the filters keep, sorted (`ranked_accounts`), each as a list shows it with its counts."""
@@ -482,24 +437,6 @@ async def find_accounts(env: ToolEnv, args: ListAccountsArgs) -> AccountsFound:
         for a in found
     ]
     return AccountsFound(rows, [account_number(a.id) for a in found], since)
-
-
-async def list_accounts(args: ListAccountsArgs, env: ToolEnv) -> ToolResult:
-    """The first `limit` accounts the filters keep, with their feedback counted as Flux counts it."""
-    found = await find_accounts(env, args)
-    shown = found.rows[: args.limit]
-    out: dict[str, Any] = {
-        "filtres": _filters_shown(args),
-        "periode": _period(args.days),
-        "depuis": day(found.since),
-        "tri": args.sort,
-        "total": len(found.rows),
-        "count": len(shown),
-        "items": shown,
-        "note": ACCOUNTS_NOTE if found.rows else NO_ACCOUNT,
-    }
-    refs = merge_refs({"account": found.numbers[: args.limit]})
-    return ToolResult(data=out, refs=refs, count=len(shown))
 
 
 # ── get_object("ACC-05") ────────────────────────────────────────────────────────────────────────────

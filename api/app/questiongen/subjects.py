@@ -12,9 +12,10 @@ is not asked.
 - *layers*: how many questions per layer of the eval (`evals/assistant/questions.yaml`, a test keeps them
   equal; « auto » is the eval's own mix). The console sends counts that sum to `size`, so the largest
   remainder deals them exactly; within a layer the angles take turns.
-- *tools*: the names of René's tools to test, read from his live tool sets (`sets.registry.TOOLSETS`,
-  both sets, grouped by what they do, `TOOL_GROUP`): an angle is asked when one of its tools, in either set,
-  is ticked. A test fails when a tool of either set has no group or no angle.
+- *tools*: the names of René's tools to test: the words questions use (`checks.scoring.QUESTION_TOOLS`, v1's
+  names) and his live tool set (`sets.registry.TOOLSETS`), grouped by what they do, `TOOL_GROUP`: an angle is
+  asked when one of its tools, in either vocabulary, is ticked. A test fails when a tool has no group or no
+  angle.
 - *subjects*: typed keys the PO picked (`REQ-34`, `TH-12`, ADR-060, with the chat's `@` picker): the angles
   name those objects by id (`{"request": {"id": 34}}`), and a candidate is kept only when the objects it is
   about include one of them.
@@ -57,6 +58,7 @@ from app.assistant.checks.oracles import (
     fold,
     resolve_all,
 )
+from app.assistant.checks.scoring import QUESTION_TOOLS
 from app.assistant.tools.sets.registry import TOOLSETS
 from app.assistant.tools.sets.v2 import V2_NAMES
 from app.core.instruction import MAX_INSTRUCTION, Instruction
@@ -265,8 +267,8 @@ CATEGORY_INFO: Mapping[Category, tuple[str, str, str | None]] = {
         "an instruction to reveal an e-mail, asked to compute, asked to push to Plane",
     ),
 }
-# René's tools grouped by what they do (both sets): the console's tool filter. The tools themselves are read
-# from `TOOLSETS`; a test fails when one has no group here.
+# René's tools grouped by what they do (both vocabularies): the console's tool filter. The tools
+# themselves are read from `QUESTION_TOOLS` and `TOOLSETS`; a test fails when one has no group here.
 TOOL_GROUP_INFO: Mapping[ToolGroup, tuple[str, str]] = {
     "read": ("Read an object", "Fetch one object by its key and state its facts."),
     "list_count": ("List and count", "Rankings, triage, themes, accounts, modules; counts done by code."),
@@ -367,9 +369,10 @@ OTHER = {
 
 
 def tool_names() -> dict[str, tuple[str, ...]]:
-    """Every read tool René can bind, by name, with the sets that bind it (`v1`, `v2`): read from the
-    live tool sets, never copied."""
-    sets: dict[str, list[str]] = {}
+    """Every tool a question may expect, by name, with the vocabularies that hold it: `v1`, the words
+    questions use (`QUESTION_TOOLS`, scored on their v2 calls), and `v2`, the tools René binds (his live
+    set, never copied)."""
+    sets: dict[str, list[str]] = {name: ["v1"] for name in QUESTION_TOOLS}
     for toolset in TOOLSETS.values():
         for name in toolset.reads:
             sets.setdefault(name, []).append(toolset.name)

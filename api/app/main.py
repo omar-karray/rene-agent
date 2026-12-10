@@ -139,7 +139,7 @@ app.include_router(sample_router)
 # The console's own routers: every signed-in person reads them, only an admin acts (ADR-107,
 # `app/activity/roles.py`). The checks and the providers' test are guarded per route (some only read); the
 # console's actions living in a product router (`/ingest/run`, `/analysis/run`, `/storage/active`,
-# `/simulate/inject`) too. `tests/test_console_read_only.py` fails on any unguarded write.
+# `/simulate/inject`) too. `tests/console/test_read_only.py` fails on any unguarded write.
 CONSOLE = [Depends(require_admin_to_write)]
 app.include_router(console_graphs_router, dependencies=CONSOLE)
 app.include_router(console_models_router, dependencies=CONSOLE)  # one model per graph (ADR-062)

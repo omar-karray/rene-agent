@@ -1,6 +1,6 @@
 /**
  * The question workbench's layout and its conversation switch, as this browser keeps them (TC.17): pure functions
- * only (no React, no runtime import), so `api/tests/test_bench_layout.py` runs them under Node, without a browser.
+ * only (no React, no runtime import), so `lib/bench-layout.test.ts` runs them under Node, without a browser.
  *
  * Three panes: the questions on the left, René A at the top right, René B at the bottom right. A vertical divider
  * sets the questions' share of the width, a horizontal one René A's share of the chats' height. The questions fold to

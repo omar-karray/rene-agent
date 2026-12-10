@@ -19,9 +19,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, cast
 
-import yaml
-
 from app.analysis.reading.check import Reading
+from app.core.yaml_io import safe_load
 from app.domain.vocabulary import RESOLUTIONS, Channel, NeedKind, Resolution
 from app.retrieval.recall import Section, parse_section
 
@@ -67,7 +66,7 @@ def fold(text: str) -> str:
 
 
 def load_cases(path: Path) -> list[Case]:
-    body = yaml.safe_load(path.read_text(encoding="utf-8"))
+    body = safe_load(path.read_text(encoding="utf-8"))
     cases = [_case(raw) for raw in body["cases"]]
     if len({c.id for c in cases}) != len(cases):
         raise ValueError("two cases share an id")

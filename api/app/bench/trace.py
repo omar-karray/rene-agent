@@ -124,7 +124,7 @@ RefusalCheck = Literal["invented_figure", "computing", "link", "story_form", "ot
 REFUSAL_CHECKS: tuple[RefusalCheck, ...] = ("invented_figure", "computing", "link", "story_form", "other")
 # The words each refusal of the answer check writes (`answers/check.py`, `answers/wording.py`,
 # `refs.RefError`), in French as the model reads them. Copied, not imported: most are f-strings there.
-# `tests/test_bench_trace.py` runs the check itself, so a change of its words fails a test, never the console.
+# `tests/bench/test_trace.py` runs the check itself, so a change of its words fails a test, never the console.
 REFUSAL_WORDS: Mapping[RefusalCheck, tuple[str, ...]] = {
     "invented_figure": ("chiffres absents des données",),
     "link": (

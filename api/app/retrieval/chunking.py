@@ -38,7 +38,7 @@ from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
-import yaml
+from app.core.yaml_io import safe_load
 
 Source = Literal["wiki", "docs"]
 Lang = Literal["fr", "en"]
@@ -175,7 +175,7 @@ def front_matter(text: str) -> tuple[dict[str, Any], str]:
     found = _FRONT_MATTER.match(text)
     if found is None:
         return {}, text
-    data = yaml.safe_load(found.group(1)) or {}
+    data = safe_load(found.group(1)) or {}
     if not isinstance(data, dict):
         raise ValueError("front matter is not a mapping")
     return data, text[found.end() :]

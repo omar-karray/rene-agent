@@ -3,7 +3,7 @@
  * row, the words each key's chip shows (read by code from the tools' rows, never the model's), and the keys an answer
  * writes in its text turned into the same chips as its links.
  *
- * No runtime import: api/tests/test_chat_view.py runs it under Node.
+ * No runtime import: `chat-view.test.ts` runs it under Node.
  */
 import type { ChatEntry, Ref } from "./assistant";
 

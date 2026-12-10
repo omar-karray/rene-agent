@@ -1,5 +1,5 @@
 """What a prioritization run and the plan's readers talk to, injected (`PrioritizationContext`): the real
-clients in the API, fakes in the tests (hard rule 7, `tests/prioritization_fakes.py`).
+clients in the API, fakes in the tests (hard rule 7, `tests/prioritization/support/fakes.py`).
 
 `live_context` builds the live one: the active provider (the console's choice for the `prioritize` graph,
 ADR-062), Postgres behind each store, the canon (`seed/world`: OKRs, rubric, lenses, `delivery`, scoring and

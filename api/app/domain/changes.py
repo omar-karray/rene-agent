@@ -46,7 +46,7 @@ from app.prioritization.overrides.model import Override
 
 TargetType = Literal["request", "theme"]
 TARGET_TYPES: tuple[TargetType, ...] = get_args(TargetType)
-# The columns' lengths (`request.po_title` 300, `theme.po_label` 200): `tests/test_changes_rules.py` checks
+# The columns' lengths (`request.po_title` 300, `theme.po_label` 200): `tests/changes/test_rules.py` checks
 # them against `app/db/models.py`.
 MAX_CHARS: dict[TargetType, int] = {"request": 300, "theme": 200}
 NEED_PREFIX = "need:"

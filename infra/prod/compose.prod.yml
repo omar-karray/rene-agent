@@ -15,7 +15,7 @@
 #   - every service: a restart policy, a health check, a memory limit (6.7 GiB in all, sized for the 8 GB server:
 #     docs/DEPLOY.md §4, with why 4 GB is not enough);
 #   - nothing published but 80/443 (public) and the ops entry point (127.0.0.1): Docker's published ports bypass
-#     ufw, so this list IS the firewall for containers (checked by api/tests/test_prod_gate.py).
+#     ufw, so this list IS the firewall for containers (checked by api/tests/platform/test_prod_gate.py).
 # Public names (each an is-a.dev record, infra/prod/is-a-dev/):
 #   app.<PUBLIC_DOMAIN>      René (UI, /api, /console)       plane.<PUBLIC_DOMAIN>   Plane
 #   auth.<PUBLIC_DOMAIN>     Authelia's sign-in portal       mail.<PUBLIC_DOMAIN>    Mailpit

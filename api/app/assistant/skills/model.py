@@ -21,6 +21,8 @@ from dataclasses import dataclass
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app.core.yaml_io import safe_load
+
 MAX_TOOLS = 7  # the tools one skill may bind: a small model chooses well among few
 _FRONT = re.compile(r"\A---\n(?P<front>.*?)\n---\n(?P<body>.*)\Z", re.DOTALL)
 NAME = re.compile(r"^[a-z][a-z0-9_]{1,30}$")
@@ -89,7 +91,7 @@ def parse_skill(text: str) -> Skill:
     if match is None:
         raise SkillError("a SKILL.md starts with a front matter between two --- lines")
     try:
-        front = FrontMatter.model_validate(yaml.safe_load(match.group("front")))
+        front = FrontMatter.model_validate(safe_load(match.group("front")))
     except (yaml.YAMLError, ValueError) as e:
         raise SkillError(f"invalid front matter: {e}") from e
     body = match.group("body").strip()

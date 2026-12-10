@@ -21,9 +21,9 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Literal, Self
 
-import yaml
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError, model_validator
 
+from app.core.yaml_io import safe_load
 from app.domain.vocabulary import CHANNELS, Channel, FeedbackKind, Segment
 from app.seed.world import Account, Contact, World, check_integrity, load_world, segment_of
 
@@ -299,7 +299,7 @@ def default_seed_dir() -> Path:
 
 def load_scenario(path: Path | None = None) -> Scenario:
     p = path or default_seed_dir() / "scenario.yaml"
-    return Scenario.model_validate(yaml.safe_load(p.read_text(encoding="utf-8")))
+    return Scenario.model_validate(safe_load(p.read_text(encoding="utf-8")))
 
 
 def theme_accounts(world: World, theme: Theme) -> list[Account]:

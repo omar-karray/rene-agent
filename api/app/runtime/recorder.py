@@ -2,7 +2,7 @@
 
 A LangChain callback handler, passed in the run's config (`{"callbacks": [recorder]}`), so the graphs
 themselves stay untouched and every graph gets the same record. It relies on two facts of LangGraph,
-checked by `tests/test_recorder.py`:
+checked by `tests/runtime/test_recorder.py`:
 - a node runs as a chain whose run name is the node's name, with `metadata["langgraph_node"]` set to it
   (other chains inside the node, e.g. a routing function or a structured-output sequence, carry the node in
   their metadata but under another name: they are not counted as node runs);

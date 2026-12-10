@@ -18,7 +18,8 @@ provider »).
   - 3,451 tests today: too many for a fast CI, and some test behaviour that no longer exists or repeat each other.
   - A TQ pass, after the deploy (not now, time): keep straightforward, useful tests of the code as written today;
     remove stale and redundant ones; keep the guards that matter (domain logic, the model contracts, security gates).
-  - Until then, the first CI runs the tests after the deploy, not as a gate before it.
+  - Today `make test` gates every deploy: CircleCI's `deploy` job requires `api` (which runs `make lint-api`
+    and `make test`), `web`, `docs` and `prod` (ADR-105). The TQ pass (2026-12-10) trims the suite and its time.
 - **2026-12-07 · One login for the whole demo stack.**
   - One sign-in gets the demo visitor into everything: the product (web), Plane, and the other tools behind Traefik
     (the developer console, Mailpit, BookStack, Prefect, as relevant).
@@ -169,7 +170,7 @@ decision: **ADR-071**.
   presigned POST, which Plane v1.5.1 uses for every browser upload, and the 8 GB server has room for silo
   (~100 MB). R2 stays only as the off-server backup target (encrypted rclone copies, lifecycle + bucket lock).
 - One login: `infra/prod/authelia/` (configuration template, `users.example.yml`); `Remote-*` stripped at the entry
-  point before forward-auth; `current_user` refuses an ambiguous header; `api/tests/test_prod_gate.py`.
+  point before forward-auth; `current_user` refuses an ambiguous header; `api/tests/platform/test_prod_gate.py`.
 - CI: `.github/workflows/ci.yml` gains the web build, the image builds (no push) and a `prod` job (compose config,
   shellcheck, actionlint). CD: `.github/workflows/cd.yml`, manual only.
 - Server: `infra/prod/bootstrap.sh` (idempotent, not run); `deploy.sh` (activate, rollback, status); `backup.sh` /

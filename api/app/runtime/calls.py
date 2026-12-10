@@ -2,7 +2,7 @@
 
 A LangChain callback handler, passed in the run's config next to the step recorder (`recorder.py`). The
 graphs and the LLM router stay untouched: the chat model itself reports each call (checked with a probe and
-in `tests/test_calls.py`):
+in `tests/runtime/test_calls.py`):
 - `on_chat_model_start`: the exact messages the provider receives, i.e. after `LLMClient` redaction when the
   provider is a cloud one (hard rule 12): the log shows what left the machine, not what the code meant to
   send; the node comes from LangGraph's metadata, even though the router passes no config;

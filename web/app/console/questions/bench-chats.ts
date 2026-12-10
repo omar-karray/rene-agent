@@ -1,6 +1,6 @@
 /**
  * The workbench's two chats, as this browser keeps them and as their headers name them (lane D): pure functions only
- * (type imports, no runtime import), so `api/tests/test_bench_chats.py` runs them under Node, without a browser.
+ * (type imports, no runtime import), so `lib/bench-chats.test.ts` runs them under Node, without a browser.
  *
  * Each chat holds a model choice or none: « No model » sits a chat out of the session, the launches ask only the
  * other. A choice is a provider and one of its models (null: the model the API configures for it), named in the header

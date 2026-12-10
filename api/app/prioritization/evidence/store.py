@@ -1,5 +1,5 @@
 """What a prioritization run and the plan's readers read in Postgres (V2), behind a Protocol the tests fake
-(`tests/prioritization_fakes.py`).
+(`tests/prioritization/support/fakes.py`).
 
 - `sources`: every request (features and bugs), with its needs as analysis v2 wrote them (`feedback_need`:
   statement, quotes, kind, resolution, the cited sections' titles from `knowledge_chunk`), each need's

@@ -14,6 +14,7 @@ from typing import Any
 import yaml
 from pydantic import BaseModel
 
+from app.core.yaml_io import safe_load
 from app.evalruns.kinds import Kind
 
 
@@ -103,7 +104,7 @@ READERS: Mapping[str, Callable[[Raw], list[CaseNote]]] = {
 
 def _load(path: Path) -> Raw:
     text = path.read_text(encoding="utf-8")
-    body = json.loads(text) if path.suffix == ".json" else yaml.safe_load(text)
+    body = json.loads(text) if path.suffix == ".json" else safe_load(text)
     return body if isinstance(body, Mapping) else {}
 
 

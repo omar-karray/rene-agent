@@ -186,7 +186,7 @@ HTTP_CHECKS = (  # (label, Host header, path), through Traefik like `make status
 )
 
 
-# ── Pure logic (unit-tested in api/tests/test_demo_state.py) ─────────────────────────────────────────────
+# ── Pure logic (unit-tested in api/tests/scripts/test_demo_state.py) ────────────────────────────────────────
 
 
 class NoBake(Exception):

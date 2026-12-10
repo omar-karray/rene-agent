@@ -1,7 +1,7 @@
 """The closed vocabularies every layer shares: defined once here, imported by the seed, scoring and the API.
 
 `app/db/models.py` mirrors them as `StrEnum`s (SQLAlchemy and the migrations need real enums);
-`tests/test_vocabulary.py` fails if the two ever drift apart.
+`tests/db/test_vocabulary.py` fails if the two ever drift apart.
 """
 
 from typing import Literal, get_args

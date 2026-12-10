@@ -1,6 +1,6 @@
 # Planted cases of prioritization v2's three model steps (TV.1 W3), read by `run.py`. Every request, account,
 # need and quote below is invented for the eval: none comes from the seed, the wiki or a prompt, and none may go
-# into a prompt (grep-checked, and `test_eval_prioritization.py` checks the prompts hold none of them). The
+# into a prompt (grep-checked, and `tests/evals/test_prioritization.py` checks the prompts hold none of them). The
 # accounts are fictional ids (`.test`); Cadenza's customers here are building firms (agencies, contractors).
 #
 # A need: `account` (an id), `segment` (smb | mid | enterprise), `channel` (email | intake | comment | inapp),

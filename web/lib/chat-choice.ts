@@ -1,6 +1,6 @@
 /**
  * The PO's own model for René's chat (ADR-062, TC.14), as this browser keeps it: pure functions only (no React, no
- * fetch, no runtime import), so `api/tests/test_chat_choice.py` runs them under Node, without a browser.
+ * fetch, no runtime import), so `chat-choice.test.ts` runs them under Node, without a browser.
  *
  * A choice is a provider and one of its models. Stored since TC.14 as JSON (`{"provider":"mistral","model":
  * "mistral-small-2603"}`); before, as the bare provider (`local`, `mistral`), which still reads: the provider with no

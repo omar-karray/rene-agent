@@ -1,5 +1,5 @@
 """What a story run talks to, injected (`StoriesContext`): the real clients in the API, fakes in the tests
-(hard rule 7, `tests/stories_fakes.py`).
+(hard rule 7, `tests/stories/support/fakes.py`).
 
 The checkpointer is the API's shared one (`app/db/checkpointer.py`): a waiting story survives a restart. Plane
 is opened for the push only. The drafter, critic and estimator hold the canon's prompts, rendered once.

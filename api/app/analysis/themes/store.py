@@ -1,6 +1,6 @@
 """What the themes stage reads and writes, behind a protocol; `SqlThemeStore` is the Postgres one. ADR-069.
 
-`tests/analysis_fakes.py` holds the in-memory fake with the same semantics, for graph tests.
+`tests/analysis/support/fakes.py` holds the in-memory fake with the same semantics, for graph tests.
 
 Reads: the **unthemed** requests (a centroid, no theme), each with the feedback behind its needs and its
 nearest unflagged quotes; each saved theme's request centroids (what joining compares with); the saved themes'

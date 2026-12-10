@@ -3,11 +3,11 @@
 One entry per file of `app/prompts/`, built from the modules' own constants: the prompt by the `Prompt` object
 its node module loaded (`reading.read.PROMPT`), the graph by its compiled graph (`pipeline.GRAPH.name`),
 the answer's schema by its Pydantic class. A rename breaks the import, not the page. What constants cannot
-hold is checked by `tests/test_prompt_usage.py`: every file is declared and every name has a file, every node
-is a node of its compiled graph, a node sends one prompt's instructions, every versioned file has its header,
-and every slot of a user part says where its text comes from and how it is delimited (hard rule 11). In the
-pipeline graphs (analyze, prioritize) a prompt file is named after the node that sends it (TC.11): the
-`read_feedback` node sends `read_feedback.md`.
+hold is checked by `tests/console/test_prompt_usage.py`: every file is declared and every name has a file,
+every node is a node of its compiled graph, a node sends one prompt's instructions, every versioned file has
+its header, and every slot of a user part says where its text comes from and how it is delimited (hard rule
+11). In the pipeline graphs (analyze, prioritize) a prompt file is named after the node that sends it (TC.11):
+the `read_feedback` node sends `read_feedback.md`.
 
 How a logged model call (`llm_call`, TC.4) is matched to a prompt, one rule for the counts (SQL,
 `console/prompts.py`) and for a call's links (`prompts_of_call`); nothing is guessed:
