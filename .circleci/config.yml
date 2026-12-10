@@ -108,7 +108,7 @@ jobs:
           command: make lint-api
       - run:
           name: make test
-          command: make test
+          command: make test TEST_WORKERS=2  # the medium class's 2 vCPUs; `auto` would read the host's cores
 
   web:
     executor: node
