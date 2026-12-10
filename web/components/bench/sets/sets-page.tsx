@@ -14,7 +14,7 @@ import { ThreadDialog } from "./thread-dialog";
 
 /**
  * The Sets page's container: the sets' list and every change to a set through the API, the dialogs' state, and the
- * last import's or conversation's outcome. The system under test's pieces come in as slots (`makers`, `details`):
+ * last import's or conversation's outcome. The system under test's pieces come in as props (`makers`, `details`):
  * this file never names it.
  */
 export function SetsPage({ makers, details }: { makers?: ReactNode; details?: (setId: string) => ReactNode }) {

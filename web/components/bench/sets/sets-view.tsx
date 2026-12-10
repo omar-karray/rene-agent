@@ -45,7 +45,7 @@ function markTitle(mark: SetMark, s: SetSummary): string | undefined {
 /**
  * The Sets page (ADR-120): every question set, its title edited in place, where it came from, and what may be done to
  * it (a new session on it, a copy, its questions edited); « Import set » and « From a conversation » above. The system
- * under test's own pieces come as slots: `makers` (how it writes or refreshes sets) and `details` (how one set was made, shown
+ * under test's own pieces come as props: `makers` (how it writes or refreshes sets) and `details` (how one set was made, shown
  * when its row is unfolded).
  */
 export function SetsView({
