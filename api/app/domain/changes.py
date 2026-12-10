@@ -2,21 +2,32 @@
 model).
 
 Each operation (rename, merge, move, delete, place, and P7's create) is one module of `app/changes/ops/`,
-with its own checks, diff and inverse; what they all share is here.
+with its own checks, diff and inverse; what they all share is here. Rev 2 (ADR-117) makes it the one action
+set René and the PO share: the new operations (`domain.vocabulary.ChangeOperation`) read and write through
+the types below, extended for them in layer 1's contract.
 
 **Targets.** What a change names is written as its typed key (D1): `REQ-34` (a request), `TH-12` (a theme). A
-need has no key of its own: the change log names it `need:5` inside an entry, never as a target.
+need is named `need:5` inside an entry (its key `BES-5`, ADR-118, comes with its lane); a feedback, which only
+`exclude` / `include` change, by its key `FB-382` (`feedback_ref`). Only requests and themes are titled
+targets (`Target`).
 
 **Naming.** A request's or a theme's text is two: the one a run generated (`request.title`, `theme.label`) and
 the PO's own (`po_title`, `po_label`, NULL until she sets one). Every screen, René and the story draft show
 `shown(own, generated)`: hers when set (its SQL twin: `app/changes/shown.py`). No run writes the PO's text.
 
-**State.** An operation reads the rows it changes as snapshots (`RequestState`, `ThemeState`, `NeedState`),
-gathered in a `World`, and returns a `ChangeDraft`: the writes, what the log keeps (`before`, `after`), the
-requests whose centroid and evidence follow (`refresh`), and the inverse that undoes it.
+**State.** An operation reads the rows it changes as snapshots (`RequestState`, `ThemeState`, `NeedState`,
+`FeedbackState`), gathered in a `World`, and returns a `ChangeDraft`: the writes, what the log keeps
+(`before`, `after`), the requests whose centroid and evidence follow (`refresh`), and the inverse that undoes
+it. A snapshot reads the row as it is now: a request counts its live stories only (a soft-deleted one is
+listed apart, ADR-114), a theme lists its requests, a need says whether it waits « plus tard ».
 
 **Writes.** A small closed vocabulary the store executes in order (`SetOwn`, `Keep`, `SetTheme`, `SetNeeds`,
-`DeleteRequest`, `InsertRequest`, `SetPriority`), JSON both ways, so an inverse is a list of writes too.
+`DeleteRequest`, `InsertRequest`, `SetPriority`), JSON both ways, so an inverse is a list of writes too. Rev 2
+adds the writes its operations need (`REV2_WRITES`): a feedback out of the analysis and back, a theme put back
+whole or deleted, a need's own facts (the PO's sentence, its kind, its quotes; put back whole or deleted), a
+bug's facts, a request's kind, and soft-deleted stories linked back to a request whose delete is undone. The
+store learns to execute each one with the operation that first writes it (layer 1's operations lane); until
+then the service refuses it (`changes.service`), never skips it.
 `Keep` marks a row the PO shaped: « Reset analysis » keeps it (ADR-065). The mark is sticky: an undo restores
 the row, never the mark, since another of the PO's changes may rest on it; a reset that forgets the PO's
 decisions clears it.
@@ -27,9 +38,10 @@ is an entry of its own and is not undone in turn. A rename logged before P6a kee
 `expect` by key), read by `Inverse.of`.
 
 **Refusals.** A title is trimmed, non-empty, within the column, and new (`clean_title`). An operation that
-cannot apply says why (`OperationRefused`): the same request, the same theme, a request's last need, a story
-or a PO priority on a request that would disappear, a priority set on a bug (its lane is severity) or set to
-what it already is. `typed_decision` reads a typed « oui » / « non » (D2).
+cannot apply says why (`OperationRefused`): the same request, the same theme, a request's last need, a live
+story or a PO priority on a request that would disappear (`removable`), a priority set on a bug (its lane is
+severity) or set to what it already is; rev 2's theme with requests left, two needs of different feedback, a
+quote not in the customer's words. `typed_decision` reads a typed « oui » / « non » (D2).
 """
 
 import re
@@ -42,6 +54,15 @@ from typing import Any, Literal, get_args
 from pydantic import BaseModel, ConfigDict
 
 from app.domain.keys import format_key, parse_key
+from app.domain.vocabulary import (
+    BUG_STATUSES,
+    NEED_KINDS,
+    SEVERITIES,
+    BugStatus,
+    NeedKind,
+    NeedOrigin,
+    Severity,
+)
 from app.prioritization.overrides.model import Override
 
 TargetType = Literal["request", "theme"]
@@ -91,6 +112,11 @@ def need_ref(need_id: int) -> str:
     return f"{NEED_PREFIX}{need_id}"
 
 
+def feedback_ref(feedback_id: int) -> str:
+    """How an entry names a feedback (`exclude`, `include`): its typed key, `FB-382`."""
+    return format_key("feedback", feedback_id)
+
+
 def shown(own: str | None, generated: str) -> str:
     """The title or label every reader shows: the PO's own when she set one, else the generated one."""
     return generated if own is None else own
@@ -124,6 +150,9 @@ UndoRefusal = Literal["not_undoable", "already_undone", "target_gone", "changed_
 # (merge, delete: the story and the PO's decision would lose their request; TV.1's S5 guard); a priority on a
 # bug (`is_bug`: bugs are triaged by severity, never ranked) or equal to the current one (`same_priority`); a
 # new request made of needs that are no longer open (`not_open`: placed or set aside since, P7's `create`).
+# Rev 2, appended: a theme that still holds requests cannot be deleted, René proposes the merge (`not_empty`,
+# LT); two needs merge only within one feedback (`other_feedback`, LN); a split or an added need keeps the
+# customer's exact words (`not_verbatim`, LN).
 Refusal = Literal[
     "same_request",
     "same_theme",
@@ -133,6 +162,9 @@ Refusal = Literal[
     "is_bug",
     "same_priority",
     "not_open",
+    "not_empty",
+    "other_feedback",
+    "not_verbatim",
 ]
 REFUSALS: tuple[Refusal, ...] = get_args(Refusal)
 
@@ -187,6 +219,11 @@ class RequestRow(_Frozen):
     # written by `SetOwn` and `Keep` like any other change's.
     po_title: str | None = None
     po_kept_at: datetime | None = None
+    # A bug's facts, the PO's (rev 2, 0029, ADR-119): kept with the row so an undone delete or merge puts them
+    # back; None in an entry logged before they existed, which is what the row held then.
+    bug_status: BugStatus | None = None
+    po_severity: Severity | None = None
+    po_severity_note: str | None = None
 
 
 class RequestState(_Frozen):
@@ -194,9 +231,12 @@ class RequestState(_Frozen):
 
     row: RequestRow
     need_ids: tuple[int, ...]  # sorted
-    stories: int  # stories drafted from it
+    stories: int  # live stories drafted from it: a soft-deleted one does not hold it (ADR-114)
     po_priority: bool  # a PO override of its priority (`score.source = po`) that is not empty
     override: Override = Override()  # the PO's current override (its latest PO `score` row); empty: none
+    # Its soft-deleted stories (rev 2, ADR-114), sorted: if the request goes, they lose it (`ON DELETE SET
+    # NULL`), and the undo that puts it back links them again (`LinkStories`).
+    deleted_stories: tuple[int, ...] = ()
 
     @property
     def naming(self) -> Naming:
@@ -218,11 +258,29 @@ class RequestState(_Frozen):
         }
 
 
+class ThemeRow(_Frozen):
+    """A `theme` row as the log keeps it, to put it back with the same id (`merge_theme`, `delete_theme`); its
+    centroid and members are derived from its requests' needs, so they are recomputed rather than kept."""
+
+    id: int
+    label: str
+    summary: str
+    user_problem: str
+    user_problems: tuple[str, ...] | None
+    first_run_id: int
+    last_run_id: int
+    po_label: str | None = None
+    po_kept_at: datetime | None = None
+
+
 class ThemeState(_Frozen):
     id: int
     label: str
     po_label: str | None
     po_kept_at: datetime | None
+    # Its requests, sorted (rev 2, LT): an empty theme is the only one `delete_theme` takes; a theme's facts
+    # leave them out, so a waiting rename of the theme stays current when a request moves in or out.
+    request_ids: tuple[int, ...] = ()
 
     @property
     def naming(self) -> Naming:
@@ -240,14 +298,69 @@ class NeedState(_Frozen):
     id: int
     feedback_id: int
     request_id: int | None
-    excluded: bool  # « Pas une demande » (`excluded_at` set)
+    excluded: bool  # « Pas une demande », « Sans suite » in rev 2 (`excluded_at` set)
     statement: str  # René's words
+    # Rev 2 (0028, ADR-113, ADR-118): « Plus tard » (`later_at` set), the PO's own sentence, the kind, where
+    # it comes from.
+    later: bool = False
+    po_statement: str | None = None
+    kind: NeedKind = "feature"
+    origin: NeedOrigin = "reading"
+
+    @property
+    def shown(self) -> str:
+        """The sentence every reader shows: the PO's when she set one, else René's."""
+        return shown(self.po_statement, self.statement)
 
     def facts(self) -> dict[str, Any]:
-        return {"request": self.request_id, "excluded": self.excluded}
+        """Where it is and whether it is set aside. « Plus tard » is named only when set, so a proposal or an
+        inverse written before it existed still finds the need as it saw it."""
+        facts: dict[str, Any] = {"request": self.request_id, "excluded": self.excluded}
+        return facts | {"later": True} if self.later else facts
 
 
-State = RequestState | ThemeState | NeedState
+class NeedRow(_Frozen):
+    """A `feedback_need` row as the log keeps it, to put it back with the same id, so the same `BES-n`
+    (`delete_need`, a merge or a split undone); its vector is recomputed in-process (rule 12)."""
+
+    id: int
+    feedback_id: int
+    position: int
+    kind: NeedKind
+    statement: str
+    quotes: tuple[str, ...]
+    module: str | None
+    read_run_id: int
+    request_id: int | None = None
+    resolution: str | None = None
+    grounding: dict[str, Any] | None = None
+    grounded_run_id: int | None = None
+    excluded_at: datetime | None = None
+    later_at: datetime | None = None
+    po_statement: str | None = None
+    origin: NeedOrigin = "reading"
+
+
+class FeedbackState(_Frozen):
+    """A feedback now, as `exclude` / `include` and the need operations read it (rev 2, ADR-113, ADR-118)."""
+
+    id: int
+    excluded: bool  # « hors analyse » (`feedback.excluded_at` set)
+    frozen: bool  # its reading is the PO's (`reading_frozen_at`, ADR-065)
+    flagged: (
+        bool  # it addresses an AI (`suspicious_instruction`): nothing is written from its words (rule 11)
+    )
+    need_ids: tuple[int, ...]  # sorted
+
+    @property
+    def key(self) -> str:
+        return feedback_ref(self.id)
+
+    def facts(self) -> dict[str, Any]:
+        return {"excluded": self.excluded, "needs": list(self.need_ids)}
+
+
+State = RequestState | ThemeState | NeedState | FeedbackState
 
 
 @dataclass(frozen=True)
@@ -257,6 +370,7 @@ class World:
     requests: Mapping[int, RequestState] = field(default_factory=dict)
     themes: Mapping[int, ThemeState] = field(default_factory=dict)
     needs: Mapping[int, NeedState] = field(default_factory=dict)
+    feedback: Mapping[int, FeedbackState] = field(default_factory=dict)
 
     def request(self, request_id: int) -> RequestState:
         if (found := self.requests.get(request_id)) is None:
@@ -273,11 +387,19 @@ class World:
             raise TargetNotFound(f"need {need_id} does not exist")
         return found
 
+    def feedback_item(self, feedback_id: int) -> FeedbackState:
+        if (found := self.feedback.get(feedback_id)) is None:
+            raise TargetNotFound(f"{feedback_ref(feedback_id)} does not exist")
+        return found
+
     def state(self, ref: str) -> State | None:
-        """A row by the name an entry gives it (`REQ-34`, `TH-12`, `need:5`); None when it does not exist."""
+        """A row by the name an entry gives it (`REQ-34`, `TH-12`, `need:5`, `FB-382`); None when it does not
+        exist."""
         kind, ident = parse_ref(ref)
         if kind == "need":
             return self.needs.get(ident)
+        if kind == "feedback":
+            return self.feedback.get(ident)
         return self.requests.get(ident) if kind == "request" else self.themes.get(ident)
 
     def shown(self, ref: str) -> str:
@@ -286,12 +408,16 @@ class World:
         return found.naming.shown if isinstance(found, RequestState | ThemeState) else ref
 
 
-RefKind = Literal["request", "theme", "need"]
+RefKind = Literal["request", "theme", "need", "feedback"]
 
 
 def parse_ref(ref: str) -> tuple[RefKind, int]:
+    """The row an entry names: `need:5`, a feedback key (`FB-382`), or a target key (`REQ-34`, `TH-12`)."""
     if ref.startswith(NEED_PREFIX):
         return "need", int(ref.removeprefix(NEED_PREFIX))
+    parsed = parse_key(ref)
+    if parsed is not None and parsed.type == "feedback":
+        return "feedback", parsed.id
     target = Target.parse(ref)
     return target.type, target.id
 
@@ -322,11 +448,14 @@ class SetTheme:
 
 @dataclass(frozen=True)
 class SetNeeds:
-    """These needs into a request (None: open), excluded (« Pas une demande ») or not."""
+    """These needs into a request (None: open), excluded (« Pas une demande », « Sans suite ») or not, waiting
+    « plus tard » or not (rev 2). Both facts are written each time, so a need placed in a request is no longer
+    set aside (`feedback_need.aside_open`); `excluded` and `later` never both (`one_aside`)."""
 
     need_ids: tuple[int, ...]
     request_id: int | None
     excluded: bool = False
+    later: bool = False
 
 
 @dataclass(frozen=True)
@@ -349,7 +478,137 @@ class SetPriority:
     override: Override
 
 
-Write = SetOwn | Keep | SetTheme | SetNeeds | DeleteRequest | InsertRequest | SetPriority
+# ── Rev 2's writes (ADR-117): one per fact its operations change, executed by the store in order ───
+
+
+@dataclass(frozen=True)
+class SetFeedbackOut:
+    """A feedback out of the analysis (« hors analyse », `exclude`) or back in (`include`)."""
+
+    feedback_id: int
+    out: bool
+
+
+@dataclass(frozen=True)
+class InsertTheme:
+    """A theme put back with its id (an undone `merge_theme` or `delete_theme`), or created at a reserved id
+    (`create_theme`); its centroid and members follow its requests (`refresh`)."""
+
+    row: ThemeRow
+
+
+@dataclass(frozen=True)
+class DeleteTheme:
+    theme_id: int
+
+
+@dataclass(frozen=True)
+class InsertNeed:
+    """A need put back with its id, so its `BES-n` (an undone delete, merge or split), or added at a reserved
+    id (`add_need`, a split's new half); its vector is computed in-process (rule 12)."""
+
+    row: NeedRow
+
+
+@dataclass(frozen=True)
+class DeleteNeed:
+    need_id: int
+
+
+@dataclass(frozen=True)
+class SetNeedStatement:
+    """The PO's own sentence for a need (None: back to René's)."""
+
+    need_id: int
+    po_statement: str | None
+
+
+@dataclass(frozen=True)
+class SetNeedKind:
+    """These needs' kind (`edit_need`; « ce n'est pas un bug » makes a request's needs follow it)."""
+
+    need_ids: tuple[int, ...]
+    kind: NeedKind
+
+
+@dataclass(frozen=True)
+class SetNeedQuotes:
+    """A need's quotes, each one verbatim in its feedback (checked by the operation): a split or a merge."""
+
+    need_id: int
+    quotes: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class SetRequestKind:
+    """« Ce n'est pas un bug », or the reverse. A bug's facts are cleared first (`request.bug_facts`)."""
+
+    request_id: int
+    kind: NeedKind  # a request's kind is a need's: `feature` or `bug`
+
+
+@dataclass(frozen=True)
+class SetBugStatus:
+    """The PO's decision on a bug before it is sent (None: back to « à trier »)."""
+
+    request_id: int
+    status: BugStatus | None
+
+
+@dataclass(frozen=True)
+class SetSeverity:
+    """The PO's severity over code's, with her note (None: code's triage stands again)."""
+
+    request_id: int
+    severity: Severity | None
+    note: str | None = None
+
+
+@dataclass(frozen=True)
+class LinkStories:
+    """Soft-deleted stories linked back to their request, put back by an undo (ADR-114): its delete had set
+    their `request_id` to NULL. A story linked to another request since is left alone."""
+
+    story_ids: tuple[int, ...]
+    request_id: int
+
+
+Write = (
+    SetOwn
+    | Keep
+    | SetTheme
+    | SetNeeds
+    | DeleteRequest
+    | InsertRequest
+    | SetPriority
+    | SetFeedbackOut
+    | InsertTheme
+    | DeleteTheme
+    | InsertNeed
+    | DeleteNeed
+    | SetNeedStatement
+    | SetNeedKind
+    | SetNeedQuotes
+    | SetRequestKind
+    | SetBugStatus
+    | SetSeverity
+    | LinkStories
+)
+# The writes rev 2 adds: the store executes each with the operation that first writes it (see the docstring).
+REV2_WRITES: tuple[type[Write], ...] = (
+    SetFeedbackOut,
+    InsertTheme,
+    DeleteTheme,
+    InsertNeed,
+    DeleteNeed,
+    SetNeedStatement,
+    SetNeedKind,
+    SetNeedQuotes,
+    SetRequestKind,
+    SetBugStatus,
+    SetSeverity,
+    LinkStories,
+)
 
 
 def write_json(write: Write) -> dict[str, Any]:
@@ -360,14 +619,39 @@ def write_json(write: Write) -> dict[str, Any]:
             return {"op": "keep", "ref": target.key}
         case SetTheme(request_id, theme_id):
             return {"op": "theme", "request": request_id, "theme": theme_id}
-        case SetNeeds(need_ids, request_id, excluded):
-            return {"op": "needs", "ids": list(need_ids), "request": request_id, "excluded": excluded}
+        case SetNeeds(need_ids, request_id, excluded, later):
+            needs = {"op": "needs", "ids": list(need_ids), "request": request_id, "excluded": excluded}
+            return needs | {"later": True} if later else needs  # as before rev 2 when not « plus tard »
         case DeleteRequest(request_id):
             return {"op": "delete_request", "request": request_id}
         case InsertRequest(row):
             return {"op": "insert_request", "row": row.model_dump(mode="json")}
         case SetPriority(request_id, override):
             return {"op": "priority", "request": request_id, "override": override.model_dump(mode="json")}
+        case SetFeedbackOut(feedback_id, out):
+            return {"op": "feedback_out", "feedback": feedback_id, "out": out}
+        case InsertTheme(theme_row):
+            return {"op": "insert_theme", "row": theme_row.model_dump(mode="json")}
+        case DeleteTheme(theme_id):
+            return {"op": "delete_theme", "theme": theme_id}
+        case InsertNeed(need_row):
+            return {"op": "insert_need", "row": need_row.model_dump(mode="json")}
+        case DeleteNeed(need_id):
+            return {"op": "delete_need", "need": need_id}
+        case SetNeedStatement(need_id, po_statement):
+            return {"op": "need_statement", "need": need_id, "statement": po_statement}
+        case SetNeedKind(need_ids, kind):
+            return {"op": "need_kind", "ids": list(need_ids), "kind": kind}
+        case SetNeedQuotes(need_id, quotes):
+            return {"op": "need_quotes", "need": need_id, "quotes": list(quotes)}
+        case SetRequestKind(request_id, kind):
+            return {"op": "request_kind", "request": request_id, "kind": kind}
+        case SetBugStatus(request_id, status):
+            return {"op": "bug_status", "request": request_id, "status": status}
+        case SetSeverity(request_id, severity, note):
+            return {"op": "severity", "request": request_id, "severity": severity, "note": note}
+        case LinkStories(story_ids, request_id):
+            return {"op": "link_stories", "ids": list(story_ids), "request": request_id}
 
 
 def write_of(data: Mapping[str, Any]) -> Write:
@@ -379,14 +663,55 @@ def write_of(data: Mapping[str, Any]) -> Write:
     if op == "theme":
         return SetTheme(int(data["request"]), data["theme"])
     if op == "needs":
-        return SetNeeds(tuple(int(i) for i in data["ids"]), data["request"], bool(data["excluded"]))
+        ids = tuple(int(i) for i in data["ids"])
+        return SetNeeds(ids, data["request"], bool(data["excluded"]), bool(data.get("later", False)))
     if op == "delete_request":
         return DeleteRequest(int(data["request"]))
     if op == "insert_request":
         return InsertRequest(RequestRow.model_validate(data["row"]))
     if op == "priority":
         return SetPriority(int(data["request"]), Override.model_validate(data["override"]))
+    return _rev2_write_of(op, data)
+
+
+def _rev2_write_of(op: str, data: Mapping[str, Any]) -> Write:
+    if op == "feedback_out":
+        return SetFeedbackOut(int(data["feedback"]), bool(data["out"]))
+    if op == "insert_theme":
+        return InsertTheme(ThemeRow.model_validate(data["row"]))
+    if op == "delete_theme":
+        return DeleteTheme(int(data["theme"]))
+    if op == "insert_need":
+        return InsertNeed(NeedRow.model_validate(data["row"]))
+    if op == "delete_need":
+        return DeleteNeed(int(data["need"]))
+    if op == "need_statement":
+        return SetNeedStatement(int(data["need"]), data["statement"])
+    if op == "need_kind":
+        return SetNeedKind(tuple(int(i) for i in data["ids"]), _one_of(data["kind"], NEED_KINDS))
+    if op == "need_quotes":
+        return SetNeedQuotes(int(data["need"]), tuple(str(q) for q in data["quotes"]))
+    if op == "request_kind":
+        return SetRequestKind(int(data["request"]), _one_of(data["kind"], NEED_KINDS))
+    if op == "bug_status":
+        return SetBugStatus(int(data["request"]), _maybe(data["status"], BUG_STATUSES))
+    if op == "severity":
+        return SetSeverity(int(data["request"]), _maybe(data["severity"], SEVERITIES), data["note"])
+    if op == "link_stories":
+        return LinkStories(tuple(int(i) for i in data["ids"]), int(data["request"]))
     raise ValueError(f"unknown write {op!r}")
+
+
+def _one_of[T: str](value: object, values: tuple[T, ...]) -> T:
+    """A stored value of a closed list; anything else is refused, never guessed."""
+    for known in values:
+        if known == value:
+            return known
+    raise ValueError(f"not one of {values}: {value!r}")
+
+
+def _maybe[T: str](value: object, values: tuple[T, ...]) -> T | None:
+    return None if value is None else _one_of(value, values)
 
 
 # ── Inverse and undo ────────────────────────────────────────────────────────────────────────────────
@@ -499,7 +824,10 @@ def kept(state: RequestState | ThemeState) -> bool:
 
 
 def removable(request: RequestState, operation: str) -> None:
-    """A request about to disappear holds no story and no PO priority; else `OperationRefused`, with why."""
+    """A request about to disappear holds no live story and no PO priority; else `OperationRefused`, with why.
+
+    A soft-deleted story does not hold it (ADR-114): `RequestState.stories` counts live stories only, and the
+    deleted ones (`deleted_stories`) lose the request with it, until an undo links them back."""
     if request.stories:
         raise OperationRefused("has_story", f"{request.key} has {request.stories} story: {operation} refused")
     if request.po_priority:

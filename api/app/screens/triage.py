@@ -29,8 +29,8 @@ from app.core.settings import get_settings
 from app.db.models import Account, CustomerRequest, Evidence, Feedback, RequestKind
 from app.db.session import get_sessionmaker
 from app.domain.needs import evidence_kind
-from app.domain.vocabulary import FeedbackKind, Segment
-from app.prioritization.rules.triage import Report, Severity, Triage, TriageRules, sort_key, triage
+from app.domain.vocabulary import FeedbackKind, Segment, Severity
+from app.prioritization.rules.triage import Report, Triage, TriageRules, sort_key, triage
 from app.screens.catalog import Now
 from app.seed.world import load_world
 

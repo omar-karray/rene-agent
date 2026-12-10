@@ -21,8 +21,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
-from app.domain.vocabulary import CHANNELS, Channel, Segment
-from app.prioritization.rules.triage import Severity
+from app.domain.vocabulary import CHANNELS, Channel, Segment, Severity
 
 LAST_VISIT = timedelta(days=7)  # the last visit is fixed (owner, 2026-12-04): no visit table
 TOP_ACCOUNTS = 5

@@ -4,11 +4,10 @@ writes, what the log keeps, its inverse and when that inverse may apply, and wha
 The world: REQ-34 « Export PDF du Gantt » (needs 1, 2) and REQ-35 « Export PNG » (need 3) in TH-12
 « Exports », REQ-36 « Import Jira » (need 4) in TH-13 « Imports », an open need 5 and a need 6 set aside."""
 
-from typing import Any, get_args
+from typing import Any
 
 import pytest
 
-from app.changes.ops import OPERATIONS, OperationBody
 from app.changes.ops.delete import OPERATION as DELETE
 from app.changes.ops.delete import DeleteArgs
 from app.changes.ops.merge import OPERATION as MERGE
@@ -31,7 +30,6 @@ from app.domain.changes import (
     write_json,
     write_of,
 )
-from app.domain.vocabulary import CHANGE_OPERATIONS
 from tests.changes.support.ops import need, request, world
 
 REQ34, REQ35, REQ36 = Target("request", 34), Target("request", 35), Target("request", 36)
@@ -43,17 +41,7 @@ def as_after(change_inverse: dict[str, Any] | None) -> Inverse:
     return Inverse.of(change_inverse)
 
 
-# ── The registry ────────────────────────────────────────────────────────────────────────────────────
-
-
-def test_each_operation_is_one_module_named_in_the_vocabulary() -> None:
-    assert list(OPERATIONS) == ["rename", "merge", "move", "delete", "place", "reprioritize", "create"]
-    assert set(OPERATIONS) <= set(CHANGE_OPERATIONS)
-    for name, op in OPERATIONS.items():
-        assert op.name == name and op.Args.model_fields["operation"].default == name
-    body = get_args(get_args(OperationBody)[0])
-    # `create` is proposed only (the guided analysis, P7): no page applies a request René wrote directly.
-    assert {arg.model_fields["operation"].default for arg in body} == set(OPERATIONS) - {"create"}
+# ── The writes (the registry: `tests/changes/test_registry.py`) ─────────────────────────────────────
 
 
 def test_every_write_reads_back_from_its_json() -> None:

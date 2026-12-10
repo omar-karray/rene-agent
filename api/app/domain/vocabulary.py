@@ -1,7 +1,11 @@
 """The closed vocabularies every layer shares: defined once here, imported by the seed, scoring and the API.
 
-`app/db/models.py` mirrors them as `StrEnum`s (SQLAlchemy and the migrations need real enums);
-`tests/db/test_vocabulary.py` fails if the two ever drift apart.
+`app/db/models.py` mirrors the stored ones as `StrEnum`s (SQLAlchemy and the migrations need real enums);
+`tests/db/test_vocabulary.py` fails if the two ever drift apart. The derived ones (a need's or a feedback's
+status, a bug's life in Plane) have no column: code computes them from the facts each time.
+
+A list is extended by appending, never by renaming a value: the change log, the activity feed and LangGraph's
+checkpoints keep the old names (rev 2 plan §5, checkpoint safety).
 """
 
 from typing import Literal, get_args
@@ -20,8 +24,40 @@ NeedKind = Literal["feature", "bug"]
 Resolution = Literal["exists", "known_limit", "shipped", "defect", "new"]
 # A change to the analysis René proposes and the PO decides (René v2 P3, ADR-063, `docs/ASSISTANT_V2_PLAN.md`
 # §5.4). P3 applies `rename` only; the other operations come with their phase (P6; P7's `create`: a new
-# request René wrote in the guided analysis, ADR-065).
-ChangeOperation = Literal["rename", "merge", "move", "delete", "place", "reanalyse", "reprioritize", "create"]
+# request René wrote in the guided analysis, ADR-065). Rev 2 (ADR-117, `docs/BETA_REV2_PLAN.md` §3c) adds the
+# rest of the one action set René and the PO share, appended, never renamed (the log keeps the old names):
+# - `exclude` / `include`: a whole feedback out of the analysis (« hors analyse ») and back (L4, ADR-113);
+# - `release`: a need out of its request, « plus tard » or « sans suite » as the PO chooses (L4.6, ADR-113);
+# - `create_theme`, `merge_theme`, `delete_theme`: the themes' own actions (LT, ADR-117);
+# - `edit_need`, `split_need`, `merge_needs`, `add_need`, `delete_need`: the PO corrects René's reading (LN,
+#   ADR-118);
+# - `bug_status`, `bug_severity`, `reclassify`: a bug's status, the PO's severity, « ce n'est pas un bug »
+#   (LB, ADR-119).
+# Every name fits the column's 12 characters (`change_log.operation`, `change_proposal.operation`).
+ChangeOperation = Literal[
+    "rename",
+    "merge",
+    "move",
+    "delete",
+    "place",
+    "reanalyse",
+    "reprioritize",
+    "create",
+    "exclude",
+    "include",
+    "release",
+    "create_theme",
+    "merge_theme",
+    "delete_theme",
+    "edit_need",
+    "split_need",
+    "merge_needs",
+    "add_need",
+    "delete_need",
+    "bug_status",
+    "bug_severity",
+    "reclassify",
+]
 # A proposal waits for the PO, then is applied, rejected, or stale (its target changed since it was proposed).
 ProposalStatus = Literal["waiting", "applied", "rejected", "stale"]
 # Who made a change, and through what: the PO (on a screen, or by accepting René's proposal in the chat), René
@@ -49,8 +85,64 @@ ActivityType = Literal[
     "settings.changed",
     "batch.loaded",
     "analysis.reset",
+    # Rev 2 (ADR-115, ADR-117): what René hears that the feed did not record yet. A proposal decided (applied,
+    # ignored or stale, whoever decided it, so a waiting card closes « déjà fait par vous »); a story edited
+    # through its graph, soft-deleted, or whose send to Plane failed (beside drafted, rejected, approved,
+    # pushed).
+    "proposal.decided",
+    "story.edited",
+    "story.deleted",
+    "story.push_failed",
 ]
 ActivityActor = Literal["po", "rene", "pipeline", "system"]
+
+# ── Rev 2 (`docs/BETA_REV2_PLAN.md`, ADR-113 to ADR-119) ────────────────────────────────────────────
+# Stored ones are mirrored in `app/db/models.py` as VARCHAR + CHECK; derived ones are computed by code from
+# the facts and never stored (a stored state goes stale the moment a need moves: ADR-113's « Alt »).
+
+# Where a need comes from (LN, ADR-118): René's reading of the feedback, or the PO (`add_need`, or the second
+# half of a `split_need`). Stored: `feedback_need.origin`.
+NeedOrigin = Literal["reading", "po"]
+# Where a need stands (L4, ADR-113), derived from its facts, never stored: `open` (in no request, nothing
+# decided), `placed` (in a request: the PO validated it, or the pipeline placed it, which counts as decided),
+# `later` (« Plus tard »: open, it comes back in the next « analyse », `later_at`), `excluded`
+# (« Sans suite »: out for good unless the PO brings it back, `excluded_at`).
+NeedStatus = Literal["open", "placed", "later", "excluded"]
+# What the PO chooses for a need set aside, at the click, never the model (ADR-113 §8, ADR-117): when she
+# takes it out of its request (`release`) or deletes the request it was in (`delete`'s choice).
+NeedAside = Literal["later", "excluded"]
+# Where a feedback stands in the analysis (L4.2, ADR-113), derived by one function from its needs' statuses
+# and its own « hors analyse » fact, never stored: `new` (« nouveau »: never read, or no need decided yet),
+# `partial` (« partiel »: a need « plus tard », the others decided), `analysed` (« analysé »: every need
+# decided, « sans suite » included, or nothing to decide), `excluded` (« hors analyse »: the PO took the
+# whole feedback out, `feedback.excluded_at`, distinct from `reading_frozen_at`).
+FeedbackStatus = Literal["new", "partial", "analysed", "excluded"]
+# Code's triage of a bug (ADR-042, `prioritization/rules/triage.py`) and, since rev 2, the PO's override
+# beside it (LB, ADR-119). Stored: `request.po_severity`.
+Severity = Literal["S1", "S2", "S3"]
+# The PO's decision on a bug before it is sent (LB.1, ADR-119): « à trier » (nothing decided: a bug request
+# whose `bug_status` is NULL reads as this), « à corriger » (it takes its place in the sprint's bug reserve),
+# « ne sera pas corrigé » (her reason kept in the change log). Stored: `request.bug_status`.
+BugStatus = Literal["to_triage", "to_fix", "wont_fix"]
+# A bug's life once sent (LB.4, ADR-119), read from the Plane backlog mirror, never stored: `sent` (its work
+# item exists), `fixed` (the item is done in Plane), `reopened` (a customer reported it again after the fix).
+BugLife = Literal["sent", "fixed", "reopened"]
+# What a `story` row holds (LB.8, ADR-119): a user story, or a bug sheet drafted on the story graph's pattern
+# (same review, same send behind the PO's `interrupt()`). Stored: `story.kind`.
+StoryKind = Literal["story", "bug"]
+# A story's place in its graph (T6.4). A soft delete (L5, ADR-114) is not a status: `story.deleted_at`, set on
+# a draft or a rejected story only, so « Annuler » gives it back as it was.
+StoryStatus = Literal["draft", "approved", "pushed", "rejected"]
+
+NEED_ORIGINS: tuple[NeedOrigin, ...] = get_args(NeedOrigin)
+NEED_STATUSES: tuple[NeedStatus, ...] = get_args(NeedStatus)
+NEED_ASIDES: tuple[NeedAside, ...] = get_args(NeedAside)
+FEEDBACK_STATUSES: tuple[FeedbackStatus, ...] = get_args(FeedbackStatus)
+SEVERITIES: tuple[Severity, ...] = get_args(Severity)
+BUG_STATUSES: tuple[BugStatus, ...] = get_args(BugStatus)
+BUG_LIVES: tuple[BugLife, ...] = get_args(BugLife)
+STORY_KINDS: tuple[StoryKind, ...] = get_args(StoryKind)
+STORY_STATUSES: tuple[StoryStatus, ...] = get_args(StoryStatus)
 
 SEGMENTS: tuple[Segment, ...] = get_args(Segment)
 CHANNELS: tuple[Channel, ...] = get_args(Channel)

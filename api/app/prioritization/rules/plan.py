@@ -32,6 +32,7 @@ from typing import Literal, get_args
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.domain.vocabulary import Severity
 from app.prioritization.rules import scoring
 from app.prioritization.rules.capacity import MOSCOW_ORDER, Horizon, cut_line
 from app.prioritization.rules.factors import RequestScore
@@ -45,7 +46,7 @@ from app.prioritization.rules.scoring import (
     Quadrant,
     ScoringRules,
 )
-from app.prioritization.rules.triage import Severity, Triage, sort_key
+from app.prioritization.rules.triage import Triage, sort_key
 
 FINGERPRINT_CHARS = 64  # `score.fingerprint`: a sha256 hex digest
 

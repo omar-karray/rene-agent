@@ -4,13 +4,17 @@ and one module per operation (`changes/ops/`), the transactions `changes/service
 
 - `POST /changes/preview {operation, …}`: what the operation would do now (`detail`), or why it cannot
   (`refused`: `same_request`, `same_theme`, `last_need`, `has_story`, `has_po_priority`); nothing is written.
-  The body is one operation's arguments: `{operation: "merge", absorbed, into}`, `{operation: "move", request,
-  theme}`, `{operation: "delete", request}`, `{operation: "place", need, request}`, `{operation: "rename",
-  target, title}`. 404 for an unknown request, theme or need; 422 for a title refused.
+  The body is one operation's arguments, one typed model per operation told apart by `operation`
+  (`changes/ops/__init__.OperationBody`, every operation of the vocabulary but `reanalyse`): `{operation:
+  "merge", absorbed, into}`, `{operation: "rename", target, title}`, … and rev 2's, whose bodies are fixed
+  before their logic (`ops/_bodies.py`). 404 for an unknown request, theme or need; 422 for a body or a title
+  refused; 501 for an operation not built yet, or `create` (applied through its proposal only).
 - `POST /changes {operation, …}`: the PO confirms: applied at once (actor `po`, via `screen`), logged with its
-  inverse. 201 with the log entry; 404; 409 `{reason}` when it cannot apply; 422 for a title refused.
-- `POST /requests/{id}/rename {title}`, `POST /themes/{id}/rename {title}`: the PO renames on the page; the
-  change is applied at once (actor `po`, via `screen`) and logged. 201 with the log entry; 404 for an unknown
+  inverse. The one way in for every operation (plan §3c rule 1). 201 with the log entry; 404; 409 `{reason}`
+  when it cannot apply; 422 for a body or a title refused; 501 as for the preview.
+- `POST /requests/{id}/rename {title}`, `POST /themes/{id}/rename {title}`: the PO renames on the page, the
+  same `rename` as `POST /changes {operation: "rename"}` (aliases, kept for the web); the change is applied at
+  once (actor `po`, via `screen`) and logged. 201 with the log entry; 404 for an unknown
   target; 422 for a title empty, too long (300 / 200 characters) or the one shown now.
 - `GET /proposals/{id}`: a proposal René made in the chat, as its card shows it (diff, status, the title
   applied). 404 if unknown.
@@ -34,7 +38,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from app.changes.graph import ChangesContext, NotWaiting, resume_review
-from app.changes.ops import OperationBody
+from app.changes.ops import NotBuilt, OperationBody
 from app.changes.ops.base import EditRefused
 from app.changes.service import (
     Changes,
@@ -93,6 +97,8 @@ async def preview(body: OperationBody, changes: Service) -> Preview:
     """What the operation would change now, or why it cannot; nothing is written."""
     try:
         return await changes.preview(body)
+    except NotBuilt as e:
+        raise HTTPException(status_code=501, detail=str(e)) from e
     except TargetNotFound as e:
         raise HTTPException(status_code=404, detail=str(e)) from e
     except TitleRefused as e:
@@ -104,6 +110,8 @@ async def apply(body: OperationBody, changes: Service) -> ChangeView:
     """The PO's confirmed operation: applied at once, logged, undoable."""
     try:
         return await changes.apply_now(body)
+    except NotBuilt as e:
+        raise HTTPException(status_code=501, detail=str(e)) from e
     except TargetNotFound as e:
         raise HTTPException(status_code=404, detail=str(e)) from e
     except OperationRefused as e:

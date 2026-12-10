@@ -5,8 +5,12 @@ request's title or a theme's label shows hers when she set one.
   analysis, `app/analysis/`, prioritize, the stories, the seeds, the console) is read as code
   (AST) and may name `po_title` / `po_label` only to read them: never as a keyword (`values(po_title=…)`,
   `CustomerRequest(po_title=…)`), an assigned attribute (`row.po_title = …`), a dict key (`{"po_title": …}`).
-- The PO's keep facts (ADR-065: `po_kept_at`, `excluded_at`, `reading_frozen_at`) are written the same way
-  by two modules only: the change store, which sets them, and `app/changes/keep.py`, whose reset forgets them.
+- The PO's keep facts (ADR-065: `po_kept_at`, `excluded_at`, `reading_frozen_at`; rev 2's `later_at`,
+  ADR-113, and the feedback's own `excluded_at`, « hors analyse ») are written the same way by two modules
+  only: the change store, which sets them, and `app/changes/keep.py`, whose reset forgets them.
+- Rev 2's other facts of the PO (ADR-118, ADR-119: a need's `po_statement`, a bug's `bug_status`,
+  `po_severity` and its note) are written by the change store alone: they change through an operation of
+  `app/changes/ops/`, logged and undoable (ADR-117), never beside it.
 - Reads: the generated columns (`CustomerRequest.title`, `Theme.label`) are selected only by the shown-title
   helpers, the catalog (which selects both, to show « titre généré »), the change store, and the pipeline
   (which reads what it generated). Any other reader goes through `app/changes/shown.py`.
@@ -34,7 +38,8 @@ from tests.support import paths
 APP = paths.API / "app"
 PO_COLUMNS = {"po_title", "po_label"}
 WRITER = APP / "changes" / "store.py"
-KEEP_COLUMNS = {"po_kept_at", "excluded_at", "reading_frozen_at"}
+KEEP_COLUMNS = {"po_kept_at", "excluded_at", "reading_frozen_at", "later_at"}
+PO_FACTS = {"po_statement", "bug_status", "po_severity", "po_severity_note"}
 KEEP_WRITERS = {WRITER, APP / "changes" / "keep.py"}
 # The modules that may select the generated columns themselves (see the module docstring).
 GENERATED_READERS = {
@@ -101,6 +106,10 @@ def test_no_module_but_the_change_store_writes_the_pos_titles() -> None:
 
 def test_no_module_but_the_change_store_and_the_reset_write_the_keep_facts() -> None:
     assert writers(KEEP_COLUMNS, KEEP_WRITERS) == {}
+
+
+def test_no_module_but_the_change_store_writes_the_pos_other_facts() -> None:
+    assert writers(PO_FACTS, {WRITER}) == {}
 
 
 def test_the_keep_guard_sees_each_way_of_writing() -> None:

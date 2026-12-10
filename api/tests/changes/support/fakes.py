@@ -21,7 +21,15 @@ from app.analysis.themes.members import member_changes
 from app.changes.keep import NeedFacts, kept
 from app.changes.store import AlreadyLogged, ChangeTx, EntryRow, NewEntry, NewProposal, ProposalRow
 from app.domain.activity import NewEvent
-from app.domain.changes import Naming, NeedState, RequestRow, RequestState, Target, ThemeState
+from app.domain.changes import (
+    FeedbackState,
+    Naming,
+    NeedState,
+    RequestRow,
+    RequestState,
+    Target,
+    ThemeState,
+)
 from app.domain.vocabulary import ProposalStatus
 from app.prioritization.overrides.model import Override
 from tests.analysis.support.fakes import MemoryRequestStore, MemoryThemeStore, StoredRequest, StoredTheme
@@ -34,7 +42,12 @@ AXIS = [1.0, 0.0, 0.0]
 class Tables:
     requests: MemoryRequestStore
     themes: MemoryThemeStore
-    stories: dict[int, int] = field(default_factory=dict)  # request id → stories drafted from it
+    stories: dict[int, int] = field(default_factory=dict)  # request id → live stories drafted from it
+    deleted_stories: dict[int, tuple[int, ...]] = field(
+        default_factory=dict
+    )  # request id → soft-deleted ones
+    later: set[int] = field(default_factory=set)  # needs waiting « plus tard » (`later_at`, rev 2)
+    out: set[int] = field(default_factory=set)  # feedback « hors analyse » (`feedback.excluded_at`, rev 2)
     po_priorities: set[int] = field(default_factory=set)  # requests with a PO override (`score.source = po`)
     overrides: dict[int, Override] = field(default_factory=dict)  # the latest PO `score` row per request
     proposals: dict[int, ProposalRow] = field(default_factory=dict)
@@ -94,14 +107,22 @@ class MemoryTx:
             stories=self.t.stories.get(request_id, 0),
             po_priority=request_id in self.t.po_priorities or not override.empty,
             override=override,
+            deleted_stories=self.t.deleted_stories.get(request_id, ()),
         )
 
     async def theme(self, theme_id: int, *, lock: bool = False) -> ThemeState | None:
         found = self._theme(theme_id)
         if found is None:
             return None
+        present = {r.id for r in self._requests.rows}
         return ThemeState(
-            id=found.id, label=found.label, po_label=found.po_label, po_kept_at=found.po_kept_at
+            id=found.id,
+            label=found.label,
+            po_label=found.po_label,
+            po_kept_at=found.po_kept_at,
+            request_ids=tuple(
+                sorted(r for r, t in self._themes.theme_of.items() if t == theme_id and r in present)
+            ),
         )
 
     async def need(self, need_id: int, *, lock: bool = False) -> NeedState | None:
@@ -114,6 +135,16 @@ class MemoryTx:
             request_id=found.request_id,
             excluded=found.id in self._requests.excluded,
             statement=found.statement,
+            later=found.id in self.t.later,
+        )
+
+    async def feedback(self, feedback_id: int, *, lock: bool = False) -> FeedbackState | None:
+        """A feedback exists here while one of its needs does (the fakes hold needs, not feedback rows)."""
+        needs = tuple(sorted(n.id for n in self._requests.needs if n.feedback_id == feedback_id))
+        if not needs:
+            return None
+        return FeedbackState(
+            id=feedback_id, excluded=feedback_id in self.t.out, frozen=False, flagged=False, need_ids=needs
         )
 
     async def set_own(self, target: Target, own: str | None) -> None:
@@ -138,7 +169,9 @@ class MemoryTx:
         else:
             self._themes.theme_of[request_id] = theme_id
 
-    async def set_needs(self, need_ids: Collection[int], request_id: int | None, excluded: bool) -> None:
+    async def set_needs(
+        self, need_ids: Collection[int], request_id: int | None, excluded: bool, later: bool = False
+    ) -> None:
         wanted = set(need_ids)
         self._requests.needs = [
             replace(n, request_id=request_id) if n.id in wanted else n for n in self._requests.needs
@@ -147,6 +180,10 @@ class MemoryTx:
             self._requests.excluded |= wanted
         else:
             self._requests.excluded -= wanted
+        if later:
+            self.t.later |= wanted
+        else:
+            self.t.later -= wanted
 
     async def delete_request(self, request_id: int) -> None:
         """As Postgres does: its needs' `request_id` set to NULL, its evidence and scores deleted."""

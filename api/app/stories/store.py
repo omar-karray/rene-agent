@@ -306,6 +306,7 @@ class SqlStoriesStore:
                 batch_run_id=row.batch_run_id,
             )
             for row in rows
+            if row.request_id is not None  # NULL: a deleted story whose request is gone (rev 2, 0029)
         ]
 
     async def rejected_request_ids(self) -> set[int]:
@@ -317,7 +318,11 @@ class SqlStoriesStore:
         )
         async with self._sessions() as session:
             rows = (await session.execute(newest)).tuples().all()
-        return {request_id for request_id, status in rows if status == StoryStatus.REJECTED}
+        return {
+            request_id
+            for request_id, status in rows
+            if status == StoryStatus.REJECTED and request_id is not None  # NULL: see `list_stories`
+        }
 
     async def start_run(self, provider: str, model: str, graph: str = GRAPH_NAME) -> int:
         return await runs.start_run(self._sessions, graph, provider, model)

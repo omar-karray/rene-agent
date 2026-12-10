@@ -268,3 +268,23 @@ def test_the_api_answers_a_refusal_with_its_reason(client: tuple[TestClient, Mem
     assert http.post("/changes", json={"operation": "move", "request": 99, "theme": 12}).status_code == 404
     assert http.post("/changes", json={"operation": "merge", "absorbed": 35}).status_code == 422
     assert http.post("/changes", json={"operation": "reanalyse"}).status_code == 422  # no module for it yet
+
+
+def test_the_api_takes_every_body_and_runs_only_what_is_built(
+    client: tuple[TestClient, MemoryChangeStore],
+) -> None:
+    """One way in (owner, 2026-12-10): a rename through `POST /changes` like the page's own route; a rev 2
+    body is typed and checked now (422) but answers 501 until its operation is built; `create` is applied
+    through its proposal only. Nothing is written by a 501."""
+    http, memory = client
+    rename = {"operation": "rename", "target": "REQ-34", "title": "Exporter le Gantt"}
+    renamed = http.post("/changes", json=rename)
+    assert renamed.status_code == 201 and renamed.json()["after"] == "Exporter le Gantt"
+    logged = len(memory.tables.entries)
+    release = {"operation": "release", "need": 3, "choice": "later"}
+    for path in ("/changes/preview", "/changes"):
+        assert http.post(path, json=release).status_code == 501
+        assert http.post(path, json={**release, "choice": "soon"}).status_code == 422
+    create = {"operation": "create", "request": 77, "kind": "feature", "title": "T", "description": "D"}
+    assert http.post("/changes", json={**create, "needs": [5]}).status_code == 501
+    assert ids(memory) == [34, 35, 36] and len(memory.tables.entries) == logged

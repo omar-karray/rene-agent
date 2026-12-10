@@ -38,7 +38,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, model_validator
 
-from app.changes.ops import operation
+from app.changes.ops import on_page, operation
 from app.changes.ops.base import OperationArgs
 from app.changes.ops.create import CreateArgs
 from app.changes.ops.rename import RenameArgs
@@ -59,6 +59,7 @@ from app.domain.changes import (
     Inverse,
     Keep,
     OperationRefused,
+    RefKind,
     Refusal,
     SetNeeds,
     SetOwn,
@@ -295,18 +296,21 @@ def change_event(entry: EntryRow) -> NewEvent:
 
 
 async def _load(tx: ChangeTx, refs: Iterable[str], *, lock: bool) -> World:
-    """The rows named, each need's request and each request's theme, in one lock order (needs, requests,
-    themes, each by id), so two changes never wait on each other in a circle."""
-    wanted: dict[str, set[int]] = {"need": set(), "request": set(), "theme": set()}
+    """The rows named, each need's request and each request's theme, in one lock order (feedback, needs,
+    requests, themes, each by id), so two changes never wait on each other in a circle."""
+    wanted: dict[RefKind, set[int]] = {"feedback": set(), "need": set(), "request": set(), "theme": set()}
     for ref in refs:
         kind, ident = parse_ref(ref)
         wanted[kind].add(ident)
+    feedback = {
+        i: f for i in sorted(wanted["feedback"]) if (f := await tx.feedback(i, lock=lock)) is not None
+    }
     needs = {i: n for i in sorted(wanted["need"]) if (n := await tx.need(i, lock=lock)) is not None}
     wanted["request"] |= {n.request_id for n in needs.values() if n.request_id is not None}
     requests = {i: r for i in sorted(wanted["request"]) if (r := await tx.request(i, lock=lock)) is not None}
     wanted["theme"] |= {r.row.theme_id for r in requests.values() if r.row.theme_id is not None}
     themes = {i: t for i in sorted(wanted["theme"]) if (t := await tx.theme(i, lock=lock)) is not None}
-    return World(requests=requests, themes=themes, needs=needs)
+    return World(requests=requests, themes=themes, needs=needs, feedback=feedback)
 
 
 async def _execute(tx: ChangeTx, writes: Iterable[Write], refresh: Iterable[int]) -> None:
@@ -318,14 +322,16 @@ async def _execute(tx: ChangeTx, writes: Iterable[Write], refresh: Iterable[int]
                 await tx.keep(target)
             case SetTheme(request_id, theme_id):
                 await tx.set_theme(request_id, theme_id)
-            case SetNeeds(need_ids, request_id, excluded):
-                await tx.set_needs(need_ids, request_id, excluded)
+            case SetNeeds(need_ids, request_id, excluded, later):
+                await tx.set_needs(need_ids, request_id, excluded, later)
             case DeleteRequest(request_id):
                 await tx.delete_request(request_id)
             case InsertRequest(row):
                 await tx.insert_request(row)
             case SetPriority(request_id, override):
                 await tx.set_priority(request_id, override)
+            case _:  # one of rev 2's writes (`domain.changes.REV2_WRITES`): refused, never skipped
+                raise NotImplementedError(f"{type(write).__name__}: the store has no executor for it yet")
     await tx.refresh(sorted(set(refresh)))
 
 
@@ -394,9 +400,9 @@ class Changes:
     # On a page ─────────────────────────────────────────────────────────────────────────────────────
 
     async def preview(self, args: OperationArgs) -> Preview:
-        """What the operation would do now, or why it cannot; nothing is written. Raises `TargetNotFound`,
-        `TitleRefused`."""
-        op = operation(args.operation)
+        """What the operation would do now, or why it cannot; nothing is written. Raises `NotBuilt`,
+        `TargetNotFound`, `TitleRefused`."""
+        op = on_page(args.operation)
         async with self._store.transaction() as tx:
             world = await _load(tx, op.reads(args), lock=False)
         try:
@@ -407,8 +413,8 @@ class Changes:
 
     async def apply_now(self, args: OperationArgs) -> ChangeView:
         """The PO applies an operation on a page: at once, logged (actor `po`, via `screen`), undoable.
-        Raises `TargetNotFound`, `OperationRefused`, `TitleRefused`."""
-        op = operation(args.operation)
+        Raises `NotBuilt`, `TargetNotFound`, `OperationRefused`, `TitleRefused`."""
+        op = on_page(args.operation)
         async with self._store.transaction() as tx:
             world = await _load(tx, op.reads(args), lock=True)
             change = op.change(args, world)
