@@ -6,14 +6,21 @@ import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { countOf, dealCounts, jobSummary, needsFollowUps, servedLayers, toggled, withinServed } from "./aim";
-import { blockedReason, GeneratorForm } from "./generator-form";
+import { blockedReason, SetForm } from "./set-form";
 import { JOB, OPTIONS, RESOLVED, reneSet } from "./fixtures";
-import { ResolvedReport } from "./lead-sources";
-import { SetDetailsView } from "./set-details";
+import { ResolvedReport } from "./lead-sets";
+import { SetDetails } from "./set-details";
+
+/** A client whose account may act (`useCanAct` reads `me`), as an admin's console. */
+function admin(): QueryClient {
+  const client = new QueryClient();
+  client.setQueryData(["me"], { canAct: true });
+  return client;
+}
 
 const render = (node: ReactNode) =>
   renderToStaticMarkup(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={admin()}>
       <TooltipProvider>{node}</TooltipProvider>
     </QueryClientProvider>,
   );
@@ -54,15 +61,16 @@ test("the job reads as a run: its steps, the questions written as the bar, a fai
 test("the form says why it cannot send", () => {
   const base = { canAct: true, size: 10, followUps: 0, conversation: false, instruction: 0, running: false };
   assert.equal(blockedReason(OPTIONS, base), null);
-  assert.match(blockedReason(OPTIONS, { ...base, canAct: false }) ?? "", /Read-only/);
+  assert.match(blockedReason(OPTIONS, { ...base, canAct: false }) ?? "", /read-only/);
   assert.match(blockedReason(OPTIONS, { ...base, size: 0 }) ?? "", /at least one layer/);
   assert.match(blockedReason(OPTIONS, { ...base, conversation: true }) ?? "", /follow-ups/);
   assert.match(blockedReason(OPTIONS, { ...base, size: 41 }) ?? "", /At most 40/);
   assert.match(blockedReason(OPTIONS, { ...base, running: true }) ?? "", /being written/);
 });
 
-test("the generator's form: the categories, the layers, the tools, the submit and the live job", () => {
-  const html = render(<GeneratorForm options={OPTIONS} job={JOB} starting={false} canAct error={null} onStart={() => {}} />);
+test("the generator's form: its heading, the categories, the layers, the tools, the submit and the live job", () => {
+  const html = render(<SetForm options={OPTIONS} job={JOB} starting={false} error={null} onStart={() => {}} />);
+  assert.match(html, /<h2[^>]*>New set<\/h2>/);
   assert.match(html, />Categories/);
   assert.match(html, /disabled=""[^>]*title="asks about actions Unavailable: draft_story is not ticked\."/);
   assert.match(html, /aria-label="Objects"/);
@@ -73,7 +81,7 @@ test("the generator's form: the categories, the layers, the tools, the submit an
 });
 
 test("how a set was made: its writer and cost, the state it read, its aim, what was dropped", () => {
-  const html = render(<SetDetailsView qs={reneSet()} />);
+  const html = render(<SetDetails qs={reneSet()} />);
   assert.match(html, /11 calls · 12,000 in · 3,400 out · 41\.2 s · seed 42/);
   assert.match(html, /analysis run 12 · prioritize run 8 · 240 feedback, 25 ranked requests/);
   assert.match(html, /categories objects/);
@@ -84,13 +92,16 @@ test("how a set was made: its writer and cost, the state it read, its aim, what 
 });
 
 test("a conversation's set says its thread and what its sessions do", () => {
-  const html = render(<SetDetailsView qs={reneSet({ from_thread: { thread_id: "chat-abc", title: "Revue" } })} />);
-  assert.match(html, /Taken from the conversation chat-abc « Revue »/);
+  const html = render(<SetDetails qs={reneSet({ from_thread: { thread_id: "chat-abc", title: "Revue" } })} />);
+  assert.match(html, /Taken from the conversation <code[^>]*>chat-abc<\/code>/);
+  assert.match(html, /<q lang="fr"[^>]*>Revue<\/q>/);
+  assert.match(html, /recorded session, never asked again\. A new session in conversation mode replays/);
+  assert.doesNotMatch(html, /René A|René B/);
   assert.doesNotMatch(html, /seed 42/);
 });
 
 test("a resolve's report: each source's version, unchanged said, what could not be resolved", () => {
-  const html = render(<ResolvedReport resolved={RESOLVED} />);
+  const html = render(<ResolvedReport resolved={RESOLVED} onPick={() => {}} />);
   assert.match(html, />golden:ranking v3</);
   assert.match(html, />questions unchanged \(v2\)</);
   assert.match(html, /1 not resolved:/);

@@ -2,8 +2,17 @@
  * Fake Results and Versus for the render checks and the logic tests: the shapes the API serves, hand-written, no
  * network. Two models on two areas, one of them partly not answered; two sides, one question whose verdicts differ.
  */
-import type { GradeStats } from "../api";
-import type { Cell, Group, ModelRef, Rates, Results, SideTally, Versus, VersusQuestion } from "./types";
+import type { GradeStats, GradeStep, ModelRef, Rates, Results } from "@/lib/bench-results";
+import type { Cell, Group, SideTally, Versus, VersusQuestion } from "@/lib/bench-versus";
+
+/** A scale as `GET /console/bench/grades` serves it (the test's own, not the API's words). */
+export const SCALE: GradeStep[] = [
+  { value: 1, emoji: "😞", label: "wrong" },
+  { value: 2, emoji: "🙁", label: "weak" },
+  { value: 3, emoji: "😐", label: "fair" },
+  { value: 4, emoji: "🙂", label: "good" },
+  { value: 5, emoji: "🤩", label: "great" },
+];
 
 export const GEMMA = "local:vendor/gemma-test";
 export const MEDIUM = "mistral:mistral-medium-test";

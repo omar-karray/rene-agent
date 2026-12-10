@@ -5,8 +5,10 @@
  * live in `app/console/bench/rene/`, and the console's bench pages under `app/console/bench/` plug them in. The walk
  * follows the import graph from every file of `components/bench/` (tests included), through `@/` and relative
  * imports, into whatever those reach: every module it reaches must be the bench's own, the UI kit
- * (`components/ui/`), the shared libraries (`lib/`) or the console's shell (`app/console/_components/`, `_lib/`). Anything
- * else fails with the chain that reached it: René's renderer, a bench page, any other page of the app.
+ * (`components/ui/`, the workspace's panes and dividers `components/workspace/`, the generated marks
+ * `components/generated.tsx`), the shared libraries (`lib/`) or the console's shell (`app/console/_components/`,
+ * `_lib/`). Anything else fails with the chain that reached it: René's renderer, a bench page, any other page of the
+ * app.
  */
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
@@ -15,7 +17,15 @@ import { test } from "node:test";
 
 const WEB = resolve(import.meta.dirname, "..", "..");
 const CORE = "components/bench/";
-const ALLOWED = [CORE, "components/ui/", "lib/", "app/console/_components/", "app/console/_lib/"];
+const ALLOWED = [
+  CORE,
+  "components/ui/",
+  "components/workspace/",
+  "components/generated.tsx",
+  "lib/",
+  "app/console/_components/",
+  "app/console/_lib/",
+];
 const EXTENSIONS = [".ts", ".tsx", "/index.ts", "/index.tsx"];
 const IMPORT = /(?:import|export)\s[^"']*?from\s*["']([^"']+)["']|import\s*\(\s*["']([^"']+)["']\s*\)|import\s+["']([^"']+)["']/g;
 
@@ -69,10 +79,10 @@ test("the bench's components reach no René module, directly or through another"
 
 test("the walk reads the components, follows them past the bench and refuses what it should", () => {
   const roots = files(CORE);
-  assert.ok(roots.includes("components/bench/session/session.test.tsx") && roots.includes("components/bench/target.tsx"));
+  assert.ok(roots.includes("components/bench/workbench/workbench.tsx") && roots.includes("components/bench/target.tsx"));
   const reached = walk(roots);
   assert.ok([...reached.keys()].some((p) => p.startsWith("lib/")), "followed into the shared libraries");
-  assert.ok(refused("app/console/bench/rene/renderer.tsx") && refused("app/console/bench/sets/sets-with-rene.tsx"));
+  assert.ok(refused("app/console/bench/rene/renderer.tsx") && refused("app/console/bench/bench-page.tsx"));
   assert.ok(refused("app/(app)/stories/page.tsx") && !refused("components/ui/tooltip.tsx"));
   // The page that plugs René in reaches him (a relative import, resolved): a component importing it would leak.
   assert.ok(imports("app/console/bench/target.tsx").includes("app/console/bench/rene/renderer.tsx"));

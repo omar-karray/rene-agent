@@ -1,6 +1,8 @@
-/** Typed client for Results (api/app/bench/routes/results.py): the pass across sets, and the comparison. */
+/** Typed client for Results (api/app/bench/routes/results.py): the pass across sets, and the comparison; the PO's
+ * grade scale as the API serves it (never redeclared here). */
 import { request } from "@/lib/api";
-import type { Results, Versus, VersusArgs } from "./types";
+import type { Results } from "@/lib/bench-results";
+import type { Versus, VersusArgs } from "@/lib/bench-versus";
 
 const BENCH = "/console/bench";
 
@@ -18,3 +20,6 @@ export const resultsApi = {
   results: (ids: readonly number[] | null) => request<Results>(`${BENCH}/results${sessionsQuery(ids)}`),
   compare: (args: VersusArgs) => request<Versus>(`${BENCH}/results/compare${compareQuery(args)}`),
 };
+
+/** The PO's scale, the grading module's (one query key for the whole page). */
+export { useGradeScale } from "../grading/scale";

@@ -297,3 +297,17 @@ def test_the_grades_reach_the_session_s_score(bench: Bench) -> None:
         0.5,
     )
     assert score["totals"]["passed"] == 2 and score["target"] == {"answers": 2}
+
+
+def test_a_session_made_without_a_launch_asks_nothing(bench: Bench) -> None:
+    made = bench.create(launch=False)
+    assert made.status_code == 201
+    (session,) = made.json()["sessions"]
+    assert (made.json()["queued"], made.json()["skipped"]) == (0, [])
+    assert bench.target.started == []
+    detail = bench.client.get(f"{BENCH}/sessions/{session['id']}").json()
+    assert all(q["attempts"] == 0 for q in detail["questions"])
+    asked = bench.client.post(f"{BENCH}/sessions/{session['id']}/ask", json={"question_id": "q01"})
+    assert asked.status_code == 202 and asked.json()["queued"] == 1
+    refused = bench.create(launch=False, limit=1)
+    assert refused.status_code == 422 and "asks nothing" in refused.json()["detail"]

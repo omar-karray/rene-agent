@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { GEMMA, MEDIUM, results } from "@/components/bench/results/fixtures";
-import { TargetFigures } from "@/components/bench/results/groups";
+import { TargetFigures } from "@/components/bench/results/bench-results";
 import { TargetProvider } from "@/components/bench/target";
 import { RENE } from "./renderer";
 import { ReneSummary } from "./summary";

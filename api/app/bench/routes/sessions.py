@@ -5,8 +5,10 @@
 - `GET /console/bench/sessions?set_id=&provider=&model=&text=`: the sessions the filters keep, the latest
   worked on first, each with its state (running, done, stopped) and code's score (totals, the PO's grades).
 - `POST /console/bench/sessions {set_id, provider, model?, mode, questions? | limit?, writes, repeat, name?,
-  description?}` → 201: `repeat` sessions on the set (one per pass: `name`, `name-2`…), each asking the chosen
-  questions on the model (none given: the provider's default). Every check runs before the first session is
+  description?, launch?}` → 201: `repeat` sessions on the set (one per pass: `name`, `name-2`…), each asking
+  the chosen questions on the model (none given: the provider's default). `launch: false` makes the session
+  and asks nothing: the PO asks its questions one by one from the workbench (with `questions`, `limit` or
+  `writes`: 422). Every check runs before the first session is
   written, so a refused creation leaves nothing behind: the set (404), the model (422 unknown, 409 cannot
   answer), the questions (422 for an id not in the set), the writes opt-in (409), the name (422 empty, too
   long, taken). A thread set's sessions replay its turns in order: conversation mode only (422).
@@ -132,6 +134,7 @@ class NewSessions(BaseModel):
     repeat: int = Field(default=1, ge=1, le=MAX_REPEAT)
     name: str | None = Field(default=None, max_length=NAME_CHARS * 2)  # normalised, then held to NAME_CHARS
     description: str | None = Field(default=None, max_length=DESCRIPTION_CHARS)
+    launch: bool = True  # False: the sessions are made, nothing is asked yet
 
 
 class Launched(BaseModel):
@@ -185,7 +188,15 @@ async def create_sessions(
         )
     model = body.model or default_model(target, body.provider)
     check_model(target, body.provider, model)
-    asked, skipped = launched(chosen_questions(qs, body.questions), body.limit, body.writes, target)
+    if not body.launch and (body.questions is not None or body.limit is not None or body.writes):
+        raise HTTPException(
+            status_code=422,
+            detail="a session made without a launch asks nothing: no questions, limit or writes",
+        )
+    asked: list[SetQuestion] = []
+    skipped: list[str] = []
+    if body.launch:
+        asked, skipped = launched(chosen_questions(qs, body.questions), body.limit, body.writes, target)
     names = await names_for(store, model, body.name, body.repeat)
     description = clean(body.description)
     sessions, queued = [], 0
@@ -205,7 +216,8 @@ async def create_sessions(
         conversation = (
             runner.conversation(session.id, None) if session.mode == BenchMode.CONVERSATION else None
         )
-        queued += runner.enqueue(await jobs_of(store, session, asked, conversation), Ports(store, target))
+        if asked:
+            queued += runner.enqueue(await jobs_of(store, session, asked, conversation), Ports(store, target))
         sessions.append(session)
     return Launched(sessions=sessions, queued=queued, skipped=skipped)
 

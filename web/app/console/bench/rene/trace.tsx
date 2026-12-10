@@ -48,14 +48,14 @@ export function ReneTrace({ followed }: { followed: Followed }) {
 }
 
 /** What code counted in the answer, in a line (nothing when it counted nothing). */
-export function ReneAnswerFacts({ score }: { answer: Answer; score: AnswerScore | null }) {
+export function ReneAnswerFacts({ score }: { answer?: Answer | null; score: AnswerScore | null }) {
   const facts = asFacts(score?.facts);
   const line = facts ? factsLine(facts) : "";
   if (!line) return null;
   return <p className="text-[11px] text-muted-foreground tabular-nums">{line}</p>;
 }
 
-function Calls({ trace }: { trace: Trace }) {
+export function Calls({ trace }: { trace: Trace }) {
   const refused = trace.calls.some((c) => c.outcome === "refused");
   const ran = trace.calls.some((c) => c.outcome !== "refused");
   const steered = trace.steered ? TRACE.steered(trace.steered) : null;
@@ -114,7 +114,7 @@ function CallLine({ index, call }: { index: number; call: TraceCall }) {
   );
 }
 
-function Attempts({ trace }: { trace: Trace }) {
+export function Attempts({ trace }: { trace: Trace }) {
   return (
     <section aria-label={TRACE.head.answer} className="space-y-0.5">
       <p className={HEAD}>{TRACE.head.answer}</p>

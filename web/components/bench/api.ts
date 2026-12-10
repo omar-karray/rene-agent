@@ -70,6 +70,8 @@ export type NewSessions = {
   repeat?: number;
   name?: string | null;
   description?: string | null;
+  /** False: the session is made and nothing asked (the PO asks from the workbench). */
+  launch?: boolean;
 };
 export type Launched = { sessions: Session[]; queued: number; skipped: string[] };
 
@@ -257,10 +259,15 @@ export const benchApi = {
     request<SelectionView>(`${BENCH}/sessions/${id}/selection${query({ only, layer })}`),
   relaunch: (id: number, body: Relaunch) => request<Relaunched>(`${BENCH}/sessions/${id}/relaunch`, jsonBody("POST", body)),
   stop: (id: number) => request<{ stopped: number }>(`${BENCH}/sessions/${id}/stop`, { method: "POST" }),
-  notes: (id: number, questionId: string, body: Notes) =>
-    request<NoteView>(`${BENCH}/sessions/${id}/questions/${encodeURIComponent(questionId)}`, jsonBody("PUT", body)),
-  grade: (id: number, answerId: number, body: Grading) =>
-    request<Answer>(`${BENCH}/sessions/${id}/answers/${answerId}`, jsonBody("PUT", body)),
+  /** A question's notes, all three together; `keepalive`: sent as the page closes (the request outlives it). */
+  notes: (id: number, questionId: string, body: Notes, init: { keepalive?: boolean } = {}) =>
+    request<NoteView>(`${BENCH}/sessions/${id}/questions/${encodeURIComponent(questionId)}`, {
+      ...jsonBody("PUT", body),
+      ...init,
+    }),
+  /** An answer's grade and comment, both together (null clears); `keepalive` as for the notes. */
+  grade: (id: number, answerId: number, body: Grading, init: { keepalive?: boolean } = {}) =>
+    request<Answer>(`${BENCH}/sessions/${id}/answers/${answerId}`, { ...jsonBody("PUT", body), ...init }),
   score: (id: number) => request<SessionScore>(`${BENCH}/sessions/${id}/score`),
   turns: (id: number) => request<Turns>(`${BENCH}/sessions/${id}/turns`),
   trace: (answerId: number) => request<Followed>(`${BENCH}/answers/${answerId}/trace`),

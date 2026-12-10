@@ -1,55 +1,52 @@
 "use client";
 
-import { Lock } from "lucide-react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Lock, Sparkles } from "lucide-react";
 import { useState } from "react";
+import { useCanAct } from "@/app/console/_components/can-act";
+import { READ_ONLY_TITLE } from "@/lib/account";
 import { cn } from "@/lib/utils";
 import { BENCH } from "../dictionary";
-import { TITLE_CHARS, type SetSummary } from "./api";
+import { SETS_KEY, setsApi, TITLE_CHARS, type QuestionSet } from "./api";
 
-const W = BENCH.sets.titleField;
+const W = BENCH.sets.title;
 
-/**
- * A set's title, edited in place: saved on Enter or when the field is left, blank clears it (the id then names the
- * set). The lead's sets are read-only, with a lock, so their sessions stay comparable; a reviewer reads it too.
- */
-export function SetTitle({
-  set,
-  readOnly,
-  canAct,
-  error,
-  onRename,
-}: {
-  set: Pick<SetSummary, "set" | "title">;
-  readOnly: boolean;
-  canAct: boolean;
-  error?: string | null;
-  onRename: (title: string | null) => void;
-}) {
-  const [value, setValue] = useState(set.title ?? "");
-  const locked = readOnly || !canAct;
+/** The set's title: the generator's words (amber spark) until the owner rewrites them; saved on Enter or blur. The
+ * lead's sets (golden, shipped with each release, ADR-074; a lead source resolved, TC.32) are read-only, with a lock. */
+export function SetTitle({ qs, readOnly: lead }: { qs: Pick<QuestionSet, "set" | "title" | "title_edited">; readOnly: boolean }) {
+  const queryClient = useQueryClient();
+  const canAct = useCanAct();
+  const readOnly = lead || !canAct;
+  const [value, setValue] = useState(qs.title ?? "");
+  const rename = useMutation({
+    mutationFn: (title: string | null) => setsApi.rename(qs.set, title),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: SETS_KEY }),
+  });
+  const trimmed = value.trim().replace(/\s+/g, " ");
   const commit = () => {
-    const trimmed = value.trim().replace(/\s+/g, " ");
-    if (trimmed !== (set.title ?? "")) onRename(trimmed || null);
+    if (trimmed !== (qs.title ?? "")) rename.mutate(trimmed || null);
   };
+  const generated = qs.title !== null && !qs.title_edited;
   return (
-    <span className="flex min-w-0 items-center gap-1">
-      {readOnly && <Lock className="size-3 shrink-0 text-muted-foreground" aria-label={W.locked} role="img" />}
+    <span className="flex min-w-0 flex-1 items-center gap-1">
+      {generated && <Sparkles className="size-3 shrink-0 text-gen" aria-label={W.generated} role="img" />}
+      {lead && <Lock className="size-3 shrink-0 text-muted-foreground" aria-label={W.locked} role="img" />}
       <input
         lang="fr"
         value={value}
         maxLength={TITLE_CHARS}
-        readOnly={locked}
+        readOnly={readOnly}
         onChange={(e) => setValue(e.target.value)}
-        onBlur={() => !locked && commit()}
+        onBlur={() => !readOnly && commit()}
         onKeyDown={(e) => {
           if (e.key === "Enter") e.currentTarget.blur();
         }}
         placeholder={W.placeholder}
-        aria-label={W.label(set.set)}
-        title={error ?? (readOnly ? W.readOnly : !canAct ? BENCH.common.readOnly : W.hint)}
+        aria-label={W.label}
+        title={!canAct ? READ_ONLY_TITLE : lead ? W.readOnly : (rename.error?.message ?? W.hint)}
         className={cn(
-          "h-7 w-full min-w-40 rounded-md border border-transparent bg-transparent px-1.5 text-sm font-medium outline-none hover:border-border focus-visible:border-border focus-visible:ring-2 focus-visible:ring-ring/50",
-          error && "border-bad",
+          "h-7 min-w-40 flex-1 rounded-md border border-transparent bg-transparent px-1.5 text-sm font-medium outline-none hover:border-border focus-visible:border-border focus-visible:ring-2 focus-visible:ring-ring/50",
+          rename.error && "border-bad",
         )}
       />
     </span>
