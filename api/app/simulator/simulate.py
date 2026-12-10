@@ -27,12 +27,12 @@ from pathlib import Path
 from typing import Literal
 from zoneinfo import ZoneInfo
 
-import yaml
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.connectors.plane import PlaneClient
 from app.connectors.relay import Sender, relayed_html
 from app.core.storage import Storage
+from app.core.yaml_io import safe_load
 from app.ingest.normalize import INAPP_PREFIX, DropAccount, DropUser, InappDrop
 from app.seed.world import World
 
@@ -108,7 +108,7 @@ def load_signals(repo_dir: Path) -> dict[str, Signal]:
     """Every signal of `seed/inject/`, by id (the file's `signal`, which must be its name)."""
     signals: dict[str, Signal] = {}
     for path in sorted((repo_dir / INJECT_DIR).glob("*.yaml")):
-        signal = Signal.model_validate(yaml.safe_load(path.read_text(encoding="utf-8")))
+        signal = Signal.model_validate(safe_load(path.read_text(encoding="utf-8")))
         if signal.signal != path.stem:
             raise ValueError(f"{path.name}: declares signal {signal.signal!r}")
         signals[signal.signal] = signal

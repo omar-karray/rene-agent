@@ -17,7 +17,7 @@ This page explains how René is checked and what the checks have measured. It is
 - **René's model contract is frozen.** Everything the chat model sees, the system prompt and every tool description, argument schema and result, is compared byte for byte with a stored file. A change to what the model reads fails the suite until the file is written again on purpose, and that change then calls for a new run of the golden question set.
 - **Laid out like the code.** `api/tests/` mirrors `api/app/`: the tests of a module sit at the same path under `tests/`, so the tests of `app/prioritization/rules/scoring.py` are in `tests/prioritization/rules/test_scoring.py`. The fakes a package's tests share live in that package's `support/` folder, and no test file imports another. Repository paths come from one place, `tests/support/paths.py`.
 - **The web app's pure modules have their own tests.** The chat's model choice, the `@` mentions, the tool chips and the workbench's chats and layout are tested by Node's built-in runner: `cd web && pnpm test`.
-- **Every deploy waits for it.** CI runs `make lint` and `make test` before anything is deployed, on every push to `main`. The whole suite takes about a minute.
+- **Every deploy waits for it.** CI runs `make lint` and `make test` before anything is deployed, on every push to `main`. `make test` spreads the suite over one worker per core (pytest-xdist): about 15 seconds on an 8-core laptop, under a minute in one process (`uv run pytest`).
 
 ## Lint
 

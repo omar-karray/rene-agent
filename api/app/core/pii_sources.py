@@ -19,12 +19,12 @@ from email.utils import parseaddr
 from pathlib import Path
 from typing import Any
 
-import yaml
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.redaction import Names, Pseudonymizer
 from app.core.settings import get_settings
+from app.core.yaml_io import safe_load
 
 
 def author_name(author: str | None) -> str:
@@ -52,7 +52,7 @@ class DatabaseNames:
 
 
 def _yaml(path: Path) -> Any:
-    return yaml.safe_load(path.read_text(encoding="utf-8")) if path.is_file() else None
+    return safe_load(path.read_text(encoding="utf-8")) if path.is_file() else None
 
 
 def _mappings(value: Any) -> list[Mapping[str, Any]]:

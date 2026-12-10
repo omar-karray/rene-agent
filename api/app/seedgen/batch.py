@@ -24,6 +24,7 @@ from typing import Any, Literal
 import yaml
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.core.yaml_io import safe_load
 from app.domain.vocabulary import Channel, FeedbackKind, Segment
 from app.seedgen.plan import GenerateSettings
 
@@ -216,13 +217,13 @@ def write_batch(directory: Path, batch: Batch) -> Path:
 
 def read_batch(directory: Path, batch_id: str) -> Batch:
     path = path_of(directory, batch_id)
-    return Batch.model_validate(yaml.safe_load(path.read_text(encoding="utf-8")))
+    return Batch.model_validate(safe_load(path.read_text(encoding="utf-8")))
 
 
 def list_batches(directory: Path) -> list[Batch]:
     """Every batch file, newest first."""
     batches = [
-        Batch.model_validate(yaml.safe_load(p.read_text(encoding="utf-8")))
+        Batch.model_validate(safe_load(p.read_text(encoding="utf-8")))
         for p in directory.glob("gen-*.yaml")
         if BATCH_ID.match(p.stem)
     ]

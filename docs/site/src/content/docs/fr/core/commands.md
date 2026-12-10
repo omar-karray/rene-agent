@@ -53,7 +53,7 @@ Cette page liste les cibles `make` qu'un développeur utilise, regroupées par u
 
 | Cible | Ce qu'elle fait |
 |---|---|
-| `make test` | Exécute les tests unitaires et de graphes, hors ligne (`pytest` dans `api/`) |
+| `make test` | Exécute les tests unitaires et de graphes, hors ligne (`pytest -n auto` dans `api/` : un worker par cœur) |
 | `make lint` | Exécute `lint-api`, `lint-web`, le lint des docs et la construction du wiki Cadenza |
 | `make lint-api` | Exécute ruff (contrôle et format) et mypy en mode strict sur l'API et les exécuteurs d'évaluation |
 | `make lint-web` | Exécute eslint et la vérification TypeScript |

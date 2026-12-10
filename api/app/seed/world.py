@@ -11,9 +11,9 @@ import re
 from pathlib import Path
 from typing import Literal
 
-import yaml
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.core.yaml_io import safe_load
 from app.domain.vocabulary import Segment
 from app.prioritization.rules.factors import PriorityRules
 from app.prioritization.rules.triage import TriageRules
@@ -231,7 +231,7 @@ def default_world_dir() -> Path:
 
 
 def _read(path: Path) -> dict[str, object]:
-    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    data = safe_load(path.read_text(encoding="utf-8"))
     if not isinstance(data, dict):
         raise ValueError(f"{path.name}: expected a mapping at the top level")
     return data

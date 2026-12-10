@@ -17,7 +17,7 @@ Cette page explique comment René est vérifié et ce que les vérifications ont
 - **Le contrat de René avec le modèle est figé.** Tout ce que voit le modèle de discussion, le prompt système et, pour chaque outil, sa description, le schéma de ses arguments et ses résultats, est comparé octet par octet à un fichier enregistré. Un changement de ce que lit le modèle fait échouer la suite tant que le fichier n'est pas réécrit volontairement, et ce changement demande alors de relancer le jeu de questions de référence.
 - **Rangés comme le code.** `api/tests/` reproduit `api/app/` : les tests d'un module sont au même chemin sous `tests/`, si bien que les tests de `app/prioritization/rules/scoring.py` sont dans `tests/prioritization/rules/test_scoring.py`. Les faux objets que partagent les tests d'un paquet sont dans le dossier `support/` de ce paquet, et aucun fichier de test n'en importe un autre. Les chemins du dépôt viennent d'un seul endroit, `tests/support/paths.py`.
 - **Les modules purs de l'application web ont leurs propres tests.** Le choix du modèle dans le chat, les mentions `@`, les puces d'outils, ainsi que les discussions et la mise en page de l'atelier sont testés par le lanceur intégré de Node : `cd web && pnpm test`.
-- **Chaque déploiement l'attend.** La CI lance `make lint` et `make test` avant tout déploiement, à chaque push sur `main`. La suite complète prend environ une minute.
+- **Chaque déploiement l'attend.** La CI lance `make lint` et `make test` avant tout déploiement, à chaque push sur `main`. `make test` répartit la suite sur un worker par cœur (pytest-xdist) : environ 15 secondes sur un portable à 8 cœurs, moins d'une minute dans un seul processus (`uv run pytest`).
 
 ## Lint
 

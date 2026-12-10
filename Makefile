@@ -141,8 +141,8 @@ pii-check: ## From inside copilot-api: every Mistral call of the call log scanne
 
 ##@ Development
 
-test: ## Unit + graph tests, offline
-	cd api && uv run pytest
+test: ## Unit + graph tests, offline, one worker per core (pytest-xdist; a plain `uv run pytest` runs them in one)
+	cd api && uv run pytest -n auto
 
 # CI (.circleci/config.yml) calls these same targets, one job per part, so local and CI cannot diverge.
 lint: ## ruff (api + scripts + infra + evals), mypy, eslint, tsc, docs lint (docs site + Cadenza wiki)

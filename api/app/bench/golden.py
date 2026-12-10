@@ -20,9 +20,9 @@ from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any
 
-import yaml
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.core.yaml_io import safe_load
 from app.questiongen.store import SetQuestion
 
 GOLDEN = Path("evals") / "assistant" / "golden"  # under the repository root
@@ -57,7 +57,7 @@ def read_rules(directory: Path) -> dict[str, GoldenRule]:
         return {}
     rules: dict[str, GoldenRule] = {}
     for path in sorted(directory.glob("*.yaml")):
-        rows = yaml.safe_load(path.read_text(encoding="utf-8"))
+        rows = safe_load(path.read_text(encoding="utf-8"))
         rules.update(parse_rules(rows if isinstance(rows, list) else []))
     return rules
 

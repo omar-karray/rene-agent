@@ -28,11 +28,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
 
-import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from app.assistant.checks.oracles import PLACEHOLDER
 from app.assistant.graph.state import Page
+from app.core.yaml_io import safe_load
 from app.domain.keys import Key, KeyType, find_keys, parse_key
 from app.questiongen.store import ExpectedProposal
 from app.questiongen.subjects import Safety, SetLayer, Skill
@@ -437,7 +437,7 @@ PARSERS = {"golden": golden_rows, "questions": question_rows, "focus": focus_row
 def read_source(repo: Path, source: Source) -> tuple[list[SourceQuestion], str | None]:
     """A source's rows, and the title its file gives itself (a golden file's first comment line)."""
     text = (repo / source.path).read_text(encoding="utf-8")
-    return PARSERS[source.kind](yaml.safe_load(text), source.path.name), file_title(text)
+    return PARSERS[source.kind](safe_load(text), source.path.name), file_title(text)
 
 
 _TITLE = re.compile(r"^#\s*(.+?)(?:\s*\(|\.\s*$|$)")

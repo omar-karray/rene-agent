@@ -63,6 +63,7 @@ from app.assistant.graph.state import Page, PageContext, Selection
 from app.assistant.refs import RECORD_TYPES, RefError, parse_ref
 from app.assistant.turn import CHAT_PREFIX
 from app.core.redaction import EMAIL
+from app.core.yaml_io import safe_load
 from app.questiongen.subjects import Safety, SetLayer, SetSettings, Shortfall, Skill
 
 SET_ID = re.compile(r"^qs-\d{8}-\d{6}-[0-9A-F]{4}$")
@@ -404,13 +405,13 @@ def write_set(directory: Path, qs: QuestionSet) -> Path:
 
 def read_set(directory: Path, set_id: str) -> QuestionSet:
     path = path_of(directory, set_id)
-    return QuestionSet.model_validate(yaml.safe_load(path.read_text(encoding="utf-8")))
+    return QuestionSet.model_validate(safe_load(path.read_text(encoding="utf-8")))
 
 
 def list_sets(directory: Path) -> list[QuestionSet]:
     """Every set file, newest first."""
     sets = [
-        QuestionSet.model_validate(yaml.safe_load(p.read_text(encoding="utf-8")))
+        QuestionSet.model_validate(safe_load(p.read_text(encoding="utf-8")))
         for p in directory.glob("qs-*.yaml")
         if SET_ID.match(p.stem)
     ]

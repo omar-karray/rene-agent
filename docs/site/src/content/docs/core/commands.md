@@ -53,7 +53,7 @@ This page lists the `make` targets a developer uses, grouped by purpose. `make h
 
 | Target | What it does |
 |---|---|
-| `make test` | Runs the unit and graph tests, offline (`pytest` in `api/`) |
+| `make test` | Runs the unit and graph tests, offline (`pytest -n auto` in `api/`: one worker per core) |
 | `make lint` | Runs `lint-api`, `lint-web`, the docs lint and the Cadenza wiki build |
 | `make lint-api` | Runs ruff (check and format), and mypy in strict mode on the API and the evaluation runners |
 | `make lint-web` | Runs eslint and the TypeScript check |
