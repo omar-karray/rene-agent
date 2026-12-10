@@ -1,0 +1,448 @@
+# The phrasing set (rev 2, lane L1.3; ADR-112, ADR-115): French messages typed the way the PO types in the beta
+# (no accents, no hyphens, « stp », « pr », a word cut short, a misspelt « storie »), each labelled with the action
+# René must take after rev 2 and the skill that must be active once the message is read.
+#
+# Same case format as `cases.yaml` (ADR-106), so `evals/intent/run.py`'s `load_cases(path)` reads it as it is:
+# `id`, `why`, `message`, `kind` (today's intent kinds: what_if, docs, change, question; a what-if gives its
+# `simulation`), optional `before` (the PO's message before), `selection` (the key on the PO's screen) and `designated`
+# (default: the keys written in the message). Two fields of rev 2's, which today's loader ignores:
+#
+# - `action`: what René does, one of the closed list below (`none`: he only reads and answers). Each is an
+#   operation of `changes/ops/` (ADR-117), a story-graph action (ADR-114), a step of the analysis (ADR-113), or a
+#   read: `draft_story`, `edit_story`, `reject_story`, `delete_story`, `rename`, `reprioritize`, `place`,
+#   `create`, `release`, `analyse`, `reanalyse`, `exclude`, `include`, `merge`, `move`, `delete_request`,
+#   `cleanup`, `create_theme`, `merge_theme`, `delete_theme`, `edit_need`, `split_need`, `merge_needs`,
+#   `add_need`, `delete_need`, `bug_severity`, `not_a_bug`, `simulate`, `point`, `none`.
+# - `skill`: the skill active after the message (`none`, `analyser`, `organiser`, `story`, `point`): the column
+#   lane L6's auto-load is gated on. A base action (rename, priority, place, create, release) loads none.
+#
+# Every message is invented, never copied from the seed or a beta thread (the beta's own words are the
+# regression tests of layer 0); `tests/evals/test_phrasing.py` checks that none of them, nor any six words in a
+# row of them, appears under `seed/`, in `cases.yaml` or in the intent prompt. Keys are only keys: the reader
+# never reads the data (rule 11). Written by the builder in layer 0; the lead confirms or corrects the labels.
+
+cases:
+  # ── draft_story: a story asked in the PO's own words (3921ae00: `STORY_INTENT` refused six) ──────────────────
+  - id: st-draft-sans-story
+    why: "« draft » with no « story » and « pr » for « pour »: the regex wanted « story » within four words."
+    message: "fais moi le draft pr REQ-341"
+    kind: change
+    action: draft_story
+    skill: story
+  - id: st-encore-une-storie
+    why: "A second story beside the waiting one (L5.2), « storie » misspelt; the reason after the comma is no
+      edit of the first one."
+    message: "encore une storie sur REQ-341 stp, l'autre est trop large"
+    kind: change
+    action: draft_story
+    skill: story
+  - id: st-us-selection
+    why: "« la us » for the user story, no accent, the request taken from the PO's screen: provenance, not words."
+    message: "redige la us de cette demande"
+    selection: REQ-358
+    designated: []
+    kind: change
+    action: draft_story
+    skill: story
+  - id: st-ouais-apres-offre
+    why: "A short yes after René offered the draft for the request of the PO's message before: code drafts the
+      offered request itself (rule 2), the model retypes no key."
+    before: "et REQ-366 elle en est ou ?"
+    message: "ouais vas y"
+    designated: [REQ-366]
+    kind: change
+    action: draft_story
+    skill: story
+  - id: st-on-pourrait-avoir
+    why: "A question's form that asks for an action (« on pourrait avoir … ? »): a change, not a question."
+    message: "on pourrait avoir une story pour l'export des factures ? c'est REQ-372"
+    kind: change
+    action: draft_story
+    skill: story
+  - id: st-criteres-seuls
+    why: "The story asked by one of its parts (its acceptance criteria): still a draft of the story, no accent."
+    message: "ecris moi les criteres d'acceptation de REQ-379"
+    kind: change
+    action: draft_story
+    skill: story
+
+  # ── edit, reject, delete a draft story (L5.3, L5.4) ───────────────────────────────────────────────────────
+  - id: st-corrige-titre
+    why: "An edit of a waiting draft: René's diff card on US-58 (L5.3), never a new draft."
+    message: "corrige le titre de US-58, c'est pas un export c'est un import"
+    kind: change
+    action: edit_story
+    skill: story
+  - id: st-reduis-perimetre
+    why: "« réduis » a story's scope: an edit through the story graph, not a second story; no accents."
+    message: "reduis US-61 a la partie mobile, le web on verra apres"
+    kind: change
+    action: edit_story
+    skill: story
+  - id: st-ajoute-critere
+    why: "One criterion added to a draft: an edit, the code fields stay code's."
+    message: "rajoute un critere sur le mode hors ligne dans US-61"
+    kind: change
+    action: edit_story
+    skill: story
+  - id: st-valide-pas
+    why: "A refusal of the draft in two clauses: reject (it ends the story's thread), not delete."
+    message: "je valide pas US-64, rejette la"
+    kind: change
+    action: reject_story
+    skill: story
+  - id: st-mauvaise-piste
+    why: "« on part pas là-dessus » with the key: a reject, said without the word."
+    message: "US-65 on part pas la dessus, tu peux la refuser"
+    kind: change
+    action: reject_story
+    skill: story
+  - id: st-supprime-brouillon
+    why: "A draft deleted (soft, « Annuler » brings it back): delete, not reject."
+    message: "supprime le brouillon US-67 stp"
+    kind: change
+    action: delete_story
+    skill: story
+  - id: st-vire-doublon
+    why: "« vire » with a reason (two alike): a delete of one draft, the other kept."
+    message: "vire la story US-69 on en a deux pareilles"
+    kind: change
+    action: delete_story
+    skill: story
+
+  # ── rename: a base action, no skill (L2) ──────────────────────────────────────────────────────────────────
+  - id: rn-selection-sans-cle
+    why: "The request from the PO's screen, the new title after the verb with no « en »: rename, no skill loaded."
+    message: "tu peux la renommer Relances auto par mail"
+    selection: REQ-384
+    designated: []
+    kind: change
+    action: rename
+    skill: none
+  - id: rn-theme
+    why: "A theme renamed, said « change le nom »: the same base action as for a request."
+    message: "change le nom de TH-23 en Facturation et devis"
+    kind: change
+    action: rename
+    skill: none
+  - id: rn-titre-nul
+    why: "A judgement first, then the order (« appelle la … »): rename, the title is the PO's."
+    message: "le titre de REQ-388 est nul, appelle la Import CSV des contacts"
+    kind: change
+    action: rename
+    skill: none
+  - id: rn-faute-verbe
+    why: "« renome » with one m: the reader, not a regex, sees the rename."
+    message: "renome REQ-391 en Notifications push android"
+    kind: change
+    action: rename
+    skill: none
+
+  # ── reprioritize: a base action, no skill ─────────────────────────────────────────────────────────────────
+  - id: pr-must-promesse
+    why: "A MoSCoW change with a reason in the same breath: a proposal, never a what-if."
+    message: "passe REQ-395 en must on l'a promis au client"
+    kind: change
+    action: reprioritize
+    skill: none
+  - id: pr-prochain-sprint
+    why: "The next-sprint pin asked plainly: part of the PO's priority override."
+    message: "mets REQ-397 dans le prochain sprint"
+    kind: change
+    action: reprioritize
+    skill: none
+  - id: pr-effort-corrige
+    why: "« c'est plutôt 8 points, corrige »: a new Effort stated, not supposed (no « si »): a change."
+    message: "l'effort de REQ-402 c'est plutot 8 points, corrige"
+    kind: change
+    action: reprioritize
+    skill: none
+
+  # ── place a need in an existing request: a base action (L2, 70a702dd) ──────────────────────────────────────
+  - id: pl-range-besoin
+    why: "A need moved by its feedback's key into a named request: `propose_place`, from anywhere."
+    message: "range le besoin de FB-912 dans REQ-405"
+    kind: change
+    action: place
+    skill: none
+  - id: pl-pas-la-carte
+    why: "« pas là » while an analysis card waits on the feedback: René's place card replaces the code's (L4.5);
+      the analysis stays loaded."
+    before: "/analyser FB-915"
+    message: "non pas la, mets le dans REQ-407"
+    selection: FB-915
+    designated: [REQ-407]
+    kind: change
+    action: place
+    skill: analyser
+  - id: pl-cle-besoin
+    why: "The need named by its own key (`BES-n`, LN.1), « plutôt » for a move: place."
+    message: "BES-1203 va plutot avec REQ-409"
+    kind: change
+    action: place
+    skill: none
+  - id: pl-deplace-raison
+    why: "« déplace … vers » with a reason: the need leaves one request for another, no accent."
+    message: "deplace le besoin de FB-918 vers REQ-411, il a rien a voir avec les exports"
+    kind: change
+    action: place
+    skill: none
+
+  # ── a new request from a need: a base action (L2, 70a702dd) ───────────────────────────────────────────────
+  - id: cr-nouvelle-demande
+    why: "« fais-en » without the hyphen, after the PO's question on René's choice: `propose_create` on the selected
+      feedback's need, the model giving only a title."
+    before: "pourquoi tu le mets dans REQ-413 ?"
+    message: "fais en une nouvelle demande"
+    selection: FB-921
+    designated: [FB-921]
+    kind: change
+    action: create
+    skill: none
+  - id: cr-demande-a-part
+    why: "« crée une demande à part » with no accents: a new request from that need."
+    message: "cree une demande a part pour le besoin de FB-923"
+    kind: change
+    action: create
+    skill: none
+  - id: cr-merite-sa-propre
+    why: "No verb of making at all (« ça mérite sa propre demande »): the reader sees a create."
+    message: "ca merite sa propre demande, FB-925"
+    kind: change
+    action: create
+    skill: none
+
+  # ── take a need out of its request (L4.6, `release`: the PO picks « Plus tard » or « Sans suite ») ─────────
+  - id: rl-sors-erreur
+    why: "A need that landed in a request by mistake, with no new home: release, the PO choosing at the click."
+    message: "sors le besoin de FB-927 de REQ-415, il a atterri la par erreur"
+    kind: change
+    action: release
+    skill: none
+  - id: rl-plus-tard
+    why: "« on verra plus tard » plus « enlève-le »: release « plus tard », by the need's key."
+    message: "on verra plus tard pour BES-1210, enleve le de REQ-417"
+    kind: change
+    action: release
+    skill: none
+  - id: rl-rien-a-faire
+    why: "« n'a rien à faire dans »: René reads the feedback's needs in that request and proposes, per need,
+      another request, a new one, or out (L4.6); the first move is a release."
+    message: "FB-929 n'a rien a faire dans REQ-419"
+    kind: change
+    action: release
+    skill: none
+
+  # ── the analysis (L3, L4; loads `analyser`) ───────────────────────────────────────────────────────────────
+  - id: an-lance
+    why: "A bare « analyse » with nothing named: René asks new or partial, with code's counts (L4.3)."
+    message: "lance l'analyse"
+    kind: change
+    action: analyse
+    skill: analyser
+  - id: an-deux-nommes
+    why: "Two feedback named: only those, in that order (the scoped queue, L4.3)."
+    message: "analyse FB-931 et FB-933 stp"
+    kind: change
+    action: analyse
+    skill: analyser
+  - id: an-nouveaux
+    why: "« regarde les nouveaux retours »: no « analyse » word, the new ones only."
+    message: "regarde les nouveaux retours"
+    kind: change
+    action: analyse
+    skill: analyser
+  - id: an-partiels
+    why: "« reprends les partiels »: the feedback with a need « plus tard » come back (L4.2)."
+    message: "reprends les partiels"
+    kind: change
+    action: analyse
+    skill: analyser
+  - id: an-relis-mal-compris
+    why: "A reread asked with the reason: René asks first when the PO had validated a need (L4.6)."
+    message: "relis FB-935, t'as mal compris je pense"
+    kind: change
+    action: reanalyse
+    skill: analyser
+  - id: an-re-analyse-espace
+    why: "« re analyse » in two words: the reread of a feedback already read (99da089d's `/analyser FB-…`)."
+    message: "re analyse FB-937"
+    kind: change
+    action: reanalyse
+    skill: analyser
+  - id: ex-sors-spam
+    why: "The whole feedback out of the analysis (« hors analyse »), not one need: exclude."
+    message: "sors FB-939 de l'analyse c'est du spam"
+    kind: change
+    action: exclude
+    skill: none
+  - id: in-remets
+    why: "The same feedback brought back: include, the opposite operation."
+    message: "remets FB-939 dans l'analyse finalement"
+    kind: change
+    action: include
+    skill: none
+
+  # ── needs corrected during an analysis (LN; `propose_need_change` in `/analyser`) ─────────────────────────
+  - id: nd-pas-exactement
+    why: "« pas exactement » plus the right reading: the PO's own sentence for the need (edit_need)."
+    before: "/analyser FB-941"
+    message: "c'est pas exactement ca, le client veut exporter les heures pas les taches"
+    selection: FB-941
+    designated: [FB-941]
+    kind: change
+    action: edit_need
+    skill: analyser
+  - id: nd-deux-dedans
+    why: "« deux besoins là-dedans » with no hyphen: split one need in two."
+    before: "/analyser FB-941"
+    message: "y a deux besoins la dedans"
+    selection: FB-941
+    designated: [FB-941]
+    kind: change
+    action: split_need
+    skill: analyser
+  - id: nd-oubli
+    why: "« t'as oublié » a part of the message: add a need, with a verbatim quote checked by code."
+    before: "/analyser FB-944"
+    message: "t'as oublie qu'il parle aussi du mode sombre"
+    selection: FB-944
+    designated: [FB-944]
+    kind: change
+    action: add_need
+    skill: analyser
+  - id: nd-meme-chose
+    why: "Two needs of the same feedback said to be one: merge_needs (across feedback, a request does it)."
+    before: "/analyser FB-944"
+    message: "BES-1218 et BES-1219 c'est la meme chose"
+    selection: FB-944
+    designated: [FB-944]
+    kind: change
+    action: merge_needs
+    skill: analyser
+  - id: nd-existe-pas
+    why: "« existe pas »: René invented it; delete_need, not « sans suite »."
+    before: "/analyser FB-946"
+    message: "BES-1215 existe pas, il a jamais demande ca"
+    selection: FB-946
+    designated: [FB-946]
+    kind: change
+    action: delete_need
+    skill: analyser
+
+  # ── organise (loads `organiser` by itself on a clear action, L6, LT) ───────────────────────────────────────
+  - id: or-fusione
+    why: "« fusione » with one s, two requests said the same: merge loads the organise skill."
+    message: "fusione REQ-421 et REQ-423 c'est la meme chose"
+    kind: change
+    action: merge
+    skill: organiser
+  - id: or-bouge-theme
+    why: "« bouge » a request into a theme: move, an organise action."
+    message: "bouge REQ-425 dans le theme TH-27"
+    kind: change
+    action: move
+    skill: organiser
+  - id: or-pas-une-demande
+    why: "« c'est pas une demande, supprime »: delete (« Pas une demande »), the needs' choice asked at the click."
+    message: "REQ-427 c'est pas une demande, supprime"
+    kind: change
+    action: delete_request
+    skill: organiser
+  - id: or-menage
+    why: "« fais le ménage » with no accent: the guided cleanup (LT 5c), one card at a time."
+    message: "fais un peu le menage dans le backlog"
+    kind: change
+    action: cleanup
+    skill: organiser
+  - id: th-cree
+    why: "A theme from two requests the PO names: create_theme, the model giving only the label."
+    message: "cree un theme Mobile avec REQ-429 et REQ-431"
+    kind: change
+    action: create_theme
+    skill: organiser
+  - id: th-fusionne
+    why: "Two themes merged: merge_theme, not two requests."
+    message: "fusionne les themes TH-29 et TH-31"
+    kind: change
+    action: merge_theme
+    skill: organiser
+  - id: th-supprime-vide
+    why: "An empty theme deleted; a theme with requests would be refused and the merge proposed."
+    message: "supprime le theme TH-33 il sert plus a rien"
+    kind: change
+    action: delete_theme
+    skill: organiser
+
+  # ── bugs (LB) ─────────────────────────────────────────────────────────────────────────────────────────────
+  - id: bg-severite
+    why: "The PO's severity over code's, with a reason: an override with a note, never a RICE change."
+    message: "REQ-433 c'est un S1 pas un S3, ca bloque la facturation"
+    kind: change
+    action: bug_severity
+    skill: none
+  - id: bg-pas-un-bug
+    why: "« c'est pas un bug »: the request becomes a feature, its needs' kind follows."
+    message: "REQ-435 c'est pas un bug c'est une demande d'evolution"
+    kind: change
+    action: not_a_bug
+    skill: none
+
+  # ── the point and a what-if ───────────────────────────────────────────────────────────────────────────────
+  - id: pt-depuis-hier
+    why: "« quoi de neuf » loads the point; it reads, changes nothing."
+    message: "quoi de neuf depuis hier ?"
+    kind: question
+    action: point
+    skill: point
+  - id: wi-could-sans-accent
+    why: "A supposition with no accents and no question mark: code's simulation, nothing saved, no skill."
+    message: "et si REQ-437 passait en could ca change quoi"
+    kind: what_if
+    simulation: {changes: [{request: REQ-437, moscow: could}]}
+    action: simulate
+    skill: none
+
+  # ── questions that only look like actions: René reads, nothing loads (L6: « a question loads nothing ») ──────
+  - id: q-combien-brouillons
+    why: "Stories named, no verb of making: a count, no story skill."
+    message: "combien de stories en brouillon ?"
+    kind: question
+    action: none
+    skill: none
+  - id: q-comment-range
+    why: "How the analysis places a need: the method, not an analysis."
+    message: "comment tu choisis la demande d'un besoin ?"
+    kind: question
+    action: none
+    skill: none
+  - id: q-que-dit
+    why: "A feedback named with « que dit »: a read, no « analyse »."
+    message: "que dit FB-948 exactement"
+    kind: question
+    action: none
+    skill: none
+  - id: q-pourquoi-devant
+    why: "Two requests compared: a question on the ranking, no proposal."
+    message: "pourquoi REQ-439 est devant REQ-441 ?"
+    kind: question
+    action: none
+    skill: none
+  - id: q-story-partie
+    why: "« partie dans Plane ? »: the story's state asked, no send (the send is the PO's button only)."
+    message: "la story de REQ-443 est partie dans plane ?"
+    kind: question
+    action: none
+    skill: none
+  - id: q-qui-a-renomme
+    why: "« qui a renommé »: the history read, not a rename."
+    message: "qui a renomme REQ-445 ?"
+    kind: question
+    action: none
+    skill: none
+  - id: q-montre-partiels
+    why: "« montre les partiels »: a list by state, read by code; nothing is analysed."
+    message: "montre moi les partiels"
+    kind: question
+    action: none
+    skill: none
