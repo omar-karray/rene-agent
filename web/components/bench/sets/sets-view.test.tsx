@@ -1,4 +1,4 @@
-/** The Sets page's view, rendered on fake sets: the rows, their marks and actions, the read-only and the slots. */
+/** The Sets page's view, rendered on fake sets: the rows, their marks and actions, the read-only and the target's pieces. */
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -55,7 +55,7 @@ test("a reviewer sees the actions greyed, with why", () => {
   assert.match(html, /disabled=""[^>]*>.*Import set/);
 });
 
-test("an unfolded row shows the target's details; the slots and the error are drawn", () => {
+test("an unfolded row shows the target's details; its pieces and the error are drawn", () => {
   const html = view({
     expanded: SETS[0].set,
     details: (id) => <p>details of {id}</p>,

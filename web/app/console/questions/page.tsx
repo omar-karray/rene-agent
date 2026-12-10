@@ -1,9 +1,6 @@
-import type { Metadata } from "next";
-import { QuestionsPage } from "./questions-page";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = { title: "Assistant workbench · Console" };
-
-// One view: the question sets' card on top of the workbench (an older `?tab=` link lands here too).
+/** The old « Assistant workbench » address (TC.15): the bench's sets now (ADR-120), so a saved link still lands. */
 export default function QuestionsRoute() {
-  return <QuestionsPage />;
+  redirect("/console/bench/sets");
 }

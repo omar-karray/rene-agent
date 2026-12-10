@@ -2,7 +2,7 @@
 
 /**
  * The pass across sets, drawn from `GET /console/bench/results`: the banner, one tile per model, the legend, the
- * comparison (a slot: the page composes it), why it missed, the target's figures per model, speed, the trend, per
+ * comparison (a child: the page composes it), why it missed, the target's figures per model, speed, the trend, per
  * layer, per area. Data and callbacks in, nothing read here.
  */
 import type { ReactNode } from "react";

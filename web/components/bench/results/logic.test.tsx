@@ -1,4 +1,4 @@
-/** Results' pure helpers, ported from lib/bench-results.test.ts and lib/bench-versus.test.ts (decks → sessions):
+/** Results' pure helpers, ported from lib/bench-results.test.ts and lib/bench-versus.test.ts (a side is now a session):
  * colours by provider, the headline, what keeps a pass from being whole, each chart's rows, the selection, the
  * comparison's wording and its picker. */
 import assert from "node:assert/strict";
@@ -167,7 +167,7 @@ test("the chart draws a pass rate per side and group, none where a side judged n
   );
 });
 
-test("a side is a plain session id; the old deck form is refused", () => {
+test("a side is a plain session id; the old `138:a` form is refused", () => {
   assert.equal(parseSide(" #138 "), 138);
   assert.equal(parseSide("138"), 138);
   assert.equal(parseSide("138:a"), null);

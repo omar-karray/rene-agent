@@ -33,7 +33,7 @@ def _sql(monkeypatch: pytest.MonkeyPatch, down: bool = False) -> str:
 def test_the_upgrade_deletes_every_old_bench_row_before_it_reshapes_the_tables(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A database holding old René A / René B sessions keeps no bench row: answers, notes, sessions."""
+    """A database holding old two-chat sessions keeps no bench row: answers, notes, sessions."""
     sql = _sql(monkeypatch)
     deletes = [sql.index(f"DELETE FROM {t}") for t in ("bench_answer", "bench_question", "bench_session")]
     assert deletes == sorted(deletes)

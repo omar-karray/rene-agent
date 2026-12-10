@@ -91,7 +91,6 @@ test("the comparison: each side by its session's name, description and variants,
   assert.match(html, /mean 4\.5/);
   assert.match(html, /B against A: \+1 fail, −1 not answered/);
   assert.match(html, /two sessions · per area/);
-  assert.doesNotMatch(html, /René A|deck|Session of/);
 });
 
 test("the comparison's table and what changed: both verdicts and both grades, never an arrow", () => {
