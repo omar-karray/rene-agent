@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Sparkles } from "lucide-react";
+import { ReneMark } from "@/components/kit/rene-mark";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { api } from "@/lib/api";
@@ -70,7 +70,7 @@ export function DraftPanel({ initial = null, t }: { initial?: number | null; t: 
       )}
       <div>
         <Button onClick={() => request && draft.mutate(request.id)} disabled={!request || draft.isPending}>
-          <Sparkles />
+          <ReneMark size={16} tone="current" motion={draft.isPending ? "working" : "rest"} />
           {draft.isPending ? s.drafting : s.draft}
         </Button>
       </div>

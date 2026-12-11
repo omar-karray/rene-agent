@@ -1,19 +1,22 @@
 /**
- * The product's display name and its two lines (ADR-048), in one place: the dictionaries (lib/i18n), the header, page
+ * The product's display name and its lines (ADR-048), in one place: the dictionaries (lib/i18n), the header, page
  * titles and the developer console build their strings from it. Technical identifiers (service names, hostnames,
  * the `po-copilot` storage key and Plane `external_source`) are not branding and stay as they are.
  */
 type Line = { readonly fr: string; readonly en: string };
 
 const NAME = "René";
+const LINE: Line = { fr: "le copilote des Product Owners de Cadenza", en: "the Product Owners' copilot at Cadenza" };
 
 /** Typed as plain strings (not `as const`), so a dictionary built from it keeps `string` values in both locales. */
-export const BRAND: { readonly name: string; readonly tagline: Line; readonly short: Line } = {
+export const BRAND: { readonly name: string; readonly line: Line; readonly tagline: Line; readonly short: Line } = {
   name: NAME,
+  /** What he is, after his name: the hero's violet line (the sign-in, the empty conversation). */
+  line: LINE,
   /** Full line: home, page descriptions. */
   tagline: {
-    fr: `${NAME}, le copilote des Product Owners de Cadenza`,
-    en: `${NAME}, the Product Owners' copilot at Cadenza`,
+    fr: `${NAME}, ${LINE.fr}`,
+    en: `${NAME}, ${LINE.en}`,
   },
   /** Short line: the header subtitle under the name. */
   short: {

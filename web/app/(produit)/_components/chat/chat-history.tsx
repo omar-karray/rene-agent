@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Copy, History, Loader2, Pencil, Search, Sparkles, Trash2, X } from "lucide-react";
+import { Check, Copy, History, Loader2, Pencil, Search, Trash2, X } from "lucide-react";
+import { ReneMark } from "@/components/kit/rene-mark";
 import { useLocale } from "@/components/locale";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -79,7 +80,7 @@ export function ChatTitle({ threadId, show = "title", t }: { threadId: string | 
   const label = show === "id" ? threadId : title;
   return (
     <h2 className="flex min-w-0 flex-1 items-center gap-1.5 text-sm">
-      <Sparkles className="size-4 shrink-0 text-ai" aria-hidden />
+      <ReneMark size={16} />
       <span className="shrink-0 font-semibold">{t.chat.title}</span>
       {threadId && label && (
         <>

@@ -20,9 +20,10 @@ import {
   Network,
   Play,
   ShieldCheck,
-  Sparkles,
   type LucideIcon,
 } from "lucide-react";
+import type { ComponentType } from "react";
+import { ReneIcon } from "@/components/kit/rene-mark";
 import { api, type CheckName, type ResetChoice, type RunStatus } from "../_lib/api";
 
 export type ActionId = "seed" | "ingest" | "reset" | "analyze" | "prioritize" | "knowledge";
@@ -182,7 +183,8 @@ export type CheckAction = {
   usesModel: boolean;
   /** Writes nothing and calls no model: a read-only account may run it too (the API's `READ_ONLY_CHECKS`, ADR-107). */
   readOnly: boolean;
-  icon: LucideIcon;
+  /** A lucide icon, or René's mark where the check is a model call (sized by the button's icon rules). */
+  icon: ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
 };
 
 export const CHECKS: readonly CheckAction[] = [
@@ -193,7 +195,7 @@ export const CHECKS: readonly CheckAction[] = [
     target: "llm-check",
     usesModel: true,
     readOnly: false,
-    icon: Sparkles,
+    icon: ReneIcon,
   },
   {
     id: "connectors",

@@ -1,7 +1,8 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { ChevronDown, ChevronRight, Sparkles } from "lucide-react";
+import { ChevronDown, ChevronRight } from "lucide-react";
+import { ReneMark } from "@/components/kit/rene-mark";
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { InfoChip } from "@/components/kit/info-chip";
@@ -42,7 +43,7 @@ function Block({
           tone === "ai" && "text-ai",
         )}
       >
-        {tone === "ai" && <Sparkles className="size-3" aria-hidden />}
+        {tone === "ai" && <ReneMark size={12} tone="current" />}
         {title}
       </div>
       <pre

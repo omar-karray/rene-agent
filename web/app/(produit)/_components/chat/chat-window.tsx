@@ -10,7 +10,8 @@ import {
   type KeyboardEvent,
   type PointerEvent,
 } from "react";
-import { GripVertical, Maximize2, MessageSquarePlus, Minimize2, Minus, PanelLeft, PictureInPicture2, Sparkles } from "lucide-react";
+import { GripVertical, Maximize2, MessageSquarePlus, Minimize2, Minus, PanelLeft, PictureInPicture2 } from "lucide-react";
+import { ReneMark } from "@/components/kit/rene-mark";
 import { useLocale } from "@/components/locale";
 import { Button } from "@/components/ui/button";
 import type { Dictionary } from "@/lib/i18n/fr";
@@ -500,7 +501,7 @@ function Launcher({ t, size, onSize }: { t: Dictionary; size: Size; onSize: (siz
           : "transition-[box-shadow,transform] hover:-translate-y-px motion-reduce:transition-none motion-reduce:hover:translate-y-0",
       )}
     >
-      <Sparkles className="size-4 text-ai" aria-hidden />
+      <ReneMark size={16} motion={running ? "working" : "rest"} />
       {!state && title ? (
         <span aria-live="off" className="flex min-w-0 items-center gap-1.5">
           <span className="shrink-0 font-semibold">{t.chat.title}</span>
@@ -515,7 +516,7 @@ function Launcher({ t, size, onSize }: { t: Dictionary; size: Size; onSize: (siz
         <span aria-live="off">{label}</span>
       )}
       {state ? (
-        <span aria-hidden className={cn("size-2 rounded-full bg-ai", running && "animate-pulse")} />
+        <span aria-hidden className="size-2 rounded-full bg-ai" />
       ) : (
         keys && <kbd className="hidden rounded border bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground sm:inline">{keys}</kbd>
       )}
