@@ -299,3 +299,28 @@ def test_a_step_eval_run_is_one_row_its_export_kept_once(offline_sql: str) -> No
     assert "CONSTRAINT ck_eval_run_provider CHECK (provider IN ('local', 'mistral'))" in table
     assert "CONSTRAINT uq_eval_run_export UNIQUE (export)" in table
     assert "CREATE INDEX ix_eval_run_kind_started_at ON eval_run (kind, started_at)" in upgrade
+
+
+def test_a_guided_card_can_be_replaced(offline_sql: str) -> None:
+    """0033 (rev 2 layer 4a, ADR-113): `replaced` checked in; it fits the column as it is (8 characters,
+    `rejected`'s width since 0016)."""
+    upgrade = offline_sql[offline_sql.index("Running upgrade 0032 -> 0033") :]
+    upgrade = upgrade[: upgrade.index("UPDATE alembic_version")]
+    assert "ALTER TABLE change_proposal DROP CONSTRAINT ck_change_proposal_status" in upgrade
+    statuses = "'waiting', 'applied', 'rejected', 'stale', 'done', 'replaced'"
+    assert f"CONSTRAINT ck_change_proposal_status CHECK (status IN ({statuses}))" in upgrade
+    assert "ALTER COLUMN" not in upgrade and len("replaced") == len("rejected")
+
+
+def test_the_replaced_card_migration_downgrades_to_the_old_check(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Down puts the check back (a row holding `replaced` refuses it: the live test)."""
+    monkeypatch.setenv("DATABASE_URL", "postgresql+psycopg://user@db.invalid/copilot")
+    get_settings.cache_clear()
+    buffer = io.StringIO()
+    config = alembic_config()
+    config.output_buffer = buffer
+    command.downgrade(config, "0033:0032", sql=True)
+    get_settings.cache_clear()
+    down = buffer.getvalue()
+    statuses = "'waiting', 'applied', 'rejected', 'stale', 'done'"
+    assert f"CONSTRAINT ck_change_proposal_status CHECK (status IN ({statuses}))" in down

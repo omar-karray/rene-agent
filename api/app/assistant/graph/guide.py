@@ -22,7 +22,7 @@ from app.assistant.graph.events import say, status
 from app.assistant.graph.state import AssistantState, Context
 from app.assistant.guided.drive import DECISIONS, Driven, drive
 from app.assistant.guided.lines import payload, refs_of, session_note, step_text
-from app.assistant.guided.moves import SKILL, GuidedButton, Step, step_of
+from app.assistant.guided.moves import SKILL, Asked, GuidedButton, Step, step_of
 from app.assistant.guided.port import GuidedSession
 from app.assistant.memory.focus import focus_of, start_turn
 from app.assistant.refs import ObjectRef, Refs, RefType
@@ -41,11 +41,13 @@ def guided_step(state: Mapping[str, Any], toolset: ToolSet) -> Step | None:
     button = None if raw is None else GuidedButton.model_validate(raw)
     started = command_in(state["question"]) if toolset.name in SKILL_SETS else None
     skill = active_skill(state, toolset)
+    asked = state.get("guided_asked")
     return step_of(
         state["question"],
         button,
         command=started is not None and started.name == SKILL,
         in_skill=skill is not None and skill.name == SKILL,
+        asked=None if asked is None else Asked.model_validate(asked),
     )
 
 
@@ -86,6 +88,7 @@ async def guide(state: AssistantState, runtime: Context) -> AssistantState:
         "seen": cast(dict[str, list[int]], citable(refs)),
         "guided_shown": on_screen if view is not None else state.get("guided_shown"),
         "guided_next": _named_next(driven, state.get("guided_next")),
+        "guided_asked": None if driven.asked is None else driven.asked.model_dump(mode="json"),
     }
 
 
@@ -103,7 +106,8 @@ def _named_next(driven: Driven, kept: int | None) -> int | None:
     if driven.queued is not None:
         return driven.queued
     resumed = driven.move == "open" and driven.before is not None and driven.before.status == "paused"
-    carried = driven.refused is None and (driven.move in DECISIONS or driven.move == "resume" or resumed)
+    moved = driven.refused is None and driven.asked is None  # a question asked: the answer still to come
+    carried = moved and (driven.move in DECISIONS or driven.move == "resume" or resumed)
     return None if carried else kept
 
 

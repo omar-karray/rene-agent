@@ -1,5 +1,6 @@
-"""Rev 2's migration chain (layer 1's 0027 to 0029, layer 2's 0030) on a real Postgres: up, down and up,
-the backfill, and the constraints refusing bad rows (ADR-113, ADR-114, ADR-116 to ADR-119).
+"""Rev 2's migration chain (layer 1's 0027 to 0029, layer 2's 0030 and 0031, the providers' 0032, layer 4a's
+0033) on a real Postgres: up, down and up, the backfill, and the constraints refusing bad rows (ADR-113,
+ADR-114, ADR-116 to ADR-119).
 
 Skipped by `make test`, which stays offline: it runs only when `MIGRATION_TEST_DATABASE_URL` names a
 throwaway database (its name must contain `test`: the chain is taken down and up again, and rows are written).
@@ -31,7 +32,7 @@ URL = os.environ.get("MIGRATION_TEST_DATABASE_URL", "")
 pytestmark = pytest.mark.skipif(not URL, reason="needs MIGRATION_TEST_DATABASE_URL (a throwaway database)")
 
 BASE = "0026"
-HEAD = "0032"
+HEAD = "0033"
 N = 9_000_000  # the test's ids start here, far above any real row's
 RUN, FEEDBACK, OTHER_FEEDBACK, FEATURE, BUG, NEED, OPEN_NEED, STORY = (N + i for i in range(8))
 THREADS = {"attributed": "chat-rev2-test-a", "orphan": "chat-rev2-test-b", "local_only": "chat-rev2-test-c"}
@@ -176,6 +177,19 @@ def test_the_chain_goes_up_down_and_up_with_its_backfill_and_its_constraints(eng
     check_constraints(engine)
     check_a_deleted_story_frees_its_request(engine)
 
+    # 0033's down refuses while a card is « remplacée » (0032 cannot hold it)
+    card = (
+        "INSERT INTO change_proposal (id, operation, targets, payload, expected, diff, status) "
+        "VALUES (:id, 'place', '[]', '{}', '{}', '{}', 'replaced')"
+    )
+    with engine.begin() as c:
+        c.execute(text(card), {"id": N})
+    with pytest.raises(DBAPIError):
+        command.downgrade(alembic_config(), "0032")
+    assert revision(engine) == HEAD
+    with engine.begin() as c:
+        c.execute(text("DELETE FROM change_proposal WHERE id = :id"), {"id": N})
+
     # down refuses while a row holds what 0026 cannot (a story without its request, a rev 2 operation)
     with engine.begin() as c:
         c.execute(
@@ -257,6 +271,8 @@ def check_constraints(engine: Engine) -> None:
         )
         assert not refused(c, card, id=N + 20, status="done")
         assert refused(c, card, id=N + 21, status="lost")
+        # L4.5 (0033): the guided card René's own replaced, « remplacée »
+        assert not refused(c, card, id=N + 22, status="replaced")
         # LU (ADR-116): one claim per feedback, its times in order, gone with its feedback
         claim = "INSERT INTO feedback_claim (feedback_id, username, claimed_at, active_at) VALUES "
         later = AT + timedelta(minutes=5)

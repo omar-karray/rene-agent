@@ -58,6 +58,7 @@ class FeedbackFacts:
     excluded: bool = False  # `feedback.excluded_at` set: « hors analyse »
     frozen: bool = False
     needs: tuple[NeedFacts, ...] = ()
+    praise: bool = False  # read as a compliment (`feedback.kind`): René says so (« c'est un compliment »)
 
     @property
     def readable(self) -> bool:

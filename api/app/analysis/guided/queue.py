@@ -33,9 +33,20 @@ Scope = Literal["new", "partial"]
 # What became of one proposal: applied as proposed, applied with the PO's own title, ignored, stale (the
 # analysis changed under it, nothing applied), passed over with the rest of its feedback, or set aside for
 # René to read its feedback again (« Réanalyser »); or done (rev 2 layer 2): the PO made that change on a page
-# meanwhile, « déjà fait par vous ». Added last: a tally checkpointed before keeps its keys.
-Outcome = Literal["applied", "edited", "rejected", "stale", "skipped", "reread", "done"]
+# meanwhile, « déjà fait par vous ». Rev 2 layer 4a (ADR-113, the owner's decisions 1 and 4): its need kept
+# « plus tard » (`later`: it comes back with the waiting needs) or classed « sans suite » (`excluded`: never
+# proposed again), the PO's choice on the card; or `replaced`: René's own card for that need closed it
+# (« remplacée »), and the PO decides his. Added last: a tally checkpointed before keeps its keys.
+Outcome = Literal[
+    "applied", "edited", "rejected", "stale", "skipped", "reread", "done", "later", "excluded", "replaced"
+]
 OUTCOMES: tuple[Outcome, ...] = get_args(Outcome)
+
+# What a feedback taken held, as René says it when he takes it (§3.10 B): needs to place (`need`), one of
+# them a bug (`bug`: « c'est un bug »), no need and its reading is praise (`compliment`), no need otherwise
+# (`question`: « rien à vous proposer »), or instructions aimed at René (`flagged`: nothing is written from
+# its words, whatever else it held; its needs are counted beside).
+Held = Literal["need", "bug", "compliment", "question", "flagged"]
 
 # `kept`: « Réanalyser » on a feedback that holds a need the PO kept: it is not read again (its reading is
 # hers, `reading/store.py`), its open needs are proposed again.

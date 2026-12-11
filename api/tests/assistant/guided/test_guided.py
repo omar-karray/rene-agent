@@ -97,8 +97,12 @@ def test_a_step_is_the_command_or_inside_the_skill_a_whole_typed_word(
     assert (None if step is None else step.move) == move
 
 
-def test_a_feedback_key_after_the_command_is_the_feedback_read_first() -> None:
-    assert step_of("/analyser FB-412", None, command=True, in_skill=False) == Step(move="open", first=412)
+def test_the_feedback_keys_after_the_command_are_the_whole_queue_in_order() -> None:
+    """Rev 2 layer 4a: the named feedback only, in order, each once."""
+    one = Step(move="open", first=412, named=[412])
+    assert step_of("/analyser FB-412", None, command=True, in_skill=False) == one
+    two = step_of("/analyser FB-17 FB-412 FB-17", None, command=True, in_skill=False)
+    assert two == Step(move="open", first=17, named=[17, 412])
     assert step_of("/analyser", None, command=True, in_skill=False) == Step(move="open")
     not_feedback = step_of("/analyser CAD-12", None, command=True, in_skill=False)
     assert not_feedback == Step(move="open")  # a backlog key is not a feedback
@@ -157,7 +161,9 @@ def test_the_command_starts_the_session_by_code_with_no_chat_model_call() -> Non
     step = chat.step()
     assert (step["move"], step["refused"], step["view"]["proposal_id"]) == ("open", None, view.proposal_id)
     assert "seen" not in step["view"]  # the panel's list, not the thread's
-    assert chat.text().startswith("J'ai analysé FB-1 : j'y trouve 1 besoin.\nRetour 1 sur 5 · FB-1")
+    assert chat.text().startswith(
+        "J'analyse les 5 nouveaux retours.\nJ'ai analysé FB-1 : j'y trouve 1 besoin.\nRetour 1 sur 5 · FB-1"
+    )
     assert "En attente de votre décision : créer la demande « Notifications par SMS »" in chat.text()
     answer = chat.answers()[-1]
     assert (answer["provider"], answer["fallback"], answer["refs"]) == (
@@ -192,14 +198,34 @@ def test_oui_applies_the_proposal_on_screen_through_the_session_then_the_next_on
     assert chat.step()["view"]["tally"]["applied"] == 1
 
 
-def test_non_ignores_writes_nothing_and_the_session_moves_on() -> None:
+def test_non_asks_later_or_no_follow_up_and_the_answer_decides() -> None:
+    """Rev 2 layer 4a: « Ignorer » is gone; a typed « non » asks, the card waits, the answer decides."""
     chat = chat_on()
     chat.ask("/analyser")
+    waiting = chat.step()["view"]["proposal_id"]
     chat.ask("non")
 
-    assert chat.world.requests.rows == [] and chat.world.changes_store.entries == []
-    assert chat.text().startswith("Proposition ignorée.\nRetour suivant. J'ai analysé FB-2")
-    assert run(session.session_view(chat.world.ctx)).tally["rejected"] == 1
+    assert chat.text() == "Souhaitez-vous le garder pour plus tard, ou le classer sans suite ?"
+    assert chat.step()["asked"] == {
+        "kind": "ask_aside",
+        "new": [],
+        "partial": [],
+        "feedback_ids": [],
+        "need": None,
+        "proposal_id": waiting,
+    }
+    assert chat.world.changes_store.entries == [] and chat.step()["view"]["proposal_id"] == waiting
+
+    chat.ask("plus tard")
+    assert chat.text().startswith(
+        "C'est noté, je le garde pour plus tard : il reviendra avec les besoins en attente.\n"
+        "Retour suivant. J'ai analysé FB-2"
+    )
+    assert chat.world.requests.rows == [] and chat.world.changes_store.tables.later == set(
+        chat.world.need_of(1)
+    )
+    assert run(session.session_view(chat.world.ctx)).tally["later"] == 1
+    assert chat.step()["story"]["answered"]["aside"] == 1
 
 
 def test_a_free_question_is_rene_s_the_session_waits_and_he_is_told_where_it_stands() -> None:
@@ -215,7 +241,7 @@ def test_a_free_question_is_rene_s_the_session_waits_and_he_is_told_where_it_sta
     note = chat.screen_seen(0)
     assert "analyse guidée" in note and "Retour 1 sur 5 · FB-1" in note
     assert f"proposition {waiting.proposal_id} en attente de la PO : créer la demande" in note
-    assert "« Analyser les retours » (/analyser, version 2)" in chat.system_seen(0)
+    assert "« Analyser les retours » (/analyser, version 3)" in chat.system_seen(0)
     assert "guided" not in chat.answers()[-1]  # René's answer, violet, his chip
     after = run(session.session_view(chat.world.ctx))
     assert (after.status, after.proposal_id) == ("waiting", waiting.proposal_id)  # nothing moved
@@ -228,6 +254,7 @@ def test_stop_then_resume_comes_back_to_the_same_card_and_skip_passes_the_feedba
     first = chat.step()["view"]["proposal_id"]
     chat.ask("Arrêter")
     assert chat.step()["view"]["status"] == "paused" and "Session arrêtée" in chat.text()
+    assert "Il reste 2 retours dans la file." in chat.text() and chat.step()["remaining"] == 2
 
     chat.ask("Reprendre")
     assert (chat.step()["view"]["status"], chat.step()["view"]["proposal_id"]) == ("waiting", first)
@@ -235,7 +262,7 @@ def test_stop_then_resume_comes_back_to_the_same_card_and_skip_passes_the_feedba
 
     chat.ask("Passer")
     assert chat.text().startswith(
-        "Retour passé : ses besoins restent ouverts.\n"
+        "Retour passé : ses 2 besoins restants sont gardés pour plus tard.\n"
         "Retour suivant. J'ai analysé FB-2 : j'y trouve 1 besoin."
     )
     assert chat.world.requests.rows == [] and chat.model.seen == []
@@ -329,11 +356,12 @@ def test_a_button_for_a_card_no_longer_on_screen_decides_nothing() -> None:
     chat = chat_on()
     chat.ask("/analyser")
     first = chat.step()["view"]["proposal_id"]
-    chat.ask("non")
+    chat.ask("sans suite")
     chat.press("Appliquer", action="apply", proposal_id=first)  # an old card's button
 
     assert chat.step()["refused"] == "not_on_screen"
-    assert chat.world.changes_store.entries == [] and chat.world.requests.rows == []
+    assert [e.operation for e in chat.world.changes_store.entries] == ["release"]  # « sans suite » only
+    assert chat.world.requests.rows == []
     assert chat.text().startswith("Cette proposition n'est plus celle à l'écran")
 
 
@@ -366,16 +394,21 @@ def test_without_a_session_here_the_command_says_so() -> None:
 def test_rene_says_what_he_found_then_another_need_then_what_the_session_found() -> None:
     chat = chat_on(TWO, PRAISE)
     chat.ask("/analyser")
-    assert chat.text().startswith("J'ai analysé FB-1 : j'y trouve 2 besoins. Je commence par le premier.\n")
+    assert chat.text().startswith(
+        "J'analyse les 2 nouveaux retours.\n"
+        "J'ai analysé FB-1 : j'y trouve 2 besoins. Je commence par le premier.\n"
+    )
     story = chat.step()["story"]
     assert story["took"] == [
         {
             "feedback_id": 1,
+            "kind": "need",
             "needs": 2,
             "proposals": 2,
             "joins": 0,
             "creates": 2,
             "flagged": False,
+            "read_failed": False,
             "again": False,
         }
     ]
@@ -391,12 +424,20 @@ def test_rene_says_what_he_found_then_another_need_then_what_the_session_found()
     chat.ask("oui")
     assert chat.text().startswith(
         "C'est fait : la demande « Reprendre les pièces jointes Asana » est créée.\n"
-        "Retour suivant. J'ai analysé FB-2 : rien à vous proposer.\n"
+        "Retour suivant. J'ai analysé FB-2 : c'est un compliment 🙂\n"
         "J'ai analysé 2 retours et trouvé 2 besoins (2 nouvelles demandes).\n"
         "La file est terminée"
     )
     found = chat.step()["story"]["found"]
-    assert found == {"feedback": 2, "needs": 2, "joins": 0, "creates": 2, "flagged": []}
+    assert found == {
+        "feedback": 2,
+        "needs": 2,
+        "joins": 0,
+        "creates": 2,
+        "flagged": [],
+        "later": 0,
+        "excluded": 0,
+    }
 
 
 def test_a_feedback_with_an_instruction_to_the_ai_is_said_when_read_and_at_the_end() -> None:
@@ -431,6 +472,9 @@ def test_a_need_that_joins_a_request_is_said_with_its_words() -> None:
         "need": "Notifications par SMS",
         "request": "REQ-1",
         "title": "Notifications par SMS",
+        "kind": "feature",  # a bug is said « C'est fait : le bug … »
+        "aside": 0,
+        "by_other": False,
     }
 
 
@@ -447,9 +491,14 @@ def test_a_feedback_named_while_a_card_waits_comes_right_after_it() -> None:
     assert chat.step()["story"]["queued"] == 4 and chat.step()["view"]["proposal_id"] == waiting
     chat.ask("oui")
     assert chat.step()["view"]["feedback_id"] == 1  # FB-1's other need first
-    chat.ask("non")
-    assert chat.step()["view"]["feedback_id"] == 4  # then the one she named, before FB-2 and FB-3
-    assert chat.text().startswith("Proposition ignorée.\nRetour suivant. J'ai analysé FB-4")
+    chat.ask("non")  # René asks « plus tard » or « sans suite »: the named feedback still waits its turn
+    assert chat.step()["asked"]["kind"] == "ask_aside"
+    chat.ask("sans suite")
+    assert chat.step()["view"]["feedback_id"] == 4  # then the one the PO named, before FB-2 and FB-3
+    assert chat.text().startswith(
+        "Entendu, ce besoin est classé sans suite : je ne vous le proposerai plus.\n"
+        "Retour suivant. J'ai analysé FB-4"
+    )
 
 
 def test_each_feedback_read_is_said_live_while_the_step_runs() -> None:
@@ -463,9 +512,8 @@ def test_reanalyser_typed_or_pressed_reads_the_feedback_again() -> None:
     chat = chat_on(TWO, SMS)
     chat.ask("/analyser")
     chat.ask("Réanalyser")
-    assert chat.text().startswith(
-        "Proposition écartée : je relis ce retour.\nJ'ai relu FB-1 : j'y trouve 2 besoins."
-    )
+    assert chat.text().startswith("Je relis FB-1…\nJ'ai relu FB-1 : j'y trouve 2 besoins.")
+    assert chat.step()["story"]["rereading"] == 1 and chat.step()["story"]["reread_failed"] is None
     assert chat.step()["view"]["tally"]["reread"] == 1 and chat.model.seen == []
 
     card = chat.step()["view"]["proposal_id"]

@@ -68,9 +68,9 @@ WRITE_TOOLS: dict[str, Tool] = {
                 "propose_place",
                 "Propose à la PO de ranger le besoin d'un retour FB-<n> : dans une demande existante "
                 "(into=REQ-<n>, qu'il soit libre ou déjà dans une autre), ou de le sortir de sa demande "
-                f"(into=plus_tard : il reviendra ; into=sans_suite : il ne demande rien). {DECIDES} Quand la "
-                "PO dit où va un besoin (« mets le besoin de FB-<n> dans REQ-<m> », « ça n'a rien à faire "
-                "là »). Un retour à plusieurs besoins : besoin=son numero.",
+                "(into=sortir : la PO choisit sur la carte « Plus tard » ou « Sans suite »). "
+                f"{DECIDES} Quand la PO dit où va un besoin (« mets le besoin de FB-<n> dans REQ-<m> », "
+                "« ça n'a rien à faire là »). Un retour à plusieurs besoins : besoin=son numero.",
                 ProposePlaceArgs,
             ),
             propose_place,
@@ -166,8 +166,9 @@ SKILL_TOOLS: dict[str, Tool] = {
         Tool(
             ToolSpec(
                 "propose_feedback_change",
-                "Propose à la PO de sortir un retour FB-<n> de l'analyse (exclude : hors analyse, ses "
-                "besoins quittent leurs demandes) ou de l'y remettre (include). Un retour n'est jamais "
+                "Propose à la PO de sortir un retour FB-<n> de l'analyse (exclude : hors analyse, aucune "
+                "analyse ne le relit ; ses besoins déjà rangés restent où ils sont) ou de l'y remettre "
+                "(include). Un retour n'est jamais "
                 f"modifié ni supprimé. {DECIDES} Quand la PO dit « sors FB-<n> », « remets FB-<n> ».",
                 ProposeFeedbackChangeArgs,
             ),

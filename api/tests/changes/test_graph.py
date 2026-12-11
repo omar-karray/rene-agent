@@ -110,6 +110,10 @@ def test_an_edited_decision_and_its_refusals(world: World) -> None:
     unchanged = {"action": "edit", "title": "Export PDF du Gantt"}
     assert client.post(f"/proposals/{proposal_id}/decision", json=unchanged).status_code == 422
     assert client.post("/proposals/99/decision", json={"action": "apply"}).status_code == 404
+    # « Plus tard » / « Sans suite » on a card that takes no such choice: refused under the same prefix as
+    # the preview and the apply routes, so the card tells it by its prefix, never by its words
+    chosen = client.post(f"/proposals/{proposal_id}/decision", json={"action": "apply", "choice": "later"})
+    assert chosen.status_code == 422 and chosen.json()["detail"].startswith("choice: ")
     edited = client.post(
         f"/proposals/{proposal_id}/decision", json={"action": "edit", "title": "Exports PDF"}
     )

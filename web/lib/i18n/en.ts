@@ -6,6 +6,7 @@ import type { MoveWords } from "../plan";
 import type { NeedAside } from "../changes";
 import type { Dictionary } from "./fr";
 import { formatKey } from "../keys";
+import { GUIDED_EN } from "./guided-en";
 import { HEARD_EN } from "./heard-en";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -1135,39 +1136,7 @@ export const en = {
       leaving: "…",
       leaveFailed: "The skill could not be left: try again once the answer is done.",
     },
-    guided: {
-      said: {
-        apply: "Validate",
-        edit: (title: string) => `Edit: « ${title} »`,
-        reject: "Ignore",
-        reread: "Reanalyse",
-        skip: "Skip",
-        stop: "Stop",
-        resume: "Resume",
-      },
-      moved: {
-        apply: "Proposal applied.",
-        edit: "Proposal applied with your title.",
-        reject: "Proposal ignored.",
-        skip: "Feedback skipped: its needs stay open.",
-      },
-      refused: {
-        not_on_screen:
-          "This proposal is no longer the one on screen: the session moved on (from Flux or another message). Here is where it stands.",
-        nothing_waiting: "No proposal is waiting for your decision.",
-        not_paused: "The session is not paused: nothing to resume.",
-        busy: "An analysis is already running: try again once it is done.",
-        title: "Title refused, nothing changed:",
-        unavailable: "The guided analysis is not available here.",
-      },
-      titleProblems: {
-        empty: "the title is empty.",
-        too_long: "the title is too long.",
-        unchanged: "the title is the proposed one.",
-        not_editable: "this proposal has no title to edit.",
-      },
-      nothing: "No feedback to analyse: all of it has been read.",
-    },
+    guided: GUIDED_EN,
     moves: {
       label: "Effect on the ranking",
       simulation: "Simulation: nothing changed in the ranking.",
@@ -1564,7 +1533,7 @@ export const en = {
         place: (need: string, from: string | null, to: string) =>
           from ? `Place the need of ${need} in ${to} (it leaves ${from})` : `Place the need of ${need} in ${to}`,
         release: (need: string, from: string | null, choice: NeedAside | null) =>
-          `Take the need of ${need} out of ${from ?? "its request"}: ${choice === "later" ? "it comes back later" : "no follow-up"}`,
+          `Take the need of ${need} out of ${from ?? "its request"}${choice === null ? "" : choice === "later" ? ": it comes back later" : ": no follow-up"}`,
         merge: (absorbed: string, into: string, needs: number) =>
           `Merge ${absorbed} into ${into}: ${plural(needs, "need moved", "needs moved")}`,
         move: (request: string, from: string | null, to: string) =>
@@ -1601,7 +1570,14 @@ export const en = {
       undoneChange: "Change undone.",
       staleChange: `Stale: the analysis changed since the proposal, nothing was applied. Ask ${BRAND.name} to propose again.`,
       types: { request: "Request", theme: "Theme", need: "Need", feedback: "Feedback" },
-      statuses: { waiting: "waiting", applied: "applied", rejected: "ignored", stale: "stale", done: "done by you" },
+      statuses: {
+        waiting: "waiting",
+        applied: "applied",
+        rejected: "ignored",
+        stale: "stale",
+        done: "done by you",
+        replaced: "replaced",
+      },
       before: "Before",
       after: "After",
       waiting: "Nothing changes without your decision.",
@@ -1612,13 +1588,33 @@ export const en = {
       applying: "Applying…",
       edit: "Edit",
       editLabel: "Title to apply",
+      later: "Later",
+      excluded: "No follow-up",
+      editTitle: "The title",
+      editNeed: "The need",
+      needLabel: "The need, in your words",
+      kindLabel: "Kind",
+      kindSame: "unchanged",
+      needProblems: {
+        short: (min: number) => `${min} characters at least.`,
+        too_long: (max: number) => `${max} characters at most.`,
+        unchanged: "Nothing changed: edit the text or the kind.",
+      },
       confirm: "Confirm",
       cancel: "Cancel",
       reject: "Ignore",
+      /** « Ignore » on a need taken out of its request: said as its result, the need stays where it is. */
+      keepIn: (request: string) => `Keep in ${request}`,
       applied: (title: string) => `Applied: « ${title} ».`,
       rejected: "Ignored: nothing changed.",
       stale: `Stale: the title changed since the proposal, nothing was applied. Ask ${BRAND.name} to propose again.`,
       done: "Already done by you on a page: this proposal is closed, nothing more to apply.",
+      replaced: `Replaced by ${BRAND.name}'s proposal for this need: nothing was applied.`,
+      released: {
+        later: (need: string, from: string) =>
+          `Done: the need « ${need} » leaves ${from}. I keep it for later: it will come back with the waiting needs.`,
+        excluded: (need: string, from: string) => `Done: the need « ${need} » leaves ${from} and has no follow-up.`,
+      },
       undo: "Undo the rename",
       undone: "Rename undone.",
       open: (key: string) => `Open ${key}`,
@@ -1628,7 +1624,7 @@ export const en = {
       newTitle: "Title",
       newDescription: "Description",
       newNeeds: (n: number) => (n === 1 ? "The need it will hold" : `The ${n} needs it will hold`),
-      recovered: "Completed by code: the model failed to answer twice.",
+      recovered: "The model did not answer after two tries: code completed this request.",
     },
     edit: {
       menu: "Edit",
@@ -1845,60 +1841,6 @@ export const en = {
       working: `${BRAND.name} is reading the feedback and preparing its proposal…`,
       reading: (key: string) => `${BRAND.name} is reading ${key}…`,
       readingHint: `${BRAND.name} is reading this feedback in the chat: the reading shows here as soon as it is ready.`,
-      story: {
-        placed: (need: string, request: string) => `Done: the need « ${need} » joins ${request}.`,
-        created: (title: string, edited: boolean) =>
-          `Done: the request « ${title} » is created${edited ? " with your title" : ""}.`,
-        reread: "Proposal set aside: I am reading this feedback again.",
-        queued: (waiting: string, named: string) =>
-          `A proposal on ${waiting} still waits for your decision: ${named} comes right after.`,
-        following: "Next feedback.",
-        took: (key: string, again: boolean) => `${again ? "I read again" : "I analysed"} ${key}`,
-        nothing: "nothing to propose.",
-        praise: "it's a compliment 🙂",
-        flaggedNow: "Careful: this feedback holds instructions aimed at me. I ignore them.",
-        flaggedEnd: (keys: string, _n: number) =>
-          `${keys} held instructions aimed at me: I ignored them, nothing is written from their words.`,
-        happy: "is happy:",
-        found: (needs: number) => `I find ${needs} ${needs === 1 ? "need" : "needs"} in it.`,
-        first: "Let's start with the first.",
-        another: "This feedback has another proposal:",
-        total: (f: { feedback: number; needs: number; joins: number; creates: number }) => {
-          const parts = [
-            f.joins ? `${f.joins} ${f.joins > 1 ? "join" : "joins"} existing requests` : "",
-            f.creates ? `${f.creates} new ${f.creates > 1 ? "requests" : "request"}` : "",
-          ].filter(Boolean);
-          const detail = parts.length ? ` (${parts.join(", ")})` : "";
-          if (f.needs === 0) return `I analysed ${f.feedback} feedback: nothing to place.`;
-          return `I analysed ${f.feedback} feedback and found ${f.needs} ${f.needs === 1 ? "need" : "needs"}${detail}.`;
-        },
-      },
-      progress: (taken: number, total: number) => `Feedback ${taken} of ${total}`,
-      step: (step: number, steps: number) => `Proposal ${step} of ${steps}`,
-      paused: {
-        po: "Session stopped. « Resume » comes back where you were.",
-        provider: "The model server stopped answering. « Resume » reads the same feedback again once it answers.",
-        quiet: `${BRAND.name} passed over a few feedback with nothing to propose. « Resume » goes on with the queue.`,
-      },
-      done: "The queue is done: every feedback was read.",
-      tally: {
-        applied: (n: number) => `${n} applied`,
-        edited: (n: number) => `${n} edited`,
-        rejected: (n: number) => `${n} ignored`,
-        skipped: (n: number) => `${n} skipped`,
-        stale: (n: number) => `${n} stale`,
-        reread: (n: number) => `${n} reanalysed`,
-        done: (n: number) => `${n} done by you`,
-      },
-      tallyLabel: "Your decisions",
-      notes: {
-        read_failed: "Reading invalid twice: this feedback stays unread.",
-        kept: "This feedback holds a need you already validated: its reading is yours, it is not read again. Its open needs are proposed again.",
-        nothing_to_place: "Nothing to place: this feedback asks for nothing.",
-        flagged: `Flagged feedback (suspicious instruction): ${BRAND.name} writes nothing from its words.`,
-        flagged_only: "Its needs join no existing request: they stay open.",
-        recovered: "A request completed by code: the model failed to answer twice.",
-      },
     },
   },
 } satisfies Dictionary;

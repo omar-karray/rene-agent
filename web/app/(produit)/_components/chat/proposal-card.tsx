@@ -2,13 +2,14 @@
 
 import { useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, Check, Pencil, RotateCcw, Undo2, X } from "lucide-react";
+import { ArrowRight, Ban, Check, Clock, Pencil, RotateCcw, Undo2, X, type LucideIcon } from "lucide-react";
 import { useT } from "@/components/locale";
 import { ObjectKey } from "@/components/object-key";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { api } from "@/lib/api";
+import { Textarea } from "@/components/ui/textarea";
+import { ApiError, api } from "@/lib/api";
 import type { PreviewView } from "@/lib/assistant";
 import {
   MAX_TITLE,
@@ -19,44 +20,72 @@ import {
   useHistory,
   useProposal,
   useUndo,
-  type DecisionAction,
+  type NeedKind,
   type ProposalView,
 } from "@/lib/changes";
+import type { CardAnswer } from "@/lib/guided";
 import type { Dictionary } from "@/lib/i18n/fr";
 import { parseKey } from "@/lib/keys";
-import { proposalLine, proposalValues } from "@/lib/proposal-line";
+import {
+  STATEMENT,
+  answerOf,
+  cardButtons,
+  cardRefusal,
+  decisionOf,
+  needEdit,
+  keepInLabel,
+  proposalLine,
+  proposalValues,
+  replacementLine,
+  type CardButton,
+  type CardPress,
+} from "@/lib/proposal-line";
+import { cn } from "@/lib/utils";
 import { AiBlock, AiChip, AiText } from "../ai";
 import { ErrorNote } from "../error-note";
 import { PANEL_TRIGGER } from "../feedback-sheet";
 import { MovesList } from "./moves-list";
 import { KeyedText, useOpenRef } from "./refs";
 
+type Words = Dictionary["changes"]["proposal"];
+
+const ICONS: Record<CardButton, LucideIcon> = {
+  apply: Check,
+  edit: Pencil,
+  later: Clock,
+  excluded: Ban,
+  reread: RotateCcw,
+  reject: X,
+};
+
+/** What « Modifier » opens: a new request's title, or the need's own words (LN.4). */
+type Editing = "title" | "need";
+
 /**
  * A change René proposed (ADR-063, René v2.3, P7): one card for every operation (rename, merge, move, « Pas une
- * demande », priority, a new request). It shows the diff, then Appliquer / Ignorer, and Modifier where there is a title
- * to write (a rename, a new request: the PO writes her own; the other operations have nothing to edit). In the chat the
- * decision goes to `POST /proposals/{id}/decision`, the only way to resume the proposal's graph; in the guided analysis
- * (`onDecide`) to the session, which applies it and moves on: the model never applies anything. René's words are
- * violet (a proposed title, a new request's description and needs, with who wrote them); the diff of the other
- * operations is code's (keys, titles as shown, the needs it moves), and so are a priority proposal's moves (`preview`,
- * computed when it was proposed): neutral ink.
+ * demande », priority, a new request, a need taken out of its request). It shows the diff, then its answers
+ * (`cardButtons`): Appliquer / Ignorer, Modifier where there is a title to write (a rename, a new request: the PO writes
+ * their own), « Plus tard » / « Sans suite » on a need taken out of its request (the PO's choice at the click, ADR-113).
+ * In the chat the decision goes to `POST /proposals/{id}/decision`, the only way to resume the proposal's graph.
+ *
+ * In the guided analysis (`onDecide`, rev 2 layer 4a) the card is a need's: Valider · Modifier · Plus tard · Sans suite
+ * · Réanalyser go to the session, which applies them and moves on (the model never applies anything); Modifier opens a
+ * new request's title or the need's own words (« Modifier le besoin », LN.4), its placement proposed again after.
+ *
+ * René's words are violet (a proposed title, a new request's description and needs, with who wrote them); the diff of
+ * the other operations is code's (keys, titles as shown, the needs it moves), and so are a priority proposal's moves
+ * (`preview`, computed when it was proposed): neutral ink. A card René's own card replaced (« remplacée ») stays, muted.
  */
 export function ProposalCard({
   proposalId,
   preview,
   onDecide,
-  onReread,
   decidable = true,
 }: {
   proposalId: number;
   preview?: PreviewView;
-  /** Where the decision goes instead of the proposal's own route (the guided analysis, P7; René's chat, TC.37). */
-  onDecide?: (action: DecisionAction, title?: string) => Promise<unknown>;
-  /**
-   * The guided analysis's card (TC.37): « Valider » for apply, and « Réanalyser », René reads the feedback again and
-   * proposes again (the session sets this card aside).
-   */
-  onReread?: () => Promise<unknown>;
+  /** The guided analysis's card (P7, TC.37): the PO's answer goes to the session instead of the proposal's own route. */
+  onDecide?: (answer: CardAnswer) => Promise<unknown>;
   /** False: the card shows, without its answers (a chat entry the guided session moved past, TC.37). */
   decidable?: boolean;
 }) {
@@ -65,27 +94,22 @@ export function ProposalCard({
   const queryClient = useQueryClient();
   const openRef = useOpenRef();
   const proposal = useProposal(proposalId);
-  const [editing, setEditing] = useState(false);
-  const [rereading, setRereading] = useState(false);
-  const reread = async () => {
-    if (!onReread) return;
-    setRereading(true);
-    try {
-      await onReread();
-    } finally {
-      setRereading(false);
-    }
-  };
+  const [editing, setEditing] = useState<Editing | null>(null);
+  const guided = onDecide !== undefined;
   const decide = useMutation({
-    mutationFn: async ({ action, title }: { action: DecisionAction; title?: string }) => {
-      if (!onDecide) return api.decideProposal(proposalId, action, title);
-      await onDecide(action, title); // the session refreshes what its decision touched
-      return null;
+    mutationFn: async (press: CardPress) => {
+      if (onDecide) {
+        const answer = answerOf(press);
+        if (answer) await onDecide(answer); // the session refreshes what its decision touched
+        return null;
+      }
+      const decision = decisionOf(press);
+      return decision ? api.decideProposal(proposalId, decision) : null;
     },
-    // Refused (409): the card closed meanwhile (« déjà fait par vous »): show it as it stands now.
+    // Refused (409): the card closed meanwhile (« déjà fait par vous », « remplacée »): show it as it stands now.
     onError: () => void queryClient.invalidateQueries({ queryKey: ["proposal", proposalId] }),
     onSuccess: (view: ProposalView | null) => {
-      setEditing(false);
+      setEditing(null);
       if (view === null) return;
       queryClient.setQueryData(["proposal", proposalId], view);
       // Applied: every screen that shows the touched objects goes stale (the page behind the chat shows the change).
@@ -100,14 +124,32 @@ export function ProposalCard({
   const waiting = view.status === "waiting";
   const answerable = waiting && decidable;
   const rename = view.operation === "rename";
-  const editable = rename || view.operation === "create";
+  const need = needOf(view);
+  // Modifier: a new request's title first (its need's words one tab away, in the guided analysis), a need's words.
+  const edits: Editing[] = guided
+    ? view.operation === "create"
+      ? need
+        ? ["title", "need"]
+        : ["title"]
+      : need
+        ? ["need"]
+        : []
+    : rename || view.operation === "create"
+      ? ["title"]
+      : [];
+  const buttons = cardButtons(view.operation, guided).filter((b) => b !== "edit" || edits.length > 0);
+  // « Ignorer » on a need taken out of its request reads as its result, so it is never taken for « Sans suite »
+  const keepIn = keepInLabel(view.operation, view.detail, p.keepIn);
+  // A refusal the card says calmly (422: a choice or a need's words not taken); any other error as one.
+  const refusal = decide.error instanceof ApiError ? cardRefusal(decide.error.status, decide.error.message) : null;
+  const pending = decide.isPending ? decide.variables.button : null;
   // A new request exists once applied: until then its key names nothing to open. A need (BES-n) has no panel yet.
   const exists = (view.operation !== "create" || view.status === "applied") && target.type !== "need";
 
   return (
     <article className="flex flex-col gap-3 rounded-lg border bg-background p-3 text-sm">
       <header className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="flex flex-wrap items-center gap-2 font-semibold">
+        <h3 className={cn("flex flex-wrap items-center gap-2 font-semibold", view.status === "replaced" && "text-muted-foreground")}>
           {p.titles[view.operation]}
           {/* The target opens in the side panel, beside René's window (TU.9): the page stays where it is. */}
           {exists ? (
@@ -130,51 +172,135 @@ export function ProposalCard({
         <Badge variant={waiting ? "secondary" : "outline"}>{p.statuses[view.status]}</Badge>
       </header>
 
-      <Diff view={view} preview={preview} t={t} />
+      {/* « Remplacée »: René's own card for that need, below in the thread, is the one to decide. */}
+      <div className={cn(view.status === "replaced" && "opacity-60")}>
+        <Diff view={view} preview={preview} t={t} />
+      </div>
 
-      {answerable && !editing && (
+      {answerable && editing === null && (
         <>
           <p className="rounded-md bg-muted/60 px-2 py-1.5 text-xs">{p.waiting}</p>
           <footer className="flex flex-wrap items-center gap-2">
-            <Button size="sm" disabled={decide.isPending || rereading} onClick={() => decide.mutate({ action: "apply" })}>
-              <Check aria-hidden />
-              {decide.isPending && decide.variables.action === "apply" ? p.applying : onReread ? p.validate : p.apply}
-            </Button>
-            {editable && (
-              <Button size="sm" variant="outline" disabled={decide.isPending} onClick={() => setEditing(true)}>
-                <Pencil aria-hidden />
-                {p.edit}
-              </Button>
-            )}
-            {onReread && (
-              <Button size="sm" variant="outline" disabled={decide.isPending || rereading} onClick={() => void reread()}>
-                <RotateCcw aria-hidden />
-                {rereading ? p.rereading : p.reread}
-              </Button>
-            )}
-            <Button size="sm" variant="ghost" disabled={decide.isPending || rereading} onClick={() => decide.mutate({ action: "reject" })}>
-              <X aria-hidden />
-              {p.reject}
-            </Button>
+            {buttons.map((button) => {
+              const Icon = ICONS[button];
+              return (
+                <Button
+                  key={button}
+                  size="sm"
+                  variant={variantOf(button, guided)}
+                  disabled={decide.isPending}
+                  onClick={() => (button === "edit" ? setEditing(edits[0]) : decide.mutate({ button }))}
+                >
+                  {!(button === "reject" && keepIn) && <Icon aria-hidden />}
+                  {button === "reject" && keepIn ? keepIn : labelOf(button, guided, pending === button, p)}
+                </Button>
+              );
+            })}
           </footer>
         </>
       )}
-      {answerable && editing && editable && (
-        <EditForm
-          view={view}
-          pending={decide.isPending}
-          onCancel={() => setEditing(false)}
-          onSubmit={(title) => decide.mutate({ action: "edit", title })}
-        />
+      {answerable && editing !== null && (
+        <div className="flex flex-col gap-2">
+          {edits.length > 1 && (
+            <div role="group" className="flex w-fit gap-0.5 rounded-lg border p-0.5">
+              {edits.map((mode) => (
+                <Button
+                  key={mode}
+                  type="button"
+                  size="xs"
+                  variant={editing === mode ? "secondary" : "ghost"}
+                  aria-pressed={editing === mode}
+                  onClick={() => setEditing(mode)}
+                >
+                  {mode === "title" ? p.editTitle : p.editNeed}
+                </Button>
+              ))}
+            </div>
+          )}
+          {editing === "title" ? (
+            <EditForm
+              view={view}
+              pending={decide.isPending}
+              onCancel={() => setEditing(null)}
+              onSubmit={(title) => decide.mutate({ button: "edit", title })}
+            />
+          ) : (
+            <NeedForm
+              statement={need?.statement ?? ""}
+              pending={decide.isPending}
+              onCancel={() => setEditing(null)}
+              onSubmit={(edit) => decide.mutate({ button: "edit_need", ...edit, ...(need ? { need: need.id } : {}) })}
+            />
+          )}
+        </div>
       )}
 
       {view.status === "applied" && <Applied view={view} />}
       {view.status === "rejected" && <p className="text-xs text-muted-foreground">{p.rejected}</p>}
       {view.status === "stale" && <p className="text-xs text-warn">{rename ? p.stale : p.staleChange}</p>}
       {view.status === "done" && <p className="text-xs text-muted-foreground">{p.done}</p>}
-      {decide.isError && <ErrorNote error={decide.error} byStatus={{ 409: p.conflict }} />}
+      {view.status === "replaced" &&
+        (view.replaced_by != null ? (
+          <ReplacedBy proposalId={view.replaced_by} />
+        ) : (
+          <p className="text-xs text-muted-foreground">{p.replaced}</p>
+        ))}
+      {refusal ? (
+        <p role="status" className="text-xs text-warn">
+          {refusal === "choice" ? t.chat.guided.card.refusedChoice : t.chat.guided.card.refusedNeed}
+        </p>
+      ) : (
+        decide.isError && <ErrorNote error={decide.error} byStatus={{ 409: p.conflict }} />
+      )}
     </article>
   );
+}
+
+/**
+ * The need a card shows, for « Modifier le besoin » (sent with its id, the API's `need`): a placement's, or the one need
+ * a new request of the guided analysis would hold.
+ */
+function needOf(view: ProposalView): { id: number; statement: string } | null {
+  if (view.operation === "place" || view.operation === "release") return view.detail.need ?? null;
+  const needs = createAnnex(view)?.needs ?? [];
+  return needs.length === 1 ? needs[0] : null;
+}
+
+/**
+ * A card closed « remplacée » names the card that replaced it (René's own, for the same need, below in the thread): what
+ * it does, by key. Nothing was applied by this one.
+ */
+function ReplacedBy({ proposalId }: { proposalId: number }) {
+  const t = useT();
+  const p = t.changes.proposal;
+  const replacement = useProposal(proposalId);
+  if (!replacement.data) return <p className="text-xs text-muted-foreground">{p.replaced}</p>;
+  const what = replacementLine(replacement.data, p.lines, p.titles);
+  return (
+    <p className="text-xs text-muted-foreground">
+      <KeyedText text={t.chat.guided.card.replacedBy(what)} bare />
+    </p>
+  );
+}
+
+/** Valider first; « Plus tard » leads a « take it out » card; Ignorer stays quiet. */
+function variantOf(button: CardButton, guided: boolean): "default" | "outline" | "ghost" {
+  if (button === "apply" || (button === "later" && !guided)) return "default";
+  return button === "reject" ? "ghost" : "outline";
+}
+
+function labelOf(button: CardButton, guided: boolean, pending: boolean, p: Words): string {
+  switch (button) {
+    case "apply":
+      return pending ? p.applying : guided ? p.validate : p.apply;
+    case "reread":
+      return pending ? p.rereading : p.reread;
+    case "later":
+    case "excluded":
+      return pending ? p.applying : p[button];
+    default:
+      return p[button];
+  }
 }
 
 /**
@@ -360,8 +486,97 @@ function EditForm({
 }
 
 /**
+ * « Modifier le besoin » (LN.4): the need's own words, and its kind when the PO changes it, before its placement is
+ * proposed again. Checked as the API checks a need's sentence; nothing changed sends nothing.
+ */
+function NeedForm({
+  statement,
+  pending,
+  onCancel,
+  onSubmit,
+}: {
+  statement: string;
+  pending: boolean;
+  onCancel: () => void;
+  onSubmit: (edit: { statement?: string; kind?: NeedKind }) => void;
+}) {
+  const t = useT();
+  const p = t.changes.proposal;
+  const [text, setText] = useState(statement);
+  const [kind, setKind] = useState<NeedKind | null>(null);
+  const edit = needEdit(text, statement, kind);
+  const problem = typeof edit === "string" ? edit : null;
+  const note =
+    problem === "short"
+      ? p.needProblems.short(STATEMENT.min)
+      : problem === "too_long"
+        ? p.needProblems.too_long(STATEMENT.max)
+        : problem === "unchanged" && text !== statement
+          ? p.needProblems.unchanged
+          : null;
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (typeof edit !== "string") onSubmit(edit);
+  };
+  const kinds: (NeedKind | null)[] = [null, "feature", "bug"];
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-2">
+      <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+        {p.needLabel}
+        {/* One sentence, wrapped as it reads: Enter sends it, Escape leaves it. */}
+        <Textarea
+          autoFocus
+          lang="fr"
+          rows={2}
+          value={text}
+          maxLength={STATEMENT.max + 50}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") onCancel();
+            if (e.key === "Enter" && !e.shiftKey) {
+              e.preventDefault();
+              e.currentTarget.form?.requestSubmit();
+            }
+          }}
+          aria-invalid={note !== null}
+          className="min-h-0 text-foreground"
+        />
+      </label>
+      <div role="radiogroup" aria-label={p.kindLabel} className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
+        <span className="mr-1">{p.kindLabel}</span>
+        {kinds.map((value) => (
+          <Button
+            key={value ?? "same"}
+            type="button"
+            size="xs"
+            role="radio"
+            aria-checked={kind === value}
+            variant={kind === value ? "secondary" : "ghost"}
+            onClick={() => setKind(value)}
+          >
+            {value === null ? p.kindSame : p.values[value]}
+          </Button>
+        ))}
+      </div>
+      {note && <p className="text-xs text-warn">{note}</p>}
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" size="sm" disabled={problem !== null || pending}>
+          <Check aria-hidden />
+          {pending ? p.applying : p.confirm}
+        </Button>
+        <Button type="button" size="sm" variant="ghost" disabled={pending} onClick={onCancel}>
+          <X aria-hidden />
+          {p.cancel}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+/**
  * What was applied and, while the change can still be undone, its « Annuler » (via the chat). A rename says the title
- * applied; the other operations say « Appliquée » (the card above still shows what they did).
+ * applied; a need taken out of its request, where it went (the PO's choice, §3.10 H); the other operations say
+ * « Appliquée » (the card above still shows what they did).
  */
 function Applied({ view }: { view: ProposalView }) {
   const t = useT();
@@ -370,10 +585,16 @@ function Applied({ view }: { view: ProposalView }) {
   const undo = useUndo("chat");
   const entry = history.data?.find((e) => e.id === view.entry_id);
   const rename = view.operation === "rename";
+  const { choice, need, source } = view.detail;
+  const said = rename
+    ? p.applied(view.applied ?? "")
+    : view.operation === "release" && choice && need && source
+      ? p.released[choice](need.statement, source.key)
+      : p.appliedChange;
   return (
     <div className="flex flex-col gap-2">
       <p className="flex flex-wrap items-center gap-2 text-xs text-ok">
-        <span lang="fr">{rename ? p.applied(view.applied ?? "") : p.appliedChange}</span>
+        <span lang="fr">{said}</span>
         {entry?.undo.possible && (
           <Button size="xs" variant="outline" className="ml-auto" disabled={undo.isPending} onClick={() => undo.mutate(entry.id)}>
             <Undo2 aria-hidden />

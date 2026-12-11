@@ -29,7 +29,8 @@ the change service applies a proposal once whatever happens (`Changes.decide`). 
 session that is neither paused nor crashed.
 
 **The view** says what the page shows: the status (`idle`: never started; `waiting`: a proposal on screen;
-`paused`: stopped, with why; `running`: a step runs now; `crashed`: a step died, « Reprendre » runs it on;
+`paused`: stopped, with why; `running`: a step runs now (`waiting_model`: it waits for the model another
+person's step holds); `crashed`: a step died, « Reprendre » runs it on;
 `done`: the queue went through), the progress through the queue, the current feedback and its proposal's place
 among its proposals, what the PO was told of each feedback taken, the tally of her decisions, the feedback
 passed over because another person held them, and how many feedback a new session would take: the new ones
@@ -40,6 +41,7 @@ import asyncio
 import logging
 import time
 from collections import defaultdict
+from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any, Literal, cast
 from weakref import WeakKeyDictionary
@@ -51,6 +53,7 @@ from langgraph.types import Command, StateSnapshot
 from pydantic import BaseModel
 
 from app.analysis.context import RUN_GRAPH
+from app.analysis.guided.decisions import card_answered, edit_args, need_edited
 from app.analysis.guided.graph import (
     GRAPH_NAME,
     SESSION,
@@ -63,7 +66,7 @@ from app.analysis.guided.graph import (
     build_graph,
 )
 from app.analysis.guided.queue import Note, Progress, Scope, progress, queue_of
-from app.analysis.guided.states import status_counts
+from app.analysis.guided.states import FeedbackFacts, status_counts
 from app.runtime.calls import CallLog
 from app.runtime.recorder import StepRecorder
 
@@ -94,6 +97,7 @@ class _Gates:
 
     model: asyncio.Lock = field(default_factory=asyncio.Lock)
     steps: defaultdict[str, asyncio.Lock] = field(default_factory=lambda: defaultdict(asyncio.Lock))
+    holder: str | None = None  # the session whose step holds the model now
 
 
 _gates: WeakKeyDictionary[asyncio.AbstractEventLoop, _Gates] = WeakKeyDictionary()
@@ -106,6 +110,13 @@ def _gates_here() -> _Gates:
 def is_running(session: str) -> bool:
     """Whether a step of this session runs now, in this process."""
     return _gates_here().steps[session].locked()
+
+
+def waits_for_model(session: str) -> bool:
+    """Whether a step of this session waits for the model, which another person's step holds (« Le modèle
+    termine l'analyse d'un autre utilisateur »)."""
+    gates = _gates_here()
+    return is_running(session) and gates.model.locked() and gates.holder != session
 
 
 class PauseView(BaseModel):
@@ -123,15 +134,23 @@ class Found(BaseModel):
     joins: int = 0
     creates: int = 0
     flagged: list[int] = []  # the feedback whose text held an instruction aimed at the AI (rule 11), in order
+    # Of the taken feedback's needs, those set aside now (« Parmi eux : {l} gardés pour plus tard, {s} sans
+    # suite. »): read from the rows, so a need set aside then placed meanwhile is not counted.
+    later: int = 0
+    excluded: int = 0
 
 
-def found_in(seen: list[Seen]) -> Found:
+def found_in(seen: list[Seen], facts: Sequence[FeedbackFacts] = ()) -> Found:
+    taken = {s["feedback_id"] for s in seen}
+    aside = [n for f in facts if f.id in taken for n in f.needs if n.request_id is None]
     return Found(
         feedback=len(seen),
         needs=sum(s.get("needs", 0) for s in seen),
         joins=sum(s.get("joins", 0) for s in seen),
         creates=sum(s.get("creates", 0) for s in seen),
         flagged=[s["feedback_id"] for s in seen if "flagged" in s["notes"]],
+        later=sum(1 for n in aside if n.later and not n.excluded),
+        excluded=sum(1 for n in aside if n.excluded),
     )
 
 
@@ -152,6 +171,12 @@ class GuidedView(BaseModel):
     claimed: list[Claimed] = []  # passed over: another person's session held them
     pause: PauseView | None = None
     run_id: int | None = None  # the last step's run (its call log, in the console)
+    # `running`, and waiting for the model another person's step holds: it starts as soon as the model is free
+    waiting_model: bool = False
+    aside: int = 0  # the needs the PO's last answer set aside (« Plus tard », « Sans suite », « Passer »)
+    # The PO's last answer found the feedback taken by another person: nothing was applied (« Un autre
+    # utilisateur vient de décider ce besoin »).
+    by_other: bool = False
 
 
 # ── Reading the session ─────────────────────────────────────────────────────────────────────────────
@@ -193,8 +218,11 @@ def view_of(
     *,
     partial: int = 0,
     running: bool = False,
+    waiting_model: bool = False,
+    facts: Sequence[FeedbackFacts] = (),
 ) -> GuidedView:
     status = status_of(snapshot, running)
+    waiting_model = waiting_model and status == "running"
     if status == "idle":
         return GuidedView(status=status, unread=unread, partial=partial, run_id=run_id)
     values = cast(GuidedState, snapshot.values)
@@ -219,11 +247,14 @@ def view_of(
         notes=[] if current is None else current["notes"],
         reread_failed=on_card and values.get("reread_failed", False),
         seen=list(reversed(seen[-SEEN_SHOWN:])),
-        found=found_in(seen),
+        found=found_in(seen, facts),
         tally=values.get("tally", {}),
         claimed=values.get("claimed", []),
         pause=pause,
         run_id=run_id,
+        waiting_model=waiting_model,
+        aside=values.get("aside", 0),
+        by_other=values.get("by_other", False),
     )
 
 
@@ -239,6 +270,8 @@ async def session_view(
         run_id,
         partial=status_counts(facts)["partial"],
         running=not stepping and is_running(ctx.session),
+        waiting_model=not stepping and waits_for_model(ctx.session),
+        facts=facts,
     )
 
 
@@ -290,7 +323,11 @@ async def _exclusive(ctx: GuidedContext, given: Given) -> GuidedView:
     async def held() -> GuidedView:
         try:
             async with gates.model:
-                return await _step_once(ctx, given)
+                gates.holder = ctx.session
+                try:
+                    return await _step_once(ctx, given)
+                finally:
+                    gates.holder = None
         finally:
             lock.release()
 
@@ -315,9 +352,11 @@ async def start(
     *,
     scope: Scope = "new",
     named: list[int] | None = None,
+    again: bool = False,
 ) -> GuidedView:
     """A new session, run to its first proposal, over `scope` (the new feedback by default, or the partial
-    ones), or over the feedback `named` only, in that order, read or not; `first` (a feedback id) is read
+    ones), or over the feedback `named` only, in that order, read or not (`again`: read again, as the PO
+    asked: « je le réanalyse ? » « oui »); `first` (a feedback id) is read
     before the others (Flux's « Recevoir un retour client »). A session that waits (a proposal on screen, or
     paused) is answered as it is: « Reprendre » continues it; one that crashed is run on. Raises `Busy` while
     a step of the session runs."""
@@ -326,19 +365,48 @@ async def start(
         return await session_view(ctx)
     if status == "crashed":
         return await _exclusive(ctx, None)
-    given: GuidedState = {"first": first, "scope": scope, "named": list(named or [])}
+    given: GuidedState = {
+        "first": first,
+        "scope": scope,
+        "named": list(named or []),
+        "again": list(named or []) if again else [],
+    }
     return await _exclusive(ctx, given)
 
 
 async def decide(ctx: GuidedContext, decision: GuidedDecision) -> GuidedView:
     """The PO's answer to the proposal on screen, then on to the next. Another proposal's answer resumes
-    nothing. Raises `TitleRefused`, `EditRefused` (an edit refused before anything runs), `Busy`."""
+    nothing. Raises `TitleRefused`, `EditRefused` (an edit refused before anything runs), `ChoiceRefused` (a
+    « oui » to a card that needs « plus tard » or « sans suite »), `NeedEditRefused`, `Busy`."""
     waiting = waiting_for(await _snapshot(ctx))
     if waiting is None or waiting["kind"] != "proposal" or waiting["proposal_id"] != decision.proposal_id:
         return await session_view(ctx)
-    if decision.action == "edit":
-        await ctx.changes.check_decision(decision.proposal_id, decision.change_decision())
+    if decision.action in ("apply", "edit"):  # the card René's replaced it with, if he did (`ChoiceRefused`)
+        card, _ = await card_answered(ctx.changes, decision.proposal_id)
+        await ctx.changes.check_decision(card, decision.change_decision())
+    if decision.action == "edit_need":  # NeedEditRefused: which need, or its words, not right
+        need = await need_edited(ctx.changes, decision.proposal_id, decision.need)
+        edit_args(need, decision.statement, decision.kind)
     return await _exclusive(ctx, Command(resume=decision.model_dump(mode="json")))
+
+
+async def go_on(ctx: GuidedContext) -> GuidedView | None:
+    """René's card replaced the one the session waits on (`Changes._replace`), and the PO decided his on its
+    own (its card's buttons, `POST /proposals/{id}/decision`): the session goes on to the next card, counting
+    how his ended (`apply_decision` answers the session's card through his). None when the session does not
+    wait on a card replaced so, or the card that replaced it still waits. Raises `Busy`."""
+    waiting = waiting_for(await _snapshot(ctx))
+    if waiting is None or waiting["kind"] != "proposal" or waiting.get("proposal_id") is None:
+        return None
+    proposal_id = int(waiting["proposal_id"])
+    card, replaced = await card_answered(ctx.changes, proposal_id)
+    found = await ctx.changes.proposal(card) if replaced else None
+    if found is None or found.status == "waiting" or found.id == proposal_id:
+        return None
+    answer = GuidedDecision(
+        proposal_id=proposal_id, action="reject"
+    )  # the card is closed: it decides nothing
+    return await _exclusive(ctx, Command(resume=answer.model_dump(mode="json")))
 
 
 async def resume(ctx: GuidedContext, next: int | None = None) -> GuidedView:

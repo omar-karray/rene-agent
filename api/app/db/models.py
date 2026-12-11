@@ -219,6 +219,7 @@ class ProposalStatus(StrEnum):
     REJECTED = "rejected"
     STALE = "stale"  # a target changed after it was proposed: never applied, René proposes again
     DONE = "done"  # the PO made that change on a page meanwhile (0030): « déjà fait par vous », never applied
+    REPLACED = "replaced"  # René's own card took its place for that need (0033): « remplacée », never applied
 
 
 class ChangeActor(StrEnum):

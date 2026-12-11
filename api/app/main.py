@@ -9,10 +9,10 @@ through Traefik unbuffered (T0.2).
 import asyncio
 import json
 import logging
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import Depends, FastAPI, Query
 from fastapi.responses import StreamingResponse
@@ -22,6 +22,7 @@ from app.activity.me import router as me_router
 from app.activity.roles import require_admin_to_write
 from app.activity.routes import router as activity_router
 from app.activity.scope import current_user
+from app.analysis.guided.routes import get_guided_follow
 from app.analysis.guided.routes import router as guided_router
 from app.analysis.routes import router as analysis_router
 from app.assistant.routes import router as assistant_router
@@ -29,6 +30,7 @@ from app.backlog.routes import router as backlog_router
 from app.backlog.webhooks import router as webhooks_router
 from app.bench.routes import router as bench_router
 from app.bench.set_routes import router as bench_sets_router
+from app.changes.routes import get_changes_after
 from app.changes.routes import router as changes_router
 from app.console.catalog import plug_console
 from app.console.checks import router as console_checks_router
@@ -122,11 +124,17 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     await dispose_engine()  # the engine is built on first use (app/db/session.py); close its pool
 
 
+# The listeners a lower layer leaves open, filled where the app is assembled so the lower layer imports
+# nothing of what sits on top of it: once the PO decided René's card that replaced the guided analysis's,
+# the session goes on (`ChangesContext.after`, rev 2 layer 4a).
+LISTENERS: dict[Callable[..., Any], Callable[..., Any]] = {get_changes_after: get_guided_follow}
+
 # Every request names its person (`Remote-User` from the production gate, `local` without one): the activity
 # feed records who did what (ADR-064, `app/activity/scope.py`).
 app = FastAPI(
     title=f"{brand.NAME} API", version=__version__, lifespan=lifespan, dependencies=[Depends(current_user)]
 )
+app.dependency_overrides.update(LISTENERS)
 app.include_router(health_router)
 app.include_router(activity_router)  # who did what (console), run ends for the chat's notices (ADR-064)
 app.include_router(me_router)  # the signed-in person and their sign-out, for the account menu (ADR-071)

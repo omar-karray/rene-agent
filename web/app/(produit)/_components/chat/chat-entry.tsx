@@ -119,10 +119,13 @@ export function Entry({
   entry,
   onRetry,
   onGuided,
+  latest,
 }: {
   entry: OtherEntry;
   onRetry: (question: string) => void;
   onGuided?: OnGuided;
+  /** The thread's latest entry: only there does René's question still wait for its answer. */
+  latest?: boolean;
 }) {
   const locale = useLocale();
   const t = DICTIONARIES[locale];
@@ -130,7 +133,7 @@ export function Entry({
     case "user":
       return <UserMessage entry={entry} locale={locale} />;
     case "answer":
-      return <Answer entry={entry} locale={locale} onGuided={onGuided} />;
+      return <Answer entry={entry} locale={locale} onGuided={onGuided} latest={latest} />;
     case "stopped":
       return (
         <div className="space-y-1">
@@ -369,10 +372,12 @@ function Answer({
   entry,
   locale,
   onGuided,
+  latest,
 }: {
   entry: Extract<ChatEntry, { kind: "answer" }>;
   locale: Locale;
   onGuided?: OnGuided;
+  latest?: boolean;
 }) {
   const t = DICTIONARIES[locale];
   const [copied, setCopied] = useState(false);
@@ -404,7 +409,7 @@ function Answer({
         </p>
       )}
       {entry.guided ? (
-        <GuidedStep step={entry.guided} onGuided={onGuided} />
+        <GuidedStep step={entry.guided} onGuided={onGuided} latest={latest} />
       ) : (
         <Body lang="fr">
           <AnswerMarkdown text={entry.text} allowed={entry.refs} />
