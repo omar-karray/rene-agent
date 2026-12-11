@@ -1,10 +1,10 @@
 """What the signed-in person may do: the developer console is read-only for reviewers (ADR-107).
 
-The gate (Authelia) names each person's groups in `Remote-Groups`, from its users file: `admins` (the
-owner) and `reviewers` (outside evaluators). A reviewer reads everything the console shows and tests René in
-the chat, but launches and changes nothing from the console: no run, reset, seed, generation, bench or eval
-launch, no model, provider or storage switch, no check that writes. The product's screens (the PO's
-approvals, renames, pushes) are not restricted here.
+The gate (René's own, ADR-122, `app/auth/`) names each person's group in `Remote-Groups`, from their account:
+`admins` (the owner) and `reviewers` (outside evaluators). A reviewer reads everything the console shows and
+tests René in the chat, but launches and changes nothing from the console: no run, reset, seed, generation,
+bench or eval launch, no model, provider or storage switch, no check that writes. The product's screens (the
+PO's approvals, renames, pushes) are not restricted here.
 
 **Enforced in the API, not only in the web.** The web greys the console's buttons from `GET /me`'s `can_act`;
 a request sent by hand gets the same 403 here. `tests/console/test_read_only.py` walks every route of the app:
@@ -25,7 +25,7 @@ from fastapi import Depends, HTTPException, Request
 
 from app.activity.scope import REMOTE_GROUPS, REMOTE_USER, gate_header, gate_username
 
-ADMINS = "admins"  # the users file's group that may act everywhere (`infra/prod/authelia/users.example.yml`)
+ADMINS = "admins"  # the group that may act everywhere (`app/db/models.py::AuthGroup`)
 READS = frozenset({"GET", "HEAD", "OPTIONS"})
 READ_ONLY = "read-only account: console actions are for admins"
 

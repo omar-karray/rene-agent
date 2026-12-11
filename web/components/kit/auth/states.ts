@@ -4,7 +4,7 @@
  * A screen opens in a view: ready, or one a gate sent the person to (`?state=` in the address: a session expired,
  * signed out, access denied; the form's own states, error, locked and loading, can be opened the same way so each is
  * seen and shot). The form then moves on its own: a try is loading, its result is ready again, an error or locked.
- * Where the person was going (`?rd=`, Authelia's name for it) is kept only as a path of this site.
+ * Where the person was going (`?rd=`, the name the gates use for it) is kept only as a path of this site.
  */
 
 export const SIGN_IN_VIEWS = ["ready", "loading", "error", "locked", "expired", "signed-out", "denied"] as const;

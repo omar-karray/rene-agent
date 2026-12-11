@@ -88,8 +88,9 @@ build: ## Build our images
 
 # Explicit, never at container start: a failed migration stops this command with its error instead of
 # looping the API, and a restored demo dump is never migrated behind the PO's back (app/db/migrate.py).
-migrate: ## Apply Alembic migrations + LangGraph's checkpoint tables (idempotent; run after a pull)
+migrate: ## Apply Alembic migrations + LangGraph's checkpoint tables, then the .env's sign-in accounts when missing (idempotent)
 	$(COMPOSE) exec copilot-api python -m app.db.migrate
+	$(COMPOSE) exec copilot-api python -m app.auth.accounts ensure-env
 
 # Embeddings (ADR-055): EmbeddingGemma on the self-hosted model server by default (EMBEDDINGS_BACKEND=server),
 # in process as the fallback (EMBEDDINGS_BACKEND=local). The fallback's files are the only model download
@@ -197,15 +198,15 @@ release: ## Build René's images here (linux/arm64), push them, deploy HEAD: mak
 	@test -n "$(RENE_REGISTRY)" -o "$(STEP)" = ship || { echo "usage: make release RENE_REGISTRY=ghcr.io/<owner> HOST=<ssh-alias> [STEP=images|ship|all|load|offline]"; exit 2; }
 	RENE_REGISTRY=$(RENE_REGISTRY) bash infra/prod/release.sh $(or $(STEP),all) $(HOST)
 
-# Who signed in to the beta (infra/prod/auth-activity.sh): Authelia's record of every attempt, read on the server over
-# SSH, nothing deployed for it. René's Activity page has what people changed; the sign-ins stay with the gate.
+# Who signed in to the beta (infra/prod/auth-activity.sh): René's record of every attempt (`auth_attempt`, ADR-122), read on
+# the server over SSH, nothing deployed for it. René's Activity page has what people changed; the sign-ins stay with the gate.
 auth-activity: ## Who signed in to the beta, when, failures: make auth-activity HOST=<ssh-alias> [DAYS=7] [WHO=<user>] [LIMIT=50]
 	@if [ -z "$(HOST)" ]; then $(MAKE) --no-print-directory auth-activity-help; \
 	else ssh $(HOST) 'bash -s -- $(or $(DAYS),7) "$(WHO)" $(or $(LIMIT),50)' < infra/prod/auth-activity.sh; fi
 
 auth-activity-help: ## What make auth-activity shows, its options and examples
 	@printf '%s\n' \
-	  "make auth-activity: who signed in to the beta, and when (Authelia's own record, read over SSH, read-only)" \
+	  "make auth-activity: who signed in to the beta, and when (René's own record, auth_attempt, read over SSH, read-only)" \
 	  "" \
 	  "  make auth-activity HOST=<ssh-alias> [DAYS=7] [WHO=<user>] [LIMIT=50]" \
 	  "" \
@@ -216,7 +217,7 @@ auth-activity-help: ## What make auth-activity shows, its options and examples
 	  "" \
 	  "Prints, in UTC:" \
 	  "  1. one line per person: successful and failed sign-ins, first and last successful one" \
-	  "  2. the latest attempts, newest first: when, who, ok or FAILED, factor, IP" \
+	  "  2. the latest attempts, newest first: when, who, outcome (ok, invalid, locked, throttled), IP" \
 	  "" \
 	  "Reading the IP: 172.18.0.1 is the server itself (our own checks); an outside address is a real visit." \
 	  "Several accounts one second apart are a script checking them, not people." \

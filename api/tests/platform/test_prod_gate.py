@@ -1,11 +1,13 @@
-"""The production gate (ADR-071): who the API believes acted, and the configuration that makes it true.
+"""The production gate (ADR-071, ADR-122): who the API believes acted, and the configuration that makes it
+true.
 
 `current_user` trusts `Remote-User` (app/activity/scope.py). That trust holds only if (1) the API refuses a
-header that is visibly ambiguous, and (2) in production nothing reaches the API from outside without Traefik
-first deleting every `Remote-*` header the client sent, then letting the gate (Authelia) set its own. (1) is
+header that is visibly ambiguous, and (2) nothing reaches the API from outside without Traefik first deleting
+every `Remote-*` header the client sent, then letting the gate (René's own, app/auth/) set its own. (1) is
 tested on the dependency; (2) on the files the server runs: infra/prod/compose.prod.yml merged over
-docker-compose.yml the way compose merges them, infra/prod/traefik/dynamic.yml and
-infra/prod/authelia/configuration.yml. Offline: the YAML is read, nothing is started.
+docker-compose.yml the way compose merges them, infra/prod/traefik/dynamic.yml, and the gate's open routes
+(app/auth/rules.py); the local stack's twin (infra/traefik/dynamic.yml) too. Offline: the YAML is read,
+nothing is started. What the gate answers, route by route: tests/auth/test_forward.py.
 """
 
 import re
@@ -26,12 +28,14 @@ from app.activity.scope import (
     acting_user,
     current_user,
 )
+from app.auth.rules import Access, Names, table
 from tests.support import paths
 
 ROOT = paths.REPO
 PROD = ROOT / "infra" / "prod"
 PUBLIC, LOOPBACK = "websecure", "ops"
 REMOTE_HEADERS = {"Remote-User", "Remote-Groups", "Remote-Name", "Remote-Email"}
+GATE = "rene-gate@file"
 
 
 # ── (1) the dependency ───────────────────────────────────────────────────────────────────────────────────
@@ -166,15 +170,16 @@ def test_every_public_request_loses_its_remote_headers_before_the_gate_sets_them
 ) -> None:
     flags = traefik_flags(services)
     public = flags[f"entrypoints.{PUBLIC}.http.middlewares"].split(",")
-    assert public[:2] == ["remote-strip@file", "authelia@file"]  # order matters: strip, then the gate
+    assert public[:2] == ["remote-strip@file", GATE]  # order matters: strip, then the gate
     assert flags[f"entrypoints.{LOOPBACK}.http.middlewares"].split(",")[0] == "remote-strip@file"
 
-    middlewares = load(PROD / "traefik" / "dynamic.yml")["http"]["middlewares"]
-    stripped = middlewares["remote-strip"]["headers"]["customRequestHeaders"]
-    assert stripped == dict.fromkeys(REMOTE_HEADERS, "")  # an empty value deletes the header in Traefik
-    gate = middlewares["authelia"]["forwardAuth"]
-    assert gate["address"].startswith("http://authelia:9091/")
-    assert set(gate["authResponseHeaders"]) == REMOTE_HEADERS
+    for dynamic in (PROD / "traefik" / "dynamic.yml", ROOT / "infra" / "traefik" / "dynamic.yml"):
+        middlewares = load(dynamic)["http"]["middlewares"]
+        stripped = middlewares["remote-strip"]["headers"]["customRequestHeaders"]
+        assert stripped == dict.fromkeys(REMOTE_HEADERS, ""), dynamic  # an empty value deletes the header
+        gate = middlewares["rene-gate"]["forwardAuth"]
+        assert gate["address"] == "http://copilot-api:8000/auth/forward", dynamic  # the stack's network
+        assert set(gate["authResponseHeaders"]) == REMOTE_HEADERS, dynamic
     # every header the API reads as the gate's (`current_user`, `GET /me`) is one the strip deletes first
     assert {REMOTE_USER, REMOTE_NAME, REMOTE_EMAIL, REMOTE_GROUPS} == REMOTE_HEADERS
 
@@ -233,9 +238,9 @@ def test_the_links_rene_gives_open_on_the_public_names(services: Services) -> No
     api = as_map(services["copilot-api"]["environment"])
     assert api["PLANE_PUBLIC_URL"] == "https://plane.${PUBLIC_DOMAIN}"
     assert api["MAILPIT_PUBLIC_URL"] == "https://mail.${PUBLIC_DOMAIN}"
-    # the account menu's sign-out: Authelia's portal, back to René (inside the session cookie's domain)
-    assert api["AUTH_PUBLIC_URL"] == "https://auth.${PUBLIC_DOMAIN}"
+    # René's sign-in page and its Origin check; the gate on whatever the .env says; one cookie for every name
     assert api["WEB_PUBLIC_URL"] == "https://app.${PUBLIC_DOMAIN}"
+    assert (api["AUTH_GATE"], api["AUTH_COOKIE_DOMAIN"]) == ("on", "${PUBLIC_DOMAIN}")
 
 
 def test_a_first_visit_to_plane_fits_its_own_rate_limit(services: Services) -> None:
@@ -254,45 +259,52 @@ def test_a_first_visit_to_plane_fits_its_own_rate_limit(services: Services) -> N
     assert labels[cache] == "public, max-age=86400"
 
 
-def test_authelia_denies_by_default_and_opens_only_the_listed_routes() -> None:
-    config = load(PROD / "authelia" / "configuration.yml")
-    rules = config["access_control"]["rules"]
-    assert config["access_control"]["default_policy"] == "deny"
-    bypass = [(r["domain"], tuple(r.get("resources", []))) for r in rules if r["policy"] == "bypass"]
-    assert bypass == [
-        ('auth.{{ env "PUBLIC_DOMAIN" }}', ()),  # the portal
-        ('{{ env "PUBLIC_DOMAIN" }}', ()),  # the parent: a redirect only
-        ('app.{{ env "PUBLIC_DOMAIN" }}', ("^/api/health/live$",)),  # the uptime probe
+def test_the_gate_denies_by_default_and_opens_only_the_listed_routes() -> None:
+    # ported from Authelia's `bypass` rules (beta.1), plus René's own sign-in page and its two POSTs
+    names = Names(app="app.p.invalid", parent="p.invalid", scheme="https")
+    opened = sorted(
+        (sorted(r.hosts), sorted(r.paths), r.prefixes, sorted(r.methods))
+        for r in table(names)
+        if r.access is Access.OPEN
+    )
+    assert opened == [
+        (["app.p.invalid"], ["/api/auth/session"], (), ["GET", "HEAD"]),  # who is signed in, read by the API
+        (["app.p.invalid"], ["/api/auth/sign-in", "/api/auth/sign-out"], (), ["POST"]),
+        (["app.p.invalid"], ["/api/health/live"], (), ["GET", "HEAD"]),  # the uptime probe
+        (["app.p.invalid"], ["/connexion", "/icon.svg"], ("/_next/static/",), ["GET", "HEAD"]),  # the page
+        (["p.invalid"], [], (), []),  # the parent: a redirect only
     ]
-    # every other rule names a group, never « anyone signed in »
-    assert all(r.get("subject") for r in rules if r["policy"] != "bypass")
+    # every other rule names a group (never « anyone signed in »), or refuses everyone
+    assert all(
+        r.access in {Access.MEMBERS, Access.ADMINS, Access.DENIED}
+        for r in table(names)
+        if r.access is not Access.OPEN
+    )
 
 
-def test_the_sign_in_page_wears_renes_logo_and_favicon(services: Services) -> None:
-    # Authelia's asset overrides (4.39: `server.asset_path`, `logo.png` and `favicon.ico`), mounted read-only
-    config = load(PROD / "authelia" / "configuration.yml")
-    target = config["server"]["asset_path"].rstrip("/")
-    assert f"./infra/prod/authelia/assets:{target}:ro" in services["authelia"]["volumes"]
-    assets = PROD / "authelia" / "assets"
-    assert (assets / "logo.png").read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
-    assert (assets / "favicon.ico").read_bytes().startswith(b"\x00\x00\x01\x00")  # an icon resource
-    assert config["theme"] == "dark"  # dark, like René's own default (PR #22)
+def test_authelia_is_gone_and_no_public_router_asks_the_gate_twice(services: Services) -> None:
+    assert "authelia" not in services
+    for name, router in routers(services).items():
+        assert GATE not in router.get("middlewares", "").split(","), name  # the entry point asks, once
 
 
-def test_the_example_users_file_holds_no_usable_hash() -> None:
-    users = load(PROD / "authelia" / "users.example.yml")["users"]
-    for user in users.values():
-        assert not user["password"].startswith("$argon2")
-        assert user["email"].endswith(".invalid")
-
-
-IMAGES = {".png", ".ico"}  # the sign-in page's logo and favicon (infra/prod/authelia/assets/)
+def test_locally_renes_routers_are_gated_and_the_loopback_entry_point_is_not() -> None:
+    local = load(ROOT / "docker-compose.yml")["services"]
+    found = routers(local)
+    for name in ("copilot-web-pub", "copilot-api-pub"):
+        assert found[name]["entrypoints"] == "web" and found[name]["middlewares"].split(",")[0] == GATE, name
+    for name in ("copilot-web", "copilot-api"):
+        assert found[name]["entrypoints"] == LOOPBACK and GATE not in found[name].get("middlewares", ""), name
+    flags = traefik_flags(local)
+    assert flags["entrypoints.web.http.middlewares"] == "remote-strip@file"
+    assert flags[f"entrypoints.{LOOPBACK}.http.middlewares"] == "remote-strip@file"
+    assert "127.0.0.1:8081:8081" in local["traefik"]["ports"]  # loopback only
 
 
 def test_no_address_or_secret_is_written_in_the_production_files() -> None:
     ipv4 = re.compile(r"\b(?!127\.0\.0\.1\b)(?:\d{1,3}\.){3}\d{1,3}\b")
     for path in sorted(PROD.rglob("*")):
-        if path.is_file() and path.suffix not in IMAGES:
+        if path.is_file():
             text = path.read_text()
             assert not ipv4.search(text), path
             assert "BEGIN OPENSSH PRIVATE KEY" not in text and "$argon2id$v=" not in text, path

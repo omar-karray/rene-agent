@@ -13,6 +13,7 @@ import type {
   TargetType,
 } from "./changes";
 import { parseAccount, type Account } from "./account";
+import { leaveOnUnauthorized } from "./auth";
 import type { CardAnswer, GuidedStart, GuidedView } from "./guided";
 import { formatKey } from "./keys";
 import { parseHealth, type HealthReport, type LlmHealth, type StorageBackend, type StorageHealth } from "./health";
@@ -59,6 +60,8 @@ export type RequestOptions = RequestInit & {
 
 export async function request<T>(path: string, { dataStatuses = [], ...init }: RequestOptions = {}): Promise<T> {
   const response = await fetch(`/api${path}`, { cache: "no-store", ...init });
+  // the session ended (René's sign-in, ADR-122): its « expired » view, with the way back to this page
+  if (typeof window !== "undefined") leaveOnUnauthorized(response.status, window.location, (href) => window.location.assign(href));
   const body: unknown = await response.json().catch(() => undefined);
   const isData = response.ok || dataStatuses.includes(response.status);
   // A 503 without JSON is Traefik saying the API is gone, not the API's own report.

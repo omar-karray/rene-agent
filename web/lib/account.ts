@@ -1,9 +1,9 @@
 /**
  * The signed-in person (`GET /api/me`, api/app/activity/me.py) and how the account menu shows them.
  *
- * Pure functions only (no React, no fetch, no path aliases), checked by `account.test.ts`. In production the gate
- * (Authelia) names the person; locally there is no gate: the person is `local`, whose sign-out is the sign-in's
- * « signed out » view (UI only). Words come from the dictionaries in ./i18n.
+ * Pure functions only (no React, no fetch, no path aliases), checked by `account.test.ts`. René's sign-in
+ * (ADR-122) names the person; without it (`AUTH_GATE=off`, the stack's loopback entry) the person is `local`.
+ * Words come from the dictionaries in ./i18n; the sign-in's calls live in ./auth.
  */
 
 export type Role = "admin" | "reviewer" | "member";
@@ -13,10 +13,8 @@ export type Account = {
   name: string | null;
   email: string | null;
   groups: string[];
-  /** Signed in through the gate; false locally. */
+  /** Signed in through René's sign-in; false for the local session. */
   gated: boolean;
-  /** Authelia's sign-out, back to René after; null without a gate or a configured portal. */
-  logoutUrl: string | null;
   /** May launch and change things from the console (an admin, or the local session); the API enforces it (ADR-107). */
   canAct: boolean;
 };
@@ -32,31 +30,25 @@ const str = (value: unknown): string | null => (typeof value === "string" && val
 export function parseAccount(raw: unknown): Account {
   const body = isObject(raw) ? raw : {};
   const gated = body.gated === true;
-  const logoutUrl = str(body.logout_url);
   return {
     username: str(body.username) ?? "local",
     name: str(body.name),
     email: str(body.email),
     groups: Array.isArray(body.groups) ? body.groups.flatMap((g) => str(g) ?? []) : [],
     gated,
-    // only a web address is a sign-out link (never `javascript:`)
-    logoutUrl: gated && logoutUrl && /^https?:\/\//i.test(logoutUrl) ? logoutUrl : null,
     // the API's own rule; an answer without it: the local session acts, a gated person reads
     canAct: typeof body.can_act === "boolean" ? body.can_act : !gated,
   };
 }
 
-/** René's sign-in in its « signed out » view (app/(auth)/connexion): where a sign-out lands while the sign-in is UI only. */
-export const SIGNED_OUT_HREF = "/connexion?state=signed-out";
-
 /**
- * Where « Se déconnecter » leads: a person the gate named, the gate's sign-out (none without a configured portal);
- * the local session, René's sign-in in its signed-out view (UI only: it ends nothing, there is no session to end);
- * an account not known yet, nowhere.
+ * What « Se déconnecter » does: a signed-in person, `end` (`POST /api/auth/sign-out`, then the sign-in's signed-out
+ * view, ./auth); the local session, `show` (the signed-out view only: there is no session to end); an account not
+ * known yet, nothing.
  */
-export function signOutHref(account: Pick<Account, "gated" | "logoutUrl"> | undefined): string | null {
+export function signOutKind(account: Pick<Account, "gated"> | undefined): "end" | "show" | null {
   if (!account) return null;
-  return account.gated ? account.logoutUrl : SIGNED_OUT_HREF;
+  return account.gated ? "end" : "show";
 }
 
 /** The users file's groups as one role, the widest first; any other group is a plain member. */

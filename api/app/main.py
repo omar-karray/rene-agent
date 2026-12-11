@@ -26,6 +26,7 @@ from app.analysis.guided.routes import get_guided_follow
 from app.analysis.guided.routes import router as guided_router
 from app.analysis.routes import router as analysis_router
 from app.assistant.routes import router as assistant_router
+from app.auth.routes import router as auth_router
 from app.backlog.routes import router as backlog_router
 from app.backlog.webhooks import router as webhooks_router
 from app.bench.routes.results import router as bench_results_router
@@ -142,7 +143,8 @@ app = FastAPI(
 app.dependency_overrides.update(LISTENERS)
 app.include_router(health_router)
 app.include_router(activity_router)  # who did what (console), run ends for the chat's notices (ADR-064)
-app.include_router(me_router)  # the signed-in person and their sign-out, for the account menu (ADR-071)
+app.include_router(me_router)  # the signed-in person, for the account menu (ADR-071)
+app.include_router(auth_router)  # René's own sign-in, and the forward-auth Traefik asks (ADR-122)
 app.include_router(webhooks_router)
 app.include_router(llm_router)
 app.include_router(storage_router)

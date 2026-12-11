@@ -1,7 +1,8 @@
 """Who acts, and in which run (René v2 P4, ADR-064): the two facts every event records beside the fact itself.
 
-**Who.** In production a gate signs the person in and passes their name in the `Remote-User` header; Traefik
-strips that header from incoming requests, so only the gate can set it (`docs/PRODUCTION_NOTES.md`,
+**Who.** Behind the gate (René's own, ADR-122, `app/auth/`) the person signs in and Traefik's forward-auth
+passes their name in the `Remote-User` header; Traefik strips that header from incoming requests, so only the
+gate can set it (`docs/PRODUCTION_NOTES.md`,
 ARCHITECTURE « Who did it »). Without a gate the person is `local`. One dependency reads the header,
 `current_user`, applied to every route (`app/main.py`).
 
@@ -35,7 +36,9 @@ from typing import Annotated
 
 from fastapi import Depends, HTTPException, Request
 
-REMOTE_USER = "Remote-User"  # set by the gate (Authelia) through Traefik's forward-auth, nobody else
+REMOTE_USER = (
+    "Remote-User"  # set by the gate (René's, `app/auth/`) through Traefik's forward-auth, nobody else
+)
 # set beside it by the same gate, stripped from clients by the same middleware (the account menu, `me.py`)
 REMOTE_NAME, REMOTE_EMAIL, REMOTE_GROUPS = "Remote-Name", "Remote-Email", "Remote-Groups"
 LOCAL = "local"  # the person without a gate (the column's default)

@@ -12,7 +12,7 @@ DNS, is-a.dev, Cloudflare, Tailscale, GitHub's settings or a registry is marked 
 | `infra/prod/compose.prod.yml` | the production overlay on `docker-compose.yml` |
 | `infra/prod/env.prod.example` | the production keys of the server's `.env` (placeholders) |
 | `infra/prod/traefik/dynamic.yml` | Traefik's middlewares: strip `Remote-*`, the gate, HSTS |
-| `infra/prod/authelia/configuration.yml`, `users.example.yml` | the sign-in: rules, session, users file's shape |
+| `api/app/auth/` | the sign-in (ADR-122): accounts, sessions, regulation, the rules table, the accounts CLI |
 | `infra/prod/bootstrap.sh` | the server's base set-up, once, as root |
 | `infra/prod/deploy.sh`, `lib.sh` | activate a release, roll back, status (as `deployer`) |
 | `infra/prod/backup.sh`, `restore.sh` | backups, restore, restore test, the golden demo state |
@@ -25,7 +25,7 @@ DNS, is-a.dev, Cloudflare, Tailscale, GitHub's settings or a registry is marked 
 ## 1. The shape, in one screen
 
 ```
- internet ──80/443──▶ Traefik ──(strip Remote-*)──▶ Authelia forward-auth ──▶ René web / API, Plane, Mailpit
+ internet ──80/443──▶ Traefik ──(strip Remote-*)──▶ René's forward-auth  ──▶ René web / API, Plane, Mailpit
                         │                                                     │
                         └─ 127.0.0.1:8081 « ops » (server shell only)          ├─ Postgres (pgvector) ─┐ on the
                                                                               ├─ Plane's Postgres 15 ─┘ server
@@ -37,8 +37,9 @@ DNS, is-a.dev, Cloudflare, Tailscale, GitHub's settings or a registry is marked 
 - **Edge:** Traefik is the only thing listening on the internet: 80 answers Let's Encrypt's HTTP challenge and
   redirects to 443. Certificates per name (set-up A). The `*.localhost` routers of the local stack move to a
   loopback entry point, `ops` (`127.0.0.1:8081` on the server), used by the scripts and through an SSH tunnel.
-- **One login:** Authelia, forward-auth on **every** public router (applied at the entry point, so no router can
-  forget it), session cookie on the parent name.
+- **One login:** René's own sign-in (ADR-122, `api/app/auth/`): Traefik's forward-auth asks `copilot-api`
+  (`/auth/forward`) on **every** public router (applied at the entry point, so no router can forget it); the
+  session cookie sits on the parent name; the sign-in page is René's `/connexion`.
 - **Images:** built for `linux/arm64` (the server is a Hetzner CAX, ARM64), named with the commit sha, by
   CircleCI's ARM machine or from a Mac (`make release`, §12), and loaded on the server over SSH (no registry
   needed; a push to GHCR stays possible with `STEP=all`). Never built on the server.
@@ -50,7 +51,7 @@ DNS, is-a.dev, Cloudflare, Tailscale, GitHub's settings or a registry is marked 
 
 | Decision | Why | Weighed |
 |---|---|---|
-| Authelia + Traefik forward-auth | one container, users in a file, sessions on the parent domain, logout, optional TOTP; plugs into the edge we have | Authentik (Postgres + Redis + worker for four people), Keycloak (heavier), basic auth (no session, no logout), oauth2-proxy (needs an outside identity provider) |
+| René's own sign-in + Traefik forward-auth (ADR-122, replaces Authelia of ADR-071) | René's sign-in screen and words, accounts and attempts in our Postgres (backed up with it), roles from one table, no extra container; the edge stays the same | Authelia (beta.1: its portal could not wear René's screen, users in a file), Authentik, Keycloak (heavier), basic auth (no session, no logout), oauth2-proxy (needs an outside identity provider) |
 | Set-up A (A + CNAME records, Let's Encrypt HTTP challenge) first | works today without anyone's approval | set-up B (own Cloudflare zone, needs NS from is-a.dev): asked for, adopted if granted |
 | Images built in CI, pulled by tag | the server has 2 vCPU and no memory to spare for builds; a tag is a rollback | building on the server |
 | Strip `Remote-*` at the entry point | the API records `Remote-User` as the person: only the gate may set it | per-router middlewares (one forgotten router = forged names) |
@@ -99,14 +100,13 @@ and restarted by its policy):
 | copilot-web | ~80 MiB est. | 384 MiB |
 | plane-live, plane-beat | ~150 MiB measured each | 256 MiB each |
 | plane-space | ~80 MiB est. | 256 MiB |
-| authelia | ~30 MiB est. (argon2: 64 MiB per sign-in) | 256 MiB |
 | silo | ~100 MiB measured (T0.2) | 384 MiB |
 | traefik | ~50 MiB est. | 192 MiB |
 | mailpit, plane-redis, plane-web, plane-admin, plane-proxy | 10–40 MiB est. each | 128 MiB each |
 | plane-migrator, silo-init (one-shots at start) | ~200 MiB, ~10 MiB est. | 512 MiB, 64 MiB |
-| **Total of the limits, long-running** | | **6.7 GiB** (6 848 MiB) |
+| **Total of the limits, long-running** | | **6.4 GiB** (6 592 MiB) |
 
-**What fits in 4 GB (3.7 GiB usable):** the stack at rest (≈ 2.0 GiB, silo included, + Authelia) plus the system
+**What fits in 4 GB (3.7 GiB usable):** the stack at rest (≈ 2.0 GiB, silo included) plus the system
 (kernel, dockerd, containerd, tailscaled: ≈ 0.4–0.5 GiB) ≈ **2.4 GiB**. That leaves ≈ 1.3 GiB for everything that
 moves: an analysis run (copilot-api and Postgres grow by several hundred MiB), Plane's worker spikes, the nightly
 `pg_dump`, a deploy (the migration container runs beside the old API), a demo reset (every writer restarted). One of
@@ -114,8 +114,8 @@ these at a time fits; two at once (a reviewer's run during the backup, a deploy 
 swap. **What does not fit in 4 GB:** BookStack (+ its database, ≈ 0.3 GiB) and Prefect (server + worker,
 ≈ 0.5 GiB) when they land; the in-process embeddings fallback (≈ 1.5 GiB); building images on the server.
 
-**Target: 8 GB (the server the owner created).** The limits (6.7 GiB) fit in RAM with the system (≈ 0.5 GiB):
-≈ 7.2 GiB if every container sat at its cap at once, of ≈ 7.6 GiB usable; at rest ≈ 2.1 GiB, so ≈ 5 GiB free;
+**Target: 8 GB (the server the owner created).** The limits (6.4 GiB) fit in RAM with the system (≈ 0.5 GiB):
+≈ 6.9 GiB if every container sat at its cap at once, of ≈ 7.6 GiB usable; at rest ≈ 2.1 GiB, so ≈ 5 GiB free;
 swap (4 GiB) stays a safety net instead of working memory, and BookStack and Prefect have room when they land.
 Check after the bootstrap: `free -h` shows ≈ 7.5 GiB total and the 4 GiB swap.
 
@@ -126,8 +126,9 @@ Check after the bootstrap: `free -h` shows ≈ 7.5 GiB total and the 4 GiB swap.
 
 1. **Traefik strips** `Remote-User`, `Remote-Groups`, `Remote-Name`, `Remote-Email` from every request on both
    entry points (`remote-strip`, first in the chain, applied to the entry point itself).
-2. **Authelia sets them** (forward-auth `authResponseHeaders`) for a signed-in person. On a bypassed route
-   (§7) it sets none: the request reaches the app as `local`, never as someone else.
+2. **René's gate sets them** (`GET /auth/forward` on `copilot-api`, forward-auth `authResponseHeaders`) for a
+   signed-in person; `Remote-Name` and `Remote-Email` percent-encoded in UTF-8. On an open route (§7) it sets none:
+   the request reaches the app as `local`, never as someone else.
 3. **The API refuses ambiguity:** two `Remote-User` headers, or one with a comma, means something let a client's
    header through: 400, never a guess. A look-alike (`Remote_User`, `X-Remote-User`) is ignored. The account menu's
    `GET /me` (`api/app/activity/me.py`) also reads `Remote-Name`, `Remote-Email` and `Remote-Groups`, the same way
@@ -139,7 +140,8 @@ Check after the bootstrap: `free -h` shows ≈ 7.5 GiB total and the 4 GiB swap.
    containers' firewall).
 
 `make test` checks all of it on the files themselves (`api/tests/platform/test_prod_gate.py`): the middleware order, the
-stripped headers, no router on port 80 or on all entry points, only Traefik publishing, Authelia's open routes,
+stripped headers, no router on port 80 or on all entry points, only Traefik publishing, the gate's open routes
+(read from its rules table, `api/app/auth/rules.py`),
 health check + restart + memory limit on every service, no IP or hash in `infra/prod/`.
 
 ## 6. First deploy, step by step
@@ -177,10 +179,9 @@ Order matters: the server first, then names, then the stack. Each step says how 
    before ADR-078 holds `LMSTUDIO_URL`, still read: keep one of the two), `MISTRAL_API_KEY`
    if used, `DEMO_NOW` as the demo needs. Keep `ACME_CA_SERVER` on staging for now.
    **« needs the owner's go »** (secrets)
-7. **Authelia's files:** three secrets, `openssl rand -hex 64` each, in
-   `/srv/rene/shared/authelia/secrets/{session_secret,storage_encryption_key,reset_password_jwt_secret}` (600);
-   the users file `/srv/rene/shared/authelia/users.yml` (600) in the shape of `users.example.yml`, one entry per
-   person (§8). **« needs the owner's go »** (names and passwords)
+7. **Accounts:** none to prepare before the first deploy; once it has migrated, one admin at least, by the CLI
+   (§8). The deploy refuses to switch while no enabled admin exists. **« needs the owner's go »** (names and
+   passwords)
 8. **DNS (set-up A):** fill `infra/prod/is-a-dev/*.json` (`<GITHUB_USERNAME>`, `<SERVER_IPV4>`) and open the
    pull request(s) on `is-a-dev/register`; with it, or later, the NS request (set-up B, text in
    `infra/prod/is-a-dev/README.md`). Check, once merged: `dig +short app.rene.is-a.dev` returns the server's IP.
@@ -216,28 +217,41 @@ Order matters: the server first, then names, then the stack. Each step says how 
 
 | Route | Why | Protection |
 |---|---|---|
-| `auth.<domain>` | Authelia's sign-in portal | Authelia's regulation (5 failures in 10 min: banned 15 min) |
+| `app.<domain>` `/connexion`, `/_next/static/*`, `/icon.svg` (GET) | René's sign-in page and its assets | serves the form only, no data |
+| `app.<domain>` `POST /api/auth/sign-in`, `/api/auth/sign-out`, `GET /api/auth/session` | signing in and out; who is signed in | the regulation: 5 failures in 10 min lock the account 15 min, 20 per address in 10 min throttle it; `Origin` checked; the way back kept only on our own names |
 | `<domain>` (parent) | redirects to `app.` only | serves nothing |
 | `app.<domain>` `GET /api/health/live` | an uptime probe | answers « alive », no data, no person |
 | port 80 | Let's Encrypt's HTTP challenge + redirect to 443 | Traefik answers the challenge itself |
 
 Not routes, so nothing to open: Plane's webhooks to René (plane-worker → `copilot-api:8000`, internal), Mailpit's
-SMTP (internal), Docker's health checks, the `ops` entry point (loopback). Everything else: `default_policy: deny`,
-then groups (`admins` everywhere; `reviewers` on app, plane, mail; the Traefik dashboard is admins only).
+SMTP (internal), Docker's health checks, the `ops` entry point (loopback). Everything else: denied by default,
+then groups (`admins` everywhere; `reviewers` on app, plane, mail; the Traefik dashboard is admins only). The table
+is `api/app/auth/rules.py` (`table()`), and `make test` walks it row by row; `/api/auth/forward` itself is denied
+on every public route (only Traefik asks it, on the stack's network).
 
 ## 8. Accounts
 
 ### Adding a reviewer
 
-1. On the server: `docker compose run --rm --no-deps authelia authelia crypto hash generate argon2` (it prompts
-   for the password: never on the command line, never in the shell history).
-2. Add the entry to `/srv/rene/shared/authelia/users.yml`: the key is the username (what René's trace shows: at
-   most 64 characters, no comma), `displayname`, `password` (the digest, quoted), `email` (any address of theirs, or
-   `<name>@example.invalid`: no mail is sent), `groups: [reviewers]`. Authelia watches the file: no restart.
-3. Hand the password over out of band (not by e-mail in clear). Removing someone: `disabled: true` (their trace
-   stays readable under their name), or delete the entry.
-4. Optional, per person: TOTP. They register it from the portal; the one-time code to confirm is written to
-   `docker compose exec authelia cat /data/notification.txt` (no mail flow). Then raise the rule to `two_factor`.
+Accounts live in René's database (`auth_account`, ADR-122), managed by one CLI in the `copilot-api` image, on the
+server as `deployer` in `/srv/rene/current` (`run --rm --no-deps -T`: a one-off container, the running API is not
+touched). Passwords are typed at a hidden prompt or read from stdin, never on a command line; at least 14
+characters; stored as argon2id.
+
+1. `docker compose run --rm --no-deps copilot-api python -m app.auth.accounts add <username> --group reviewers
+   --name "<display name>" --email <name>@example.invalid` (it prompts twice for the password). The username is
+   what René's trace shows: at most 64 characters among letters, digits and `._@-`. The e-mail can be any address
+   of theirs or a `*.invalid` one: no mail is sent; they may sign in with it instead of the username.
+2. Hand the password over out of band (not by e-mail in clear).
+3. Removing someone: `… accounts disable <username>` (refused at sign-in, their sessions end at once; their trace
+   stays readable under their name). Other commands: `passwd` (sessions end), `enable`, `revoke` (sign out
+   everywhere), `list` (never a hash), `check` (exit 1 unless an enabled admin exists).
+
+**The seal's import (once, from beta.1):** Authelia's users file, `/srv/rene/shared/authelia/users.yml`, holds the
+beta's accounts with their argon2id digests: `deploy.sh activate` imports it by itself after migrating
+(`accounts import -`: adds the accounts René lacks, keeps the ones it has, carries `disabled`, skips anyone with
+a digest that is not argon2id or in no known group, and says so), so everyone keeps their password. By hand:
+`docker compose run --rm --no-deps -T copilot-api python -m app.auth.accounts import - < /srv/rene/shared/authelia/users.yml`.
 
 ### What a reviewer can and cannot do (ADR-107)
 
@@ -261,22 +275,22 @@ the Priorisation re-run (`/prioritize/run`, also greyed on the console), the wha
 digest. The full list, each with its reason, is `OPEN` in `api/tests/console/test_read_only.py`: that test
 walks every route of the API and fails on any write that is neither guarded nor listed there.
 
-To make someone an admin: add `admins` to their `groups` in the users file (Authelia watches it: no restart;
-their next request carries the group).
+To make someone an admin: today the CLI has no group change; `disable` the reviewer account and `add` an admin one
+(a later `accounts group` command is a small addition). Their next request carries the group.
 
 ### Plane's own accounts (Plane is not changed)
 
 Plane v1.5.1 Community keeps its own users. Its sign-in options are set in god-mode (`plane.<domain>/god-mode`,
 Authentication): email + password or magic code, and Google / GitHub / GitLab OAuth; OIDC and SAML belong to
-Plane's paid editions as far as its docs say (**to confirm on the running instance's god-mode page**). So Authelia
-cannot sign a person into Plane. The options:
+Plane's paid editions as far as its docs say (**to confirm on the running instance's god-mode page**). So René's
+gate cannot sign a person into Plane. The options:
 
 | Option | What the reviewer does | Trace in Plane | Cost |
 |---|---|---|---|
 | **A. A Plane account each** (recommended) | signs in at the gate, then once into Plane (its session lasts) | each edit in Plane under their name | the admin invites them (the invite lands in Mailpit; they set a password) |
 | B. One shared demo account | same, with a shared password | none per person in Plane | a shared secret |
 | C. Plane through René only | never opens Plane (rule for `plane.` restricted to `admins`) | none needed | they see Plane's backlog only as René shows it |
-| D. SSO into Plane | not possible on Community: Plane's OIDC/SAML are paid; Authelia can be an OIDC provider, but not a Google/GitHub/GitLab one | | an edition change: out of scope |
+| D. SSO into Plane | not possible on Community: Plane's OIDC/SAML are paid | | an edition change: out of scope |
 
 Whatever the option, René's writes to Plane go through one API key, and the trace of who approved a push is ours
 (`activity_event`), not Plane's.
@@ -286,36 +300,27 @@ Whatever the option, René's writes to Plane go through one API key, and the tra
 The avatar at the right of both top bars (product and console) shows the signed-in person's initials; its menu,
 their display name, e-mail and role (`admins` → « Administrateur », `reviewers` → « Relecteur », any other group →
 « Membre »), a link to the settings screen and **Se déconnecter**. The web reads it all from `GET /api/me`, which
-reads the gate's headers (§5). Locally (no gate) the menu says « Session locale » and offers no sign-out.
+reads the gate's headers (§5). « Se déconnecter » posts `/api/auth/sign-out` (the session's row is deleted, the
+cookie cleared), then opens René's sign-in in its signed-out view. Without the gate (`AUTH_GATE=off`, the `ops`
+entry point) the menu says « Session locale » and its sign-out only shows that view.
 
-Two settings of `copilot-api`, both written in `compose.prod.yml` from `PUBLIC_DOMAIN` (no key in the server's
-`.env`; empty or `*.localhost` locally):
+### The sign-in and its settings
+
+René's own page, `/connexion` (the auth kit's screen, René's words, FR and EN). The gate sends a browser that is
+not signed in there with the way back (`?rd=`); an API call without a session gets a 401 and the web opens the
+« expired » view with the way back. Settings of `copilot-api` (`compose.prod.yml` writes the first three from
+`PUBLIC_DOMAIN`; the others have defaults):
 
 | Setting | Production value | Used for |
 |---|---|---|
-| `AUTH_PUBLIC_URL` | `https://auth.${PUBLIC_DOMAIN}` | the sign-out link; empty = no sign-out shown |
-| `WEB_PUBLIC_URL` | `https://app.${PUBLIC_DOMAIN}` | where the sign-out sends the browser back (and the weekly digest's links) |
+| `AUTH_GATE` | `on` | `off` lets everyone through as `local` (local stack only) |
+| `AUTH_COOKIE_DOMAIN` | `${PUBLIC_DOMAIN}` | the session cookie on the parent: one sign-in for app, plane, mail |
+| `WEB_PUBLIC_URL` | `https://app.${PUBLIC_DOMAIN}` | the sign-in's own origin (`Origin` check, cookie `Secure`, the names the way back may name) and the weekly digest's links |
+| `AUTH_SESSION_HOURS`, `AUTH_INACTIVITY_MINUTES`, `AUTH_REMEMBER_DAYS` | 12, 120, 30 | a session's life, its idle limit, « remember me » |
 
-The sign-out link is Authelia's portal page `/logout?rd=<WEB_PUBLIC_URL>/` (4.39: the portal route `/logout`,
-query parameter `rd`). Authelia ends the session, then follows `rd` only if it is a « safe » target (https, inside
-the session cookie's domain, which `app.<domain>` is); back on René, the gate asks for the sign-in again.
-
-### The sign-in page
-
-Authelia's portal wears René's mark through its own options only (no custom CSS, no configurable portal name):
-
-- `theme: auto` (`infra/prod/authelia/configuration.yml`): light or dark as the system says, as René's own
-  « Système » theme.
-- `server.asset_path: /config/assets/`: Authelia serves `logo.png` and `favicon.ico` from there instead of its own.
-  The files are in the repo, `infra/prod/authelia/assets/`, mounted read-only by `compose.prod.yml`.
-
-**Changing the logo:** replace `infra/prod/authelia/assets/logo.png` (a transparent PNG, square; Authelia scales it,
-256 px is plenty) and/or `favicon.ico` (16, 32 and 48 px), same file names, then deploy. The files are mounted
-through `current/`; a deploy that leaves Authelia's compose definition unchanged may not recreate the container, so
-after it: `docker compose up -d --force-recreate authelia` (sessions live in Authelia's memory: everyone signs in
-again). The deploy that first adds the mount recreates it by itself. Today's files are René's mark
-(`docs/site/public/favicon.svg`, the indigo « R ») rendered in IBM Plex Sans. `make test` checks the mount, the key
-and that both files are a PNG and an icon (`api/tests/platform/test_prod_gate.py`).
+The cookie (`rene_auth`): a random 256-bit token, stored only as its SHA-256; `HttpOnly`, `SameSite=Lax`,
+`Secure` on https; no `Max-Age` unless « remember me ». A new token at every sign-in. The security clocks
+(sessions, lock-outs) read the real clock, never `DEMO_NOW`.
 
 ## 9. Storage: silo (owner, 2026-12-07)
 
@@ -342,7 +347,7 @@ Production uses silo, as the local stack does (ADR-023), for both apps:
 ## 10. Backups and restore
 
 **What, when, where.** `backup.sh daily` at 03:30 (systemd `rene-backup.timer`, as `deployer`): both databases
-(`pg_dump -Fc`), the volumes (silo's objects, Mailpit, the `local` storage backend, Authelia's database), a manifest
+(`pg_dump -Fc`), the volumes (silo's objects, Mailpit, the `local` storage backend), a manifest
 (release, `DEMO_NOW`, images) and checksums, into `/srv/rene/shared/backups/daily/<time>/` (700). Silo and Mailpit
 are stopped for their copy (seconds). Kept 7 days; Sunday's is also kept 4 weeks (`weekly/`, hard links).
 `pre-deploy/<sha>` (databases only) before each migration, last 5 kept on this disk. Not backed up: Plane's valkey
@@ -413,10 +418,10 @@ port 80, which on the server is public and redirects to HTTPS (those names live 
   fails its health check or errors on pages), restore `backups/pre-deploy/<sha>` with `restore.sh full`; data
   written since the deploy is lost, so decide with the owner.
 - **Logs:** `docker compose logs -f --tail=100 <service>` in `/srv/rene/current` (rotated: 10 MB × 5 per
-  container); Traefik's access log is in its logs; Authelia's sign-ins in `docker compose logs authelia`.
+  container); Traefik's access log is in its logs; the sign-ins in `auth_attempt` (§14).
 - **Updates:** security updates install by themselves, without reboot; when `/var/run/reboot-required` exists,
   reboot at a quiet time (the stack restarts by itself: `restart: unless-stopped`, Docker enabled).
-  Image bumps (Plane, Postgres, Authelia, Traefik) go through a pull request and a deploy like code.
+  Image bumps (Plane, Postgres, Traefik) go through a pull request and a deploy like code.
 - **Reaching the console without the gate:** `ssh -L 8081:127.0.0.1:8081 deployer@<SERVER>` then
   `http://copilot.localhost:8081` (browsers resolve `*.localhost` to the loopback): acts as `local`.
 
@@ -440,10 +445,11 @@ port 80, which on the server is public and redirects to HTTPS (those names live 
 - **In René:** every action carries the signed-in person (`activity_event.username`; runs, chat threads, the change
   log beside `actor`): the console's Activity page lists it, filtered by person. On the server:
   `docker compose exec postgres psql -U copilot -c "select at, username, type, actor from activity_event order by at desc limit 50"`.
-- **Sign-ins:** Authelia keeps every attempt in its SQLite (`authentication_logs`: when, who, ok or failed, factor,
-  IP). From the Mac: `make auth-activity HOST=<ssh-alias> [DAYS=7] [WHO=<user>] [LIMIT=50]`
-  (`infra/prod/auth-activity.sh`, read-only, run over SSH as `deployer`: a throwaway container of René's API image opens
-  the file through Authelia's volume; a summary per person, then the latest attempts). Its log has them too.
+- **Sign-ins:** René's gate keeps every attempt in `auth_attempt` (when, the username typed, the address, the
+  outcome: `ok`, `invalid`, `locked`, `throttled`; 90 days). From the Mac:
+  `make auth-activity HOST=<ssh-alias> [DAYS=7] [WHO=<user>] [LIMIT=50]` (`infra/prod/auth-activity.sh`, run over
+  SSH as `deployer`: `psql` in the Postgres container, in a read-only transaction; a summary per person, then the
+  latest attempts).
 - **Deploys and rollbacks:** `/srv/rene/shared/deploys.log` (when, who: `ci:<CircleCI user>` or the person,
   from → to, result), and the deploy job in CircleCI.
 - **Server access:** Tailscale's admin log (who connected), `journalctl -u ssh` for `deployer`.
@@ -452,9 +458,8 @@ port 80, which on the server is public and redirects to HTTPS (those names live 
 
 | Secret | Where | How | Effect |
 |---|---|---|---|
-| Authelia session secret | `shared/authelia/secrets/session_secret` | new value, `docker compose restart authelia` | everyone signs in again |
-| Authelia storage key | `…/storage_encryption_key` | `docker compose run --rm authelia authelia storage encryption change-key` (Authelia's docs), then the file | none if done that way |
-| A reviewer's password | users file | new digest (§8) | that person only |
+| Every session (sign everyone out) | `auth_session` | `… accounts revoke <username>` per person, or `TRUNCATE auth_session` in psql | they sign in again |
+| A reviewer's password | `auth_account` | `… accounts passwd <username>` (§8) | that person only, signed out |
 | `PG_PASSWORD`, `PLANE_DB_PASSWORD` | `.env` | `ALTER ROLE … PASSWORD` inside the container first, then `.env`, then `docker compose up -d` (the image's variable only applies at first start) | short restart |
 | `PLANE_SECRET_KEY`, `PLANE_LIVE_SECRET_KEY` | `.env` | new value, `docker compose up -d` | Plane sessions end |
 | `PLANE_API_KEY`, `PLANE_WEBHOOK_SECRET` | `.env` | revoke in Plane, empty the keys, `python3 scripts/bootstrap.py --plane-only`, restart copilot-api | none |
@@ -475,7 +480,7 @@ Done in the repo (2026-12-07, not run against anything):
 
 - [x] Production overlay: images by tag, restart policies, health checks and memory limits on every service, only
       80/443 public, HTTPS with Let's Encrypt, HTTP → HTTPS, local stack unchanged.
-- [x] One login (Authelia) on every public route; `Remote-*` stripped first; open routes listed; trust boundary
+- [x] One login (René's own sign-in since ADR-122; Authelia in beta.1) on every public route; `Remote-*` stripped first; open routes listed; trust boundary
       tested (`api/tests/platform/test_prod_gate.py`) and hardened in the API (ambiguous header refused).
 - [x] Silo for both apps' files (owner), private, no published port, console on loopback only; Plane uploads work.
 - [x] CI: lint, tests, web build, docs, image builds, compose/shell/workflow checks.
@@ -491,7 +496,7 @@ Left, each « needs the owner's go »:
 - [ ] Bootstrap run on the server; Hetzner firewall checked.
 - [x] Tailscale `tag:ci` + OAuth client; CircleCI context (2026-12-09: CI/CD moved off GitHub Actions, ADR-105).
 - [ ] Off-server target: the R2 backup bucket, its token, lifecycle and lock rules, the passphrase kept off the server.
-- [ ] The server's `.env`, Authelia's secrets and users file (names and passwords chosen by the owner).
+- [ ] The server's `.env` and the accounts (names and passwords chosen by the owner; the seal imports beta.1's).
 - [ ] is-a.dev pull request (A) and the NS request (B).
 - [ ] GHCR: public packages or a read token on the server.
 - [ ] First CD run, Plane bootstrap, seed, pipeline, production certificates, golden bake.

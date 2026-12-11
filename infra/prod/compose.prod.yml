@@ -8,8 +8,9 @@
 #   - images: ours pulled from the registry by tag (RENE_REGISTRY, RENE_TAG), never built on the server;
 #   - edge: Traefik with Let's Encrypt (HTTP challenge, set-up A), HTTP -> HTTPS, public names read from
 #     PUBLIC_DOMAIN; the local `*.localhost` routers move to a loopback-only `ops` entry point (server shell only);
-#   - one login: Authelia, forward-auth on every public route, `Remote-*` headers stripped first
-#     (infra/prod/traefik/dynamic.yml, the open routes in infra/prod/authelia/configuration.yml);
+#   - one login: René's own (ADR-122), forward-auth to copilot-api on every public route, `Remote-*` headers
+#     stripped first (infra/prod/traefik/dynamic.yml, the open routes in api/app/auth/rules.py), the session cookie
+#     on the parent name;
 #   - storage: silo, as locally, for our API (`s3` backend) and Plane (owner, 2026-12-07: not R2, which has no
 #     presigned POST for Plane's uploads); private, no published port, its console on the loopback `ops` only;
 #   - every service: a restart policy, a health check, a memory limit (6.7 GiB in all, sized for the 8 GB server:
@@ -17,15 +18,18 @@
 #   - nothing published but 80/443 (public) and the ops entry point (127.0.0.1): Docker's published ports bypass
 #     ufw, so this list IS the firewall for containers (checked by api/tests/platform/test_prod_gate.py).
 # Public names (each an is-a.dev record, infra/prod/is-a-dev/):
-#   app.<PUBLIC_DOMAIN>      René (UI, /api, /console)       plane.<PUBLIC_DOMAIN>   Plane
-#   auth.<PUBLIC_DOMAIN>     Authelia's sign-in portal       mail.<PUBLIC_DOMAIN>    Mailpit
+#   app.<PUBLIC_DOMAIN>      René (UI, /api, /console,       plane.<PUBLIC_DOMAIN>   Plane
+#                            the sign-in page /connexion)    mail.<PUBLIC_DOMAIN>    Mailpit
 #   traefik.<PUBLIC_DOMAIN>  Traefik dashboard (admins)      <PUBLIC_DOMAIN>         redirects to app.
+#   (auth.<PUBLIC_DOMAIN>, Authelia's portal until v2.0.0-beta.1, answers nothing now)
 # No hostname, IP or secret in this file: all of them come from the server's `.env` (infra/prod/env.prod.example).
 # ------------------------------------------------------------------------------------------------------------
 
 volumes:
   traefik-acme:   # Let's Encrypt account and certificates (acme.json)
-  authelia-data:  # Authelia's SQLite: sessions' ban list, TOTP/WebAuthn registrations; backed up
+  # Authelia's SQLite (beta.1's gate). No service uses it since ADR-122; kept declared for ONE release so a
+  # rollback to v2.0.0-beta.1 still finds it (with shared/authelia/). Remove it in the release after the seal.
+  authelia-data:
 
 # Plane on its public name, files on silo as locally (USE_MINIO=1, bucket `uploads`, ADR-023): presigned URLs are
 # built on the request's host, so the browser uploads (presigned POST) and reads (presigned GET) through
@@ -61,7 +65,7 @@ services:
       - --entrypoints.websecure.address=:443
       - --entrypoints.websecure.http.tls.certresolver=le
       # every public router, no exception: strip the client's Remote-* headers, then the gate, then HSTS
-      - --entrypoints.websecure.http.middlewares=remote-strip@file,authelia@file,secure-headers@file
+      - --entrypoints.websecure.http.middlewares=remote-strip@file,rene-gate@file,secure-headers@file
       # loopback only (published on 127.0.0.1): the server's shell, health checks, demo and backup scripts
       - --entrypoints.ops.address=:8081
       - --entrypoints.ops.http.middlewares=remote-strip@file
@@ -88,7 +92,7 @@ services:
       - traefik.http.routers.dashboard-pub.rule=Host(`traefik.${PUBLIC_DOMAIN}`)
       - traefik.http.routers.dashboard-pub.entrypoints=websecure
       - traefik.http.routers.dashboard-pub.service=api@internal
-      # the parent name sends to the app (Authelia lets it through: it only redirects)
+      # the parent name sends to the app (the gate lets it through: it only redirects)
       - traefik.http.routers.apex.rule=Host(`${PUBLIC_DOMAIN}`)
       - traefik.http.routers.apex.entrypoints=websecure
       - traefik.http.routers.apex.middlewares=to-app
@@ -97,39 +101,6 @@ services:
       - traefik.http.middlewares.to-app.redirectregex.replacement=https://app.${PUBLIC_DOMAIN}/$${1}
       - traefik.http.middlewares.to-app.redirectregex.permanent=true
     mem_limit: 192m
-    restart: unless-stopped
-
-  # Authelia (ADR-071): one sign-in for the whole stack. Users in a file (argon2id hashes), secrets in files, both
-  # outside the repo under RENE_SHARED; the configuration is a template reading PUBLIC_DOMAIN.
-  authelia:
-    image: authelia/authelia:4.39.28
-    environment:
-      X_AUTHELIA_CONFIG: /config/configuration.yml
-      X_AUTHELIA_CONFIG_FILTERS: template
-      PUBLIC_DOMAIN: ${PUBLIC_DOMAIN}
-      AUTHELIA_SESSION_SECRET_FILE: /secrets/session_secret
-      AUTHELIA_STORAGE_ENCRYPTION_KEY_FILE: /secrets/storage_encryption_key
-      AUTHELIA_IDENTITY_VALIDATION_RESET_PASSWORD_JWT_SECRET_FILE: /secrets/reset_password_jwt_secret
-      TZ: Europe/Paris
-    volumes:
-      - ./infra/prod/authelia/configuration.yml:/config/configuration.yml:ro
-      - ./infra/prod/authelia/assets:/config/assets:ro   # the sign-in page's logo and favicon (René's mark)
-      - ${RENE_SHARED:-/srv/rene/shared}/authelia/users.yml:/config/users.yml:ro
-      - ${RENE_SHARED:-/srv/rene/shared}/authelia/secrets:/secrets:ro
-      - authelia-data:/data
-    healthcheck:
-      test: ["CMD", "/app/healthcheck.sh"]
-      interval: 30s
-      timeout: 5s
-      start_period: 20s
-      retries: 3
-    labels:
-      - traefik.enable=true
-      - "traefik.docker.network=po-copilot_default"
-      - traefik.http.routers.auth.rule=Host(`auth.${PUBLIC_DOMAIN}`)
-      - traefik.http.routers.auth.entrypoints=websecure
-      - traefik.http.services.auth.loadbalancer.server.port=9091
-    mem_limit: 256m   # argon2id hashes with 64 MiB each: two sign-ins at once fit
     restart: unless-stopped
 
   # ═══════════════════════════ SHARED INFRA ═══════════════════════════
@@ -171,9 +142,11 @@ services:
       # the links René gives a browser (a work item, the inbox) open on the public names, never `*.localhost`
       PLANE_PUBLIC_URL: https://plane.${PUBLIC_DOMAIN}
       MAILPIT_PUBLIC_URL: https://mail.${PUBLIC_DOMAIN}
-      # René itself (the digest's links, the sign-out's way back) and the gate's portal (the account menu's sign-out)
+      # René itself (the digest's links, the sign-in page's address, the sign-in's Origin check)
       WEB_PUBLIC_URL: https://app.${PUBLIC_DOMAIN}
-      AUTH_PUBLIC_URL: https://auth.${PUBLIC_DOMAIN}
+      # René's gate (ADR-122): always on here, whatever the .env says; one session cookie for every public name
+      AUTH_GATE: "on"
+      AUTH_COOKIE_DOMAIN: ${PUBLIC_DOMAIN}
     volumes:
       # written from the console (review verdicts, generated batches, question sets): kept across releases
       - ${RENE_SHARED:-/srv/rene/shared}/seed/review:/repo/seed/review
@@ -211,6 +184,8 @@ services:
       - traefik.http.routers.copilot-web-pub.rule=Host(`app.${PUBLIC_DOMAIN}`)
       - traefik.http.routers.copilot-web-pub.entrypoints=websecure
       - traefik.http.routers.copilot-web-pub.service=copilot-web
+      # replaces the local stack's per-router gate: here the entry point gates every router (one forward per request)
+      - traefik.http.routers.copilot-web-pub.middlewares=secure-headers@file
     mem_limit: 384m
     restart: unless-stopped
 

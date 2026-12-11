@@ -27,11 +27,20 @@ preflight() {
   [[ "$(id -un)" != root ]] || die "run as deployer, not root"
   [[ -f "$RENE_SHARED/.env" ]] || die "$RENE_SHARED/.env is missing (docs/DEPLOY.md step 6)"
   env_check_duplicates
-  [[ -f "$RENE_SHARED/authelia/users.yml" ]] || die "Authelia's users file is missing (DEPLOY.md step 7)"
-  local s
-  for s in session_secret storage_encryption_key reset_password_jwt_secret; do
-    [[ -s "$RENE_SHARED/authelia/secrets/$s" ]] || die "Authelia secret '$s' is missing (DEPLOY.md step 7)"
-  done
+}
+
+# René's sign-in accounts (ADR-122), on the release's image, after its migration and before the switch: Authelia's
+# users file, when it is still on the server, brings the accounts René lacks (its argon2id digests verify as they are:
+# everyone keeps their password; an account René has already is never changed); then at least one enabled admin
+# must exist, or the switch would let nobody act. A failure here stops the deploy with the old release still running.
+accounts_ready() {
+  local sha=$1 release=$2 users=$RENE_SHARED/authelia/users.yml
+  if [[ -f "$users" ]]; then
+    log "sign-in accounts: import Authelia's users file (the accounts René lacks)"
+    RENE_TAG=$sha dc_in "$release" run --rm --no-deps -T copilot-api python -m app.auth.accounts import - <"$users"
+  fi
+  RENE_TAG=$sha dc_in "$release" run --rm --no-deps -T copilot-api python -m app.auth.accounts check \
+    || die "no enabled admin account: DEPLOY.md « Accounts » (python -m app.auth.accounts add)"
 }
 
 # the folders the console writes into live in shared/: seeded once from the first release that has them
@@ -73,7 +82,7 @@ health() {
     "https://app.$domain/api/health/live" || { log "public probe: no answer (TLS or route)"; return 1; }
   code=$(curl -s -o /dev/null -w '%{http_code}' "${staging[@]}" --resolve "app.$domain:443:127.0.0.1" \
     "https://app.$domain/")
-  # without a session the gate answers a redirect to its portal (or 401): never the page itself
+  # without a session the gate answers a redirect to René's sign-in page (or 401): never the page itself
   [[ "$code" =~ ^(302|303|401)$ ]] || { log "the gate: app.<domain>/ answered $code without a session"; return 1; }
 }
 
@@ -130,6 +139,7 @@ activate() {
   log "migrate (the new image, before the switch)"
   RENE_TAG=$sha dc_in "$release" up -d --wait postgres
   RENE_TAG=$sha dc_in "$release" run --rm --no-deps -T copilot-api python -m app.db.migrate
+  accounts_ready "$sha" "$release"
 
   [[ "$old" != none ]] && ln -sfn "$(readlink -f "$RENE_ROOT/current")" "$RENE_ROOT/previous"
   log "switch to $sha and wait until healthy"

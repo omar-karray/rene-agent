@@ -37,6 +37,9 @@ GUARDS: set[Callable[..., Any]] = {require_admin, require_admin_to_write, requir
 
 # The writes a reviewer keeps, each with its reason. Everything else that is not a read must be guarded.
 OPEN: dict[tuple[str, str], str] = {
+    # ── René's sign-in (ADR-122): anyone signs in and out, before any role is known; Origin-checked.
+    ("POST", "/auth/sign-in"): "the sign-in itself",
+    ("POST", "/auth/sign-out"): "the sign-out itself",
     # ── René's chat: reviewers test the assistant (in the app and on the console's assistant page). The model
     # chosen for a turn is that turn's only (ADR-062), never a global setting.
     ("POST", "/assistant/threads"): "chat",

@@ -2094,7 +2094,7 @@ export const fr = {
   },
   /*
    * The sign-in (app/(auth)/connexion, the auth kit's screen with the product's name and words): the name as a wordmark, its
-   * line, the form, and the fiction notice at the foot. UI only for now: the gate (Authelia) plugs in later.
+   * line, the form, and the fiction notice at the foot. The form posts to the product's own sign-in (ADR-122, lib/auth).
    */
   auth: {
     title: "Connexion",

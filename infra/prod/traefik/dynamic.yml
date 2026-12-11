@@ -2,15 +2,16 @@
 # ------------------------------------------------------------------------------------------------------------
 # The middlewares the entry points apply to EVERY router on them (compose.prod.yml, `--entrypoints.*.http.
 # middlewares`), so no router can forget one:
-#   websecure (443, public): remote-strip -> authelia -> secure-headers
+#   websecure (443, public): remote-strip -> rene-gate -> secure-headers
 #   ops (127.0.0.1:8081 on the server, loopback): remote-strip
 #
 # The trust boundary (api/app/activity/scope.py): the API records the `Remote-User` it receives as the person who
 # acted. Only the gate may set it. `remote-strip` deletes every `Remote-*` header a client sent (an empty value
-# deletes the header in Traefik), then `authelia`'s forward-auth copies the signed-in person's headers from
-# Authelia's answer onto the request. A route Authelia lets through without a session (a `bypass` rule) therefore
-# reaches the app with NO `Remote-User`, never a forged one. Checked by api/tests/platform/test_prod_gate.py.
-# No hostname here: they are read from the environment by compose.prod.yml and Authelia's template.
+# deletes the header in Traefik), then `rene-gate`'s forward-auth asks René's API (ADR-122, api/app/auth/) and copies
+# the signed-in person's headers from its answer onto the request. A route the gate opens without a session (an
+# `open` row of api/app/auth/rules.py) therefore reaches the app with NO `Remote-User`, never a forged one. Checked by
+# api/tests/platform/test_prod_gate.py. No hostname here: they are read from the environment by compose.prod.yml.
+# The local stack's twin: infra/traefik/dynamic.yml (there the gate sits on René's routers only).
 
 http:
   middlewares:
@@ -22,12 +23,13 @@ http:
           Remote-Name: ""
           Remote-Email: ""
 
-    authelia:
+    rene-gate:
       forwardAuth:
-        # Authelia's authz endpoint (4.38+). It answers 200 (allowed: the Remote-* headers below) or 302 to its
-        # portal. The X-Forwarded-* headers it judges the URL by are Traefik's own: the entry points trust none
-        # from clients (no forwardedHeaders.trustedIPs), so a client cannot dress a request as an open route.
-        address: http://authelia:9091/api/authz/forward-auth
+        # René's API on the stack's network (app/auth/routes.py). It answers 200 (allowed: the Remote-* headers
+        # below), 302 to René's sign-in page for a page load, or 401 / 403. The X-Forwarded-* headers it judges the
+        # URL by are Traefik's own: the entry points trust none from clients (no forwardedHeaders.trustedIPs), so a
+        # client cannot dress a request as an open route.
+        address: http://copilot-api:8000/auth/forward
         trustForwardHeader: true
         authResponseHeaders:
           - Remote-User

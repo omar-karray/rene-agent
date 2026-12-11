@@ -13,8 +13,9 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { initials, roleOf, signOutHref, type Account } from "@/lib/account";
+import { initials, roleOf, signOutKind, type Account } from "@/lib/account";
 import { api } from "@/lib/api";
+import { SIGNED_OUT_HREF, signOut } from "@/lib/auth";
 import type { Dictionary } from "@/lib/i18n/fr";
 import { DICTIONARIES, type Locale } from "@/lib/i18n/locale";
 import { cn } from "@/lib/utils";
@@ -23,10 +24,11 @@ type Words = Dictionary["shell"]["account"];
 
 /**
  * The account's place in both top bars (the product and the console): an avatar opening a menu with the signed-in
- * person, a link to the settings screen and the sign-out. In production the gate (Authelia) names the person
- * (`GET /api/me`): the avatar shows their initials, the menu their name, e-mail and role, and « Se déconnecter » is
- * Authelia's sign-out, which brings the browser back to René's sign-in. Locally there is no gate: « Session locale »,
- * and « Se déconnecter » opens René's sign-in in its signed-out view (UI only: it ends nothing). Worded in the product's locale, or in `locale` when given (the console is English only, ADR-025).
+ * person, a link to the settings screen and the sign-out. René's sign-in (ADR-122) names the person (`GET /api/me`):
+ * the avatar shows their initials, the menu their name, e-mail and role, and « Se déconnecter » ends the session
+ * (`POST /api/auth/sign-out`, lib/auth) then opens René's sign-in in its signed-out view. Without the sign-in
+ * (`AUTH_GATE=off`, the loopback entry): « Session locale », and « Se déconnecter » only opens that view (there is no
+ * session to end). Worded in the product's locale, or in `locale` when given (the console is English only, ADR-025).
  */
 export function AccountMenu({
   settingsHref,
@@ -44,7 +46,7 @@ export function AccountMenu({
   const account = me.data;
   const person = account?.gated ? account : null;
   const label = person ? a.openAs(person.name ?? person.username) : a.open;
-  const signOut = signOutHref(account);
+  const leaving = signOutKind(account);
   return (
     <DropdownMenu>
       <DropdownMenuTrigger aria-label={label} title={label} className={cn(HEADER_CONTROL, "w-8 px-0", className)}>
@@ -63,21 +65,20 @@ export function AccountMenu({
             {a.settings}
           </Link>
         </DropdownMenuItem>
-        {signOut && (
+        {leaving === "end" && (
+          // the API ends the session, then a full page load: nothing of the person stays in the page
+          <DropdownMenuItem onSelect={() => void signOut(fetch, (href) => window.location.assign(href))}>
+            <LogOut aria-hidden />
+            {a.signOut}
+          </DropdownMenuItem>
+        )}
+        {leaving === "show" && (
           <DropdownMenuItem asChild>
-            {account?.gated ? (
-              // a full page load: Authelia's portal ends the session, then sends the browser back
-              <a href={signOut}>
-                <LogOut aria-hidden />
-                {a.signOut}
-              </a>
-            ) : (
-              // locally: René's sign-in in its signed-out view (UI only, there is no session to end)
-              <Link href={signOut}>
-                <LogOut aria-hidden />
-                {a.signOut}
-              </Link>
-            )}
+            {/* the local session: René's sign-in in its signed-out view (there is no session to end) */}
+            <Link href={SIGNED_OUT_HREF}>
+              <LogOut aria-hidden />
+              {a.signOut}
+            </Link>
           </DropdownMenuItem>
         )}
       </DropdownMenuContent>

@@ -1,34 +1,32 @@
 // The account menu's person (lib/account.ts): the gate's answer read defensively, the role, the avatar's letters.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { actionTitle, initials, parseAccount, READ_ONLY_TITLE, roleOf, SIGNED_OUT_HREF, signOutHref } from "./account.ts";
+import { actionTitle, initials, parseAccount, READ_ONLY_TITLE, roleOf, signOutKind } from "./account.ts";
 
-test("without a gate the person is the local session, with no gate sign-out link", () => {
-  const local = { username: "local", name: null, email: null, groups: [], gated: false, logout_url: null, can_act: true };
-  assert.deepEqual(parseAccount(local), {
-    username: "local",
-    name: null,
-    email: null,
-    groups: [],
-    gated: false,
-    logoutUrl: null,
-    canAct: true,
-  });
+test("without the sign-in the person is the local session", () => {
+  const local = { username: "local", name: null, email: null, groups: [], gated: false, can_act: true };
+  assert.deepEqual(parseAccount(local), { username: "local", name: null, email: null, groups: [], gated: false, canAct: true });
   assert.equal(parseAccount(undefined).username, "local");
 });
 
-test("a gated person keeps their sign-out link, only when it is a web address", () => {
+test("a signed-in person is read as the API names them; a field the API no longer sends is not kept", () => {
   const body = {
     username: "reviewer-1",
     name: "Reviewer One",
     email: "reviewer-1@example.invalid",
     groups: ["reviewers"],
     gated: true,
-    logout_url: "https://auth.example.invalid/logout?rd=https%3A%2F%2Fapp.example.invalid%2F",
+    can_act: false,
+    logout_url: "https://auth.example.invalid/logout",
   };
-  assert.equal(parseAccount(body).logoutUrl, body.logout_url);
-  assert.equal(parseAccount({ ...body, logout_url: "javascript:alert(1)" }).logoutUrl, null);
-  assert.equal(parseAccount({ ...body, gated: false }).logoutUrl, null);
+  assert.deepEqual(parseAccount(body), {
+    username: "reviewer-1",
+    name: "Reviewer One",
+    email: "reviewer-1@example.invalid",
+    groups: ["reviewers"],
+    gated: true,
+    canAct: false,
+  });
 });
 
 test("the console's actions follow the API's can_act; without it a gated person only reads", () => {
@@ -61,11 +59,8 @@ test("the avatar shows the name's first two words, else the username's", () => {
   assert.equal(initials({ name: null, username: "admin" }), "AD");
 });
 
-test("« Se déconnecter »: the gate's sign-out for a gated person, the sign-in's signed-out view locally, nowhere before the answer", () => {
-  assert.equal(signOutHref(undefined), null);
-  assert.equal(signOutHref(parseAccount({ gated: false })), SIGNED_OUT_HREF);
-  assert.equal(SIGNED_OUT_HREF, "/connexion?state=signed-out");
-  const gated = parseAccount({ gated: true, username: "lou", logout_url: "https://auth.example/logout?rd=https://rene.example/" });
-  assert.equal(signOutHref(gated), "https://auth.example/logout?rd=https://rene.example/");
-  assert.equal(signOutHref(parseAccount({ gated: true, username: "lou" })), null, "gated without a portal: no sign-out");
+test("« Se déconnecter »: ends a signed-in person's session, only shows the view locally, nothing before the answer", () => {
+  assert.equal(signOutKind(undefined), null);
+  assert.equal(signOutKind(parseAccount({ gated: false })), "show");
+  assert.equal(signOutKind(parseAccount({ gated: true, username: "lou" })), "end");
 });

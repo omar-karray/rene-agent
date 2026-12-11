@@ -46,6 +46,7 @@ export function SignInScreen({
   onSignedIn,
   forgotHref,
   signOutHref,
+  onSignOut,
   aside,
 }: {
   brand: SignInBrand;
@@ -64,6 +65,8 @@ export function SignInScreen({
   forgotHref?: string;
   /** The gate's sign-out, for `denied`. */
   signOutHref?: string;
+  /** The host's sign-out, for `denied`, when it is a call rather than a link (the link stays the fallback). */
+  onSignOut?: () => void;
   /** Top right: the language switch. */
   aside?: ReactNode;
 }) {
@@ -74,7 +77,7 @@ export function SignInScreen({
         <div className="w-full max-w-[22rem]">
           <Wordmark brand={brand} />
           {view === "denied" ? (
-            <Denied words={words.denied} account={account} signOutHref={signOutHref} />
+            <Denied words={words.denied} account={account} signOutHref={signOutHref} onSignOut={onSignOut} />
           ) : (
             <SignInForm
               key={view}
@@ -250,7 +253,17 @@ function ArrivalNotice({ arrival, words, returnTo }: { arrival: "expired" | "sig
 }
 
 /** Signed in, but not allowed: who they are, why, and the way out. */
-function Denied({ words, account, signOutHref }: { words: SignInWords["denied"]; account: SignInAccount | null; signOutHref?: string }) {
+function Denied({
+  words,
+  account,
+  signOutHref,
+  onSignOut,
+}: {
+  words: SignInWords["denied"];
+  account: SignInAccount | null;
+  signOutHref?: string;
+  onSignOut?: () => void;
+}) {
   const id = useId();
   return (
     <section aria-labelledby={id} className="mt-8 flex flex-col gap-4" data-denied>
@@ -267,7 +280,16 @@ function Denied({ words, account, signOutHref }: { words: SignInWords["denied"];
         </div>
       )}
       <p className="text-sm text-muted-foreground">{words.line}</p>
-      <a href={signOutHref ?? "#"} className={cn(OUTLINE, "mt-2")} data-sign-out>
+      <a
+        href={signOutHref ?? "#"}
+        onClick={(event) => {
+          if (!onSignOut) return;
+          event.preventDefault();
+          onSignOut();
+        }}
+        className={cn(OUTLINE, "mt-2")}
+        data-sign-out
+      >
         {words.signOut}
       </a>
     </section>

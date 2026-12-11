@@ -70,6 +70,9 @@ SECTION_5 = {
     "provider",
     "provider_secret",
     "model",
+    "auth_account",
+    "auth_session",
+    "auth_attempt",
 }
 
 
