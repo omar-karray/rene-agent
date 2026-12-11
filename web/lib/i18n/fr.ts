@@ -62,6 +62,7 @@ import type { Locale } from "./locale";
 import type { NoticeGraph, NoticeOutcome } from "../activity";
 import { formatKey } from "../keys";
 import { HEARD_FR } from "./heard-fr";
+import type { SignInWords } from "../../components/kit/auth/words";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;
 
@@ -2154,6 +2155,41 @@ export const fr = {
         recovered: `Une demande complétée par le code : le modèle n'a pas répondu deux fois.`,
       } satisfies Record<GuidedNote, string>,
     },
+  },
+  /*
+   * The sign-in (app/(auth)/connexion, the auth kit's screen with the product's name and words): the name as a wordmark, its
+   * line, the form, and the fiction notice at the foot. UI only for now: the gate (Authelia) plugs in later.
+   */
+  auth: {
+    title: "Connexion",
+    tagline: "le copilote des Product Owners de Cadenza",
+    fiction: "Cadenza est un éditeur SaaS fictif.",
+    signIn: {
+      form: "Connexion",
+      username: "Identifiant ou e-mail",
+      password: "Mot de passe",
+      show: "Afficher",
+      hide: "Masquer",
+      showLabel: "Afficher le mot de passe",
+      hideLabel: "Masquer le mot de passe",
+      forgot: "Mot de passe oublié ?",
+      submit: "Se connecter",
+      submitting: "Connexion…",
+      invalid: "Identifiant ou mot de passe incorrect.",
+      locked: "Trop de tentatives. Réessayez dans quelques minutes.",
+      expired: {
+        title: "Votre session a expiré.",
+        line: "Reconnectez-vous pour reprendre où vous en étiez.",
+        lineTo: (path: string) => `Reconnectez-vous pour revenir sur ${path}.`,
+      },
+      signedOut: { title: "Vous êtes déconnecté.", line: "Reconnectez-vous quand vous voulez." },
+      denied: {
+        title: "Accès refusé",
+        as: "Vous êtes connecté en tant que",
+        line: `Ce compte n'a pas accès à ${BRAND.name}. Demandez l'accès à un administrateur.`,
+        signOut: "Se déconnecter",
+      },
+    } satisfies SignInWords,
   },
 };
 
