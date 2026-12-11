@@ -14,8 +14,9 @@ web, which could lose or forge it. Pure: no I/O. `heard_of` keeps an event when:
   approval by its send (`story.pushed` or `story.push_failed`, which always follows it).
 
 `Heard` carries keys, codes and outcomes only, never a title or customer text (rule 11): the web writes the
-line from them, in French or English (`web/lib/i18n/`), the model never sees it. René's next turn reads the
-same events as notes (`assistant/memory/activity.py`).
+line from them, in French or English (`web/lib/i18n/`), the model never sees it. A reload of the conversation
+reads them again on this same rule, at their place between the messages (`assistant/after_lines.py`); René's
+next turn reads the same events as notes (`assistant/memory/activity.py`).
 """
 
 from datetime import datetime

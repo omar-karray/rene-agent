@@ -14,6 +14,7 @@ import { invalidateAfterWrite, type WriteKind } from "./changes";
 import { formatKey, parseKey, type KeyType } from "./keys";
 import type { ChatChoice } from "./chat-choice";
 import { GUIDED_KEY, type GuidedButton, type GuidedStep } from "./guided";
+import { afterEntryOf, type AfterEntry } from "./heard";
 import type { WhatIfAsked } from "./plan";
 import type { Channel, RequestKind, Segment, StoryStatus } from "./product";
 
@@ -171,7 +172,9 @@ export type ChatEntry =
   | ({ kind: "answer"; turn: number; run_id?: number | null; usage?: TurnUsage | null } & AnswerBody)
   | { kind: "stopped"; turn: number; partial: string }
   // a failed turn, kept in the thread since ADR-081 (`summary`: none from an older thread, nor for a refused POST)
-  | { kind: "error"; turn: number; detail: string; summary?: string | null; retryable: boolean; question: string | null };
+  | { kind: "error"; turn: number; detail: string; summary?: string | null; retryable: boolean; question: string | null }
+  // René's « after » line, read again from the feed at each read of the thread (rev 2 layer 2, lib/heard.ts)
+  | AfterEntry;
 
 export type ThreadState = {
   thread_id: string;
@@ -279,7 +282,16 @@ export const assistantApi = {
     const detail = typeof body === "object" && body !== null && "detail" in body ? String(body.detail) : null;
     throw new ApiError(response.status, detail ?? `HTTP ${response.status}`);
   },
-  thread: (id: string) => request<ThreadState>(`/assistant/threads/${encodeURIComponent(id)}`),
+  /** The thread as the API keeps it, René's « after » lines read into the web's shape (a malformed one dropped). */
+  thread: async (id: string): Promise<ThreadState> => {
+    const thread = await request<ThreadState>(`/assistant/threads/${encodeURIComponent(id)}`);
+    const entries = thread.entries.flatMap((e): ChatEntry[] => {
+      if (e.kind !== "after") return [e];
+      const after = afterEntryOf(e);
+      return after === null ? [] : [after];
+    });
+    return { ...thread, entries };
+  },
   /**
    * 202 at once: the turn runs on the API; 409 while one runs, or when the chosen model cannot answer.
    * `choice`: the PO's own provider and model for the chat (`chat-model.ts`); none, the console's (ADR-062, TC.14).

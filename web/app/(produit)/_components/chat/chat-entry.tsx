@@ -42,6 +42,7 @@ import type { Dictionary } from "@/lib/i18n/fr";
 import { DICTIONARIES, formatDateTime, formatLatency, formatTime, type Locale } from "@/lib/i18n/locale";
 import { cn } from "@/lib/utils";
 import { AiBlock, AiChip } from "../ai";
+import { AfterLine } from "./after-lines";
 import { GuidedStep, type OnGuided } from "./guided-step";
 import { AnswerMarkdown, RefChips, useRefWords } from "./refs";
 import { MovesList } from "./moves-list";
@@ -143,6 +144,8 @@ export function Entry({
       );
     case "error":
       return <TurnFailed entry={entry} t={t} onRetry={onRetry} />;
+    case "after":
+      return <AfterLine heard={entry.heard} t={t} />;
   }
 }
 

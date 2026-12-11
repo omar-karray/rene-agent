@@ -7,6 +7,7 @@ from typing import Any
 import httpx
 from fastapi.testclient import TestClient
 
+from app.activity.log import get_activity_log
 from app.assistant.dependencies import get_assistant_context, get_thread_store
 from app.assistant.graph.state import AssistantContext
 from app.assistant.hub import AssistantHub, get_assistant_hub
@@ -14,6 +15,7 @@ from app.assistant.memory.budget import ContextBudget
 from app.core.llm import LLMRouter
 from app.main import app
 from app.platform.llm import get_llm_router
+from tests.activity.support.fakes import FakeActivityLog
 from tests.assistant.support.chat import ENV, Chat
 from tests.support.fakes import MemoryThreads
 
@@ -23,8 +25,11 @@ def connect(
     router: LLMRouter | None = None,
     threads: MemoryThreads | None = None,
     budget: ContextBudget | None = None,
+    activity: FakeActivityLog | None = None,
 ) -> Iterator[TestClient]:
+    """A client on fakes; `activity` is the feed a thread's read takes René's « after » lines from (empty)."""
     hub = AssistantHub()
+    feed = activity if activity is not None else FakeActivityLog()
     llm = router or LLMRouter(ENV, models={"local": chat.model})
     store = threads if threads is not None else MemoryThreads(chat.runs.runs)
 
@@ -46,6 +51,7 @@ def connect(
     app.dependency_overrides[get_assistant_hub] = lambda: hub
     app.dependency_overrides[get_llm_router] = lambda: llm
     app.dependency_overrides[get_thread_store] = lambda: store
+    app.dependency_overrides[get_activity_log] = lambda: feed
     try:
         with TestClient(app) as client:
             yield client

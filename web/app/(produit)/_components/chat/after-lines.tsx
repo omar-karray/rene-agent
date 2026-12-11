@@ -9,9 +9,22 @@ import { KeyedText } from "./refs";
 /*
  * René's « after » lines (rev 2 layer 2, L7.2; conversation map §7): what the PO did elsewhere than in this
  * conversation (a page, the Flux panel, the Stories page), told by code the moment the server records it, in the PO's
- * locale. Code wrote them, so neutral ink, no violet and no model chip. The thread shows them once René's turn is over;
- * they are UI only, never stored in the thread: his next turn reads the same events as notes.
+ * locale. Code wrote them, so neutral ink, no violet and no model chip. Live, the thread shows them once René's turn is
+ * over (`AfterLines`, each one dismissable until the thread is read again); a reload reads them again from the feed and
+ * shows each at its place between the messages (`AfterLine`, an entry of the thread, kept). René's next turn reads the
+ * same events as notes.
  */
+
+/** One « after » line, as its text. */
+export function AfterLine({ heard, t }: { heard: Heard; t: Dictionary }) {
+  return (
+    <p className="min-w-0 flex-1 text-sm leading-relaxed">
+      <KeyedText text={t.chat.heard.line(heard)} />
+    </p>
+  );
+}
+
+/** The lines heard live since the thread was read, below it. */
 export function AfterLines({
   heard,
   onDismiss,
@@ -26,10 +39,8 @@ export function AfterLines({
   return (
     <ul aria-label={h.region} aria-live="polite" className="flex flex-col gap-1.5">
       {heard.map((after) => (
-        <li key={after.id} className="flex items-start gap-1 text-sm">
-          <p className="min-w-0 flex-1 leading-relaxed">
-            <KeyedText text={h.line(after)} />
-          </p>
+        <li key={after.id} className="flex items-start gap-1">
+          <AfterLine heard={after} t={t} />
           <Button
             type="button"
             variant="ghost"

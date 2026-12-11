@@ -3,8 +3,9 @@
  * sends `event: after` for a change made on a page, a card decided on the Flux panel, a story drafted, sent or deleted
  * from the Stories page (`api/app/activity/heard.py`). The server records each one in the fact's own transaction; the
  * web never reports them. The open chat writes René's « after » line from it, by code (no model call), in the PO's
- * locale (`lib/i18n/heard-fr.ts`, `heard-en.ts`), once his turn is over. UI only: never stored in the thread; René's
- * next turn reads the same events as notes.
+ * locale (`lib/i18n/heard-fr.ts`, `heard-en.ts`), once his turn is over. The thread's checkpoint never stores them:
+ * a reload reads them again from the feed, at their place between the messages (`AfterEntry`), and the live line the
+ * reload already holds is not shown twice (`chat-view.ts` `unheard`). René's next turn reads the same events as notes.
  */
 
 import type { ChangeOperation } from "./changes";
@@ -58,12 +59,29 @@ const text = (v: unknown): string | null => (typeof v === "string" && v !== "" ?
 
 /** An `after` event's data → what was heard; anything malformed → null. */
 export function parseHeard(data: string): Heard | null {
-  let raw: unknown;
   try {
-    raw = JSON.parse(data);
+    return heardOf(JSON.parse(data));
   } catch {
     return null;
   }
+}
+
+/**
+ * A line kept in the conversation: the thread's read (`GET /assistant/threads/{id}`, `api/app/assistant/after_lines.py`)
+ * lays each one after the turn it happened in or after (`turn`, 0: before the first message).
+ */
+export type AfterEntry = { kind: "after"; turn: number; heard: Heard };
+
+/** A thread entry of kind `after`, as the API sends it → the line; anything malformed → null (the line is dropped). */
+export function afterEntryOf(raw: unknown): AfterEntry | null {
+  if (typeof raw !== "object" || raw === null) return null;
+  const { turn, heard } = raw as Record<string, unknown>;
+  const told = heardOf(heard);
+  return typeof turn === "number" && told !== null ? { kind: "after", turn, heard: told } : null;
+}
+
+/** The stream's `Heard` (snake case, as `api/app/activity/heard.py` sends it) → the web's; malformed → null. */
+export function heardOf(raw: unknown): Heard | null {
   if (typeof raw !== "object" || raw === null) return null;
   const { id, type, refs, operation, status, proposed, plane_ref, at } = raw as Record<string, unknown>;
   if (typeof id !== "number" || !isType(type) || !Array.isArray(refs)) return null;

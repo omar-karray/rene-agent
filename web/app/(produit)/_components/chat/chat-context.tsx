@@ -78,7 +78,7 @@ type ChatApi = {
   /** Runs that ended while the conversation was open (ADR-064): chips the PO may click to ask René, never sent alone. */
   notices: readonly RunNotice[];
   dismissNotice: (id: number) => void;
-  /** What the PO did elsewhere, René's « after » lines (rev 2 layer 2, L7.2): UI only, newest last. */
+  /** What the PO did elsewhere, René's « after » lines heard live (rev 2 layer 2, L7.2), newest last. */
   heard: readonly Heard[];
   dismissHeard: (id: number) => void;
   page: Page;

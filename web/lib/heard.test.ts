@@ -2,7 +2,7 @@
 // outcome, in French and English (lib/i18n/heard-fr.ts, heard-en.ts). `node --test` strips the types; no DOM.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { HEARD_TYPES, keyList, parseHeard, type Heard, type HeardType } from "./heard.ts";
+import { afterEntryOf, HEARD_TYPES, keyList, parseHeard, type Heard, type HeardType } from "./heard.ts";
 import { HEARD_EN } from "./i18n/heard-en.ts";
 import { HEARD_FR } from "./i18n/heard-fr.ts";
 
@@ -111,6 +111,34 @@ test("an after event is parsed from the stream's data; anything malformed is dro
   assert.equal(parseHeard("{"), null);
   assert.equal(parseHeard(JSON.stringify({ id: 1, type: "settings.changed", refs: [] })), null);
   assert.equal(parseHeard(JSON.stringify({ id: "1", type: "story.pushed", refs: [] })), null);
+});
+
+// A line kept in the conversation: the thread's read sends it as an entry (api/app/assistant/after_lines.py); after a
+// reload, the same code writes the same line, in French and English.
+test("a line the thread's read sends is written as the live one was", () => {
+  const raw = {
+    kind: "after",
+    turn: 1,
+    at: "2026-12-11T09:03:00+00:00",
+    heard: {
+      id: 51,
+      type: "story.pushed",
+      refs: ["US-7", "REQ-34"],
+      operation: null,
+      status: null,
+      proposed: false,
+      plane_ref: "CAD-12",
+      at: "2026-12-11T09:03:00Z",
+    },
+  };
+  const entry = afterEntryOf(raw);
+  assert.ok(entry);
+  assert.equal(entry.turn, 1);
+  assert.equal(HEARD_FR.line(entry.heard), "C'est envoyé : la story US-7 est dans Plane, CAD-12.");
+  assert.equal(HEARD_EN.line(entry.heard), "Sent: story US-7 is in Plane, CAD-12.");
+  assert.equal(afterEntryOf({ ...raw, heard: { ...raw.heard, type: "settings.changed" } }), null);
+  assert.equal(afterEntryOf({ ...raw, turn: "1" }), null);
+  assert.equal(afterEntryOf(null), null);
 });
 
 test("keys read as a list", () => {
