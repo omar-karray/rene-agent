@@ -15,12 +15,30 @@ export const PAGES = {
 const PROVIDER_ID = /^[a-z0-9](?:[a-z0-9-]{0,14}[a-z0-9])?$/;
 export const PROVIDER_ID_MAX = 16;
 
-/** Why `id` cannot name a provider, or null. The API checks it again; this only spares the round trip. */
-export function providerIdRefusal(id: string): string | null {
+/** The example a wrong id's refusal gives when there is no name to derive one from. */
+const ID_EXAMPLE = "google-ai-studio";
+
+/**
+ * Why `id` cannot name a provider, or null. The API checks it again; this only spares the round trip. `example` is the
+ * right id the refusal suggests (the one derived from the name typed, `idFromName`); a fixed one when none.
+ */
+export function providerIdRefusal(id: string, example: string = ID_EXAMPLE): string | null {
   if (id === "") return "an id is required";
   if (id.length > PROVIDER_ID_MAX) return `at most ${PROVIDER_ID_MAX} characters`;
-  if (!PROVIDER_ID.test(id)) return "lowercase letters, digits and inner dashes only (google-ai-studio)";
+  if (!PROVIDER_ID.test(id)) return `lowercase letters, digits and inner dashes only (${example || ID_EXAMPLE})`;
   return null;
+}
+
+/** The id a name gives (« Gateway lab » → `gateway-lab`): lowercase, runs of anything else as one dash, at most
+ * `PROVIDER_ID_MAX` characters, no dash at either end; "" when nothing is left. */
+export function idFromName(name: string): string {
+  const dashed = name
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+/, "");
+  return dashed.slice(0, PROVIDER_ID_MAX).replace(/-+$/, "");
 }
 
 /** The `.env` name rule of `key_env` (the API's pattern). */

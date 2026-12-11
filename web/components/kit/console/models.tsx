@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 import { AddModelsModal } from "./add-models";
 import { llmApi, type CatalogModel, type CatalogProvider } from "./api";
 import { modelHref, PAGES, PROVIDER_PARAM } from "./catalog";
-import { SearchField, SELECT } from "./fields";
+import { SearchField, Select } from "./fields";
 import { ConfirmModal } from "./modal";
 import { ModelEditModal } from "./model-editor";
 import {
@@ -193,7 +193,7 @@ function Toolbar({
   return (
     <div className="flex flex-wrap items-center gap-2">
       <SearchField value={query} onChange={onQuery} label={W.search} className="w-full max-w-72" />
-      <select className={SELECT} value={provider} aria-label={W.provider} onChange={(e) => onProvider(e.target.value)}>
+      <Select value={provider} aria-label={W.provider} onChange={(e) => onProvider(e.target.value)}>
         <option value="">{W.allProviders}</option>
         {providers.map((p) => (
           <option key={p.id} value={p.id}>
@@ -201,7 +201,7 @@ function Toolbar({
           </option>
         ))}
         {!known && <option value={provider}>{provider}</option>}
-      </select>
+      </Select>
       <span className="text-xs text-muted-foreground tabular-nums">{count}</span>
       <div className="ml-auto">
         <WriteButton canAct={canAct} variant="default" size="default" onClick={onAdd}>

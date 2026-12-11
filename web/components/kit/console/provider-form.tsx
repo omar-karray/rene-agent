@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { llmApi, type AddProvider as AddProviderBody, type CatalogProvider, type EditProvider as EditBody } from "./api";
 import { baseUrlRefusal, DEFAULT_PRESETS, parseCount, PROVIDER_ID_MAX, type ProviderDraft, type ProviderPreset } from "./catalog";
-import { CheckRow, Field, FieldSet, FormSection, INPUT, RadioCard, RadioCards, SELECT, Segmented } from "./fields";
+import { CheckRow, Field, FieldSet, FormSection, INPUT, RadioCard, RadioCards, Segmented, Select } from "./fields";
 import { ModalFrame, ModalShell } from "./modal";
 import { TestLine, useRefreshCatalog } from "./parts";
 import { checkNewProvider, idNote, NEW_PROVIDER, OWN_SERVER, pickPreset, type KeyMode, type NewProvider } from "./views";
@@ -152,16 +152,15 @@ export function AddProviderForm({
         <div className="grid gap-3 sm:grid-cols-[11rem_minmax(0,1fr)]">
           <Field label={W.protocol}>
             {(control) => (
-              <select
+              <Select
                 {...control}
                 name="protocol"
-                className={SELECT}
                 value={draft.protocol}
                 onChange={(e) => set({ protocol: e.target.value as ProviderDraft["protocol"] })}
               >
                 <option value="openai_compatible">{PROVIDERS.protocol.openai_compatible}</option>
                 <option value="mistral">{PROVIDERS.protocol.mistral}</option>
-              </select>
+              </Select>
             )}
           </Field>
           <BaseUrlField value={draft.base_url} onChange={(base_url) => set({ base_url })} why={check.baseUrl} hint={null} />
