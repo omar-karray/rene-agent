@@ -11,7 +11,9 @@ The one exception to structured output is `stream`: free text read by a person, 
 The chat assistant (T8.1, ADR-045) adds two calls, both behind the same gate and redaction:
 - `tool_turn`: the model picks one of the assistant's tools (native tool calling, `bind_tools`). Its text, if
   any, is never shown: only the tool call is used, and the caller validates its arguments with Pydantic.
-  LM Studio ignores `tool_choice="required"` (chat probe, 2026-12-04), so none is sent.
+  LM Studio ignores `tool_choice="required"` (chat probe, 2026-12-04), so none is sent. A model with the
+  `recover_tool_calls` quirk (ADR-121) gets the calls it wrote as text back as tool calls (`quirks.py`),
+  counted on the turn (`ToolTurn.recovered`) and logged by tool name, never with their arguments.
 - `stream_structured`: the assistant's answer, a json_schema call like `structured`, streamed: it yields the
   answer parsed so far (`Partial`) as the JSON arrives, `Retry` when an attempt is refused, then `Final`.
 
@@ -27,6 +29,7 @@ other kind of redactor: a one-way gate (`redactor`), applied to the messages onl
 from __future__ import annotations
 
 import asyncio
+import logging
 import time
 from collections.abc import AsyncGenerator, AsyncIterator, Sequence
 from typing import Any
@@ -58,7 +61,10 @@ from app.core.llm.calls import (
 )
 from app.core.llm.config import ProviderConfig
 from app.core.llm.errors import CloudRedactionRequired, LLMOutputError, LLMUnavailable, scrubbed
+from app.core.llm.quirks import recover_tool_calls
 from app.core.redaction import NO_MASKING, Masking, StreamRestorer, restore_value
+
+log = logging.getLogger(__name__)
 
 
 def _redact_values(value: Any, redactor: Redactor) -> Any:
@@ -238,7 +244,7 @@ class LLMClient:
 
     async def tool_turn(self, messages: Sequence[BaseMessage], tools: Sequence[ToolSpec]) -> ToolTurn:
         """One model turn with the tools bound: the answer may hold tool calls (validated by the caller),
-        their arguments restored."""
+        their arguments restored (after a recovery, so a recovered call's placeholders are restored too)."""
         masking = await self._masking()
         history = [self._redact(m, masking) for m in messages]
         bound = self.model.bind_tools([t.schema() for t in tools])
@@ -250,13 +256,32 @@ class LLMClient:
                 raise self._unavailable(e)  # noqa: B904 (chained or not by `_unavailable`)
         if not isinstance(out, AIMessage):
             raise LLMOutputError(f"{self.config.name}: a tool turn answered {type(out).__name__}")
+        message, recovered = self._recovered(out, tools)
         return ToolTurn(
-            message=_restored_turn(out, masking),
+            message=_restored_turn(message, masking),
             provider=self.config.name,
             model=self.config.model,
             seconds=time.monotonic() - t0,
             tokens=tokens_of(out),
+            recovered=recovered,
         )
+
+    def _recovered(self, message: AIMessage, tools: Sequence[ToolSpec]) -> tuple[AIMessage, int]:
+        """The `recover_tool_calls` quirk (ADR-121), when the model has it: the calls written as text, as tool
+        calls, and how many. One INFO line per call, by tool name: its arguments may hold customer words."""
+        if "recover_tool_calls" not in self.config.quirks:
+            return message, 0
+        recovered = recover_tool_calls(message, {t.name for t in tools})
+        if recovered is None:
+            return message, 0
+        for call in recovered.tool_calls:
+            log.info(
+                "%s/%s: a tool call written as text recovered: %s",
+                self.config.name,
+                self.config.model,
+                call["name"],
+            )
+        return recovered, len(recovered.tool_calls)
 
     async def stream_structured(
         self, schema: type[T], messages: Sequence[BaseMessage], *, check: Check[T] | None = None

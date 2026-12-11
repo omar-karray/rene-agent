@@ -123,6 +123,8 @@ class ToolTurn:
     model: str
     seconds: float
     tokens: Tokens | None = None
+    # tool calls the model wrote as text, recovered by code (`recover_tool_calls`, ADR-121)
+    recovered: int = 0
 
 
 @dataclass(frozen=True)

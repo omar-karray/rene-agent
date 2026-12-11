@@ -181,6 +181,27 @@ def test_add_from_provider_reads_the_served_ids_and_adds_the_checked_ones(
     assert kit.router.configs["gx"].model == "gemma-x"
 
 
+def test_gemma_4_added_to_a_self_hosted_provider_comes_with_its_tool_call_quirk(
+    kit: Kit, client: TestClient
+) -> None:
+    """`known_quirks` (ADR-121): Gemma 4 on a server we run gets `recover_tool_calls`; a third-party one,
+    and another family, get none. The console edits them afterwards."""
+    client.get("/console/llm/providers")  # the environment's providers imported
+    gemma = "google/gemma-4-31b-qat"
+    client.post("/console/llm/models", json={"provider_id": "local", "served_ids": [gemma, "qwen/qwen3-8b"]})
+    client.post("/console/llm/providers", json=NEW)  # third-party
+    client.post("/console/llm/models", json={"provider_id": "gx", "served_ids": [gemma]})
+
+    quirks = {m["id"]: m["quirks"] for m in client.get("/console/llm/models").json()}
+    assert (quirks[f"local/{gemma}"], quirks["local/qwen/qwen3-8b"], quirks[f"gx/{gemma}"]) == (
+        ["recover_tool_calls"],
+        [],
+        [],
+    )
+    edited = client.patch(f"/console/llm/models/local/{gemma}", json={"quirks": []})
+    assert edited.status_code == 200 and edited.json()["quirks"] == []
+
+
 def test_verify_runs_the_probe_and_stores_it_with_its_date(client: TestClient) -> None:
     call = AIMessage("", tool_calls=[{"name": "tide_time", "args": {"harbour": HARBOUR}, "id": "c1"}])
     answer = AIMessage(f"Pleine mer à {HIGH_TIDE}.")

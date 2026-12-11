@@ -415,6 +415,7 @@ def _turn_start(
         "rounds": 0,  # a prefetch is code's: it takes none of the model's rounds
         "tool_turns": 0,
         "invalid": 0,
+        "recovered": 0,
         "drafted": False,
         "proposed": False,
         "offered_draft": None,  # René's offer lives one message: read above, then forgotten

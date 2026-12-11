@@ -89,6 +89,20 @@ async def test_the_catalog_adds_and_disables_an_environment_providers_models() -
     assert mistral.api_key == "mk-not-a-real-key"  # still `.env`'s
 
 
+async def test_the_imported_local_gemma_4_runs_with_its_tool_call_quirk() -> None:
+    """`.env`'s Gemma 4 on the self-hosted server enters the catalog with `recover_tool_calls` (ADR-121); the
+    router builds its client with it."""
+    gemma = "google/gemma-4-26b-a4b-qat"
+    env = {**ENV, "LOCAL_LLM_MODEL": gemma}
+    store = MemoryCatalogStore(env=env)
+    router = LLMRouter(env, source=CatalogProviders(store, env, lambda: None), masker=RecordingMasker())
+    await router.reload()
+
+    assert store.models[f"local/{gemma}"].quirks == ("recover_tool_calls",)
+    assert store.models["mistral/mistral-medium-2604"].quirks == ()
+    assert router.client("local").config.quirks == ("recover_tool_calls",)
+
+
 def test_a_console_provider_is_third_party_until_said_otherwise() -> None:
     assert GOOGLE.privacy == "third_party" and GOOGLE.masked and GOOGLE.source == "console"
 

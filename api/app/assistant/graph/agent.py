@@ -84,6 +84,7 @@ async def agent(state: AssistantState, runtime: Context) -> AssistantState:
     counted: AssistantState = {
         **({"steered": WHAT_IF_TOOL} if len(bound) == 1 and WHAT_IF_TOOL in bound else {}),
         "tool_turns": state.get("tool_turns", 0) + 1,
+        "recovered": state.get("recovered", 0) + turn.recovered,  # calls written as text (ADR-121 quirk)
         "spent": [*state.get("spent", []), turn.tokens],
         "budget_log": [*state.get("budget_log", []), report],
     }

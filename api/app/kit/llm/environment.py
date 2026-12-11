@@ -10,8 +10,10 @@ the key's `.env` name is stored, never its value; the base URL without credentia
 from __future__ import annotations
 
 from collections.abc import Mapping
+from functools import partial
 
 from app.core.llm.config import PROVIDERS, ProviderConfig
+from app.core.llm.quirks import known_quirks
 from app.kit.llm.catalog import ModelEntry, ProviderEntry
 from app.kit.llm.urls import public_url
 
@@ -38,10 +40,12 @@ def _entry(config: ProviderConfig) -> ProviderEntry:
 
 
 def environment_models(env: Mapping[str, str]) -> tuple[ModelEntry, ...]:
-    """Each environment provider's models as `.env` lists them: the product's (`allowed`), then the lab's."""
+    """Each environment provider's models as `.env` lists them: the product's (`allowed`), then the lab's,
+    each with the quirks its family is known to need (`known_quirks`: Gemma 4 on the self-hosted server)."""
     models: list[ModelEntry] = []
     for name in PROVIDERS:
         config = ProviderConfig.from_env(name, env)
-        models += [ModelEntry(name, m) for m in config.allowed]
-        models += [ModelEntry(name, m, scope="lab") for m in config.lab_only]
+        quirks = partial(known_quirks, privacy=config.privacy)
+        models += [ModelEntry(name, m, quirks=quirks(m)) for m in config.allowed]
+        models += [ModelEntry(name, m, scope="lab", quirks=quirks(m)) for m in config.lab_only]
     return tuple(models)

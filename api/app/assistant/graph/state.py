@@ -92,6 +92,7 @@ class AssistantState(TypedDict, total=False):
     rounds: int
     tool_turns: int
     invalid: int
+    recovered: int  # this turn's tool calls the model wrote as text, recovered by code (ADR-121 quirk)
     drafted: bool
     proposed: bool  # a proposal tool wrote a proposal this turn: one change at a time (ADR-091)
     # René's draft offer (ADR-091, owner rule C): the request `draft_story` was refused for, the PO having

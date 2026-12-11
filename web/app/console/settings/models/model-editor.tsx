@@ -29,6 +29,7 @@ const CURRENCY = /^[A-Z]{3}$/;
 
 const QUIRK_HELP: Record<Quirk, string> = {
   strip_thought: "drops a reasoning model's <think> block before reading the answer",
+  recover_tool_calls: "reads a tool call the model wrote as text (Gemma's syntax) as the call it is",
 };
 
 function priceText(value: string | number | null): string {
@@ -105,7 +106,7 @@ export function ModelEditor({ model: m, onDone }: { model: CatalogModel; onDone:
         <Checks all={CAPABILITIES} picked={capabilities} onChange={setCapabilities} name={(c) => c.replace("_", " ")} />
       </Row>
       <Row label="Quirks">
-        <Checks all={QUIRKS} picked={quirks} onChange={setQuirks} name={(q) => `${q.replace("_", " ")}: ${QUIRK_HELP[q]}`} />
+        <Checks all={QUIRKS} picked={quirks} onChange={setQuirks} name={(q) => `${q.replaceAll("_", " ")}: ${QUIRK_HELP[q]}`} />
       </Row>
       <Row label="Price / M tokens">
         <span className="flex flex-wrap items-center gap-2">

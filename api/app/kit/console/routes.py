@@ -13,8 +13,9 @@ Providers
 
 Models
 - `GET /models`; `GET /models/{id}` (the verification's steps and replies, the graphs that use it).
-- `POST /models`: add served ids of a provider. `PATCH /models/{id}`: label, limits, capabilities, parameters,
-  quirks, prices, scope, enabled.
+- `POST /models`: add served ids of a provider, each with its family's known quirks (`core/llm/quirks.py`,
+  `known_quirks`). `PATCH /models/{id}`: label, limits, capabilities, parameters, quirks, prices, scope,
+  enabled.
 - `POST /models/{id}/verify`: the probe (`kit/llm/probe.py`), on the provider's own client; stored with its
   date.
 - `GET /model-file`, `POST /model-file`: the catalog as YAML, out and in (`kit/llm/model_file.py`).
@@ -36,6 +37,7 @@ from pydantic import BaseModel, ConfigDict, Field, SecretStr
 
 from app.core.llm.config import Privacy, ProviderProtocol, Quirk, Scope
 from app.core.llm.errors import LLMUnavailable
+from app.core.llm.quirks import known_quirks
 from app.core.llm.router import LLMRouter
 from app.kit.console.plug import ConsolePlug, get_plug
 from app.kit.llm import needs
@@ -416,8 +418,13 @@ async def models(plug: Plug) -> list[ModelOut]:
 
 @router.post("/models", status_code=status.HTTP_201_CREATED)
 async def add_models(body: AddModels, plug: Plug) -> AddedModels:
+    """Each served id as a model of the provider, with the quirks its family is known to need there."""
+    provider = (await plug.store.load()).provider(body.provider_id)
+    # a provider that does not exist is refused by the store below
+    privacy: Privacy = "third_party" if provider is None else provider.privacy
     entries = [
-        ModelEntry(body.provider_id, s.strip(), scope=body.scope) for s in dict.fromkeys(body.served_ids)
+        ModelEntry(body.provider_id, s.strip(), scope=body.scope, quirks=known_quirks(s.strip(), privacy))
+        for s in dict.fromkeys(body.served_ids)
     ]
     try:
         added = await plug.store.add_models(entries)

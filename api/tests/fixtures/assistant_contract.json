@@ -325,6 +325,7 @@
        "assistant_nudge": "6",
        "assistant_system": "21"
       },
+      "recovered_calls": 0,
       "refused": [],
       "refused_calls": [],
       "reworded": [],
@@ -1169,6 +1170,7 @@
        "assistant_answer": "12",
        "assistant_system": "21"
       },
+      "recovered_calls": 0,
       "refused": [],
       "refused_calls": [],
       "reworded": [],
@@ -1574,6 +1576,7 @@
        "assistant_answer": "12",
        "assistant_system": "21"
       },
+      "recovered_calls": 0,
       "refused": [],
       "refused_calls": [],
       "reworded": [],
@@ -1956,6 +1959,7 @@
        "assistant_nudge": "6",
        "assistant_system": "21"
       },
+      "recovered_calls": 0,
       "refused": [],
       "refused_calls": [],
       "reworded": [],
@@ -2323,6 +2327,7 @@
        "assistant_nudge": "6",
        "assistant_system": "21"
       },
+      "recovered_calls": 0,
       "refused": [],
       "refused_calls": [],
       "reworded": [],
@@ -2792,6 +2797,7 @@
        "assistant_answer": "12",
        "assistant_system": "21"
       },
+      "recovered_calls": 0,
       "refused": [],
       "refused_calls": [],
       "reworded": [],
@@ -3140,6 +3146,7 @@
        "assistant_answer": "12",
        "assistant_system": "21"
       },
+      "recovered_calls": 0,
       "refused": [],
       "refused_calls": [],
       "reworded": [],
@@ -3754,6 +3761,7 @@
        "assistant_answer": "12",
        "assistant_system": "21"
       },
+      "recovered_calls": 0,
       "refused": [
        "@text:35"
       ],
@@ -4296,6 +4304,7 @@
        "assistant_answer": "12",
        "assistant_system": "21"
       },
+      "recovered_calls": 0,
       "refused": [
        "références jamais rendues par les outils : REQ-99 ; cite seulement les clés des données",
        "local: invalid structured output after one retry: références jamais rendues par les outils : REQ-99 ; cite seulement les clés des données"
@@ -5021,6 +5030,7 @@
        "assistant_answer": "12",
        "assistant_system": "21"
       },
+      "recovered_calls": 0,
       "refused": [
        "@text:39"
       ],
@@ -5710,6 +5720,7 @@
        "assistant_answer": "12",
        "assistant_system": "21"
       },
+      "recovered_calls": 0,
       "refused": [],
       "refused_calls": [],
       "reworded": [],
@@ -6106,6 +6117,7 @@
        "assistant_nudge": "6",
        "assistant_system": "21"
       },
+      "recovered_calls": 0,
       "refused": [],
       "refused_calls": [],
       "reworded": [],
@@ -6522,6 +6534,7 @@
        "assistant_answer": "12",
        "assistant_system": "21"
       },
+      "recovered_calls": 0,
       "refused": [],
       "refused_calls": [],
       "reworded": [],
@@ -7142,6 +7155,7 @@
        "assistant_answer": "12",
        "assistant_system": "21"
       },
+      "recovered_calls": 0,
       "refused": [],
       "refused_calls": [],
       "reworded": [],
@@ -7308,6 +7322,7 @@
       "invalid_calls": 0,
       "prefetched": 0,
       "prompts": {},
+      "recovered_calls": 0,
       "refused": [],
       "refused_calls": [],
       "reworded": [],
@@ -7854,6 +7869,7 @@
        "assistant_answer": "12",
        "assistant_system": "21"
       },
+      "recovered_calls": 0,
       "refused": [
        "@text:143"
       ],
@@ -8596,6 +8612,7 @@
        "assistant_answer": "12",
        "assistant_system": "21"
       },
+      "recovered_calls": 0,
       "refused": [],
       "refused_calls": [],
       "reworded": [],
@@ -8930,6 +8947,7 @@
        "assistant_nudge": "6",
        "assistant_system": "21"
       },
+      "recovered_calls": 0,
       "refused": [],
       "refused_calls": [],
       "reworded": [],

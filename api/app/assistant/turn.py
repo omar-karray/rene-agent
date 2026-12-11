@@ -140,6 +140,8 @@ async def run_turn(
             rounds=state.get("rounds", 0),
             tool_turns=state.get("tool_turns", 0),
             invalid_calls=state.get("invalid", 0),
+            # tool calls the model wrote as text and code recovered (`recover_tool_calls`, ADR-121 amended)
+            recovered_calls=state.get("recovered", 0),
             fallback=final["fallback"],
             reworded=final.get("reworded", []),  # section links code renamed rather than fall back (ADR-079)
             clarified=final.get("clarify", False),

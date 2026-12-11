@@ -1,6 +1,7 @@
 """Helpers other test files import, first written for `tests/assistant/graph/test_graph.py`."""
 
 import asyncio
+from dataclasses import replace
 from datetime import UTC, datetime
 from typing import Any
 
@@ -13,6 +14,7 @@ from app.assistant.tools.env import ToolEnv
 from app.assistant.tools.sets.v2 import V2
 from app.assistant.turn import TurnOutcome, run_turn
 from app.core.llm import LLMRouter
+from app.core.llm.config import Quirk
 from app.domain.vocabulary import Segment
 from app.retrieval.feedback_search import SearchHit
 from tests.assistant.support.world import FakeData, FakeDrafts
@@ -53,10 +55,18 @@ class MemoryRuns:
 class Chat:
     """One test's world: the model, the readers, the stories, the checkpointer and the events emitted."""
 
-    def __init__(self, *script: Any, data: FakeData | None = None, drafts: FakeDrafts | None = None) -> None:
+    def __init__(
+        self,
+        *script: Any,
+        data: FakeData | None = None,
+        drafts: FakeDrafts | None = None,
+        quirks: tuple[Quirk, ...] = (),
+    ) -> None:
+        """`quirks`: the chat model's, as the catalog would declare them (ADR-121)."""
         self.model = ScriptedToolModel(script=list(script))
         self.data = data or FakeData()
         self.drafts = drafts or FakeDrafts()
+        self.quirks = quirks
         self.saver = InMemorySaver()
         self.runs = MemoryRuns()
         self.events: list[dict[str, Any]] = []
@@ -65,8 +75,12 @@ class Chat:
         async def emit(event: dict[str, Any]) -> None:
             self.events.append(event)
 
+        router = LLMRouter(ENV, models={"local": self.model})
+        if self.quirks:
+            local = router.configs["local"]
+            router.configs["local"] = replace(local, model_quirks={local.model: self.quirks})
         return AssistantContext(
-            router=LLMRouter(ENV, models={"local": self.model}),
+            router=router,
             tools=ToolEnv(data=self.data, drafts=self.drafts),
             checkpointer=self.saver,
             runs=self.runs,
