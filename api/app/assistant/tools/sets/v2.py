@@ -247,8 +247,9 @@ V2_TOOLS: dict[str, Tool] = {
 # `simulate_ranking` alone, and « les bugs à trier » are the new ones (`count_items`, owner 2026-12-08); v2.6,
 # a tool on one request reads `ref` as `request`, and a refused call is told in French (ADR-100); v2.7, rev 2
 # layer 3 (ADR-112): the base proposals `propose_place` and `propose_create`, the skills' new proposals, no
-# wording gate, a need's number beside its feedback, and a search over requests or themes writable.
-V2_REVISION = "v2.7"
+# wording gate, a need's number beside its feedback, and a search over requests or themes writable; v2.8,
+# rev 2 layer 5: `propose_feedback_change` (exclude, include) joins the base proposals.
+V2_REVISION = "v2.8"
 V2 = ToolSet(
     "v2",
     V2_REVISION,

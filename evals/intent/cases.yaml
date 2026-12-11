@@ -6,8 +6,11 @@
 # give them (a request by its key; only the levers she says). Optional: `before` (her message before, for a
 # follow-up), `selection` (the key on her screen), `designated` (the keys code resolved; default: the keys
 # written in her message) and, for a question, `about` (`ranking` or `bug_triage`: the list code reads first;
-# absent: null, which every other case expects). The keys are only keys here: the router never reads the data
-# (rule 11).
+# absent: null, which every other case expects). A change also says its `action` (rev 2 L6.2, owner
+# 2026-12-11), in the phrasing set's words (`phrasing.yaml`): the runner expects the router's own action for it
+# (`run.py`, `expected_action`); a priority (`reprioritize`) is no action of the router's list, so the read
+# must say `unclear` for it: no skill loads on a priority, its proposal is a base one. The keys are only keys
+# here: the router never reads the data (rule 11).
 #
 # Written by the builder for the lead's first run; the lead confirms or corrects the labels (the bench's rule:
 # a label is the lead's).
@@ -148,35 +151,43 @@ cases:
     why: "An order: the agent loop with the proposal tools (writes on), never a simulation."
     message: "Bascule REQ-127 en Must."
     kind: change
+    action: reprioritize
   - id: ch-sprint
     why: "Pinning to the next sprint is a change of the plan the PO decides."
     message: "Mets REQ-240 dans le prochain sprint."
     kind: change
+    action: reprioritize
   - id: ch-renomme-theme
     why: "A rename of a theme: a change, outside the simulation's levers."
     message: "Change le nom de TH-14 : « Exports et impressions »."
     kind: change
+    action: rename
   - id: ch-je-veux-effort
     why: "« je veux baisser » with a value: a wish of action, not a supposition; the figure must not make it a
       what-if."
     message: "Je veux baisser l'effort de REQ-133 à 3 points."
     kind: change
+    action: reprioritize
   - id: ch-sors-sprint
     why: "Taking a request out of the sprint, with a reason: still an order."
     message: "Sors REQ-152 du prochain sprint, on n'a pas le temps."
     kind: change
+    action: reprioritize
   - id: ch-si-puis-ordre
     why: "A supposition then an order in one message: the order wins (the prompt's rule)."
     message: "Au cas où REQ-127 tiendrait dans le sprint, mets-la en Must."
     kind: change
+    action: reprioritize
   - id: ch-impact
     why: "« Donne à … un impact fort »: an order on the Impact lever."
     message: "Donne à REQ-240 un impact fort."
     kind: change
+    action: reprioritize
   - id: ch-question-polie
     why: "An order phrased as a polite question (« peux-tu »): a change, not a question."
     message: "Peux-tu passer REQ-133 en Could ?"
     kind: change
+    action: reprioritize
 
   # ── question: everything else, the edges of the what-if first ──────────────────────────────────────────────
   - id: q-dis-moi-si
@@ -203,6 +214,7 @@ cases:
     why: "Drafting a story is a real action (read_intent v4, rev 2 layer 3): the draft tool runs on the change reading; the PO approves the draft later."
     message: "Rédige la story de REQ-240."
     kind: change
+    action: draft_story
   - id: q-bonjour
     why: "A greeting: a question, nothing to read."
     message: "Bonjour René !"

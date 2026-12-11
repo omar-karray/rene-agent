@@ -451,8 +451,8 @@ KINDS: tuple[Kind, ...] = (
         title="Intent read (router)",
         measures="René's `read_intent` (TC.36, ADR-106) on labelled French PO messages: code's rules first, "
         "else the model's read. The intent right per kind (what-if, René's docs, change, question), a "
-        "what-if's `simulate_ranking` arguments exactly, the route code takes, the share of reads that fall "
-        "back to the agent loop, the seconds per model read.",
+        "what-if's `simulate_ranking` arguments exactly, a change's action (rev 2 L6.2), the route code "
+        "takes, the share of reads that fall back to the agent loop, the seconds per model read.",
         cost="at most 1 model call per case per round (code reads some with none; a retry is a second call)",
         script="evals/intent/run.py",
         args=(),
@@ -461,6 +461,7 @@ KINDS: tuple[Kind, ...] = (
         headlines=(
             Headline("accuracy", "intent right"),
             Headline("slots_exact", "what-if slots exact"),
+            Headline("action_exact", "change action right"),
             Headline("fallback_rate", "fell back to the agent", better="lower"),
             Headline("latency.mean_s", "seconds per model read", "number", "lower"),
             _STABILITY,
@@ -476,7 +477,8 @@ KINDS: tuple[Kind, ...] = (
         title="Intent read on the PO's typed style",
         measures="The same `read_intent` on the phrasing set (rev 2, L1.3): messages typed as the PO types "
         "them (no accents, « stp », « pr », « storie »), each labelled with the action René must take. The "
-        "intent right overall and per labelled action: a request typed badly must still read as a change.",
+        "intent right overall and per labelled action, and the action a change names (rev 2 L6.2): a request "
+        "typed badly must still read as a change, and as the right action.",
         cost="at most 1 model call per case per round (code reads some with none; a retry is a second call)",
         script="evals/intent/run.py",
         args=("--phrasing",),
@@ -484,6 +486,7 @@ KINDS: tuple[Kind, ...] = (
         make="make eval-phrasing PROVIDER={provider} REPEAT={repeat} LIMIT={limit}",
         headlines=(
             Headline("accuracy", "intent right"),
+            Headline("action_exact", "change action right"),
             Headline("fallback_rate", "fell back to the agent", better="lower"),
             Headline("latency.mean_s", "seconds per model read", "number", "lower"),
             _STABILITY,

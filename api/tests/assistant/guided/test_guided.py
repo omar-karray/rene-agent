@@ -19,7 +19,7 @@ from langchain_core.messages import AIMessage, HumanMessage
 from app.analysis.guided import session
 from app.analysis.guided.graph import GuidedContext
 from app.analysis.guided.routes import get_guided_context, refuse_while_busy
-from app.assistant.checkpoint import read_focus, read_thread
+from app.assistant.checkpoint import read_focus, read_thread, write_pin
 from app.assistant.graph.build import GRAPH
 from app.assistant.graph.state import AssistantContext
 from app.assistant.guided.moves import GuidedButton, Step, session_word, step_of
@@ -127,11 +127,12 @@ def test_a_button_names_its_card_and_only_edit_carries_a_title() -> None:
 def test_the_skill_binds_its_need_tools_and_the_base_proposals_and_the_graph_routes_its_steps_to_code() -> (
     None
 ):
-    """ADR-112 (amends ADR-103's « read tools only »): inside `/analyser` René corrects a need or takes a
-    feedback out, and keeps the base proposals (place a need, create a request…); the PO decides each card."""
+    """ADR-112 (amends ADR-103's « read tools only »): inside `/analyser` René corrects a need, and keeps the
+    base proposals (place a need, create a request, take a feedback out…); the PO decides each card."""
     skill = SKILLS["analyser"]
     assert skill.title == "Analyser les retours"
-    assert set(skill.tools) & set(SKILL_TOOLS) == {"propose_need_change", "propose_feedback_change"}
+    assert set(skill.tools) & set(SKILL_TOOLS) == {"propose_need_change"}
+    assert "propose_feedback_change" in WRITE_TOOLS  # a base proposal since rev 2 layer 5
     bound = V2.bound(True, skill.tools)
     assert set(WRITE_TOOLS) <= set(bound) and list(bound)[: len(skill.tools)] == list(skill.tools)
     edges = {(e.source, e.target) for e in GRAPH.get_graph().edges}
@@ -236,7 +237,7 @@ def test_a_free_question_is_rene_s_the_session_waits_and_he_is_told_where_it_sta
 
     chat.ask("Pourquoi une nouvelle demande plutôt qu'une existante ?")
 
-    readers = [name for name in SKILLS["analyser"].tools if name not in SKILL_TOOLS]  # writes off: no card
+    readers = [name for name in SKILLS["analyser"].tools if name in V2.reads]  # writes off: no card
     assert [t["function"]["name"] for t in chat.model.tools[0]] == readers
     note = chat.screen_seen(0)
     assert "analyse guidée" in note and "Retour 1 sur 5 · FB-1" in note
@@ -255,8 +256,10 @@ def test_stop_then_resume_comes_back_to_the_same_card_and_skip_passes_the_feedba
     chat.ask("Arrêter")
     assert chat.step()["view"]["status"] == "paused" and "Session arrêtée" in chat.text()
     assert "Il reste 2 retours dans la file." in chat.text() and chat.step()["remaining"] == 2
+    # « Arrêter » ends the skill (rev 2 L6.3): its « Reprendre » button takes the session on, and the skill
+    assert run(read_focus(chat.saver, THREAD)).skill is None
 
-    chat.ask("Reprendre")
+    chat.press("Reprendre", action="resume")
     assert (chat.step()["view"]["status"], chat.step()["view"]["proposal_id"]) == ("waiting", first)
     assert "proposition 1 sur 2" in chat.text()
 
@@ -376,6 +379,7 @@ def test_a_refused_title_a_resume_with_nothing_stopped_and_oui_with_nothing_wait
     chat.ask("Reprendre")
     assert chat.step()["refused"] == "not_paused"
 
+    run(write_pin(chat.context(), THREAD, True))  # pinned: the skill outlives its queue (rev 2 L6.3)
     chat.ask("oui")  # applies the one card; the queue is done
     assert chat.step()["view"]["status"] == "done"
     chat.ask("oui")

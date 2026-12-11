@@ -14,7 +14,8 @@
 #   `cleanup`, `create_theme`, `merge_theme`, `delete_theme`, `edit_need`, `split_need`, `merge_needs`,
 #   `add_need`, `delete_need`, `bug_severity`, `not_a_bug`, `simulate`, `point`, `none`.
 # - `skill`: the skill active after the message (`none`, `analyser`, `organiser`, `story`, `point`): the column
-#   lane L6's auto-load is gated on. A base action (rename, priority, place, create, release) loads none.
+#   lane L6's auto-load is gated on. A base action (rename, priority, place, create, release) loads none; nor
+#   does a question (`pt-depuis-hier` relabelled `none`, owner 2026-12-11: `/point` is the way into the point).
 #
 # Every message is invented, never copied from the seed or a beta thread (the beta's own words are the
 # regression tests of layer 0); `tests/evals/test_phrasing.py` checks that none of them, nor any six words in a
@@ -390,11 +391,12 @@ cases:
 
   # ── the point and a what-if ───────────────────────────────────────────────────────────────────────────────
   - id: pt-depuis-hier
-    why: "« quoi de neuf » loads the point; it reads, changes nothing."
+    why: "« quoi de neuf » reads, changes nothing; a question loads no skill (L6.2, owner 2026-12-11): `/point`
+      stays the way into the point."
     message: "quoi de neuf depuis hier ?"
     kind: question
     action: point
-    skill: point
+    skill: none
   - id: wi-could-sans-accent
     why: "A supposition with no accents and no question mark: code's simulation, nothing saved, no skill."
     message: "et si REQ-437 passait en could ca change quoi"

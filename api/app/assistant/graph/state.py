@@ -129,7 +129,7 @@ class AssistantState(TypedDict, total=False):
     # René's question at the last guided step (`guided.moves.Asked`, rev 2 layer 4a: which scope, read again,
     # « plus tard » or « sans suite »), kept for the PO's next answer; cleared by the next step
     guided_asked: dict[str, Any] | None
-    next: Literal["tools", "agent", "answer"]
+    next: Literal["tools", "agent", "answer", "guide"]  # `guide`: `read_intent`'s analysis read (rev 2 L6.2)
     # What the PO and René are talking about (`memory/focus.py`, ADR-061), kept across turns; read it with
     # `focus_of(state)`.
     focus: dict[str, Any]

@@ -1,8 +1,8 @@
 """Tracks what René and the PO are talking about, the focus, kept in the thread's checkpoint (ADR-061, plan
 §5.3). Pure: no I/O, no model.
 
-`Focus = {primary, working_set (≤ 20), skill}`, with a short card per object (`Card`: a label, a few facts,
-taken from the data a tool returned). Objects are `refs.ObjectRef`s, whatever key the PO reads.
+`Focus = {primary, working_set (≤ 20), skill, pinned}`, with a short card per object (`Card`: a label, a few
+facts, taken from the data a tool returned). Objects are `refs.ObjectRef`s, whatever key the PO reads.
 
 **The subject is the PO's**, one thing at a time. It changes only by what the PO does:
 - `start_turn`, in `prepare`: the object the PO named in the message (a key typed or picked with `@`,
@@ -75,12 +75,26 @@ class Card:
 
 @dataclass(frozen=True)
 class Focus:
-    """The subject, the working set (René's « last list »), the active skill, and a card per object held."""
+    """The subject, the working set (René's « last list »), the active skill and its pin, and a card per
+    object held."""
 
     primary: ObjectRef | None = None
     working_set: tuple[ObjectRef, ...] = ()
-    skill: str | None = None  # the skill the PO started (`skills/`, ADR-091): set by code, never the model
+    skill: str | None = None  # the active skill (`skills/`, ADR-091): set by code, never the model
     cards: tuple[Card, ...] = ()
+    # The PO pinned the skill (rev 2 L6.4): René never switches from it, nor leaves it on its end event. Kept
+    # here because the pin belongs to the active skill: it goes with it, never outlives it.
+    pinned: bool = False
+
+    def in_skill(self, skill: str | None) -> "Focus":
+        """The focus in `skill` (None: in none). Another skill starts unpinned; the same one keeps its pin."""
+        if skill == self.skill:
+            return self
+        return replace(self, skill=skill, pinned=False)
+
+    def pinned_to(self, pinned: bool) -> "Focus":
+        """The focus with its skill pinned or not; outside a skill nothing is pinned."""
+        return replace(self, pinned=pinned and self.skill is not None)
 
     def refs(self) -> tuple[ObjectRef, ...]:
         """Every object in focus, the subject first, each once."""
@@ -104,6 +118,7 @@ class Focus:
             "primary": None if self.primary is None else ref_json(self.primary),
             "working_set": [ref_json(r) for r in self.working_set],
             "skill": self.skill,
+            "pinned": self.pinned,
             "cards": [{**ref_json(c.ref), "label": c.label, "facts": dict(c.facts)} for c in self.cards],
         }
 
@@ -121,6 +136,7 @@ class Focus:
                 Card(ref_of(c), c.get("label"), tuple(c.get("facts", {}).items()))
                 for c in raw.get("cards", [])
             ),
+            pinned=bool(raw.get("pinned", False)) and raw.get("skill") is not None,  # a thread before the pin
         )
 
 

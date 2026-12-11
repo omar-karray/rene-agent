@@ -18,11 +18,11 @@ propose it if the PO asks (`read_intent.QUESTION_NOTE`), and the answer's check 
 that no tool made (`answers/promises.py`).
 
 **Skills.** The active skill is the focus's `skill` slot (`memory/focus.py`), set by code only (a command in
-the PO's message, the skill API). Inside one, the turn binds the skill's own list (the set's tools it chose,
-the proposals only a skill carries), **then the base proposals**, both under the table: a skill adds tools
-and a method, it never takes the base actions away (plan rule 4) when the PO asks for a change. Skills are
-written in v2's tools (`get_items`, `list_items`…): on a set they are not written in, a started skill is
-ignored, and the set's own tools and instructions stay.
+the PO's message, the skill API, a clear action: `skills/switch.py`). Inside one, the turn binds the skill's
+own list (the set's tools it chose, the proposals only a skill carries), **then the base proposals**, both
+under the table: a skill adds tools and a method, it never takes the base actions away (plan rule 4) when
+the PO asks for a change. Skills are written in v2's tools (`get_items`, `list_items`…): on a set they are
+not written in, a started skill is ignored, and the set's own tools and instructions stay.
 
 Every shipped skill is checked at import against the set it is written in: at most `MAX_TOOLS` tools of its
 own (`skills/model.own_tools`), so a skill cannot ship that would bind more than a small model chooses among.
@@ -32,7 +32,7 @@ from collections.abc import Mapping
 from types import MappingProxyType
 from typing import Any, Final, Literal
 
-from app.assistant.intent import Confidence, IntentKind, Source
+from app.assistant.intent import Confidence, IntentKind, Source, read_holds
 from app.assistant.memory.focus import focus_of
 from app.assistant.skills.model import Skill, check_size
 from app.assistant.skills.registry import SKILLS, skill_named
@@ -63,8 +63,7 @@ UNSURE: Final[Scope] = "reads+writes"
 def scope_of(kind: IntentKind, source: Source, confidence: Confidence | None) -> Scope:
     """The table's row for a read: its kind's when the read holds (code's own, or the model's at high or
     medium confidence), else `UNSURE` (low, or a read refused twice: no confidence)."""
-    holds = source == "code" or confidence in ("high", "medium")
-    return SCOPE_BY_KIND[kind] if holds else UNSURE
+    return SCOPE_BY_KIND[kind] if read_holds(source, confidence) else UNSURE
 
 
 def turn_scope(state: Mapping[str, Any]) -> Scope:
