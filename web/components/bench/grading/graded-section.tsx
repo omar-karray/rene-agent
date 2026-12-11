@@ -1,11 +1,14 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { MessageSquareText } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { Button } from "@/components/ui/button";
 import { READ_ONLY_TITLE } from "@/lib/account";
 import { cn } from "@/lib/utils";
 import { useCanAct } from "@/app/console/_components/can-act";
 import { BENCH } from "../dictionary";
-import { CommentField } from "./comment-field";
+import { ActionHint } from "../action-hint";
+import { CommentModal } from "./comment-modal";
 import { GradePicker } from "./grade-picker";
 import { gradeOfKey } from "./grading";
 import { SaveMark } from "./save-mark";
@@ -18,7 +21,8 @@ const W = BENCH.grading;
  * One chat's answer as the question's side panel shows it, where the PO evaluates it (owner, 2026-12-11: the
  * evaluation lives in the panel, not in the question's cell): what comes first (`head`: the session, the answer's
  * status and cost, code's verdict, never merged into the grade, the relaunch), then the evaluation (the five faces,
- * where the save stands, the comment), then what comes after (`children`: the answer's trace, folded). The section
+ * where the save stands, the comment read, « Comment » opening the console's modal to write it: round 9, edits go in
+ * modals), then what comes after (`children`: the answer's trace, folded). The section
  * takes the focus: keys 1 to 5 grade it. One unit through `useGrading`: every save sends grade and comment, one in
  * flight, the latest wins; « saving / saved / not saved · retry ». Off for a reviewer (ADR-107) and for a turn that
  * never got its chance (ADR-096), the title saying why.
@@ -48,6 +52,8 @@ export function GradedSection({
   const { state } = grading;
   const off = !canAct || notAnswered;
   const why = !canAct ? READ_ONLY_TITLE : notAnswered ? W.notAnswered : undefined;
+  const [commenting, setCommenting] = useState(false);
+  const comment = state.draft.comment.trim();
   return (
     <section
       tabIndex={0}
@@ -63,23 +69,25 @@ export function GradedSection({
     >
       {head}
       <div className="space-y-1.5" role="group" aria-label={W.evaluation}>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <span className="text-[11px] tracking-wide text-muted-foreground uppercase">{W.evaluation}</span>
           <GradePicker scale={scale} value={state.draft.grade} disabled={off} title={why} onGrade={grading.grade} />
           <SaveMark status={state.status} error={state.error} onRetry={grading.commit} className="ml-auto" />
+          <ActionHint hint={why ?? W.commentHint}>
+            <Button size="xs" variant="ghost" disabled={off} onClick={() => setCommenting(true)}>
+              <MessageSquareText aria-hidden /> {W.commentEdit}
+            </Button>
+          </ActionHint>
         </div>
-        <CommentField
-          value={state.draft.comment}
-          readOnly={off}
-          title={why ?? W.commentHint}
-          placeholder={W.comment}
-          label={W.commentLabel}
-          onChange={(comment) => grading.edit({ ...state.draft, comment })}
-          onCommit={grading.commit}
-          onRevert={grading.revert}
-          className="h-7 w-full text-xs"
-        />
+        {comment && (
+          <p lang="fr" className="text-xs break-words whitespace-pre-wrap">
+            {comment}
+          </p>
+        )}
       </div>
+      {commenting && (
+        <CommentModal label={label} value={state.draft.comment} onSave={(c) => grading.put({ ...state.draft, comment: c })} onClose={() => setCommenting(false)} />
+      )}
       {children}
     </section>
   );

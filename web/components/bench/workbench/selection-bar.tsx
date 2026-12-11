@@ -139,7 +139,7 @@ export function SelectionBar({
         </form>
         <ActionHint hint={cells.length ? W.whereHint : undefined}>
           <span className="shrink-0 text-muted-foreground tabular-nums" aria-live="polite">
-            {W.summary(n.total, n.a, n.b)}
+            {W.summary(n.total, n.per)}
           </span>
         </ActionHint>
         {cells.length > 0 && (

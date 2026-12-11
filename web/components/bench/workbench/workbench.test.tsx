@@ -1,8 +1,8 @@
 /**
  * The workbench on fake data (the bench's generic part, ADR-120; the owner's round 1 of 2026-12-11): the Sessions card
- * with its run controls on the session's row and no loose toolbar; one chat at a time with the switch above it
- * (« + Chat B », « Both » off until B shows a session), no show/hide button; the session's model in the chat's header
- * and no switch for it; no score or compare view; the questions rail with one chip per chat and one ▶; a graded row
+ * with its run controls on the session's row and no loose toolbar; the chats as columns (round 9: up to four, A to D,
+ * each with its colour, × to close, « + Chat » at the row's end; no tabs, no « Both »), a chat that cannot fit a rail;
+ * the session named once in the chat's header, its model on the hover; no score or compare view; the questions rail with one chip per chat and one ▶; a graded row
  * (five faces from the API's scale, no emoji, the comment, code's verdict beside them); grading off for a reviewer and
  * for a turn never answered, each saying why; a session of « Edit sessions » with its results and its actions. No
  * network: the queries are seeded, and nothing fetches during a static render.
@@ -12,6 +12,7 @@ import { test } from "node:test";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { Dialog } from "@/components/ui/dialog";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { READ_ONLY_TITLE } from "@/lib/account";
 import { PLAIN, TargetProvider } from "../target";
@@ -20,6 +21,7 @@ import { SCALE, SET_ID, detail, row, session, turns } from "../fixtures";
 import { GradedSection } from "../grading/graded-section";
 import { QuestionPanel } from "./question-panel";
 import { ChatPane } from "./chat-pane";
+import { ChatSessionFrame } from "./chat-session";
 import { SessionItem } from "./sessions-sheet";
 import { Workbench } from "./workbench";
 
@@ -59,19 +61,21 @@ test("the Sessions card: « Sessions » (the set is named once, on the sets card
   assert.match(card, /2\/2 answered/);
   for (const control of ["Launch all", "Relaunch", "Stop"]) assert.match(card, new RegExp(`> ?${control}<`));
   assert.match(card, /aria-label="Run options of gemma-4-26b-a4b-3f9a"/);
-  assert.match(card, /aria-label="Follow the run in Chat A"/);
+  assert.match(card, /aria-label="Follow the run in Chat A"[^>]*>(<svg[^]*?<\/svg>)? ?Following</);
   // Each control off says why: nothing ticked to relaunch, nothing running to stop.
   assert.match(card, /data-hint="Tick questions for Chat A first/);
   assert.match(card, /data-hint="Nothing runs in this session"/);
 });
 
-test("one chat at a time: the switch shows A, offers « + Chat B », « Both » off until B shows a session; no show/hide", () => {
+test("the chats (round 9): chat A a column with its colour, no tabs and no « Both »; « + Chat B » at the row's end", () => {
   const html = render(bench());
-  assert.match(html, /aria-label="Chat shown"/);
-  assert.match(html, /aria-pressed="true"[^>]*data-hint="Show Chat A \(gemma-4-26b-a4b-3f9a\)"/);
-  assert.match(html, /data-hint="Add chat B: a second session of this set/);
-  assert.match(html, /data-hint="Pick a session in chat B first"><button[^>]*aria-pressed="false"[^>]*disabled=""/);
-  assert.doesNotMatch(html, /Show chat B|Hide chat B/);
+  const row = html.slice(html.indexOf('role="group" aria-label="Chats"'));
+  assert.match(row, /data-chat="a"/);
+  assert.match(row, /data-slot-mark="a"[^>]*style="background:var\(--slot-a\)"/);
+  assert.doesNotMatch(html, /aria-label="Chat shown"|>Both</);
+  assert.match(row, /aria-label="Add Chat B"/);
+  assert.match(row, /data-hint="Open another session of this set in Chat B, beside the others"/);
+  assert.match(row, /data-slot-mark="b"[^>]*><\/span><span[^>]*>Chat B</);
   assert.match(html, /id="bench-chat-a"/);
   assert.doesNotMatch(html, /id="bench-chat-b"/);
 });
@@ -82,7 +86,8 @@ test("chat A shows its session, its name and its model, with no model switch and
   assert.match(html, /google\/gemma-4-26b-a4b/);
   assert.doesNotMatch(html, /aria-label="[^"]*(tool set|model)[^"]*"[^>]*role="combobox"|>Tool set</i);
   assert.doesNotMatch(html, /aria-label="Session menu"/);
-  assert.match(html, /tool set v2, prompt v18/);
+  // Its description lives in the session's info tip (closed on the server), no longer a line in the chat.
+  assert.doesNotMatch(html.slice(html.indexOf('role="group" aria-label="Chats"')), /tool set v2, prompt v18/);
 });
 
 test("the workbench has no score, compare or history view: Results holds them", () => {
@@ -128,8 +133,11 @@ test("a selected question opens its side panel beside the chats, pushing them: t
   assert.match(panel, /aria-label="Close the question&#x27;s panel" aria-keyshortcuts="Escape"[^>]*data-hint="Close the question&#x27;s panel"/);
   assert.match(panel, /Combien de retours au thème 72 \?/);
   for (const part of ["Code expects", "Your notes", "Answers"]) assert.match(panel, new RegExp(`>${part}<`));
-  assert.match(panel, /aria-label="Expected answer for q01"/);
-  assert.match(panel, /aria-label="Observation on q01"/);
+  // Round 9: the notes read here, edited in the console's modal (« Edit notes »), no field in the panel.
+  assert.match(panel, /aria-label="Edit the notes of q01"[^>]*>(<svg[^]*?<\/svg>)? ?Edit notes</);
+  assert.match(panel, /<dt[^>]*>Expected answer<\/dt>/);
+  assert.match(panel, /<dt[^>]*>Observation<\/dt>/);
+  assert.doesNotMatch(panel, /<textarea|<input/);
   assert.match(panel, /retours du thème<\/span> = <span class="font-medium">16</);
   assert.match(panel, /aria-label="Chat A&#x27;s answer to q01: keys 1 to 5 grade it"/);
   assert.match(panel, /aria-label="Ask again in Chat A"/);
@@ -138,11 +146,14 @@ test("a selected question opens its side panel beside the chats, pushing them: t
   assert.match(html, /aria-pressed="true" aria-label="Show q01&#x27;s answers in the chats"/);
 });
 
+const pane = (id: number, name: string) => ({ id, name, model: "m", recorded: false, conversation: null, mode: "alone" as const });
+
 function both(): ReactNode {
   const b = detail({ session: session({ id: 8, name: "mistral-small-9c1d", provider: "mistral", model: "mistral-small" }) });
   const [q01] = workQuestions({ a: DETAIL, b }, { a: turns(), b: turns() });
-  const pane = (id: number, name: string) => ({ id, name, model: "m", recorded: false, conversation: null, mode: "alone" as const });
-  return <QuestionPanel question={q01} sessions={{ a: pane(7, "gemma-4-26b-a4b-3f9a"), b: pane(8, "mistral-small-9c1d") }} onAsk={() => {}} onClose={() => {}} />;
+  return (
+    <QuestionPanel question={q01} sessions={{ a: pane(7, "gemma-4-26b-a4b-3f9a"), b: pane(8, "mistral-small-9c1d"), c: null, d: null }} onAsk={() => {}} onClose={() => {}} />
+  );
 }
 
 test("the panel holds one section per chat in use, each with its session, verdict, relaunch, evaluation and trace", () => {
@@ -154,17 +165,31 @@ test("the panel holds one section per chat in use, each with its session, verdic
   assert.match(html.slice(b), /mistral-small-9c1d/);
   assert.match(html, /aria-label="Ask again in Chat B"/);
   assert.equal((html.match(/role="group" aria-label="Evaluation"/g) ?? []).length, 2);
-  assert.equal((html.match(/tabindex="0"/g) ?? []).length, 2);
+  assert.equal((html.match(/<section tabindex="0"/g) ?? []).length, 2);
 });
 
-test("grading from the panel: five faces from the API's scale (no emoji), useGrading's grade pressed and toned, the comment", () => {
+test("four chats (round 9): the panel answers per open chat, in letter order, each with its letter and colour; a closed one has none", () => {
+  const sessions = [7, 8, 9, 10].map((id) => detail({ session: session({ id, name: `s-${id}` }) }));
+  const [a, b, c, d] = sessions;
+  const [q01] = workQuestions({ a, c, d }, { a: turns(), c: turns(), d: turns() });
+  void b;
+  const html = render(<QuestionPanel question={q01} sessions={{ a: pane(7, "s-7"), b: null, c: pane(9, "s-9"), d: pane(10, "s-10") }} onAsk={() => {}} onClose={() => {}} />);
+  const at = (slot: string) => html.indexOf(`aria-label="Chat ${slot}&#x27;s answer to q01`);
+  assert.ok(at("A") > 0 && at("C") > at("A") && at("D") > at("C"), "A, then C, then D");
+  assert.equal(at("B"), -1);
+  for (const slot of ["a", "c", "d"]) assert.match(html, new RegExp(`data-slot-mark="${slot}"[^>]*style="background:var\\(--slot-${slot}\\)"`));
+});
+
+test("grading from the panel: five faces from the API's scale (no emoji), useGrading's grade pressed and toned, the comment read, edited in a modal", () => {
   const html = render(opened());
   const panel = html.slice(html.indexOf('id="bench-question-panel"'));
   for (const face of ["frown", "annoyed", "meh", "smile", "laugh"]) assert.match(panel, new RegExp(`lucide-${face}`));
   for (const g of SCALE) assert.match(panel, new RegExp(`aria-label="${g.value} · ${g.label.replace(/[(),]/g, "\\$&")}`));
   assert.doesNotMatch(panel, EMOJI);
   assert.match(panel, /aria-pressed="true" aria-label="4 · OK \(click again to clear\)"[^]*?lucide-smile[^"]*text-ok/);
-  assert.match(panel, /value="juste"/);
+  // The comment reads as text; « Comment » opens the modal that edits it.
+  assert.match(panel, /<p lang="fr"[^>]*>juste<\/p>/);
+  assert.match(panel, />(<svg[^]*?<\/svg>)? ?Comment<\/button>/);
   assert.match(panel, /data-hint="5 · Excellent"/);
 });
 
@@ -186,8 +211,8 @@ test("« Edit sessions »: a session with its model, mode, results and mean, ope
     <SessionItem
       row={row({ totals: { passed: 1, failed: 1, not_answered: { timeout: 1 } } })}
       activity={[]}
-      inChat={{ a: 7, b: null }}
-      onOpenIn={() => {}}
+      inChat={{ a: 7, b: null, c: null, d: null }}
+      onOpen={() => {}}
       onRemoved={() => {}}
     />,
   );
@@ -202,48 +227,77 @@ test("« Edit sessions »: a session with its model, mode, results and mean, ope
   assert.match(html, /1✓ 0~ 1✗/);
   assert.match(html, /1\/2/); // graded of answered
   assert.match(html, /lucide-smile[^]*4\.0/); // the mean, with its face
-  assert.match(html, />in A</);
-  assert.match(html, /data-hint="Already shown in Chat A"[^>]*>(<button[^>]*disabled=""[^>]*>)?Open in A</);
-  // One session, one chat: open in A, it cannot open in B too.
-  assert.match(html, /data-hint="Already open in A: a session shows in one chat at a time"[^>]*>(<button[^>]*disabled=""[^>]*>)?Open in B</);
+  assert.match(html, /<\/span>in A</);
+  // One session, one chat: shown in A, it opens nowhere else.
+  assert.match(html, /data-hint="Already shown in Chat A"[^>]*>(<button[^>]*disabled=""[^>]*>)?Open in a chat</);
   assert.match(html, /aria-label="More for gemma-4-26b-a4b-3f9a"/);
   assert.doesNotMatch(html, EMOJI);
 });
 
-test("the chat's header: its letter as a small marker, then the session's dropdown by name; no « Chat A », no dot", () => {
+test("the chat's header (round 9): its colour, « Chat A », its session by name (model on the hover), × to close; one quiet line under it", () => {
   const html = render(bench(), true, [{ session_id: 7, set_id: SET_ID, running: 1 }]);
-  const pane = html.slice(html.indexOf('aria-label="Chat A"'));
+  const pane = html.slice(html.indexOf('aria-label="Chat A" class="flex h-full'));
   const header = pane.slice(0, pane.indexOf('id="bench-chat-a"'));
-  assert.match(header, /<h2[^>]*>A<\/h2>/);
-  assert.doesNotMatch(header, />Chat A</);
-  assert.match(header, /aria-label="Chat A&#x27;s session"[^]*?gemma-4-26b-a4b-3f9a/);
-  assert.doesNotMatch(header, /#7 · gemma/); // the trigger shows the name, not the option's whole line
+  assert.match(header, /data-slot-mark="a"/);
+  assert.match(header, /<h2[^>]*>Chat A<\/h2>/);
+  assert.match(header, /aria-label="Chat A&#x27;s session: hover for its model, click to show another"[^>]*>gemma-4-26b-a4b-3f9a</);
+  // The model lives once, in the Sessions card's row: here only on the session's hover.
+  assert.doesNotMatch(header.replace(/data-hint="[^"]*"/g, ""), /google\/gemma-4-26b-a4b/);
+  assert.match(header, /aria-label="Close Chat A"/);
+  // The line under the header: what it shows now, then its answers in words, the whole line on hover.
+  assert.match(header, /<p class="flex min-w-0[^"]*" tabindex="0" aria-live="polite" data-chat-line="true" data-state="closed" data-hint="[^"]*\d+ answers?"/);
+  assert.doesNotMatch(header, /title="/);
+  assert.match(header, />\d+ answers?</);
   assert.doesNotMatch(header, /role="img"/);
-  // A running session has one dot: its row in the Sessions card (the switch above the chat has none either).
+  // A running session has one dot: its row in the Sessions card.
   assert.equal((html.match(/role="img" aria-label="1 running"/g) ?? []).length, 1);
   const card = html.slice(html.indexOf('aria-label="Sessions"'), html.indexOf('aria-label="Selection"'));
   assert.match(card, /role="img" aria-label="1 running"/);
 });
 
-// A closed dropdown renders no option on the server: the rule it applies (the other chat's session disabled) is
-// `canOpenIn` in lib/bench-sessions.test.ts; « Open in A/B » is checked above on a session of the sheet.
-test("chat B's header: the letter B, then its own session by name, the other chat's never shown in it", () => {
+const VIEW = { threadId: null, kept: null, caption: "q03", version: "", empty: "", jump: null };
+const chatPane = (railed: boolean) => (
+  <ChatPane
+    slot="c"
+    session={session({ id: 9, name: "mistral-small-0b1c" })}
+    recordedThread={null}
+    view={VIEW}
+    answers={3}
+    railed={railed}
+    onFocus={() => {}}
+    onChange={() => {}}
+    onClose={() => {}}
+  />
+);
+
+test("chat C's column: « Chat C », its own session by name, its colour", () => {
+  const html = render(chatPane(false));
+  assert.match(html, /<h2[^>]*>Chat C<\/h2>/);
+  assert.match(html, /data-slot-mark="c"[^>]*style="background:var\(--slot-c\)"/);
+  assert.match(html, />mistral-small-0b1c</);
+  assert.match(html, /aria-label="Close Chat C"/);
+});
+
+test("a chat the width cannot hold is a rail: its colour, « Chat C », what it shows; a click brings it to the front", () => {
+  const html = render(chatPane(true));
+  assert.match(html, /aria-label="Bring Chat C to the front"/);
+  assert.match(html, /data-slot-mark="c"/);
+  assert.match(html, />q03</);
+});
+
+test("« + Chat » and a header's session open the console's modal: the set's sessions, one shown elsewhere never pickable", () => {
+  const sessions = [row(), row({ id: 9, name: "mistral-small-0b1c", provider: "mistral", model: "mistral-small" })];
   const html = render(
-    <ChatPane
-      slot="b"
-      sessions={[row(), row({ id: 9, name: "mistral-small-0b1c" })]}
-      session={session({ id: 9, name: "mistral-small-0b1c" })}
-      recordedThread={null}
-      other={7}
-      onPick={() => {}}
-      onNew={() => {}}
-      canAct
-      view={{ threadId: null, kept: null, caption: null, version: "", empty: "", jump: null }}
-      answers={0}
-      folding={{ collapsible: false, collapsed: false, onToggle: () => {} }}
-    />,
+    <Dialog open>
+      <ChatSessionFrame slot="b" sessions={sessions} ids={{ a: 7, b: null, c: null, d: null }} canAct onOpen={() => {}} onNew={() => {}} onClose={() => {}} />
+    </Dialog>,
   );
-  assert.match(html, /<h2[^>]*>B<\/h2>/);
-  assert.match(html, /aria-label="Chat B&#x27;s session"[^]*?mistral-small-0b1c/);
-  assert.doesNotMatch(html, /gemma-4-26b-a4b-3f9a/);
+  assert.match(html, />Open a session in Chat B</);
+  assert.match(html, /role="radio" aria-checked="false" aria-disabled="true" disabled=""[^>]*data-session="7"/);
+  assert.match(html, /data-slot-mark="a"[^>]*><\/span> in Chat A</);
+  assert.match(html, /role="radio" aria-checked="false"[^>]*data-session="9"/);
+  assert.match(html, /mistral · mistral-small · alone · \d+ answers?/);
+  assert.match(html, /data-primary="true">Open in Chat B</);
+  assert.match(html, /data-blocked="true">Pick a session first\.</);
+  assert.match(html, /> ?New session…</);
 });

@@ -1,18 +1,28 @@
-/** What Results' charts and tables share: the models' colours, the axis ticks, the table cells, a swatch, a tooltip. */
-import type { ReactNode } from "react";
+/** What Results' charts share on top of the console kit's (`components/kit/console/chart/`): the bench's identity
+ * tokens (a model's, a slot's) and the verdicts' status colours and inks. Text never wears these. */
 import type { ModelColor } from "@/lib/bench-results";
-import { cn } from "@/lib/utils";
+import type { SideColor } from "@/lib/bench-versus";
+import { Swatch as KitSwatch } from "@/components/kit/console/chart/chart-parts";
 
-export const COLOR: Record<ModelColor, string> = { "model-1": "var(--model-1)", "model-2": "var(--model-2)", "model-other": "var(--model-other)" };
-export const AXIS_TICK = { className: "fill-muted-foreground font-mono text-xs" };
-export const TH = "py-1 pr-3 text-left font-normal text-muted-foreground";
-export const TD = "py-1 pr-3 font-mono tabular-nums";
+/** A model's or a slot's token, as a CSS value. */
+export const COLOR: Record<SideColor, string> = {
+  "model-1": "var(--model-1)",
+  "model-2": "var(--model-2)",
+  "model-other": "var(--model-other)",
+  "slot-a": "var(--slot-a)",
+  "slot-b": "var(--slot-b)",
+  "slot-c": "var(--slot-c)",
+  "slot-d": "var(--slot-d)",
+};
+
+/** The verdicts, bottom of a stack first: the console's status colours, always beside their word. */
+export const VERDICT_KINDS = [
+  { key: "pass", color: "var(--ok-dot)" },
+  { key: "partial", color: "var(--warn-dot)" },
+  { key: "fail", color: "var(--bad-dot)" },
+] as const;
 export const VERDICT_TONE: Record<string, string> = { pass: "text-ok", partial: "text-warn", fail: "text-bad" };
 
-export function Swatch({ color, className }: { color: ModelColor; className?: string }) {
-  return <span aria-hidden className={cn("inline-block size-2.5 shrink-0 rounded-sm", className)} style={{ background: COLOR[color] }} />;
-}
-
-export function Tip({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn("max-w-80 space-y-0.5 rounded-md border bg-popover px-3 py-2 text-xs shadow-sm", className)}>{children}</div>;
+export function Swatch({ color, className }: { color: ModelColor | SideColor; className?: string }) {
+  return <KitSwatch color={COLOR[color]} className={className} />;
 }

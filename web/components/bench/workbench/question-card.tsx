@@ -2,7 +2,7 @@
 
 import { Check, Play } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import type { ChatSlot, Slot, WorkQuestion } from "@/lib/bench-workbench";
+import { SLOTS, type ChatSlot, type Slot, type WorkQuestion } from "@/lib/bench-workbench";
 import { cn } from "@/lib/utils";
 import { ActionHint } from "../action-hint";
 import { BENCH } from "../dictionary";
@@ -113,7 +113,7 @@ export function BenchQuestionCard({
   onTick: (slot: Slot) => void;
   onAsk: (slots: Slot[]) => void;
 }) {
-  const shown = (["a", "b"] as const).filter((s) => sessions[s] !== null);
+  const shown = SLOTS.filter((s) => sessions[s] !== null);
   const askable = shown.filter((s) => !sessions[s]?.recorded);
   const free = askable.filter((s) => question.chats[s].pending === null);
   const fresh = free.filter((s) => !askedIn(question, s, sessions[s]));

@@ -1,10 +1,10 @@
 "use client";
 
-import { Fragment, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import type { ResultsParts } from "@/components/bench/results/target-parts";
 import type { Results } from "@/lib/bench-results";
-import { SIDE_KEYS, type SideKey, type Versus } from "@/lib/bench-versus";
+import { type SideKey, type Versus } from "@/lib/bench-versus";
 import { cn } from "@/lib/utils";
 import { areaGateText, codeGateTable, gateTable, refusalTable, refusedPerCheck, toolTable, type Columns } from "./results-model";
 import { RESULTS } from "./results-words";
@@ -215,74 +215,78 @@ function ReneCodeGates({ results: r, onOpen }: { results: Results; onOpen: (sess
   );
 }
 
-function ReneVersusTools({ versus: v, sideName }: { versus: Versus; sideName: (side: SideKey) => ReactNode }) {
-  const sides: Record<SideKey, ReneSummary | null> = { a: asSummary(v.target.a ?? null), b: asSummary(v.target.b ?? null) };
-  const rows = toolTable(SIDE_KEYS, sides);
+function ReneVersusTools({ versus: v, keys, sideName }: { versus: Versus; keys: readonly SideKey[]; sideName: (side: SideKey) => ReactNode }) {
+  const sides = Object.fromEntries(keys.map((k) => [k, asSummary(v.target[k] ?? null)])) as Record<SideKey, ReneSummary | null>;
+  const rows = toolTable(keys, sides);
   const W = RESULTS.tools;
+  // the figures under the tools, in the same table: each side's column lines up from the tools to the gates
   const line = (label: string, cell: (s: ReneSummary) => string) => (
-    <>
-      <dt className="text-muted-foreground">{label}</dt>
-      {SIDE_KEYS.map((k) => {
+    <tr key={label}>
+      <th scope="row" className="py-0.5 pr-3 text-left font-normal text-muted-foreground">
+        {label}
+      </th>
+      {keys.map((k) => {
         const s = sides[k];
         return (
-          <dd key={k} className="font-mono tabular-nums">
+          <td key={k} className="py-0.5 pr-3 font-mono tabular-nums">
             {s ? cell(s) : SUMMARY.none}
-          </dd>
+          </td>
         );
       })}
-    </>
+    </tr>
   );
   return (
     <div className="space-y-2 border-t pt-2 text-xs">
       <h3 className="font-medium">{W.title}</h3>
-      {rows.length > 0 ? (
-        <div className="max-h-80 overflow-auto">
-          <table className="w-full">
-            <thead>
-              <tr>
-                <th className={TH}>{W.tool}</th>
-                {SIDE_KEYS.map((k) => (
-                  <th key={k} className={TH}>
-                    {sideName(k)}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row) => (
-                <tr key={row.name} className="border-t">
-                  <td className="py-1 pr-3 font-mono">{row.name}</td>
-                  {SIDE_KEYS.map((k) => {
-                    const c = row.cells[k];
-                    return (
-                      <td key={k} className={cn(TD, c?.refused && "text-bad")}>
-                        {c ? toolCell(c) : SUMMARY.none}
-                      </td>
-                    );
-                  })}
+      {rows.length === 0 && <p className="text-muted-foreground">{W.none}</p>}
+      <div className="max-h-[32rem] overflow-auto">
+        <table className="w-full">
+          {rows.length > 0 && (
+            <>
+              <thead>
+                <tr>
+                  <th className={TH}>{W.tool}</th>
+                  {keys.map((k) => (
+                    <th key={k} className={TH}>
+                      {sideName(k)}
+                    </th>
+                  ))}
                 </tr>
+              </thead>
+              <tbody>
+                {rows.map((row) => (
+                  <tr key={row.name} className="border-t">
+                    <td className="py-1 pr-3 font-mono">{row.name}</td>
+                    {keys.map((k) => {
+                      const c = row.cells[k];
+                      return (
+                        <td key={k} className={cn(TD, c?.refused && "text-bad")}>
+                          {c ? toolCell(c) : SUMMARY.none}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </>
+          )}
+          <tbody className="border-t">
+            <tr>
+              <td className="pt-2" />
+              {keys.map((k) => (
+                <td key={k} className="pt-2 pr-3 font-medium">
+                  {sideName(k)}
+                </td>
               ))}
-            </tbody>
-          </table>
-        </div>
-      ) : (
-        <p className="text-muted-foreground">{W.none}</p>
-      )}
-      <dl className="grid gap-x-4 gap-y-1 sm:grid-cols-[max-content_1fr_1fr]">
-        <dt className="text-muted-foreground" />
-        {SIDE_KEYS.map((k) => (
-          <dd key={k} className="font-medium">
-            {sideName(k)}
-          </dd>
-        ))}
-        <Fragment>{line(W.routes, (s) => routesLine(s.tools.routes))}</Fragment>
-        <Fragment>{line(W.intentFallbacks, (s) => String(s.tools.intent_fallbacks))}</Fragment>
-        <Fragment>{line(W.refusedPerCheck, (s) => refusedPerCheck(s.code_gates))}</Fragment>
-        <Fragment>{line(W.refusedCalls, (s) => String(s.code_gates.refused_calls ?? 0))}</Fragment>
-        <Fragment>
-          {line(W.retries, (s) => W.retriesCell(s.code_gates.retried ?? 0, s.code_gates.fallbacks ?? 0, s.code_gates.steered ?? 0))}
-        </Fragment>
-      </dl>
+            </tr>
+            {line(W.routes, (s) => routesLine(s.tools.routes))}
+            {line(W.intentFallbacks, (s) => String(s.tools.intent_fallbacks))}
+            {line(W.refusedPerCheck, (s) => refusedPerCheck(s.code_gates))}
+            {line(W.refusedCalls, (s) => String(s.code_gates.refused_calls ?? 0))}
+            {line(W.retries, (s) => W.retriesCell(s.code_gates.retried ?? 0, s.code_gates.fallbacks ?? 0, s.code_gates.steered ?? 0))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

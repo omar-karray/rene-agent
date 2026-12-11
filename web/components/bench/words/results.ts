@@ -1,20 +1,27 @@
-/** The Results tab's words (`/console/bench?tab=results`): one bench pass across sets, model against model, two sessions. */
+/** The Results tab's words (`/console/bench?tab=results`): one bench pass across sets, model against model, two to four sessions. */
 
 export const results = {
   title: "Results",
   // ── The selection ──
   selection: {
     defaultPass: "Latest golden pass",
-    typeIds: "or type ids",
     idsPlaceholder: "112, 113, 114",
-    read: "Read",
-    edit: "Edit this selection",
     refused: "Session ids only, separated by commas or spaces.",
   },
-  // ── The pickers ──
+  // ── The pickers: one modal, « Pick sessions », for the selection and for the comparison ──
   picker: {
     pick: "Pick sessions",
     hint: "Choose a set and tick its sessions; choose another set to add more.",
+    compareHint: "Two to four sessions, of any sets: A is the baseline, each other session reads against it.",
+    typed: "Or type session ids",
+    typedHint: "Session ids, separated by commas or spaces; they join the chosen ones.",
+    add: "Add",
+    chosenOf: (n: number, max: number) => `Chosen: ${n} of ${max}`,
+    fifth: (max: number) => `${max} sessions at most: remove one to pick another.`,
+    compareNone: "Pick at least two sessions",
+    compareSome: "Compare sessions",
+    compareMany: (n: number) => `Compare these ${n} sessions`,
+    slot: (letter: string) => `Session ${letter}`,
     set: "Question set",
     loadingSets: "loading the sets…",
     chooseSet: "choose a set",
@@ -31,15 +38,6 @@ export const results = {
     readNone: "Tick a session to read",
     readOne: "Read this session",
     readMany: (n: number) => `Read these ${n} sessions`,
-    side: "Pick",
-    sideLabel: (side: string) => `Pick side ${side} from a set and a session`,
-    sideHint: (side: string) => `Side ${side}: a session of any set, by its name, model or description.`,
-    session: "Session",
-    chooseSession: "choose a session",
-    empty: "This session holds no answer yet: nothing to compare.",
-    use: "Use",
-    useIt: "it",
-    asSide: (side: string) => `as side ${side}`,
   },
   // ── Empty and incomplete ──
   noSession:
@@ -65,15 +63,17 @@ export const results = {
   // ── A section ──
   view: { chart: "chart", table: "table" },
   viewOf: (title: string) => `${title}: view`,
+  judged: (n: number) => `${n} judged`,
   // ── Why it missed ──
   why: {
     title: "Why it missed",
-    hint: "The checks that failed in fail and partial answers, per model. Click a bar to list the questions; each opens its session.",
+    hint: "The checks that failed in fail and partial answers, per model, against each model's judged answers. Click a column to list the questions; each opens its session.",
     none: "No failed check: every judged answer passed.",
     chart: (n: number) => `Failed checks per model, ${n} checks; the table view lists them`,
     listed: (model: string, check: string, n: number) => `${model} · ${check}: ${n} answer${n === 1 ? "" : "s"}`,
     close: "close",
-    click: "click a bar to list its questions",
+    click: "click a column to list its questions",
+    count: (n: number) => `${n} answer${n === 1 ? "" : "s"}`,
     check: "Check",
   },
   // ── Speed ──
@@ -83,6 +83,8 @@ export const results = {
     chart: "Median and p95 seconds per answer, per model; the table view lists them",
     timeouts: (line: string) => `Timeouts (not answered, out of the figures): ${line}`,
     over: (s: string, n: number) => `${s} over ${n} answers`,
+    stats: { p50: "median (p50)", p95: "p95" },
+    answers: (n: number) => `${n} answers`,
     head: ["Model", "Answers", "p50", "p95", "Mean", "Timeouts", "Tokens in", "Tokens out", "Per answer"],
     notReported: "not reported",
     perAnswer: (input: string, output: string) => `${input} in · ${output} out`,
@@ -99,6 +101,7 @@ export const results = {
     partial: (missing: string[]) => `partial: no ${missing.join(", ")}`,
     sessions: (ids: number[]) => `sessions ${ids.map((id) => `#${id}`).join(", ")}`,
     version: "Version",
+    legend: "Models",
   },
   // ── Layers and the target's figures ──
   layers: {
@@ -115,27 +118,35 @@ export const results = {
   // ── The comparison ──
   versus: {
     title: "Comparison",
-    hint: "Two sides, question by question. Model against model reads the selection above; two sessions sets one session against another (before and after a prompt, another model, another tool set). Click a bar or a row for each answer, its trace and the PO's grade.",
+    hint: "Sides, question by question. Model against model reads the selection above; sessions sets two to four sessions side by side, A the baseline (before and after a prompt, another model, another tool set). Click a column or a row for each answer, its trace and the PO's grade.",
     models: "Model against model",
-    sessions: "Two sessions",
-    side: (side: string) => `side ${side}`,
-    sidePlaceholder: "138",
-    compare: "Compare",
-    sideHint: "a session id, any set; pick it by its name, model or description",
-    pickSides: "Pick side A and side B, then Compare.",
+    sessions: "Sessions",
+    pickSides: "Pick two to four sessions to compare: A is the baseline.",
+    change: "Change sessions",
+    oneSide: "Only one model in this selection: pick sessions of another model above, or compare sessions.",
+    mix: "Verdicts per side",
+    mixChart: (n: number) => `Pass, partial and fail per side, ${n} sides; the table view lists them`,
+    mixPart: (kind: string, n: number) => `${n} ${kind}`,
+    notAnsweredOut: (n: number) => `${n} not answered, out of the rate`,
+    rateOfSide: (r: string) => `${r} pass rate`,
+    perGroup: (by: string) => `Pass rate per ${by}, over the answers code judged`,
+    absent: "no answer",
     nothing: "Nothing answered on either side yet.",
     line: "Each side's verdicts and the difference",
-    against: (diff: string) => `B against A: ${diff}`,
+    againstBase: (side: string, base: string, diff: string) => `${side} against ${base}: ${diff}`,
     source: (line: string, by: string) => `${line} · per ${by} · every number counted by code from the stored answers`,
     grades: "the PO's grades",
     sides: "Sides",
-    rateOf: (by: string) => `pass rate per ${by}, over the answers code judged`,
-    chart: (by: string, n: number) => `Pass rate per ${by}, side A against side B, ${n} rows; the table view lists them`,
+    chart: (by: string, n: number) => `Pass rate per ${by}, each side, ${n} rows; the table view lists them`,
     differ: "verdicts differ: ",
     more: (n: number) => ` · and ${n} more`,
     unchanged: "no verdict changed",
     clickFor: "click for each answer and its trace",
-    head: (by: "area" | "layer") => [by === "area" ? "Area" : "Layer", "A", "A rate", "B", "B rate", "B against A", "Changed"],
+    head: (by: "area" | "layer", sides: string[]) => [
+      by === "area" ? "Area" : "Layer",
+      ...sides.flatMap((s, i) => (i === 0 ? [s, `${s} rate`] : [s, `${s} rate`, `${s} against ${sides[0]}`])),
+      "Changed",
+    ],
     changed: "What changed",
     noChange: "No question has a different verdict on the two sides.",
     changedList: "Questions whose verdicts differ between the sides",

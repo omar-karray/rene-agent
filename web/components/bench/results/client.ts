@@ -10,8 +10,9 @@ function sessionsQuery(ids: readonly number[] | null): string {
   return ids?.length ? `?${new URLSearchParams({ sessions: ids.join(",") })}` : "";
 }
 
+/** Two to four sessions go as the API's `sides`, packed in slot order (A first); model against model as `sessions`. */
 export function compareQuery(args: VersusArgs): string {
-  if ("a" in args) return `?${new URLSearchParams({ a: String(args.a), b: String(args.b) })}`;
+  if ("sides" in args) return `?${new URLSearchParams({ sides: args.sides.join(",") })}`;
   return sessionsQuery(args.sessions);
 }
 

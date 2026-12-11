@@ -36,7 +36,6 @@ import { changed, draftOf, editOf, moved, newQuestion, nextId, type DraftQuestio
 const W = BENCH.sets.edit;
 const V = BENCH.sets.views;
 export const DRAFT_KEY = (id: string) => [...SETS_KEY, "draft", id] as const;
-const SMALL = "h-7 text-xs md:text-xs";
 
 /** A layer a question may take, as the system under test names it. */
 export type LayerOption = { id: string; label: string };
