@@ -7,6 +7,10 @@ verification did not pass its needs (`unmet`), and says why; a model never verif
 it first », except a model of an environment provider (`source="env"`, owner, 2026-12-11): those ran the
 product before the catalog existed, so they keep passing, shown « never » verified, until the owner verifies
 them; a failed verification refuses them like any other.
+
+A graph may also fit each of its calls in its model's window (`window`, René: the chat, ADR-061): a model
+whose window is unknown runs on a fallback that may be too small. That need never refuses an assignment; the
+console warns about it (the model's window is read from its provider, `windows.py`).
 """
 
 from __future__ import annotations
@@ -21,6 +25,7 @@ from app.kit.llm.catalog import ModelEntry, ProbeStep, ProviderEntry
 class GraphNeeds:
     tools: bool = False  # native tool calls, in a loop of two rounds at least
     json: bool = True  # structured answers (json_schema)
+    window: bool = False  # fits each call in its model's window: an unknown one is warned about, not refused
 
     @property
     def steps(self) -> tuple[ProbeStep, ...]:

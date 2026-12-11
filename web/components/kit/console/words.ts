@@ -1,19 +1,23 @@
 /**
  * The console kit's words (ADR-121; the console is English only, ADR-025): every string of the providers, models,
  * model, key and assignment components, in one place. A host words only what is its own (`HostWords`: whom the
- * product scope serves); the rest is the kit's.
+ * product scope serves, what it assumes of a window it does not know); the rest is the kit's.
  */
 import type { Capability, ConnectionStatus, ProbeStep, Scope } from "./api";
 import type { ConnectionState } from "./views";
 
-/** What only the host can say: whom a model's scope serves (René: « René's graphs and the lab »). */
-export type HostWords = { scopes: Record<Scope, string> };
+/**
+ * What only the host can say: whom a model's scope serves (René: « René's graphs and the lab »), and what it does with
+ * a chat model whose window is unknown (the Models page's line on such a model, the assignments page's warning).
+ */
+export type HostWords = { scopes: Record<Scope, string>; unknownWindow: string };
 
 export const DEFAULT_HOST_WORDS: HostWords = {
   scopes: {
     product: "product: the app's graphs and the lab",
     lab: "lab: the generators and the bench only",
   },
+  unknownWindow: "Window unknown: the app assumes a default and may refuse every turn. Set it or test the provider.",
 };
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
@@ -250,6 +254,7 @@ export const ADD_MODELS = {
   search: "Search served models",
   servedModels: "Served models",
   inCatalog: "in the catalog",
+  windowHint: "The window the provider reports for it now: the model takes it when added",
   selectAll: (n: number) => `Select all new (${n})`,
   servesNone: "It lists no model.",
   noMatch: "No served model matches the search.",
@@ -273,12 +278,16 @@ export const MODEL_EDITOR = {
   context: "Context",
   maxOutput: "Max output",
   tokensHint: "Tokens; empty when unknown.",
+  /** Where the window comes from, under the Context field. */
+  window: {
+    provider: "From the provider: « Test » refreshes it when the provider reports another.",
+    po: "Set by you: « Test » never changes it. Empty it to take the provider's.",
+    unknown: "Unknown: the provider reports none. Type it, or « Test » the provider (LM Studio: once the model is loaded).",
+  },
   capabilities: "Capabilities",
   quirks: "Quirks",
-  quirkHelp: {
-    strip_thought: "removes the <thought> block a model writes as plain text before its answer",
-    recover_tool_calls: "reads a tool call the model wrote as text (Gemma's syntax) as the call it is",
-  },
+  quirksReading: "Reading the quirks the API knows…",
+  quirksUnread: "The quirks the API knows could not be read: only this model's own are shown.",
   priceIn: "Price in",
   priceOut: "Price out",
   priceHint: "Per million tokens.",
@@ -333,6 +342,7 @@ export const MODEL_DETAIL = {
     params: "Parameters",
   },
   masked: " · masked",
+  windowSource: { provider: " · from the provider", po: " · set by you", unknown: "" },
   price: (priceIn: string, priceOut: string) => `in ${priceIn} · out ${priceOut}`,
   yes: "yes",
   no: "no",
@@ -354,6 +364,7 @@ export const ASSIGNMENTS = {
   greyed: (n: number) => `${plural(n, "model")} greyed for it`,
   change: "Change",
   changeHint: (graph: string) => `Choose the model of ${graph}`,
+  openModel: "Open the model",
   fromDefault: "environment default",
   setHere: "set here",
   dialog: {

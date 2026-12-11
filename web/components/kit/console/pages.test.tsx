@@ -2,7 +2,8 @@
  * The kit's pages on fake data (the providers UI rounds): the console's modal standard; the Providers page in two
  * sections, a card folded to its line or unfolded to its facts; the Models page filtered on the URL's provider, each
  * row with where it is used and whether it is served; the « Add models » modal on a provider, its catalog ids ticked
- * and greyed, its primary counting; the assignment picker's current model; « Add a provider »'s tiles and held primary.
+ * and greyed, its primary counting; the assignment picker's current model; « Add a provider »'s tiles and held primary;
+ * a model whose window is unknown (its row's line, the assignments' warning) and the editor's window source and quirks.
  * No network: the queries are seeded or never run. A closed modal draws nothing on the server, so the frames are
  * rendered on their own inside an open `Dialog`.
  */
@@ -17,10 +18,11 @@ import { Dialog } from "@/components/ui/dialog";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AddModelsFrame, ServedPicker, useAddModels } from "./add-models";
 import type { CatalogProvider, Connection } from "./api";
-import { AssignmentPicker, type GraphChoices } from "./assignments";
+import { AssignmentPicker, AssignmentTable, type GraphChoices } from "./assignments";
 import { DEFAULT_PRESETS } from "./catalog";
 import { GATEWAY, LOCAL, MODELS, SERVED } from "./fixtures";
 import { ModalFrame } from "./modal";
+import { ModelEditor } from "./model-editor";
 import { ModelsPage, ModelTable } from "./models";
 import { LLM_KEYS } from "./parts";
 import { AddProviderForm } from "./provider-form";
@@ -436,4 +438,76 @@ test("add a provider: a preset picked fills the fields; « Add provider » goes 
   assert.match(asks, /I confirm this server is ours/);
   assert.match(asks, /data-blocked="true">To fill: the self-hosted confirmation</);
   assert.doesNotMatch(primaryTag(addDialog({ ...selfHosted, confirmed: true })), /disabled=""/);
+});
+
+// ── a model's window and quirks ──────────────────────────────────────────────────────────────────────
+
+const WINDOW_LINE = "Window unknown: the host assumes 8,192.";
+const HOST = { ...DEFAULT_HOST_WORDS, unknownWindow: WINDOW_LINE };
+
+test("the Models page: a chat model with no window says so in one quiet line, in the host's words", () => {
+  const models = [{ ...MODELS[0], context: 32768, context_source: "provider" as const }, ...MODELS.slice(1)];
+  const html = render(<ModelTable models={models} words={HOST} usedBy={() => []} served={() => null} onEdit={noop} onRemove={noop} />);
+  assert.doesNotMatch(slice(html, "model", "gx/beta-7b"), /data-window-unknown/);
+  assert.match(slice(html, "model", "local/alpha-local"), /data-window-unknown[^>]*>[\s\S]*Window unknown: the host assumes 8,192\./);
+  assert.doesNotMatch(slice(html, "model", "gx/delta-1b"), /data-window-unknown/); // disabled: it runs no turn
+});
+
+const QUIRKS = [
+  { name: "strip_thought", stage: "stream", help: "removes the thought block written before the answer" },
+  { name: "recover_tool_calls", stage: "answer", help: "reads a tool call written as text" },
+];
+
+function editor(model: (typeof MODELS)[number], seed: [readonly unknown[], unknown][] = []) {
+  return render(
+    <Dialog open>
+      <ModelEditor model={model} words={HOST} onDone={noop} />
+    </Dialog>,
+    true,
+    seed,
+  );
+}
+
+test("the model editor: where the window came from under it, the quirk boxes and their help from the API", () => {
+  const read = { ...MODELS[3], context: 32768, context_source: "provider" as const, quirks: ["recover_tool_calls"] };
+  const html = editor(read, [[LLM_KEYS.quirks, QUIRKS]]);
+  assert.match(html, /From the provider: « Test » refreshes it/);
+  assert.match(html, /data-quirk="strip_thought"[\s\S]*removes the thought block/);
+  assert.match(html, /data-quirk="recover_tool_calls"[^>]*><input type="checkbox"[^>]*checked=""/);
+  assert.doesNotMatch(html, /Reading the quirks/);
+  assert.match(editor({ ...read, context_source: "po" }), /Set by you: « Test » never changes it/);
+  assert.match(editor({ ...read, context: null, context_source: null }), /Unknown: the provider reports none/);
+});
+
+test("the model editor: before the quirk list loads, the model's own quirks stay shown", () => {
+  const html = editor({ ...MODELS[3], quirks: ["recover_tool_calls"] });
+  assert.match(html, /data-quirk="recover_tool_calls"/);
+  assert.doesNotMatch(html, /data-quirk="strip_thought"/);
+  assert.match(html, /Reading the quirks the API knows…/);
+});
+
+test("the assignments warn under a graph that fits its window when its model's window is unknown", () => {
+  const graphs = [
+    { graph: "assistant", tools: true, json_schema: true, window: true, model: "local/alpha-local" },
+    { graph: "analyze", tools: false, json_schema: true, window: false, model: "local/alpha-local" },
+    { graph: "stories", tools: false, json_schema: true, window: true, model: "gx/beta-7b" },
+  ];
+  const models = MODELS.map((m) => (m.id === "gx/beta-7b" ? { ...m, context: 32768 } : m));
+  const html = render(
+    <AssignmentTable
+      graphs={graphs}
+      words={HOST}
+      describe={(g) => ({ name: g.graph, does: "" })}
+      current={(g) => ({ providerLabel: "Box", model: g.model, fromDefault: false, id: g.model })}
+      choices={() => ({ providers: [BOX, GX], current: null, defaultLabel: "Box" })}
+      onSave={resolved}
+    />,
+    true,
+    [[LLM_KEYS.models, models]],
+  );
+  const chat = slice(html, "graph", "assistant");
+  assert.match(chat, /data-window-warning[\s\S]*Window unknown: the host assumes 8,192\./);
+  assert.match(chat, /href="\/console\/settings\/models\/local\/alpha-local"[^>]*>Open the model</);
+  assert.doesNotMatch(slice(html, "graph", "analyze"), /data-window-warning/); // it does not fit its calls
+  assert.doesNotMatch(slice(html, "graph", "stories"), /data-window-warning/); // its model's window is known
 });

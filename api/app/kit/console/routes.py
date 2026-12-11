@@ -13,13 +13,17 @@ Providers
   (`provider.deleted`); 409 while a graph is assigned one of its models, naming the graphs
   (`kit/llm/removal.py`).
 - `GET /providers/{id}/connection`: « Test connection » and « Add from provider »: `GET {base}/models`, the
-  ids it serves, each marked when already in the catalog. A read: open to every console reader.
+  ids it serves, each marked when already in the catalog, with the window the provider reports for it
+  (`kit/llm/discovery.py`). A read: open to every console reader. It brings the catalog's windows up to date
+  with the provider's (`kit/llm/windows.py`): a model whose window came from the provider, or is unknown,
+  takes the one reported now; the PO's own is never touched (`refreshed` lists those that moved).
 
 Models
 - `GET /models`; `GET /models/{id}` (the verification's steps and replies, the graphs that use it).
 - `POST /models`: add served ids of a provider, each with its family's known quirks
-  (`core/llm/quirks/registry.py`, `known_quirks`). `PATCH /models/{id}`: label, limits, capabilities,
-  parameters, quirks, prices, scope, enabled.
+  (`core/llm/quirks/registry.py`, `known_quirks`) and the window its provider reports (read then).
+  `PATCH /models/{id}`: label, limits, capabilities, parameters, quirks, prices, scope, enabled; a window
+  the PO changes becomes theirs (`context_source: po`), one they empty is read again at the next « Test ».
 - `DELETE /models/{id}`: 409 while a graph is assigned it, or when `.env` lists it for an environment
   provider (disable it instead).
 - `GET /quirks`: every quirk the registry knows, its stage and its help line, in the registry's order (the
@@ -36,6 +40,7 @@ behind its write guard (René: `require_admin_to_write`, ADR-107): reads are ope
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from datetime import datetime
 from decimal import Decimal
 from typing import Annotated, Any, Literal
@@ -52,6 +57,7 @@ from app.kit.llm import needs
 from app.kit.llm.catalog import (
     Capability,
     Catalog,
+    ContextSource,
     KeyState,
     ModelEntry,
     ProbeStep,
@@ -60,7 +66,7 @@ from app.kit.llm.catalog import (
     provider_id_refusal,
     split_model_id,
 )
-from app.kit.llm.discovery import ConnectionStatus, served_models
+from app.kit.llm.discovery import ConnectionStatus, Window, served_models
 from app.kit.llm.environment import environment_models
 from app.kit.llm.model_file import ModelFileError, export, parse
 from app.kit.llm.probe import probe
@@ -68,6 +74,7 @@ from app.kit.llm.removal import model_removal_refusal, provider_removal_refusal
 from app.kit.llm.secrets import SecretBox, SecretsUnavailable
 from app.kit.llm.store import CatalogConflict, CatalogMissing, ReadOnlyProvider
 from app.kit.llm.urls import base_url_refusal, public_url
+from app.kit.llm.windows import read_windows, window_refreshes, with_window
 
 router = APIRouter(prefix="/console/llm", tags=["console"])
 Plug = Annotated[ConsolePlug, Depends(get_plug)]
@@ -148,6 +155,8 @@ class DeletedModel(BaseModel):
 class ServedId(BaseModel):
     id: str
     in_catalog: bool
+    context: int | None = None  # the window a call gets now, as the provider reports it; None: not reported
+    max_context: int | None = None  # the most it could be loaded with (LM Studio), when reported
 
 
 class ConnectionOut(BaseModel):
@@ -156,6 +165,7 @@ class ConnectionOut(BaseModel):
     latency_ms: int | None
     detail: str
     served: list[ServedId]
+    refreshed: list[str] = []  # the catalog models whose window this read brought up to date
 
 
 class StepOut(BaseModel):
@@ -174,6 +184,7 @@ class ModelOut(BaseModel):
     served_id: str
     label: str
     context: int | None
+    context_source: ContextSource | None  # who set the window: its provider or the PO; None: unknown
     max_output: int | None
     capabilities: list[Capability]
     params: dict[str, Any]
@@ -234,6 +245,7 @@ class GraphNeedsOut(BaseModel):
     graph: str
     tools: bool
     json_schema: bool
+    window: bool  # fits each call in its model's window: an unknown window is warned about
 
 
 class QuirkOut(BaseModel):
@@ -291,6 +303,7 @@ def _model(entry: ModelEntry, catalog: Catalog) -> ModelOut:
         served_id=entry.served_id,
         label=entry.label,
         context=entry.context,
+        context_source=entry.context_source,
         max_output=entry.max_output,
         capabilities=list(entry.capabilities),
         params=dict(entry.params),
@@ -435,19 +448,40 @@ async def delete_provider(provider_id: str, plug: Plug) -> DeletedProvider:
 
 @router.get("/providers/{provider_id}/connection")
 async def connection(provider_id: str, plug: Plug) -> ConnectionOut:
-    """`GET {base}/models` with the provider's key; no text sent, nothing recorded."""
+    """`GET {base}/models` with the provider's key, and its windows; no text sent, nothing recorded but the
+    windows it reports now, on the catalog models whose window is not the PO's."""
     catalog, llm = await _catalog(plug)
     config = llm.configs.get(provider_id)
     if config is None or catalog.provider(provider_id) is None:
         raise _missing(f"no provider {provider_id!r}")
-    found = await served_models(config.base_url, config.api_key, transport=plug.transport)
+    found = await served_models(
+        config.base_url,
+        config.api_key,
+        protocol=config.protocol,
+        self_hosted=not config.cloud,
+        transport=plug.transport,
+    )
+    refreshes = window_refreshes(catalog.models_of(provider_id), found.windows)
+    for catalog_id, context in refreshes.items():
+        await plug.store.update_model(catalog_id, {"context": context, "context_source": "provider"})
+    if refreshes:
+        await llm.reload()
     known = {m.served_id for m in catalog.models_of(provider_id)}
     return ConnectionOut(
         provider=provider_id,
         status=found.status,
         latency_ms=found.latency_ms,
         detail=found.detail,
-        served=[ServedId(id=i, in_catalog=i in known) for i in found.ids],
+        served=[_served(i, i in known, found.windows.get(i)) for i in found.ids],
+        refreshed=sorted(refreshes),
+    )
+
+
+def _served(served_id: str, in_catalog: bool, window: Window | None) -> ServedId:
+    if window is None:
+        return ServedId(id=served_id, in_catalog=in_catalog)
+    return ServedId(
+        id=served_id, in_catalog=in_catalog, context=window.context, max_context=window.max_context
     )
 
 
@@ -462,13 +496,21 @@ async def models(plug: Plug) -> list[ModelOut]:
 
 @router.post("/models", status_code=status.HTTP_201_CREATED)
 async def add_models(body: AddModels, plug: Plug) -> AddedModels:
-    """Each served id as a model of the provider, with the quirks its family is known to need there."""
-    provider = (await plug.store.load()).provider(body.provider_id)
+    """Each served id as a model of the provider, with the quirks its family is known to need there and the
+    window the provider reports for it now (unknown when it reports none, or cannot be read)."""
+    catalog, llm = await _catalog(plug)
+    provider = catalog.provider(body.provider_id)
     # a provider that does not exist is refused by the store below
     privacy: Privacy = "third_party" if provider is None else provider.privacy
+    config = llm.configs.get(body.provider_id)
+    windows: Mapping[str, Window] = {}
+    if provider is not None and config is not None:
+        windows = await read_windows(config, transport=plug.transport)
     entries = [
-        ModelEntry(body.provider_id, s.strip(), scope=body.scope, quirks=known_quirks(s.strip(), privacy))
-        for s in dict.fromkeys(body.served_ids)
+        with_window(
+            ModelEntry(body.provider_id, s, scope=body.scope, quirks=known_quirks(s, privacy)), windows
+        )
+        for s in dict.fromkeys(s.strip() for s in body.served_ids)
     ]
     try:
         added = await plug.store.add_models(entries)
@@ -504,6 +546,12 @@ async def edit_model(model_id: str, body: EditModel, plug: Plug) -> ModelDetail:
         raise _conflict("a field may be changed, not emptied")
     if "label" in changes and changes["label"] is None:
         changes["label"] = ""
+    if "context" in changes:
+        before = (await plug.store.load()).model(model_id)
+        if before is not None and changes["context"] == before.context:
+            del changes["context"]  # the editor sends every field: an unchanged window keeps its source
+        else:
+            changes["context_source"] = "po"  # emptied: unknown, read again at the next « Test »
     try:
         await plug.store.update_model(model_id, changes)
     except CatalogMissing as e:
@@ -596,4 +644,7 @@ async def import_model_file(request: Request, plug: Plug) -> ImportOut:
 
 @router.get("/needs")
 async def graph_needs() -> list[GraphNeedsOut]:
-    return [GraphNeedsOut(graph=g, tools=n.tools, json_schema=n.json) for g, n in needs.declared().items()]
+    return [
+        GraphNeedsOut(graph=g, tools=n.tools, json_schema=n.json, window=n.window)
+        for g, n in needs.declared().items()
+    ]

@@ -5,9 +5,10 @@ privacy class (`self_hosted` | `third_party`: masking follows it, hard rule 12),
 the environment's (`local`, `mistral`, editable in `.env` only) or the console's. Its key is never a field
 here: `KeyState` says whether one is set, where, by whom and when, nothing more.
 
-A model is `provider/served_id`: a label, its context window and maximum output, the capabilities it declares,
-its default parameters, its quirks, its price per million tokens in and out, its scope (`product` | `lab`),
-whether it is enabled, and the probe's last verification. Its cost is computed by code (hard rule 1).
+A model is `provider/served_id`: a label, its context window (and who set it: its provider or the PO) and
+maximum output, the capabilities it declares, its default parameters, its quirks, its price per million
+tokens in and out, its scope (`product` | `lab`), whether it is enabled, and the probe's last verification.
+Its cost is computed by code (hard rule 1).
 """
 
 from __future__ import annotations
@@ -30,6 +31,10 @@ CAPABILITIES: tuple[Capability, ...] = get_args(Capability)
 ProbeStep = Literal["tool_call", "tool_loop", "json_schema"]
 PROBE_STEPS: tuple[ProbeStep, ...] = get_args(ProbeStep)
 VerificationStatus = Literal["passed", "failed", "never"]
+# Who set a model's window (ADR-061, amended): `provider`, read from it when the model entered the catalog or
+# at its last « Test » (refreshed when it reports another); `po`, typed in the console (never overwritten).
+ContextSource = Literal["provider", "po"]
+CONTEXT_SOURCES: tuple[ContextSource, ...] = get_args(ContextSource)
 
 # 1 to 16 characters, lowercase letters, digits and inner dashes: it is stored in `run.provider` (VARCHAR 16)
 PROVIDER_ID = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,14}[a-z0-9])?")
@@ -168,6 +173,12 @@ class ModelEntry:
     scope: Scope = "product"
     enabled: bool = True
     verification: Verification | None = None
+    # None exactly when the window is unknown; a window with no source predates sources: the PO's
+    context_source: ContextSource | None = None
+
+    def __post_init__(self) -> None:
+        source = None if self.context is None else (self.context_source or "po")
+        object.__setattr__(self, "context_source", source)
 
     @property
     def id(self) -> str:

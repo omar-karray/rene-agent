@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import { llmApi, type CatalogModelDetail } from "./api";
 import { formatPrice, PAGES, verificationLabel } from "./catalog";
 import { ErrorLine, Fact, LLM_KEYS, useRefreshCatalog, WriteButton } from "./parts";
+import { windowSource } from "./views";
 import { COMMON, MODEL_DETAIL as W, MODELS } from "./words";
 
 /*
@@ -74,7 +75,10 @@ function Facts({ model: m }: { model: CatalogModelDetail }) {
           {m.served_id}
         </Fact>
         <Fact term={W.facts.capabilities}>{m.capabilities.join(" · ") || COMMON.none}</Fact>
-        <Fact term={W.facts.context}>{m.context ?? COMMON.none}</Fact>
+        <Fact term={W.facts.context}>
+          {m.context ?? COMMON.none}
+          <span className="text-muted-foreground">{W.windowSource[windowSource(m)]}</span>
+        </Fact>
         <Fact term={W.facts.maxOutput}>{m.max_output ?? COMMON.none}</Fact>
         <Fact term={W.facts.price}>
           {W.price(formatPrice(m.price_in, m.currency), formatPrice(m.price_out, m.currency))}

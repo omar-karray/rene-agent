@@ -2,8 +2,9 @@ import type { HostWords } from "@/components/kit/console/words";
 import { BRAND } from "@/lib/brand";
 
 /*
- * René's words for the console kit's pages (ADR-121): whom each scope of a catalog model serves, and René's graphs as
- * Settings → Assignments names them. The kit (`components/kit/console/`) words everything else.
+ * René's words for the console kit's pages (ADR-121): whom each scope of a catalog model serves, what the chat does
+ * with a model whose window is unknown, and René's graphs as Settings → Assignments names them. The kit
+ * (`components/kit/console/`) words everything else.
  */
 
 export const RENE_HOST_WORDS: HostWords = {
@@ -11,6 +12,8 @@ export const RENE_HOST_WORDS: HostWords = {
     product: `product: ${BRAND.name}'s graphs and the lab`,
     lab: "lab: the generators and the bench only",
   },
+  // the chat's fallback when neither the catalog nor `CONTEXT_WINDOW` says (`assistant/memory/budget.py`)
+  unknownWindow: `Window unknown: ${BRAND.name} assumes 8,192 and may refuse every turn. Set it or test the provider.`,
 };
 
 /** Each graph whose model is chosen in Assignments, in plain words; one the API adds later shows its id. */

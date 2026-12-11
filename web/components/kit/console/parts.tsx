@@ -1,6 +1,6 @@
 "use client";
 
-import { useQueries, useQueryClient } from "@tanstack/react-query";
+import { useQueries, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { ChevronDown, ChevronRight, MoreHorizontal } from "lucide-react";
 import { useState, type ComponentProps, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
@@ -32,22 +32,34 @@ export const LLM_KEYS = {
   models: ["console", "llm", "models"],
   model: (id: string) => ["console", "llm", "model", id],
   connection: (provider: string) => ["console", "llm", "connection", provider],
+  quirks: ["console", "llm", "quirks"],
 } as const;
 
 /**
  * A provider's connection read (`GET {base}/models` through the API: no text sent) as a query, one per provider: the
  * Providers page, the Models page and « Add models » read each enabled provider's on open, and « Test » reads it
  * again; the assignment picker reads the same entry. A result younger than a minute is reused, never retried, never
- * re-read on window focus; a write to the catalog marks it stale (its « in the catalog » marks move).
+ * re-read on window focus; a write to the catalog marks it stale (its « in the catalog » marks move). A read that
+ * brought windows up to date (`refreshed`) marks the catalog stale in turn, never the connections (no loop).
  */
-export function connectionQuery(provider: string) {
+export function connectionQuery(provider: string, queryClient?: QueryClient) {
   return {
     queryKey: LLM_KEYS.connection(provider),
-    queryFn: () => llmApi.connection(provider),
+    queryFn: async () => {
+      const connection = await llmApi.connection(provider);
+      if (queryClient && (connection.refreshed?.length ?? 0) > 0) void refreshWindows(queryClient);
+      return connection;
+    },
     retry: false,
     staleTime: 60_000,
     refetchOnWindowFocus: false,
   } as const;
+}
+
+/** One provider's connection read, on open when `enabled` (a provider card, « Add models »); « Test » refetches it. */
+export function useConnection(provider: string, enabled: boolean) {
+  const queryClient = useQueryClient();
+  return useQuery({ ...connectionQuery(provider, queryClient), enabled });
 }
 
 /** One provider's read as a page shows it: its status (« checking » while it runs) and its answer when there is one. */
@@ -55,7 +67,8 @@ export type ProviderRead = { status: ReadStatus; data: Connection | undefined };
 
 /** Reads the connection of each provider given (pass the enabled ones only) on open, one shared query each. */
 export function useConnections(providers: readonly string[]): Map<string, ProviderRead> {
-  const results = useQueries({ queries: providers.map((p) => connectionQuery(p)) });
+  const queryClient = useQueryClient();
+  const results = useQueries({ queries: providers.map((p) => connectionQuery(p, queryClient)) });
   const read = new Map<string, ProviderRead>();
   providers.forEach((p, i) => {
     const q = results[i];
@@ -73,6 +86,15 @@ export function useCachedConnections(providers: readonly string[]): Map<string, 
     if (data) read.set(p, data);
   });
   return read;
+}
+
+/** After « Test » moved a window: the catalog, each model's page, and the assignments (their window warning). */
+function refreshWindows(queryClient: QueryClient) {
+  return Promise.all([
+    queryClient.invalidateQueries({ queryKey: LLM_KEYS.models }),
+    queryClient.invalidateQueries({ queryKey: ["console", "llm", "model"] }),
+    queryClient.invalidateQueries({ queryKey: ["console", "models"] }),
+  ]);
 }
 
 /** After a write: the providers, the catalog, one model's page, and the assignments (`GET /console/models`). */

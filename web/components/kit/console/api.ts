@@ -9,8 +9,12 @@ export type ProviderProtocol = "openai_compatible" | "mistral";
 export type Privacy = "self_hosted" | "third_party";
 export type Capability = "tools" | "json_schema" | "vision" | "reasoning";
 export const CAPABILITIES: readonly Capability[] = ["tools", "json_schema", "vision", "reasoning"];
-export type Quirk = "strip_thought" | "recover_tool_calls";
-export const QUIRKS: readonly Quirk[] = ["strip_thought", "recover_tool_calls"];
+/** A quirk's name, as the API's registry knows it (`GET /console/llm/quirks`: the list and its help live there). */
+export type Quirk = string;
+/** One quirk of the registry: its name, the stage it works at, its help line (English: the console's). */
+export type QuirkInfo = { name: Quirk; stage: string; help: string };
+/** Who set a model's window: its provider (read at entry and at « Test ») or the PO (never overwritten). */
+export type ContextSource = "provider" | "po";
 export type Scope = "product" | "lab";
 export type ProbeStep = "tool_call" | "tool_loop" | "json_schema";
 export type ConnectionStatus = "ok" | "unreachable" | "refused" | "not_openai";
@@ -63,14 +67,19 @@ export type EditProvider = Partial<{
   privacy: Privacy;
   self_hosted_confirmed: boolean;
 }>;
-export type ServedId = { id: string; in_catalog: boolean };
-/** « Test connection »: `GET {base}/models` with the provider's key; no text sent, nothing recorded. */
+/** A served id; its window as the provider reports it (`context`: what a call gets now; `max_context`: the most). */
+export type ServedId = { id: string; in_catalog: boolean; context?: number | null; max_context?: number | null };
+/**
+ * « Test connection »: `GET {base}/models` with the provider's key; no text sent. It brings the catalog's windows up to
+ * date with the provider's (never the PO's own): `refreshed` lists the models whose window moved.
+ */
 export type Connection = {
   provider: string;
   status: ConnectionStatus;
   latency_ms: number | null;
   detail: string;
   served: ServedId[];
+  refreshed?: string[];
 };
 export type ProbeStepOut = { name: ProbeStep; passed: boolean; detail: string; reply: string; seconds: number };
 /** Prices are decimals per million tokens, sent as strings. */
@@ -82,7 +91,10 @@ export type CatalogModel = {
   masked: boolean;
   served_id: string;
   label: string;
+  /** The context window in tokens; null: unknown (the host falls back on a default). */
   context: number | null;
+  /** Who set the window; null when it is unknown. */
+  context_source: ContextSource | null;
   max_output: number | null;
   capabilities: Capability[];
   params: Record<string, unknown>;
@@ -146,6 +158,8 @@ export const llmApi = {
   /** 409 while a graph runs on it, or while `.env` lists it. */
   deleteModel: (id: string) => request<{ model: string }>(catalogModel(id), { method: "DELETE" }),
   verify: (id: string) => request<CatalogModelDetail>(`${catalogModel(id)}/verify`, { method: "POST" }),
+  /** Every quirk the API's registry knows, its stage and help, in the registry's order (the model editor's boxes). */
+  quirks: () => request<QuirkInfo[]>(`${LLM}/quirks`),
   /** The catalog as YAML (`models.yaml`): text, not JSON. */
   exportModelFile: async (): Promise<string> => {
     const response = await fetch(`/api${LLM}/model-file`, { cache: "no-store" });

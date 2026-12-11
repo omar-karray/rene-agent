@@ -79,6 +79,9 @@ def test_the_page_greys_what_each_graph_cannot_take_and_says_why(
     graphs = {g["graph"]: g for g in http.get("/console/models").json()["graphs"]}
 
     assert graphs["assistant"]["tools"] is True and graphs["analyze"]["tools"] is False
+    assert (
+        graphs["assistant"]["window"] is True and graphs["analyze"]["window"] is False
+    )  # warned, not greyed
     assert set(graphs["assistant"]["blocked"]) == {"local/gemma-local"}
     assert graphs["analyze"]["blocked"] == {}
     assert graphs["seedgen"]["blocked"] == {}  # Mistral only: its one listed model passed

@@ -1,30 +1,24 @@
 "use client";
 
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import {
-  CAPABILITIES,
-  llmApi,
-  QUIRKS,
-  type Capability,
-  type CatalogModel,
-  type EditModel,
-  type Quirk,
-  type Scope,
-} from "./api";
+import { CAPABILITIES, llmApi, type Capability, type CatalogModel, type EditModel, type Quirk, type Scope } from "./api";
 import { parseCount } from "./catalog";
 import { CheckRow, Field, FieldSet, INPUT, SELECT, TEXTAREA } from "./fields";
 import { ModalFrame, ModalShell } from "./modal";
-import { useRefreshCatalog } from "./parts";
+import { LLM_KEYS, useRefreshCatalog } from "./parts";
+import { quirkRows, windowSource, type QuirkRow } from "./views";
 import { COMMON, DEFAULT_HOST_WORDS, MARKS, MODEL_EDITOR as W, MODELS, PROVIDER_FORM, type HostWords } from "./words";
 
 /*
  * « Edit » of a catalog model (`PATCH /console/llm/models/{id}`), an `md` modal of the console's standard: its label,
  * limits, capabilities, quirks, price per million tokens, scope, the parameters sent with each call, and whether it
  * may run. Code checks each number under its field before the API checks it again; « Save model » waits while nothing
- * changed. The host words whom each scope serves.
+ * changed. Under the window, where it comes from (the provider's reading or the PO's own); the quirk boxes and their
+ * help are the API registry's (`GET /console/llm/quirks`), the model's own shown until the list loads. The host words
+ * whom each scope serves.
  */
 
 const DECIMAL = /^\d+(\.\d+)?$/;
@@ -62,7 +56,8 @@ function readParams(value: string): Record<string, unknown> | undefined {
   }
 }
 
-function ModelEditor({ model: m, words, onDone }: { model: CatalogModel; words: HostWords; onDone: () => void }) {
+/** The editor's frame, inside the host's open modal. Exported for the render test (a closed modal draws nothing). */
+export function ModelEditor({ model: m, words, onDone }: { model: CatalogModel; words: HostWords; onDone: () => void }) {
   const refresh = useRefreshCatalog();
   const [label, setLabel] = useState(m.label);
   const [context, setContext] = useState(text(m.context));
@@ -76,6 +71,10 @@ function ModelEditor({ model: m, words, onDone }: { model: CatalogModel; words: 
   const [params, setParams] = useState(Object.keys(m.params).length ? JSON.stringify(m.params, null, 2) : "");
   const [enabled, setEnabled] = useState(m.enabled);
 
+  const known = useQuery({ queryKey: LLM_KEYS.quirks, queryFn: llmApi.quirks, staleTime: Infinity });
+  const quirkBoxes = quirkRows(known.data, m.quirks);
+  // the quirks sent in the boxes' order, so a list loaded mid-edit changes no comparison
+  const ordered = (has: (quirk: Quirk) => boolean) => quirkBoxes.map((q) => q.name).filter(has);
   const ctx = parseCount(context);
   const out = parseCount(maxOutput);
   const parsedParams = readParams(params);
@@ -94,7 +93,7 @@ function ModelEditor({ model: m, words, onDone }: { model: CatalogModel; words: 
     context: ctx,
     max_output: out,
     capabilities: CAPABILITIES.filter((c) => capabilities.has(c)),
-    quirks: QUIRKS.filter((q) => quirks.has(q)),
+    quirks: ordered((q) => quirks.has(q)),
     price_in: priceIn.trim() || null,
     price_out: priceOut.trim() || null,
     currency,
@@ -107,7 +106,7 @@ function ModelEditor({ model: m, words, onDone }: { model: CatalogModel; words: 
     context: m.context,
     max_output: m.max_output,
     capabilities: CAPABILITIES.filter((c) => m.capabilities.includes(c)),
-    quirks: QUIRKS.filter((q) => m.quirks.includes(q)),
+    quirks: ordered((q) => m.quirks.includes(q)),
     price_in: text(m.price_in) || null,
     price_out: text(m.price_out) || null,
     currency: m.currency,
@@ -150,7 +149,7 @@ function ModelEditor({ model: m, words, onDone }: { model: CatalogModel; words: 
         )}
       </Field>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label={W.context} hint={W.tokensHint} error={why.context}>
+        <Field label={W.context} hint={W.window[windowSource(m, Number.isNaN(ctx) ? undefined : ctx)]} error={why.context}>
           {(control) => <Input {...control} inputMode="numeric" value={context} onChange={(e) => setContext(e.target.value)} className={INPUT} />}
         </Field>
         <Field label={W.maxOutput} hint={W.tokensHint} error={why.maxOutput}>
@@ -166,13 +165,12 @@ function ModelEditor({ model: m, words, onDone }: { model: CatalogModel; words: 
           ))}
         </div>
       </FieldSet>
-      <FieldSet label={W.quirks}>
-        {QUIRKS.map((q) => (
-          <CheckRow key={q} checked={quirks.has(q)} onChange={() => setQuirks((s) => flip(s, q))}>
-            <span className="font-mono text-xs">{q}</span> <span className="text-muted-foreground">{W.quirkHelp[q]}</span>
-          </CheckRow>
-        ))}
-      </FieldSet>
+      <QuirkBoxes
+        rows={quirkBoxes}
+        checked={quirks}
+        state={known.data ? "listed" : known.error ? "unread" : "reading"}
+        onFlip={(q) => setQuirks((s) => flip(s, q))}
+      />
       <div className="grid gap-4 sm:grid-cols-[1fr_1fr_6rem]">
         <Field label={W.priceIn} hint={W.priceHint} error={why.priceIn}>
           {(control) => <Input {...control} inputMode="decimal" value={priceIn} onChange={(e) => setPriceIn(e.target.value)} className={INPUT} />}
@@ -216,5 +214,30 @@ function ModelEditor({ model: m, words, onDone }: { model: CatalogModel; words: 
         <span className="font-medium">{W.enabled}</span> <span className="text-muted-foreground">{W.enabledLine}</span>
       </CheckRow>
     </ModalFrame>
+  );
+}
+
+/** The quirk boxes: the registry's with their help, then the model's own the list does not hold; a line while it loads. */
+export function QuirkBoxes({
+  rows,
+  checked,
+  state,
+  onFlip,
+}: {
+  rows: readonly QuirkRow[];
+  checked: ReadonlySet<Quirk>;
+  state: "listed" | "reading" | "unread";
+  onFlip: (quirk: Quirk) => void;
+}) {
+  const note = state === "reading" ? W.quirksReading : state === "unread" ? W.quirksUnread : undefined;
+  return (
+    <FieldSet label={W.quirks} hint={note}>
+      {rows.map((q) => (
+        <CheckRow key={q.name} checked={checked.has(q.name)} onChange={() => onFlip(q.name)} data-quirk={q.name}>
+          <span className="font-mono text-xs">{q.name}</span>
+          {q.help && <span className="text-muted-foreground"> {q.help}</span>}
+        </CheckRow>
+      ))}
+    </FieldSet>
   );
 }

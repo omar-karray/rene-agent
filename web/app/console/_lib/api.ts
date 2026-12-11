@@ -306,6 +306,8 @@ export type GraphModel = {
   tools?: boolean;
   /** It needs a model that passed the JSON step. */
   json_schema?: boolean;
+  /** It fits each call in its model's window (the chat): Assignments warns when that window is unknown. */
+  window?: boolean;
   /** Catalog id (`provider/model`) → why this graph cannot take it; the picker greys those. Empty without the catalog. */
   blocked?: Record<string, string>;
 };

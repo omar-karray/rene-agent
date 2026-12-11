@@ -1,11 +1,11 @@
 /**
  * What the kit's pages show, computed in plain functions (ADR-121): a fold's or a tick's toggle, a provider card's
  * state, « Add a provider »'s presets and checks, the catalog filtered by provider and query, a model's key
- * parameters, where it is used and whether its provider serves it now, « Add models »'s provider, tab and typed ids,
- * a provider's served ids against the catalog, and the rows of the assignment picker. No DOM, no network: `node
- * --test` covers them.
+ * parameters, its window (unknown, or where it came from), its quirk boxes, where it is used and whether its provider
+ * serves it now, « Add models »'s provider, tab and typed ids, a provider's served ids against the catalog, and the
+ * rows of the assignment picker and its window warning. No DOM, no network: `node --test` covers them.
  */
-import type { CatalogModel, CatalogProvider, Connection, ConnectionStatus, ProbeStep, ServedId } from "./api";
+import type { CatalogModel, CatalogProvider, Connection, ConnectionStatus, ProbeStep, Quirk, QuirkInfo, ServedId } from "./api";
 import {
   baseUrlRefusal,
   blockedReason,
@@ -166,6 +166,55 @@ export function keyParams(model: Pick<CatalogModel, "context" | "max_output" | "
 /** Whether a row has nothing of its own set: then the provider's defaults apply, and the row says so. */
 export function usesDefaults(k: KeyParams): boolean {
   return k.context === null && k.maxOutput === null && k.params.length === 0;
+}
+
+// ── a model's window and quirks ──────────────────────────────────────────────────────────────────────
+
+/** Where a model's window comes from: its provider's reading, the PO's own value, or nowhere yet (unknown). */
+export type WindowSource = "provider" | "po" | "unknown";
+
+/**
+ * Where the window comes from, as the model editor says it under the field. `typed`: the number in the field (null
+ * when empty); while it differs from the stored window, it is the PO's once saved (empty: unknown, read again from the
+ * provider at its next « Test »).
+ */
+export function windowSource(model: Pick<CatalogModel, "context" | "context_source">, typed?: number | null): WindowSource {
+  if (typed !== undefined && typed !== model.context) return typed === null ? "unknown" : "po";
+  if (model.context === null) return "unknown";
+  return model.context_source === "provider" ? "provider" : "po";
+}
+
+/** Whether a chat model may run with no window known: the host then assumes its default, which may be too small. */
+export function unknownWindow(model: Pick<CatalogModel, "context" | "enabled">): boolean {
+  return model.enabled && model.context === null;
+}
+
+/**
+ * Whether the assignments page warns on a graph: it fits each call in its model's window (`window`, from the API's
+ * needs) and the model it runs on has none known, or is not in the catalog. Nothing while the catalog is not read.
+ */
+export function windowWarning(
+  graph: { window?: boolean },
+  modelId: string | undefined,
+  catalog: readonly Pick<CatalogModel, "id" | "context">[] | undefined,
+): boolean {
+  if (!graph.window || !modelId || catalog === undefined) return false;
+  const model = catalog.find((m) => m.id === modelId);
+  return model === undefined || model.context === null;
+}
+
+/** One quirk box of the model editor: its name and help line (null: a quirk the registry's list does not hold). */
+export type QuirkRow = { name: Quirk; help: string | null };
+
+/**
+ * The model editor's quirk boxes: the API registry's, in its order, with their help; then any quirk of the model's own
+ * the list does not hold, by name. Before the list loads (or when it cannot), the model's own alone, so a quirk set on
+ * it is never hidden.
+ */
+export function quirkRows(known: readonly QuirkInfo[] | undefined, own: readonly Quirk[]): QuirkRow[] {
+  const listed: QuirkRow[] = (known ?? []).map((q) => ({ name: q.name, help: q.help }));
+  const names = new Set(listed.map((q) => q.name));
+  return [...listed, ...own.filter((q) => !names.has(q)).map((name) => ({ name, help: null }))];
 }
 
 /** Where each catalog model is used: catalog id → the names of the graphs assigned it, in the order given. */

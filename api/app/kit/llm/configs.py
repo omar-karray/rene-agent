@@ -10,7 +10,8 @@
   default), and its privacy class, which decides the masking (hard rule 12): `third_party` is masked whatever
   its name.
 
-The environment's providers are imported into the catalog on first need (`store.import_environment`, once).
+The environment's providers are imported into the catalog on first need (`store.import_environment`, once),
+each model with the window its provider reports then (`windows.py`), when the host gives a reader.
 """
 
 from __future__ import annotations
@@ -28,9 +29,11 @@ from app.core.llm.config import (
     Quirk,
 )
 from app.kit.llm.catalog import Catalog, ModelEntry, ProviderEntry
+from app.kit.llm.discovery import Window
 from app.kit.llm.environment import environment_models, environment_providers
 from app.kit.llm.secrets import Sealed, SecretBox, SecretsUnavailable
 from app.kit.llm.store import CatalogStore
+from app.kit.llm.windows import WindowReader, with_window
 
 log = logging.getLogger(__name__)
 
@@ -130,20 +133,39 @@ def provider_configs(
 class CatalogProviders:
     """The router's `ProviderSource`: reads the catalog (importing the environment's providers the first
     time) and builds every provider's configuration. `box` is read at each call, so a master key set or
-    rotated in `.env` needs only the API's restart that applies `.env`."""
+    rotated in `.env` needs only the API's restart that applies `.env`. `windows` reads what each provider
+    reports of its models' windows at that first import (None: not read, as in the tests)."""
 
     def __init__(
-        self, store: CatalogStore, env: Mapping[str, str], box: Callable[[], SecretBox | None]
+        self,
+        store: CatalogStore,
+        env: Mapping[str, str],
+        box: Callable[[], SecretBox | None],
+        windows: WindowReader | None = None,
     ) -> None:
-        self._store, self._env, self._box = store, env, box
+        self._store, self._env, self._box, self._windows = store, env, box, windows
         self._imported = False
 
     async def ensure_imported(self) -> None:
         if not self._imported:
-            await self._store.import_environment(
-                environment_providers(self._env), environment_models(self._env)
-            )
+            models = environment_models(self._env)
+            if self._windows is not None and not await self._environment_stored():
+                models = await self._windowed(models, self._windows)
+            await self._store.import_environment(environment_providers(self._env), models)
             self._imported = True
+
+    async def _environment_stored(self) -> bool:
+        """Whether the environment's providers are in the catalog already (the import then adds nothing)."""
+        return any(p.source == "env" for p in (await self._store.load()).providers)
+
+    async def _windowed(self, models: tuple[ModelEntry, ...], read: WindowReader) -> tuple[ModelEntry, ...]:
+        """The environment's models with the windows their configured providers report now."""
+        windows: dict[str, Mapping[str, Window]] = {}
+        for name in PROVIDERS:
+            config = ProviderConfig.from_env(name, self._env)
+            if config.configured:
+                windows[name] = await read(config)
+        return tuple(with_window(m, windows.get(m.provider_id, {})) for m in models)
 
     async def catalog(self) -> Catalog:
         await self.ensure_imported()
