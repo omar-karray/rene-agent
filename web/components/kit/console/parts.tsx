@@ -1,11 +1,9 @@
 "use client";
 
-import { useQueryClient } from "@tanstack/react-query";
-import { ChevronDown, ChevronRight, Lock, MoreHorizontal, Server } from "lucide-react";
-import { useRef, useState, type ComponentProps, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
-import { StatusDot } from "@/app/console/_components/status";
+import { useQueries, useQueryClient } from "@tanstack/react-query";
+import { ChevronDown, ChevronRight, MoreHorizontal } from "lucide-react";
+import { useState, type ComponentProps, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -14,20 +12,18 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { READ_ONLY_TITLE } from "@/lib/account";
 import { cn } from "@/lib/utils";
-import { llmApi, type CatalogModel, type Capability, type Connection, type ConnectionStatus } from "./api";
+import { llmApi, type CatalogModel, type Connection } from "./api";
 import { ActionHint } from "./hint";
-import { failedSteps, servedCounts, toggled } from "./views";
-import { COMMON, CONNECTION, MARKS } from "./words";
+import { failedSteps, readStatus, toggled, type CardTone, type ReadStatus, type Served } from "./views";
+import { COMMON, MARKS, MODELS } from "./words";
 
 /*
- * The pieces the kit's pages share (ADR-121): the query keys a write refreshes; the form grid every form sits on (labels
- * aligned, fields the same width); the small marks (privacy, key, verification, capabilities) as chips with their
- * hint; a section's fold (a provider's card, a catalog group); « Test connection »'s answer; a write button greyed for
- * a reader with why (ADR-107); a row's « ⋯ » menu; a deletion confirmed in a dialog; and the side panel the lists and
- * forms open in (up to half the screen, its left edge dragged).
+ * The pieces the kit's pages share (ADR-121): the query keys a write refreshes and « Test »'s query; a page's section;
+ * a fact on a grid; the small marks (a chip, a verification, a state dot with its word); a card's fold; a write button
+ * greyed with why (ADR-107); a mutation's error; a row's « ⋯ » menu. The modal and the fields have their own files
+ * (`modal.tsx`, `fields.tsx`).
  */
 
 /** The query keys of the catalog: every write refreshes them, and the assignments' greyed options with them. */
@@ -39,9 +35,10 @@ export const LLM_KEYS = {
 } as const;
 
 /**
- * « Test connection » as a query, one per provider: the card's button and « Add from provider » read the same entry,
- * so the panel opened from a card shows the ids the card just read. A result younger than a minute is reused; a write
- * to the catalog marks it stale (its « in the catalog » marks move), and an open panel reads it again.
+ * A provider's connection read (`GET {base}/models` through the API: no text sent) as a query, one per provider: the
+ * Providers page, the Models page and « Add models » read each enabled provider's on open, and « Test » reads it
+ * again; the assignment picker reads the same entry. A result younger than a minute is reused, never retried, never
+ * re-read on window focus; a write to the catalog marks it stale (its « in the catalog » marks move).
  */
 export function connectionQuery(provider: string) {
   return {
@@ -49,7 +46,33 @@ export function connectionQuery(provider: string) {
     queryFn: () => llmApi.connection(provider),
     retry: false,
     staleTime: 60_000,
+    refetchOnWindowFocus: false,
   } as const;
+}
+
+/** One provider's read as a page shows it: its status (« checking » while it runs) and its answer when there is one. */
+export type ProviderRead = { status: ReadStatus; data: Connection | undefined };
+
+/** Reads the connection of each provider given (pass the enabled ones only) on open, one shared query each. */
+export function useConnections(providers: readonly string[]): Map<string, ProviderRead> {
+  const results = useQueries({ queries: providers.map((p) => connectionQuery(p)) });
+  const read = new Map<string, ProviderRead>();
+  providers.forEach((p, i) => {
+    const q = results[i];
+    if (q) read.set(p, { status: readStatus(q), data: q.data });
+  });
+  return read;
+}
+
+/** The last read of each provider this session, from the cache only: never a request (what was not read is absent). */
+export function useCachedConnections(providers: readonly string[]): Map<string, Connection> {
+  const results = useQueries({ queries: providers.map((p) => ({ ...connectionQuery(p), enabled: false })) });
+  const read = new Map<string, Connection>();
+  providers.forEach((p, i) => {
+    const data = results[i]?.data;
+    if (data) read.set(p, data);
+  });
+  return read;
 }
 
 /** After a write: the providers, the catalog, one model's page, and the assignments (`GET /console/models`). */
@@ -62,33 +85,24 @@ export function useRefreshCatalog() {
     ]);
 }
 
-/** The console's small native select and inputs (same as the workbench's). */
-export const SELECT =
-  "h-7 rounded-md border bg-background px-1.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:opacity-50";
-export const FIELD = "h-7 text-xs md:text-xs";
-/** Every field of a form the same width, so the right edges align too. */
-export const FIELD_WIDTH = "w-full max-w-80";
-/** The grid every kit form sits on: labels in one column, fields in the other. */
-export const FORM_GRID = "grid gap-x-4 gap-y-3 text-xs sm:grid-cols-[9rem_minmax(0,1fr)]";
+/** A page's section: its title and one-line lead, then its content. */
+export function PageSection({ title, lead, children, ...props }: Omit<ComponentProps<"section">, "title"> & { title: string; lead?: string }) {
+  return (
+    <section aria-label={title} className="space-y-2.5" {...props}>
+      <header className="space-y-0.5">
+        <h2 className="text-sm font-medium">{title}</h2>
+        {lead && <p className="text-xs text-muted-foreground">{lead}</p>}
+      </header>
+      {children}
+    </section>
+  );
+}
 
 export function Fact({ term, mono, children }: { term: string; mono?: boolean; children: ReactNode }) {
   return (
     <>
       <dt className="text-muted-foreground">{term}</dt>
       <dd className={mono ? "min-w-0 font-mono break-all" : "min-w-0"}>{children}</dd>
-    </>
-  );
-}
-
-/** A form's row on `FORM_GRID`: its label on the left, the field and its hint (red when it says what is wrong). */
-export function FormRow({ label, hint, bad, children }: { label: string; hint?: string; bad?: boolean; children: ReactNode }) {
-  return (
-    <>
-      <span className="pt-1.5 font-medium text-muted-foreground">{label}</span>
-      <div className="min-w-0 space-y-1">
-        {children}
-        {hint && <p className={bad ? "text-[11px] text-bad" : "text-[11px] text-muted-foreground"}>{hint}</p>}
-      </div>
     </>
   );
 }
@@ -104,7 +118,7 @@ const TONE: Record<Tone, string> = {
   muted: "border-border text-muted-foreground",
 };
 
-/** A small mark: a capability, a privacy class, a key's state, a verification. */
+/** A small mark: a capability, a provider, a verification, « current ». */
 export function Chip({ tone = "neutral", className, ...props }: ComponentProps<"span"> & { tone?: Tone }) {
   return (
     <span
@@ -116,35 +130,6 @@ export function Chip({ tone = "neutral", className, ...props }: ComponentProps<"
       )}
       {...props}
     />
-  );
-}
-
-/** Third-party: a padlock and « masked » (rule 12); self-hosted: a server mark. */
-export function PrivacyChip({ masked }: { masked: boolean }) {
-  return (
-    <ActionHint hint={masked ? MARKS.maskedHint : MARKS.selfHostedHint}>
-      <Chip tone="muted" tabIndex={0}>
-        {masked ? <Lock className="size-3" aria-hidden /> : <Server className="size-3" aria-hidden />}
-        {masked ? MARKS.masked : MARKS.selfHosted}
-      </Chip>
-    </ActionHint>
-  );
-}
-
-export function KeyChip({ set }: { set: boolean }) {
-  return <Chip tone={set ? "ok" : "muted"}>{set ? MARKS.keySet : MARKS.noKey}</Chip>;
-}
-
-export function CapabilityChips({ capabilities }: { capabilities: readonly Capability[] }) {
-  if (capabilities.length === 0) return <span className="text-muted-foreground">{COMMON.none}</span>;
-  return (
-    <span className="flex flex-wrap gap-1">
-      {capabilities.map((c) => (
-        <Chip key={c} tone="muted">
-          {MARKS.capability[c]}
-        </Chip>
-      ))}
-    </span>
   );
 }
 
@@ -179,49 +164,46 @@ export function VerificationChip({ model: m }: { model: Pick<CatalogModel, "stat
   );
 }
 
-const CONNECTION_STATUS: Record<ConnectionStatus, "ok" | "degraded" | "down"> = {
-  ok: "ok",
-  not_openai: "degraded",
-  refused: "down",
-  unreachable: "down",
+const DOT: Record<CardTone, string> = {
+  ok: "bg-ok-dot",
+  degraded: "bg-warn-dot",
+  down: "bg-bad-dot",
+  idle: "bg-muted-foreground/40",
+  off: "bg-dot-off",
 };
 
-/**
- * « Test connection »'s answer: status, latency, why, and when it answered, the counts « N served · N in the catalog ·
- * N new ». No list of ids: the PO picks them in « Add from provider », the one place to choose. `addModels` (the card's
- * « Add models… ») shows only when the provider serves an id the catalog does not hold.
- */
-export function ConnectionResult({ result: r, addModels }: { result: Connection; addModels?: ReactNode }) {
-  const counts = servedCounts(r.served);
+/** A state's dot and its words (« connected · key set »), as a card and « Add models » show it. */
+export function StateMark({ tone, words, className }: { tone: CardTone; words: readonly string[]; className?: string }) {
   return (
-    <div className="w-full space-y-1.5 text-xs" aria-live="polite" data-connection={r.status}>
-      <p className="flex flex-wrap items-center gap-x-2">
-        <StatusDot status={CONNECTION_STATUS[r.status]} className="size-2" />
-        <span className="font-medium">{CONNECTION.status[r.status]}</span>
-        {r.latency_ms !== null && <span className="text-muted-foreground tabular-nums">{r.latency_ms} ms</span>}
-        {r.detail && <span className="text-muted-foreground">{r.detail}</span>}
-      </p>
-      {r.status === "ok" && (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-          <span className="text-muted-foreground tabular-nums">
-            {CONNECTION.counts(counts.served, counts.inCatalog, counts.added)}
-          </span>
-          {counts.added > 0 && addModels}
-        </div>
-      )}
-    </div>
+    <span className={cn("inline-flex items-center gap-1.5 text-xs text-muted-foreground", className)} data-state={tone}>
+      <span className={cn("size-1.5 shrink-0 rounded-full", DOT[tone])} aria-hidden />
+      {words.join(" · ")}
+    </span>
+  );
+}
+
+/** Whether a provider served the model at its last « Test »: a dot and its word; nothing when not read. */
+export function ServedMark({ served }: { served: Served | null }) {
+  if (served === null) return null;
+  return (
+    <span className="inline-flex items-center gap-1.5 text-xs" data-served={served}>
+      <span className={cn("size-1.5 rounded-full", served === "served" ? "bg-ok-dot" : "bg-dot-off")} aria-hidden />
+      <span className={served === "served" ? "text-foreground" : "text-muted-foreground"}>
+        {served === "served" ? MODELS.served : MODELS.notServed}
+      </span>
+    </span>
   );
 }
 
 // ── folds ───────────────────────────────────────────────────────────────────────────────────────────
 
-/** Which sections of a page are flipped from their default (open or folded), for the page's life only. */
+/** Which cards of a page are flipped from their default (open or folded), for the page's life only. */
 export function useToggleSet() {
   const [ids, setIds] = useState<ReadonlySet<string>>(new Set());
   return { has: (id: string) => ids.has(id), toggle: (id: string) => setIds((current) => toggled(current, id)) };
 }
 
-/** A section's fold: a chevron and its title, `aria-expanded` saying whether it is open. */
+/** A card's fold: a chevron and its title, `aria-expanded` saying whether it is open. */
 export function FoldButton({
   open,
   label,
@@ -254,18 +236,31 @@ export function FoldButton({
 // ── actions ─────────────────────────────────────────────────────────────────────────────────────────
 
 /**
- * A console write: what it does in the kit's hint; greyed for a reader with why (ADR-107), the API refuses it anyway.
- * `title` is the hint, never the browser's tooltip.
+ * A console write: what it does in the kit's hint; greyed for a reader with why (ADR-107), the API refuses it anyway;
+ * greyed with `why` when it cannot go now. `title` is the hint, never the browser's tooltip.
  */
 export function WriteButton({
   canAct,
   title,
+  why = null,
   disabled,
   ...props
-}: ComponentProps<typeof Button> & { canAct: boolean }) {
+}: ComponentProps<typeof Button> & { canAct: boolean; why?: string | null }) {
+  const reason = !canAct ? READ_ONLY_TITLE : disabled ? why : null;
   return (
-    <ActionHint hint={title ?? null} why={canAct ? null : READ_ONLY_TITLE} wrap={!canAct || !!disabled}>
+    <ActionHint hint={title ?? null} why={reason} wrap={!canAct || !!disabled}>
       <Button size="sm" variant="outline" {...props} disabled={!canAct || disabled} />
+    </ActionHint>
+  );
+}
+
+/** « Set in .env », where the console cannot change a thing: its hint says where it is changed. */
+export function SetInEnv({ hint }: { hint: string }) {
+  return (
+    <ActionHint hint={hint}>
+      <span tabIndex={0} className="px-1.5 text-xs text-muted-foreground outline-none focus-visible:underline">
+        {COMMON.setInEnv}
+      </span>
     </ActionHint>
   );
 }
@@ -290,7 +285,7 @@ export type MenuAction = {
 
 /**
  * A row's actions behind one « ⋯ »: each a menu item; the writes off for a reader, who reads why at the foot. Not
- * modal: an item that opens a dialog or a side panel would otherwise leave the page without pointer events.
+ * modal: an item that opens a modal would otherwise leave the page without pointer events.
  */
 export function RowMenu({ what, actions, canAct }: { what: string; actions: readonly MenuAction[]; canAct: boolean }) {
   const destructive = actions.filter((a) => a.destructive);
@@ -312,7 +307,7 @@ export function RowMenu({ what, actions, canAct }: { what: string; actions: read
           <MoreHorizontal aria-hidden />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-52">
+      <DropdownMenuContent align="end" className="w-48">
         {rest.map(item)}
         {destructive.length > 0 && <DropdownMenuSeparator />}
         {destructive.map(item)}
@@ -324,116 +319,5 @@ export function RowMenu({ what, actions, canAct }: { what: string; actions: read
         )}
       </DropdownMenuContent>
     </DropdownMenu>
-  );
-}
-
-/** A deletion's question and answer: what goes, the API's refusal when it gives one, « Delete » and « Cancel ». */
-export function ConfirmBody({
-  title,
-  body,
-  pending,
-  error,
-  onConfirm,
-  onCancel,
-}: {
-  title: string;
-  body: string;
-  pending: boolean;
-  error: Error | null;
-  onConfirm: () => void;
-  onCancel: () => void;
-}) {
-  return (
-    <>
-      <DialogHeader>
-        <DialogTitle>{title}</DialogTitle>
-        <DialogDescription>{body}</DialogDescription>
-      </DialogHeader>
-      <ErrorLine error={error} />
-      <DialogFooter>
-        <Button variant="ghost" size="sm" onClick={onCancel} disabled={pending}>
-          {COMMON.cancel}
-        </Button>
-        <Button variant="destructive" size="sm" onClick={onConfirm} disabled={pending}>
-          {pending ? COMMON.deleting : COMMON.delete}
-        </Button>
-      </DialogFooter>
-    </>
-  );
-}
-
-/** A deletion confirmed in a dialog (no browser pop-up); it stays open on a refusal, which it shows. */
-export function ConfirmDialog({ open, onOpenChange, ...body }: ComponentProps<typeof ConfirmBody> & { open: boolean; onOpenChange: (open: boolean) => void }) {
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent closeLabel={COMMON.close} className="sm:max-w-md">
-        <ConfirmBody {...body} />
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-// ── the side panel ──────────────────────────────────────────────────────────────────────────────────
-
-const MIN_PX = 448;
-
-/** The panel's width while dragged: its left edge follows the pointer, held between 28rem and half the screen. */
-function useDragWidth() {
-  const [width, setWidth] = useState<number | null>(null);
-  const dragging = useRef(false);
-  const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
-    dragging.current = true;
-    e.currentTarget.setPointerCapture(e.pointerId);
-  };
-  const onPointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (!dragging.current) return;
-    const half = window.innerWidth / 2;
-    setWidth(Math.round(Math.min(half, Math.max(MIN_PX, window.innerWidth - e.clientX))));
-  };
-  const onPointerUp = () => {
-    dragging.current = false;
-  };
-  return { width, handle: { onPointerDown, onPointerMove, onPointerUp, onPointerCancel: onPointerUp } };
-}
-
-/** The kit's side panel (the bench's sets panel family): a title, a lead, a body that scrolls, a footer that stays. */
-export function SidePanel({
-  open,
-  onOpenChange,
-  title,
-  lead,
-  footer,
-  children,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  title: string;
-  lead?: string;
-  footer?: ReactNode;
-  children: ReactNode;
-}) {
-  const { width, handle } = useDragWidth();
-  return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent
-        side="right"
-        style={width ? { width, maxWidth: "50vw" } : undefined}
-        className="w-full gap-0 data-[side=right]:w-full data-[side=right]:sm:w-[40rem] data-[side=right]:sm:max-w-[50vw]"
-      >
-        <div
-          role="separator"
-          aria-orientation="vertical"
-          aria-label={COMMON.resize}
-          {...handle}
-          className="absolute inset-y-0 left-0 z-10 hidden w-1.5 cursor-col-resize hover:bg-ring/20 sm:block"
-        />
-        <SheetHeader className="border-b pr-12">
-          <SheetTitle>{title}</SheetTitle>
-          {lead && <SheetDescription>{lead}</SheetDescription>}
-        </SheetHeader>
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">{children}</div>
-        {footer && <div className="border-t px-5 py-3">{footer}</div>}
-      </SheetContent>
-    </Sheet>
   );
 }

@@ -1,16 +1,18 @@
 /**
  * What the kit's pages show, computed in plain functions (ADR-121): a fold's or a tick's toggle, a provider card's
- * status line, « Add a provider »'s presets and checks, the catalog filtered and grouped by provider, a verification in a word and its reason, a provider's
- * served ids against the catalog, and a graph's model options in the assignment modal. No DOM, no network: `node
+ * state, « Add a provider »'s presets and checks, the catalog filtered by provider and query, a model's key
+ * parameters, where it is used and whether its provider serves it now, « Add models »'s provider, tab and typed ids,
+ * a provider's served ids against the catalog, and the rows of the assignment picker. No DOM, no network: `node
  * --test` covers them.
  */
-import type { CatalogModel, CatalogProvider, ConnectionStatus, ProbeStep, ServedId } from "./api";
+import type { CatalogModel, CatalogProvider, Connection, ConnectionStatus, ProbeStep, ServedId } from "./api";
 import {
   baseUrlRefusal,
   blockedReason,
   catalogId,
   EMPTY_PROVIDER,
   envNameRefusal,
+  formatTokens,
   providerIdRefusal,
   type ProviderDraft,
   type ProviderPreset,
@@ -18,7 +20,7 @@ import {
 
 export const PROBE_STEPS: readonly ProbeStep[] = ["tool_call", "tool_loop", "json_schema"];
 
-/** `set` with `id` flipped: added when absent, removed when present (a folded section, a ticked id). */
+/** `set` with `id` flipped: added when absent, removed when present (a folded card, a ticked id). */
 export function toggled(set: ReadonlySet<string>, id: string): Set<string> {
   const next = new Set(set);
   if (!next.delete(id)) next.add(id);
@@ -27,8 +29,27 @@ export function toggled(set: ReadonlySet<string>, id: string): Set<string> {
 
 // ── a provider's card ────────────────────────────────────────────────────────────────────────────────
 
-/** The dot of a provider's card, folded or not: what the PO reads before unfolding it. */
-export type CardTone = "ok" | "degraded" | "down" | "off";
+/** The dot of a provider's card: what the PO reads before unfolding it. `idle`: not tested this session. */
+export type CardTone = "ok" | "degraded" | "down" | "idle" | "off";
+
+/** A provider's connection in a word: answered its last read, being read, not read yet, failing, or disabled. */
+export type ConnectionState = "connected" | "checking" | "not_tested" | "failing" | "disabled";
+
+/** What a page knows of a provider's connection: its status, « checking » while the first read runs, or nothing. */
+export type ReadStatus = ConnectionStatus | "checking" | null;
+
+/**
+ * The status of one connection read, from its query: the answer when there is one; `unreachable` when the read
+ * itself failed (the API did not answer: the PO cannot use the provider either); `checking` while it runs.
+ */
+export function readStatus(q: { data?: { status: ConnectionStatus }; error: unknown; isFetching: boolean }): ReadStatus {
+  if (q.data) return q.data.status;
+  if (q.error) return "unreachable";
+  return q.isFetching ? "checking" : null;
+}
+
+/** A card's state: its dot, its word, and its key when it matters (a cloud provider's, or one that is set). */
+export type CardState = { tone: CardTone; state: ConnectionState; key: "set" | "none" | null };
 
 const CONNECTION_TONE: Record<ConnectionStatus, CardTone> = {
   ok: "ok",
@@ -37,25 +58,21 @@ const CONNECTION_TONE: Record<ConnectionStatus, CardTone> = {
   unreachable: "down",
 };
 
-/** A provider's status line: enabled or not, its key set or not, its last « Test connection » when known. */
-export type CardStatus = { tone: CardTone; enabled: boolean; keySet: boolean; connection: ConnectionStatus | null };
-
 /**
- * The status line of a provider's card. Its dot: off when disabled; down when the API says it cannot run (its
- * refusal); else the last connection's tone when one was tested this session; else ok.
+ * A provider's card state. Disabled first; failing when the API says it cannot run (its refusal) or its last read
+ * did not answer ok; connected when it did; checking while the first read runs; else not tested. Its key is named
+ * when set, or when a cloud provider has none (a self-hosted server without a key is normal, so nothing is said).
  */
-export function cardStatus(
-  provider: Pick<CatalogProvider, "enabled" | "key" | "refusal">,
-  connection: ConnectionStatus | null = null,
-): CardStatus {
-  const tone: CardTone = !provider.enabled
-    ? "off"
-    : provider.refusal
-      ? "down"
-      : connection
-        ? CONNECTION_TONE[connection]
-        : "ok";
-  return { tone, enabled: provider.enabled, keySet: provider.key.set, connection };
+export function cardState(
+  provider: Pick<CatalogProvider, "enabled" | "key" | "refusal" | "masked">,
+  connection: ReadStatus = null,
+): CardState {
+  const key = provider.key.set ? "set" : provider.masked ? "none" : null;
+  if (!provider.enabled) return { tone: "off", state: "disabled", key };
+  if (provider.refusal) return { tone: "down", state: "failing", key };
+  if (connection === null) return { tone: "idle", state: "not_tested", key };
+  if (connection === "checking") return { tone: "idle", state: "checking", key };
+  return { tone: CONNECTION_TONE[connection], state: connection === "ok" ? "connected" : "failing", key };
 }
 
 // ── « Add a provider » ───────────────────────────────────────────────────────────────────────────────
@@ -64,7 +81,7 @@ export type KeyMode = "key" | "env" | "none";
 /** The « Custom » tile: no preset, the form empty. */
 export const CUSTOM = "";
 
-/** The dialog's values but the key itself (a key never sits in shared state longer than its field). */
+/** The modal's values but the key itself (a key never sits in shared state longer than its field). */
 export type NewProvider = { pick: string; draft: ProviderDraft; keyMode: KeyMode; keyEnv: string; confirmed: boolean };
 export const NEW_PROVIDER: NewProvider = { pick: CUSTOM, draft: EMPTY_PROVIDER, keyMode: "key", keyEnv: "", confirmed: false };
 
@@ -74,10 +91,10 @@ export function pickPreset(form: NewProvider, pick: string, presets: readonly Pr
   return { ...form, pick: preset ? pick : CUSTOM, draft: preset?.draft ?? EMPTY_PROVIDER, confirmed: false };
 }
 
-/** A required field still empty, named in « Add »'s hint. */
+/** A required field still empty, named in « Add provider »'s hint line. */
 export type MissingField = "label" | "id" | "baseUrl" | "key" | "keyEnv" | "confirm";
 
-/** What « Add » waits for: a typed field's refusal (shown under it), the fields still empty, whether it can go. */
+/** What « Add provider » waits for: a typed field's refusal (shown under it), the fields still empty, whether it can go. */
 export type NewProviderCheck = {
   id: string | null;
   baseUrl: string | null;
@@ -87,8 +104,8 @@ export type NewProviderCheck = {
 };
 
 /**
- * The dialog checked as the admin types: a field says what is wrong once something is typed in it; an empty required
- * field only holds « Add » back. « Type it » needs a key; « None » is the explicit choice of a server without one.
+ * The form checked as the admin types: a field says what is wrong once something is typed in it; an empty required
+ * field only holds « Add provider » back. « Type it » needs a key; « None » is the explicit choice of a server without one.
  */
 export function checkNewProvider(form: NewProvider, keyTyped: boolean): NewProviderCheck {
   const { draft } = form;
@@ -109,53 +126,18 @@ export function checkNewProvider(form: NewProvider, keyTyped: boolean): NewProvi
 
 // ── the catalog ──────────────────────────────────────────────────────────────────────────────────────
 
-export type VerificationFilter = "all" | CatalogModel["status"];
-export type CatalogFilter = { query: string; status: VerificationFilter };
-export const NO_FILTER: CatalogFilter = { query: "", status: "all" };
+/** The Models page's filter: a query, and one provider ("": all), which a provider card's link sets in the URL. */
+export type CatalogFilter = { query: string; provider: string };
+export const NO_FILTER: CatalogFilter = { query: "", provider: "" };
 
-/** The models the filter keeps: the query in the id, label or provider (any case), and the verification state. */
+/** The models the filter keeps: its provider, and the query in the id, label or provider (any case). */
 export function filterModels(models: readonly CatalogModel[], filter: CatalogFilter): CatalogModel[] {
   const query = filter.query.trim().toLowerCase();
   return models.filter(
     (m) =>
-      (filter.status === "all" || m.status === filter.status) &&
+      (filter.provider === "" || m.provider_id === filter.provider) &&
       (query === "" || [m.id, m.label, m.provider_label].some((text) => text.toLowerCase().includes(query))),
   );
-}
-
-/** A provider's group of the catalog: its header's facts and its models. */
-export type CatalogGroup = {
-  provider: string;
-  label: string;
-  masked: boolean;
-  /** Its key is set (sealed or in `.env`); null: the providers are not read yet. */
-  keySet: boolean | null;
-  enabled: boolean;
-  models: CatalogModel[];
-};
-
-/** The models by provider, in the providers' order (the environment's first), then any provider not listed. */
-export function catalogGroups(models: readonly CatalogModel[], providers: readonly CatalogProvider[] = []): CatalogGroup[] {
-  const order = new Map(providers.map((p, i) => [p.id, i]));
-  const groups = new Map<string, CatalogGroup>();
-  for (const m of models) {
-    let group = groups.get(m.provider_id);
-    if (!group) {
-      const p = providers.find((x) => x.id === m.provider_id);
-      group = {
-        provider: m.provider_id,
-        label: m.provider_label,
-        masked: m.masked,
-        keySet: p ? p.key.set : null,
-        enabled: p ? p.enabled : true,
-        models: [],
-      };
-      groups.set(m.provider_id, group);
-    }
-    group.models.push(m);
-  }
-  const rank = (id: string) => order.get(id) ?? Number.MAX_SAFE_INTEGER;
-  return [...groups.values()].sort((a, b) => rank(a.provider) - rank(b.provider));
 }
 
 /** The probe steps a model did not pass at its last verification (none when never verified). */
@@ -164,7 +146,71 @@ export function failedSteps(model: Pick<CatalogModel, "status" | "passed">): Pro
   return PROBE_STEPS.filter((s) => !model.passed.includes(s));
 }
 
-// ── add from provider ────────────────────────────────────────────────────────────────────────────────
+/** A model's key parameters as its row shows them: its limits in short tokens, then each parameter sent with a call. */
+export type KeyParams = { context: string | null; maxOutput: string | null; params: [string, string][] };
+
+/** The usual call parameters by their short names in a row; any other keeps its own name. */
+const SHORT_PARAM: Record<string, string> = { temperature: "temp", max_tokens: "max", presence_penalty: "presence", frequency_penalty: "frequency" };
+
+export function keyParams(model: Pick<CatalogModel, "context" | "max_output" | "params">): KeyParams {
+  return {
+    context: model.context === null ? null : formatTokens(model.context),
+    maxOutput: model.max_output === null ? null : formatTokens(model.max_output),
+    params: Object.entries(model.params).map(([name, value]) => [
+      SHORT_PARAM[name] ?? name,
+      typeof value === "string" ? value : JSON.stringify(value),
+    ]),
+  };
+}
+
+/** Whether a row has nothing of its own set: then the provider's defaults apply, and the row says so. */
+export function usesDefaults(k: KeyParams): boolean {
+  return k.context === null && k.maxOutput === null && k.params.length === 0;
+}
+
+/** Where each catalog model is used: catalog id → the names of the graphs assigned it, in the order given. */
+export function usedByIndex(assigned: readonly { name: string; model: string }[]): Map<string, string[]> {
+  const index = new Map<string, string[]>();
+  for (const { name, model } of assigned) {
+    if (model === "") continue;
+    const names = index.get(model);
+    if (names) {
+      if (!names.includes(name)) names.push(name);
+    } else index.set(model, [name]);
+  }
+  return index;
+}
+
+export type Served = "served" | "not_served";
+
+/** Whether the provider served this id at its last « Test »; null when not read, or when it did not answer ok. */
+export function servedState(servedId: string, connection: Connection | undefined): Served | null {
+  if (!connection || connection.status !== "ok") return null;
+  return connection.served.some((s) => s.id === servedId) ? "served" : "not_served";
+}
+
+// ── « Add models » ───────────────────────────────────────────────────────────────────────────────────
+
+/** The provider « Add models » opens on: the one asked when it is enabled, else the first enabled one, else none. */
+export function addTarget(providers: readonly Pick<CatalogProvider, "id" | "enabled">[], preferred = ""): string {
+  const enabled = providers.filter((p) => p.enabled);
+  return (enabled.find((p) => p.id === preferred) ?? enabled[0])?.id ?? "";
+}
+
+export type AddTab = "provider" | "type";
+/** What reading a provider's models gave: its list, a failure (an error, or not an ok answer), or nothing yet. */
+export type Listing = "listed" | "failed" | "pending";
+
+/** The tab shown: the one the PO chose, else « Type it » for a provider that cannot list its models, else its list. */
+export function addTab(chosen: AddTab | null, listing: Listing): AddTab {
+  return chosen ?? (listing === "failed" ? "type" : "provider");
+}
+
+/** The ids typed in « Type it », one per line (or comma), trimmed, once each: the new ones and those already in the catalog. */
+export function typedIds(text: string, inCatalog: ReadonlySet<string>): { fresh: string[]; already: string[] } {
+  const ids = [...new Set(text.split(/[\n,]+/).map((s) => s.trim()).filter(Boolean))];
+  return { fresh: ids.filter((id) => !inCatalog.has(id)), already: ids.filter((id) => inCatalog.has(id)) };
+}
 
 export type ServedCounts = { served: number; inCatalog: number; added: number };
 
@@ -198,7 +244,7 @@ export function toggleAll(picked: ReadonlySet<string>, rows: readonly ServedId[]
   return next;
 }
 
-// ── the assignment modal ─────────────────────────────────────────────────────────────────────────────
+// ── the assignment picker ────────────────────────────────────────────────────────────────────────────
 
 /** A provider a graph may run on, as the host lists it: its models, its default, why it cannot run now. */
 export type ProviderOption = {
@@ -210,7 +256,7 @@ export type ProviderOption = {
   refusal: string | null;
 };
 
-/** One model of the modal's step 2: selectable or greyed with the guard's reason, its verification beside it. */
+/** One model a graph may be given: selectable or greyed with the guard's reason, its verification beside it. */
 export type ModelOption = {
   model: string;
   isDefault: boolean;
@@ -247,4 +293,60 @@ export function changes(current: Choice, next: Choice, providers: readonly Provi
     return `${c.provider}/${c.model ?? fallback}`;
   };
   return resolve(current) !== resolve(next);
+}
+
+/** One row of the picker: a model of a provider (or the environment default), what choosing it sends, its marks. */
+export type PickerRow = ModelOption & {
+  key: string;
+  choice: Choice;
+  provider: string;
+  providerLabel: string;
+  /** What the graph runs on now. */
+  current: boolean;
+};
+
+/** The environment default's row key (a catalog id always holds a slash). */
+export const DEFAULT_ROW = "default";
+
+/**
+ * The picker's rows for one graph: the environment default first (when the graph may follow it and nothing is
+ * searched), then every model the graph may take, then the ones the guard refuses, greyed with their reason. The
+ * search keeps a model whose id or provider holds it (any case). The row of what it runs on now is marked current.
+ */
+export function pickerRows(
+  choices: { providers: readonly ProviderOption[]; current: Choice; defaultLabel: string | null },
+  blocked: Readonly<Record<string, string>> | undefined,
+  catalog: readonly Pick<CatalogModel, "id" | "status">[],
+  query = "",
+): PickerRow[] {
+  const { providers, current, defaultLabel } = choices;
+  const q = query.trim().toLowerCase();
+  const rows: PickerRow[] = providers.flatMap((p) =>
+    modelOptions(p, blocked, catalog).map((o) => {
+      const choice = { provider: p.provider, model: o.isDefault ? null : o.model };
+      return {
+        ...o,
+        key: catalogId(p.provider, o.model),
+        choice,
+        provider: p.provider,
+        providerLabel: p.label,
+        current: !changes(current, choice, providers),
+      };
+    }),
+  );
+  const kept = rows.filter((r) => q === "" || r.model.toLowerCase().includes(q) || r.providerLabel.toLowerCase().includes(q));
+  const ordered = [...kept.filter((r) => r.why === null), ...kept.filter((r) => r.why !== null)];
+  if (defaultLabel === null || q !== "") return ordered;
+  const fallback: PickerRow = {
+    key: DEFAULT_ROW,
+    choice: null,
+    provider: "",
+    providerLabel: defaultLabel,
+    model: "",
+    isDefault: false,
+    why: null,
+    status: null,
+    current: current === null,
+  };
+  return [fallback, ...ordered];
 }

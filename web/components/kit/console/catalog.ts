@@ -1,6 +1,6 @@
 /**
- * The console kit's model catalog in plain functions (ADR-121): a catalog id and its address, the kit's pages, a
- * price per million tokens, a verification in words, the provider id and base URL rules, the presets, and whether a
+ * The console kit's model catalog in plain functions (ADR-121): a catalog id and its address, the kit's pages (the
+ * Models page filtered on a provider), a price per million tokens, a token count in short, a verification in words, the provider id and base URL rules, the presets, and whether a
  * graph may take a model. Computed here, never in a component, so `node --test` covers them (no DOM, no network).
  */
 
@@ -51,6 +51,21 @@ export function idPath(id: string): string {
 /** The model's page in the console: `/console/settings/models/local/gemma-test`. */
 export function modelHref(id: string): string {
   return `${PAGES.models}/${idPath(id)}`;
+}
+
+/** The Models page's query parameter that filters it on one provider (`?provider=local`). */
+export const PROVIDER_PARAM = "provider";
+
+/** The Models page, filtered on one provider when given: a provider card's « N models in the catalog » link. */
+export function modelsHref(provider = ""): string {
+  return provider === "" ? PAGES.models : `${PAGES.models}?${PROVIDER_PARAM}=${encodeURIComponent(provider)}`;
+}
+
+/** A token count in short: 32768 → « 32k », 128000 → « 128k », 512 → « 512 ». */
+export function formatTokens(n: number): string {
+  if (n < 1000) return String(n);
+  if (n % 1000 === 0) return `${n / 1000}k`;
+  return n % 1024 === 0 ? `${n / 1024}k` : `${Math.round(n / 1000)}k`;
 }
 
 /** The catch-all route's segments back to the catalog id (Next hands them encoded or decoded: both read the same). */

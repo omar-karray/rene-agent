@@ -79,6 +79,6 @@ test("the walk reads the kit, follows it past the kit and refuses what it should
   assert.ok(refused("app/console/settings/rene.ts") && refused("app/console/settings/providers/providers-settings.tsx"));
   assert.ok(refused("app/(app)/stories/page.tsx") && !refused("components/ui/button.tsx"));
   // The pages that plug René in reach him (resolved imports): a kit component importing one would leak.
-  assert.ok(imports("app/console/settings/models/page.tsx").includes("app/console/settings/rene.ts"));
-  assert.ok(imports("app/console/settings/models/page.tsx").includes("components/kit/console/models.tsx"));
+  assert.ok(imports("app/console/settings/models/models-settings.tsx").includes("app/console/settings/rene.ts"));
+  assert.ok(imports("app/console/settings/models/models-settings.tsx").includes("components/kit/console/models.tsx"));
 });

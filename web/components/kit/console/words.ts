@@ -4,6 +4,7 @@
  * product scope serves); the rest is the kit's.
  */
 import type { Capability, ConnectionStatus, ProbeStep, Scope } from "./api";
+import type { ConnectionState } from "./views";
 
 /** What only the host can say: whom a model's scope serves (René: « René's graphs and the lab »). */
 export type HostWords = { scopes: Record<Scope, string> };
@@ -20,10 +21,8 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 export const COMMON = {
   cancel: "Cancel",
   close: "Close",
-  save: "Save",
   saving: "Saving…",
   delete: "Delete",
-  deleting: "Deleting…",
   enable: "Enable",
   disable: "Disable",
   disabled: "disabled",
@@ -31,15 +30,11 @@ export const COMMON = {
   none: "—",
   more: (what: string) => `Actions of ${what}`,
   readOnly: "Read-only: an admin changes this",
-  resize: "Drag to resize",
+  setInEnv: "Set in .env",
 };
 
-/** The small marks every page shares: privacy, key, verification, capabilities. */
+/** The small marks every page shares: key, verification, capabilities. */
 export const MARKS = {
-  masked: "masked",
-  selfHosted: "self-hosted",
-  maskedHint: "Third-party: every call is pseudonymised on the way out (rule 12)",
-  selfHostedHint: "Self-hosted: the text stays on a server we run, so its calls are not masked",
   keySet: "key set",
   noKey: "no key",
   verified: (date: string) => `verified ${date}`,
@@ -52,38 +47,59 @@ export const MARKS = {
   capability: { tools: "tools", json_schema: "JSON", vision: "vision", reasoning: "reasoning" } as Record<Capability, string>,
 };
 
+/** A provider's connection state in a word, on its card and in « Add models ». */
+export const STATE = {
+  connected: "connected",
+  checking: "checking…",
+  not_tested: "not tested",
+  failing: "failing",
+  disabled: "disabled",
+} as Record<ConnectionState, string>;
+
 export const PROVIDERS = {
   title: "Providers",
   intro: {
-    lead: "Where each model runs, its key and whether it can run now. The catalog of models is on ",
+    lead: "Where each model runs, its key and whether it answers now. The catalog of models is on ",
     models: "Models",
     middle: "; which model each graph calls, on ",
     assignments: "Assignments",
     end: ".",
   },
+  sections: {
+    inference: { title: "Inference", lead: "The servers and APIs that answer the graphs' calls." },
+    embeddings: {
+      title: "Embeddings",
+      lead: "Text turned into vectors for search: in process or self-hosted, never a cloud API.",
+    },
+  },
   protocol: { mistral: "Mistral API", openai_compatible: "OpenAI-compatible" },
-  source: { env: ".env", console: "console" },
+  privacy: { masked: "Cloud: every call masked (rule 12)", selfHosted: "Self-hosted: its calls are not masked" },
   facts: {
+    protocol: "Protocol",
+    privacy: "Privacy",
     baseUrl: "Base URL",
     key: "Key",
-    inCatalog: "In the catalog",
     concurrency: "Concurrency",
+    lastTest: "Last read",
+    catalog: "Catalog",
   },
-  models: (n: number) => plural(n, "model"),
+  defaultModel: "default model",
+  noDefault: "no default model",
+  inCatalog: (n: number) => `${plural(n, "model")} in the catalog`,
   atATime: (n: number) => `${n} at a time`,
   cannotRun: (why: string) => `Cannot run now: ${why}`,
-  canRun: "Can run",
   toggleCard: (label: string) => `Show or hide the details of ${label}`,
-  status: {
-    enabled: "enabled",
-    disabled: "disabled",
-    lastTest: (status: string) => `last test: ${status}`,
-  },
-  test: "Test connection",
+  notTested: "Not read yet: « Test » reads the models it serves.",
+  notReadDisabled: "Not read: the provider is disabled.",
+  reading: "Reading the models it serves…",
+  test: "Test",
   testing: "Testing…",
-  testHint: "Reads the models it serves (GET /models); no text is sent",
+  testHint: "Reads again the models it serves (GET /models, read on open, kept a minute); no text is sent",
+  addModels: "Add models…",
+  addModelsHint: "Pick what it serves, or type the ids",
+  addModelsOff: "Enable the provider to add its models",
   envReadOnly: "From .env: edited there, then restart the API",
-  editProvider: "Edit provider",
+  edit: "Edit",
   replaceKey: "Replace key",
   setKey: "Set key",
   key: {
@@ -94,21 +110,34 @@ export const PROVIDERS = {
   deleteTitle: (id: string) => `Delete ${id}?`,
   deleteBody: (models: number) =>
     `${models === 0 ? "Its key goes with it" : `Its ${plural(models, "model")} and its key go with it`}. A graph assigned one of its models blocks the deletion: reassign it first.`,
+  deleteAction: "Delete provider",
+  deleting: "Deleting…",
 };
 
-/** « Test connection »'s answer, in a card and in « Add from provider ». */
+/** « Test »'s answer, in a card's facts and in « Add models ». */
 export const CONNECTION = {
   status: { ok: "ok", not_openai: "not OpenAI-compatible", refused: "refused", unreachable: "unreachable" } as Record<
     ConnectionStatus,
     string
   >,
+  latency: (ms: number) => `${ms} ms`,
   counts: (served: number, inCatalog: number, added: number) =>
     `${served} served · ${inCatalog} in the catalog · ${added} new`,
-  addModels: "Add models…",
-  addModelsHint: "Choose which of the new ids join the catalog",
 };
 
-/** « Add a provider » and « Edit »: one dialog, the same fields. */
+/** « Replace key » of a console provider, in a small modal. */
+export const KEY_MODAL = {
+  replaceTitle: (label: string) => `Replace the key of ${label}`,
+  setTitle: (label: string) => `Set the key of ${label}`,
+  lead: "Sealed with SECRETS_KEY at once; never shown again, not even to an admin.",
+  label: "New key",
+  save: "Save key",
+  empty: "Type the new key",
+  show: "Show the key",
+  hide: "Hide the key",
+};
+
+/** « Add a provider » and « Edit »: one modal, the same fields. */
 export const PROVIDER_FORM = {
   addTitle: "Add a provider",
   addLead: "Start from a known provider or describe your own; its key is sealed at once.",
@@ -116,18 +145,19 @@ export const PROVIDER_FORM = {
   editLead: "Only what you change is sent. Its key is replaced from its card.",
   add: "Add provider",
   adding: "Adding…",
+  save: "Save provider",
   startFrom: "Start from",
   custom: "Custom",
   customLine: "any OpenAI-compatible server",
   presetLine: (protocol: string, selfHosted: boolean) => `${protocol} · ${selfHosted ? "self-hosted" : "cloud"}`,
   groups: { identity: "Identity", connection: "Connection", privacy: "Privacy" },
   id: "Id",
-  idHint: (max: number) => `lowercase, up to ${max} characters; it names its models (id/model)`,
-  fixed: "set when it was added",
+  idHint: (max: number) => `Lowercase, up to ${max} characters; it names its models (id/model).`,
+  fixed: "Set when it was added.",
   label: "Label",
   protocol: "Protocol",
   baseUrl: "Base URL",
-  baseUrlHint: "without a key in it: the key has its own field",
+  baseUrlHint: "Without a key in it: the key has its own field.",
   privacy: "Privacy",
   privacyOptions: { third_party: "Cloud", self_hosted: "Self-hosted" },
   privacyLine: {
@@ -143,10 +173,8 @@ export const PROVIDER_FORM = {
     env: "The API reads it from .env; restart it after setting the name there.",
     none: "A server that asks for no key.",
   },
-  showKey: "Show the key",
-  hideKey: "Hide the key",
   concurrency: "Concurrency",
-  concurrencyHint: "calls at a time",
+  concurrencyHint: "Calls at a time, 1 to 32.",
   concurrencyRange: "1 to 32",
   toFill: (fields: string[]) => `To fill: ${fields.join(", ")}`,
   field: {
@@ -158,107 +186,122 @@ export const PROVIDER_FORM = {
     confirm: "the self-hosted confirmation",
     concurrency: "concurrency",
   },
+  fixFields: "Fix the fields marked in red",
   nothingChanged: "Nothing changed yet",
-};
-
-export const KEY_FIELD = {
-  save: "Save key",
-  placeholder: "New key",
-  label: (id: string) => `New key of ${id}`,
-  sealed: "Sealed with SECRETS_KEY at once; never shown again.",
 };
 
 export const MODELS = {
   title: "Models",
   intro: {
-    lead: "The catalog: each model a provider serves that the console may use, its capabilities, price and last verification. A graph is given a model once its verification passed what the graph needs (",
+    lead: "The catalog the graphs choose from: each model, what it is set to, where it is used and whether its provider serves it now. A graph takes a model once its verification passed what the graph needs (",
     assignments: "Assignments",
     end: ").",
   },
-  addFromProvider: "Add from provider",
-  modelFile: "Model file",
+  sections: {
+    inference: { title: "Inference", lead: "The models a graph may be given." },
+    embeddings: { title: "Embeddings", lead: "The model that turns text into vectors; not chosen per graph." },
+  },
+  add: "Add models",
   search: "Search models",
-  status: { all: "All states", passed: "Verified", failed: "Failed", never: "Never verified" } as Record<string, string>,
-  statusLabel: "Verification state",
-  empty: "No model in the catalog yet: « Add from provider » lists what a provider serves.",
+  provider: "Provider",
+  allProviders: "All providers",
+  empty: "No model in the catalog yet: « Add models » lists what a provider serves.",
   noMatch: "No model matches the search.",
   shown: (shown: number, all: number) => (shown === all ? plural(all, "model") : `${shown} of ${plural(all, "model")}`),
   head: {
     model: "Model",
-    capabilities: "Capabilities",
+    params: "Parameters",
     verification: "Verification",
-    price: "In / out per M tokens",
-    scope: "Scope",
-    enabled: "Enabled",
+    usedBy: "Used by",
+    served: "Served now",
     actions: "Actions",
   },
-  group: (n: number) => plural(n, "model"),
-  toggleGroup: (label: string) => `Show or hide the models of ${label}`,
-  on: "on",
-  off: "off",
+  params: {
+    context: (tokens: string) => `ctx ${tokens}`,
+    maxOutput: (tokens: string) => `out ${tokens}`,
+    defaults: "defaults",
+    defaultsHint: "Nothing set on this model: the provider's own defaults apply (Edit to set them)",
+  },
+  notAssigned: "not assigned",
+  served: "served",
+  notServed: "not served",
+  servedUnknown: "Unknown: its provider is being read, did not answer, or is disabled",
   verify: "Verify",
   verifying: "Verifying…",
   verifyTitle: "Runs the probe on the provider: a tool call, a tool loop, a JSON schema",
-  editParams: "Edit parameters and price",
+  edit: "Edit",
+  remove: "Remove",
   editTitle: (id: string) => `Edit ${id}`,
-  editLead: "Its label, limits, capabilities, parameters sent with each call, quirks, prices and scope.",
-  deleteTitle: (id: string) => `Delete ${id}?`,
-  deleteBody: "It leaves the catalog. A graph assigned it, or a model .env lists, cannot be deleted: disable it instead.",
-  fileLead: "The catalog as YAML, to carry it from one stack to another. Never a key.",
+  editLead: "Its label, limits, capabilities, parameters sent with each call, quirks, price, scope and whether it may run.",
+  save: "Save model",
+  removeTitle: (id: string) => `Remove ${id}?`,
+  removeBody: "It leaves the catalog. A graph assigned it, or a model .env lists, cannot be removed: disable it instead.",
+  removeAction: "Remove model",
+  removing: "Removing…",
 };
 
-export const ADD_FROM_PROVIDER = {
-  title: "Add from provider",
-  lead: "Pick a provider: it lists the ids it serves. Those already in the catalog are ticked and cannot be added twice.",
-  choose: "Choose a provider…",
-  provider: "Provider",
-  servedIds: "Served ids",
-  search: "Search served ids",
-  inCatalog: "In the catalog",
+/** « Add models »: one modal, from a provider's card or the Models page. */
+export const ADD_MODELS = {
+  title: "Add models",
+  lead: "Pick what a provider serves, or type the ids. A model added is never verified: verify it before a graph may take it.",
+  providers: "Providers",
+  noProvider: "No enabled provider: add or enable one first.",
+  tabs: { provider: "From the provider", type: "Type it" },
+  search: "Search served models",
+  servedModels: "Served models",
+  inCatalog: "in the catalog",
   selectAll: (n: number) => `Select all new (${n})`,
-  servesNone: "It serves no model it lists.",
-  noMatch: "No served id matches the search.",
+  servesNone: "It lists no model.",
+  noMatch: "No served model matches the search.",
+  reading: "Reading what it serves…",
+  cannotList: (why: string) => `It cannot list its models now (${why}): type their ids instead.`,
+  typeLabel: "Model ids",
+  typeHint: "One per line, as the provider serves them (google/gemma-3).",
+  typedAlready: (ids: string) => `Already in the catalog: ${ids}`,
   scope: "Scope",
-  atMost: (n: number) => `At most ${n} at a time`,
-  adding: "Adding…",
   add: (n: number) => (n === 0 ? "Add models" : `Add ${plural(n, "model")}`),
-  added: (added: number, already: number) =>
-    `Added ${added}${already > 0 ? `, ${already} already in the catalog` : ""}. Verify each before a graph may take it.`,
+  adding: "Adding…",
+  nothing: "Tick a model, or type an id, to add it",
+  atMost: (n: number) => `At most ${n} at a time`,
+  pickProvider: "Pick a provider on the left",
+  fileTitle: "Model file",
+  fileLead: "The whole catalog as YAML, to carry it from one stack to another. Never a key.",
 };
 
 export const MODEL_EDITOR = {
   label: "Label",
-  limits: "Limits",
-  context: "context",
-  maxOutput: "max output",
-  tokens: "tokens",
+  context: "Context",
+  maxOutput: "Max output",
+  tokensHint: "Tokens; empty when unknown.",
   capabilities: "Capabilities",
   quirks: "Quirks",
   quirkHelp: { strip_thought: "drops a reasoning model's <think> block before reading the answer" },
-  price: "Price / M tokens",
-  in: "in",
-  out: "out",
+  priceIn: "Price in",
+  priceOut: "Price out",
+  priceHint: "Per million tokens.",
   currency: "Currency",
   scope: "Scope",
   params: "Parameters",
+  paramsHint: "A JSON object sent with each call.",
+  enabled: "Enabled",
+  enabledLine: "A graph may take it once its verification passed.",
   problems: {
-    context: "context: a whole number of tokens",
-    maxOutput: "max output: a whole number of tokens",
-    priceIn: "price in: a decimal number",
-    priceOut: "price out: a decimal number",
-    currency: "currency: three capital letters (USD)",
-    params: "parameters: a JSON object",
+    count: "A whole number of tokens",
+    price: "A decimal number",
+    currency: "Three capital letters (USD)",
+    params: "A JSON object",
   },
 };
 
 export const MODEL_FILE = {
-  title: "Model file",
   export: "Export model file",
   exporting: "Exporting…",
-  exportHint: "models.yaml: providers and models, never a key",
+  exportHint: "models.yaml: providers and models, never a key.",
   import: "Import a model file",
+  choose: "Choose a file",
+  noFile: "No file chosen",
   paste: "or paste its YAML here",
-  run: "Import",
+  run: "Import file",
   running: "Importing…",
   tooBig: "Over 256 kB: the API refuses it.",
   hint: "Adds and updates; never deletes. Environment providers keep their .env definition.",
@@ -307,22 +350,22 @@ export const ASSIGNMENTS = {
   nothing: "nothing verified",
   greyed: (n: number) => `${plural(n, "model")} greyed for it`,
   change: "Change",
-  changeHint: (graph: string) => `Choose the provider and model of ${graph}`,
+  changeHint: (graph: string) => `Choose the model of ${graph}`,
   fromDefault: "environment default",
   setHere: "set here",
   dialog: {
     title: (name: string) => `Model of ${name}`,
-    lead: "Applies to the graph's next run; a run in progress keeps its model.",
-    provider: "1 · Provider",
-    model: "2 · Model",
-    pickProvider: "Pick a provider to list its models.",
+    lead: (does: string) => `${does ? `${does} ` : ""}A change applies to its next run; a run in progress keeps its model.`,
+    search: "Search models",
+    models: "Models",
     defaultOption: "Environment default",
     defaultHint: (label: string) => `Follows the environment: ${label} and its default model`,
-    defaultModel: "default model",
-    noModel: "This provider lists no model.",
-    summary: "Change",
-    unchanged: "Nothing changes: this is what it runs on now.",
-    save: "Save",
-    saving: "Saving…",
+    defaultModel: "default",
+    current: "current",
+    noMatch: "No model matches the search.",
+    noModel: "No model to choose: add one on the Models page.",
+    use: "Use this model",
+    isCurrent: "It runs on this model now",
+    pick: "Pick a model",
   },
 };

@@ -8,9 +8,11 @@ import {
   catalogId,
   envNameRefusal,
   formatPrice,
+  formatTokens,
   groupByProvider,
   idFromSegments,
   modelHref,
+  modelsHref,
   parseCount,
   providerIdRefusal,
   verificationLabel,
@@ -90,6 +92,20 @@ test("groupByProvider: in the order each provider first appears, the input untou
     ],
   );
   assert.equal(input.length, 3);
+});
+
+test("modelsHref: the Models page, filtered on a provider when given (a card's link)", () => {
+  assert.equal(modelsHref(), "/console/settings/models");
+  assert.equal(modelsHref("local"), "/console/settings/models?provider=local");
+  assert.equal(modelsHref("a b"), "/console/settings/models?provider=a%20b");
+});
+
+test("formatTokens: thousands in short, powers of two read as their k", () => {
+  assert.equal(formatTokens(512), "512");
+  assert.equal(formatTokens(32768), "32k");
+  assert.equal(formatTokens(131072), "128k");
+  assert.equal(formatTokens(128000), "128k");
+  assert.equal(formatTokens(200000), "200k");
 });
 
 test("parseCount: empty is null, digits a number, anything else NaN", () => {
