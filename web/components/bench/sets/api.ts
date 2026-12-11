@@ -1,8 +1,9 @@
 /**
  * Typed client for the question sets as the bench reads them (`/console/question-sets/*`): the list, one set, the
- * folders, a set saved whole (« Edit set ») or moved, an import, a copy, the generator's frame (its models and
- * parameters, the prompt previewed, a set started, its job), and a real conversation previewed then taken as a set
- * with its recorded session (`POST /console/bench/thread-sets`, ADR-120). Only the fields every set holds are typed here; what the system under
+ * folders, a set saved whole (« Edit set »), moved, copied or deleted, the generator's frame (its models and
+ * parameters, the prompt previewed, a draft started, its job), and the drafts (round 6: a generation, a pasted file or
+ * a conversation is a draft the PO edits, then « Save set » writes it), with a saved conversation's recorded session
+ * asked for on its own (`POST /console/bench/thread-sets/{set}/session`). Only the fields every set holds are typed here; what the system under
  * test writes in its sets (René's generator settings, the state a set was written on) is its renderer's
  * (`app/console/bench/rene/sets/api.ts`).
  */
@@ -77,13 +78,14 @@ export type QuestionSet = {
   copy_of?: string | null;
 };
 
-export type Imported = { set: SetSummary; imported_from: ImportedFrom; notes: string[] };
 /** A folder of the sets directory, one level, with its sets. */
 export type Folder = { name: string; sets: number };
 /** « Edit set », saved once: the title, every question in its order, the folder. */
 export type SetEdit = { title: string | null; questions: SetQuestion[]; folder: string | null };
-/** The set a conversation makes, read and not written, with what was changed on the way. */
-export type ThreadPreview = { set: QuestionSet; notes: string[] };
+/** A set made and not written yet (api/app/bench/sets/drafts.py): « Save set » writes it, Discard drops it. */
+export type DraftOrigin = "generated" | "conversation" | "imported";
+export type DraftSummary = { id: string; origin: DraftOrigin; title: string | null; questions: number; folder: string | null; created_at: string };
+export type Draft = { id: string; origin: DraftOrigin; folder: string | null; notes: string[]; created_at: string; set: QuestionSet };
 
 /** A parameter of the writer's model the generator lets the PO set (api/app/bench/sets/generate.py `ParamSpec`). */
 export type ParamSpec = { name: string; label: string; help: string; min: number; max: number; step: number; default: number; integer: boolean };
@@ -126,9 +128,11 @@ export type JobView = {
   started_at: string | null;
   seconds: number | null;
   error: string | null;
+  /** Its draft is held, to edit then save. */
+  draft?: boolean;
 };
-/** A conversation taken as a set, and its recorded session (the thread's own answers, on its model). */
-export type ThreadSetMade = { set: SetSummary; source: ThreadSource; notes: string[]; session: Session };
+/** A saved conversation set's recorded session (the thread's own answers, on its model). */
+export type RecordedMade = { set: SetSummary; session: Session };
 
 /** A chat thread id as René's header shows it (api/app/questiongen/store.py `THREAD_ID`). */
 export const THREAD_ID = /^chat-[0-9a-f]{32}$/;
@@ -141,13 +145,14 @@ export const TITLE_CHARS = 80;
 export const setName = (s: Pick<SetSummary, "set" | "title">) => s.title ?? s.set;
 
 const folderPath = (name: string) => `${BASE}/folders/${encodeURIComponent(name)}`;
+const draftPath = (id: string) => `${BASE}/drafts/${encodeURIComponent(id)}`;
 
 export const setsApi = {
   sets: () => request<SetSummary[]>(`${BASE}/sets`),
   set: (id: string) => request<QuestionSet>(setPath(id)),
   save: (id: string, edit: SetEdit) => request<SetSummary>(setPath(id), jsonBody("PUT", edit)),
   move: (id: string, folder: string | null) => request<SetSummary>(`${setPath(id)}/folder`, jsonBody("PUT", { folder })),
-  importSet: (text: string, folder: string | null = null) => request<Imported>(`${BASE}/sets/import`, jsonBody("POST", { text, folder })),
+  remove: (id: string) => removeNoContent(setPath(id)),
   folders: () => request<Folder[]>(`${BASE}/folders`),
   newFolder: (name: string) => request<Folder>(`${BASE}/folders`, jsonBody("POST", { name })),
   renameFolder: (name: string, to: string) => request<Folder>(folderPath(name), jsonBody("PUT", { name: to })),
@@ -157,8 +162,12 @@ export const setsApi = {
   generate: (body: GenerateRequest) => request<{ set: string }>(BASE, jsonBody("POST", body)),
   job: () => request<JobView>(`${BASE}/job`),
   duplicate: (id: string) => request<SetSummary>(`${setPath(id)}/duplicate`, { method: "POST" }),
-  previewThread: (threadId: string) =>
-    request<ThreadPreview>("/console/bench/thread-sets/preview", jsonBody("POST", { thread_id: threadId })),
-  fromThread: (threadId: string, title: string | null = null, folder: string | null = null) =>
-    request<ThreadSetMade>("/console/bench/thread-sets", jsonBody("POST", { thread_id: threadId, title, folder })),
+  drafts: () => request<DraftSummary[]>(`${BASE}/drafts`),
+  draft: (id: string) => request<Draft>(draftPath(id)),
+  importDraft: (text: string) => request<Draft>(`${BASE}/drafts/import`, jsonBody("POST", { text })),
+  conversationDraft: (threadId: string) => request<Draft>(`${BASE}/drafts/conversation`, jsonBody("POST", { thread_id: threadId })),
+  saveDraft: (id: string, edit: SetEdit) => request<SetSummary>(draftPath(id), jsonBody("PUT", edit)),
+  discardDraft: (id: string) => removeNoContent(draftPath(id)),
+  recordSession: (setId: string) =>
+    request<RecordedMade>(`/console/bench/thread-sets/${encodeURIComponent(setId)}/session`, { method: "POST" }),
 };

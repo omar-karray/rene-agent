@@ -679,6 +679,15 @@ def _wait(client: TestClient) -> dict[str, Any]:
     raise AssertionError("the set was never written")
 
 
+def _save(client: TestClient, draft_id: str, **edit: Any) -> dict[str, Any]:
+    """« Save set » on a draft as it came (round 6: a set is written only when the PO saves its draft)."""
+    draft = client.get(f"/console/question-sets/drafts/{draft_id}").json()
+    body = {"title": draft["set"]["title"], "questions": draft["set"]["questions"], "folder": None, **edit}
+    saved = client.put(f"/console/question-sets/drafts/{draft_id}", json=body)
+    assert saved.status_code == 201, saved.text
+    return dict(saved.json())
+
+
 def test_a_set_is_written_in_the_background_listed_and_its_threads_noted(client: TestClient) -> None:
     options = client.get("/console/question-sets/options").json()
     assert options["layers"] == dict(LAYER_MIX) and (options["min_size"], options["max_size"]) == (1, 40)
@@ -695,8 +704,11 @@ def test_a_set_is_written_in_the_background_listed_and_its_threads_noted(client:
     assert started.status_code == 202
     set_id = started.json()["set"]
     job = _wait(client)
-    assert job["error"] is None and job["set"] == set_id
+    assert job["error"] is None and job["set"] == set_id and job["draft"] is True
     assert [s["status"] for s in job["steps"]] == ["done"] * 5
+    assert client.get("/console/question-sets/sets").json() == []  # a draft: nothing written yet
+    _save(client, set_id)
+    assert client.get("/console/question-sets/job").json()["draft"] is False
 
     [listed] = client.get("/console/question-sets/sets").json()
     assert (listed["set"], listed["questions"], listed["threads"]) == (set_id, 5, 0)
@@ -717,6 +729,7 @@ def test_a_set_is_written_in_the_background_listed_and_its_threads_noted(client:
 def test_the_owner_renames_a_set_or_clears_its_title(client: TestClient) -> None:
     set_id = client.post("/console/question-sets", json={"settings": {"size": 2, "seed": 1}}).json()["set"]
     _wait(client)
+    _save(client, set_id)
     assert client.get("/console/question-sets/sets").json()[0]["title"] == "Statut des demandes et des thèmes"
 
     url = f"/console/question-sets/sets/{set_id}/title"
@@ -740,7 +753,7 @@ def test_a_set_waits_for_a_pipeline_run(client: TestClient) -> None:
 
 # ── Import (TC.25, ADR-083) ─────────────────────────────────────────────────────────────────────────
 
-IMPORT = "/console/question-sets/sets/import"
+IMPORT = "/console/question-sets/drafts/import"
 GOLDEN_FILE = HERE / "sets" / "qs-20261207-235000-740D.yaml"  # a golden set the repository ships
 
 
@@ -764,12 +777,16 @@ def test_a_set_file_is_imported_as_a_new_editable_set_never_golden_never_over_an
     answer = client.post(IMPORT, json={"text": text})
     assert answer.status_code == 201, answer.text
     body = answer.json()
-    new_id = body["set"]["set"]
+    new_id = body["id"]
+    assert body["origin"] == "imported" and body["set"]["set"] == new_id
     assert SET_ID_FORM.match(new_id) and new_id != GOLDEN_FILE.stem
-    assert (body["imported_from"]["set"], body["imported_from"]["provider"]) == (GOLDEN_FILE.stem, "golden")
+    imported_from = body["set"]["imported_from"]
+    assert (imported_from["set"], imported_from["provider"]) == (GOLDEN_FILE.stem, "golden")
     assert [n.split(":")[0] for n in body["notes"]] == ["provider golden replaced by imported"]
-    assert body["set"]["imported"] is True and body["set"]["read_only"] is False
-    assert body["set"]["title"] == "Golden · sécurité et limites"
+    assert not (tmp_path / f"{new_id}.yaml").exists()  # a draft until saved
+    saved = _save(client, new_id)
+    assert saved["imported"] is True and saved["read_only"] is False
+    assert saved["title"] == "Golden · sécurité et limites"
 
     assert (tmp_path / GOLDEN_FILE.name).read_text(encoding="utf-8") == text  # never overwritten
     listed = {s["set"]: s for s in client.get("/console/question-sets/sets").json()}
@@ -784,7 +801,8 @@ def test_a_set_file_is_imported_as_a_new_editable_set_never_golden_never_over_an
     renamed = client.put(f"/console/question-sets/sets/{new_id}/title", json={"title": "Copie"})
     assert renamed.status_code == 200  # an imported set is the owner's: editable
 
-    again = client.post(IMPORT, json={"text": text}).json()["set"]["set"]  # the same file twice: two sets
+    again = client.post(IMPORT, json={"text": text}).json()["id"]  # the same file twice: two sets
+    _save(client, again)
     assert again not in (new_id, GOLDEN_FILE.stem) and len(list_sets(tmp_path)) == 3
 
 
@@ -794,13 +812,14 @@ def test_an_import_without_title_or_id_is_named_by_code_its_thread_notes_cleared
     for key in ("set", "title", "title_edited", "provider", "created_at"):
         raw.pop(key)
     body = client.post(IMPORT, json={"text": yaml.safe_dump(raw, allow_unicode=True)}).json()
-    assert body["set"]["title"] == "Imported set" and body["imported_from"] == {
+    assert body["set"]["title"] == "Imported set" and body["set"]["imported_from"] == {
         "set": None,
         "provider": None,
         "created_at": None,
     }
     assert body["notes"] == ["1 thread notes cleared: they name chat threads of the file's own state"]
-    whole = client.get(f"/console/question-sets/sets/{body['set']['set']}").json()
+    _save(client, body["id"])
+    whole = client.get(f"/console/question-sets/sets/{body['id']}").json()
     assert whole["title_edited"] is True and all(q["thread_id"] is None for q in whole["questions"])
 
 
@@ -995,6 +1014,7 @@ def test_the_options_list_the_categories_and_a_set_records_its_own(client: TestC
     body = {"size": 3, "layers": {"safety": 1, "backlog": 2}, "categories": ["safety", "backlog"], "seed": 1}
     set_id = client.post(post, json={"settings": body}).json()["set"]
     assert _wait(client)["error"] is None
+    _save(client, set_id)
     whole = client.get(f"/console/question-sets/sets/{set_id}").json()
     assert whole["settings"]["categories"] == ["backlog", "safety"]  # the set says how it was made
     assert {q["angle"] for q in whole["questions"]} <= {

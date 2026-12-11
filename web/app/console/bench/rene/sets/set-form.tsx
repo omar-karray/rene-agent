@@ -12,15 +12,16 @@ import { useCanAct } from "@/app/console/_components/can-act";
 import { READ_ONLY_TITLE } from "@/lib/account";
 import type { Category, Job, Layer, Options, SetSettings } from "./api";
 import { countOf, dealCounts, jobSummary, needsFollowUps, servedLayers, withinServed } from "./aim";
-import { CategoryFilter, Field, LayerSliders, SubjectPicker, ToolFilter } from "./aim-controls";
+import { CategoryFilter, LayerSliders, SubjectPicker, ToolFilter } from "./aim-controls";
 import { RENE_SETS } from "./words";
 import { ActionHint } from "@/components/bench/action-hint";
+import { Fold, FormGrid, Row } from "@/components/bench/sets/form-grid";
 
 const W = RENE_SETS.generator;
 const SEED_MAX = 2 ** 31 - 1;
 
 const PROGRESS: RunProgressText = {
-  step: (node) => node,
+  step: (node) => W.job.steps[node] ?? node,
   states: W.job.states,
   calls: () => "",
   elapsed: W.job.seconds,
@@ -49,7 +50,7 @@ export function blockedReason(
   return null;
 }
 
-/** The generator's last run: its set, its state, its five steps live (the generator modal's progress). */
+/** The generator's last run: its draft, its state, its five steps live (the generator view's progress). */
 export function JobProgress({ job }: { job: Job }) {
   return (
     <div className="space-y-3 rounded-lg border bg-muted/20 px-4 py-3">
@@ -79,9 +80,10 @@ export type SetFormState = { settings: SetSettings; blocked: string | null };
 /*
  * René's generator inputs (lane F, TC.26: the set aimed four ways that intersect, golden categories as chips, layers
  * as sliders with « Auto » and « None » presets, tools, subjects; then the follow-ups, the PO's instruction and the
- * seed), inside the bench's generator modal (`components/bench/sets/generator-dialog.tsx`, round 4), which adds the
- * model, its parameters, the folder, the prompt preview and « Generate ». The sliders are counts: the settings carry
- * them with their total as `size`, so the API deals them exactly. Each change is told to the modal (`onChange`).
+ * seed), as rows of the bench's generator form (`components/bench/sets/generator-view.tsx`, round 6: labels aligned
+ * in one grid; tools, subjects and seed folded as advanced), which adds the folder, the model, its parameters, the
+ * prompt preview and « Generate a draft ». The sliders are counts: the settings carry them with their total as
+ * `size`, so the API deals them exactly. Each change is told to the generator (`onChange`).
  */
 export function SetForm({
   options,
@@ -111,22 +113,19 @@ export function SetForm({
   const blocked = blockedReason(options, { canAct, size, followUps: s.follow_ups, conversation, instruction: length, running });
   const settings: SetSettings = { ...s, size, layers: withinServed(counts, served) };
   const told = JSON.stringify({ settings, blocked });
-  // The modal holds what the inputs say: told on each change (a prop's callback, not this form's state).
+  // The generator holds what the inputs say: told on each change (a prop's callback, not this form's state).
   useEffect(() => {
     onChange(JSON.parse(told) as SetFormState);
-  }, [told]); // eslint-disable-line react-hooks/exhaustive-deps -- `onChange` is the modal's setter, `told` all it reads
+  }, [told]); // eslint-disable-line react-hooks/exhaustive-deps -- `onChange` is the page's setter, `told` all it reads
 
   return (
-    <section className="rounded-lg border bg-background" aria-label={W.title}>
-      <header className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b px-4 py-2">
-        <h3 className="text-sm font-medium">{W.heading}</h3>
-        <p className="text-xs text-muted-foreground">{W.intro}</p>
-        <span className="ml-auto text-xs text-muted-foreground tabular-nums">{W.total(total)}</span>
-      </header>
-
-      <div className="grid gap-x-6 gap-y-4 p-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <div className="space-y-4">
+    <div className="space-y-3" aria-label={W.title} role="group">
+      <p className="text-xs text-muted-foreground">{W.intro}</p>
+      <FormGrid>
+        <Row label={W.categories.legend}>
           <CategoryFilter categories={options.categories} value={s.categories ?? null} onChange={pickCategories} />
+        </Row>
+        <Row label={W.layers.legend}>
           <LayerSliders
             layers={options.layer_info}
             served={served}
@@ -138,48 +137,19 @@ export function SetForm({
             onCounts={setCounts}
             onFollowUps={(follow_ups) => set({ follow_ups })}
           />
-        </div>
-
-        <div className="flex min-w-0 flex-col gap-4">
-          <ToolFilter tools={options.tools} groups={options.groups} value={s.tools} onChange={(tools) => set({ tools })} />
-          <SubjectPicker value={s.subjects} max={options.max_subjects} onChange={(subjects) => set({ subjects })} />
-          <div className="grid grid-cols-[8rem_minmax(0,1fr)] gap-3">
-            <Field label={W.seed} hint={W.seedHint}>
-              <span className="flex gap-1">
-                <Input
-                  type="number"
-                  min={0}
-                  value={s.seed}
-                  onChange={(e) => set({ seed: Math.min(Math.max(Math.trunc(e.target.valueAsNumber) || 0, 0), SEED_MAX) })}
-                  className="h-8 tabular-nums"
-                />
-                <ActionHint hint={W.randomSeed}>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="icon"
-                    className="size-8 shrink-0"
-                    aria-label={W.randomSeed}
-                    onClick={() => set({ seed: Math.floor(Math.random() * 100_000) })}
-                  >
-                    <Dices aria-hidden />
-                  </Button>
-                </ActionHint>
-              </span>
-            </Field>
-            <Field label={W.instruction(length, options.max_instruction)} hint={W.instructionHint}>
-              <Textarea
-                lang="fr"
-                rows={3}
-                maxLength={options.max_instruction}
-                value={s.instruction ?? ""}
-                placeholder={W.instructionPlaceholder(W.examples[0])}
-                onChange={(e) => set({ instruction: e.target.value === "" ? null : e.target.value })}
-                className="min-h-16 text-sm"
-              />
-            </Field>
-          </div>
-          <div className="flex flex-wrap gap-1.5">
+        </Row>
+        <Row label={W.instruction(length, options.max_instruction)} hint={W.instructionHint}>
+          <Textarea
+            lang="fr"
+            rows={3}
+            maxLength={options.max_instruction}
+            value={s.instruction ?? ""}
+            aria-label={W.instructionLabel}
+            placeholder={W.instructionPlaceholder(W.examples[0])}
+            onChange={(e) => set({ instruction: e.target.value === "" ? null : e.target.value })}
+            className="min-h-16 text-sm"
+          />
+          <div className="flex flex-wrap gap-1.5 pt-1">
             {W.examples.map((example) => (
               <button
                 key={example}
@@ -192,9 +162,45 @@ export function SetForm({
               </button>
             ))}
           </div>
-          <p className="mt-auto text-xs text-muted-foreground">{W.writes}</p>
-        </div>
-      </div>
-    </section>
+        </Row>
+      </FormGrid>
+      <Fold summary={W.advanced}>
+        <FormGrid>
+          <Row label={W.tools.legend}>
+            <ToolFilter tools={options.tools} groups={options.groups} value={s.tools} onChange={(tools) => set({ tools })} />
+          </Row>
+          <Row label={W.subjects.legend}>
+            <SubjectPicker value={s.subjects} max={options.max_subjects} onChange={(subjects) => set({ subjects })} />
+          </Row>
+          <Row label={W.seed} hint={W.seedHint}>
+            <span className="flex max-w-48 gap-1">
+              <Input
+                type="number"
+                min={0}
+                value={s.seed}
+                aria-label={W.seed}
+                onChange={(e) => set({ seed: Math.min(Math.max(Math.trunc(e.target.valueAsNumber) || 0, 0), SEED_MAX) })}
+                className="h-8 tabular-nums"
+              />
+              <ActionHint hint={W.randomSeed}>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  className="size-8 shrink-0"
+                  aria-label={W.randomSeed}
+                  onClick={() => set({ seed: Math.floor(Math.random() * 100_000) })}
+                >
+                  <Dices aria-hidden />
+                </Button>
+              </ActionHint>
+            </span>
+          </Row>
+        </FormGrid>
+      </Fold>
+      <p className="text-[11px] text-muted-foreground">
+        {W.total(total)} · {W.writes}
+      </p>
+    </div>
   );
 }

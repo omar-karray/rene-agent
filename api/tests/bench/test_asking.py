@@ -299,11 +299,22 @@ def test_the_activity_lists_each_session_with_turns_queued_or_running(tmp_path: 
 # ── A real conversation, recorded (TC.31) ───────────────────────────────────────────────────────────
 
 
+DRAFTS = "/console/question-sets/drafts"
+
+
 def test_a_thread_set_makes_a_recorded_session_on_the_thread_s_model_and_queues_nothing(
     tmp_path: Path,
 ) -> None:
     for bench in bench_client(tmp_path, FakeTarget(recordings=FakeRecordings())):
-        made = bench.client.post(f"{BENCH}/thread-sets", json={"thread_id": "chat-" + "b" * 32})
+        # A conversation is first a draft (round 6), saved by the PO, then its answers kept on request.
+        drafted = bench.client.post(f"{DRAFTS}/conversation", json={"thread_id": "chat-" + "b" * 32})
+        assert drafted.status_code == 201, drafted.text
+        draft = drafted.json()
+        assert draft["origin"] == "conversation" and draft["notes"] == ["t01: 1 e-mail address(es) masked"]
+        assert bench.store.rows == {}  # no session from a paste
+        edit = {"title": draft["set"]["title"], "questions": draft["set"]["questions"], "folder": None}
+        assert bench.client.put(f"{DRAFTS}/{draft['id']}", json=edit).status_code == 201
+        made = bench.client.post(f"{BENCH}/thread-sets/{draft['id']}/session")
         assert made.status_code == 201, made.text
         body = made.json()
         session = body["session"]
@@ -317,9 +328,9 @@ def test_a_thread_set_makes_a_recorded_session_on_the_thread_s_model_and_queues_
             session["name"].startswith("gemma-recorded-")
             and session["description"] == "Recorded: A real talk"
         )
-        assert body["set"]["set"] == "qs-20261207-090000-BEEF" and body["notes"] == [
-            "t01: 1 e-mail address(es) masked"
-        ]
+        assert body["set"]["set"] == "qs-20261207-090000-BEEF"
+        again = bench.client.post(f"{BENCH}/thread-sets/{draft['id']}/session")
+        assert again.status_code == 409  # one recorded session per conversation set
         assert bench.target.started == [] and bench.runner.activity() == []
         detail = bench.detail(session["id"])
         assert [q["attempts"] for q in detail["questions"]] == [1, 1]
@@ -336,8 +347,8 @@ def test_a_thread_set_makes_a_recorded_session_on_the_thread_s_model_and_queues_
 
 def test_a_refused_thread_set_says_why_and_a_target_that_records_nothing_is_404(tmp_path: Path) -> None:
     for bench in bench_client(tmp_path, FakeTarget(recordings=FakeRecordings(refuse=409))):
-        refused = bench.client.post(f"{BENCH}/thread-sets", json={"thread_id": "chat-x"})
+        refused = bench.client.post(f"{DRAFTS}/conversation", json={"thread_id": "chat-x"})
         assert (refused.status_code, refused.json()["detail"]) == (409, "refused chat-x")
         assert bench.store.rows == {}
     for bench in bench_client(tmp_path / "none"):
-        assert bench.client.post(f"{BENCH}/thread-sets", json={"thread_id": "chat-x"}).status_code == 404
+        assert bench.client.post(f"{DRAFTS}/conversation", json={"thread_id": "chat-x"}).status_code == 404

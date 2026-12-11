@@ -97,6 +97,8 @@ export type Job = {
   seconds: number | null;
   steps: JobStep[];
   error: string | null;
+  /** Its draft is held, to edit then « Save set » (round 6: a generation writes nothing by itself). */
+  draft?: boolean;
 };
 
 export type Shortfall = { layer: SetLayer | "follow_up"; asked: number; got: number };

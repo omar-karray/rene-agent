@@ -14,7 +14,8 @@ written is the frame's, the same for any target:
 - `name_set` (the model, one structured call once the questions exist): the set's title, checked the same
   way; refused twice, or the provider lost, the set keeps no title (its id names it) and its questions.
 - `save_set` (the source computes, the frame writes): each written question with what a right answer holds
-  on the state read (code's, never the model's, rule 1), the file written. A follow-up whose lead the checks
+  on the state read (code's, never the model's, rule 1), the file written; for the console, not written:
+  the set is a draft the PO shapes and saves (`draft_set`, `drafts.py`). A follow-up whose lead the checks
   dropped is dropped too: it would follow nothing.
 
 Linear on purpose: the only loop a call needs (one retry with the error) lives in `LLMClient`. A graph still,
@@ -32,7 +33,7 @@ import asyncio
 import logging
 import time
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Literal, Protocol, TypedDict
@@ -210,7 +211,7 @@ class NoProgress:
 class GenContext:
     source: SubjectSource[Any, Any, Any]
     llm: StructuredLLM
-    out_dir: Path
+    out_dir: Path | None  # None: the set is not written, the caller keeps it (a draft, `drafts.py`)
     set_id: str
     created_at: datetime
     provider: str  # the writer's provider and model, as the set records them
@@ -233,6 +234,7 @@ class GenState(TypedDict, total=False):
     calls: list[tuple[int | None, int | None]]  # per model call: input and output tokens
     title: str | None
     path: str
+    made: QuestionSet  # the set as written (or, for a draft, as it would be)
 
 
 Context = Runtime[GenContext]
@@ -359,9 +361,9 @@ async def save_set(state: GenState, runtime: Context) -> GenState:
         dropped=dropped,
         questions=questions,
     )
-    path = write_set(ctx.out_dir, qs, ctx.folder)
+    path = "" if ctx.out_dir is None else str(write_set(ctx.out_dir, qs, ctx.folder))
     ctx.progress.step("save_set", 1, 1)
-    return {"path": str(path)}
+    return {"path": path, "made": qs}
 
 
 # ── The graph ───────────────────────────────────────────────────────────────────────────────────────
@@ -388,8 +390,17 @@ GRAPH = build_graph().compile(name=GRAPH_NAME)
 
 async def generate_set(settings: GenSettings, ctx: GenContext) -> Path:
     """Runs the graph; the set is written to `ctx.out_dir` and its path returned."""
+    if ctx.out_dir is None:
+        raise ValueError("generate_set writes the set: give it a directory, or call draft_set")
     out = await GRAPH.ainvoke({"settings": settings}, context=ctx)
     return Path(out["path"])
+
+
+async def draft_set(settings: GenSettings, ctx: GenContext) -> QuestionSet:
+    """Runs the graph and writes nothing: the set, for the PO to shape before saving it."""
+    out = await GRAPH.ainvoke({"settings": settings}, context=replace(ctx, out_dir=None))
+    made: QuestionSet = out["made"]
+    return made
 
 
 # ── The preview: what will be sent, no model called ─────────────────────────────────────────────────

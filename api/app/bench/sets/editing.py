@@ -78,14 +78,19 @@ def _questions(current: QuestionSet, edited: Sequence[SetQuestion]) -> list[SetQ
         update: dict[str, Any] = {"text": text, "expected": _expected(q.expected, q.id)}
         if before is None or before.text != text:  # literal from now on: the markers are gone
             update["question"] = text
+            update["recorded"] = None  # a conversation's answer answered the words it had, not these
         if q.follows is not None and q.follows not in {x.id for x in out}:
             raise EditRefused(f"{q.id} follows {q.follows}, which is not a question asked before it")
         out.append(q.model_copy(update=update))
     return out
 
 
-def edited_set(current: QuestionSet, edit: SetEdit, check: SetCheck | None = None) -> QuestionSet:
-    """The set as the PO saves it, checked by the format and then by the target's words."""
+def edited_set(
+    current: QuestionSet, edit: SetEdit, check: SetCheck | None = None, *, draft: bool = False
+) -> QuestionSet:
+    """The set as the PO saves it, checked by the format and then by the target's words. A draft (`drafts.py`)
+    is still the PO's to shape, a conversation's too: its questions may be edited, moved or removed before it
+    is first written; a question whose words change loses the answer the conversation recorded for it."""
     if (why := refusal(current)) is not None:
         raise EditRefused(why)
     title = clean_title(edit.title)
@@ -94,7 +99,7 @@ def edited_set(current: QuestionSet, edit: SetEdit, check: SetCheck | None = Non
     out = current.model_copy(deep=True)
     if title != current.title:
         out.title, out.title_edited = title, True
-    if current.from_thread is not None:
+    if current.from_thread is not None and not draft:
         if [q.model_dump() for q in edit.questions] != [q.model_dump() for q in current.questions]:
             raise EditRefused(
                 "a set from a conversation keeps its questions (its messages): rename or move it"

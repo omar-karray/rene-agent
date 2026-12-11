@@ -1,7 +1,7 @@
 "use client";
 
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useCallback, useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { GeneratorHeader } from "@/components/generated";
@@ -9,10 +9,10 @@ import { benchApi } from "@/components/bench/api";
 import { BENCH } from "@/components/bench/dictionary";
 import { BenchResults } from "@/components/bench/results/bench-results";
 import { useFolders } from "@/components/bench/sets/folders";
-import { GeneratorDialog } from "@/components/bench/sets/generator-dialog";
-import { SetsCard } from "@/components/bench/sets/sets-card";
-import { SetsStatus } from "@/components/bench/sets/sets-status";
-import { SETS_KEY, setName, setsApi, type Imported, type ThreadSetMade } from "@/components/bench/sets/api";
+import { GeneratorPanel } from "@/components/bench/sets/generator-view";
+import { SetsCard, type CardAsk } from "@/components/bench/sets/sets-card";
+import { SetsPanel, type PanelView } from "@/components/bench/sets/sets-panel";
+import { SETS_KEY, setName, setsApi, type RecordedMade } from "@/components/bench/sets/api";
 import { useTarget } from "@/components/bench/target";
 import { Workbench } from "@/components/bench/workbench/workbench";
 import type { OpenAt } from "@/lib/bench-results";
@@ -25,12 +25,13 @@ import { JobProgress, SetForm, type SetFormState } from "./rene/sets/set-form";
 import { layerName } from "./rene/sets/words";
 
 /*
- * The bench, one view (the old « Assistant workbench », ADR-120): on top, the sets' card (the sets by folder, « Set ▾ »
- * for the set in use, « New set ▾ », each set's « Edit set »: every action a modal, round 4); below, the workbench on
- * the set in use (its Sessions card, then the questions and the chat); beside it, « Results » as a tab. The generator's
- * modal holds René's inputs (`rene/sets/set-form.tsx`) and his job's progress. A set generated, imported or taken
- * from a conversation lands in the workbench. A click in Results, or a link `?session=12`, opens that session in chat
- * A on its set (the workbench stays mounted while Results is shown, so nothing in it is lost).
+ * The bench, one view (the old « Assistant workbench », ADR-120): on top, the sets' card (a folder's sets, « Set ▾ »
+ * for the set in use, « Manage sets », « New set ▾ »); every set action happens in one wide side panel (round 6: the
+ * sets by folder, a set edited, the generator, a conversation or a file read into a draft, a draft saved). Below, the
+ * workbench on the set in use (its Sessions card, then the questions and the chat); beside it, « Results » as a tab.
+ * The generator's view holds René's inputs (`rene/sets/set-form.tsx`) and his job's progress; a generated draft opens
+ * in the panel, and a draft saved lands in the workbench. A click in Results, or a link `?session=12`, opens that
+ * session in chat A on its set (the workbench stays mounted while Results is shown, so nothing in it is lost).
  */
 
 const W = BENCH.workbench.page;
@@ -46,7 +47,6 @@ export type BenchLink = {
 type Opened = OpenAt & { tick: number };
 
 export function BenchPage({ link }: { link: BenchLink }) {
-  const queryClient = useQueryClient();
   const { name } = useTarget();
   const options = useQuery({ queryKey: [...SETS_KEY, "options"], queryFn: reneSetsApi.options });
   const job = useQuery({
@@ -73,57 +73,31 @@ export function BenchPage({ link }: { link: BenchLink }) {
     queryFn: () => setsApi.set(setId as string),
     enabled: setId !== null,
   });
-  // The generator's modal, and what René's inputs say in it.
-  const [generating, setGenerating] = useState(false);
+  // The sets' side panel and its view; what René's inputs say in the generator's view.
+  const [panel, setPanel] = useState<PanelView | null>(null);
   const [inputs, setInputs] = useState<SetFormState | null>(null);
-  // The set this tab asked the generator for, until it is written; then the set the workbench opens a session on.
-  const [awaited, setAwaited] = useState<string | null>(null);
+  const [older, setOlder] = useState(false);
+  // A set just saved from a draft: the workbench opens a session on it.
   const [fresh, setFresh] = useState<string | null>(null);
-  const [imported, setImported] = useState<Imported | null>(null);
-  const [threadSet, setThreadSet] = useState<ThreadSetMade | null>(null);
   const [resolved, setResolved] = useState<ResolvedSet[] | null>(null);
   const [tab, setTab] = useState<"workbench" | "results">(link.results ? "results" : "workbench");
 
-  const landed = (id: string) => {
-    setPicked(id);
-    setFresh(id);
-  };
-  const onImported = (result: Imported) => {
-    setImported(result);
-    landed(result.set.set);
-  };
   const onOpen = (at: OpenAt) => {
     setPicked(at.setId);
     setOpenAt((last) => ({ ...at, tick: (last?.tick ?? 0) + 1 }));
     setTab("workbench");
   };
-  // A conversation taken as a set comes with its recorded session: it opens in chat A.
-  const onThreadSet = (made: ThreadSetMade) => {
-    setThreadSet(made);
-    setPicked(made.set.set);
-    setOpenAt((last) => ({ setId: made.set.set, session: made.session.id, question: null, tick: (last?.tick ?? 0) + 1 }));
+  // A conversation set's recorded session: it opens in chat A.
+  const onRecorded = (made: RecordedMade) => {
+    setPanel(null);
+    onOpen({ setId: made.set.set, session: made.session.id, question: null });
   };
+  const onAsk = (ask: CardAsk) => setPanel(typeof ask === "string" ? { kind: ask } : { kind: "edit", setId: ask.edit });
+  const onDraft = useCallback((draftId: string) => setPanel({ kind: "draft", draftId }), []);
   const resolveAction = useResolveAction((result) => {
     setResolved(result);
     if (result[0]) setPicked(result[0].set.set);
   });
-
-  // A run that wrote a set the list does not hold yet: the list is read again (the newest comes first).
-  const written = job.data && !job.data.running && !job.data.error ? job.data.set : null;
-  const listed = written !== null && sets.data !== undefined && sets.data.some((s) => s.set === written);
-  useEffect(() => {
-    if (written !== null && sets.data !== undefined && !listed) void queryClient.invalidateQueries({ queryKey: [...SETS_KEY, "sets"] });
-  }, [written, listed, sets.data, queryClient]);
-  // The set this tab asked for is written and listed: it lands in the workbench, and the generator's modal closes.
-  useEffect(() => {
-    if (awaited === null || written !== awaited || !listed) return;
-    /* eslint-disable react-hooks/set-state-in-effect -- the job is polled: its end is only known here */
-    setPicked(awaited);
-    setFresh(awaited);
-    setGenerating(false);
-    setAwaited(null);
-    /* eslint-enable react-hooks/set-state-in-effect */
-  }, [awaited, written, listed]);
 
   if (options.error) return <QueryError error={options.error} />;
 
@@ -154,38 +128,52 @@ export function BenchPage({ link }: { link: BenchLink }) {
           {sets.data ? (
             <SetsCard
               sets={sets.data}
+              folders={folders}
               setId={setId}
               onPick={setPicked}
-              onGenerate={() => setGenerating(true)}
-              onImported={onImported}
-              onThreadSet={onThreadSet}
+              onAsk={onAsk}
               onDuplicated={(copy) => setPicked(copy.set)}
+              older={older}
+              onOlder={setOlder}
               menuActions={[resolveAction]}
-              layers={options.data?.layer_info.map((l) => ({ id: l.id, label: layerName(l.id) }))}
-              details={(id) => <SetDetailsOf setId={id} />}
             />
           ) : (
             <Skeleton className="h-12" />
           )}
-          <GeneratorDialog
-            open={generating}
-            onOpenChange={setGenerating}
-            inputs={
-              options.data ? (
-                <SetForm options={options.data} running={running} onChange={setInputs} />
-              ) : (
-                <Skeleton className="h-64" />
-              )
-            }
-            settings={inputs?.settings ?? null}
-            blocked={inputs?.blocked ?? null}
-            running={running}
-            progress={job.data?.set && (job.data.running || job.data.set === awaited || job.data.error) ? <JobProgress job={job.data} /> : null}
+          <SetsPanel
+            view={panel}
+            onView={setPanel}
+            sets={sets.data ?? []}
             folders={folders}
-            onStarted={setAwaited}
+            setId={setId}
+            older={older}
+            layers={options.data?.layer_info.map((l) => ({ id: l.id, label: layerName(l.id) }))}
+            details={(id) => <SetDetailsOf setId={id} />}
+            generator={
+              <GeneratorPanel
+                inputs={options.data ? <SetForm options={options.data} running={running} onChange={setInputs} /> : <Skeleton className="h-64" />}
+                settings={inputs?.settings ?? null}
+                blocked={inputs?.blocked ?? null}
+                running={running}
+                job={job.data ?? null}
+                progress={job.data ? <JobProgress job={job.data} /> : null}
+                folders={folders}
+                onDraft={onDraft}
+              />
+            }
+            onOpen={(id) => {
+              setPicked(id);
+              setPanel(null);
+            }}
+            onSaved={(saved) => {
+              setPicked(saved.set);
+              setFresh(saved.set);
+              setPanel(null);
+            }}
+            onDuplicated={(copy) => setPicked(copy.set)}
+            onRecorded={onRecorded}
           />
 
-          <SetsStatus setId={setId} imported={imported} threadSet={threadSet} />
           {resolved && <ResolvedReport resolved={resolved} onPick={setPicked} />}
 
           {waitingForLink && link.session !== null ? (

@@ -1,9 +1,11 @@
-"""The sets card's actions (owner, 2026-12-11, round 4), on a target that is not René: folders, a set saved
-whole by « Edit set », a question removed, a conversation previewed then made, and the generator's dialog (the
-prompt shown as it will be sent, the model and its parameters, the folder). Offline: the scripted target, a
-scripted source and model, a temp folder."""
+"""The sets' actions (owner, 2026-12-11, rounds 4 and 6), on a target that is not René: folders (any
+language's letters: round 6's root cause), a set saved whole by « Edit set », moved, deleted, a question
+removed, drafts (a conversation, a file, a generation: shown first, written only by « Save set », or
+discarded), and the generator (the prompt shown as it will be sent, the model and its parameters, the folder).
+Offline: the scripted target, a scripted source and model, a temp folder."""
 
 import time
+import unicodedata
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -36,7 +38,7 @@ def test_folders_are_made_renamed_with_their_sets_and_removed_only_when_empty(tm
             "sets": 0,
         }
         assert c.post(f"{SETS}/folders", json={"name": "ranking TESTS"}).status_code == 409
-        for bad in ("../up", ".hidden", "a/b", "", "x" * 41):
+        for bad in ("../up", ".hidden", "a/b", "", "x" * 41, "_x", "a.b"):
             assert c.post(f"{SETS}/folders", json={"name": bad}).status_code == 422, bad
 
         moved = _json(c.put(f"{SETS}/sets/{SET_ID}/folder", json={"folder": "Ranking tests"}))
@@ -56,6 +58,39 @@ def test_folders_are_made_renamed_with_their_sets_and_removed_only_when_empty(tm
         assert c.delete(f"{SETS}/folders/Ranking").status_code == 204
         assert _json(c.get(f"{SETS}/folders")) == []
         assert c.delete(f"{SETS}/folders/Ranking").status_code == 404
+
+
+def test_a_folder_takes_a_french_name_and_finds_it_back_decomposed(tmp_path: Path) -> None:
+    """Round 6's root cause: « Thèmes clés » was refused (ASCII only) and the web greyed « Create » silently.
+    macOS may give a name back decomposed (NFD): the folder is still found by its composed name."""
+    for bench in bench_client(tmp_path):
+        c = bench.client
+        assert _json(c.post(f"{SETS}/folders", json={"name": "Thèmes clés"}), 201)["name"] == "Thèmes clés"
+        assert _json(c.post(f"{SETS}/folders", json={"name": "Tests d'Omar"}), 201)["name"] == "Tests d'Omar"
+        assert c.post(f"{SETS}/folders", json={"name": "THÈMES CLÉS"}).status_code == 409
+        decomposed = unicodedata.normalize("NFD", "Équipe")
+        (tmp_path / decomposed).mkdir()
+        names = [f["name"] for f in _json(c.get(f"{SETS}/folders"))]
+        assert names == ["Équipe", "Tests d'Omar", "Thèmes clés"]
+        moved = _json(c.put(f"{SETS}/sets/{SET_ID}/folder", json={"folder": "Équipe"}))
+        assert moved["folder"] == "Équipe" and folder_of(tmp_path, SET_ID) == "Équipe"
+        assert [s["folder"] for s in _json(c.get(f"{SETS}/sets"))] == ["Équipe"]
+
+
+def test_a_set_is_deleted_unless_the_lead_s_or_in_use(tmp_path: Path) -> None:
+    for bench in bench_client(tmp_path):
+        c = bench.client
+        write_set(tmp_path, question_set(set_id=GOLD, provider="golden"))
+        assert c.delete(f"{SETS}/sets/{GOLD}").status_code == 409
+        sid = bench.session()
+        used = c.delete(f"{SETS}/sets/{SET_ID}")
+        assert used.status_code == 409 and "1 session(s)" in used.json()["detail"]
+        c.post(f"{BENCH}/sessions/{sid}/stop")
+        bench.settle(sid)
+        assert c.delete(f"{BENCH}/sessions/{sid}").status_code == 204
+        assert c.delete(f"{SETS}/sets/{SET_ID}").status_code == 204
+        assert not list(tmp_path.rglob(f"{SET_ID}.yaml"))
+        assert c.delete(f"{SETS}/sets/{SET_ID}").status_code == 404
 
 
 def test_the_lead_s_sets_keep_their_place(tmp_path: Path) -> None:
@@ -134,24 +169,55 @@ def test_a_question_is_removed_unless_another_follows_it_or_it_is_the_last(tmp_p
         assert [q.id for q in read_set(tmp_path, SET_ID).questions] == ["q02", "q03"]
 
 
-# ── From a conversation ─────────────────────────────────────────────────────────────────────────────
+# ── Drafts: shown first, written by « Save set » ────────────────────────────────────────────────────
 
 
-def test_a_conversation_is_previewed_without_a_write_then_made_with_its_title_in_its_folder(
+def test_a_conversation_is_a_draft_the_po_edits_then_saves_in_a_folder_and_no_session_is_made(
     tmp_path: Path,
 ) -> None:
     thread = "chat-" + "b" * 32
     for bench in bench_client(tmp_path, FakeTarget(recordings=FakeRecordings())):
         c = bench.client
-        shown = _json(c.post(f"{BENCH}/thread-sets/preview", json={"thread_id": thread}))
-        assert [q["text"] for q in shown["set"]["questions"]] == ["Combien de retours ?", "Et le suivant ?"]
-        assert not list(tmp_path.rglob("qs-20261207-090000-BEEF.yaml")) and bench.store.rows == {}
+        draft = _json(c.post(f"{SETS}/drafts/conversation", json={"thread_id": thread}), 201)
+        texts = [q["text"] for q in draft["set"]["questions"]]
+        assert texts == ["Combien de retours ?", "Et le suivant ?"] and draft["origin"] == "conversation"
+        assert not list(tmp_path.rglob(f"{draft['id']}.yaml")) and bench.store.rows == {}
+        assert [d["id"] for d in _json(c.get(f"{SETS}/drafts"))] == [draft["id"]]
+        assert draft["id"] not in [s["set"] for s in _json(c.get(f"{SETS}/sets"))]
 
         c.post(f"{SETS}/folders", json={"name": "Talks"})
-        body = {"thread_id": thread, "title": "Une  vraie conversation", "folder": "Talks"}
-        made = _json(c.post(f"{BENCH}/thread-sets", json=body), 201)
-        assert (made["set"]["title"], made["set"]["folder"]) == ("Une vraie conversation", "Talks")
-        assert folder_of(tmp_path, made["set"]["set"]) == "Talks" and made["session"]["recorded"]
+        q1, _ = draft["set"]["questions"]
+        reworded = {**q1, "text": "Combien de retours, au total ?"}
+        body = {"title": "Une  vraie conversation", "questions": [reworded], "folder": "Talks"}
+        saved = _json(c.put(f"{SETS}/drafts/{draft['id']}", json=body), 201)
+        assert (saved["title"], saved["folder"], saved["questions"]) == ("Une vraie conversation", "Talks", 1)
+        qs = read_set(tmp_path, draft["id"])
+        assert qs.from_thread is not None and folder_of(tmp_path, qs.set) == "Talks"
+        # Its words changed: the conversation's answer answered the old ones, so it is not kept for it.
+        assert (
+            qs.questions[0].question == "Combien de retours, au total ?" and qs.questions[0].recorded is None
+        )
+        assert bench.store.rows == {}  # never a session from a paste
+        assert c.get(f"{SETS}/drafts/{draft['id']}").status_code == 404  # saved: no longer a draft
+        assert c.put(f"{SETS}/drafts/{draft['id']}", json=body).status_code == 404
+
+
+def test_a_draft_refused_says_why_in_place_and_one_discarded_writes_nothing(tmp_path: Path) -> None:
+    for bench in bench_client(tmp_path, FakeTarget(words=["objects"], recordings=FakeRecordings())):
+        c = bench.client
+        draft = _json(c.post(f"{SETS}/drafts/conversation", json={"thread_id": "chat-" + "c" * 32}), 201)
+        q1, q2 = draft["set"]["questions"]
+        weather = {"title": None, "questions": [{**q1, "layer": "weather"}, q2]}
+        refused = c.put(f"{SETS}/drafts/{draft['id']}", json=weather)
+        assert refused.status_code == 422 and "not a layer of the fake target" in refused.text
+        nowhere = c.put(
+            f"{SETS}/drafts/{draft['id']}", json={"title": None, "questions": [q1], "folder": "Nope"}
+        )
+        assert nowhere.status_code == 404
+        assert c.get(f"{SETS}/drafts/{draft['id']}").status_code == 200  # still held after a refusal
+        assert c.delete(f"{SETS}/drafts/{draft['id']}").status_code == 204
+        assert c.get(f"{SETS}/drafts").json() == [] and not list(tmp_path.rglob(f"{draft['id']}.yaml"))
+        assert c.delete(f"{SETS}/drafts/{draft['id']}").status_code == 404
 
 
 # ── The generator's dialog ──────────────────────────────────────────────────────────────────────────
@@ -241,7 +307,12 @@ def test_a_set_is_written_by_the_model_picked_with_its_parameters_in_its_folder(
             "mistral-small-test",
             "Fruit",
         )
-        assert job["params"] == {"temperature": 0.3, "max_tokens": 2000.0}
+        assert job["params"] == {"temperature": 0.3, "max_tokens": 2000.0} and job["draft"] is True
+        assert not list(tmp_path.rglob(f"{set_id}.yaml"))  # a draft: nothing written before « Save set »
+        draft = _json(c.get(f"{SETS}/drafts/{set_id}"))
+        assert (draft["origin"], draft["folder"]) == ("generated", "Fruit")
+        edit = {"title": "Fruits", "questions": draft["set"]["questions"], "folder": draft["folder"]}
+        _json(c.put(f"{SETS}/drafts/{set_id}", json=edit), 201)
         qs = read_set(tmp_path, set_id)
         assert (qs.provider, qs.model, qs.params) == ("mistral", "mistral-small-test", job["params"])
         assert folder_of(tmp_path, set_id) == "Fruit"
