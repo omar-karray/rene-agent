@@ -53,3 +53,56 @@ export function toggleFold<P extends string>(layout: TwoPaneLayout<P>, pane: P):
 export function revealPane<P extends string>(layout: TwoPaneLayout<P>, pane: P): TwoPaneLayout<P> {
   return layout.collapsed === pane ? { ...layout, collapsed: null } : layout;
 }
+
+/**
+ * Where a divider may go in a frame `size` px long: the limits, narrowed so neither pane falls under its minimum (in
+ * px). A frame too small for both minimums pins the divider at its initial share.
+ */
+export function splitBounds(limits: SplitLimits, size: number, minFirstPx: number, minSecondPx: number): readonly [number, number] {
+  if (!size) return [limits.min, limits.max];
+  const low = Math.max(limits.min, minFirstPx / size);
+  const high = Math.min(limits.max, 1 - minSecondPx / size);
+  return low < high ? [low, high] : [limits.initial, limits.initial];
+}
+
+/** One step of a drag: the pointer at `position` px along a frame that starts at `start` and is `size` px long, as a share within `bounds`. */
+export function splitAt(position: number, start: number, size: number, bounds: readonly [number, number]): number {
+  if (!size) return bounds[0];
+  return Math.min(bounds[1], Math.max(bounds[0], (position - start) / size));
+}
+
+/**
+ * Coalesces calls to one per animation frame, the last value winning: a drag's pointer moves come faster than the
+ * screen paints, and only the last one of a frame needs drawing. `flush` draws a pending value now (the drag's end);
+ * `cancel` drops it.
+ */
+export function perFrame<T>(
+  draw: (value: T) => void,
+  request: (callback: () => void) => number,
+  cancelFrame: (handle: number) => void,
+): { push: (value: T) => void; flush: () => void; cancel: () => void } {
+  let handle: number | null = null;
+  let pending: { value: T } | null = null;
+  const run = () => {
+    handle = null;
+    if (pending === null) return;
+    const { value } = pending;
+    pending = null;
+    draw(value);
+  };
+  return {
+    push(value) {
+      pending = { value };
+      if (handle === null) handle = request(run);
+    },
+    flush() {
+      if (handle !== null) cancelFrame(handle);
+      run();
+    },
+    cancel() {
+      if (handle !== null) cancelFrame(handle);
+      handle = null;
+      pending = null;
+    },
+  };
+}

@@ -1,8 +1,12 @@
-// « Results »' pure helpers (lib/bench-results.ts): colours by model, the headline, what keeps a pass from being
-// whole, the rows of each chart, the selection. `node --test` strips the types; no network, no DOM.
+// « Results »' pure helpers (lib/bench-results.ts): colours by model, the headline with the PO's grades, what keeps a
+// pass from being whole, the rows of each chart, the selection. `node --test` strips the types; no network, no DOM.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  anyRunning,
+  gradeCounts,
+  gradeMean,
+  gradeParts,
   incompleteLines,
   missRows,
   modelColors,
@@ -14,7 +18,8 @@ import {
   tiles,
   trendRows,
   unansweredLine,
-  anyRunning,
+  type GradeStats,
+  type GradeStep,
   type ModelRef,
   type Rates,
   type Results,
@@ -22,13 +27,21 @@ import {
 
 const GEMMA = "local:vendor/gemma-test";
 const MEDIUM = "mistral:mistral-medium-test";
+const SCALE: GradeStep[] = [
+  { value: 1, label: "Wrong" },
+  { value: 2, label: "Partial" },
+  { value: 3, label: "OK, could do better" },
+  { value: 4, label: "OK" },
+  { value: 5, label: "Excellent" },
+];
+const NO_GRADES: GradeStats = { answered: 0, graded: 0, mean: null, counts: {}, good_share: null };
 
 function model(key: string): ModelRef {
   const [provider, full] = key.split(":");
-  return { key, provider, model: full, name: full.split("/").pop() as string, toolsets: ["v2.3"] };
+  return { key, provider, model: full, name: full.split("/").pop() as string, variants: ["v2.3"] };
 }
 
-function rates(passed: number, partial: number, failed: number, notAnswered = 0, running = 0): Rates {
+function rates(passed: number, partial: number, failed: number, notAnswered = 0, running = 0, grades = NO_GRADES): Rates {
   const judged = passed + partial + failed;
   return {
     tally: { passed, partial, failed, unscored: running, unchecked: 0, not_answered: notAnswered ? { provider: notAnswered } : {} },
@@ -37,6 +50,7 @@ function rates(passed: number, partial: number, failed: number, notAnswered = 0,
     judged,
     pass_rate: judged ? passed / judged : null,
     pass_or_partial_rate: judged ? (passed + partial) / judged : null,
+    grades,
   };
 }
 
@@ -52,20 +66,33 @@ function coverage(answered: number, notAnswered = 0, running = 0, unasked = 0) {
   };
 }
 
+const GRADED: GradeStats = { answered: 10, graded: 8, mean: 3.875, counts: { "5": 2, "4": 5, "1": 1 }, good_share: 0.875 };
+
+function session(id: number, setId: string, area: string) {
+  return {
+    session_id: id,
+    set_id: setId,
+    name: `gemma-test-${id}`,
+    description: null,
+    model: GEMMA,
+    area,
+    source: "golden:knowledge",
+    version: 3,
+    created_at: "2026-12-08T10:00:00Z",
+  };
+}
+
 function results(extra: Partial<Results> = {}): Results {
   return {
     selection: {
       mode: "default",
-      line: "golden v3 · latest session of each area",
-      sessions: [
-        { session_id: 112, set_id: "qs-a", name: "A gemma", area: "wiki et docs", source: "golden:knowledge", version: 3, created_at: "2026-12-08T10:00:00Z" },
-        { session_id: 113, set_id: "qs-b", name: "A gemma", area: "comptages", source: "golden:figures", version: 3, created_at: "2026-12-08T11:00:00Z" },
-      ],
+      line: "golden v3 · latest session of each model on each area",
+      sessions: [session(112, "qs-a", "wiki et docs"), session(113, "qs-b", "comptages")],
       missing: [],
     },
     models: [model(GEMMA), model(MEDIUM)],
     summary: {
-      [GEMMA]: { ...rates(8, 1, 1), model: GEMMA, timeouts: 0 },
+      [GEMMA]: { ...rates(8, 1, 1, 0, 0, GRADED), model: GEMMA, timeouts: 0 },
       [MEDIUM]: { ...rates(5, 0, 1, 4), model: MEDIUM, timeouts: 0 },
     },
     areas: [
@@ -84,16 +111,13 @@ function results(extra: Partial<Results> = {}): Results {
       [GEMMA]: { answers: 10, p50: 12.34, p95: 40, mean: 15, timeouts: 0, input_tokens: 12000, output_tokens: 900, input_per_answer: 1200, output_per_answer: 90 },
       [MEDIUM]: { answers: 6, p50: 3.2, p95: 8, mean: 4, timeouts: 0, input_tokens: null, output_tokens: null, input_per_answer: null, output_per_answer: null },
     },
-    gates: {},
     completeness: [
       { session_id: 112, area: "wiki et docs", models: { [GEMMA]: coverage(5), [MEDIUM]: coverage(1, 4) } },
       { session_id: 113, area: "comptages", models: { [GEMMA]: coverage(5), [MEDIUM]: coverage(5) } },
     ],
     coverage: { [GEMMA]: { sessions: [112, 113], missing: [] }, [MEDIUM]: { sessions: [112, 113], missing: [] } },
     complete: false,
-    unanswered: [
-      { model: MEDIUM, kind: "provider", cause: "out of credits (402)", count: 4, questions: [] },
-    ],
+    unanswered: [{ model: MEDIUM, kind: "provider", cause: "out of credits (402)", count: 4, questions: [] }],
     trend: [],
     trend_note: null,
     ...extra,
@@ -118,13 +142,44 @@ test("rates and seconds read plainly, a dash when there is nothing", () => {
   assert.equal(secs(null), "—");
 });
 
-test("the headline tile per model: rate over judged, answered x/y, median, tokens per answer", () => {
-  const [gemma, medium] = tiles(results());
+test("the headline tile per model: rate over judged, answered x/y, median, tokens per answer, the PO's grade", () => {
+  const [gemma, medium] = tiles(results(), SCALE);
   assert.deepEqual(
-    [gemma.name, gemma.passRate, gemma.passLine, gemma.answered, gemma.median, gemma.tokens],
-    ["gemma-test", "80%", "8 of 10 judged", "10/10", "12.3 s", "1,200 in · 90 out per answer"],
+    [gemma.name, gemma.passRate, gemma.passLine, gemma.answered, gemma.median, gemma.tokens, gemma.grade],
+    ["gemma-test", "80%", "8 of 10 judged", "10/10", "12.3 s", "1,200 in · 90 out per answer", "3.9"],
   );
-  assert.deepEqual([medium.passRate, medium.answered, medium.notAnswered, medium.tokens], ["83%", "6/10", 4, "tokens not reported"]);
+  assert.deepEqual(gemma.grades, {
+    graded: "graded 8 of 10",
+    counts: [
+      { value: 5, label: "Excellent", count: 2 },
+      { value: 4, label: "OK", count: 5 },
+      { value: 1, label: "Wrong", count: 1 },
+    ],
+    share: "88% at 4+",
+  });
+  assert.deepEqual([medium.passRate, medium.answered, medium.notAnswered, medium.tokens, medium.grade, medium.grades], [
+    "83%",
+    "6/10",
+    4,
+    "not reported",
+    "—",
+    null,
+  ]);
+});
+
+test("the grades read from the API's scale: best first, each with its word, grades never given left out", () => {
+  assert.deepEqual(
+    gradeCounts(GRADED, SCALE).map((g) => [g.value, g.label, g.count]),
+    [
+      [5, "Excellent", 2],
+      [4, "OK", 5],
+      [1, "Wrong", 1],
+    ],
+  );
+  assert.equal(gradeMean(GRADED), "3.9");
+  assert.equal(gradeParts(NO_GRADES, SCALE), null);
+  // The scale not read yet: the counts wait, the rest is said.
+  assert.deepEqual(gradeParts(GRADED, []), { graded: "graded 8 of 10", counts: [], share: "88% at 4+" });
 });
 
 test("the banner names how many were not answered, the cause and what to do", () => {
@@ -147,13 +202,13 @@ test("an incomplete pass says what is missing beside what was not answered", () 
     selection: { ...results().selection, missing: ["classement"] },
     coverage: { [GEMMA]: { sessions: [112, 113], missing: [] }, [MEDIUM]: { sessions: [112], missing: [113] } },
     completeness: [
-      { session_id: 112, area: "wiki et docs", models: { [GEMMA]: coverage(4, 0, 1), [MEDIUM]: coverage(3, 0, 0, 2) } },
-      { session_id: 113, area: "comptages", models: { [GEMMA]: coverage(5), [MEDIUM]: coverage(0, 0, 0, 5) } },
+      { session_id: 112, area: "wiki et docs", models: { [GEMMA]: coverage(4, 0, 1) } },
+      { session_id: 113, area: "comptages", models: { [GEMMA]: coverage(3, 0, 0, 2) } },
     ],
   });
   assert.deepEqual(incompleteLines(r), [
     "No session yet on classement",
-    "mistral-medium-test has no answer in #113",
+    "mistral-medium-test has no session on the set of #113",
     "2 questions never asked to a model",
     "1 answer still running",
   ]);
@@ -162,8 +217,8 @@ test("an incomplete pass says what is missing beside what was not answered", () 
   assert.equal(anyRunning(results()), false);
 });
 
-test("why it missed: checks across models, the most failed first, each model's count and questions", () => {
-  const rows = missRows(results());
+test("why it missed: checks across models, the most failed first, named by the target's labels", () => {
+  const rows = missRows(results(), { tool: "tool choice", figures: "figures stated" });
   assert.deepEqual(
     rows.map((r) => [r.check, r.label, r.total, r.counts[GEMMA] ?? 0, r.counts[MEDIUM] ?? 0]),
     [
@@ -172,6 +227,7 @@ test("why it missed: checks across models, the most failed first, each model's c
     ],
   );
   assert.equal(rows[1].questions[GEMMA][0].question_id, "q02");
+  assert.equal(missRows(results())[0].label, "tool"); // no label: its own name
 });
 
 test("speed: the median and p95 groups, one value per model", () => {
@@ -206,17 +262,19 @@ test("the trend: one row per version, a model's percent where it has a point, no
     ],
   );
   assert.equal(rows[1].points[GEMMA].partial, true);
+  assert.deepEqual(trendRows(results({ trend: undefined })), []);
 });
 
 test("session ids are read from a typed list, refused when one is not an id", () => {
   assert.deepEqual(parseSessionIds("112, 113 114,112"), [112, 113, 114]);
   assert.equal(parseSessionIds("112, abc"), null);
+  assert.equal(parseSessionIds("138:a"), null); // a deck is no side any more (ADR-120)
   assert.deepEqual(parseSessionIds("  "), []);
 });
 
-test("the source line says how the sessions were chosen and which", () => {
+test("the source line says how the sessions were chosen and names them", () => {
   assert.equal(
     sourceLine(results()),
-    "golden v3 · latest session of each area · reads 2 sessions (#112, #113) · every number counted by code from the stored answers",
+    "golden v3 · latest session of each model on each area · reads 2 sessions (gemma-test-112 #112, gemma-test-113 #113) · every number counted by code from the stored answers",
   );
 });

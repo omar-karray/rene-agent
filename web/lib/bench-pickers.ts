@@ -1,26 +1,26 @@
 /**
- * The bench's session pickers (Questions › bench, owner 2026-12-09: « I do not have a dropdown to select sets and
- * sessions? only text to write? »). Results and Comparison read sessions by id; these helpers turn what the PO picks
- * (a set, its sessions, a chat) into exactly what the typed fields already accept, so the two ways in stay one:
+ * The bench's session pickers (owner, 2026-12-09: « I do not have a dropdown to select sets and sessions? only text to
+ * write? »). Results and the comparison read sessions by id; these helpers turn what the PO picks (a set, its
+ * sessions) into exactly what the typed fields already accept, so the two ways in stay one:
  *
  * - Results: the sessions ticked, across sets, kept as chips (`asPicked`, `toggled`, `without`), read as their ids
  *   (`pickedIds`).
- * - Comparison: one side from a session and a chat (`sideOf`), the string `parseSide` reads (« 138 », « 138:a »).
+ * - Comparison: one side is one session (ADR-120: a session is one model), its id as `parseSide` reads it.
  *
- * Pure, typed on the few fields they need (the API's `Session` fits), so `node --test` runs lib/bench-pickers.test.ts.
+ * A session is found by its name, its model or its description (`matches`). Pure, typed on the few fields they need
+ * (the API's session row fits), so `node --test` runs lib/bench-pickers.test.ts.
  */
-
-export type PickerSlot = "a" | "b";
-const SLOTS: readonly PickerSlot[] = ["a", "b"];
 
 /** The fields of a bench session (`GET /console/bench/sessions`) the pickers read. */
 export type PickableSession = {
   id: number;
   set_id: string;
   name: string;
+  description: string | null;
+  provider: string;
+  model: string;
   created_at: string;
-  answers: number;
-  models: Partial<Record<PickerSlot, string[]>>;
+  answers?: number;
 };
 
 /** A session the PO ticked for Results: enough to show its chip without its set's list loaded. */
@@ -30,6 +30,13 @@ export type PickedSession = { id: number; set_id: string; name: string };
 export function newestFirst<T extends Pick<PickableSession, "id" | "created_at">>(sessions: readonly T[]): T[] {
   const at = (s: T) => Date.parse(s.created_at) || 0;
   return [...sessions].sort((x, y) => at(y) - at(x) || y.id - x.id);
+}
+
+/** The session's name, model or description holds every word typed (case ignored); empty words keep them all. */
+export function matches(s: Pick<PickableSession, "name" | "description" | "provider" | "model">, text: string): boolean {
+  const words = text.toLowerCase().split(/\s+/).filter(Boolean);
+  const hay = [s.name, s.description ?? "", `${s.provider}:${s.model}`].join(" ").toLowerCase();
+  return words.every((w) => hay.includes(w));
 }
 
 const byId = (list: PickedSession[]) => list.sort((x, y) => x.id - y.id);
@@ -59,19 +66,8 @@ export function pickedIds(picked: readonly PickedSession[]): number[] {
   return picked.map((p) => p.id);
 }
 
-/** The chats a session actually used (its `models` keys with at least one model), A then B: a side can only be a deck
- * that holds answers. */
-export function chatsOf(s: Pick<PickableSession, "models">): PickerSlot[] {
-  return SLOTS.filter((slot) => (s.models[slot]?.length ?? 0) > 0);
-}
-
-/** One side of the Comparison as the API and `parseSide` read it: « 138 » (every answer of the session, both chats)
- * or « 138:a » (one chat's deck). */
-export function sideOf(sessionId: number, slot: PickerSlot | null): string {
-  return slot === null ? String(sessionId) : `${sessionId}:${slot}`;
-}
-
 /** « 12 answers », « 1 answer », « no answer yet ». */
-export function answersLine(n: number): string {
-  return n === 0 ? "no answer yet" : `${n} ${n === 1 ? "answer" : "answers"}`;
+export function answersLine(n: number | undefined): string {
+  if (!n) return "no answer yet";
+  return `${n} ${n === 1 ? "answer" : "answers"}`;
 }

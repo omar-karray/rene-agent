@@ -16,12 +16,12 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from app.bench.routes import get_bench_turns
+from app.bench.targets.rene.generator import writer_of
+from app.bench.targets.rene.wiring import get_rene_turns
 from app.console.models import get_assignment_store, get_evals_dir
 from app.core.llm import LLMRouter, LLMUnavailable, ProviderConfig
 from app.main import app
 from app.platform.llm import get_lab_router, get_llm_router
-from app.questiongen.routes import writer_of
 from app.seedgen.routes import generator_config
 from tests.assistant.support.api import connect
 from tests.assistant.support.chat import Chat
@@ -184,7 +184,7 @@ def test_the_workbench_asks_on_the_lab_scope() -> None:
     lab = get_lab_router(llm)
     chat = Chat()
     unused: Any = None  # the hub, the threads and the runs: not read here
-    turns: Any = get_bench_turns(hub=unused, ctx=chat.context(), llm=lab, threads=unused, runs=unused)
+    turns: Any = get_rene_turns(hub=unused, ctx=chat.context(), llm=lab, threads=unused, runs=unused)
     assert (turns.llm.scope, turns.ctx.router.scope) == ("lab", "lab")  # the turn's own router too
     view = asyncio.run(turns.ctx.router.for_graph("assistant", chosen="mistral", chosen_model=SMALL))
     assert (view.scope, view.model_name) == ("lab", SMALL)

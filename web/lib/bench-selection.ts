@@ -1,9 +1,10 @@
 /**
- * Relaunch any selection (TC.34 parts 1 and 2), as the workbench holds it: the shapes of
- * `GET /console/bench/sessions/{id}/selection` and `POST …/relaunch` (api/app/bench/selection.py, routes.py), and the
- * pure helpers of the selection bar. The API resolves every preset and every typed selection (one place, the bench's
- * and the command's); here the bench only keeps the cells it was given or the PO ticked, and writes them back as the
- * short syntax the API reads (`q01:a q05:b`). No network, no DOM: `node --test` runs lib/bench-selection.test.ts.
+ * Relaunch any selection (TC.34 parts 1 and 2), as the workbench holds it: pure helpers of the selection bar, so
+ * `node --test` runs lib/bench-selection.test.ts without React. A cell is a question in a pane (`q05:b`); each pane
+ * shows one session, so a pane's cells are a selection of that session's questions, resolved and relaunched by the
+ * API (`GET /console/bench/sessions/{id}/selection`, `POST …/relaunch`), the same code as `make eval-assistant
+ * SESSION=<id>`. The bench only keeps the cells it was given or the PO ticked, and writes them back as the short syntax
+ * (`q01 q05:b q07-q09`, `fail:a`) the PO may type, split per pane before it goes to each session.
  */
 
 export type SelectionSlot = "a" | "b";
@@ -11,14 +12,9 @@ export const SELECTION_SLOTS: readonly SelectionSlot[] = ["a", "b"];
 export type Preset = "not_answered" | "fail" | "partial" | "not_pass" | "not_asked" | "all";
 export type CellRef = { question: string; slot: SelectionSlot };
 export type Skip = CellRef & { why: string };
-export type Resolved = { cells: CellRef[]; skipped: Skip[] };
+/** A preset of one session (the API's), and a preset over both panes (its cells per pane). */
+export type SessionPreset = { name: Preset; label: string; questions: string[]; pending: number };
 export type PresetView = { name: Preset; label: string; cells: CellRef[]; pending: number };
-export type SelectionView = { presets: PresetView[]; layers: string[]; resolved: Resolved | null };
-/** How the selection is asked: as a launch asks (alone, or the next turn of each chat's conversation), or each cell
- * after the questions it follows, in a new conversation; into this session or a new one; the writes opt-in. */
-export type RelaunchOptions = { replay: boolean; newSession: boolean; writes: boolean };
-export const DEFAULT_RELAUNCH: RelaunchOptions = { replay: false, newSession: false, writes: false };
-export type Relaunched = { session: { id: number }; queued: number; cells: CellRef[]; followed: CellRef[]; skipped: Skip[] };
 
 /** « q05:b »: a cell's key, as the syntax writes it. */
 export const cellKey = (c: CellRef): string => `${c.question}:${c.slot}`;
@@ -35,40 +31,78 @@ export function toggled(selected: ReadonlySet<string>, cell: CellRef): Set<strin
   return next;
 }
 
-/** The selected cells in the set's order, René A before René B (keys of questions no longer in the set dropped). */
+/** The selection without one pane's cells (that pane's relaunch went out; the other's stay ticked). */
+export function withoutSlot(selected: ReadonlySet<string>, slot: SelectionSlot): Set<string> {
+  return new Set([...selected].filter((key) => !key.endsWith(`:${slot}`)));
+}
+
+/** The selected cells in the set's order, pane A before pane B (keys of questions no longer in the set dropped). */
 export function orderedCells(selected: ReadonlySet<string>, questionIds: readonly string[]): CellRef[] {
   return questionIds.flatMap((question) =>
     SELECTION_SLOTS.filter((slot) => selected.has(`${question}:${slot}`)).map((slot) => ({ question, slot })),
   );
 }
 
-/** The selection written back in the API's syntax: a question in both chats once (« q05 »), else each cell. */
-export function syntaxOf(cells: readonly CellRef[]): string {
-  const slots = new Map<string, SelectionSlot[]>();
-  for (const c of cells) slots.set(c.question, [...(slots.get(c.question) ?? []), c.slot]);
-  return [...slots.entries()].map(([q, s]) => (s.length === SELECTION_SLOTS.length ? q : `${q}:${s[0]}`)).join(" ");
+/** The selection written back in the bar's syntax: a question in both panes once (« q05 »), else each cell. */
+export function syntaxOf(cells: readonly CellRef[], slots: readonly SelectionSlot[] = SELECTION_SLOTS): string {
+  const per = new Map<string, SelectionSlot[]>();
+  for (const c of cells) per.set(c.question, [...(per.get(c.question) ?? []), c.slot]);
+  return [...per.entries()].map(([q, s]) => (s.length === slots.length && slots.length > 1 ? q : `${q}:${s[0]}`)).join(" ");
 }
 
-/** « 5 turns: 2 in René A, 3 in René B »: the bar's words (the API's `selection.summary`). */
-export function summary(cells: readonly CellRef[]): string {
-  const said = SELECTION_SLOTS.map((s) => [s, cells.filter((c) => c.slot === s).length] as const)
-    .filter(([, n]) => n > 0)
-    .map(([s, n]) => `${n} in René ${s.toUpperCase()}`)
-    .join(", ");
-  return `${cells.length} turn${cells.length === 1 ? "" : "s"}${said ? `: ${said}` : ""}`;
+/** The questions of one pane's cells, in order: that session's `only`. */
+export function onlyOf(cells: readonly CellRef[], slot: SelectionSlot): string {
+  return cells
+    .filter((c) => c.slot === slot)
+    .map((c) => c.question)
+    .join(" ");
 }
 
-/** A preset's count in one chat, or both (null). */
+/** The bar's typed syntax split per pane: a token with `:a` or `:b` goes to that pane, any other to every pane shown.
+ * A pane with nothing is left out. */
+export function splitSyntax(text: string, slots: readonly SelectionSlot[]): Partial<Record<SelectionSlot, string>> {
+  const out: Partial<Record<SelectionSlot, string[]>> = {};
+  for (const token of text.split(/[\s,]+/).filter(Boolean)) {
+    const found = /^(.*):([ab])$/.exec(token);
+    const targets = found ? slots.filter((s) => s === found[2]) : slots;
+    const word = found ? found[1] : token;
+    for (const s of targets) out[s] = [...(out[s] ?? []), word];
+  }
+  return Object.fromEntries(Object.entries(out).map(([s, words]) => [s, words.join(" ")]));
+}
+
+/** Each pane's session presets met as one menu: per preset, its cells in each pane. */
+export function mergePresets(per: Partial<Record<SelectionSlot, readonly SessionPreset[]>>): PresetView[] {
+  const order = (per.a ?? per.b ?? []).map((p) => ({ name: p.name, label: p.label }));
+  return order.map(({ name, label }) => {
+    const cells: CellRef[] = [];
+    let pending = 0;
+    for (const slot of SELECTION_SLOTS) {
+      const found = per[slot]?.find((p) => p.name === name);
+      if (!found) continue;
+      cells.push(...found.questions.map((question) => ({ question, slot })));
+      pending += found.pending;
+    }
+    return { name, label, cells, pending };
+  });
+}
+
+/** How many cells in all and in each pane: the bar's words count them. */
+export function counts(cells: readonly CellRef[]): { total: number; a: number; b: number } {
+  return { total: cells.length, a: cells.filter((c) => c.slot === "a").length, b: cells.filter((c) => c.slot === "b").length };
+}
+
+/** A preset's count in one pane, or both (null). */
 export function presetCount(preset: PresetView, slot: SelectionSlot | null): number {
   return slot === null ? preset.cells.length : preset.cells.filter((c) => c.slot === slot).length;
 }
 
-/** A preset's cells in one chat, or both (null). */
+/** A preset's cells in one pane, or both (null). */
 export function presetCells(preset: PresetView, slot: SelectionSlot | null): CellRef[] {
   return slot === null ? preset.cells : preset.cells.filter((c) => c.slot === slot);
 }
 
-/** « 2 skipped: q01:a running in René A… », the relaunch's skipped cells in a line; null when none. */
+/** « 2 skipped: q01:a running… », the relaunch's skipped cells in a line; null when none. */
 export function skippedLine(skipped: readonly Skip[]): string | null {
   if (skipped.length === 0) return null;
   const shown = skipped.slice(0, 4).map((s) => `${cellKey(s)} ${s.why}`);

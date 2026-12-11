@@ -9,7 +9,6 @@ import {
   listIsStale,
   ofSession,
   ofSet,
-  onlySlot,
   sessionToFollow,
   type SessionActivity,
 } from "./bench-activity.ts";
@@ -17,8 +16,8 @@ import {
 const SET = "qs-20261209-100000-AB12";
 const OTHER = "qs-20261209-110000-CD34";
 
-function session(id: number, setId: string, a: [number, number] = [0, 0], b: [number, number] = [0, 0]): SessionActivity {
-  return { session_id: id, set_id: setId, slots: { a: { queued: a[0], running: a[1] }, b: { queued: b[0], running: b[1] } } };
+function session(id: number, setId: string, queued = 0, running = 0): SessionActivity {
+  return { session_id: id, set_id: setId, queued, running };
 }
 
 test("an idle bench shows no dot and says nothing", () => {
@@ -27,26 +26,24 @@ test("an idle bench shows no dot and says nothing", () => {
   assert.equal(activityText(none), null);
 });
 
-test("running wins over queued, and the words say both, per chat", () => {
-  const chats = ofSession([session(4, SET, [0, 2], [5, 1])], 4);
-  assert.equal(dotState(chats), "running");
-  assert.equal(activityText(chats), "Running: 2 in A, 1 in B · Queued: 5 in B");
-  const waiting = ofSession([session(4, SET, [3, 0])], 4);
+test("running wins over queued, and the words say both", () => {
+  const busy = ofSession([session(4, SET, 5, 1)], 4);
+  assert.equal(dotState(busy), "running");
+  assert.equal(activityText(busy), "1 running · 5 queued");
+  const waiting = ofSession([session(4, SET, 3, 0)], 4);
   assert.equal(dotState(waiting), "queued");
-  assert.equal(activityText(waiting), "Queued: 3 in A");
+  assert.equal(activityText(waiting), "3 queued");
 });
 
 test("a set adds up its sessions, never another set's", () => {
-  const all = [session(1, SET, [0, 1]), session(2, SET, [2, 0], [0, 1]), session(3, OTHER, [9, 0])];
-  assert.equal(activityText(ofSet(all, SET)), "Running: 1 in A, 1 in B · Queued: 2 in A");
+  const all = [session(1, SET, 0, 1), session(2, SET, 2, 1), session(3, OTHER, 9, 0)];
+  assert.equal(activityText(ofSet(all, SET)), "2 running · 2 queued");
   assert.deepEqual(activeSessions(all, SET), [1, 2]);
   assert.equal(activityText(ofSession(all, 7)), null);
 });
 
-test("a deck reads its own chat only", () => {
-  const chats = ofSession([session(4, SET, [1, 0], [0, 1])], 4);
-  assert.equal(activityText(onlySlot(chats, "a")), "Queued: 1 in A");
-  assert.equal(dotState(onlySlot(chats, "b")), "running");
+test("a row the API sends without counts reads as idle", () => {
+  assert.equal(dotState(ofSession([{ session_id: 4, set_id: SET }], 4)), null);
 });
 
 test("the workbench follows the newest session that started, never on opening nor the one in view", () => {

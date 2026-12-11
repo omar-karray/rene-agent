@@ -1,8 +1,8 @@
 "use client";
 
-import { useRef, type KeyboardEvent, type PointerEvent, type RefObject } from "react";
+import { useEffect, useRef, type KeyboardEvent, type PointerEvent, type RefObject } from "react";
 import { cn } from "@/lib/utils";
-import type { SplitLimits } from "@/lib/workspace-layout";
+import { perFrame, splitAt as shareAt, splitBounds, type SplitLimits } from "@/lib/workspace-layout";
 
 /*
  * The hairline between two panes of a workspace, draggable (Flux's feed and backlog, the console's question
@@ -26,8 +26,12 @@ type Props = {
    * sizes back it up). */
   minFirstPx: number;
   minSecondPx: number;
-  /** While dragging: shown, not stored. */
+  /** While dragging: shown, not stored. With `live`, called once as the drag starts (at the current split) and with
+   * null as it ends, so the screen renders twice per drag, not at every move. */
   onPreview: (split: number | null) => void;
+  /** Draws a split straight on the page (a CSS variable on the pane, say), at most once per animation frame, while
+   * the drag lasts: nothing re-renders as the pointer moves; the split is stored on release. */
+  live?: (split: number) => void;
   /** Stored (drag end, keyboard, double-click). */
   onCommit: (split: number) => void;
   /** A folded pane leaves nothing to size: the divider is a plain hairline. */
@@ -50,6 +54,7 @@ export function SplitDivider({
   minFirstPx,
   minSecondPx,
   onPreview,
+  live,
   onCommit,
   disabled,
   label,
@@ -64,13 +69,9 @@ export function SplitDivider({
     return vertical ? rect.width : rect.height;
   }
 
-  function bounds(): [number, number] {
+  function bounds(): readonly [number, number] {
     const rect = frame.current?.getBoundingClientRect();
-    const size = rect ? length(rect) : 0;
-    if (!size) return [limits.min, limits.max];
-    const low = Math.max(limits.min, minFirstPx / size);
-    const high = Math.min(limits.max, 1 - minSecondPx / size);
-    return low < high ? [low, high] : [limits.initial, limits.initial];
+    return splitBounds(limits, rect ? length(rect) : 0, minFirstPx, minSecondPx);
   }
 
   const fit = (value: number) => {
@@ -81,8 +82,16 @@ export function SplitDivider({
   function splitAt(event: PointerEvent<HTMLDivElement>): number {
     const rect = frame.current?.getBoundingClientRect();
     if (!rect || !length(rect)) return split;
-    return fit(vertical ? (event.clientX - rect.left) / rect.width : (event.clientY - rect.top) / rect.height);
+    return vertical ? shareAt(event.clientX, rect.left, rect.width, bounds()) : shareAt(event.clientY, rect.top, rect.height, bounds());
   }
+
+  // A live drag draws once per frame, the latest split winning (lib/workspace-layout.ts `perFrame`).
+  const liveRef = useRef(live);
+  useEffect(() => {
+    liveRef.current = live;
+  });
+  const frames = useRef<ReturnType<typeof perFrame<number>> | null>(null);
+  useEffect(() => () => frames.current?.cancel(), []);
 
   // The whole page shows the resize cursor and selects no text while the divider moves (globals.css).
   const resizing = vertical ? "pane-resizing" : "pane-resizing-rows";
@@ -93,12 +102,17 @@ export function SplitDivider({
     event.currentTarget.setPointerCapture(event.pointerId);
     drag.current = { pointer: event.pointerId, last: split };
     document.documentElement.classList.add(resizing);
+    if (live) {
+      frames.current ??= perFrame((value: number) => liveRef.current?.(value), requestAnimationFrame, cancelAnimationFrame);
+      onPreview(split);
+    }
   }
 
   function onPointerMove(event: PointerEvent<HTMLDivElement>) {
     if (drag.current?.pointer !== event.pointerId) return;
     drag.current.last = splitAt(event);
-    onPreview(drag.current.last);
+    if (live) frames.current?.push(drag.current.last);
+    else onPreview(drag.current.last);
   }
 
   function endDrag(event: PointerEvent<HTMLDivElement>) {
@@ -106,6 +120,7 @@ export function SplitDivider({
     const last = drag.current.last;
     drag.current = null;
     document.documentElement.classList.remove(resizing);
+    frames.current?.flush();
     onCommit(last);
     onPreview(null);
   }

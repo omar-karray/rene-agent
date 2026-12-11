@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING
 
 from langchain_core.language_models.chat_models import BaseChatModel
 
-from app.core.llm.config import ProviderConfig
+from app.core.llm.config import MAX_OUTPUT_TOKENS, ProviderConfig
 from app.core.llm.errors import LLMUnavailable
 
 if TYPE_CHECKING:
@@ -18,7 +18,11 @@ if TYPE_CHECKING:
 
 
 def chat_model(
-    config: ProviderConfig, *, temperature: float = 0.0, transport: httpx2.AsyncBaseTransport | None = None
+    config: ProviderConfig,
+    *,
+    temperature: float = 0.0,
+    max_tokens: int = MAX_OUTPUT_TOKENS,
+    transport: httpx2.AsyncBaseTransport | None = None,
 ) -> BaseChatModel:
     """Build the LangChain chat model of a provider, through its protocol's adapter. `transport`: a recorded
     server in tests (OpenAI-compatible protocol only)."""
@@ -27,7 +31,7 @@ def chat_model(
     if config.protocol == "openai_compatible":
         from app.core.llm.adapters.openai_compatible import openai_compatible
 
-        return openai_compatible(config, temperature=temperature, transport=transport)
+        return openai_compatible(config, temperature=temperature, max_tokens=max_tokens, transport=transport)
     from app.core.llm.adapters.mistral import mistral
 
-    return mistral(config, temperature=temperature)
+    return mistral(config, temperature=temperature, max_tokens=max_tokens)

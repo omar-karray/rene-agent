@@ -1,18 +1,21 @@
-// The bench's session pickers (lib/bench-pickers.ts): sessions newest first, the ticked chips, the chats a session
-// used, a side string the typed field accepts. `node --test` strips the types; no network, no DOM.
+// The bench's session pickers (lib/bench-pickers.ts): sessions newest first, found by name, model or description, the
+// ticked chips, what the typed fields accept. `node --test` strips the types; no network, no DOM.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { answersLine, asPicked, chatsOf, newestFirst, pickedIds, sideOf, toggled, without, type PickableSession } from "./bench-pickers.ts";
+import { answersLine, asPicked, matches, newestFirst, pickedIds, toggled, without, type PickableSession } from "./bench-pickers.ts";
 import { parseSessionIds } from "./bench-results.ts";
 import { parseSide } from "./bench-versus.ts";
 
-const session = (id: number, created_at: string, models: PickableSession["models"] = { a: ["gemma"] }): PickableSession => ({
+const session = (id: number, created_at: string, more: Partial<PickableSession> = {}): PickableSession => ({
   id,
   set_id: id < 200 ? "golden-ranking" : "golden-figures",
-  name: `session ${id}`,
+  name: `gemma-4-${id}`,
+  description: null,
+  provider: "local",
+  model: "google/gemma-4-26b-a4b",
   created_at,
   answers: 3,
-  models,
+  ...more,
 });
 
 test("newestFirst: the latest session first, one launch's repeats by id, the input untouched", () => {
@@ -32,6 +35,15 @@ test("newestFirst: the latest session first, one launch's repeats by id, the inp
   );
 });
 
+test("matches: a session is found by its name, its model or its description, every word typed", () => {
+  const s = session(112, "x", { description: "Tools v1, prompt 18" });
+  assert.equal(matches(s, ""), true);
+  assert.equal(matches(s, "gemma-4-112"), true);
+  assert.equal(matches(s, "local:google"), true);
+  assert.equal(matches(s, "TOOLS v1"), true);
+  assert.equal(matches(s, "tools mistral"), false);
+});
+
 test("toggled: ticks across sets stay in id order; a second tick unticks", () => {
   let picked = toggled([], session(214, "2026-12-09T10:00:00Z"));
   picked = toggled(picked, session(112, "2026-12-08T09:00:00Z"));
@@ -44,8 +56,8 @@ test("toggled: ticks across sets stay in id order; a second tick unticks", () =>
   assert.deepEqual(pickedIds(toggled(picked, session(140, "2026-12-09T10:00:00Z"))), [112, 214]);
 });
 
-test("toggled keeps only what a chip shows (no models, no dates)", () => {
-  assert.deepEqual(toggled([], session(112, "2026-12-08T09:00:00Z")), [{ id: 112, set_id: "golden-ranking", name: "session 112" }]);
+test("toggled keeps only what a chip shows (no model, no dates)", () => {
+  assert.deepEqual(toggled([], session(112, "2026-12-08T09:00:00Z")), [{ id: 112, set_id: "golden-ranking", name: "gemma-4-112" }]);
 });
 
 test("asPicked: what Results reads now, one chip per session, in id order", () => {
@@ -67,27 +79,15 @@ test("without: one chip removed, the others kept", () => {
   assert.deepEqual(pickedIds(without(picked, 999)), [112, 113, 114]);
 });
 
-test("pickedIds reads like the same sessions typed", () => {
+test("pickedIds reads like the same sessions typed; a side is one session's id", () => {
   const picked = toggled(toggled(toggled([], session(114, "x")), session(112, "x")), session(113, "x"));
   assert.deepEqual(pickedIds(picked), parseSessionIds("112, 113, 114"));
-});
-
-test("chatsOf: only the chats that answered, A then B", () => {
-  assert.deepEqual(chatsOf({ models: { b: ["mistral-medium"], a: ["gemma"] } }), ["a", "b"]);
-  assert.deepEqual(chatsOf({ models: { b: ["mistral-medium"] } }), ["b"]);
-  assert.deepEqual(chatsOf({ models: { a: [], b: ["mistral-medium"] } }), ["b"]);
-  assert.deepEqual(chatsOf({ models: {} }), []);
-});
-
-test("sideOf: a whole session or one deck, exactly what the typed field accepts", () => {
-  assert.equal(sideOf(138, null), "138");
-  assert.equal(sideOf(138, "a"), "138:a");
-  assert.equal(sideOf(138, "b"), "138:b");
-  for (const side of [sideOf(138, null), sideOf(138, "a"), sideOf(7, "b")]) assert.equal(parseSide(side), side);
+  assert.equal(parseSide(String(picked[0].id)), 112);
 });
 
 test("answersLine", () => {
   assert.equal(answersLine(0), "no answer yet");
+  assert.equal(answersLine(undefined), "no answer yet");
   assert.equal(answersLine(1), "1 answer");
   assert.equal(answersLine(12), "12 answers");
 });

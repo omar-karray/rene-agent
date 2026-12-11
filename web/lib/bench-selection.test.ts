@@ -1,24 +1,27 @@
 // The workbench's selection bar (lib/bench-selection.ts, TC.34 part 2): cells ticked, ordered, written back in the
-// API's syntax, the bar's words, a preset per chat, the skipped cells in a line. `node --test` strips the types.
+// bar's syntax, split per pane, each pane's presets met, the skipped cells in a line. `node --test` strips the types.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  counts,
   keysOf,
+  mergePresets,
+  onlyOf,
   orderedCells,
   presetCells,
   presetCount,
   skippedLine,
-  summary,
+  splitSyntax,
   syntaxOf,
   toggled,
+  withoutSlot,
   type CellRef,
-  type PresetView,
 } from "./bench-selection.ts";
 
 const IDS = ["q01", "q02", "q03"];
 const cell = (question: string, slot: "a" | "b"): CellRef => ({ question, slot });
 
-test("ticked cells come back in the set's order, René A first, and untick", () => {
+test("ticked cells come back in the set's order, pane A first, and untick", () => {
   let selected = keysOf([cell("q03", "b")]);
   selected = toggled(selected, cell("q01", "b"));
   selected = toggled(selected, cell("q01", "a"));
@@ -27,19 +30,33 @@ test("ticked cells come back in the set's order, René A first, and untick", () 
   assert.deepEqual(orderedCells(toggled(selected, cell("q01", "a")), IDS), [cell("q01", "b"), cell("q03", "b")]);
 });
 
-test("the selection is written back as the API's syntax, both chats once", () => {
+test("the selection is written back as the bar's syntax, both panes once; one pane shown says no pane", () => {
   assert.equal(syntaxOf([cell("q01", "a"), cell("q01", "b"), cell("q03", "b")]), "q01 q03:b");
+  assert.equal(syntaxOf([cell("q01", "a")], ["a"]), "q01:a");
   assert.equal(syntaxOf([]), "");
 });
 
-test("the bar says how many turns in each chat", () => {
-  assert.equal(summary([cell("q01", "a"), cell("q02", "a"), cell("q01", "b"), cell("q02", "b"), cell("q03", "b")]), "5 turns: 2 in René A, 3 in René B");
-  assert.equal(summary([cell("q01", "b")]), "1 turn: 1 in René B");
-  assert.equal(summary([]), "0 turns");
+test("each pane's session gets its own questions", () => {
+  const cells = [cell("q01", "a"), cell("q01", "b"), cell("q03", "b")];
+  assert.equal(onlyOf(cells, "a"), "q01");
+  assert.equal(onlyOf(cells, "b"), "q01 q03");
+  assert.deepEqual(counts(cells), { total: 3, a: 1, b: 2 });
 });
 
-test("a preset is counted and taken per chat or for both", () => {
-  const fail: PresetView = { name: "fail", label: "fail", cells: [cell("q01", "a"), cell("q02", "b"), cell("q03", "b")], pending: 1 };
+test("the typed syntax is split per pane: a suffix names one, none means every pane shown", () => {
+  assert.deepEqual(splitSyntax("q01:a q05 q07-q09, fail:b", ["a", "b"]), { a: "q01 q05 q07-q09", b: "q05 q07-q09 fail" });
+  assert.deepEqual(splitSyntax("fail q02:b", ["a"]), { a: "fail" });
+  assert.deepEqual(splitSyntax("  ", ["a", "b"]), {});
+});
+
+test("each pane's presets meet as one menu, counted per pane or for both", () => {
+  const merged = mergePresets({
+    a: [{ name: "fail", label: "fail", questions: ["q01"], pending: 0 }],
+    b: [{ name: "fail", label: "fail", questions: ["q02", "q03"], pending: 1 }],
+  });
+  assert.equal(merged.length, 1);
+  const [fail] = merged;
+  assert.equal(fail.pending, 1);
   assert.equal(presetCount(fail, null), 3);
   assert.equal(presetCount(fail, "b"), 2);
   assert.deepEqual(presetCells(fail, "a"), [cell("q01", "a")]);
@@ -47,8 +64,14 @@ test("a preset is counted and taken per chat or for both", () => {
 
 test("the skipped cells read in a line, the first four named", () => {
   assert.equal(skippedLine([]), null);
-  const why = "running in René A: not queued twice";
+  const why = "running: not queued twice";
   const many = ["q01", "q02", "q03", "q04", "q05"].map((q) => ({ ...cell(q, "a"), why }));
   assert.equal(skippedLine(many.slice(0, 1)), `1 skipped: q01:a ${why}`);
   assert.match(skippedLine(many) ?? "", /^5 skipped: q01:a .*; and 1 more$/);
+});
+
+test("a pane's relaunch clears its cells only", () => {
+  const both = keysOf([cell("q01", "a"), cell("q01", "b"), cell("q03", "a")]);
+  assert.deepEqual([...withoutSlot(both, "a")], ["q01:b"]);
+  assert.deepEqual([...withoutSlot(both, "b")].sort(), ["q01:a", "q03:a"]);
 });

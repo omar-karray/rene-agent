@@ -1,34 +1,27 @@
-"""The bench from the command line (TC.32, ADR-094): `make eval-assistant` and `make bench-resolve`.
+"""The bench from the command line (TC.32, ADR-094, ADR-120): `make eval-assistant` and `make bench-resolve`.
 
     make bench-resolve [SOURCE=golden|golden:ranking|questions|focus|writes]
-    make eval-assistant SET=golden|golden:<area>|questions|focus|writes|qs-… [MODELS=local,mistral] \
-        [LIMIT=5] [REPEAT=3] [MODE=auto|alone|conversation] [TOOLS=v2] [WRITES=1] [STRICT=1]
-    make eval-assistant SESSION=<id> [ONLY=not_pass|"q01:a q05:b q07-q09"] [CHAT=a|b] [MODELS=…] [MODE=…] \
-        [WRITES=1] [STRICT=1]
+    make eval-assistant SET=golden|golden:<area>|questions|focus|writes|qs-… [MODELS=local,mistral[:model]] \
+        [LIMIT=5] [REPEAT=3] [MODE=auto|alone|conversation] [WRITES=1] [STRICT=1]
+    make eval-assistant SESSION=<id> [ONLY=not_pass|"q01 q05 q07-q09"] [WRITES=1] [STRICT=1]
 
 Both run in copilot-api and talk to the API there (`BENCH_API_URL`, default the container's own uvicorn), so
-there is one bench: a run launched here is a session of the workbench, live on its screen while it runs,
-scored by the same code (`score.py`), compared with the sessions launched from the console. The old runner
-(`evals/assistant/run.py`) asked René outside the bench, with its own scorer: two scores for one chat, which
-never agreed. It is gone; its checks live in `score.py`.
+there is one bench: a run launched here is a session of the console, live on its screen while it runs, scored
+by the same code, compared with the sessions launched from the console.
 
 - **`resolve`** posts `/console/question-sets/resolve`: each lead source resolved on today's state, written as
-  its next version (`resolve.py`), refused while a pipeline run changes the state (the API knows its runs; a
-  separate process would not). It prints what was written, dropped and short, or « unchanged (vN) » for a
-  source whose latest version already holds the same.
-- **`run`** picks the set (a lead source: the latest version of each of its sets; `qs-…`: that set), then
-  launches it (`POST /console/bench/launch`): `MODELS` are the chats, René A then René B (one or two); on a
-  thread set René A is the recording, so each model replays it alone in René B. `MODE=auto` asks in
-  conversation when the set has follow-ups or is a recording, alone otherwise. It waits for the sessions,
-  reads each one's score and JSON export, prints the score and the owner's gates on stderr and the bundle on
-  stdout (the Makefile keeps it as `evals/runs/assistant-<time>.json`). Ctrl-C stops the sessions it
-  launched. `STRICT=1` exits 1 when a gate is not met; without it, gates are reported and the run succeeds.
-- **`run --session <id>`** asks again in an existing session (TC.34 part 3,
-  `POST /console/bench/sessions/{id}/relaunch`): `ONLY` a selection the API resolves as the bench's
-  « Select » menu and field do (`selection.py`: a preset, `fail`, `not_pass:a`, or cells, `q01:a q05 q07-q09`;
-  `all` by default), `CHAT` one chat; each chat on the model of its latest answers in that session unless
-  `MODELS` names them (René A then René B, or the one `CHAT` names). Then it waits and scores that session as
-  a run does; the session's screen shows the turns live.
+  its next version, refused while a pipeline run changes the state. It prints what was written, dropped and
+  short, or « unchanged (vN) » for a source whose latest version already holds the same.
+- **`run`** picks the sets (a lead source: the latest version of each of its sets; `qs-…`: that set), then
+  creates the sessions (`POST /console/bench/sessions`): a session is one model, so each of `MODELS` gets
+  its own on each set (`REPEAT` passes each). `MODE=auto` asks in conversation when the set has follow-ups or
+  is a recording, alone otherwise. It waits for the sessions, reads each one's score and JSON export, prints
+  the score and the target's gates on stderr and the bundle on stdout (the Makefile keeps it as
+  `evals/runs/assistant-<time>.json`). Ctrl-C stops the sessions it made. `STRICT=1` exits 1 when a gate isn't
+  met; without it, gates are reported and the run succeeds.
+- **`run --session <id>`** asks again in a session (`POST /console/bench/sessions/{id}/relaunch`), on
+  its own model: `ONLY` a selection the API resolves as the console's « Select » menu does (`selection.py`: a
+  preset, `fail`, `not_pass`, or questions, `q01 q05 q07-q09`; `all` by default).
 
 Every model call is the bench's: this module only reads, launches and waits.
 """
@@ -47,9 +40,8 @@ from typing import Any, TextIO
 
 import httpx
 
-from app.bench.model import ModelChoice
 from app.core.llm import PROVIDERS
-from app.db.models import BenchMode, BenchSlot
+from app.db.models import BenchMode
 
 API_URL = "http://127.0.0.1:8000"  # copilot-api's own uvicorn, from inside the container
 SETS = "/console/question-sets"
@@ -63,16 +55,24 @@ class BenchCliError(RuntimeError):
 
 
 @dataclass(frozen=True)
+class Model:
+    """A session's model: a provider and, optionally, one of its models (None: the provider's default)."""
+
+    provider: str
+    model: str | None = None
+
+
+@dataclass(frozen=True)
 class Launch:
-    """One launch: a set, its chats and their models, the mode."""
+    """One launch: a set, a model, the mode."""
 
     set_id: str
-    chats: dict[BenchSlot, ModelChoice]
+    model: Model
     mode: BenchMode
 
 
-def parse_models(spec: str, tools: str | None = None) -> list[ModelChoice]:
-    """`local,mistral:mistral-small-latest` → the chats' models, in order; `tools` for each of them."""
+def parse_models(spec: str) -> list[Model]:
+    """`local,mistral:mistral-small-latest` → the models, in order: a session each."""
     out = []
     for part in (p.strip() for p in spec.split(",")):
         if not part:
@@ -80,20 +80,10 @@ def parse_models(spec: str, tools: str | None = None) -> list[ModelChoice]:
         provider, _, model = part.partition(":")
         if provider not in PROVIDERS:
             raise BenchCliError(f"unknown provider {provider!r}: {', '.join(PROVIDERS)}")
-        out.append(ModelChoice.model_validate({"provider": provider, "model": model or None, "tools": tools}))
+        out.append(Model(provider, model or None))
     if not out:
         raise BenchCliError("name at least one model: MODELS=local or MODELS=local,mistral")
     return out
-
-
-def chats_of(models: list[ModelChoice], recording: bool) -> list[dict[BenchSlot, ModelChoice]]:
-    """The launches the models make: one with René A then René B; on a thread set, René A is the recording,
-    so each model replays it alone in René B, a launch each."""
-    if recording:
-        return [{BenchSlot.B: m} for m in models]
-    if len(models) > 2:
-        raise BenchCliError("the bench has two chats: name one or two models")
-    return [dict(zip((BenchSlot.A, BenchSlot.B), models, strict=False))]
 
 
 def mode_of(qs: dict[str, Any], wanted: str) -> BenchMode:
@@ -123,33 +113,35 @@ def latest_sets(client: httpx.Client, wanted: str) -> list[str]:
         return [wanted]
     found = [s for s in _ok(client.get(f"{SETS}/sources")) if wanted in (s["key"], s["kind"])]
     if not found:
-        raise BenchCliError(f"no source {wanted!r}: golden, golden:<area>, questions, focus, writes or qs-…")
+        raise BenchCliError(
+            f"no source {wanted!r}: a source's key or kind ({SETS}/sources lists them) or qs-…"
+        )
     missing = [s["key"] for s in found if not s["versions"]]
     if missing:
         raise BenchCliError(f"{', '.join(missing)} never resolved: run make bench-resolve first")
     return [s["versions"][-1]["set"] for s in found]
 
 
-def launches(client: httpx.Client, set_ids: list[str], models: list[ModelChoice], mode: str) -> list[Launch]:
+def launches(client: httpx.Client, set_ids: list[str], models: list[Model], mode: str) -> list[Launch]:
     out = []
     for set_id in set_ids:
         qs = _ok(client.get(f"{SETS}/sets/{set_id}"))
-        for chats in chats_of(models, qs.get("from_thread") is not None):
-            out.append(Launch(set_id, chats, mode_of(qs, mode)))
+        out += [Launch(set_id, m, mode_of(qs, mode)) for m in models]
     return out
 
 
 def launch(client: httpx.Client, plan: Launch, args: argparse.Namespace) -> dict[str, Any]:
     body = {
         "set_id": plan.set_id,
-        "chats": {slot.value: m.model_dump(exclude_none=True) for slot, m in plan.chats.items()},
+        "provider": plan.model.provider,
+        "model": plan.model.model,
         "mode": plan.mode.value,
         "limit": args.limit,
         "repeat": args.repeat,
         "writes": args.writes,
-        "label": f"make eval-assistant · {datetime.now(UTC):%Y-%m-%d %H:%M}",
+        "description": f"make eval-assistant · {datetime.now(UTC):%Y-%m-%d %H:%M}",
     }
-    return dict(_ok(client.post(f"{BENCH}/launch", json=body)))
+    return dict(_ok(client.post(f"{BENCH}/sessions", json=body)))
 
 
 def wait(
@@ -179,66 +171,51 @@ def stop(client: httpx.Client, session_ids: Sequence[int]) -> None:
         client.post(f"{BENCH}/sessions/{sid}/stop")
 
 
+def _gates(score: dict[str, Any]) -> list[dict[str, Any]]:
+    """The target's gates in a session's score (René's summary names them), none when it has none."""
+    return list((score.get("target") or {}).get("gates") or [])
+
+
 def score_lines(score: dict[str, Any]) -> list[str]:
-    """A session's score as the console shows it: each chat's totals, then its gates."""
-    lines = []
-    for slot, t in score["totals"].items():
-        lines.append(
-            f"  René {slot.upper()}: {t['passed']} passed, {t['partial']} partial, {t['failed']} failed,"
-            f" {t['unchecked']} for the PO, {t['unscored']} unscored"
-        )
-        for g in score.get("gates", {}).get(slot, []):
-            mark = {True: "ok ", False: "NOT", None: " - "}[g["ok"]]
-            lines.append(f"    [{mark}] {g['name']}: {g['value']} ({g['threshold']})")
+    """A session's score as the console shows it: code's totals, the PO's grades, then the gates."""
+    t, g = score["totals"], score["grades"]
+    lines = [
+        f"  {t['passed']} passed, {t['partial']} partial, {t['failed']} failed,"
+        f" {t['unchecked']} for the PO, {t['unscored']} unscored; graded {g['graded']} of {g['answered']}"
+    ]
+    for gate in _gates(score):
+        mark = {True: "ok ", False: "NOT", None: " - "}[gate["ok"]]
+        lines.append(f"    [{mark}] {gate['name']}: {gate['value']} ({gate['threshold']})")
     return lines
 
 
 def gates_met(scores: list[dict[str, Any]]) -> bool:
-    return all(g["ok"] is not False for s in scores for gs in s.get("gates", {}).values() for g in gs)
-
-
-def relaunch_chats(
-    models: list[ModelChoice] | None, chat: BenchSlot | None, recording: bool
-) -> dict[BenchSlot, ModelChoice]:
-    """The chats a relaunch names: none (each chat on the model of its latest answers there, the API's
-    default), or the models given, René A then René B; with `CHAT`, the one model is that chat's; on a thread
-    set, René B's (René A is the recording)."""
-    if not models:
-        return {}
-    slots = [chat] if chat is not None else [BenchSlot.B] if recording else [BenchSlot.A, BenchSlot.B]
-    if len(models) > len(slots):
-        named = f"René {chat.upper()} only" if chat else "René B only: René A is the recording"
-        raise BenchCliError(f"{len(models)} models for {named}: name one")
-    return dict(zip(slots, models, strict=False))
+    return all(gate["ok"] is not False for s in scores for gate in _gates(s))
 
 
 def relaunch(client: httpx.Client, args: argparse.Namespace, err: TextIO) -> dict[str, Any]:
-    """Asks the selection again in the session given (`--session`): the API resolves it and runs it."""
-    if args.limit is not None or args.repeat != 1:
-        raise BenchCliError("LIMIT and REPEAT make new sessions: with SESSION, select with ONLY and CHAT")
-    detail = _ok(client.get(f"{BENCH}/sessions/{args.session}"))
-    set_id = detail["session"]["set_id"]
-    qs = _ok(client.get(f"{SETS}/sets/{set_id}"))
-    chat = BenchSlot(args.chat) if args.chat else None
-    models = parse_models(args.models, args.tools) if args.models else None
-    chats = relaunch_chats(models, chat, qs.get("from_thread") is not None)
-    body = {
-        "only": args.only,
-        "chat": args.chat,
-        "chats": {slot.value: m.model_dump(exclude_none=True) for slot, m in chats.items()},
-        "mode": mode_of(qs, args.mode).value,
-        "writes": args.writes,
-    }
-    made = dict(_ok(client.post(f"{BENCH}/sessions/{args.session}/relaunch", json=body)))
-    cells = " ".join(f"{c['question']}:{c['slot']}" for c in made["cells"])
-    followed = f", after {len(made['followed'])} it follows" if made["followed"] else ""
-    print(
-        f"{set_id} · session {args.session}: {made['queued']} turn(s) ({cells}{followed}), {body['mode']}",
-        file=err,
+    """Asks the selection again in the session given (`--session`), on its own model."""
+    if args.limit is not None or args.repeat != 1 or args.models:
+        raise BenchCliError("a session runs on its own model: with SESSION, select with ONLY only")
+    made = dict(
+        _ok(
+            client.post(
+                f"{BENCH}/sessions/{args.session}/relaunch", json={"only": args.only, "writes": args.writes}
+            )
+        )
     )
+    session = made["session"]
+    followed = f", after {len(made['followed'])} it follows" if made["followed"] else ""
+    asked = " ".join(made["questions"])
+    print(f"{session['set_id']} · {session['name']}: {made['queued']} turn(s) ({asked}{followed})", file=err)
     for s in made["skipped"]:
-        print(f"    skipped {s['question']}:{s['slot']}: {s['why']}", file=err)
-    return {"set_id": set_id, "mode": body["mode"], "skipped": made["skipped"], "ids": [args.session]}
+        print(f"    skipped {s['question']}: {s['why']}", file=err)
+    return {
+        "set_id": session["set_id"],
+        "mode": session["mode"],
+        "skipped": made["skipped"],
+        "ids": [args.session],
+    }
 
 
 def run(client: httpx.Client, args: argparse.Namespace, out: TextIO, err: TextIO) -> int:
@@ -252,14 +229,18 @@ def run(client: httpx.Client, args: argparse.Namespace, out: TextIO, err: TextIO
             bundle.append(relaunch(client, args, err))
             launched = [args.session]
         else:
-            models = parse_models(args.models or "local", args.tools)
-            for plan in launches(client, latest_sets(client, args.set), models, args.mode):
+            for plan in launches(
+                client, latest_sets(client, args.set), parse_models(args.models or "local"), args.mode
+            ):
                 made = launch(client, plan, args)
                 ids = [s["id"] for s in made["sessions"]]
                 launched += ids
+                names = ", ".join(s["name"] for s in made["sessions"])
                 skipped = f", skipped (they write): {', '.join(made['skipped'])}" if made["skipped"] else ""
-                said = f"{made['queued']} turn(s) in session(s) {ids}, {plan.mode.value}{skipped}"
-                print(f"{plan.set_id}: {said}", file=err)
+                print(
+                    f"{plan.set_id}: {made['queued']} turn(s) in {names}, {plan.mode.value}{skipped}",
+                    file=err,
+                )
                 bundle.append(
                     {"set_id": plan.set_id, "mode": plan.mode.value, "skipped": made["skipped"], "ids": ids}
                 )
@@ -316,24 +297,20 @@ def parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="python -m app.bench.cli", description=__doc__.splitlines()[0])
     sub = p.add_subparsers(dest="command", required=True)
     r = sub.add_parser("run", help="launch a set on the bench, wait, print its score")
-    r.add_argument("--set", default=None, help="golden, golden:<area>, questions, focus, writes or qs-…")
+    r.add_argument("--set", default=None, help="a source's key or kind (the target's lead sources) or qs-…")
     r.add_argument("--session", type=int, default=None, help="ask again in this session (no new session)")
     r.add_argument(
-        "--only", default="all", help="with --session: a preset (not_pass:a…) or cells (q01:a q05)"
+        "--only", default="all", help="with --session: a preset (not_pass…) or questions (q01 q05)"
     )
-    r.add_argument(
-        "--chat", choices=[s.value for s in BenchSlot], default=None, help="with --session: one chat"
-    )
-    r.add_argument(
-        "--models",
-        default=None,
-        help="one or two chats: local,mistral[:model]; a run's default local, a session's its latest models",
-    )
-    r.add_argument("--tools", default=None, help="the tool set each chat answers with: v1 or v2")
+    r.add_argument("--models", default=None, help="local,mistral[:model]: a session each (default local)")
     r.add_argument("--limit", type=int, default=None, help="the set's first questions only")
     r.add_argument("--repeat", type=int, default=1, help="passes, a session each")
     r.add_argument("--mode", choices=["auto", *(m.value for m in BenchMode)], default="auto")
-    r.add_argument("--writes", action="store_true", help="ask the questions that write (ASSISTANT_WRITES on)")
+    r.add_argument(
+        "--writes",
+        action="store_true",
+        help="ask the questions that write too (its refusal says how to allow it)",
+    )
     r.add_argument("--strict", action="store_true", help="exit 1 when a gate is not met")
     r.add_argument("--poll", type=float, default=POLL_SECONDS, help=argparse.SUPPRESS)
     s = sub.add_parser("resolve", help="resolve the lead's sources on today's state")
