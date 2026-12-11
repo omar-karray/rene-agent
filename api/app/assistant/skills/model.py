@@ -9,8 +9,7 @@ The file is a YAML front matter between two `---` lines, then the body:
     version: 1                    # moves with any change to the body or the tools (rule 6's spirit)
     tools: [get_items, …]         # its tools: the set's it uses and those it adds (at most `MAX_TOOLS` added)
     mode: Organisation            # optional: the short name René's switch line says (« Je passe en mode … »)
-    loads_on:                     # optional: the actions that load it by itself (rev 2 L6.2)
-      - {kind: change, objects: [request, theme]}
+    loads_on: [merge, move]       # optional: the actions that load it by itself (rev 2 L6.2, `actions.py`)
     ends_on: [analysis_done]      # optional: the events that end it by itself (rev 2 L6.3)
     ---
     The method, in French, step by step, with its rules and invented examples.
@@ -24,9 +23,10 @@ change (`graph/binding.py`). `MAX_TOOLS` counts what it adds, its own tools (`ow
 the set does not bind outside a skill.
 
 **Loaded and ended by itself** (rev 2 L6.2, L6.3, `skills/switch.py`). A skill declares its own triggers,
-never a word list: `loads_on`, the actions that load it (the router's read of the PO's message, and the types
-of the objects they named or pointed at); `ends_on`, the events that end it (`EndEvent`). A skill that
-declares none is started and left by the PO only.
+never a word list: `loads_on`, the actions that load it (`actions.IntentAction`: the router names the action
+of the PO's change, and code checks it against the types of the objects they named or pointed at,
+`actions.fit_action`); `ends_on`, the events that end it (`EndEvent`). An action loads one skill at most; a
+skill that declares none is started and left by the PO only.
 """
 
 import re
@@ -37,7 +37,7 @@ from typing import Literal
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from app.assistant.refs import ObjectType
+from app.assistant.actions import UNCLEAR, IntentAction
 from app.core.yaml_io import safe_load
 
 MAX_TOOLS = 7  # the tools one skill may add to the base set: a small model chooses well among few
@@ -55,17 +55,6 @@ class SkillError(ValueError):
 EndEvent = Literal["analysis_done", "analysis_stopped"]
 
 
-class LoadTrigger(BaseModel):
-    """An action that loads the skill by itself (rev 2 L6.2): the router reads the PO's message as `kind` (a
-    change: a question never loads a skill), and every object they named or pointed at in it is of one of
-    `objects` (at least one named). « analyse FB-12 »: a change on a feedback."""
-
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
-    kind: Literal["change"]
-    objects: frozenset[ObjectType] = Field(min_length=1)
-
-
 class FrontMatter(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -75,7 +64,7 @@ class FrontMatter(BaseModel):
     version: int = Field(ge=1)
     tools: list[str] = Field(min_length=1, max_length=MAX_LISTED)
     mode: str | None = Field(default=None, min_length=2, max_length=30)
-    loads_on: list[LoadTrigger] = Field(default_factory=list)
+    loads_on: list[IntentAction] = Field(default_factory=list)
     ends_on: list[EndEvent] = Field(default_factory=list)
 
     @field_validator("name")
@@ -99,6 +88,15 @@ class FrontMatter(BaseModel):
             raise ValueError("a tool is listed once")
         return value
 
+    @field_validator("loads_on")
+    @classmethod
+    def _actions(cls, value: list[IntentAction]) -> list[IntentAction]:
+        if UNCLEAR in value:
+            raise ValueError("an unclear action loads nothing")
+        if len(set(value)) != len(value):
+            raise ValueError("an action is listed once")
+        return value
+
 
 @dataclass(frozen=True)
 class Skill:
@@ -111,7 +109,7 @@ class Skill:
     tools: tuple[str, ...]
     body: str
     mode: str  # the short name René's switch line says: « Analyse » (its title when the file names none)
-    loads_on: tuple[LoadTrigger, ...] = ()
+    loads_on: tuple[IntentAction, ...] = ()
     ends_on: tuple[EndEvent, ...] = ()
 
     @property

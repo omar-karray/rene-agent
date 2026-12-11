@@ -32,7 +32,7 @@ from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMe
 from app.assistant.answers.answer import wire
 from app.assistant.graph.binding import SKILL_SETS, UNSURE, active_skill, bound_tools
 from app.assistant.graph.events import tell_skill
-from app.assistant.graph.guide import guided_step, session_notes
+from app.assistant.graph.guide import guided_step, skill_context
 from app.assistant.graph.hints import turn_hints
 from app.assistant.graph.prefetch import prefetch
 from app.assistant.graph.proposals import proposals
@@ -306,10 +306,9 @@ async def prepare(state: AssistantState, runtime: Context) -> AssistantState:
     # Inside « Analyser les retours », a free question: René answers, the session waits; he is told where it
     # stands, and what it shows is citable (TC.37).
     skill = active_skill({"focus": before.to_state()}, ctx.toolset)
-    if skill is not None and skill.name == GUIDED_SKILL:
-        guided_notes, guided_refs = await session_notes(ctx.guided)
-        notes += guided_notes
-        seen = merge_refs(seen, guided_refs)
+    skill_notes, skill_refs = await skill_context(ctx.guided, skill)
+    notes += skill_notes
+    seen = merge_refs(seen, skill_refs)
     # Her short « oui » asks for the story René offered on the turn before, for that request only (owner rule
     # C); a « oui » that decided a waiting proposal answered the proposal.
     offered = state.get("offered_draft")

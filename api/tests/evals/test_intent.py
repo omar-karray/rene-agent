@@ -149,8 +149,94 @@ def test_a_relative_value_expects_no_simulation_and_the_agent_loop(
 
 
 def test_a_change_routes_to_the_agent_and_has_no_slots(run: ModuleType, cases: dict[str, Any]) -> None:
-    item = run.score(cases["ch-bascule-must"], _reading("change", confidence="high"))
+    item = run.score(cases["ch-bascule-must"], _reading("change", confidence="high", action="unclear"))
     assert (item["slots_ok"], item["route"], item["fallback"], item["passed"]) == (None, "agent", None, True)
+
+
+@pytest.mark.parametrize(
+    ("case_id", "read", "expected", "ok"),
+    [
+        ("ch-renomme-theme", "rename", "rename", True),
+        ("ch-renomme-theme", "unclear", "rename", False),
+        ("ch-bascule-must", "unclear", "unclear", True),  # a priority: no action of the router's list
+        ("ch-bascule-must", "move", "unclear", False),
+        ("ch-story", "draft_story", "draft_story", True),  # reserved: read and scored, no skill loads
+        ("q-bonjour", None, None, True),  # any other kind names none
+    ],
+)
+def test_a_change_scores_the_action_it_names_beside_its_kind(
+    run: ModuleType, cases: dict[str, Any], case_id: str, read: str | None, expected: str | None, ok: bool
+) -> None:
+    case = cases[case_id]
+    item = run.score(case, _reading(case.kind, confidence="high", action=read))
+    assert (item["read_action"], item["expected_action"], item["action_ok"]) == (read, expected, ok)
+    assert item["passed"] is ok
+
+
+def test_the_phrasing_labels_map_to_the_router_s_actions(run: ModuleType) -> None:
+    """The set's finer labels: `create` is `create_request`; a priority, a need, a bug, a placement are
+    `unclear` (no action of the router's list); a question or a what-if, none."""
+    expected = {c.id: c.expected_action for c in run.load_cases(run.PHRASING)}
+    assert expected["cr-nouvelle-demande"] == "create_request"
+    assert expected["an-lance"] == "analyse" and expected["an-re-analyse-espace"] == "reanalyse"
+    assert expected["or-fusione"] == "merge" and expected["th-supprime-vide"] == "delete_theme"
+    assert {expected[i] for i in ("pr-must-promesse", "pl-range-besoin", "nd-oubli", "bg-severite")} == {
+        "unclear"
+    }
+    assert expected["pt-depuis-hier"] is None and expected["wi-could-sans-accent"] is None
+
+
+def test_a_change_without_its_action_stops_the_load(run: ModuleType) -> None:
+    with pytest.raises(ValueError, match="says its action"):
+        run._case({"id": "x", "why": "a reason", "message": "Passe REQ-1 en Must.", "kind": "change"})
+
+
+def test_the_summary_scores_the_action_over_the_change_cases(run: ModuleType) -> None:
+    def item(case_id: str, expected: str, read: str | None, kind: str = "change") -> dict[str, Any]:
+        return {
+            "round": 1,
+            "id": case_id,
+            "expected": kind,
+            "kind": kind,
+            "kind_ok": True,
+            "source": "model",
+            "simulation": None,
+            "slots_ok": None,
+            "about": None,
+            "about_ok": True,
+            "read_action": read,
+            "expected_action": expected if kind == "change" else None,
+            "action_ok": read == (expected if kind == "change" else None),
+            "route_ok": True,
+            "fallback": None,
+            "passed": True,
+            "seconds": 1.0,
+            "attempts": 1,
+            "refused": None,
+        }
+
+    items = [
+        item("a", "analyse", "analyse"),
+        item("b", "analyse", "unclear"),
+        item("c", "merge", "merge"),
+        item("q", "none", None, kind="question"),  # not counted: a question names no action
+    ]
+    summary = run.summarize(items, [None])
+
+    assert summary["action_exact"] == 0.667
+    assert summary["per_intent_action"] == {
+        "analyse": {"found": 1, "total": 2, "rate": 0.5},
+        "merge": {"found": 1, "total": 1, "rate": 1.0},
+    }
+    assert summary["action_misses"] == [{"id": "b", "round": 1, "expected": "analyse", "read": "unclear"}]
+    # a case read with another action on another round is unstable
+    again = [*items, item("a", "analyse", "reanalyse") | {"round": 2}]
+    assert run.stability(again)["unstable"] == ["a"]
+
+
+def test_both_intent_kinds_show_the_action_column(run: ModuleType) -> None:
+    for kind_id in ("assistant.intent", "assistant.phrasing"):
+        assert "action_exact" in [h.key for h in kind_of(kind_id).headlines]
 
 
 def test_what_a_question_is_about_is_scored_and_a_look_alike_read_as_a_list_fails(
@@ -302,7 +388,8 @@ def test_the_phrasing_set_loads_with_the_action_each_message_asks(run: ModuleTyp
 
     assert len(phrasing) >= 40 and all(c.action for c in phrasing)
     assert {c.kind for c in phrasing} <= {"change", "question", "what_if", "docs"}
-    assert all(c.action is None for c in run.load_cases())  # the intent set labels no action
+    intent = run.load_cases()  # the intent set labels its changes only (rev 2 L6.2)
+    assert all((c.action is not None) == (c.kind == "change") for c in intent)
 
 
 def test_the_summary_counts_the_intent_per_action_when_the_cases_name_one(run: ModuleType) -> None:

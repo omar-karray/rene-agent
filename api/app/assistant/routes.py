@@ -42,10 +42,10 @@ refs, provider, model, seconds, fallback, dropped_links?, tools?, guided?, at}` 
 guided analysis code ran, TC.37), `usage{input_tokens, output_tokens,
 calls, context_tokens, context_window}` (after a
 model's answer, never after a fallback), `skill{name, pinned, by: po|rene, reason: start|auto|end|leave|pin,
-line}` (the thread's skill changed in the turn, or René stayed in a pinned one; `line`: René's, in French,
-None for the PO's own change; also kept in the thread, rev 2 L6, `skills/switch.py`), `error{turn, detail,
-summary, retryable}` (a failed turn, also kept in the thread, ADR-081) and `done{reason:
-answered|stopped|failed}`.
+line, left}` (the thread's skill changed in the turn, or René stayed in a pinned one; `line`: René's, in
+French, None for the PO's own change; `left`: the skill an end or René's switch left, else None; also kept
+in the thread, rev 2 L6, `skills/switch.py`), `error{turn, detail, summary, retryable}` (a failed turn,
+also kept in the thread, ADR-081) and `done{reason: answered|stopped|failed}`.
 
 Each conversation is the signed-in person's (rev 2, ADR-116, `threads.py`): the history lists their own only,
 and every route on another person's thread answers 404 before anything else, never its content or its live

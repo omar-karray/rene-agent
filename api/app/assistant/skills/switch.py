@@ -15,10 +15,13 @@ code's line for the PO, never an AIMessage and never the model's words; the mode
 (`note`). The chat writes the line in French or English from the change's data (`web/lib/i18n/`); `line` is
 the French one, the transcript's.
 
-**Auto-load** (`skill_to_load`, L6.2): from the router's read of the PO's message (its kind, and whether it
-holds: code's own, or the model's at high or medium confidence) and the types of the objects they named or
-pointed at in it; never from a word list. Each skill declares its triggers (`Skill.loads_on`); exactly one
-skill must match, else none loads (two: the action is unclear). A question loads nothing.
+**Auto-load** (`skill_to_load`, L6.2): from the router's read of the PO's change: the action it names
+(`actions.IntentAction`, a closed list in product words) and whether the read holds (code's own, or the
+model's at high or medium confidence), checked by code against the types of the objects they named or
+pointed at in the message (`actions.fit_action`: « analyse REQ-12 » is no analysis); never from a word list.
+Each skill declares the actions that load it (`Skill.loads_on`); exactly one skill must match, else none
+loads. `unclear`, a question, a read that does not hold: nothing loads. A base action (rename, a new request,
+a feedback out of the analysis or back in) loads nothing either: it is bound in every turn (ADR-112).
 **Unload** (`end_skill`, L6.3): on an event the skill declares (`Skill.ends_on`), never while pinned. No
 other rule leaves a skill: the PO's « Quitter », or another skill loaded.
 **Pinned never refuses work** (L6.4): the pin stops the switch only. The turn runs in the pinned skill, whose
@@ -30,8 +33,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict
 
+from app.assistant.actions import UNCLEAR, IntentAction, fit_action
 from app.assistant.memory.focus import Focus
-from app.assistant.refs import ObjectType
 from app.assistant.skills.model import EndEvent, Skill
 from app.assistant.skills.registry import skill_named
 
@@ -55,6 +58,9 @@ class SkillChange(BaseModel):
     by: By
     reason: Reason
     line: str | None  # René's line, in French; None for a change the PO made
+    # the skill the change leaves: set on an end and on René's switch from another skill, else None (the web
+    # names it without guessing: an end's `name` is None)
+    left: str | None = None
 
     def event(self) -> dict[str, Any]:
         """The live event (`type: skill`); the hub adds its `seq` and `run_id`."""
@@ -92,15 +98,17 @@ def start_skill(focus: Focus, name: str) -> tuple[Focus, SkillChange | None]:
 
 
 def skill_to_load(
-    kind: str, holds: bool, named: Collection[ObjectType], skills: Iterable[Skill]
+    action: IntentAction | None, holds: bool, named: Collection[str], skills: Iterable[Skill]
 ) -> Skill | None:
-    """The skill the PO's action loads by itself: the one whose trigger matches the router's read (`kind`,
-    `holds`) and the types of what they `named` or pointed at in the message; None when the read does not
-    hold, nothing is named, or no skill or several match."""
-    if not holds or not named:
+    """The skill the PO's change loads by itself: the one that declares its `action`, once code kept the
+    action against the types of what they `named` or pointed at in the message (`fit_action`); None when the
+    read does not hold, the action is unclear or none (not a change), or no skill or several declare it."""
+    if not holds or action is None:
         return None
-    types = frozenset(named)
-    found = [s for s in skills if any(t.kind == kind and types <= t.objects for t in s.loads_on)]
+    kept = fit_action(action, named)
+    if kept == UNCLEAR:
+        return None
+    found = [s for s in skills if kept in s.loads_on]
     return found[0] if len(found) == 1 else None
 
 
@@ -115,7 +123,7 @@ def load_skill(focus: Focus, wanted: Skill | None) -> tuple[Focus, SkillChange |
         return focus, SkillChange(name=current.name, pinned=True, by="rene", reason="auto", line=line)
     line = SWITCH_LINE.format(mode=wanted.mode)
     return focus.in_skill(wanted.name), SkillChange(
-        name=wanted.name, pinned=False, by="rene", reason="auto", line=line
+        name=wanted.name, pinned=False, by="rene", reason="auto", line=line, left=focus.skill
     )
 
 
@@ -126,4 +134,6 @@ def end_skill(focus: Focus, event: EndEvent) -> tuple[Focus, SkillChange | None]
     if skill is None or event not in skill.ends_on or focus.pinned:
         return focus, None
     line = END_LINE.format(mode=skill.mode)
-    return focus.in_skill(None), SkillChange(name=None, pinned=False, by="rene", reason="end", line=line)
+    return focus.in_skill(None), SkillChange(
+        name=None, pinned=False, by="rene", reason="end", line=line, left=skill.name
+    )

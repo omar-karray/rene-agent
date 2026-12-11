@@ -1,5 +1,7 @@
 """René loads a skill on a clear action, stays in a pinned one, and says so in a line code writes (rev 2 L6.2,
-L6.4, L6.5), offline through the real graph on the scripted chat model, the router on and writes on.
+L6.4, L6.5), offline through the real graph on the scripted chat model, the router on and writes on. The
+router names the action (`actions.py`); the analysis's own load, which opens the guided session, is tested
+in `guided/test_skill_load.py`.
 
 What a test checks: the skill the thread is in after the message, the `skill` event on the stream and its
 entry in the thread, the tools the agent call bound, the note the model read, and that René's line never
@@ -29,7 +31,7 @@ from tests.assistant.support.skills import shipped, unshipped_skill
 from tests.changes.support.fakes import MemoryChangeStore
 from tests.support.fakes import answer_json, tool_call
 
-ANALYSE = "analyse FB-101 stp"  # invented: never the seed's
+NOT_A_REQUEST = "REQ-11 c'est pas une demande, supprime la"  # invented: never the seed's
 RENAME = "Renomme REQ-11 en « Export PDF et PNG »"
 
 
@@ -65,22 +67,30 @@ class SwitchChat(RoutedChat):
         return [str(m.content) for m in state.values["messages"] if isinstance(m, AIMessage)]
 
 
-def test_analyse_fb_n_loads_the_analysis_and_rene_says_so_in_code_s_line() -> None:
-    chat = SwitchChat(intent_json("change"), STOP, answer_json("Je regarde ce retour avec vous."))
-    chat.ask(ANALYSE)
+def test_an_organise_action_loads_the_organiser_and_rene_says_so_in_code_s_line() -> None:
+    chat = SwitchChat(intent_json("change", action="delete_request"), STOP, answer_json("Je regarde REQ-11."))
+    chat.ask(NOT_A_REQUEST)
 
-    assert (chat.focus().skill, chat.focus().pinned) == ("analyser", False)
-    line = "Je passe en mode Analyse."
+    assert (chat.focus().skill, chat.focus().pinned) == ("organiser", False)
+    line = "Je passe en mode Organisation."
     assert chat.skill_events() == [
-        {"type": "skill", "name": "analyser", "pinned": False, "by": "rene", "reason": "auto", "line": line}
+        {
+            "type": "skill",
+            "name": "organiser",
+            "pinned": False,
+            "by": "rene",
+            "reason": "auto",
+            "line": line,
+            "left": None,
+        }
     ]
     assert chat.kinds().index("skill") < chat.kinds().index("answer")  # said before René answers
     [entry] = chat.skill_entries()
     assert (entry["turn"], entry["by"], entry["line"]) == (1, "rene", line)
     # the skill leads this very turn: its tools and the base proposals, its method in the instructions
-    assert chat.offered()[0] == list(V2.bound(True, SKILLS["analyser"].tools))
-    assert "« Analyser les retours » (/analyser, version 3)" in chat.system_seen(1)
-    assert "le code a chargé la compétence « Analyser les retours »" in chat.screen_seen(1)
+    assert chat.offered()[0] == list(V2.bound(True, SKILLS["organiser"].tools))
+    assert "« Organiser les demandes » (/organiser, version 2)" in chat.system_seen(1)
+    assert "le code a chargé la compétence « Organiser les demandes »" in chat.screen_seen(1)
     # never an AIMessage, never the model's words: only code's note in the screen block
     assert all(line not in said for said in chat.said_by_the_model_or_code())
 
@@ -92,25 +102,46 @@ def test_a_question_loads_nothing() -> None:
     assert chat.focus().skill is None and chat.skill_events() == [] and chat.skill_entries() == []
 
 
-def test_nothing_loads_while_the_intent_is_unclear() -> None:
-    chat = SwitchChat(intent_json("change", "low"), STOP, answer_json("Que voulez-vous faire de ce retour ?"))
-    chat.ask(ANALYSE)
+def test_nothing_loads_on_a_read_that_does_not_hold_or_an_unclear_action() -> None:
+    for read in (
+        intent_json("change", "low", action="delete_request"),
+        intent_json("change", action="unclear"),
+    ):
+        chat = SwitchChat(read, STOP, answer_json("Que voulez-vous faire de cette demande ?"))
+        chat.ask(NOT_A_REQUEST)
+
+        assert chat.focus().skill is None and chat.skill_events() == []
+
+
+def test_a_change_with_no_action_named_is_unclear_and_loads_nothing() -> None:
+    chat = SwitchChat(intent_json("change"), STOP, answer_json("Que voulez-vous faire de cette demande ?"))
+    chat.ask(NOT_A_REQUEST)
 
     assert chat.focus().skill is None and chat.skill_events() == []
+    assert next(e for e in chat.events if e["type"] == "intent")["action"] == "unclear"
 
 
-def test_a_change_on_several_kinds_of_objects_loads_nothing() -> None:
-    """« range le besoin de FB-101 dans REQ-11 »: a base action (place), no skill's own."""
-    chat = SwitchChat(intent_json("change"), STOP, answer_json("Je peux vous le proposer."))
+def test_an_action_whose_objects_do_not_fit_is_kept_as_unclear_and_loads_nothing() -> None:
+    """« supprime FB-101 »: a request's deletion read on a feedback; code drops it to `unclear`."""
+    chat = SwitchChat(intent_json("change", action="delete_request"), STOP, answer_json("Je ne peux pas."))
+    chat.ask("supprime FB-101")
+
+    assert chat.focus().skill is None and chat.skill_events() == []
+    assert next(e for e in chat.events if e["type"] == "intent")["action"] == "unclear"
+
+
+def test_a_base_action_loads_nothing() -> None:
+    """« range le besoin de FB-101 dans REQ-11 »: a need placed, no skill's own (`unclear`)."""
+    chat = SwitchChat(intent_json("change", action="unclear"), STOP, answer_json("Je peux vous le proposer."))
     chat.ask("range le besoin de FB-101 dans REQ-11")
 
     assert chat.focus().skill is None and chat.skill_events() == []
 
 
-def test_a_skill_that_ships_nowhere_loads_on_its_own_trigger() -> None:
-    with shipped(unshipped_skill()):
+def test_a_skill_that_ships_nowhere_loads_on_its_own_action() -> None:
+    with shipped(unshipped_skill(extra="loads_on: [rename]\n")):
         chat = SwitchChat(
-            intent_json("change"),
+            intent_json("change", action="rename"),
             tool_call("propose_rename", ref="REQ-11", title="Export PDF et PNG"),
             STOP,
             announcing("Je propose de renommer [la demande](REQ-11) : à vous de décider.", "proposition"),
@@ -124,9 +155,11 @@ def test_a_skill_that_ships_nowhere_loads_on_its_own_trigger() -> None:
 
 
 def test_pinned_rene_does_not_switch_the_base_action_still_runs_and_his_line_says_he_stays() -> None:
-    with shipped(unshipped_skill()):  # the rename would load « story »; the PO pinned « Organiser »
+    with shipped(
+        unshipped_skill(extra="loads_on: [rename]\n")
+    ):  # it would load « story »; « Organiser » pinned
         chat = SwitchChat(
-            intent_json("change"),
+            intent_json("change", action="rename"),
             tool_call("propose_rename", ref="REQ-11", title="Export PDF et PNG"),
             STOP,
             announcing("Je propose de renommer [la demande](REQ-11) : à vous de décider.", "proposition"),
@@ -137,7 +170,15 @@ def test_pinned_rene_does_not_switch_the_base_action_still_runs_and_his_line_say
     assert (chat.focus().skill, chat.focus().pinned) == ("organiser", True)  # no switch
     stay = "Je reste en Organisation (épinglée)."
     assert chat.skill_events() == [
-        {"type": "skill", "name": "organiser", "pinned": True, "by": "rene", "reason": "auto", "line": stay}
+        {
+            "type": "skill",
+            "name": "organiser",
+            "pinned": True,
+            "by": "rene",
+            "reason": "auto",
+            "line": stay,
+            "left": None,
+        }
     ]
     assert chat.offered()[0] == list(V2.bound(True, SKILLS["organiser"].tools))  # the base proposals too
     assert len(chat.store.tables.proposals) == 1  # never refuses work: the rename is proposed
@@ -145,13 +186,15 @@ def test_pinned_rene_does_not_switch_the_base_action_still_runs_and_his_line_say
     assert all(stay not in said for said in chat.said_by_the_model_or_code())
 
 
-def test_unpinned_rene_switches_from_the_skill_the_po_started() -> None:
-    chat = SwitchChat(intent_json("change"), STOP, answer_json("Je regarde ce retour avec vous."))
-    chat.start_in("organiser", pinned=False)
-    chat.ask(ANALYSE)
+def test_unpinned_rene_switches_from_the_skill_the_po_started_and_says_which_one_he_left() -> None:
+    chat = SwitchChat(intent_json("change", action="delete_request"), STOP, answer_json("Je regarde REQ-11."))
+    chat.start_in("point", pinned=False)
+    chat.ask(NOT_A_REQUEST)
 
-    assert chat.focus().skill == "analyser"
-    assert [e["line"] for e in chat.skill_events()] == ["Je passe en mode Analyse."]
+    assert chat.focus().skill == "organiser"
+    [event] = chat.skill_events()
+    assert (event["line"], event["left"]) == ("Je passe en mode Organisation.", "point")
+    assert chat.skill_entries()[0]["left"] == "point"  # the thread keeps it for a reload
 
 
 def test_the_po_s_command_starts_a_skill_even_over_a_pin_and_has_no_line() -> None:
@@ -161,5 +204,13 @@ def test_the_po_s_command_starts_a_skill_even_over_a_pin_and_has_no_line() -> No
 
     assert (chat.focus().skill, chat.focus().pinned) == ("point", False)
     assert chat.skill_events() == [
-        {"type": "skill", "name": "point", "pinned": False, "by": "po", "reason": "start", "line": None}
+        {
+            "type": "skill",
+            "name": "point",
+            "pinned": False,
+            "by": "po",
+            "reason": "start",
+            "line": None,
+            "left": None,
+        }
     ]

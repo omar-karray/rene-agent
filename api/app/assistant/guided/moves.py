@@ -4,12 +4,17 @@ A message is a step of the session, run by code with no model call, when it is:
 
 - the command `/analyser` (a skill command, `skills/commands.py`): open the session: start it, resume it
   when it is stopped, or show the proposal that waits. A feedback key after it (`/analyser FB-412`, what
-  Flux's « Recevoir un retour client » sends) puts that feedback first in a new session;
+  Flux's « Recevoir un retour client » sends) puts that feedback first in a new session. The router's read
+  of an analysis asked in words (« analyse FB-412 », rev 2 L6.2) opens it the same way (`open_step`), from
+  `read_intent` rather than here: that one is the model's read, not code's;
 - a button of the chat's guided entries, sent with the message (`GuidedButton`): the card's Valider,
   Modifier, Plus tard, Sans suite, Modifier le besoin, Réanalyser for the proposal that card shows (Ignorer on
   a card parked before rev 2); « Passer », « Arrêter », « Reprendre »;
 - inside the skill, a whole message that is a typed decision (`domain.changes.typed_decision`: « oui »
   applies, « non » ignores, as for René's own proposals) or one of the session's words (`SESSION_WORDS`).
+  « Arrêter » ends the skill unless it is pinned (rev 2 L6.3, `graph/guide.end_event`): a typed « reprendre »
+  after it is a question for René, not a step; the « Reprendre » button (a `GuidedButton`) or `/analyser`
+  resumes the session (owner, 2026-12-11).
 
 Anything else is a question for René, answered as usual with the skill's read tools: it moves nothing. Only
 the PO's own message and her click are read, never a tool result: a customer text cannot move the session
@@ -172,6 +177,14 @@ def first_feedback(message: str) -> int | None:
     return next(iter(named_feedback(message)), None)
 
 
+def open_step(named: list[int]) -> Step:
+    """The session opened on the feedback named, in order (the first one first), or on its own queue when
+    none is: `/analyser FB-412`, and the router's analysis read of « analyse FB-412 » (rev 2 L6.2,
+    `graph/read_intent.py`). Feedback already read are asked about first (« je le réanalyse ? »)."""
+    named = list(dict.fromkeys(named))[:NAMED_MAX]
+    return Step(move="open", first=next(iter(named), None), named=named)
+
+
 def answer_to(asked: Asked, message: str) -> Step | None:
     """The PO's typed answer to René's question at a start, or None: « les nouveaux » / « les partiels » to
     `ask_scope`; « oui » to `ask_reanalyse` reads the feedback again, « non » leaves them as they are. The
@@ -213,8 +226,7 @@ def step_of(
             again=button.again,
         )
     if command:
-        named = named_feedback(message)
-        return Step(move="open", first=next(iter(named), None), named=named)
+        return open_step(named_feedback(message))
     if not in_skill:
         return None
     if asked is not None and (answer := answer_to(asked, message)) is not None:

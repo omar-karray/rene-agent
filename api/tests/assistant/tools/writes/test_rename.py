@@ -141,7 +141,13 @@ def test_no_proposal_when_the_writes_are_off() -> None:
 def test_the_flag_binds_the_write_tool_and_nothing_applies() -> None:
     for toolset in TOOLSETS.values():  # every set René may bind, today `v2` alone (ADR-110)
         assert "propose_rename" not in toolset.reads and "propose_rename" not in toolset.bound(False)
-        base = {"propose_rename", "propose_priority", "propose_place", "propose_create"}
+        base = {
+            "propose_rename",
+            "propose_priority",
+            "propose_place",
+            "propose_create",
+            "propose_feedback_change",
+        }
         assert set(toolset.bound(True)) == {*toolset.reads, *base}
         skill_only = {"propose_merge", "propose_move", "propose_delete", "propose_theme"}  # in a skill only
         assert not skill_only & set(toolset.bound(True))

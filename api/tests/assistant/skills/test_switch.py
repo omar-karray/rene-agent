@@ -5,6 +5,14 @@ triggers each skill declares in its own `SKILL.md`. The mechanism is generic: a 
 
 import pytest
 
+from app.assistant.actions import (
+    ACTION_OBJECTS,
+    GUIDED_ACTIONS,
+    INTENT_ACTIONS,
+    RESERVED_ACTIONS,
+    IntentAction,
+    fit_action,
+)
 from app.assistant.memory.focus import Focus
 from app.assistant.skills.model import SkillError, parse_skill
 from app.assistant.skills.registry import SKILLS
@@ -26,20 +34,28 @@ ANALYSER, ORGANISER, POINT = SKILLS["analyser"], SKILLS["organiser"], SKILLS["po
 # ── Each skill declares its own triggers ───────────────────────────────────────────────────────────
 
 
-def test_the_shipped_skills_declare_their_triggers_and_ends_in_their_own_files() -> None:
+def test_the_shipped_skills_declare_their_actions_and_ends_in_their_own_files() -> None:
     assert ANALYSER.mode == "Analyse" and ANALYSER.ends_on == ("analysis_done", "analysis_stopped")
-    assert [(t.kind, t.objects) for t in ANALYSER.loads_on] == [("change", frozenset({"feedback"}))]
-    # Organiser and Point: started and left by the PO only (their actions read as the base ones today)
-    assert (ORGANISER.mode, ORGANISER.loads_on, ORGANISER.ends_on) == ("Organisation", (), ())
+    assert ANALYSER.loads_on == ("analyse", "reanalyse")
+    organise = ("merge", "move", "delete_request", "cleanup", "create_theme", "merge_theme", "delete_theme")
+    assert (ORGANISER.mode, ORGANISER.loads_on, ORGANISER.ends_on) == ("Organisation", organise, ())
+    # Point: started and left by the PO only (a question loads nothing; `/point` is the way in)
     assert (POINT.mode, POINT.loads_on, POINT.ends_on) == ("Point du jour", (), ())
+
+
+def test_an_action_loads_one_shipped_skill_at_most_and_the_reserved_ones_none_yet() -> None:
+    declared = [a for s in SKILLS.values() for a in s.loads_on]
+    assert len(declared) == len(set(declared))
+    assert not set(declared) & RESERVED_ACTIONS  # the story skill's, layer 4b
 
 
 @pytest.mark.parametrize(
     "extra",
     [
-        "loads_on:\n  - {kind: question, objects: [feedback]}\n",  # a question never loads a skill
-        "loads_on:\n  - {kind: change, objects: []}\n",  # an action on nothing named loads nothing
-        "loads_on:\n  - {kind: change, objects: [planete]}\n",  # not an object René knows
+        "loads_on: [unclear]\n",  # an unclear action loads nothing
+        "loads_on: [ranger_la_planete]\n",  # not an action the router names
+        "loads_on: [merge, merge]\n",
+        "loads_on:\n  - {kind: change, objects: [feedback]}\n",  # layer 5's trigger: the action names it now
         "ends_on: [story_vanished]\n",  # not an event code sends
     ],
 )
@@ -57,29 +73,69 @@ def test_a_skill_without_a_mode_says_its_title() -> None:
 
 
 @pytest.mark.parametrize(
-    ("kind", "holds", "named", "loaded"),
+    ("action", "holds", "named", "loaded"),
     [
-        ("change", True, ["feedback"], "analyser"),  # « analyse FB-12 »
-        ("change", True, ["feedback", "feedback"], "analyser"),  # « analyse FB-931 et FB-933 »
-        ("change", True, ["story"], "story"),  # the test-only skill, on its own trigger
-        ("change", True, ["request", "story"], "story"),
-        ("change", True, ["feedback", "request"], None),  # « range le besoin de FB-912 dans REQ-405 »: base
-        ("change", True, [], None),  # nothing named: unclear what it acts on
-        ("question", True, ["feedback"], None),  # « que dit FB-948 ? »: a question loads nothing
-        ("what_if", True, ["request"], None),
-        ("change", False, ["feedback"], None),  # a read that does not hold (low, refused): nothing loads
+        ("analyse", True, [], "analyser"),  # « lance l'analyse »: the session's own queue
+        ("analyse", True, ["feedback", "feedback"], "analyser"),  # « analyse FB-931 et FB-933 »
+        ("reanalyse", True, ["feedback"], "analyser"),  # « re analyse FB-937 »
+        ("reanalyse", True, [], None),  # a reread of nothing named: unclear
+        ("analyse", True, ["request"], None),  # « analyse REQ-12 »: René reads feedback, not requests
+        ("merge", True, ["request", "request"], "organiser"),
+        ("move", True, ["request", "theme"], "organiser"),
+        ("delete_request", True, ["request"], "organiser"),
+        ("delete_request", True, ["theme"], None),  # a theme is no request: unclear
+        ("cleanup", True, [], "organiser"),  # « fais le ménage »: the whole backlog
+        ("create_theme", True, ["request", "request"], "organiser"),
+        ("merge_theme", True, ["theme", "theme"], "organiser"),
+        ("delete_theme", True, ["theme"], "organiser"),
+        ("rename", True, ["request"], None),  # a base proposal: bound in every turn
+        ("create_request", True, ["feedback"], None),
+        ("exclude", True, ["feedback"], None),  # « sors FB-939 de l'analyse »: base (owner 2026-12-11)
+        ("include", True, ["feedback"], None),
+        ("draft_story", True, ["request"], "story"),  # the test-only skill, on its own action
+        ("edit_story", True, ["story"], None),  # reserved: no skill declares it
+        ("unclear", True, ["request"], None),  # a priority, a need placed: no skill
+        (None, True, ["feedback"], None),  # not a change: a question loads nothing
+        ("analyse", False, ["feedback"], None),  # a read that does not hold (low, refused): nothing loads
     ],
 )
-def test_a_clear_action_loads_the_one_skill_whose_trigger_matches(
-    kind: str, holds: bool, named: list[str], loaded: str | None
+def test_a_clear_action_loads_the_one_skill_that_declares_it(
+    action: IntentAction | None, holds: bool, named: list[str], loaded: str | None
 ) -> None:
-    found = skill_to_load(kind, holds, named, [*SKILLS.values(), unshipped_skill()])  # type: ignore[arg-type]
+    found = skill_to_load(action, holds, named, [*SKILLS.values(), unshipped_skill()])
     assert (None if found is None else found.name) == loaded
 
 
 def test_two_skills_on_the_same_action_load_neither() -> None:
-    rival = unshipped_skill("rival", "loads_on:\n  - {kind: change, objects: [feedback]}\n")
-    assert skill_to_load("change", True, ["feedback"], [ANALYSER, rival]) is None
+    rival = unshipped_skill("rival", "loads_on: [analyse]\n")
+    assert skill_to_load("analyse", True, ["feedback"], [ANALYSER, rival]) is None
+
+
+@pytest.mark.parametrize(
+    ("action", "named", "kept"),
+    [
+        ("analyse", [], "analyse"),
+        ("analyse", ["feedback"], "analyse"),
+        ("analyse", ["feedback", "request"], "unclear"),  # every object named must fit
+        ("exclude", [], "unclear"),  # it needs the feedback named
+        ("merge", ["request"], "merge"),  # the other one may be the subject
+        ("move", ["theme"], "move"),
+        ("rename", [], "rename"),
+        ("create_request", ["need"], "create_request"),
+        ("create_theme", ["theme"], "unclear"),
+        ("edit_story", ["story"], "edit_story"),
+        ("unclear", [], "unclear"),
+    ],
+)
+def test_code_keeps_an_action_only_when_the_objects_named_fit_it(
+    action: IntentAction, named: list[str], kept: IntentAction
+) -> None:
+    assert fit_action(action, named) == kept
+
+
+def test_every_action_but_unclear_says_what_it_acts_on() -> None:
+    assert set(ACTION_OBJECTS) == set(INTENT_ACTIONS) - {"unclear"}
+    assert set(ANALYSER.loads_on) >= GUIDED_ACTIONS
 
 
 # ── The switch, the pin, the end: René's lines ─────────────────────────────────────────────────────
@@ -89,8 +145,14 @@ def test_rene_switches_with_his_line_and_a_new_skill_starts_unpinned() -> None:
     focus, change = load_skill(Focus(skill="organiser"), ANALYSER)
     assert (focus.skill, focus.pinned) == ("analyser", False)
     assert change == SkillChange(
-        name="analyser", pinned=False, by="rene", reason="auto", line="Je passe en mode Analyse."
+        name="analyser",
+        pinned=False,
+        by="rene",
+        reason="auto",
+        line="Je passe en mode Analyse.",
+        left="organiser",  # the skill the switch left: the web names it without guessing
     )
+    assert load_skill(Focus(), ANALYSER)[1].left is None  # type: ignore[union-attr]  # none was active
     assert load_skill(focus, ANALYSER) == (focus, None)  # already there: no change, no line
     assert load_skill(focus, None) == (focus, None)  # nothing to load: the skill stays (no off-topic rule)
 
@@ -102,13 +164,14 @@ def test_pinned_rene_stays_and_says_so() -> None:
     assert change == SkillChange(
         name="organiser", pinned=True, by="rene", reason="auto", line="Je reste en Organisation (épinglée)."
     )
+    assert change.left is None  # it stays: nothing is left
     assert change.note() is not None and "épinglée par la PO" in change.note()  # type: ignore[operator]
 
 
 def test_the_end_event_unloads_the_skill_that_declares_it_never_while_pinned() -> None:
     focus, change = end_skill(Focus(skill="analyser"), "analysis_stopped")
     assert focus == Focus() and change == SkillChange(
-        name=None, pinned=False, by="rene", reason="end", line="Je quitte le mode Analyse."
+        name=None, pinned=False, by="rene", reason="end", line="Je quitte le mode Analyse.", left="analyser"
     )
     pinned = Focus(skill="analyser").pinned_to(True)
     assert end_skill(pinned, "analysis_done") == (pinned, None)
@@ -121,6 +184,7 @@ def test_the_po_s_own_start_has_no_line_and_no_pin_stops_it() -> None:
     focus, change = start_skill(pinned, "analyser")
     assert (focus.skill, focus.pinned) == ("analyser", False)
     assert change == SkillChange(name="analyser", pinned=False, by="po", reason="start", line=None)
+    assert change.left is None
     assert change.note() is None  # the caller says it (« la PO a lancé … »)
     assert start_skill(focus, "analyser") == (focus, None)
 
@@ -140,6 +204,7 @@ def test_the_lines_are_code_s_french_words_and_the_change_carries_what_the_chat_
         "by": "rene",
         "reason": "auto",
         "line": "Je passe en mode Analyse.",
+        "left": None,
     }
     assert change.entry(3, "2026-12-04T09:00:00+00:00") == {
         "kind": "skill",

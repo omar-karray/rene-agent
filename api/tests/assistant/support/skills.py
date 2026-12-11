@@ -8,7 +8,7 @@ from app.assistant.skills.model import Skill, parse_skill
 from app.assistant.skills.registry import SKILLS
 
 FRONT = "---\nname: {name}\ntitle: Rédiger une story\ndescription: Une description assez longue\nversion: 1\n"
-ON_STORIES = "loads_on:\n  - {kind: change, objects: [story, request]}\n"
+ON_STORIES = "loads_on: [draft_story]\n"
 
 
 def unshipped_skill(name: str = "story", extra: str = ON_STORIES) -> Skill:
@@ -18,9 +18,14 @@ def unshipped_skill(name: str = "story", extra: str = ON_STORIES) -> Skill:
 
 @contextmanager
 def shipped(skill: Skill) -> Iterator[Skill]:
-    """The skill in the registry for the duration of a test, as if a folder of `skills/` held it."""
+    """The skill in the registry for the duration of a test, as if a folder of `skills/` held it; a shipped
+    skill of the same name is replaced, then put back."""
+    before = SKILLS.get(skill.name)
     SKILLS[skill.name] = skill
     try:
         yield skill
     finally:
-        del SKILLS[skill.name]
+        if before is None:
+            del SKILLS[skill.name]
+        else:
+            SKILLS[skill.name] = before

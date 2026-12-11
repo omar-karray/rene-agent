@@ -31,7 +31,7 @@ from app.assistant.guided.port import GuidedSession
 from app.assistant.memory.focus import focus_of, start_turn
 from app.assistant.refs import ObjectRef, Refs, RefType
 from app.assistant.skills.commands import command_in
-from app.assistant.skills.model import EndEvent
+from app.assistant.skills.model import EndEvent, Skill
 from app.assistant.skills.switch import end_skill
 from app.assistant.tools.result import merge_refs
 from app.assistant.tools.sets.toolset import ToolSet
@@ -142,6 +142,15 @@ async def session_notes(port: GuidedSession | None) -> tuple[list[str], Refs]:
     view = await port.view()
     card = None if view.proposal_id is None else await port.proposal(view.proposal_id)
     return [session_note(view, card)], citable(refs_of(view, card))
+
+
+async def skill_context(port: GuidedSession | None, skill: Skill | None) -> tuple[list[str], Refs]:
+    """What René is told of the active skill's state before his tools are bound, in whichever node the skill
+    became active (`prepare`: started or kept; `read_intent`: loaded by code, rev 2 L6.2): inside « Analyser
+    les retours », where the session stands (`session_notes`); any other skill, nothing."""
+    if skill is None or skill.name != SKILL:
+        return [], {}
+    return await session_notes(port)
 
 
 def citable(refs: Sequence[ObjectRef]) -> Refs:
