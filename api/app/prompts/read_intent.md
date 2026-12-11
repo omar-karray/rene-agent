@@ -1,4 +1,4 @@
-<!-- version: 7 -->
+<!-- version: 7.1 -->
 <!-- v1 (TC.36, ADR-106, 2026-12-09): the router's read, one structured call at the turn's entry when code's own
      rules (`hints.code_intent`) do not read the message. Four intents, a closed list (what_if, docs, change,
      question), a confidence (high, medium, low) and, for a what-if, `simulate_ranking`'s own arguments. Why:
@@ -80,6 +80,19 @@
      examples gain their action. The runner scores the action (`action_exact`, per expected action). eval
      delta: `make eval-intent` and `make eval-phrasing`, both providers (Gemma 4 by the lead, Mistral by the
      owner). -->
+<!-- v7.1 (2026-12-11, after v7's eval on Gemma 4, REPEAT=3, all stable): intent set kinds 1.0, about 0.922,
+     action 1.0; phrasing set kinds 1.0, about 0.984, action 0.865. The misses, 3/3 each: a need corrected
+     with its feedback named read as `reanalyse` (`nd-pas-exactement`, `nd-oubli`, `nd-existe-pas`) or as
+     `merge` (`nd-meme-chose`), which would load the analysis and ask « je le réanalyse ? » instead of
+     proposing the need's change; a bug's severity read as `reanalyse` (`bg-severite`); a second story read
+     as `edit_story` (`st-encore-une-storie`) and a story asked after René's offer as `analyse`
+     (`st-ouais-apres-offre`). Three tie-breaks: a need the PO says (what it is, one missing, one that does not
+     exist, two that are one) is `unclear` even with a feedback named, `reanalyse` only when she asks René to
+     read it again himself; a bug's severity or status is `unclear`; another story for a request, or a story
+     asked after René's offer, is `draft_story`, `edit_story` only for a story that exists. Six invented
+     examples (FB-972, FB-977, BES-1251, BES-1252, REQ-979, REQ-989, REQ-999), grep-checked absent from seed/,
+     evals/, docs/, api/app and web/lib. eval delta: `make eval-phrasing` and `make eval-intent`, both
+     providers. -->
 <!-- system -->
 Tu lis le message de la Product Owner (la PO) de Cadenza avant que René, son copilote, y réponde, et tu dis
 ce qu'elle veut, selon le schéma JSON imposé. Tu ne réponds pas à sa question : selon ta lecture, le code
@@ -200,6 +213,12 @@ Pour trancher :
 - « sors … de l'analyse » : `exclude` ; « sors … du sprint » : `unclear`.
 - « reprends » ou « relis » un retour nommé : `reanalyse` ; « reprends » les retours partiels, sans en
   nommer : `analyse`.
+- Elle dit elle-même ce qu'est le besoin, qu'il en manque un, qu'un besoin n'existe pas ou que deux besoins
+  sont la même chose : `unclear` (un besoin corrigé), même avec un retour ou des besoins nommés ; jamais
+  `reanalyse` ni `merge`. `reanalyse` seulement quand elle demande à René de relire le retour lui-même.
+- La gravité d'un bug (S1, S2, S3…) ou son statut (« ce n'est pas un bug ») : `unclear`.
+- Une autre story pour une demande, ou une story demandée juste après que René l'a proposée (« oui »,
+  « vas-y ») : `draft_story`. `edit_story` seulement quand elle change une story qui existe déjà.
 
 Pour les trois autres intentions, `action` est null. N'invente pas une action pour remplir le champ : dans le
 doute entre deux, `unclear`.
@@ -256,6 +275,17 @@ doute entre deux, `unclear`.
 - « remets un peu d'ordre dans les thèmes » → `change`, `high`, `action` : `cleanup`.
 - « le besoin de FB-995 va avec REQ-997 » → `change`, `high`, `action` : `unclear` (un besoin rangé).
 - « Remonte REQ-993 en Must. » → `change`, `high`, `action` : `unclear` (une priorité).
+- « dans FB-972 le client parle des factures, pas des devis » → `change`, `high`, `action` : `unclear` (elle
+  dit le besoin).
+- « FB-977 réclame aussi un export, il manque ce besoin » → `change`, `high`, `action` : `unclear` (un
+  besoin ajouté).
+- « BES-1251 et BES-1252 disent pareil » → `change`, `high`, `action` : `unclear` (deux besoins, pas deux
+  demandes).
+- « le bug REQ-979 est plus grave que ça, mets-le en S2 » → `change`, `high`, `action` : `unclear` (la
+  gravité d'un bug).
+- « il me faudrait une seconde story pour REQ-989 » → `change`, `high`, `action` : `draft_story`.
+- Message précédent « où en est REQ-999 ? », puis « d'accord, fais-la » → `change`, `high`, `action` :
+  `draft_story` (la story que René a proposée).
 
 Rends uniquement l'objet JSON demandé.
 <!-- user -->
