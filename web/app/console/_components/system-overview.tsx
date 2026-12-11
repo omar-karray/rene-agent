@@ -33,7 +33,7 @@ const BLOCKS: readonly Block[] = [
   {
     id: "ai",
     title: "AI",
-    blurb: "Chat models (one per graph, chosen in Settings → Models), embeddings",
+    blurb: "Chat models (one per graph, chosen in Settings → Assignments), embeddings",
     holds: inLayer("ai"),
   },
 ];
@@ -105,13 +105,13 @@ function ComponentCard({ c }: { c: Component }) {
 }
 
 /**
- * Which model answers, in one line, and where to change it: each graph's provider and model live on Settings → Models
+ * Which model answers, in one line, and where to change it: each graph's provider and model live on Settings → Assignments
  * (ADR-062, TC.14).
  */
 function ModelsLink({ active }: { active: string }) {
   return (
     <Link
-      href="/console/settings/models"
+      href="/console/settings/assignments"
       className="inline-flex items-center gap-1 text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
     >
       {`Environment default: ${active}`}

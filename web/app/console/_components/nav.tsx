@@ -22,7 +22,7 @@ import { GeneratorMark } from "@/components/generated";
  * The console's sections, by job (TC.23, ADR-080): « Architecture », a plain link; « Pipeline », one page per stage
  * (`STAGES`, the order the data flows), then what the runs left (Runs, Activity) and the stack's checks (Utilities);
  * « Agent », René's chat and the prompts his graphs send; the dataset generator and the assistant workbench behind
- * « Playground » (TC.13, TC.25, in the generators' amber); « Settings » (Models, Providers). The playground and the reference pages once behind « More » were dropped on
+ * « Playground » (TC.13, TC.25, in the generators' amber); « Settings » (Providers, Models, Assignments). The playground and the reference pages once behind « More » were dropped on
  * 2026-12-08 (ADR-077). « René » on the right opens the product. Below 1024 px all of them sit in one menu, grouped
  * the same way. Same build as René's top bar (the active link underlined on the bar's hairline, a menu's trigger while
  * one of its pages is open), its own mark so the two are never confused.
@@ -55,20 +55,25 @@ const PLAYGROUND: Groups = [
     { href: "/console/questions", label: "Assistant workbench" }, // question sets asked to René's chat, scored
   ],
 ];
-// Settings: which model each graph calls (TC.14), and each provider's configuration, read-only (TC.21).
+// Settings (ADR-121): where models run (Providers), the verified catalog (Models), and which model each graph calls
+// (Assignments, TC.14's page; `/console/settings` opens on it).
 const SETTINGS: Groups = [
   [
-    { href: "/console/settings/models", label: "Models", also: ["/console/settings"] },
     { href: "/console/settings/providers", label: "Providers" },
+    { href: "/console/settings/models", label: "Models" },
+    { href: "/console/settings/assignments", label: "Assignments", also: ["/console/settings"] },
   ],
 ];
 
+/**
+ * A section is active on its page and the pages under it, and on its other addresses (`also`) exactly: an old
+ * address such as `/console/settings` must not light it on every settings page.
+ */
 function useActive() {
   const pathname = usePathname();
   return (s: Section) =>
-    [s.href, ...(s.also ?? [])].some((href) =>
-      href === "/console" ? pathname === href : pathname === href || pathname.startsWith(`${href}/`),
-    );
+    (s.href === "/console" ? pathname === s.href : pathname === s.href || pathname.startsWith(`${s.href}/`)) ||
+    (s.also ?? []).includes(pathname);
 }
 
 /** « René / console » and a « dev · local » tag: the console is the owner's tool, on 127.0.0.1 only. */

@@ -19,11 +19,19 @@ models (`MISTRAL_LAB_MODELS`) beside the product's, so the owner picks the cost 
 batches and Flux's « Recevoir un retour client » (`seedgen.routes.get_llm_factory`), and the question sets
 (`questiongen.routes.writer_of`). `chosen_model` reads a row's choice for them.
 
+Guarded by the catalog (ADR-121): once the router reads the console's catalog, a graph is only given a model
+whose last verification passed that graph's needs (`kit.llm.needs`: the chat's tools and JSON, the others'
+JSON); a model never verified, failed or disabled answers 409 with the reason, and `GET` lists, per graph,
+every model it cannot take and why (`blocked`), so the picker greys them. Providers added in the console are
+listed beside the environment's.
+
 Fixed, never chosen here: embeddings (on the self-hosted server or in process, rule 12), and the PO's own
 choice for the chat, which the app sends with each message and which overrides the `assistant` default for
 that PO.
 """
 
+import logging
+from collections.abc import Awaitable, Callable
 from functools import lru_cache
 from pathlib import Path
 from typing import Annotated, Literal, Protocol
@@ -36,15 +44,18 @@ from app.console.eval_scores import METRICS, EvalScore, latest_scores
 from app.console.graphs import GRAPHS
 from app.core.llm import LLMRouter, ModelChoice, ModelProvider
 from app.core.settings import get_settings
+from app.kit.llm.catalog import Catalog, model_id
+from app.kit.llm.needs import needs_of, unmet
 from app.platform.llm import Router
 
 router = APIRouter(prefix="/console", tags=["console"])
+log = logging.getLogger(__name__)
 
 # The graphs whose model the console chooses, in pipeline order: those that call a chat model for René.
 MODEL_GRAPHS: tuple[str, ...] = ("analyze", "prioritize", "stories", "assistant")
 # The generators chosen here on one provider only (their model, not their provider): after René's graphs.
 MISTRAL_ONLY: tuple[str, ...] = ("seedgen", "questiongen")
-PROVIDERS: tuple[ModelProvider, ...] = ("local", "mistral")
+PROVIDERS: tuple[ModelProvider, ...] = ("local", "mistral")  # the environment's, listed first
 # Why a graph of the registry has no model choice here (any other: « not chosen in the console »).
 FIXED: dict[str, str] = {
     "ingest": "ingest makes no model call",
@@ -73,12 +84,31 @@ def get_evals_dir() -> Path:
     return get_settings().repo_dir / "evals"
 
 
+type CatalogLoader = Callable[[], Awaitable[Catalog | None]]
+
+
+def get_catalog_loader(llm: Router) -> CatalogLoader:
+    """Reads the console's catalog when the router reads it (the live API), else gives None: no guard (the
+    evals, the host's tools, a test's router). A loader, so a request refused for another reason never reads
+    the database."""
+
+    async def load() -> Catalog | None:
+        if not llm.catalogued:
+            return None
+        from app.console.catalog import provider_source  # the catalog's plug imports this module
+
+        return await provider_source().catalog()
+
+    return load
+
+
 Store = Annotated[AssignmentStore, Depends(get_assignment_store)]
 EvalsDir = Annotated[Path, Depends(get_evals_dir)]
+Catalogs = Annotated[CatalogLoader, Depends(get_catalog_loader)]
 
 
 class ProviderChoice(BaseModel):
-    provider: ModelProvider
+    provider: str  # an environment provider or a catalog id
     label: str  # where it runs, as the console names it (`LOCAL_LLM_LABEL`, « Mistral »; TC.21)
     model: str  # the configured default model id ("" when unset)
     models: list[str]  # the models that may be chosen (`MISTRAL_MODELS`; the self-hosted server: its one)
@@ -87,12 +117,17 @@ class ProviderChoice(BaseModel):
 
 class GraphModel(BaseModel):
     graph: str
-    provider: ModelProvider  # what its next run uses
+    provider: str  # what its next run uses: an environment provider or a catalog id
     model: str | None  # the model chosen here; None: the provider's default (`ProviderChoice.model`)
     source: Literal["console", "default"]  # set here, or the environment default
     metrics: list[str]  # what its evals measure; empty: no eval covers this graph (show nothing)
     scores: list[EvalScore]  # the latest kept run per metric, provider and model; absent: not measured
     only: ProviderChoice | None = None  # runs on this provider alone, with these models (`MISTRAL_ONLY`)
+    tools: bool = False  # it needs a model that passed the tool steps (ADR-121)
+    json_schema: bool = True  # it needs a model that passed the JSON step
+    # catalog id (`provider/model`) → why this graph cannot take it (never verified, failed its needs,
+    # disabled); empty without the catalog
+    blocked: dict[str, str] = {}
 
 
 class ModelsView(BaseModel):
@@ -101,7 +136,7 @@ class ModelsView(BaseModel):
     graphs: list[GraphModel]
 
 
-def _choice(llm: LLMRouter, p: ModelProvider) -> ProviderChoice:
+def _choice(llm: LLMRouter, p: str) -> ProviderChoice:
     return ProviderChoice(
         provider=p,
         label=llm.configs[p].label,
@@ -111,9 +146,28 @@ def _choice(llm: LLMRouter, p: ModelProvider) -> ProviderChoice:
     )
 
 
-def _graph_model(graph: str, assigned: dict[str, ModelChoice], llm: LLMRouter, evals: Path) -> GraphModel:
+def _providers(llm: LLMRouter) -> list[str]:
+    """The providers a graph may be given: the environment's, then each enabled console provider."""
+    return [*PROVIDERS, *(p for p, c in llm.configs.items() if p not in PROVIDERS and c.enabled)]
+
+
+def _blocked(graph: str, llm: LLMRouter, catalog: Catalog | None) -> dict[str, str]:
+    """Every model this graph may be offered that it cannot take, and why (ADR-121)."""
+    needs = needs_of(graph)
+    if catalog is None or needs is None:
+        return {}
+    view = llm.for_scope("lab") if graph in MISTRAL_ONLY else llm
+    providers = ["mistral"] if graph in MISTRAL_ONLY else _providers(llm)
+    offered = (model_id(p, m) for p in providers for m in view.allowed(p))
+    return {i: why for i in offered if (why := unmet(needs, catalog.model(i), i)) is not None}
+
+
+def _graph_model(
+    graph: str, assigned: dict[str, ModelChoice], llm: LLMRouter, evals: Path, catalog: Catalog | None = None
+) -> GraphModel:
     chosen = assigned.get(graph)
     only = _choice(llm.for_scope("lab"), "mistral") if graph in MISTRAL_ONLY else None
+    needs = needs_of(graph)
     return GraphModel(
         graph=graph,
         provider=(llm.default if only is None else only.provider) if chosen is None else chosen.provider,
@@ -122,21 +176,29 @@ def _graph_model(graph: str, assigned: dict[str, ModelChoice], llm: LLMRouter, e
         metrics=[m.label for m in METRICS.get(graph, ())],
         scores=latest_scores(evals, graph),
         only=only,
+        tools=needs is not None and needs.tools,
+        json_schema=needs is None or needs.json,
+        blocked=_blocked(graph, llm, catalog),
     )
 
 
 @router.get("/models")
-async def models(llm: Router, store: Store, evals: EvalsDir) -> ModelsView:
+async def models(llm: Router, store: Store, evals: EvalsDir, catalogs: Catalogs) -> ModelsView:
     assigned = await store.all()
+    try:
+        catalog = await catalogs()
+    except Exception:  # the page still lists the choices; a write is guarded again (`assign`)
+        log.warning("console models: the catalog could not be read, nothing is greyed", exc_info=True)
+        catalog = None
     return ModelsView(
         default=llm.default,
-        providers=[_choice(llm, p) for p in PROVIDERS],
-        graphs=[_graph_model(g, assigned, llm, evals) for g in (*MODEL_GRAPHS, *MISTRAL_ONLY)],
+        providers=[_choice(llm, p) for p in _providers(llm)],
+        graphs=[_graph_model(g, assigned, llm, evals, catalog) for g in (*MODEL_GRAPHS, *MISTRAL_ONLY)],
     )
 
 
 class Assignment(BaseModel):
-    provider: ModelProvider | None  # None: back to the environment default
+    provider: str | None  # None: back to the environment default
     model: str | None = None  # one of the provider's allowed models; None: the provider's default
 
     def choice(self) -> ModelChoice | None:
@@ -166,12 +228,35 @@ def refusal(graph: str, body: Assignment, llm: LLMRouter) -> str | None:
     return None
 
 
+def needs_refusal(graph: str, body: Assignment, llm: LLMRouter, catalog: Catalog | None) -> str | None:
+    """Why the catalog refuses `body`'s model for `graph` (its verification did not pass the graph's needs),
+    or None. The provider's default stands for a body naming no model."""
+    needs = needs_of(graph)
+    if catalog is None or needs is None or body.provider is None:
+        return None
+    catalog_id = model_id(body.provider, body.model or llm.model_of(body.provider))
+    if (why := unmet(needs, catalog.model(catalog_id), catalog_id)) is not None:
+        return f"{graph} cannot run on {why}"
+    return None
+
+
 @router.put("/models/{graph}")
-async def assign(graph: str, body: Assignment, llm: Router, store: Store, evals: EvalsDir) -> GraphModel:
-    """Applies to the graph's next run; a run in progress keeps its provider and model."""
+async def assign(
+    graph: str, body: Assignment, llm: Router, store: Store, evals: EvalsDir, catalogs: Catalogs
+) -> GraphModel:
+    """Applies to the graph's next run; a run in progress keeps its provider and model. Guarded by the
+    catalog, failing closed: a catalog that cannot be read refuses the change (503)."""
     if (why := refusal(graph, body, llm)) is not None:
+        raise HTTPException(status_code=409, detail=why)
+    try:
+        catalog = await catalogs()
+    except Exception as e:
+        raise HTTPException(
+            status_code=503, detail=f"the model catalog cannot be read: {type(e).__name__}"
+        ) from e
+    if (why := needs_refusal(graph, body, llm, catalog)) is not None:
         raise HTTPException(status_code=409, detail=why)
     choice = body.choice()
     await store.assign(graph, choice)
     assigned = {} if choice is None else {graph: choice}
-    return _graph_model(graph, assigned, llm, evals)
+    return _graph_model(graph, assigned, llm, evals, catalog)

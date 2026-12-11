@@ -29,10 +29,14 @@ from app.db.models import (
     EvalStatus,
     FeedbackKind,
     Framework,
+    ModelScope,
     Moscow,
     NeedKind,
     NeedOrigin,
     ProposalStatus,
+    ProviderPrivacy,
+    ProviderProtocol,
+    ProviderSource,
     RequestStatus,
     ScoreSource,
     Segment,
@@ -66,6 +70,9 @@ SECTION_5 = {
     "activity_event",
     "eval_run",
     "feedback_claim",
+    "provider",
+    "provider_secret",
+    "model",
 }
 
 
@@ -200,7 +207,6 @@ def test_a_theme_records_the_runs_that_created_and_last_fed_it() -> None:
         ("change_proposal", "status", ProposalStatus),
         ("change_log", "actor", ChangeActor),
         ("change_log", "via", ChangeVia),
-        ("model_assignment", "provider", AssignedProvider),
         ("bench_answer", "slot", BenchSlot),
         ("bench_answer", "mode", BenchMode),
         ("bench_answer", "status", BenchStatus),
@@ -208,7 +214,6 @@ def test_a_theme_records_the_runs_that_created_and_last_fed_it() -> None:
         ("bench_answer", "provider", AssignedProvider),
         ("activity_event", "type", ActivityType),
         ("activity_event", "actor", ActivityActor),
-        ("eval_run", "provider", AssignedProvider),
         ("eval_run", "source", EvalSource),
         ("eval_run", "status", EvalStatus),
         ("feedback_need", "origin", NeedOrigin),
@@ -216,6 +221,10 @@ def test_a_theme_records_the_runs_that_created_and_last_fed_it() -> None:
         ("request", "bug_status", BugStatus),
         ("request", "po_severity", Severity),
         ("change_log", "operation", ChangeOperation),
+        ("provider", "protocol", ProviderProtocol),
+        ("provider", "privacy", ProviderPrivacy),
+        ("provider", "source", ProviderSource),
+        ("model", "scope", ModelScope),
     ],
 )
 def test_vocabularies_are_varchar_with_a_named_check(table: str, column: str, vocabulary: type) -> None:
@@ -400,3 +409,17 @@ def test_a_requests_bug_facts_belong_to_bugs_only() -> None:
             "ck_request_severity_note": "po_severity_note IS NULL OR po_severity IS NOT NULL",
         }.items()
     )
+
+
+def test_the_catalog_holds_providers_their_sealed_keys_and_their_models() -> None:
+    """0030 (ADR-121): a key is ciphertext with its master key's version, gone with its provider; a model is
+    one per provider and served id; an assignment and an eval run hold any catalog provider id."""
+    assert foreign_keys("provider_secret") == {("provider_id", "provider.id")}
+    secret = ddl("provider_secret")
+    assert "ciphertext BYTEA NOT NULL" in secret and "key_version SMALLINT NOT NULL" in secret
+    assert "value" not in secret.lower().replace("key_version", "")
+    assert foreign_keys("model") == {("provider_id", "provider.id")}
+    assert "CONSTRAINT uq_model_provider_id_served_id UNIQUE (provider_id, served_id)" in ddl("model")
+    assert "privacy VARCHAR(11) DEFAULT 'third_party' NOT NULL" in ddl("provider")
+    for table in ("model_assignment", "eval_run"):
+        assert f"ck_{table}_provider" not in ddl(table) and "provider VARCHAR(16)" in ddl(table)

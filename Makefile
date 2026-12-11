@@ -10,7 +10,7 @@ WAIT_TIMEOUT ?= 900
 env_value = $(shell grep -m1 '^$(1)=' .env 2>/dev/null | cut -d= -f2-)
 
 .DEFAULT_GOAL := help
-.PHONY: help setup release auth-activity auth-activity-help prereqs env bootstrap wait status doctor console llm-check storage-check connectors-check pii-check \
+.PHONY: help setup release auth-activity auth-activity-help prereqs env bootstrap wait status doctor console llm-check secrets-rotate storage-check connectors-check pii-check \
         up down restart ps logs build \
         migrate db-check embeddings-pull embeddings-reembed embeddings-parity \
         knowledge-index knowledge-check knowledge-eval \
@@ -129,6 +129,16 @@ plane-password: ## Set the Plane admin password interactively (Plane's reset_pas
 
 llm-check: ## From inside copilot-api: health of every provider + one real structured call on the active one
 	$(COMPOSE) exec copilot-api python -m app.core.llm
+
+secrets-rotate: ## New SECRETS_KEY: re-seal every console provider key, then write .env and restart the API (ADR-121)
+	@new=$$(openssl rand -hex 32); old_version=$$(grep -m1 '^SECRETS_KEY_VERSION=' .env | cut -d= -f2); \
+	version=$$(( $${old_version:-1} + 1 )); \
+	$(COMPOSE) exec -T -e NEW_SECRETS_KEY=$$new -e NEW_SECRETS_KEY_VERSION=$$version \
+	  copilot-api python -m app.console.rotate_keys || exit 1; \
+	for kv in SECRETS_KEY=$$new SECRETS_KEY_VERSION=$$version; do k=$${kv%%=*}; \
+	  if grep -q "^$$k=" .env; then sed -i.bak "s|^$$k=.*|$$kv|" .env && rm -f .env.bak; else echo "$$kv" >> .env; fi; \
+	done; \
+	$(COMPOSE) up -d copilot-api; echo "master key now at version $$version (.env updated, API restarted)"
 
 storage-check: ## From inside copilot-api: health of both storage backends + a put/get/list/delete round trip
 	$(COMPOSE) exec copilot-api python -m app.core.storage

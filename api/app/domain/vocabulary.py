@@ -93,6 +93,12 @@ ActivityType = Literal[
     "story.edited",
     "story.deleted",
     "story.push_failed",
+    # The provider platform (ADR-121): the console's provider and model writes, never a key's value. A graph's
+    # model chosen in the console is `model.assigned` since; older choices stay `settings.changed`.
+    "provider.added",
+    "provider.key_set",
+    "model.verified",
+    "model.assigned",
 ]
 ActivityActor = Literal["po", "rene", "pipeline", "system"]
 

@@ -8,6 +8,7 @@ in the chat. Offline: fakes only, no model, no database.
 """
 
 import asyncio
+import re
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
@@ -86,7 +87,8 @@ def operations() -> Iterator[tuple[str, str, Dependant]]:
         )
         for context in contexts:
             for method in context.methods:
-                yield method, context.path, context.dependant
+                # the schema writes a converter's parameter bare: `{model_id:path}` is `{model_id}` there
+                yield method, re.sub(r"\{(\w+):\w+\}", r"{\1}", context.path), context.dependant
 
 
 def guards(dependant: Dependant) -> set[Callable[..., Any]]:

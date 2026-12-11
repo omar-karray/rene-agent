@@ -56,6 +56,12 @@ ONE_OF_EACH = [
     event(18, "story.edited", "po", refs=("US-8", "REQ-35")),
     event(19, "story.deleted", "po", refs=("US-8", "REQ-35")),
     event(20, "story.push_failed", "po", refs=("US-7", "REQ-34")),
+    event(21, "provider.added", "po", provider="google-ai-studio"),
+    event(22, "provider.key_set", "po", provider="google-ai-studio"),
+    event(
+        23, "model.verified", "po", provider="google-ai-studio", model="google-ai-studio/gemma-x", passed=True
+    ),
+    event(24, "model.assigned", "po", setting="model", graph="stories", provider="mistral", model=None),
 ]
 
 
@@ -82,6 +88,10 @@ def test_every_type_makes_one_fact() -> None:
         ["story US-8 modifiée par la PO (REQ-35)"],
         ["story US-8 supprimée par la PO (REQ-35)"],
         ["story US-7 non envoyée dans Plane (REQ-34)"],
+        ["fournisseur de modèles ajouté : google-ai-studio"],
+        ["clé du fournisseur google-ai-studio changée"],
+        ["modèle google-ai-studio/gemma-x vérifié : réussi"],
+        ["réglage : modèle des stories changé"],
     ]
 
 

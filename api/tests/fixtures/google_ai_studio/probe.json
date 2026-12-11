@@ -1,0 +1,70 @@
+{
+  "_note": "Hand-written in the shape of Google AI Studio's OpenAI-compatible endpoint (v1beta/openai) as the owner's 2026-12-10 probe of gemma-4-26b-a4b-it saw it: model ids prefixed `models/`, the reasoning written as plain `<thought>` text before the answer. No live call made it; re-record on the owner's go (ADR-121).",
+  "models": {
+    "object": "list",
+    "data": [
+      {"id": "models/gemma-4-26b-a4b-it", "object": "model", "owned_by": "google"},
+      {"id": "models/gemma-4-31b-it", "object": "model", "owned_by": "google"}
+    ]
+  },
+  "chat": [
+    {
+      "id": "g-1",
+      "object": "chat.completion",
+      "created": 1765357200,
+      "model": "gemma-4-26b-a4b-it",
+      "choices": [
+        {
+          "index": 0,
+          "finish_reason": "tool_calls",
+          "message": {
+            "role": "assistant",
+            "content": "<thought>The question needs the tide_time tool for Port Vellane.</thought>",
+            "tool_calls": [
+              {
+                "id": "call-1",
+                "type": "function",
+                "function": {"name": "tide_time", "arguments": "{\"harbour\": \"Port Vellane\"}"}
+              }
+            ]
+          }
+        }
+      ],
+      "usage": {"prompt_tokens": 120, "completion_tokens": 30, "total_tokens": 150}
+    },
+    {
+      "id": "g-2",
+      "object": "chat.completion",
+      "created": 1765357201,
+      "model": "gemma-4-26b-a4b-it",
+      "choices": [
+        {
+          "index": 0,
+          "finish_reason": "stop",
+          "message": {
+            "role": "assistant",
+            "content": "<thought>The tool says 06:42. I answer with it.</thought>\n\nThe next high tide at Port Vellane is at 06:42."
+          }
+        }
+      ],
+      "usage": {"prompt_tokens": 160, "completion_tokens": 25, "total_tokens": 185}
+    },
+    {
+      "id": "g-3",
+      "object": "chat.completion",
+      "created": 1765357202,
+      "model": "gemma-4-26b-a4b-it",
+      "choices": [
+        {
+          "index": 0,
+          "finish_reason": "stop",
+          "message": {
+            "role": "assistant",
+            "content": "<thought>Harbour and time, as JSON.</thought>\n{\"harbour\": \"Port Vellane\", \"high_tide\": \"06:42\"}"
+          }
+        }
+      ],
+      "usage": {"prompt_tokens": 90, "completion_tokens": 20, "total_tokens": 110}
+    }
+  ]
+}

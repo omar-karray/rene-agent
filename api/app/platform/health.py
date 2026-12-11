@@ -178,7 +178,7 @@ def provider_verdict(
 
 
 def llm_state(llm: LLMRouter) -> LLMState:
-    return LLMState(active=llm.active, model=llm.configs[llm.active].model or None)
+    return LLMState(active=llm.default, model=llm.configs[llm.default].model or None)
 
 
 # ── Checks ──────────────────────────────────────────────────────────────────────────────────────────
@@ -194,7 +194,7 @@ async def collect_checks(
     limit_s: float = CHECK_TIMEOUT_S,
 ) -> list[Check]:
     """Every check, concurrently. A failing or slow dependency is one `down` check, never a failed call."""
-    required = required_checks(llm.active)
+    required = required_checks(llm.default)
     labels = {**LABELS, "storage": STORAGE_LABELS[storage.active]}
 
     def check(check_id: CheckId, verdict: Verdict, latency_ms: int | None = None) -> Check:
