@@ -33,15 +33,13 @@ export const RENE_SETS = {
   generator: {
     title: "New question set",
     heading: "René's inputs",
-    intro: "Code picks the objects from the live data and computes what a right answer states; the model only words each question.",
     categories: {
       legend: "Categories",
-      all: "all, as the golden sets group them",
       allChip: "All",
       picked: (n: number) => `${n} picked · clear`,
       unavailable: (why: string | null) => `Unavailable: ${why ?? "nothing to deal"}.`,
       goldenOnly: (what: string) => `Golden sets only: ${what}.`,
-      help: "The golden sets' areas (hover one for what it asks and what only the golden sets ask). Picked, only their questions are dealt; a layer none of them serves stays at 0.",
+      help: "None picked: all. Hover one for what it asks.",
     },
     layers: {
       legend: "Layers",
@@ -94,8 +92,6 @@ export const RENE_SETS = {
       "comme en préparation d'un comité produit",
       "avec le vocabulaire d'une PO qui débute",
     ],
-    total: (n: number) => plural(n, "question"),
-    writes: "Reads René's data (read-only); the set is a file of evals/assistant/sets/.",
     blocked: {
       empty: "Move at least one layer above 0.",
       followUps: "Conversation asks follow-ups: move the follow-ups slider above 0.",

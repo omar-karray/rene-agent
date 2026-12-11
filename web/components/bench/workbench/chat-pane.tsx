@@ -107,7 +107,7 @@ export function ChatPane({
             disabled={!sessions?.length}
           >
             <ActionHint hint={session?.description ?? session?.name}>
-              <SelectTrigger size="sm" aria-label={W.picker(slot)} className="h-7 max-w-64 min-w-0 font-mono text-[11px]">
+              <SelectTrigger size="sm" aria-label={W.picker(slot)} className="h-7 max-w-72 shrink-0 font-mono text-[11px]">
                 <SelectValue placeholder={W.noSession}>{session?.name}</SelectValue>
               </SelectTrigger>
             </ActionHint>

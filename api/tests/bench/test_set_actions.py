@@ -102,6 +102,69 @@ def test_the_lead_s_sets_keep_their_place(tmp_path: Path) -> None:
         assert folder_of(tmp_path, GOLD) is None
 
 
+# ── Several sets at once (round 7: the manager's drag and drop, « 3 selected · Move to… · Delete ») ──
+
+OTHER = "qs-20261207-090000-EF01"
+THIRD = "qs-20261207-090000-EF02"
+
+
+def _three_sets(tmp_path: Path) -> None:
+    write_set(tmp_path, question_set(set_id=OTHER))
+    write_set(tmp_path, question_set(set_id=THIRD))
+
+
+def test_several_sets_move_to_a_folder_in_one_call_and_out_of_it(tmp_path: Path) -> None:
+    for bench in bench_client(tmp_path):
+        c = bench.client
+        _three_sets(tmp_path)
+        c.post(f"{SETS}/folders", json={"name": "Gemma"})
+        moved = _json(c.post(f"{SETS}/sets/move", json={"sets": [SET_ID, OTHER], "folder": "Gemma"}))
+        assert [(s["set"], s["folder"]) for s in moved] == [(SET_ID, "Gemma"), (OTHER, "Gemma")]
+        assert folder_of(tmp_path, SET_ID) == folder_of(tmp_path, OTHER) == "Gemma"
+        assert folder_of(tmp_path, THIRD) is None
+        assert _json(c.get(f"{SETS}/folders")) == [{"name": "Gemma", "sets": 2}]
+        out = _json(c.post(f"{SETS}/sets/move", json={"sets": [OTHER], "folder": None}))
+        assert out[0]["folder"] is None and folder_of(tmp_path, OTHER) is None
+
+
+def test_a_move_any_set_refuses_moves_none(tmp_path: Path) -> None:
+    """Every check runs before a file moves: a lead set, an unknown set or folder, and nothing moves."""
+    for bench in bench_client(tmp_path):
+        c = bench.client
+        _three_sets(tmp_path)
+        write_set(tmp_path, question_set(set_id=GOLD, provider="golden"))
+        c.post(f"{SETS}/folders", json={"name": "Gemma"})
+        lead = c.post(f"{SETS}/sets/move", json={"sets": [SET_ID, GOLD], "folder": "Gemma"})
+        assert lead.status_code == 409 and GOLD in lead.json()["detail"]
+        unknown = c.post(
+            f"{SETS}/sets/move", json={"sets": [SET_ID, "qs-20261207-090000-0000"], "folder": "Gemma"}
+        )
+        assert unknown.status_code == 404
+        nowhere = c.post(f"{SETS}/sets/move", json={"sets": [SET_ID], "folder": "Nowhere"})
+        assert nowhere.status_code == 404
+        assert c.post(f"{SETS}/sets/move", json={"sets": [], "folder": "Gemma"}).status_code == 422
+        assert (
+            c.post(f"{SETS}/sets/move", json={"sets": [SET_ID, SET_ID], "folder": "Gemma"}).status_code == 422
+        )
+        assert all(folder_of(tmp_path, s) is None for s in (SET_ID, OTHER, THIRD, GOLD))
+
+
+def test_several_sets_are_deleted_in_one_call_or_none_when_one_is_in_use(tmp_path: Path) -> None:
+    for bench in bench_client(tmp_path):
+        c = bench.client
+        _three_sets(tmp_path)
+        bench.session()  # on SET_ID
+        used = c.post(f"{SETS}/sets/delete", json={"sets": [OTHER, SET_ID]})
+        assert used.status_code == 409 and SET_ID in used.json()["detail"]
+        assert read_set(tmp_path, OTHER).set == OTHER  # nothing deleted
+        write_set(tmp_path, question_set(set_id=GOLD, provider="golden"))
+        assert c.post(f"{SETS}/sets/delete", json={"sets": [OTHER, GOLD]}).status_code == 409
+        assert c.post(f"{SETS}/sets/delete", json={"sets": []}).status_code == 422
+        assert c.post(f"{SETS}/sets/delete", json={"sets": [OTHER, THIRD]}).status_code == 204
+        assert not list(tmp_path.rglob(f"{OTHER}.yaml")) and not list(tmp_path.rglob(f"{THIRD}.yaml"))
+        assert c.post(f"{SETS}/sets/delete", json={"sets": [OTHER]}).status_code == 404
+
+
 # ── « Edit set », saved once ────────────────────────────────────────────────────────────────────────
 
 

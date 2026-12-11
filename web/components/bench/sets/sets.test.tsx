@@ -1,8 +1,9 @@
 /**
- * The question sets on fake data (the bench's generic part, round 6): the card (a folder selector and that folder's
- * sets, « Manage sets », « New set ▾ »); the side panel's list (the folder tree, each set's actions, the drafts), the
- * delete confirmation, the folder form; « Edit set » and a draft's « Save set »; the generator's four sections with
- * their labels aligned; the pure groups and draft. No network: the queries are seeded or left pending.
+ * The question sets on fake data (the bench's generic part, rounds 6 and 7): the card (a folder selector and that
+ * folder's sets, « Manage sets », « New set ▾ »); the manager's two panes (the places, the rows with their actions in
+ * words, a drop moving sets, the selection bar, the delete confirmation, the lead's sets read-only, a folder renamed in
+ * place); « Edit set » and a draft's « Save set » in the modal standard; the generator's three steps, labels above;
+ * the pure rules. No network: the queries are seeded or left pending.
  */
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -14,14 +15,17 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { PLAIN, TargetProvider } from "../target";
 import { SETS_KEY, type Draft, type GeneratorView, type PromptPreview } from "./api";
 import { ONE_SET, SETS, summary } from "./fixtures";
-import { canSendFolder, cleanFolder, FolderForm } from "./folders";
 import { FORM_GRID, FormGrid, Row } from "./form-grid";
 import { GeneratorPanel, PromptView } from "./generator-view";
 import { setGroups } from "./groups";
 import { DRAFT_KEY, DraftView, SetEditView } from "./set-editor";
 import { changed, draftOf, editOf, moved, newQuestion, nextId } from "./set-draft";
 import { SetsCard } from "./sets-card";
-import { DeleteSetBody, DRAFTS_KEY, SetsManager } from "./sets-manager";
+import { dragged, places, setsOf, sourceOf, tickAll, toMove, type Place } from "./manager-model";
+import { dropHandler } from "./manager-places";
+import { SelectionBar } from "./manager-rows";
+import { deleteWords, DRAFTS_KEY, SetsManagerFrame, useSetsManager, type ManagerState } from "./sets-manager";
+import { viewSize } from "./sets-dialog";
 
 const noop = () => {};
 const FOLDERS = [{ name: "Ranking", sets: 1 }, { name: "Empty", sets: 0 }];
@@ -65,11 +69,11 @@ test("the groups: the folders (even empty), then no folder, then the lead's; old
   assert.ok(setGroups(LISTED, FOLDERS, { older: false, inUse: SETS[2].set }).at(-1)?.sets.some((s) => s.set === SETS[2].set));
 });
 
-test("the card: the folder of the set in use and its sets only, « Manage sets », « New set ▾ », « Set ▾ »", () => {
+test("the card: the folder of the set in use and its sets only, « Manage sets », « New set ▾ », « This set ▾ »", () => {
   const html = render(card());
   assert.match(html, /aria-label="Question sets"/);
-  assert.match(html, /aria-label="Folder in view"/);
-  assert.match(html, /aria-label="Question sets in No folder"/);
+  assert.match(html, /<label[^>]*>Folder<select/);
+  assert.match(html, /aria-label="Question sets in Not in a folder"/);
   assert.match(html, /aria-current="true" aria-label="Open Themes and requests in the workbench"/);
   assert.match(html, /aria-label="Edit Themes and requests"/);
   assert.match(html, />conversation</);
@@ -79,7 +83,7 @@ test("the card: the folder of the set in use and its sets only, « Manage sets �
   assert.doesNotMatch(html, /Golden · ranking/);
   assert.match(html, /Manage sets/);
   assert.match(html, /New set/);
-  assert.match(html, />Set</);
+  assert.match(html, />This set</);
   // A set of a folder in use: that folder shows.
   const inFolder = render(card({ setId: "qs-20261210-090000-FOLD" }));
   assert.match(inFolder, /aria-label="Question sets in Ranking"/);
@@ -91,55 +95,143 @@ test("with no set and no folder, the card says so", () => {
   assert.match(html, /No question set yet: generate or import one\./);
 });
 
-test("folders: a French name may be sent (round 6's root cause: the ASCII-only gate), the API judges the rest", () => {
-  assert.equal(canSendFolder("Thèmes clés", null), true);
-  assert.equal(canSendFolder("  l’équipe   produit ", null), true);
-  assert.equal(cleanFolder("  l’équipe   produit "), "l’équipe produit");
-  assert.equal(canSendFolder("   ", null), false);
-  assert.equal(canSendFolder("Ranking ", "Ranking"), false);
-  const html = render(<FolderForm renaming={null} onDone={noop} />);
-  assert.match(html, /aria-label="Folder name"/);
-  assert.match(html, /Letters of any language, digits, spaces, apostrophes, _ or -; at most 40 characters\./);
-});
+const MINE = [
+  summary({ set: "qs-20261210-090000-FOLD", title: "In a folder", folder: "Ranking" }),
+  summary({ set: "qs-20261210-090000-FLD2", title: "Also in it", folder: "Ranking", questions: 4 }),
+  ...SETS,
+];
+const RANKING = [{ name: "Ranking", sets: 2 }, { name: "Empty", sets: 0 }];
 
-const manager = (more: Partial<Parameters<typeof SetsManager>[0]> = {}) => (
-  <SetsManager sets={LISTED} folders={FOLDERS} setId={SETS[0].set} older={false} onOpen={noop} onEdit={noop} onDraft={noop} onDuplicated={noop} onRecorded={noop} {...more} />
-);
-
-test("the panel's list: the folder tree, a folder renamed or deleted once empty, each set's actions", () => {
-  const html = render(manager(), (c) => c.setQueryData(DRAFTS_KEY, []));
-  for (const group of ["Ranking", "Empty", "No folder", "The lead&#x27;s sets"]) assert.match(html, new RegExp(`>${group}</span>`));
-  assert.match(html, /New folder/);
-  assert.match(html, /aria-label="Rename Ranking"/);
-  assert.match(html, /aria-label="Delete Ranking"[^>]*disabled=""|disabled=""[^>]*aria-label="Delete Ranking"/); // holds a set
-  assert.match(html, /aria-label="Delete Empty"/);
-  assert.doesNotMatch(html, /aria-label="Delete Empty"[^>]*disabled=""/);
-  for (const action of ["Edit", "Duplicate", "Move", "Delete", "Open"]) assert.match(html, new RegExp(`aria-label="${action} Themes and requests`));
-  assert.match(html, /aria-label="Record its session: the answers given in A real talk/);
-  // The lead's set: View and Duplicate, never Edit, Move or Delete.
-  assert.match(html, /aria-label="View Golden · ranking"/);
-  assert.match(html, /aria-label="Duplicate Golden · ranking"/);
-  assert.doesNotMatch(html, /aria-label="(Edit|Delete|Move) Golden · ranking/);
-});
-
-test("the panel's list starts with the drafts not saved yet", () => {
-  const drafts = [{ id: "qs-20261211-100000-DRFT", origin: "generated" as const, title: "Brouillon", questions: 4, folder: null, created_at: "2026-12-11T10:00:00Z" }];
-  const html = render(manager(), (c) => c.setQueryData(DRAFTS_KEY, drafts));
-  assert.match(html, /Drafts, not saved/);
-  assert.match(html, /aria-label="Open the draft Brouillon"/);
-  assert.ok(html.indexOf("Drafts, not saved") < html.indexOf(">Ranking</span>"));
-});
-
-test("deleting a set asks first: « Delete set X? N questions. »", () => {
-  const html = render(
-    <Dialog>
-      <DeleteSetBody s={SETS[0]} onDone={noop} />
-    </Dialog>,
+/** The manager on fake sets, its state as the hook makes it, then `more` laid over it (ticks, a folder renamed…). */
+function Manager({ more = {}, setId = SETS[0].set }: { more?: Partial<ManagerState>; setId?: string | null }) {
+  const state = useSetsManager({ sets: MINE, folders: RANKING, setId, older: false }, { onOpen: noop, onEdit: noop, onDraft: noop, onDuplicated: noop, onRecorded: noop });
+  return (
+    <Dialog open>
+      <SetsManagerFrame state={{ ...state, ...more }} onClose={noop} />
+    </Dialog>
   );
-  assert.match(html, /Delete set Themes and requests\?/);
-  assert.match(html, /12 questions\./);
-  assert.match(html, />Delete set</);
-  assert.match(html, />Cancel</);
+}
+const manager = (more: Partial<ManagerState> = {}, setId?: string | null) =>
+  render(<Manager more={more} setId={setId} />, (c) => {
+    c.setQueryData(DRAFTS_KEY, []);
+    c.setQueryData([...SETS_KEY, "folders"], RANKING);
+  });
+
+/** The markup of one row (from its `data-set` to the next row). */
+const rowOf = (html: string, id: string) => {
+  const start = html.indexOf(`data-set="${id}"`);
+  assert.ok(start >= 0, `no row ${id}`);
+  const next = html.indexOf("data-set=", start + 1);
+  return html.slice(start, next < 0 ? undefined : next);
+};
+
+test("the manager's places: All sets, each folder with its count, the sets in none, the lead's; drops only on folders", () => {
+  const listed = places(MINE, RANKING, 0);
+  assert.deepEqual(
+    listed.map((p) => [p.key, p.count, p.droppable]),
+    [
+      ["all", 7, false],
+      ["folder:Ranking", 2, true],
+      ["folder:Empty", 0, true],
+      ["none", 3, true],
+      ["lead", 2, false],
+    ],
+  );
+  assert.equal(places(MINE, RANKING, 2)[1].key, "drafts");
+  assert.deepEqual(setsOf(MINE, RANKING, "folder:Ranking", "").map((s) => s.set), ["qs-20261210-090000-FOLD", "qs-20261210-090000-FLD2"]);
+  assert.deepEqual(setsOf(MINE, RANKING, "all", "also").map((s) => s.set), ["qs-20261210-090000-FLD2"]);
+  assert.deepEqual(setsOf(MINE, RANKING, "lead", "").map((s) => s.read_only), [true, true]);
+  assert.deepEqual(SETS.map(sourceOf), ["generated", "lead", "lead", "conversation", "copy"]);
+});
+
+test("the manager: two panes, the places on the left, the chosen place's sets as rows with their columns, a search", () => {
+  const html = manager();
+  assert.match(html, /<nav aria-label="Folders"/);
+  for (const place of ["All sets", "Ranking", "Empty", "Not in a folder", "Lead sets"]) assert.match(html, new RegExp(`>${place}</span>`));
+  assert.match(html, /New folder/);
+  assert.match(html, /aria-label="Actions for the folder Ranking"/);
+  // The set in use sits in no folder: that place opens, its rows under their columns.
+  assert.match(html, /aria-current="true"[^>]*>.*?>Not in a folder</);
+  for (const column of ["Name", "Questions", "Source", "Created"]) assert.match(html, new RegExp(`>${column}</span>`));
+  assert.match(html, /placeholder="Search sets"/);
+  const row = rowOf(html, SETS[0].set);
+  assert.match(row, /aria-label="Select Themes and requests"/);
+  assert.match(row, />in use</);
+  assert.match(row, />generated</);
+  // Actions in words, never a row of icons.
+  assert.match(row, /aria-label="Open Themes and requests in the workbench"[^>]*>Open</);
+  assert.match(row, /aria-label="Edit Themes and requests"[^>]*>Edit</);
+  assert.match(row, /aria-label="More actions for Themes and requests"[^>]*>⋯</);
+  assert.doesNotMatch(row, /<svg/);
+  assert.doesNotMatch(html, /In a folder/); // another place's set
+  assert.match(html, />Open in workbench</);
+  assert.match(html, />Close</);
+});
+
+test("the lead's sets: no tick, no menu, Open and Duplicate only, the reason said once", () => {
+  const html = manager({}, SETS[1].set);
+  assert.match(html, /aria-current="true"[^>]*>.*?>Lead sets</);
+  assert.equal(html.match(/Lead sets are read-only: duplicate to change one\./g)?.length, 1);
+  const row = rowOf(html, SETS[1].set);
+  assert.match(row, /data-lead="true"/);
+  assert.match(row, /draggable="false"/);
+  assert.match(row, />Open</);
+  assert.match(row, /aria-label="Duplicate Golden · ranking"[^>]*>Duplicate</);
+  assert.doesNotMatch(row, /type="checkbox"/);
+  assert.doesNotMatch(row, /More actions|>Edit</);
+  // Never ticked by « Select all ».
+  assert.deepEqual([...tickAll(new Set(), MINE)].includes(SETS[1].set), false);
+});
+
+test("a drop on a folder moves the dragged sets there; on « Not in a folder », out of any; elsewhere, nothing", () => {
+  const moves: [string[], string | null][] = [];
+  const move = (ids: string[], folder: string | null) => moves.push([ids, folder]);
+  const event = (ids: string[]) => ({
+    preventDefault: noop,
+    dataTransfer: { getData: (type: string) => (type === "application/x-bench-sets" ? JSON.stringify(ids) : "") } as unknown as DataTransfer,
+  });
+  const [, ranking, , none, lead] = places(MINE, RANKING, 0) as Place[];
+  dropHandler(ranking, move)(event([SETS[0].set]));
+  dropHandler(none, move)(event(["qs-20261210-090000-FOLD", "qs-20261210-090000-FLD2"]));
+  dropHandler(lead, move)(event([SETS[3].set]));
+  dropHandler(ranking, move)({ preventDefault: noop, dataTransfer: { getData: () => "" } as unknown as DataTransfer }); // a text drop
+  assert.deepEqual(moves, [
+    [[SETS[0].set], "Ranking"],
+    [["qs-20261210-090000-FOLD", "qs-20261210-090000-FLD2"], null],
+  ]);
+  // A ticked row carries every tick; an unticked one, itself. A set already there is not moved again.
+  assert.deepEqual(dragged("a", new Set(["a", "b"])), ["a", "b"]);
+  assert.deepEqual(dragged("c", new Set(["a", "b"])), ["c"]);
+  assert.deepEqual(toMove(["qs-20261210-090000-FOLD", SETS[0].set], MINE, "Ranking"), [SETS[0].set]);
+});
+
+test("ticked rows show the bar « N selected · Move to… · Delete… », and the delete asks first", () => {
+  const html = manager({ ticked: new Set([SETS[0].set, SETS[3].set]) });
+  assert.match(html, /data-selection-bar/);
+  assert.match(html, />2 selected</);
+  assert.match(html, />Move to…</);
+  assert.match(html, />Delete…</);
+  assert.match(html, />Clear</);
+  assert.doesNotMatch(manager(), /data-selection-bar/);
+  assert.equal(renderToStaticMarkup(<SelectionBar count={0} onMove={noop} onDelete={noop} onClear={noop} />), "");
+  assert.deepEqual(deleteWords([SETS[0]]), { title: "Delete set Themes and requests?", body: deleteWords([SETS[0]]).body, action: "Delete set" });
+  assert.match(deleteWords([SETS[0]]).body, /^12 questions\./);
+  assert.deepEqual(
+    { ...deleteWords([SETS[0], SETS[3]]), body: deleteWords([SETS[0], SETS[3]]).body.split(".")[0] },
+    { title: "Delete 2 sets?", body: "15 questions in all", action: "Delete 2 sets" },
+  );
+});
+
+test("a folder renamed in place: its name in a field, Enter to save, Esc to cancel; the API's refusal under it", () => {
+  const base = { renaming: "Ranking", creating: false, pending: false, error: null, start: noop, startNew: noop, stop: noop, rename: noop, create: noop, remove: noop };
+  const html = manager({ edit: base });
+  assert.match(html, /aria-label="New name for Ranking"[^>]*value="Ranking"|value="Ranking"[^>]*aria-label="New name for Ranking"/);
+  assert.match(html, /Enter to save, Esc to cancel\./);
+  const refused = manager({ edit: { ...base, error: "a folder 'Empty' exists already" } });
+  assert.match(refused, /role="alert"[^>]*>a folder &#x27;Empty&#x27; exists already</);
+  const creating = manager({ edit: { ...base, renaming: null, creating: true } });
+  assert.match(creating, /aria-label="Folder name"/);
+  assert.match(creating, /Letters of any language/);
 });
 
 test("the draft: moved, a new id, a new question with no tool judged, read back whole, changed or not", () => {
@@ -162,29 +254,32 @@ test("the draft: moved, a new id, a new question with no tool judged, read back 
 });
 
 const editView = (id: string) => (
-  <SetEditView setId={id} summary={LISTED.find((s) => s.set === id)} folders={FOLDERS} layers={[{ id: "objects", label: "Objects" }]} onDone={noop} onDuplicated={noop} />
+  <Dialog open>
+    <SetEditView setId={id} summary={LISTED.find((s) => s.set === id)} folders={FOLDERS} layers={[{ id: "objects", label: "Objects" }]} onClose={noop} onDone={noop} onDuplicated={noop} />
+  </Dialog>
 );
 
-test("Edit set in the panel: name and folder aligned, each question with its layer, order and removal, one Save", () => {
+test("Edit set in the modal: labels above, each question with its layer and its « ⋯ », one « Save set »", () => {
   const html = render(editView(SETS[4].set), (c) => c.setQueryData([...SETS_KEY, "set", SETS[4].set], ONE_SET));
-  assert.deepEqual(rowLabels(html), ["Set name", "Folder"]);
+  assert.match(html, /Edit qs-20261208-120000-COPY/);
+  for (const label of ["Set name", "Folder", "Expected figures", "Expected cites", "New question"]) assert.match(html, new RegExp(`<label[^>]*>${label}</label>`));
   assert.match(html, /placeholder="No title: its id names it"/);
   assert.match(html, /aria-label="q01: layer"/);
-  assert.match(html, /aria-label="Move q02 down"[^>]*disabled=""|disabled=""[^>]*aria-label="Move q02 down"/);
-  assert.match(html, /aria-label="Remove q01"/);
+  assert.match(html, /aria-label="Actions for q02"/);
   assert.match(html, /retours du thème = 16/);
-  assert.match(html, /aria-label="A new question"/);
-  assert.match(html, />Save</);
+  assert.match(html, /data-primary="true"[^>]*>Save set</);
+  assert.match(html, /Nothing changed yet\./); // the primary waits, and says why
   assert.doesNotMatch(html, /Discard/);
 });
 
-test("Edit set on the lead's set: read-only, with « Duplicate to edit » and no Save", () => {
+test("Edit set on the lead's set: read-only, « Duplicate to edit » is the primary", () => {
   const gold = { ...ONE_SET, set: SETS[1].set, title: "Golden · ranking" };
   const html = render(editView(SETS[1].set), (c) => c.setQueryData([...SETS_KEY, "set", SETS[1].set], gold));
-  assert.match(html, /The lead&#x27;s set: read-only so its sessions stay comparable/);
-  assert.match(html, /Duplicate to edit/);
-  assert.doesNotMatch(html, />Save</);
-  assert.doesNotMatch(html, /aria-label="A new question"/);
+  assert.match(html, /Lead sets are read-only so their sessions stay comparable/);
+  assert.match(html, /data-primary="true"[^>]*>Duplicate to edit</);
+  assert.doesNotMatch(html, />Save set</);
+  assert.doesNotMatch(html, /New question/);
+  assert.doesNotMatch(html, /Actions for q01/);
   assert.match(html, /readOnly=""|readonly=""/);
 });
 
@@ -203,19 +298,22 @@ const DRAFT: Draft = {
   },
 };
 
-test("a draft in the panel: every question editable (a conversation's too), its notes, « Save set » and Discard", () => {
-  const html = render(<DraftView draftId={DRAFT.id} folders={FOLDERS} layers={[]} onSaved={noop} onClosed={noop} />, (c) =>
-    c.setQueryData(DRAFT_KEY(DRAFT.id), DRAFT),
+test("a draft in the modal: every question editable (a conversation's too), its notes, « Save set » and « Discard draft »", () => {
+  const html = render(
+    <Dialog open>
+      <DraftView draftId={DRAFT.id} folders={FOLDERS} layers={[]} onClose={noop} onSaved={noop} onClosed={noop} />
+    </Dialog>,
+    (c) => c.setQueryData(DRAFT_KEY(DRAFT.id), DRAFT),
   );
   assert.match(html, />from a conversation</);
   assert.match(html, /1 message without an answer/);
   assert.match(html, /value="Revue du lundi"/);
   assert.match(html, /answered there/);
   assert.match(html, /no answer there \(error\)/);
-  assert.match(html, /aria-label="Remove q01"/);
+  assert.match(html, /aria-label="Actions for q01"/);
   assert.doesNotMatch(html, /aria-label="q01: the question"[^>]*readonly/i);
-  assert.match(html, />Save set</);
-  assert.match(html, /> ?Discard</);
+  assert.match(html, /data-primary="true"[^>]*>Save set</);
+  assert.match(html, />Discard draft</);
 });
 
 const VIEW: GeneratorView = {
@@ -234,42 +332,48 @@ const VIEW: GeneratorView = {
 };
 
 const generator = (more: Partial<Parameters<typeof GeneratorPanel>[0]> = {}) => (
-  <GeneratorPanel
-    inputs={
-      <FormGrid>
-        <Row label="Layers">René&apos;s sliders</Row>
-      </FormGrid>
-    }
-    settings={{ size: 3 }}
-    blocked={null}
-    running={false}
-    job={null}
-    progress={null}
-    folders={FOLDERS}
-    onDraft={noop}
-    {...more}
-  />
+  <Dialog open>
+    <GeneratorPanel
+      inputs={
+        <FormGrid>
+          <Row label="Layers">René&apos;s sliders</Row>
+        </FormGrid>
+      }
+      settings={{ size: 3 }}
+      blocked={null}
+      running={false}
+      job={null}
+      progress={null}
+      folders={FOLDERS}
+      onClose={noop}
+      onDraft={noop}
+      {...more}
+    />
+  </Dialog>
 );
 
-test("the generator: four numbered sections, every label in the same column template, the prompt folded", () => {
+test("the generator: three numbered steps, labels above their controls, the prompt folded, « Generate a draft » the primary", () => {
   const html = render(generator(), (c) => c.setQueryData([...SETS_KEY, "generator"], VIEW));
   const sections = [...html.matchAll(/<section aria-label="([^"]+)" data-section="(\d)"/g)].map((m) => `${m[2]} ${m[1]}`);
-  assert.deepEqual(sections, ["1 What to generate", "2 Model and parameters", "3 Prompt preview", "4 Draft"]);
-  // Aligned: every grid is the one template, and every label sits in its first column.
-  const grids = html.match(/class="grid items-start[^"]*"/g) ?? [];
-  assert.equal(grids.length, 3);
+  assert.deepEqual(sections, ["1 What to generate", "2 Model and parameters", "3 The prompt, as it will be sent"]);
+  const grids = html.match(/class="grid min-w-0[^"]*"/g) ?? [];
+  assert.equal(grids.length, 2);
   for (const g of grids) assert.ok(g.includes(FORM_GRID));
-  assert.deepEqual(rowLabels(html), ["Layers", "Lands in", "Model", "Temperature", "Max tokens"]);
-  assert.match(html, /aria-label="The model that writes the questions"/);
+  assert.deepEqual(rowLabels(html), ["Layers", "Temperature", "Max tokens"]);
+  assert.match(html, /<label[^>]*>The model that writes the questions<\/label>/);
+  // The draft's folder sits in step 1's head, its hint on hover; the range keeps the kit's round ring, no box at rest.
+  assert.match(html, /data-section="1"[\s\S]*?data-hint="The draft&#x27;s folder[^"]*">Lands in<select aria-label="Lands in"/);
+  assert.match(html, /type="range"[^>]*class="[^"]*rounded-full[^"]*outline-none[^"]*focus-visible:ring-2/);
+  assert.match(html, /refused|Cannot write now: no key in .env/);
   assert.match(html, /type="range"[^>]*step="0.05"/);
   assert.match(html, /aria-label="Max tokens: value"/);
-  assert.match(html, /<details class="[^"]*"><summary[^>]*>Prompt preview<\/summary>/); // folded: no open attribute
+  assert.match(html, /<details class="[^"]*"><summary[^>]*>Show the prompt<\/summary>/); // folded: no open attribute
   assert.match(html, /as it will be sent, no model called/);
-  assert.match(html, />Generate a draft</);
+  assert.match(html, /data-primary="true"[^>]*>Generate a draft</);
   const blocked = render(generator({ settings: { size: 0 }, blocked: "Pick at least one layer" }), (c) =>
     c.setQueryData([...SETS_KEY, "generator"], VIEW),
   );
-  assert.match(blocked, /Pick at least one layer/);
+  assert.match(blocked, /data-blocked="true">Pick at least one layer</);
 });
 
 test("the prompt, as it will be sent: each message by role, the calls listed, a shortfall said", () => {
@@ -287,4 +391,12 @@ test("the prompt, as it will be sent: each message by role, the calls listed, a 
   assert.match(html, /answers as QuestionDraft/);
   assert.match(html, /1 call for the questions, then one for the title/);
   assert.match(html, /backlog: 0 of 2/);
+});
+
+test("a short form takes the md window; the manager, a set and the generator the lg one", () => {
+  assert.equal(viewSize({ kind: "conversation" }), "md");
+  assert.equal(viewSize({ kind: "import" }), "md");
+  for (const view of [{ kind: "manage" }, { kind: "edit", setId: "x" }, { kind: "draft", draftId: "x" }, { kind: "generate" }] as const) {
+    assert.equal(viewSize(view), "lg");
+  }
 });

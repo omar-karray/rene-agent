@@ -251,7 +251,8 @@ function Stat({ label, value, note, title, className }: { label: string; value: 
     <ActionHint hint={title}>
       <div className={className}>
         <dt className="text-muted-foreground">{label}</dt>
-        <dd className="font-mono text-lg leading-tight tabular-nums">{value}</dd>
+        {/* A figure reads large; words (« not reported ») stay at the note's size, so a tile keeps its rows aligned. */}
+        <dd className={/\d|^—$/.test(value) ? "font-mono text-lg leading-tight tabular-nums" : "py-1 leading-tight text-muted-foreground"}>{value}</dd>
         {note && <dd className="text-muted-foreground">{note}</dd>}
       </div>
     </ActionHint>

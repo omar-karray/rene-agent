@@ -1,7 +1,7 @@
 "use client";
 
 import { X } from "lucide-react";
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { MentionList, useMentionPicker } from "@/app/(produit)/_components/chat/mention-picker";
 import { ObjectKey } from "@/components/object-key";
 import { DICTIONARIES } from "@/lib/i18n/locale";
@@ -11,11 +11,13 @@ import type { Category, CategoryOption, GroupOption, Layer, LayerOption, ToolOpt
 import { countOf, dealCounts, noCounts, sameCounts, SLIDER_MAX, toggled } from "./aim";
 import { RENE_SETS } from "./words";
 import { ActionHint } from "@/components/bench/action-hint";
+import { RANGE } from "@/components/bench/sets/form-grid";
 
 /*
  * The four ways René's generator aims a set; they intersect. Categories: the golden sets' areas as chips (« All » by
  * default; picked, a layer none of them serves is held at 0). Layers: one slider each, with « Auto » presets in the
- * eval's own mix and « None »; the follow-ups have their own slider. Tools: René's tools by group (none ticked: all
+ * eval's own mix and « None », two columns of label and slider (round 7: what a layer asks is its hint, on hover or
+ * focus); the follow-ups slider closes the grid. Tools: René's tools by group (none ticked: all
  * but the opt-in ones). Subjects: objects picked with the chat's own `@` picker. Code-made and neutral: nothing here
  * is written by a model. Each is the control of a row of the generator's form grid (`set-form.tsx`): its label is
  * the row's, its top line what it holds now and its presets.
@@ -25,9 +27,13 @@ const W = RENE_SETS.generator;
 const SECTION = "min-w-0 space-y-2";
 /** A control's top line, beside its row's label: what it holds now and its presets. */
 const HEAD = "flex min-h-7 w-full flex-wrap items-center gap-2 text-[11px] text-muted-foreground";
-const CHIP =
-  "rounded-md border px-1.5 py-0.5 text-[11px] text-muted-foreground hover:bg-muted aria-pressed:border-foreground/40 aria-pressed:bg-muted aria-pressed:text-foreground disabled:cursor-not-allowed disabled:opacity-50";
-const PRESET = "rounded-md border px-1.5 py-0.5 text-[11px] tabular-nums";
+/** The kit's round focus ring on every chip and preset, no box at rest. */
+const RING = "outline-none focus-visible:ring-2 focus-visible:ring-ring/25 focus-visible:ring-offset-1 focus-visible:ring-offset-background";
+const CHIP = cn(
+  RING,
+  "rounded-md border px-1.5 py-0.5 text-[11px] text-muted-foreground hover:bg-muted aria-pressed:border-foreground/40 aria-pressed:bg-muted aria-pressed:text-foreground disabled:cursor-not-allowed disabled:opacity-50",
+);
+const PRESET = cn("rounded-md border px-1.5 py-0.5 text-[11px] tabular-nums", RING);
 
 function Clear({ text, onClear }: { text: string; onClear: () => void }) {
   return (
@@ -45,25 +51,29 @@ function Slider({ label, help, value, max, disabled = false, onChange }: {
   disabled?: boolean;
   onChange: (v: number) => void;
 }) {
+  const described = useId();
   return (
-    <label className={cn("grid grid-cols-[minmax(0,1fr)_7rem_1.5rem] items-center gap-x-3 gap-y-0.5", disabled && "opacity-50")}>
-      <span className="min-w-0">
-        <span className="block text-xs font-medium">{label}</span>
-        <span className="block text-[11px] leading-snug text-muted-foreground">{help}</span>
-      </span>
-      <input
-        type="range"
-        min={0}
-        max={max}
-        step={1}
-        value={value}
-        disabled={disabled}
-        onChange={(e) => onChange(Number(e.target.value))}
-        className="accent-foreground disabled:cursor-not-allowed"
-        aria-label={label}
-      />
-      <span className={cn("text-right text-xs tabular-nums", value === 0 && "text-muted-foreground")}>{value}</span>
-    </label>
+    <ActionHint hint={help} side="top">
+      <label className={cn("grid grid-cols-[minmax(0,1fr)_minmax(6rem,9rem)_1.5rem] items-center gap-x-3", disabled && "opacity-50")}>
+        <span className="min-w-0 truncate text-xs">{label}</span>
+        <input
+          type="range"
+          min={0}
+          max={max}
+          step={1}
+          value={value}
+          disabled={disabled}
+          onChange={(e) => onChange(Number(e.target.value))}
+          className={RANGE}
+          aria-label={label}
+          aria-describedby={described}
+        />
+        <span className={cn("text-right text-xs tabular-nums", value === 0 && "text-muted-foreground")}>{value}</span>
+        <span id={described} className="sr-only">
+          {help}
+        </span>
+      </label>
+    </ActionHint>
   );
 }
 
@@ -138,7 +148,7 @@ export function LayerSliders({
           </ActionHint>
         </span>
       </div>
-      <div className="space-y-2">
+      <div className="grid gap-x-8 gap-y-1.5 sm:grid-cols-2">
         {layers.map((l) => {
           const off = served !== null && !served.has(l.id);
           return (
@@ -153,8 +163,6 @@ export function LayerSliders({
             />
           );
         })}
-      </div>
-      <div className="border-t pt-2">
         <Slider
           label={W.layers.followUps}
           help={sameObjectFollowUps ? W.layers.followUpsHint : W.layers.followUpsOther}
@@ -186,11 +194,8 @@ export function CategoryFilter({
   const order = categories.map((c) => c.id);
   return (
     <div className={SECTION}>
-      <div className={HEAD}>
-        {value === null ? W.categories.all : <Clear text={W.categories.picked(picked.size)} onClear={() => onChange(null)} />}
-      </div>
-      <div className="flex flex-wrap gap-1">
-        <button type="button" aria-pressed={value === null} onClick={() => onChange(null)} className={CHIP}>
+      <div className="flex flex-wrap items-center gap-1">
+        <button type="button" data-autofocus aria-pressed={value === null} onClick={() => onChange(null)} className={CHIP}>
           {W.categories.allChip}
         </button>
         {categories.map((c) => (
@@ -208,6 +213,11 @@ export function CategoryFilter({
             </button>
           </ActionHint>
         ))}
+        {value !== null && (
+          <span className="ml-1 text-[11px] text-muted-foreground">
+            <Clear text={W.categories.picked(picked.size)} onClear={() => onChange(null)} />
+          </span>
+        )}
       </div>
       <p className="text-[11px] text-muted-foreground">{W.categories.help}</p>
     </div>

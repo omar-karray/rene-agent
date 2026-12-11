@@ -1,351 +1,381 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  ArrowRight,
-  ChevronRight,
-  Copy,
-  Eye,
-  FilePen,
-  Folder as FolderIcon,
-  FolderInput,
-  FolderPlus,
-  LoaderCircle,
-  Lock,
-  Mic,
-  Pencil,
-  Trash2,
-} from "lucide-react";
-import { useState, type ReactNode } from "react";
-import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { useState } from "react";
 import { useCanAct } from "@/app/console/_components/can-act";
-import { actionTitle } from "@/lib/account";
-import { ofSet } from "@/lib/bench-activity";
-import { cn } from "@/lib/utils";
-import { ActivityDot, useBenchActivity } from "../activity";
+import { RadioRow, SearchField } from "@/components/kit/console/fields";
+import { ConfirmModal, ConsoleModal, ModalFrame } from "@/components/kit/console/modal";
 import { BENCH } from "../dictionary";
-import { ActionHint } from "../action-hint";
 import { SETS_KEY, setName, setsApi, type DraftSummary, type Folder, type RecordedMade, type SetSummary } from "./api";
-import { FolderForm, FolderSelect } from "./folders";
-import { setGroups, type SetGroup } from "./groups";
-import { SetMarks } from "./set-marks";
-import { useDuplicate } from "./set-menu";
+import { listed, places as placesOf, setsOf, stillTicked, tickAll, ticked as tickedOf, toMove, folderKey, type Place, type PlaceKey } from "./manager-model";
+import { PlaceList, placeName, type FolderEdit } from "./manager-places";
+import { DraftRow, HeaderRow, SelectionBar, SetRow, type RowActions } from "./manager-rows";
 
 /*
- * The sets panel's list (owner, round 6: « Manage sets » opens a wide side panel, not a modal): the folder tree (the
- * PO's folders, even empty; the sets in none; the lead's, read-only), each folding. A folder is created, renamed in
- * place, or deleted once empty. A set opens in the workbench, is edited (the panel's edit view), duplicated, moved to
- * another folder (a folder picker in its row), or deleted after a small confirmation (« Delete set X? N questions. »);
- * a set from a conversation may also keep its answers as a recorded session, asked here, never made by itself. The
- * lead's sets: View and Duplicate only. The drafts not saved yet (a generation left running, a paste) come first.
+ * « Manage sets » (owner, round 7: « one clear manager, two panes like Add models »), the console's `lg` modal. Left,
+ * the places: All sets, the drafts, each folder with its count, the sets in none, the lead's; « New folder » below.
+ * Right, the place's sets as rows under a search: a tick, the name, its questions, its source, its date, and on hover
+ * its actions in words. A row is dragged onto a folder to move it (with every ticked row when it is ticked); ticking
+ * rows shows « N selected · Move to… · Delete… » under them; « Move to… » is the keyboard's way (a folder picked in a
+ * small modal), « Delete… » asks first in the `sm` confirmation. The footer's primary opens the chosen row's set in
+ * the workbench. The lead's sets: Open and Duplicate, said once above them.
  */
 
+const W = BENCH.sets.manager;
+const R = BENCH.sets.remove;
 export const DRAFTS_KEY = [...SETS_KEY, "drafts"] as const;
 
-const W = BENCH.sets.manage;
-const F = BENCH.sets.folders;
-const ICON = "text-muted-foreground hover:text-foreground";
-
-/** The confirmation's content (exported for its render check: a dialog renders nothing on the server). */
-export function DeleteSetBody({ s, onDone }: { s: SetSummary; onDone: (deleted: boolean) => void }) {
-  const R = BENCH.sets.remove;
-  const queryClient = useQueryClient();
-  const remove = useMutation({
-    mutationFn: () => setsApi.remove(s.set),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: SETS_KEY });
-      onDone(true);
-    },
-  });
-  return (
-    <>
-      <DialogHeader>
-        <DialogTitle lang="fr">{R.title(setName(s))}</DialogTitle>
-        <DialogDescription>{R.lead(s.questions)}</DialogDescription>
-      </DialogHeader>
-      {remove.error && (
-        <p role="alert" className="text-xs text-bad">
-          {R.refused(remove.error.message)}
-        </p>
-      )}
-      <DialogFooter>
-        <Button variant="outline" onClick={() => onDone(false)}>
-          {BENCH.sets.cancel}
-        </Button>
-        <Button variant="destructive" disabled={remove.isPending} onClick={() => remove.mutate()}>
-          {remove.isPending ? <LoaderCircle className="animate-spin" aria-hidden /> : <Trash2 aria-hidden />}
-          {remove.isPending ? R.deleting : R.confirm}
-        </Button>
-      </DialogFooter>
-    </>
-  );
-}
-
-function IconAction({ hint, label, onClick, disabled, children }: { hint: string | undefined; label: string; onClick: () => void; disabled?: boolean; children: ReactNode }) {
-  return (
-    <ActionHint hint={hint} wrap>
-      <Button type="button" size="icon-xs" variant="ghost" aria-label={label} disabled={disabled} onClick={onClick} className={ICON}>
-        {children}
-      </Button>
-    </ActionHint>
-  );
-}
-
-function ManagedSet({
-  s,
-  inUse,
-  folders,
-  onOpen,
-  onEdit,
-  onDuplicated,
-  onDelete,
-  onRecorded,
-}: {
-  s: SetSummary;
-  inUse: boolean;
-  folders: Folder[];
-  onOpen: () => void;
-  onEdit: () => void;
-  onDuplicated: (copy: SetSummary) => void;
-  onDelete: () => void;
-  onRecorded: (made: RecordedMade) => void;
-}) {
-  const canAct = useCanAct();
-  const queryClient = useQueryClient();
-  const activity = ofSet(useBenchActivity().data ?? [], s.set);
-  const name = setName(s);
-  const [moving, setMoving] = useState(false);
-  const duplicate = useDuplicate(s.set, onDuplicated);
-  const move = useMutation({
-    mutationFn: (folder: string | null) => setsApi.move(s.set, folder),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: SETS_KEY });
-      setMoving(false);
-    },
-  });
-  const record = useMutation({
-    mutationFn: () => setsApi.recordSession(s.set),
-    onSuccess: async (made) => {
-      await queryClient.invalidateQueries({ queryKey: ["bench"] });
-      onRecorded(made);
-    },
-  });
-  const lead = Boolean(s.read_only);
-  const error = duplicate.error ?? move.error ?? record.error;
-  return (
-    <li className={cn("rounded-md px-2 py-1 text-xs", inUse ? "bg-muted" : "hover:bg-muted/50")}>
-      <div className="flex min-h-7 items-center gap-2">
-        <span className="flex w-2 shrink-0 justify-center">
-          <ActivityDot activity={activity} />
-        </span>
-        {lead && <Lock className="size-3 shrink-0 text-muted-foreground" aria-label={W.leadOnly} role="img" />}
-        <span lang="fr" className={cn("min-w-0 truncate", inUse && "font-medium")}>
-          {name}
-        </span>
-        <SetMarks s={s} />
-        <span className="ml-auto shrink-0 text-muted-foreground tabular-nums">{BENCH.sets.card.questions(s.questions)}</span>
-        <span className="w-12 shrink-0 text-right text-muted-foreground tabular-nums">{BENCH.sets.card.day(s.created_at)}</span>
-        <span className="flex shrink-0 items-center">
-          {lead ? (
-            <IconAction hint={W.view(name)} label={W.view(name)} onClick={onEdit}>
-              <Eye aria-hidden />
-            </IconAction>
-          ) : (
-            <IconAction hint={W.edit(name)} label={W.edit(name)} onClick={onEdit}>
-              <Pencil aria-hidden />
-            </IconAction>
-          )}
-          <IconAction hint={actionTitle(canAct, W.duplicate(name))} label={W.duplicate(name)} disabled={!canAct || duplicate.isPending} onClick={() => duplicate.mutate()}>
-            {duplicate.isPending ? <LoaderCircle className="animate-spin" aria-hidden /> : <Copy aria-hidden />}
-          </IconAction>
-          {!lead && (
-            <IconAction hint={actionTitle(canAct, W.move(name))} label={W.move(name)} disabled={!canAct} onClick={() => setMoving(!moving)}>
-              <FolderInput aria-hidden />
-            </IconAction>
-          )}
-          {!lead && s.thread && (
-            <IconAction hint={actionTitle(canAct, W.record(name))} label={W.record(name)} disabled={!canAct || record.isPending || record.isSuccess} onClick={() => record.mutate()}>
-              {record.isPending ? <LoaderCircle className="animate-spin" aria-hidden /> : <Mic aria-hidden />}
-            </IconAction>
-          )}
-          {!lead && (
-            <IconAction hint={actionTitle(canAct, W.remove(name))} label={W.remove(name)} disabled={!canAct} onClick={onDelete}>
-              <Trash2 aria-hidden />
-            </IconAction>
-          )}
-          <IconAction hint={W.open(name)} label={W.open(name)} onClick={onOpen}>
-            <ArrowRight aria-hidden />
-          </IconAction>
-        </span>
-      </div>
-      {moving && (
-        <div className="flex items-center gap-2 py-1 pl-4">
-          <FolderSelect folders={folders} value={s.folder ?? null} label={W.moveTo(name)} disabled={move.isPending} onChange={(f) => move.mutate(f)} />
-          {move.isPending && <LoaderCircle className="size-3.5 animate-spin text-muted-foreground" aria-hidden />}
-        </div>
-      )}
-      {record.data && <p className="pl-4 text-[11px] text-muted-foreground">{W.recorded(record.data.session.name)}</p>}
-      {error && <p className="pl-4 text-[11px] text-bad">{error.message}</p>}
-    </li>
-  );
-}
-
-/** The drafts held, not saved yet: each opens its draft view. Exported for its render check. */
-export function DraftList({ drafts, onDraft }: { drafts: DraftSummary[]; onDraft: (id: string) => void }) {
-  if (drafts.length === 0) return null;
-  return (
-    <div>
-      <p className="flex h-7 items-center gap-1.5 px-1 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
-        <FilePen aria-hidden className="size-3" /> {W.drafts} <span className="tabular-nums">{drafts.length}</span>
-      </p>
-      <ul className="space-y-px pl-3">
-        {drafts.map((d) => (
-          <li key={d.id}>
-            <button
-              type="button"
-              onClick={() => onDraft(d.id)}
-              aria-label={W.openDraft(d.title ?? d.id)}
-              className="flex min-h-7 w-full items-center gap-2 rounded-md px-2 text-left text-xs hover:bg-muted/50"
-            >
-              <span lang="fr" className="min-w-0 truncate">{d.title ?? d.id}</span>
-              <span className="rounded border px-1 py-px font-mono text-[10px] text-muted-foreground">{BENCH.sets.edit.origin[d.origin] ?? d.origin}</span>
-              <span className="ml-auto text-muted-foreground tabular-nums">{BENCH.sets.card.questions(d.questions)}</span>
-            </button>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
-function FolderHead({ group, open, onToggle }: { group: SetGroup; open: boolean; onToggle: () => void }) {
-  const canAct = useCanAct();
-  const queryClient = useQueryClient();
-  const [renaming, setRenaming] = useState(false);
-  const name = group.kind === "folder" ? (group.name as string) : group.kind === "lead" ? F.lead : F.none;
-  const remove = useMutation({
-    mutationFn: () => setsApi.removeFolder(name),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: SETS_KEY }),
-  });
-  const held = group.folder?.sets ?? group.sets.length;
-  if (renaming) return <div className="py-1 pl-5"><FolderForm renaming={name} onDone={() => setRenaming(false)} /></div>;
-  return (
-    <div className="flex h-7 items-center gap-1 text-[11px] text-muted-foreground">
-      <ActionHint hint={group.kind === "lead" ? F.leadHint : undefined}>
-        <button
-          type="button"
-          aria-expanded={open}
-          aria-label={open ? F.fold(name) : F.unfold(name)}
-          onClick={onToggle}
-          className="flex min-w-0 flex-1 items-center gap-1.5 rounded px-1 py-0.5 text-left outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
-        >
-          <ChevronRight aria-hidden className={cn("size-3 shrink-0 transition-transform motion-reduce:transition-none", open && "rotate-90")} />
-          {group.kind === "lead" ? <Lock aria-hidden className="size-3 shrink-0" /> : <FolderIcon aria-hidden className="size-3 shrink-0" />}
-          <span lang="fr" className="truncate font-medium tracking-wide uppercase">{name}</span>
-          <span className="tabular-nums">{group.sets.length}</span>
-        </button>
-      </ActionHint>
-      {group.kind === "folder" && (
-        <>
-          <IconAction hint={actionTitle(canAct, F.rename(name))} label={F.rename(name)} disabled={!canAct} onClick={() => setRenaming(true)}>
-            <Pencil aria-hidden />
-          </IconAction>
-          <IconAction
-            hint={actionTitle(canAct, held > 0 ? F.notEmpty(held) : F.removeHint)}
-            label={F.remove(name)}
-            disabled={!canAct || held > 0 || remove.isPending}
-            onClick={() => remove.mutate()}
-          >
-            <Trash2 aria-hidden />
-          </IconAction>
-        </>
-      )}
-      {remove.error && <span className="text-bad">{remove.error.message}</span>}
-    </div>
-  );
-}
-
-export function SetsManager({
-  sets,
-  folders,
-  setId,
-  older,
-  onOpen,
-  onEdit,
-  onDraft,
-  onDuplicated,
-  onRecorded,
-}: {
-  sets: SetSummary[];
-  folders: Folder[];
-  /** The set in the workbench. */
-  setId: string | null;
-  /** The lead's older versions shown (« Set ▾ »). */
-  older: boolean;
+type Callbacks = {
+  /** A set opened in the workbench: the dialog closes. */
   onOpen: (id: string) => void;
   onEdit: (id: string) => void;
   onDraft: (id: string) => void;
   onDuplicated: (copy: SetSummary) => void;
-  /** A conversation set's recorded session was made: the page may open it. */
   onRecorded: (made: RecordedMade) => void;
-}) {
-  const canAct = useCanAct();
-  const [creating, setCreating] = useState(false);
-  const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
-  const [deleting, setDeleting] = useState<SetSummary | null>(null);
-  const groups = setGroups(sets, folders, { older, inUse: setId });
+};
+
+/** The manager's state: the place, the search, the chosen row, the ticks, the folder being named, the writes. */
+export function useSetsManager({ sets, folders, setId, older }: { sets: SetSummary[]; folders: Folder[]; setId: string | null; older: boolean }, cb: Callbacks) {
+  const queryClient = useQueryClient();
   const drafts = useQuery({ queryKey: DRAFTS_KEY, queryFn: setsApi.drafts }).data ?? [];
-  const toggle = (key: string) =>
-    setFolded((all) => {
-      const next = new Set(all);
-      if (!next.delete(key)) next.add(key);
-      return next;
-    });
+  const shown = listed(sets, { older, inUse: setId });
+  const inUse = shown.find((s) => s.set === setId);
+  const [place, setPlace] = useState<PlaceKey>(() => (inUse?.read_only ? "lead" : inUse?.folder ? folderKey(inUse.folder) : inUse ? "none" : "all"));
+  const [search, setSearch] = useState("");
+  const [chosen, setChosen] = useState<string | null>(setId);
+  const [tickedRaw, setTicked] = useState<ReadonlySet<string>>(new Set());
+  const ticked = stillTicked(tickedRaw, shown);
+  const [renamingSet, setRenamingSet] = useState<string | null>(null);
+  const [folderEdit, setFolderEdit] = useState<{ renaming: string | null; creating: boolean; error: string | null }>({ renaming: null, creating: false, error: null });
+  const [moving, setMoving] = useState<string[] | null>(null);
+  const [deleting, setDeleting] = useState<SetSummary[] | null>(null);
+  const [notice, setNotice] = useState<{ text: string; bad: boolean } | null>(null);
+
+  const places = placesOf(shown, folders, drafts.length);
+  const current = places.find((p) => p.key === place) ?? places[0];
+  const rows = setsOf(shown, folders, current.key, search);
+  const refresh = () => queryClient.invalidateQueries({ queryKey: SETS_KEY });
+  const fail = (e: Error) => setNotice({ text: e.message, bad: true });
+
+  const move = useMutation({
+    mutationFn: ({ ids, folder }: { ids: string[]; folder: string | null }) => setsApi.moveMany(ids, folder),
+    onSuccess: async () => {
+      await refresh();
+      setMoving(null);
+      setNotice(null);
+    },
+    onError: fail,
+  });
+  const remove = useMutation({
+    mutationFn: (gone: SetSummary[]) => (gone.length === 1 ? setsApi.remove(gone[0].set) : setsApi.removeMany(gone.map((s) => s.set))),
+    onSuccess: async () => {
+      await refresh();
+      setDeleting(null);
+      setTicked(new Set());
+    },
+  });
+  const rename = useMutation({
+    mutationFn: ({ id, title }: { id: string; title: string }) => setsApi.rename(id, title),
+    onSuccess: async () => {
+      await refresh();
+      setRenamingSet(null);
+    },
+  });
+  const duplicate = useMutation({
+    mutationFn: (s: SetSummary) => setsApi.duplicate(s.set),
+    onSuccess: async (copy) => {
+      await refresh();
+      cb.onDuplicated(copy);
+      setPlace(copy.folder ? folderKey(copy.folder) : "none");
+      setChosen(copy.set);
+      setSearch("");
+    },
+    onError: fail,
+  });
+  const record = useMutation({
+    mutationFn: (s: SetSummary) => setsApi.recordSession(s.set),
+    onSuccess: async (made) => {
+      await queryClient.invalidateQueries({ queryKey: ["bench"] });
+      setNotice({ text: W.recorded(made.session.name), bad: false });
+      cb.onRecorded(made);
+    },
+    onError: fail,
+  });
+  const folderWrite = useMutation({
+    mutationFn: (w: { kind: "create"; name: string } | { kind: "rename"; name: string; to: string } | { kind: "remove"; name: string }) =>
+      w.kind === "create" ? setsApi.newFolder(w.name) : w.kind === "rename" ? setsApi.renameFolder(w.name, w.to) : setsApi.removeFolder(w.name).then(() => null),
+    onSuccess: async (made, w) => {
+      await refresh();
+      setFolderEdit({ renaming: null, creating: false, error: null });
+      if (w.kind === "remove" && place === folderKey(w.name)) setPlace("all");
+      if (w.kind !== "remove" && made) setPlace(folderKey(made.name));
+    },
+    onError: (e, w) => (w.kind === "remove" ? fail(e) : setFolderEdit((f) => ({ ...f, error: e.message }))),
+  });
+
+  const moveIds = (ids: string[], folder: string | null) => {
+    const really = toMove(ids, shown, folder);
+    if (really.length > 0) move.mutate({ ids: really, folder });
+  };
+  const edit: FolderEdit = {
+    ...folderEdit,
+    pending: folderWrite.isPending,
+    start: (name) => setFolderEdit({ renaming: name, creating: false, error: null }),
+    startNew: () => setFolderEdit({ renaming: null, creating: true, error: null }),
+    stop: () => setFolderEdit({ renaming: null, creating: false, error: null }),
+    rename: (name, to) => folderWrite.mutate({ kind: "rename", name, to }),
+    create: (name) => folderWrite.mutate({ kind: "create", name }),
+    remove: (p: Place) => {
+      if (p.kind !== "folder" || p.name === null) return;
+      if (p.count > 0) setNotice({ text: W.notEmpty(p.name, p.count), bad: true });
+      else folderWrite.mutate({ kind: "remove", name: p.name });
+    },
+  };
+  const actions: RowActions = {
+    open: (s) => cb.onOpen(s.set),
+    edit: (s) => cb.onEdit(s.set),
+    duplicate: (s) => duplicate.mutate(s),
+    moveTo: (ids) => setMoving(ids),
+    rename: (s, title) => rename.mutate({ id: s.set, title }),
+    record: (s) => record.mutate(s),
+    remove: (gone) => {
+      remove.reset();
+      setDeleting(gone);
+    },
+  };
+  return {
+    sets: shown,
+    folders,
+    drafts,
+    places,
+    place: current,
+    choosePlace: (key: PlaceKey) => {
+      setPlace(key);
+      setNotice(null);
+    },
+    search,
+    setSearch,
+    rows,
+    chosen: shown.find((s) => s.set === chosen) ?? null,
+    choose: setChosen,
+    setId,
+    ticked,
+    tick: (id: string) => setTicked((t) => tickedOf(t, id)),
+    tickAll: () => setTicked((t) => tickAll(t, rows)),
+    clearTicks: () => setTicked(new Set()),
+    renamingSet,
+    setRenamingSet: (id: string | null) => {
+      rename.reset();
+      setRenamingSet(id);
+    },
+    rename,
+    edit,
+    moveIds,
+    move,
+    moving,
+    setMoving,
+    deleting,
+    setDeleting,
+    remove,
+    notice,
+    actions,
+    onDraft: cb.onDraft,
+  };
+}
+
+export type ManagerState = ReturnType<typeof useSetsManager>;
+
+/** The manager's frame: the places, the rows, the selection bar, « Open in workbench ». Exported for the render test. */
+export function SetsManagerFrame({ state: m, onClose }: { state: ManagerState; onClose: () => void }) {
+  const canAct = useCanAct();
+  const mine = m.sets.filter((s) => !s.read_only).length;
+  const writable = m.rows.filter((s) => !s.read_only);
+  const allTicked = writable.length > 0 && writable.every((s) => m.ticked.has(s.set));
+  const someTicked = writable.some((s) => m.ticked.has(s.set));
+  const showsLead = m.rows.some((s) => s.read_only);
+  const isDrafts = m.place.kind === "drafts";
   return (
-    <div className="space-y-3">
-      {creating ? (
-        <FolderForm renaming={null} onDone={() => setCreating(false)} />
-      ) : (
-        <ActionHint hint={actionTitle(canAct)} wrap>
-          <Button size="sm" variant="outline" disabled={!canAct} onClick={() => setCreating(true)}>
-            <FolderPlus aria-hidden /> {F.newFolder}
-          </Button>
-        </ActionHint>
-      )}
-      <div role="group" aria-label={W.list} className="space-y-2">
-        <DraftList drafts={drafts} onDraft={onDraft} />
-        {groups.map((g) => {
-          const open = !folded.has(g.key);
-          return (
-            <div key={g.key}>
-              <FolderHead group={g} open={open} onToggle={() => toggle(g.key)} />
-              {open && (
-                <ul className="space-y-px pl-3">
-                  {g.sets.map((s) => (
-                    <ManagedSet
-                      key={s.set}
-                      s={s}
-                      inUse={s.set === setId}
-                      folders={folders}
-                      onOpen={() => onOpen(s.set)}
-                      onEdit={() => onEdit(s.set)}
-                      onDuplicated={onDuplicated}
-                      onDelete={() => setDeleting(s)}
-                      onRecorded={onRecorded}
-                    />
-                  ))}
-                </ul>
-              )}
+    <>
+    <ModalFrame
+      title={W.title}
+      lead={W.lead(mine, m.folders.length)}
+      onClose={onClose}
+      secondary={{ label: W.close }}
+      note={<span className="text-muted-foreground">{W.dropHint}</span>}
+      bodyClassName="flex overflow-hidden p-0"
+      primary={{
+        label: W.primary,
+        blocked: m.chosen ? null : W.pickToOpen,
+        onSubmit: () => m.chosen && m.actions.open(m.chosen),
+      }}
+    >
+      <div className="grid min-h-0 flex-1 grid-rows-[auto_minmax(0,1fr)] border-t sm:grid-cols-[13rem_minmax(0,1fr)] sm:grid-rows-1">
+        <PlaceList places={m.places} selected={m.place.key} canAct={canAct} edit={m.edit} onSelect={m.choosePlace} onDropIds={m.moveIds} />
+        <section aria-label={placeName(m.place)} className="flex min-h-0 min-w-0 flex-col">
+          <div className="flex items-center gap-3 border-b px-4 py-2.5">
+            <h3 lang={m.place.kind === "folder" ? "fr" : undefined} className="min-w-0 truncate text-sm font-medium">
+              {placeName(m.place)}
+            </h3>
+            <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{m.search.trim() ? W.shown(m.rows.length, m.place.count) : m.place.count}</span>
+            {m.move.isPending && <span className="text-xs text-muted-foreground">{W.moving}</span>}
+            <SearchField value={m.search} onChange={m.setSearch} label={W.search} className="ml-auto w-56" />
+          </div>
+          {m.notice && (
+            <p role={m.notice.bad ? "alert" : "status"} className={m.notice.bad ? "border-b px-4 py-2 text-xs text-bad" : "border-b px-4 py-2 text-xs text-muted-foreground"}>
+              {m.notice.text}
+            </p>
+          )}
+          {showsLead && !isDrafts && <p className="border-b bg-muted/30 px-4 py-2 text-xs text-muted-foreground">{W.leadNotice}</p>}
+          {isDrafts ? (
+            <ul role="rowgroup" className="scroll-thin min-h-0 flex-1 overflow-y-auto">
+              {m.drafts.map((d: DraftSummary) => (
+                <DraftRow key={d.id} d={d} onOpen={() => m.onDraft(d.id)} />
+              ))}
+            </ul>
+          ) : (
+            <div role="grid" aria-label={placeName(m.place)} className="flex min-h-0 flex-1 flex-col">
+              <HeaderRow allTicked={allTicked} someTicked={someTicked} canTick={canAct && writable.length > 0} onTickAll={m.tickAll} />
+              <ul role="rowgroup" className="scroll-thin min-h-0 flex-1 overflow-y-auto">
+                {m.rows.length === 0 && (
+                  <li className="px-4 py-6 text-center text-sm text-muted-foreground">{m.search.trim() ? W.noMatch : W.empty}</li>
+                )}
+                {m.rows.map((s) => (
+                  <SetRow
+                    key={s.set}
+                    s={s}
+                    inUse={s.set === m.setId}
+                    chosen={s.set === m.chosen?.set}
+                    ticked={m.ticked.has(s.set)}
+                    allTicked={m.ticked}
+                    canAct={canAct}
+                    renaming={m.renamingSet === s.set}
+                    renamePending={m.rename.isPending}
+                    renameError={m.renamingSet === s.set ? (m.rename.error?.message ?? null) : null}
+                    actions={m.actions}
+                    onChoose={() => m.choose(s.set)}
+                    onTick={() => m.tick(s.set)}
+                    onRenaming={(on) => m.setRenamingSet(on ? s.set : null)}
+                  />
+                ))}
+              </ul>
+              <SelectionBar
+                count={m.ticked.size}
+                onMove={() => m.setMoving([...m.ticked])}
+                onDelete={() => m.actions.remove(m.sets.filter((s) => m.ticked.has(s.set)))}
+                onClear={m.clearTicks}
+              />
             </div>
-          );
-        })}
+          )}
+        </section>
       </div>
-      <Dialog open={deleting !== null} onOpenChange={(o) => !o && setDeleting(null)}>
-        <DialogContent closeLabel={BENCH.sets.close} className="sm:max-w-md">
-          {deleting && <DeleteSetBody key={deleting.set} s={deleting} onDone={() => setDeleting(null)} />}
-        </DialogContent>
-      </Dialog>
-    </div>
+    </ModalFrame>
+      {/* Beside the frame, not in its form: a nested modal's submit must not reach « Open in workbench ». */}
+      <MovePicker
+        key={m.moving?.join() ?? "closed"}
+        ids={m.moving}
+        folders={m.folders}
+        pending={m.move.isPending}
+        error={m.move.error}
+        onCancel={() => m.setMoving(null)}
+        onMove={(folder) => m.moving && m.moveIds(m.moving, folder)}
+      />
+      <DeleteSets
+        sets={m.deleting}
+        pending={m.remove.isPending}
+        error={m.remove.error}
+        onCancel={() => m.setDeleting(null)}
+        onConfirm={() => m.deleting && m.remove.mutate(m.deleting)}
+      />
+    </>
+  );
+}
+
+/** « Move to… »: the folders as radio rows (and « Not in a folder »), then « Move N sets ». */
+function MovePicker({
+  ids,
+  folders,
+  pending,
+  error,
+  onCancel,
+  onMove,
+}: {
+  ids: string[] | null;
+  folders: Folder[];
+  pending: boolean;
+  error: Error | null;
+  onCancel: () => void;
+  onMove: (folder: string | null) => void;
+}) {
+  const [to, setTo] = useState<string | null | undefined>(undefined);
+  const n = ids?.length ?? 0;
+  return (
+    <ConsoleModal
+      open={ids !== null}
+      onOpenChange={(o) => {
+        if (!o) {
+          setTo(undefined);
+          onCancel();
+        }
+      }}
+      size="sm"
+      title={W.moveTitle(n)}
+      lead={W.moveLead}
+      error={error}
+      primary={{
+        label: W.moveAction(n),
+        pendingLabel: W.moving,
+        pending,
+        blocked: to === undefined ? W.movePick : null,
+        onSubmit: () => to !== undefined && onMove(to),
+      }}
+    >
+      <div role="radiogroup" aria-label={W.moveTitle(n)} className="space-y-0.5">
+        <RadioRow selected={to === null} onSelect={() => setTo(null)}>
+          {BENCH.sets.folders.none}
+        </RadioRow>
+        {folders.map((f) => (
+          <RadioRow key={f.name} selected={to === f.name} onSelect={() => setTo(f.name)}>
+            <span lang="fr">{f.name}</span>
+          </RadioRow>
+        ))}
+      </div>
+    </ConsoleModal>
+  );
+}
+
+
+/** What the confirmation says: « Delete set X? » and its questions, or « Delete 3 sets? » and theirs in all. */
+export function deleteWords(sets: readonly SetSummary[]): { title: string; body: string; action: string } {
+  const questions = sets.reduce((sum, s) => sum + s.questions, 0);
+  return sets.length === 1
+    ? { title: R.title(setName(sets[0])), body: R.lead(questions), action: R.confirm }
+    : { title: R.titleMany(sets.length), body: R.leadMany(questions), action: R.confirmMany(sets.length) };
+}
+
+/** « Delete set X? N questions. » (or « Delete 3 sets? »), the `sm` confirmation; the API's refusal in its footer. */
+export function DeleteSets({
+  sets,
+  pending,
+  error,
+  onCancel,
+  onConfirm,
+}: {
+  sets: SetSummary[] | null;
+  pending: boolean;
+  error: Error | null;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  const words = deleteWords(sets ?? []);
+  return (
+    <ConfirmModal
+      open={sets !== null}
+      onOpenChange={(o) => !o && onCancel()}
+      {...words}
+      pendingLabel={R.deleting}
+      pending={pending}
+      error={error}
+      onConfirm={onConfirm}
+    />
   );
 }

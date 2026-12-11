@@ -144,6 +144,15 @@ export const TITLE_CHARS = 80;
 /** A set as a list names it: its title, else its id. */
 export const setName = (s: Pick<SetSummary, "set" | "title">) => s.title ?? s.set;
 
+/** A POST answered 204: nothing to read back; the API's refusal said as its `detail`. */
+async function postNoContent(path: string, body: unknown): Promise<void> {
+  const response = await fetch(`/api${path}`, jsonBody("POST", body));
+  if (response.ok) return;
+  const sent: unknown = await response.json().catch(() => undefined);
+  const detail = typeof sent === "object" && sent !== null && "detail" in sent ? String(sent.detail) : null;
+  throw new Error(detail ?? `HTTP ${response.status}`);
+}
+
 const folderPath = (name: string) => `${BASE}/folders/${encodeURIComponent(name)}`;
 const draftPath = (id: string) => `${BASE}/drafts/${encodeURIComponent(id)}`;
 
@@ -152,7 +161,13 @@ export const setsApi = {
   set: (id: string) => request<QuestionSet>(setPath(id)),
   save: (id: string, edit: SetEdit) => request<SetSummary>(setPath(id), jsonBody("PUT", edit)),
   move: (id: string, folder: string | null) => request<SetSummary>(`${setPath(id)}/folder`, jsonBody("PUT", { folder })),
+  /** Several sets to one folder, all or none (the manager's drop, « Move to… » on a selection). */
+  moveMany: (ids: readonly string[], folder: string | null) =>
+    request<SetSummary[]>(`${BASE}/sets/move`, jsonBody("POST", { sets: ids, folder })),
+  rename: (id: string, title: string | null) => request<SetSummary>(`${setPath(id)}/title`, jsonBody("PUT", { title })),
   remove: (id: string) => removeNoContent(setPath(id)),
+  /** Several sets deleted, all or none (refused while a session uses one). */
+  removeMany: (ids: readonly string[]) => postNoContent(`${BASE}/sets/delete`, { sets: ids }),
   folders: () => request<Folder[]>(`${BASE}/folders`),
   newFolder: (name: string) => request<Folder>(`${BASE}/folders`, jsonBody("POST", { name })),
   renameFolder: (name: string, to: string) => request<Folder>(folderPath(name), jsonBody("PUT", { name: to })),

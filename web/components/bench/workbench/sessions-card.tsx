@@ -246,14 +246,14 @@ function SessionRunRow({
       <span className="flex shrink-0 items-center gap-1">
         <ActionHint hint={follow ? W.followOn : W.followOff} wrap>
           <Button
-            size="icon-sm"
+            size="sm"
             variant={follow ? "secondary" : "ghost"}
             aria-pressed={follow}
             aria-label={W.follow(slot)}
             disabled={session.recorded}
             onClick={() => onFollow(!follow)}
           >
-            <LocateFixed aria-hidden />
+            <LocateFixed aria-hidden /> {W.followShort}
           </Button>
         </ActionHint>
         <RunOptionsButton value={options} onChange={setOptions} name={session.name} questions={questions} writes={writes} conversation={conversation} />

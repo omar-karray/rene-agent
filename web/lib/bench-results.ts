@@ -229,7 +229,7 @@ export function tiles(r: Results, scale: readonly GradeStep[] = []): Tile[] {
     const tokens =
       speed && speed.input_per_answer !== null && speed.output_per_answer !== null
         ? `${Math.round(speed.input_per_answer).toLocaleString("en")} in · ${Math.round(speed.output_per_answer).toLocaleString("en")} out per answer`
-        : "tokens not reported";
+        : "not reported"; // the tile says « tokens » above it
     return {
       key: m.key,
       name: m.name,

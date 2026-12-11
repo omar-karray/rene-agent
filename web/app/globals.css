@@ -466,6 +466,33 @@ html[data-locale-pending] .product-shell {
   }
 }
 
+/* The developer console's scrollbars (owner, 2026-12-11: « thick scrollbars bother me »): thin and quiet everywhere
+   under the console's layout (`app/console/layout.tsx`, `data-console`), its modals and menus too, which Radix portals
+   to <body>: hence the scope on <html> through `:has`. Colours follow --foreground, so light and dark need nothing
+   more; Firefox and Chromium read `scrollbar-width`, Safari before 18.2 the WebKit fallback. */
+html:has([data-console]),
+html:has([data-console]) * {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklab, var(--foreground) 18%, transparent) transparent;
+}
+html:has([data-console]) *:hover {
+  scrollbar-color: color-mix(in oklab, var(--foreground) 32%, transparent) transparent;
+}
+@supports not (scrollbar-width: thin) {
+  html:has([data-console]) ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  html:has([data-console]) ::-webkit-scrollbar-thumb {
+    border: 2px solid transparent;
+    border-radius: 9999px;
+    background: color-mix(in oklab, var(--foreground) 18%, transparent) padding-box;
+  }
+  html:has([data-console]) ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+}
+
 /* While a pane divider is dragged: the resize cursor everywhere, no text selection (-rows: a divider between a top and
    a bottom pane, components/workspace/split-divider.tsx). */
 html.pane-resizing,

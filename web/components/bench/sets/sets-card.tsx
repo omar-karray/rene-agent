@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, Eye, FileUp, Lock, MessagesSquare, PanelRight, Pencil, Plus, Sparkles } from "lucide-react";
+import { ChevronDown, FileUp, MessagesSquare, Plus, Sparkles } from "lucide-react";
 import { useState } from "react";
 import { GeneratorMark } from "@/components/generated";
 import { Button } from "@/components/ui/button";
@@ -12,7 +12,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { SELECT } from "@/components/kit/console/fields";
 import { useCanAct } from "@/app/console/_components/can-act";
 import { actionTitle } from "@/lib/account";
 import { ofSet } from "@/lib/bench-activity";
@@ -47,44 +47,42 @@ function SetRow({ s, inUse, onPick, onEdit }: { s: SetSummary; inUse: boolean; o
   return (
     <li
       className={cn(
-        "group flex min-h-8 items-center gap-2 rounded-md pr-1 pl-2 text-xs transition-colors",
-        inUse ? "bg-muted ring-1 ring-gen/30" : "hover:bg-muted/60",
+        "group/row flex min-h-8 items-center gap-2 rounded-md pr-1 pl-2 text-xs transition-colors",
+        inUse ? "bg-muted ring-1 ring-gen/30" : "hover:bg-muted/60 focus-within:bg-muted/60",
       )}
     >
-      <ActionHint hint={inUse ? W.inUse : W.pick(name)}>
-        <button
-          type="button"
-          aria-current={inUse || undefined}
-          aria-label={W.pick(name)}
-          onClick={onPick}
-          className="flex min-w-0 flex-1 items-center gap-2 py-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
-        >
-          <span className="flex w-2 shrink-0 justify-center">
-            <ActivityDot activity={activity} />
-          </span>
-          {s.read_only && <Lock className="size-3 shrink-0 text-muted-foreground" aria-label={W.locked} role="img" />}
-          <span lang="fr" className={cn("min-w-0 truncate", inUse && "font-medium")}>
-            {name}
-          </span>
-          <SetMarks s={s} />
-          <ActionHint hint={W.questionsHint(s.questions)}>
-            <span className="ml-auto shrink-0 text-muted-foreground tabular-nums">{W.questions(s.questions)}</span>
-          </ActionHint>
-          <span className="w-12 shrink-0 text-right text-muted-foreground tabular-nums">{W.day(s.created_at)}</span>
-        </button>
-      </ActionHint>
-      <ActionHint hint={s.read_only ? W.view(name) : W.edit(name)}>
-        <Button
-          type="button"
-          size="icon-xs"
-          variant="ghost"
-          aria-label={s.read_only ? W.view(name) : W.edit(name)}
-          onClick={onEdit}
-          className="text-muted-foreground hover:text-foreground"
-        >
-          {s.read_only ? <Eye aria-hidden /> : <Pencil aria-hidden />}
-        </Button>
-      </ActionHint>
+      <button
+        type="button"
+        aria-current={inUse || undefined}
+        aria-label={W.pick(name)}
+        onClick={onPick}
+        className="flex min-w-0 flex-1 items-center gap-2 py-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+      >
+        <span className="flex w-2 shrink-0 justify-center">
+          <ActivityDot activity={activity} />
+        </span>
+        <span lang="fr" className={cn("min-w-0 truncate", inUse && "font-medium")}>
+          {name}
+        </span>
+        <SetMarks s={s} />
+        {inUse && <span className="shrink-0 text-[11px] text-gen">{W.inUse}</span>}
+        <span className="ml-auto shrink-0 text-muted-foreground tabular-nums">{W.questions(s.questions)}</span>
+        <span className="w-12 shrink-0 text-right text-muted-foreground tabular-nums">{W.day(s.created_at)}</span>
+      </button>
+      <span className="w-10 shrink-0 text-right">
+        {!s.read_only && (
+          <Button
+            type="button"
+            size="xs"
+            variant="ghost"
+            aria-label={W.edit(name)}
+            onClick={onEdit}
+            className="opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100"
+          >
+            {W.editShort}
+          </Button>
+        )}
+      </span>
     </li>
   );
 }
@@ -144,11 +142,9 @@ export function SetsCard({
           />
         )}
         <span className="ml-auto" />
-        <ActionHint hint={W.manageHint}>
-          <Button size="sm" variant="outline" onClick={() => onAsk("manage")}>
-            <PanelRight aria-hidden /> {W.manage}
-          </Button>
-        </ActionHint>
+        <Button size="sm" variant="outline" onClick={() => onAsk("manage")}>
+          {W.manage}
+        </Button>
         {/* Not modal: the panel opens as the menu closes, and a modal menu would still hold the focus. */}
         <DropdownMenu modal={false}>
           <DropdownMenuTrigger asChild>
@@ -183,18 +179,16 @@ export function SetsCard({
       ) : (
         <div className="space-y-1 p-2">
           {key !== null && (
-            <Select value={key} onValueChange={(k) => setChosen({ key: k, at: setId })}>
-              <SelectTrigger size="sm" aria-label={W.folder} className="h-7 w-fit min-w-48 border-transparent px-2 text-xs shadow-none hover:bg-muted/60">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
+            <label className="flex items-center gap-2 px-2 pb-1 text-xs text-muted-foreground">
+              {W.folder}
+              <select value={key} onChange={(e) => setChosen({ key: e.target.value, at: setId })} className={cn(SELECT, "h-7 w-auto min-w-48 text-xs md:text-xs")}>
                 {groups.map((g) => (
-                  <SelectItem key={g.key} value={g.key} className="text-xs">
+                  <option key={g.key} value={g.key}>
                     {W.folderOption(groupName(g.key), g.sets.length)}
-                  </SelectItem>
+                  </option>
                 ))}
-              </SelectContent>
-            </Select>
+              </select>
+            </label>
           )}
           <ul aria-label={W.list(key !== null ? groupName(key) : F.none)} className="scroll-thin max-h-64 space-y-px overflow-y-auto">
             {group && group.sets.length === 0 && <li className="px-2 py-1 text-xs text-muted-foreground">{W.emptyFolder}</li>}

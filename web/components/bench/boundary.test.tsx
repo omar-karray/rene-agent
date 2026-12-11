@@ -6,7 +6,8 @@
  * follows the import graph from every file of `components/bench/` (tests included), through `@/` and relative
  * imports, into whatever those reach: every module it reaches must be the bench's own, the UI kit
  * (`components/ui/`, the workspace's panes and dividers `components/workspace/`, the generated marks
- * `components/generated.tsx`), the shared libraries (`lib/`) or the console's shell (`app/console/_components/`,
+ * `components/generated.tsx`), the console kit `components/kit/` (its modal standard and fields; René-free under its own
+ * boundary test, ADR-121), the shared libraries (`lib/`) or the console's shell (`app/console/_components/`,
  * `_lib/`). Anything else fails with the chain that reached it: René's renderer, a bench page, any other page of the
  * app.
  */
@@ -22,6 +23,7 @@ const ALLOWED = [
   "components/ui/",
   "components/workspace/",
   "components/generated.tsx",
+  "components/kit/",
   "lib/",
   "app/console/_components/",
   "app/console/_lib/",

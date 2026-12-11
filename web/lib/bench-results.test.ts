@@ -161,7 +161,7 @@ test("the headline tile per model: rate over judged, answered x/y, median, token
     "83%",
     "6/10",
     4,
-    "tokens not reported",
+    "not reported",
     "—",
     null,
   ]);

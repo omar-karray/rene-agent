@@ -1,29 +1,28 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { FileUp, LoaderCircle, MessagesSquare, Upload } from "lucide-react";
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { useCanAct } from "@/app/console/_components/can-act";
-import { READ_ONLY_TITLE } from "@/lib/account";
+import { Field, INPUT, TEXTAREA } from "@/components/kit/console/fields";
+import { ModalFrame, type ModalSecondary } from "@/components/kit/console/modal";
+import { cn } from "@/lib/utils";
 import { BENCH } from "../dictionary";
-import { ActionHint } from "../action-hint";
 import { useTarget } from "../target";
 import { IMPORT_BYTES, SETS_KEY, setsApi, THREAD_ID, type Draft } from "./api";
 import { DRAFT_KEY } from "./set-editor";
 
 /*
- * Two of the sets panel's views that make a draft (owner, round 6: « generate, paste or import make a draft the PO
- * edits, then Save set »). Import: a set file's YAML, pasted or picked (read here, in the browser), checked by the API
- * against the set model and held as a draft with its own id (`POST /drafts/import`). From a conversation: the id of one
- * of the target's threads, read by code into a draft (`POST /drafts/conversation`: the PO's messages in order become
- * the questions; no model call). Neither writes a set nor starts a session: the draft view does the rest.
+ * Two of the sets dialog's views that make a draft (round 6: « generate, paste or import make a draft the PO edits,
+ * then Save set »; round 7: the console's modal standard, one primary per step). Import: a set file's YAML, pasted or
+ * picked (read here, in the browser), checked by the API against the set model and held as a draft with its own id
+ * (`POST /drafts/import`). From a conversation: the id of one of the target's threads, read by code into a draft
+ * (`POST /drafts/conversation`: the PO's messages in order become the questions; no model call). Neither writes a
+ * set: the draft view, next, does.
  */
 
 const KB = IMPORT_BYTES / 1024;
 const bytes = (text: string) => new TextEncoder().encode(text).length;
+const V = BENCH.sets.views;
 
 /** The draft made: held in the query cache so the draft view reads it at once. */
 function useDraftMade(onDraft: (id: string) => void) {
@@ -35,9 +34,10 @@ function useDraftMade(onDraft: (id: string) => void) {
   };
 }
 
-export function ImportView({ onDraft }: { onDraft: (draftId: string) => void }) {
+type ViewProps = { onDraft: (draftId: string) => void; secondary?: ModalSecondary; onClose: () => void };
+
+export function ImportView({ onDraft, secondary, onClose }: ViewProps) {
   const W = BENCH.sets.importing;
-  const canAct = useCanAct();
   const made = useDraftMade(onDraft);
   const fileInput = useRef<HTMLInputElement>(null);
   const [text, setText] = useState("");
@@ -60,63 +60,65 @@ export function ImportView({ onDraft }: { onDraft: (draftId: string) => void }) 
   };
 
   return (
-    <div className="space-y-3">
-      <p className="text-xs text-muted-foreground">{W.description(KB)}</p>
-      <div className="flex flex-wrap items-center gap-2">
-        <input
-          ref={fileInput}
-          type="file"
-          accept=".yaml,.yml,application/yaml,application/x-yaml,text/yaml"
-          className="sr-only"
-          tabIndex={-1}
-          aria-hidden
-          onChange={(e) => {
-            void pick(e.target.files?.[0]);
-            e.target.value = ""; // the same file picked again is read again
-          }}
-        />
-        <Button type="button" size="sm" variant="outline" onClick={() => fileInput.current?.click()}>
-          <FileUp aria-hidden /> {W.choose}
-        </Button>
-        <span className="truncate font-mono text-xs text-muted-foreground">{fileName ?? W.orPaste}</span>
-        <span className={tooLarge ? "ml-auto text-xs text-bad tabular-nums" : "ml-auto text-xs text-muted-foreground tabular-nums"}>
-          {W.size(size / 1024, KB)}
-        </span>
-      </div>
-      <Textarea
-        value={text}
-        onChange={(e) => {
-          setText(e.target.value);
-          setFileName(null);
-          send.reset();
-        }}
-        spellCheck={false}
-        aria-label={W.yaml}
-        aria-invalid={tooLarge || send.isError || undefined}
-        placeholder={W.placeholder}
-        className="field-sizing-fixed h-80 resize-y font-mono text-xs"
-      />
-      {fileError && <p className="text-xs text-bad">{fileError}</p>}
-      {send.error && (
-        <div role="alert" className="space-y-1 text-xs text-bad">
-          <p>{W.refused}</p>
-          <pre className="max-h-40 overflow-auto font-mono whitespace-pre-wrap">{send.error.message}</pre>
-        </div>
-      )}
-      <div className="flex justify-end">
-        <ActionHint hint={!canAct ? READ_ONLY_TITLE : undefined} wrap>
-          <Button disabled={!canAct || text.trim() === "" || tooLarge || send.isPending} onClick={() => send.mutate()}>
-            {send.isPending ? <LoaderCircle className="animate-spin" aria-hidden /> : <Upload aria-hidden />} {send.isPending ? W.reading : W.submit}
+    <ModalFrame
+      title={V.import}
+      lead={V.importLead}
+      onClose={onClose}
+      secondary={secondary}
+      error={send.error}
+      primary={{
+        label: W.submit,
+        pendingLabel: W.reading,
+        pending: send.isPending,
+        blocked: text.trim() === "" ? W.empty : tooLarge ? W.tooLarge(fileName ?? W.yaml, KB) : null,
+        onSubmit: () => send.mutate(),
+      }}
+    >
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            ref={fileInput}
+            type="file"
+            accept=".yaml,.yml,application/yaml,application/x-yaml,text/yaml"
+            className="sr-only"
+            tabIndex={-1}
+            aria-hidden
+            onChange={(e) => {
+              void pick(e.target.files?.[0]);
+              e.target.value = ""; // the same file picked again is read again
+            }}
+          />
+          <Button type="button" size="sm" variant="outline" onClick={() => fileInput.current?.click()}>
+            {W.choose}
           </Button>
-        </ActionHint>
+          <span className="truncate font-mono text-xs text-muted-foreground">{fileName ?? W.orPaste}</span>
+          <span className={cn("ml-auto text-xs tabular-nums", tooLarge ? "text-bad" : "text-muted-foreground")}>{W.size(size / 1024, KB)}</span>
+        </div>
+        <Field label={W.yaml} hint={W.description(KB)} error={fileError}>
+          {(control) => (
+            <textarea
+              {...control}
+              value={text}
+              onChange={(e) => {
+                setText(e.target.value);
+                setFileName(null);
+                send.reset();
+              }}
+              spellCheck={false}
+              aria-invalid={tooLarge || send.isError || control["aria-invalid"] || undefined}
+              placeholder={W.placeholder}
+              data-autofocus
+              className={cn(TEXTAREA, "h-72 resize-y field-sizing-fixed")}
+            />
+          )}
+        </Field>
       </div>
-    </div>
+    </ModalFrame>
   );
 }
 
-export function ConversationView({ onDraft }: { onDraft: (draftId: string) => void }) {
+export function ConversationView({ onDraft, secondary, onClose }: ViewProps) {
   const W = BENCH.sets.thread;
-  const canAct = useCanAct();
   const { name } = useTarget();
   const made = useDraftMade(onDraft);
   const [value, setValue] = useState("");
@@ -124,41 +126,36 @@ export function ConversationView({ onDraft }: { onDraft: (draftId: string) => vo
   const shaped = THREAD_ID.test(threadId);
   const read = useMutation({ mutationFn: () => setsApi.conversationDraft(threadId), onSuccess: made });
   return (
-    <div className="space-y-3">
-      <p className="text-xs text-muted-foreground">{W.description(name)}</p>
-      <form
-        className="flex gap-2"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (canAct && shaped && !read.isPending) read.mutate();
-        }}
-      >
-        <Input
-          value={value}
-          onChange={(e) => {
-            setValue(e.target.value);
-            read.reset();
-          }}
-          spellCheck={false}
-          autoComplete="off"
-          aria-label={W.label}
-          aria-invalid={(threadId !== "" && !shaped) || read.isError || undefined}
-          placeholder={W.placeholder}
-          className="font-mono text-xs"
-        />
-        <ActionHint hint={!canAct ? READ_ONLY_TITLE : undefined} wrap>
-          <Button type="submit" disabled={!canAct || !shaped || read.isPending}>
-            {read.isPending ? <LoaderCircle className="animate-spin" aria-hidden /> : <MessagesSquare aria-hidden />}
-            {read.isPending ? W.reading : W.submit}
-          </Button>
-        </ActionHint>
-      </form>
-      {threadId !== "" && !shaped && <p className="text-xs text-muted-foreground">{W.shape}</p>}
-      {read.error && (
-        <p role="alert" className="text-xs text-bad">
-          {W.refused(read.error.message)}
-        </p>
-      )}
-    </div>
+    <ModalFrame
+      title={V.conversation}
+      lead={V.conversationLead(name)}
+      onClose={onClose}
+      secondary={secondary}
+      error={read.error}
+      primary={{
+        label: W.submit,
+        pendingLabel: W.reading,
+        pending: read.isPending,
+        blocked: threadId === "" ? W.empty : shaped ? null : W.shape,
+        onSubmit: () => read.mutate(),
+      }}
+    >
+      <Field label={W.label} hint={W.description(name)} error={threadId !== "" && !shaped ? W.shape : null}>
+        {(control) => (
+          <input
+            {...control}
+            value={value}
+            onChange={(e) => {
+              setValue(e.target.value);
+              read.reset();
+            }}
+            spellCheck={false}
+            autoComplete="off"
+            placeholder={W.placeholder}
+            className={cn(INPUT, "w-full font-mono text-xs md:text-xs")}
+          />
+        )}
+      </Field>
+    </ModalFrame>
   );
 }
