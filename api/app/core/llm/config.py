@@ -89,9 +89,24 @@ ProviderProtocol = Literal["openai_compatible", "mistral"]
 PROTOCOLS: tuple[ProviderProtocol, ...] = get_args(ProviderProtocol)
 # Who receives the text (hard rule 12): masking is decided by this class, never by a provider's name.
 Privacy = Literal["self_hosted", "third_party"]
-# What a model needs worked around (ADR-121): `strip_thought`, Gemma's `<thought>` written as plain text.
-Quirk = Literal["strip_thought"]
-QUIRKS: tuple[Quirk, ...] = get_args(Quirk)
+# What a model needs worked around (ADR-121): the names of `quirks/registry.py`, as a type for Pydantic and
+# mypy (a test keeps the two equal). Each quirk's stage, help and code live in the registry.
+Quirk = Literal["strip_thought", "recover_tool_calls"]
+
+
+@dataclass(frozen=True)
+class ModelLimits:
+    """What one model holds, as the console's catalog declares it (ADR-121): its context window and its
+    maximum output, in tokens; None when the catalog does not say (an `.env` model never imported, a test)."""
+
+    context: int | None = None
+    max_output: int | None = None
+
+    @property
+    def output_cap(self) -> int:
+        """The most a call to this model may write: the cap every client sends (`MAX_OUTPUT_TOKENS`), lower
+        when the model itself writes less. What a call keeps free of its window for the answer (ADR-061)."""
+        return min(self.max_output or MAX_OUTPUT_TOKENS, MAX_OUTPUT_TOKENS)
 
 
 @dataclass(frozen=True)
@@ -120,6 +135,9 @@ class ProviderConfig:
     quirks: tuple[Quirk, ...] = ()  # the current model's (`model`): set per client by the router
     # each catalog model's quirks, read by the router when it builds that model's client
     model_quirks: Mapping[str, tuple[Quirk, ...]] = field(default_factory=dict, hash=False)
+    limits: ModelLimits = ModelLimits()  # the current model's (`model`): set per client by the router
+    # each catalog model's window and output cap, read by the router like the quirks (`LLMRouter.limits`)
+    model_limits: Mapping[str, ModelLimits] = field(default_factory=dict, hash=False)
 
     @property
     def privacy(self) -> Privacy:

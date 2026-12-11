@@ -1,8 +1,6 @@
 """The answer check (`app/assistant/answers/check.py`): links to objects no tool read this turn are
 dropped, their words kept; a story is never written out as chat text (rev 2)."""
 
-import pytest
-
 from app.assistant.answers.answer import Answer
 from app.assistant.answers.check import STORY_FORM, unlink_unread
 from app.assistant.graph.state import PageContext, Selection
@@ -31,7 +29,6 @@ PLAIN_STORY = (
 )
 
 
-@pytest.mark.xfail(strict=True, reason="rev 2 layer 3: L2.1, a story-shaped answer with no draft (ADR-112)")
 def test_a_story_written_as_chat_text_with_no_draft_never_reaches_the_po() -> None:
     """Thread 3921ae00: René wrote a story as plain chat text, with no `draft_story` call, so no card, no
     store and nothing the PO could send. Today the check refuses a story's form only when a drafted story is

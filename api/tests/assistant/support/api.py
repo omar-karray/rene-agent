@@ -16,7 +16,7 @@ from app.core.llm import LLMRouter
 from app.main import app
 from app.platform.llm import get_llm_router
 from tests.activity.support.fakes import FakeActivityLog
-from tests.assistant.support.chat import ENV, Chat
+from tests.assistant.support.chat import Chat
 from tests.support.fakes import MemoryThreads
 
 
@@ -30,7 +30,7 @@ def connect(
     """A client on fakes; `activity` is the feed a thread's read takes René's « after » lines from (empty)."""
     hub = AssistantHub()
     feed = activity if activity is not None else FakeActivityLog()
-    llm = router or LLMRouter(ENV, models={"local": chat.model})
+    llm = router or chat.router()
     store = threads if threads is not None else MemoryThreads(chat.runs.runs)
 
     def context() -> AssistantContext:

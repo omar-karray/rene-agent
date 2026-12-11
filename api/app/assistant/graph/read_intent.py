@@ -2,27 +2,43 @@
 
     prepare ─ read_intent ─┬─ tools ─ answer     a what-if: code runs `simulate_ranking` with the arguments
                            │                     read; René's docs: code runs his docs search with her message
+                           ├─ tools ─ agent …    a question about the ranking or the bugs' triage: code reads
+                           │                     that list first (a prefetch), then the agent loop
                            └─ agent ⇄ tools …    a change to propose, a question, or a read that does not hold
 
 A router step, not a second agent: one read (`app/assistant/intent.py`: code's rules first, else one
 structured call on the turn's own provider and model), then code decides. On a code path the model chooses no
 tool: its call is code's (`pending` marked `by_code`), the `tools` node runs it like any call (chip, refs,
 focus) and sends the turn to `answer`, whose check holds as on every turn; a call that fails there goes back
-to the agent loop. A change keeps the agent loop with a trusted note in `<contexte_ecran>`, the proposal tools
-bound as before (writes on); a question is the loop as it was.
+to the agent loop. A change keeps the agent loop with a trusted note in `<contexte_ecran>` naming the write
+tools bound (writes on); a question is the loop as it was, but a question the read says is `about` the ranking
+or the bugs' triage gets that list read by code first (`intent.about_call`, marked `prefetch`: its id `pre-…`,
+its chip `auto`, no round of the model's), then the loop: Gemma answered such questions with no tool or with
+one object read (golden ranking set, 2026-12-11). Not inside a skill: the skill leads its tools. The read's
+model call is fitted in its window like every call (`views.intent_report`, ADR-061).
+
+**The reading is what the write tools go by** (rev 2 rule 1, ADR-112): code no longer reads the PO's wording
+to allow a proposal or a story; whether the PO asks for a change is this read of their own words
+(`intent.kind`, in the state), and what a write may name stays provenance (`writable`, rule 11). The read also
+decides which tools the turn binds (`binding.SCOPE_BY_KIND`, rev 2 layer 3): a question that holds binds the
+read tools only, and with writes on its model calls are told so (`QUESTION_NOTE`: a change misread as a
+question gets « je peux vous le proposer », never « c'est fait » nor « je ne peux pas »). So the read also
+runs inside a skill the PO started, when writes are on: a skill keeps the base proposals for a change (rev 2
+rule 4). There the skill still leads: the turn always goes to the agent loop, with the skill's tools, the
+read recorded with why (`fallback`).
 
 Not read, the turn goes straight to the agent loop, as before TC.36: the router off
 (`AssistantContext.intent`, `ASSISTANT_INTENT`), a set it does not serve (v1: no `simulate_ranking`), or
-inside a skill the PO started (the skill is her intent, ADR-091). The read lands in the state (`intent`), the
-live events and the run's stats.
+inside a skill with writes off (nothing to propose: the skill is their intent, ADR-091). The read lands in the
+state (`intent`), the live events and the run's stats.
 """
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import Any
 
 from langchain_core.messages import AIMessage
 
-from app.assistant.graph.binding import active_skill, bound_tools
+from app.assistant.graph.binding import active_skill, bound_scope, bound_tools, scope_of
 from app.assistant.graph.events import code_call_id, status
 from app.assistant.graph.hints import WHAT_IF_NOTE
 from app.assistant.graph.state import PAGE_LABEL, AssistantContext, AssistantState, Context, PageContext
@@ -30,7 +46,9 @@ from app.assistant.intent import (
     Asked,
     Reading,
     Route,
+    about_call,
     code_call_args,
+    intent_messages,
     intent_record,
     read_by_code,
     read_by_model,
@@ -38,22 +56,43 @@ from app.assistant.intent import (
 )
 from app.assistant.memory.focus import focus_of, ref_of
 from app.assistant.refs import TYPE_LABEL, ObjectRef
+from app.assistant.tools.sets.toolset import ToolSet
+from app.assistant.tools.tool import Tool
+from app.assistant.views import intent_report, log_budget
 
 INTENT_SETS = frozenset({"v2"})  # the tool sets the router serves: its paths call v2's tools
 
+# The write tools bound this turn are written in by code (`change_note`): the proposals grow with the tools.
 CHANGE_NOTE = (
-    "message de la PO : une demande de changement ; propose-le avec l'outil de proposition qui convient "
-    "(propose_priority, propose_rename) : rien ne change sans sa décision"
+    "message de la PO : une demande de changement ; propose-le avec l'outil qui convient ({outils}) : rien "
+    "ne change sans sa décision"
 )
 CHANGE_OFF_NOTE = (
     "message de la PO : une demande de changement ; René ne propose aucun changement ici (les propositions "
     "sont désactivées) : dis-le, et que la PO le fait elle-même sur l'écran Priorisation ou Insights"
 )
+# A question binds no write tool (`binding.SCOPE_BY_KIND`); with writes on, René may still propose a change
+# if the read was wrong: he says so, and the PO's next message (« fais-le ») is read as the change.
+QUESTION_NOTE = (
+    "message de la PO lu comme une question : René n'a aucun outil de proposition pour ce message ; si elle "
+    "y demande pourtant un changement, ne dis ni qu'il est fait ni que tu ne peux pas : dis que tu peux le "
+    "lui proposer, et qu'elle te dise de le faire"
+)
+
+
+def change_note(toolset: ToolSet, bound: Mapping[str, Tool]) -> str:
+    """The note for a change: the write tools among the turn's `bound` ones (a proposal, a story), or, with
+    none bound (writes off), that René proposes nothing here."""
+    writes = [name for name in bound if name not in toolset.reads]
+    return CHANGE_NOTE.format(outils=", ".join(writes)) if writes else CHANGE_OFF_NOTE
 
 
 def reads_intent(ctx: AssistantContext, state: AssistantState) -> bool:
-    """Whether this turn's intent is read: the router on, a set it serves, and no skill started."""
-    return ctx.intent and ctx.toolset.name in INTENT_SETS and active_skill(state, ctx.toolset) is None
+    """Whether this turn's intent is read: the router on, a set it serves, and outside a skill, or inside one
+    with writes on (a skill keeps the base proposals, which go by this read)."""
+    if not ctx.intent or ctx.toolset.name not in INTENT_SETS:
+        return False
+    return active_skill(state, ctx.toolset) is None or ctx.writes
 
 
 def screen_of(page: PageContext | None) -> tuple[list[str], ObjectRef | None]:
@@ -99,48 +138,77 @@ async def _held(ctx: AssistantContext, reading: Reading) -> tuple[Route, str | N
     return "simulation", None
 
 
-def _notes(reading: Reading, route: Route, notes: Sequence[str], writes: bool) -> list[str]:
+def proposal_note(reading: Reading, toolset: ToolSet, bound: Mapping[str, Tool], writes: bool) -> str | None:
+    """What the agent loop is told of proposals: for a change, the write tools `bound` (`change_note`); for a
+    read that bound none though writes are on (a question, `binding.SCOPE_BY_KIND`), that René proposes
+    nothing this message unless the PO asks; else nothing."""
+    if reading.kind == "change":
+        return change_note(toolset, bound)
+    if writes and bound_scope(toolset, bound) == "reads":
+        return QUESTION_NOTE
+    return None
+
+
+def _notes(reading: Reading, route: Route, notes: Sequence[str], proposal: str | None) -> list[str]:
     """The trusted notes the read adds for the model calls that follow: a what-if said as one when code's
-    rule had not said it, a change said with what René may do about it."""
+    rule had not said it; in the agent loop, what René may do about a change (`proposal_note`)."""
     added: list[str] = []
     if reading.kind == "what_if" and WHAT_IF_NOTE not in notes:
         added.append(WHAT_IF_NOTE)
-    if reading.kind == "change" and route == "agent":
-        added.append(CHANGE_NOTE if writes else CHANGE_OFF_NOTE)
+    if proposal is not None and route == "agent":
+        added.append(proposal)
     return [*notes, *added]
 
 
 async def read_intent(state: AssistantState, runtime: Context) -> AssistantState:
     """The `read_intent` node: the PO's intent read (by code, else by the model), then the path: code's call
-    (`tools`, then `answer`) or the agent loop."""
+    (`tools`, then `answer`) or the agent loop; inside a skill, always the loop."""
     ctx = runtime.context
     if not reads_intent(ctx, state):
         return {"next": "agent"}
+    skill = active_skill(state, ctx.toolset)
     asked, allowed = asked_of(state)
     reading = read_by_code(asked)
+    reports: list[dict[str, Any]] = []
     if reading is None:
+        # the read is a model call: fitted in its window like the others (ADR-061), reported with them
+        reports.append(intent_report(intent_messages(asked), ctx.budget))
+        log_budget(reports[-1], ctx.run_id)
         await status(ctx, "thinking")  # the read takes a model call: the PO sees René at work
         reading = await read_by_model(ctx.router, asked)
-    route, fallback = route_of(reading, allowed, bound_tools(ctx.toolset, ctx.writes, None))
+    # the tools this turn binds, by the read (`binding.SCOPE_BY_KIND`): code's paths call read tools only
+    bound = bound_tools(
+        ctx.toolset, ctx.writes, skill, scope_of(reading.kind, reading.source, reading.confidence)
+    )
+    route, fallback = route_of(reading, allowed, bound)
     if route == "simulation":
         route, fallback = await _held(ctx, reading)
     if route == "docs" and not asked.message.strip():
         route, fallback = "agent", "nothing to search"
+    if skill is not None and route != "agent":  # the skill leads its turns: its method, its tools
+        route, fallback = "agent", f"inside the skill {skill.name}"
     intent = intent_record(reading, route, fallback)
     await ctx.emit({"type": "intent", **intent})
+    proposal = proposal_note(reading, ctx.toolset, bound, ctx.writes)
     out: AssistantState = {
         "intent": intent,
-        "notes": _notes(reading, route, state.get("notes", []), ctx.writes),
+        "notes": _notes(reading, route, state.get("notes", []), proposal),
         # the read's tokens count in the turn's usage (a code read made no call)
         **({"spent": [*state.get("spent", []), reading.tokens]} if reading.source == "model" else {}),
+        **({"budget_log": [*state.get("budget_log", []), *reports]} if reports else {}),
     }
-    if route == "agent":
+    if route != "agent":  # code's call: `tools` runs it, then the answer is written
+        return {**out, **_code_call(*code_call_args(route, reading, state["question"]))}
+    listed = about_call(reading, bound) if skill is None else None
+    if listed is None:
         return {**out, "next": "agent"}
-    name, args = code_call_args(route, reading, state["question"])
+    # a question about the ranking or the bugs' triage: code reads that list first, then the agent loop
+    return {**out, **_code_call(*listed, prefetch=True)}
+
+
+def _code_call(name: str, args: dict[str, Any], *, prefetch: bool = False) -> AssistantState:
+    """Code's own call for the `tools` node (`by_code`, id `pre-…`); `prefetch`: the turn goes on to the agent
+    loop after it, not to the answer."""
     call: dict[str, Any] = {"name": name, "args": args, "id": code_call_id()}
-    return {
-        **out,
-        "messages": [AIMessage("", tool_calls=[call])],
-        "pending": {**call, "by_code": True},  # code's call: `tools` runs it, then the answer is written
-        "next": "tools",
-    }
+    pending = {**call, "by_code": True, **({"prefetch": True} if prefetch else {})}
+    return {"messages": [AIMessage("", tool_calls=[call])], "pending": pending, "next": "tools"}

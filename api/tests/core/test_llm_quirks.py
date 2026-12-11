@@ -5,8 +5,8 @@ import json
 import httpx2
 import pytest
 
-from app.core.llm.adapters.openai_compatible import ThoughtStripping
-from app.core.llm.quirks import ThoughtFilter, strip_thought
+from app.core.llm.adapters.openai_compatible import StreamFiltering
+from app.core.llm.quirks import ThoughtFilter, stream_stage, strip_thought
 
 ANSWER = '<thought>The PO asks for the tide. I call the tool.</thought>\n\n{"time": "06:42"}'
 
@@ -43,7 +43,9 @@ async def test_the_transport_strips_a_streamed_answer_cut_inside_its_tags() -> N
     def server(request: httpx2.Request) -> httpx2.Response:
         return httpx2.Response(200, text=stream, headers={"content-type": "text/event-stream"})
 
-    async with httpx2.AsyncClient(transport=ThoughtStripping(httpx2.MockTransport(server))) as http:
+    stage = stream_stage(["strip_thought"])
+    assert stage is not None
+    async with httpx2.AsyncClient(transport=StreamFiltering(httpx2.MockTransport(server), stage)) as http:
         response = await http.post("http://g.test/v1/chat/completions", json={})
         lines = [line async for line in response.aiter_lines()]
 

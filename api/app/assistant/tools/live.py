@@ -8,7 +8,7 @@ change through the `changes` graph, each detached from the chat turn.
 
 import asyncio
 import contextvars
-from collections.abc import Callable, Collection, Coroutine, Sequence
+from collections.abc import Callable, Collection, Coroutine, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from functools import partial
@@ -63,7 +63,6 @@ from app.backlog.links import BacklogIndex, SqlLinkReader
 from app.backlog.snapshot import PLANE_WAIT_S, SnapshotCache
 from app.backlog.work_items import snapshot_refs
 from app.changes.graph import ChangesContext, open_review, resume_review
-from app.changes.ops import operation
 from app.changes.ops.base import OperationArgs
 from app.changes.service import Changes, Decision, ProposalView
 from app.core.links import work_item_url
@@ -74,7 +73,6 @@ from app.domain.method import MethodRules
 from app.domain.vocabulary import Segment
 from app.prioritization import ranking
 from app.prioritization.context import PrioritizationContext
-from app.prioritization.overrides.model import Override
 from app.prioritization.rules.scoring import ScoringRules
 from app.prioritization.rules.triage import TriageRules
 from app.prioritization.strategy import get_world
@@ -394,29 +392,12 @@ class ChatProposals:
     def _changes(self) -> Changes:
         return self._context.changes
 
-    async def propose_rename(self, target: Target, title: str, thread_id: str | None) -> ProposalView:
-        """Writes the proposal row, then opens its review graph, detached, up to its `interrupt()`."""
-        view = await self._changes.propose_rename(target, title, thread_id=thread_id)
-        return await _detached(open_review(self._context, view.id))
-
-    async def propose(self, args: OperationArgs, thread_id: str | None) -> ProposalView:
-        """Any other operation's proposal row, then its review graph, the same way."""
-        view = await self._changes.propose(args, thread_id=thread_id)
-        return await _detached(open_review(self._context, view.id))
-
-    async def propose_priority(
-        self, request_id: int, override: Override, thread_id: str | None
+    async def propose(
+        self, args: OperationArgs, thread_id: str | None, annex: Mapping[str, Any] | None = None
     ) -> ProposalView:
-        """A `reprioritize` proposal: its Args are read from the operations' registry by name (V3's module,
-        `app/changes/ops/reprioritize.py`), with the shape V3 pinned."""
-        try:
-            args_type = operation("reprioritize").Args
-        except KeyError as e:  # pragma: no cover  (only before V3's operation is merged)
-            raise ToolError("la repriorisation n'est pas encore disponible") from e
-        args = args_type.model_validate(
-            {"operation": "reprioritize", "request": request_id, "override": override.model_dump()}
-        )
-        return await self.propose(args, thread_id)
+        """Writes the proposal row, then opens its review graph, detached, up to its `interrupt()`."""
+        view = await self._changes.propose(args, thread_id=thread_id, annex=annex)
+        return await _detached(open_review(self._context, view.id))
 
     async def in_thread(self, thread_id: str, limit: int) -> list[ProposalView]:
         """The thread's latest proposals, newest first."""

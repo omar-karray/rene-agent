@@ -3,6 +3,7 @@ import { BRAND } from "../brand";
 import type { FeedbackKind, Severity, UnrankedReason } from "../product";
 import type { NoticeGraph, NoticeOutcome } from "../activity";
 import type { MoveWords } from "../plan";
+import type { NeedAside } from "../changes";
 import type { Dictionary } from "./fr";
 import { formatKey } from "../keys";
 import { HEARD_EN } from "./heard-en";
@@ -1550,7 +1551,7 @@ export const en = {
         create_theme: "New theme proposal",
         merge_theme: "Theme merge proposal",
         delete_theme: "Theme deletion proposal",
-        edit_need: "Rewording proposal",
+        edit_need: "Need correction proposal",
         split_need: "Split proposal",
         merge_needs: "Need merge proposal",
         add_need: "New need proposal",
@@ -1558,6 +1559,41 @@ export const en = {
         bug_status: "Bug status proposal",
         bug_severity: "Severity proposal",
         reclassify: "Kind change proposal",
+      },
+      lines: {
+        place: (need: string, from: string | null, to: string) =>
+          from ? `Place the need of ${need} in ${to} (it leaves ${from})` : `Place the need of ${need} in ${to}`,
+        release: (need: string, from: string | null, choice: NeedAside | null) =>
+          `Take the need of ${need} out of ${from ?? "its request"}: ${choice === "later" ? "it comes back later" : "no follow-up"}`,
+        merge: (absorbed: string, into: string, needs: number) =>
+          `Merge ${absorbed} into ${into}: ${plural(needs, "need moved", "needs moved")}`,
+        move: (request: string, from: string | null, to: string) =>
+          from ? `Move ${request} from ${from} to ${to}` : `Place ${request} in ${to}`,
+        delete: (request: string, needs: number, choice: NeedAside | null) =>
+          `${request} is not a request: ${plural(needs, "need", "needs")} ${choice === "later" ? "to take up later" : "with no follow-up"}`,
+        exclude: (feedback: string) => `Take ${feedback} out of the analysis`,
+        include: (feedback: string) => `Bring ${feedback} back into the analysis`,
+        create_theme: (theme: string, requests: number) =>
+          `New theme ${theme}, with ${plural(requests, "request", "requests")}`,
+        merge_theme: (absorbed: string, into: string, requests: number) =>
+          `Merge the theme ${absorbed} into ${into}: ${plural(requests, "request moved", "requests moved")}`,
+        delete_theme: (theme: string) => `Delete the empty theme ${theme}`,
+        edit_need: (need: string) => `Correct the need of ${need}`,
+        split_need: (need: string) => `Split the need of ${need} in two`,
+        merge_needs: (feedback: string) => `Merge two needs of ${feedback}`,
+        add_need: (feedback: string) => `Add a need to ${feedback}`,
+        delete_need: (need: string) => `Delete the need of ${need}: it does not exist`,
+        bug_status: (request: string) => `Change the status of the bug ${request}`,
+        bug_severity: (request: string) => `Set the severity of the bug ${request}`,
+        reclassify: (request: string) => `Change the kind of ${request}`,
+      },
+      values: {
+        feature: "feature",
+        bug: "bug",
+        to_triage: "to triage",
+        to_fix: "to fix",
+        wont_fix: "won't fix",
+        code: "code's",
       },
       priority: "Priority",
       appliedChange: "Applied.",

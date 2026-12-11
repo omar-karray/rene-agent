@@ -5,10 +5,12 @@ bench answer is before or after a change by its run's `stats.toolset_revision`),
 object the PO named before the model's first call (the prefetch, ADR-054): `reader`, the tool, and
 `read_args`, its arguments for one key; the system prompt names the same tool (`prompt_slots`). `gists`
 says in one line per read tool what it answers: the no-tool reminder lists them (`readers`), so a tool
-added to a set without its line fails to build. The write tools (`propose_rename`, `propose_priority`) are
-the same in both sets, bound only when `ASSISTANT_WRITES` is on (D7). Inside a skill the PO started
-(`skills/`), a turn binds only the skill's tools, among them the proposals no base set carries
-(`SKILL_TOOLS`: merge, move, delete; ADR-091). What the tools' schemas weigh is the budget's `tools` block
+added to a set without its line fails to build. The proposal tools (`writes/tools.py`) are bound only when
+`ASSISTANT_WRITES` is on (D7): the base ones (`WRITE_TOOLS`: rename, priority, place, create) everywhere.
+Inside a skill the PO started (`skills/`), a turn binds the skill's own list (the set's tools it chose and the
+proposals only a skill carries, `SKILL_TOOLS`), then the base proposals: a skill adds tools, it never takes
+the base actions away (ADR-112). `bound` composes a binding; whether a turn's holds the proposals is the
+router's read (`graph/binding.py`, its table). What the tools' schemas weigh is the budget's `tools` block
 (ADR-061).
 """
 
@@ -22,17 +24,8 @@ from app.assistant.memory.budget import estimate_tokens
 from app.assistant.refs import ObjectRef
 from app.assistant.tools.sets.names import ToolSetName
 from app.assistant.tools.tool import Tool
-from app.assistant.tools.writes.organise import (
-    ProposeDeleteArgs,
-    ProposeMergeArgs,
-    ProposeMoveArgs,
-    propose_delete,
-    propose_merge,
-    propose_move,
-)
-from app.assistant.tools.writes.priority import ProposePriorityArgs, propose_priority
-from app.assistant.tools.writes.rename import ProposeRenameArgs, propose_rename
-from app.core.llm import ToolSpec
+from app.assistant.tools.writes.tools import SKILL_TOOLS as SKILL_TOOLS
+from app.assistant.tools.writes.tools import WRITE_TOOLS as WRITE_TOOLS
 
 
 @dataclass(frozen=True)
@@ -55,17 +48,14 @@ class ToolSet:
             raise ValueError(f"{self.name}: one gist per read tool, got {sorted(self.gists)}")
 
     def bound(self, writes: bool, skill: Sequence[str] | None = None) -> Mapping[str, Tool]:
-        """The tools a turn binds: the read tools always; the write tools only when writes are on (D7). Inside
-        a skill (`skills/`, its `tools` list), only the skill's tools, in its order: those of the set, the
-        write tools and the skill-only proposals (`SKILL_TOOLS`), a write one only when writes are on."""
+        """The tools a turn binds: the read tools always, the base proposals when writes are on (D7). Inside a
+        skill (`skills/`, its `tools` list): the skill's tools in its order (those of the set and the
+        skill-only proposals, a proposal only when writes are on), then the base proposals."""
+        base = WRITE_TOOLS if writes else {}
         if skill is None:
-            return {**self.reads, **WRITE_TOOLS} if writes else self.reads
-        known = {**self.reads, **WRITE_TOOLS, **SKILL_TOOLS}
-        return {
-            name: known[name]
-            for name in skill
-            if name in known and (writes or (name not in WRITE_TOOLS and name not in SKILL_TOOLS))
-        }
+            return {**self.reads, **base}
+        known = {**self.reads, **(SKILL_TOOLS if writes else {}), **base}
+        return {**{name: known[name] for name in skill if name in known}, **base}
 
     def readers(self, bound: Mapping[str, Tool] | None = None) -> str:
         """The read tools and what each one answers, one line each, in the set's order (the reminder); only
@@ -103,77 +93,4 @@ RENE_GISTS = {
     ),
     "get_activity": "l'activité de René (un traitement, une période), quand la question porte sur elle",
     "draft_story": "la user story d'une demande, seulement quand la PO en demande une",
-}
-
-
-# The write tool (ADR-063), bound only when `ASSISTANT_WRITES` is on (D7): it writes a proposal, not a change.
-WRITE_TOOLS: dict[str, Tool] = {
-    t.name: t
-    for t in (
-        Tool(
-            ToolSpec(
-                "propose_rename",
-                "Propose à la PO de renommer une demande (REQ-<n>) ou un thème (TH-<n>) : la proposition "
-                "s'affiche avec Appliquer, Modifier, Ignorer, et rien ne change sans sa décision. Seulement "
-                "si la PO demande un renommage dans son message, pour un objet qu'elle a nommé.",
-                ProposeRenameArgs,
-            ),
-            propose_rename,
-            returns="target",  # the request or theme the proposal renames
-        ),
-        Tool(
-            ToolSpec(
-                "propose_priority",
-                "Propose à la PO de changer la priorité d'une demande REQ-<n> : un autre niveau d'Impact, un "
-                "autre Effort en points, un autre plafond MoSCoW, ou une épingle sur le prochain sprint "
-                "(sprint), avec la raison (note). Le code calcule ce "
-                "que le changement déplacerait dans le plan ; la proposition s'affiche avec Appliquer et "
-                "Ignorer, et rien ne change sans sa décision. Seulement si la PO demande un changement de "
-                "priorité dans son message (« passe REQ-<n> en Should »), jamais pour un bug ; pour « et si "
-                "… ? », simulate_ranking.",
-                ProposePriorityArgs,
-            ),
-            propose_priority,
-            returns=None,  # acted on, by keys other than `ref`: the focus does not move
-        ),
-    )
-}
-
-# The proposals bound only inside the skill « Organiser les demandes » (`skills/organiser/SKILL.md`), when
-# writes are on: the base set never carries them (the tool budget, ADR-091).
-SKILL_TOOLS: dict[str, Tool] = {
-    t.name: t
-    for t in (
-        Tool(
-            ToolSpec(
-                "propose_merge",
-                "Propose à la PO de fusionner deux demandes : absorbed (REQ-<n>) disparaît, ses besoins "
-                "rejoignent into (REQ-<m>). Rien ne change sans sa décision. Une demande qui porte une story "
-                "ou une priorité fixée par la PO ne disparaît jamais.",
-                ProposeMergeArgs,
-            ),
-            propose_merge,
-            returns=None,  # acted on: the focus does not move
-        ),
-        Tool(
-            ToolSpec(
-                "propose_move",
-                "Propose à la PO de déplacer une demande REQ-<n> vers un autre thème TH-<m>. Rien ne change "
-                "sans sa décision.",
-                ProposeMoveArgs,
-            ),
-            propose_move,
-            returns=None,
-        ),
-        Tool(
-            ToolSpec(
-                "propose_delete",
-                "Propose à la PO de retirer une demande REQ-<n> qui n'en est pas une (« Pas une demande ») : "
-                "elle disparaît, ses besoins sont mis de côté. Rien ne change sans sa décision.",
-                ProposeDeleteArgs,
-            ),
-            propose_delete,
-            returns=None,
-        ),
-    )
 }

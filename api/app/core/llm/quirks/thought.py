@@ -1,9 +1,8 @@
-"""A model's quirks (ADR-121): what a catalog model does that its protocol does not expect, undone in code.
-
-`strip_thought`: Gemma behind Google AI Studio's OpenAI-compatible endpoint writes its thinking as plain text,
-`<thought>…</thought>`, before the answer (probed 2026-12-10). Left in, it breaks a JSON answer and shows in
-the chat. `ThoughtFilter` removes every such block from a text that arrives whole or in streamed pieces (a tag
-may be cut across two pieces).
+"""`strip_thought` (ADR-121): Gemma behind Google AI Studio's OpenAI-compatible endpoint writes its thinking
+as plain text, `<thought>…</thought>`, before the answer (probed 2026-12-10). Left in, it breaks a JSON answer
+and shows in the chat. `ThoughtFilter` removes every such block from a text that arrives whole or in streamed
+pieces (a tag may be cut across two pieces). A `stream` quirk (`registry.py`): the transport runs it on the
+raw text as it arrives.
 """
 
 from __future__ import annotations

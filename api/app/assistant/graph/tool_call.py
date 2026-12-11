@@ -5,19 +5,24 @@ goes to the PO. A `ToolError` becomes the tool's answer. The same read twice in 
 instead of a second copy (ADR-072). Two guards follow customer words (rule 11): the focus moves only on what a
 call chose before any customer text was read, and a write may name only what was shown before it.
 
+Whether the PO asks for a change is the intent reader's reading of her message (`intent_kind`), never a
+word list (ADR-112); what a write may name is bounded by provenance: a `search` over requests or themes reads
+René's own titles, so what it shows may be written to, unless customer text was read before it (plan L2.5).
+
 A call `read_intent` chose (`by_code`: a what-if's simulation, René's docs search) is code's, as a prefetch
 is: its chip is marked `auto`, it takes none of the model's rounds, and the turn goes on to `answer`; when it
-fails, back to the agent loop, the read's record saying why (ADR-106).
+fails, back to the agent loop, the read's record saying why (ADR-106). The list a question is about (the
+ranking, the bugs' triage: `prefetch` too) goes back to the agent loop either way, its data in the turn.
 """
 
 import time
 from collections.abc import Mapping, Sequence
-from typing import cast
+from typing import Any, cast
 
 from langchain_core.messages import AIMessage, ToolMessage
 from pydantic import BaseModel, ValidationError
 
-from app.assistant.graph.binding import active_skill, bound_tools
+from app.assistant.graph.binding import active_skill, bound_tools, turn_scope
 from app.assistant.graph.events import result_message, tool_chip
 from app.assistant.graph.state import WRITABLE_TYPES, AssistantState, Context
 from app.assistant.memory.budget import Level
@@ -28,9 +33,7 @@ from app.assistant.refs import REF_TYPES, ObjectRef, Refs, RefType, writes_exter
 from app.assistant.tools.result import ToolError, ToolResult, merge_refs
 from app.assistant.tools.sets.toolset import ToolSet
 from app.assistant.tools.tool import Tool
-from app.assistant.tools.writes.priority import asks_to_reprioritize
-from app.assistant.tools.writes.rename import asks_to_rename
-from app.assistant.tools.writes.story import NotAsked, asks_for_story
+from app.assistant.tools.writes.story import NotAsked
 
 
 async def tool_call(state: AssistantState, runtime: Context) -> AssistantState:
@@ -39,7 +42,7 @@ async def tool_call(state: AssistantState, runtime: Context) -> AssistantState:
     call = state["pending"]
     assert call is not None  # `agent` sends only a validated call here
     skill = active_skill(state, ctx.toolset)
-    tool = bound_tools(ctx.toolset, ctx.writes, skill)[call["name"]]
+    tool = bound_tools(ctx.toolset, ctx.writes, skill, turn_scope(state))[call["name"]]
     args = tool.spec.args.model_validate(call["args"])
     shown_args = args.model_dump(mode="json", exclude_none=True)
     by_code = bool(call.get("by_code"))  # `read_intent` chose it, not the model (TC.36)
@@ -53,14 +56,12 @@ async def tool_call(state: AssistantState, runtime: Context) -> AssistantState:
     writable = state.get("writable", {})
     focus = focus_of(state)
     env = ctx.tools.with_turn(
-        story_intent=asks_for_story(state["question"]),
-        rename_intent=asks_to_rename(state["question"]),
         writable=writable,
         drafted=state.get("drafted", False),
         on_step=on_step,
         focus=focus,
         activity_from=state.get("activity_from"),
-        priority_intent=asks_to_reprioritize(state["question"]),
+        intent=intent_kind(state),
         skill=None if skill is None else skill.name,
         proposed=state.get("proposed", False),
         confirmed_story=state.get("confirmed_draft"),
@@ -70,7 +71,7 @@ async def tool_call(state: AssistantState, runtime: Context) -> AssistantState:
     offered: int | None = None  # René's draft offer, recorded by code (owner rule C)
     # The same read again in this turn: a short note, not a second copy (ADR-072), since a model may re-read
     # the same objects several times at a high token cost. Its data is still in the view, whole or abridged.
-    repeated = read_before(state, tool, args, ctx.toolset, ctx.budget.results)
+    repeated = read_before(state, tool, args, ctx.toolset, results_limit(state, ctx.budget.results))
     try:
         result = repeated if repeated is not None else await tool.run(args, env)
     except ToolError as e:
@@ -84,7 +85,7 @@ async def tool_call(state: AssistantState, runtime: Context) -> AssistantState:
     # this call's own result included, shown customer words (then what it showed may be written to)? A
     # repeated read reads nothing: it changes neither.
     trusted = not state.get("customer_read", False)
-    customer_read = not trusted or (tool.customer_text and repeated is None)
+    customer_read = not trusted or (tool.reads_customer_text(args) and repeated is None)
     if error is None and repeated is None:
         named = [ref_of(r) for r in state.get("named", [])]
         focus = moved(focus, tool, args, result, trusted=trusted, named=named)
@@ -92,7 +93,7 @@ async def tool_call(state: AssistantState, runtime: Context) -> AssistantState:
     await ctx.emit({"type": "tool_result", **chip})
     answer = result_message(call["id"], tool.name, result, seed_keys=writes_external(state["question"]))
     return {
-        **(_after_code(state, tool.name, error) if by_code else {"next": "agent"}),
+        **(_after_code(state, call, error) if by_code else {"next": "agent"}),
         "messages": [answer],
         "entries": [{"kind": "tool", "turn": state["turn"], "args": shown_args, **chip}],
         "seen": cast(dict[str, list[int]], result.refs),
@@ -107,14 +108,34 @@ async def tool_call(state: AssistantState, runtime: Context) -> AssistantState:
     }
 
 
-def _after_code(state: AssistantState, name: str, error: str | None) -> AssistantState:
-    """Where the turn goes after code's own call: the answer, written from its result; when the tool refused
-    (a request not in the plan, a bug, a change that changes nothing), the agent loop, the read's record
-    saying why."""
+def intent_kind(state: AssistantState) -> str | None:
+    """What the PO's message asks, as `read_intent` read it (its `kind`); None when it was not read (inside a
+    skill she started, the router off): the tools' guard then lets the bound tools decide (ADR-112)."""
+    intent = state.get("intent")
+    kind = intent.get("kind") if intent else None
+    return kind if isinstance(kind, str) else None
+
+
+def _after_code(state: AssistantState, call: Mapping[str, Any], error: str | None) -> AssistantState:
+    """Where the turn goes after code's own call. A prefetch (the list a question is about): the agent loop,
+    with the data there (no no-tool reminder) when it was read. Otherwise the answer, written from its result;
+    when the tool refused (a request not in the plan, a bug, a change that changes nothing), the agent loop,
+    the read's record saying why."""
+    if call.get("prefetch"):
+        return {"next": "agent", "prefetched": state.get("prefetched", False) or error is None}
     if error is None:
         return {"next": "answer"}
-    intent = {**(state.get("intent") or {}), "route": "agent", "fallback": f"{name} refused: {error}"[:300]}
+    refused = f"{call['name']} refused: {error}"[:300]
+    intent = {**(state.get("intent") or {}), "route": "agent", "fallback": refused}
     return {"next": "agent", "intent": intent}
+
+
+def results_limit(state: AssistantState, budget: int) -> int:
+    """The tokens this turn's results were held to in the agent's last view (its window may leave less than
+    the results `budget`): what `read_before` reads the forms with. The budget before any agent call."""
+    views = [r for r in state.get("budget_log", []) if r.get("call") == "agent"]
+    limit = views[-1].get("kept", {}).get("results_limit") if views else None
+    return limit if isinstance(limit, int) else budget
 
 
 ALREADY_READ = (

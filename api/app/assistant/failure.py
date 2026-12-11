@@ -12,6 +12,10 @@ named by its `ProviderConfig.label` (`LOCAL_LLM_LABEL`, « Mistral »), never by
 - a 5xx, or no connection: « Mistral ne répond pas pour le moment (erreur 503 de son service). »; the
   self-hosted server: « Le serveur auto-hébergé (Mac mini) ne répond pas pour le moment. »
 - a 4xx (a rate limit, a model not served): « Mistral a refusé la demande (erreur 429). »
+- a call over its model's context window (`ContextOverflow`, ADR-061), refused before anything is sent:
+  « La conversation est trop longue pour ce modèle (fenêtre de 8 192 jetons)… », or, when even a first
+  question does not fit, « La fenêtre de ce modèle (8 192 jetons) est trop petite pour René… »; not
+  retryable as is;
 - anything else (our own refusal, a bug): « La réponse n'a pas pu être produite. »
 
 A provider's failure is retryable (the PO may try again, or switch model); any other failure is not, and
@@ -27,11 +31,22 @@ from typing import Literal
 
 import httpx
 
+from app.assistant.memory.budget import ContextOverflow
 from app.core.llm import LLMUnavailable, ProviderConfig
 
 TIMEOUT = "Le modèle n'a pas répondu à temps."
 OTHER = "La réponse n'a pas pu être produite."
 UNREACHABLE = "modèle injoignable"  # the detail's prefix for a provider's failure
+# A call over its model's window (ADR-061): the conversation, or the model's window itself.
+TOO_LONG = (
+    "La conversation est trop longue pour ce modèle (fenêtre de {window} jetons), même réduite à "
+    "l'essentiel. Ouvrez une nouvelle conversation, ou choisissez un modèle à plus grande fenêtre."
+)
+TOO_SMALL = (
+    "La fenêtre de ce modèle ({window} jetons) est trop petite pour René, même pour une première question. "
+    "Choisissez un modèle à plus grande fenêtre, ou chargez celui-ci avec un contexte plus long."
+)
+CONTEXT = "fenêtre de contexte dépassée"  # the detail's prefix for a call over its window
 MAX_DETAIL = 500  # the provider's string is already cut at 300 (`LLMClient`); this bounds any other
 
 FailureCause = Literal["timeout", "provider", "internal"]
@@ -49,11 +64,21 @@ class TurnFailure:
 
 def describe_failure(error: BaseException, provider: ProviderConfig) -> TurnFailure:
     """What the PO is told of a failed turn. `provider`: the one the turn ran on."""
+    if isinstance(error, ContextOverflow):
+        return _overflow(error)
     if not isinstance(error, LLMUnavailable):
         return TurnFailure(summary=OTHER, detail=type(error).__name__, retryable=False)
     detail = f"{UNREACHABLE} : {error}"[:MAX_DETAIL]
     summary, cause = _summary(error, provider)
     return TurnFailure(summary=summary, detail=detail, retryable=True, cause=cause)
+
+
+def _overflow(error: ContextOverflow) -> TurnFailure:
+    """A call that does not fit its model's window (ADR-061): refused by code before anything was sent. Not
+    retryable as is: a new conversation, or a model with a larger window, is what helps."""
+    size = f"{error.window.size:,}".replace(",", "\u202f")  # French thousands: a narrow no-break space
+    summary = (TOO_SMALL if error.fresh else TOO_LONG).format(window=size)
+    return TurnFailure(summary=summary, detail=f"{CONTEXT} : {error}"[:MAX_DETAIL], retryable=False)
 
 
 def _summary(error: LLMUnavailable, provider: ProviderConfig) -> tuple[str, FailureCause]:

@@ -24,8 +24,8 @@ import {
 } from "@/lib/changes";
 import type { Dictionary } from "@/lib/i18n/fr";
 import { parseKey } from "@/lib/keys";
+import { proposalLine, proposalValues } from "@/lib/proposal-line";
 import { AiBlock, AiChip, AiText } from "../ai";
-import { changeLine } from "../analysis-edit";
 import { ErrorNote } from "../error-note";
 import { PANEL_TRIGGER } from "../feedback-sheet";
 import { MovesList } from "./moves-list";
@@ -178,9 +178,10 @@ export function ProposalCard({
 }
 
 /**
- * What the proposal changes, per operation: a rename's titles (René's in violet); a merge, a move or « Pas une
- * demande » in one line from the API's diff (`changeLine`, the history's words); a priority's before → after, and the
- * moves its preview computed.
+ * What the proposal changes, per operation: a rename's titles (René's in violet); a new request's form; a priority's
+ * before → after, and the moves its preview computed; every other operation in one line by key from the API's diff
+ * (`proposalLine`: « Ranger le besoin de FB-n dans REQ-m »…), with the value that changes when there is one (a need's
+ * sentence or kind, a bug's status) and the PO's note.
  */
 function Diff({ view, preview, t }: { view: ProposalView; preview?: PreviewView; t: Dictionary }) {
   const p = t.changes.proposal;
@@ -211,8 +212,10 @@ function Diff({ view, preview, t }: { view: ProposalView; preview?: PreviewView;
       </div>
     );
   }
-  const line = changeLine(view.operation, view.detail, t);
-  const need = view.operation === "place" ? view.detail.need : null;
+  const line = proposalLine(view.operation, view.detail, p.lines);
+  const values = proposalValues(view.operation, view.detail);
+  const need = view.operation === "place" || view.operation === "release" ? view.detail.need : null;
+  const word = (value: string) => p.values[value] ?? value;
   return (
     <div className="flex flex-col gap-1.5">
       <p className="text-sm" lang="fr">
@@ -224,6 +227,17 @@ function Diff({ view, preview, t }: { view: ProposalView; preview?: PreviewView;
           <AiText lang="fr">« {need.statement} »</AiText>
         </p>
       )}
+      {/* A need's sentence or kind, a bug's status, severity or kind: the value before, the one proposed. */}
+      {values && (
+        <p className="flex flex-wrap items-center gap-1.5 text-sm" lang="fr">
+          {values.before && (
+            <span className="text-muted-foreground line-through decoration-muted-foreground/50">{word(values.before)}</span>
+          )}
+          {values.before && <ArrowRight className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />}
+          <span>{word(values.after)}</span>
+        </p>
+      )}
+      {view.detail.note && <p className="text-xs text-muted-foreground">{view.detail.note}</p>}
     </div>
   );
 }

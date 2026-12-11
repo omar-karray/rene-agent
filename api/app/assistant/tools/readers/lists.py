@@ -303,10 +303,11 @@ def request_row(r: RequestRow) -> dict[str, Any]:
 
 
 def need_item(need: NeedView) -> dict[str, Any]:
-    """A need as a list shows it: keyed by its feedback, with its verdict and the wiki sections it cites."""
+    """A need as a list shows it: keyed by its feedback, its number there (`numero`: what a proposal names
+    it by, `writes/which_need.py`), with its verdict and the wiki sections it cites."""
     row = need_rows([need])[0]
     key, label = row.pop("feedback_ref"), row.pop("besoin", None)
-    return row_item({"ref": key, "type": "need", "label": label, "position": need.position, **row})
+    return row_item({"ref": key, "type": "need", "label": label, "numero": need.position + 1, **row})
 
 
 def feedback_item(row: FeedRow) -> dict[str, Any]:

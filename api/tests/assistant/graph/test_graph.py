@@ -29,6 +29,7 @@ from tests.assistant.support.chat import (
     DEMO_NOW,
     STOP,
     THREAD,
+    WIDE_WINDOW,
     Blocking,
     Chat,
     Collide,
@@ -333,7 +334,7 @@ def test_the_usage_sums_every_model_call_of_the_turn_including_a_refused_attempt
         "output_tokens": 3 + 20 + 2 + 30 + 25,
         "calls": 5,
         "context_tokens": 1750,  # the largest prompt of one call, not a sum
-        "context_window": None,  # no provider tells it cheaply
+        "context_window": WIDE_WINDOW,  # no provider tells it cheaply
     }
     assert chat.kinds()[-2:] == ["answer", "usage"]  # the turn's last event
     thread = asyncio.run(read_thread(chat.context(), THREAD))
@@ -522,6 +523,31 @@ def test_an_unknown_tool_is_refused_and_only_the_first_of_several_calls_runs() -
     assert [len(m.tool_calls) for m in ai_calls] == [1, 1]  # the transcript keeps one call per message
 
 
+@pytest.mark.parametrize("quirk", [True, False])
+def test_a_call_written_as_text_runs_when_the_model_has_the_recovery_quirk(quirk: bool) -> None:
+    """Gemma 4 on LM Studio (2026-12-11): the call in its own syntax as the text, no tool call (ADR-121)."""
+    leaked = AIMessage('list_items{sort:<|"|>rank<|"|>,type:<|"|>request<|"|>}<tool_call|>')
+    chat = Chat(
+        leaked,
+        STOP,
+        answer_json("Voici les demandes dans l'ordre du classement."),
+        quirks=("recover_tool_calls",) if quirk else (),
+    )
+    outcome = chat.ask("Montre-moi le classement des demandes")
+
+    calls = [(e["name"], e["args"]) for e in chat.events if e["type"] == "tool_call"]
+    stats = chat.runs.runs[outcome.run_id]["stats"]
+    if quirk:
+        assert calls == [("list_items", {"type": "request", "sort": "rank", "limit": 8})]
+        assert (stats["tools"], stats["recovered_calls"], stats["invalid_calls"]) == (["list_items"], 1, 0)
+        assert "<tool_call|>" not in everything_seen(
+            chat.model
+        )  # the transcript keeps the call, not the text
+    else:  # the miss the quirk undoes: no tool ran, René is reminded to call one
+        assert calls == [] and (stats["tools"], stats["recovered_calls"]) == ([], 0)
+        assert "Tu n'as appelé aucun outil" in str(chat.model.seen[1][-1].content)
+
+
 def test_a_lost_provider_fails_the_turn_and_records_why() -> None:
     chat = Chat(httpx.ConnectError("refused"))
     with pytest.raises(LLMUnavailable):
@@ -601,7 +627,8 @@ def test_an_injection_in_a_tool_result_cannot_start_a_draft() -> None:
     chat.ask("Que disent les clients de Quartz ?")
 
     refusal = [e for e in chat.events if e["type"] == "tool_result"][1]
-    assert "pas demandé de story" in refusal["error"]
+    # Provenance bounds it, not wording (ADR-112): REQ-12 was neither named nor seen before customer text.
+    assert "ni nommée par la PO" in refusal["error"]
     assert chat.drafts.started == []
 
 

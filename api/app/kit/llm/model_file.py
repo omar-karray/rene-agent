@@ -3,7 +3,9 @@
 The database is the truth at runtime; the file is its import and export, so a new project starts from a file
 and a team reviews a model change in a pull request. It holds providers (never a key: only the `.env` name
 of one, `key_env`) and models (their labels, limits, capabilities, parameters, quirks, prices and scope). A
-model's verification is not in it: it belongs to the instance that ran the probe.
+model's verification is not in it: it belongs to the instance that ran the probe. A window says who set it
+(`context_source`: `provider` or `po`; a window without one is the PO's), so a window read from a provider
+is still refreshed at « Test » once imported elsewhere.
 
 Import is an upsert that never deletes: a console provider is created or updated, an environment provider is
 left as `.env` defines it (its models are still imported), a model is created or updated and keeps its
@@ -23,6 +25,7 @@ from app.core.yaml_io import safe_load
 from app.kit.llm.catalog import (
     Capability,
     Catalog,
+    ContextSource,
     ModelEntry,
     ProviderEntry,
     provider_id_refusal,
@@ -78,6 +81,7 @@ class FileModel(_Strict):
     id: str  # provider/served_id
     label: str = ""
     context: int | None = Field(default=None, gt=0)
+    context_source: ContextSource | None = None  # who set the window; none given: the PO
     max_output: int | None = Field(default=None, gt=0)
     capabilities: list[Capability] = []
     params: dict[str, Any] = {}
@@ -121,6 +125,7 @@ def export(catalog: Catalog, title: str = "Model file") -> str:
                 id=m.id,
                 label=m.label,
                 context=m.context,
+                context_source=m.context_source,
                 max_output=m.max_output,
                 capabilities=list(m.capabilities),
                 params=dict(m.params),
@@ -179,6 +184,7 @@ def parse(text: str) -> tuple[list[ProviderEntry], list[ModelEntry]]:
                 served_id=served,
                 label=m.label,
                 context=m.context,
+                context_source=m.context_source,
                 max_output=m.max_output,
                 capabilities=tuple(m.capabilities),
                 params=m.params,

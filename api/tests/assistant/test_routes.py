@@ -16,7 +16,7 @@ from app.assistant.hub import AssistantHub
 from app.assistant.memory.budget import ContextBudget
 from app.assistant.tools.sets.v2 import V2
 from tests.assistant.support.api import connect, events, follow, thread_of
-from tests.assistant.support.chat import STOP, Blocking, Chat
+from tests.assistant.support.chat import STOP, WIDE_WINDOW, Blocking, Chat
 from tests.support.fakes import answer_json, tool_call, with_usage
 
 
@@ -59,7 +59,7 @@ def test_a_message_answers_at_once_and_its_events_come_in_order(answering: tuple
         "output_tokens": 82,
         "calls": 3,
         "context_tokens": 1800,
-        "context_window": None,
+        "context_window": WIDE_WINDOW,
     }
 
 
@@ -250,11 +250,12 @@ def test_a_message_may_name_a_tool_set_and_its_run_says_which() -> None:
         follow(client, thread)
     assert all([t["function"]["name"] for t in bound] == list(V2.reads) for bound in chat.model.tools)
     recorded = [(r["stats"]["toolset"], r["stats"]["toolset_revision"]) for r in chat.runs.runs.values()]
-    assert recorded == [("v2", "v2.6")] * 3
+    assert recorded == [("v2", "v2.7")] * 3
 
 
 def test_the_usage_reports_the_context_window_of_the_settings() -> None:
-    chat = Chat(STOP, STOP, with_usage(answer_json("Bonjour."), 900, 5))
+    """A model its catalog entry gives no window runs in the settings' (`CONTEXT_WINDOW`, ADR-061)."""
+    chat = Chat(STOP, STOP, with_usage(answer_json("Bonjour."), 900, 5), window=None)
     for client in connect(chat, budget=ContextBudget(window=32768)):
         thread = thread_of(client)
         client.post(f"/assistant/threads/{thread}/messages", json={"text": "Bonjour"})

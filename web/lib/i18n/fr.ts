@@ -33,6 +33,7 @@ import type {
   ChangeOperation,
   ChangeTargetType,
   ChangeVia,
+  NeedAside,
   PageOperation,
   ProposalStatus,
   Refusal,
@@ -40,6 +41,7 @@ import type {
   UndoRefusal,
 } from "../changes";
 import type { AnalyzeStep, StepState } from "../run-trace";
+import type { ProposalLineWords } from "../proposal-line";
 import type {
   BarSegment,
   ConfidenceLevel,
@@ -1778,7 +1780,7 @@ export const fr = {
         create_theme: "Proposition de nouveau thème",
         merge_theme: "Proposition de fusion de thèmes",
         delete_theme: "Proposition de suppression de thème",
-        edit_need: "Proposition de reformulation",
+        edit_need: "Proposition de correction de besoin",
         split_need: "Proposition de scission",
         merge_needs: "Proposition de fusion de besoins",
         add_need: "Proposition de nouveau besoin",
@@ -1787,6 +1789,43 @@ export const fr = {
         bug_severity: "Proposition de gravité",
         reclassify: "Proposition de changement de type",
       } satisfies Record<ChangeOperation, string>,
+      /** What the card proposes, by key (`lib/proposal-line.ts`, ADR-112): the operations with no form of their own. */
+      lines: {
+        place: (need: string, from: string | null, to: string) =>
+          from ? `Ranger le besoin de ${need} dans ${to} (il quitte ${from})` : `Ranger le besoin de ${need} dans ${to}`,
+        release: (need: string, from: string | null, choice: NeedAside | null) =>
+          `Sortir le besoin de ${need} de ${from ?? "sa demande"} : ${choice === "later" ? "il reviendra plus tard" : "sans suite"}`,
+        merge: (absorbed: string, into: string, needs: number) =>
+          `Fusionner ${absorbed} dans ${into} : ${plural(needs, "besoin déplacé", "besoins déplacés")}`,
+        move: (request: string, from: string | null, to: string) =>
+          from ? `Déplacer ${request} de ${from} vers ${to}` : `Ranger ${request} dans ${to}`,
+        delete: (request: string, needs: number, choice: NeedAside | null) =>
+          `${request} n'est pas une demande : ${plural(needs, "besoin", "besoins")} ${choice === "later" ? "à reprendre plus tard" : "sans suite"}`,
+        exclude: (feedback: string) => `Sortir ${feedback} de l'analyse`,
+        include: (feedback: string) => `Remettre ${feedback} dans l'analyse`,
+        create_theme: (theme: string, requests: number) =>
+          `Nouveau thème ${theme}, avec ${plural(requests, "demande", "demandes")}`,
+        merge_theme: (absorbed: string, into: string, requests: number) =>
+          `Fusionner le thème ${absorbed} dans ${into} : ${plural(requests, "demande déplacée", "demandes déplacées")}`,
+        delete_theme: (theme: string) => `Supprimer le thème vide ${theme}`,
+        edit_need: (need: string) => `Corriger le besoin de ${need}`,
+        split_need: (need: string) => `Scinder le besoin de ${need} en deux`,
+        merge_needs: (feedback: string) => `Fusionner deux besoins de ${feedback}`,
+        add_need: (feedback: string) => `Ajouter un besoin à ${feedback}`,
+        delete_need: (need: string) => `Supprimer le besoin de ${need} : il n'existe pas`,
+        bug_status: (request: string) => `Changer le statut du bug ${request}`,
+        bug_severity: (request: string) => `Fixer la gravité du bug ${request}`,
+        reclassify: (request: string) => `Changer le type de ${request}`,
+      } satisfies ProposalLineWords,
+      /** The values a need or bug card shows changing, in words; any other value is shown as it is. */
+      values: {
+        feature: "fonctionnalité",
+        bug: "bug",
+        to_triage: "à trier",
+        to_fix: "à corriger",
+        wont_fix: "ne sera pas corrigé",
+        code: "celle du code",
+      } as Record<string, string>,
       priority: "Priorité",
       appliedChange: "Appliquée.",
       undoChange: "Annuler la modification",

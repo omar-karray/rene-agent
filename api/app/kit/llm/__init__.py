@@ -9,5 +9,6 @@ verifies a model, and the needs each graph declares.
 - `needs`: what each graph needs from a model (tools, JSON), declared by the host in one call;
 - `probe`: the verification of one model on a fixed, invented prompt;
 - `model_file`: the catalog's portable form (`config/models.yaml`), export and import;
-- `discovery`: the ids a provider serves (`GET {base}/models`).
+- `discovery`: the ids a provider serves (`GET {base}/models`) and the windows it reports;
+- `windows`: each model's window from its provider, at entry and at « Test » (never the PO's own).
 """

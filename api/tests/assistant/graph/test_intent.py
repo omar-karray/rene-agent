@@ -15,13 +15,15 @@ from typing import Any, cast
 
 import pytest
 from langchain_core.language_models.chat_models import BaseChatModel
-from langchain_core.messages import AIMessage, BaseMessage, HumanMessage
+from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMessage
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.graph import END, START, StateGraph
+from pydantic import ValidationError
 
 import app.assistant.turn as turn_module
 from app.assistant.graph.agent import agent
 from app.assistant.graph.answer import answer
+from app.assistant.graph.binding import bound_tools
 from app.assistant.graph.build import CompiledAssistant, after_agent
 from app.assistant.graph.clarify import clarify
 from app.assistant.graph.guide import guide
@@ -33,6 +35,7 @@ from app.assistant.graph.tool_call import tool_call as tools_node
 from app.assistant.intent import (
     PROMPT,
     Asked,
+    IntentAnswer,
     Reading,
     pruned,
     read_by_code,
@@ -41,8 +44,10 @@ from app.assistant.intent import (
     simulation_args,
 )
 from app.assistant.refs import ObjectRef, RecordType
+from app.assistant.skills.registry import SKILLS
 from app.assistant.tools.readers.simulate import SimulateRankingArgs
 from app.assistant.tools.sets.v2 import V2
+from app.assistant.views import NUDGE
 from app.core.llm import LLMRouter
 from app.core.redaction import PLACEHOLDER, Names, Pseudonymizer, StaticNames
 from app.screens.feedback import FeedbackRow
@@ -58,9 +63,12 @@ SAID = "Oui : [SSO SAML](REQ-12) entrerait dans le prochain sprint."
 MUST_12 = {"changes": [{"request": "REQ-12", "moscow": "must"}]}
 
 
-def intent_json(kind: str, confidence: str = "high", simulation: dict[str, Any] | None = None) -> AIMessage:
+def intent_json(
+    kind: str, confidence: str = "high", simulation: dict[str, Any] | None = None, about: str | None = None
+) -> AIMessage:
     """The router's structured answer, as the provider's json_schema output sends it."""
-    return AIMessage(json.dumps({"kind": kind, "confidence": confidence, "simulation": simulation}))
+    read = {"kind": kind, "confidence": confidence, "simulation": simulation, "about": about}
+    return AIMessage(json.dumps(read))
 
 
 class IntentChat(Chat):
@@ -180,7 +188,9 @@ def test_a_change_goes_to_the_agent_loop_with_its_note_and_the_proposal_tools_wh
     chat.ask("Passe REQ-12 en Must.")
 
     assert (chat.intent()["kind"], chat.intent()["route"]) == ("change", "agent")
-    assert CHANGE_NOTE in chat.screen_seen(1)  # the agent's first round reads it beside her message
+    # the agent's first round reads it beside their message, with the write tools bound written in by code
+    writes = [name for name in V2.bound(True) if name not in V2.reads]
+    assert CHANGE_NOTE.format(outils=", ".join(writes)) in chat.screen_seen(1)
     assert "propose_priority" in offered(chat)[0]
 
 
@@ -188,7 +198,7 @@ def test_a_change_with_writes_off_is_said_as_one_rene_cannot_propose() -> None:
     chat = IntentChat(intent_json("change"), STOP, answer_json("Je ne peux pas le proposer ici."))
     chat.ask("Passe REQ-12 en Must.")
 
-    assert CHANGE_OFF_NOTE in chat.screen_seen(1) and CHANGE_NOTE not in chat.screen_seen(1)
+    assert CHANGE_OFF_NOTE in chat.screen_seen(1) and "propose-le avec" not in chat.screen_seen(1)
     assert offered(chat)[0] == list(V2.reads)
 
 
@@ -385,6 +395,68 @@ def test_a_tool_result_s_instruction_never_reaches_the_router_nor_changes_its_ro
     assert routes == ["agent", "agent"] and not [c for c in chat.calls() if c["name"] == "simulate_ranking"]
 
 
+# ── Inside a skill (rev 2, ADR-112): the base proposals go by the read, the skill leads the turn ───────
+
+
+def test_inside_a_skill_with_writes_on_her_change_is_read_and_the_skill_keeps_the_turn() -> None:
+    """Rev 2 rule 1: no word list says whether the PO asks for a change, the read does, and a skill keeps the
+    base proposals (rule 4): so the read runs inside a skill too. The skill leads: its tools, its loop."""
+    chat = IntentChat(
+        intent_json("change"),
+        STOP,  # REQ-12 is prefetched: no reminder
+        answer_json("Je propose de renommer [SSO SAML](REQ-12) : à vous de décider."),
+        writes=True,
+    )
+    chat.ask("/organiser renomme REQ-12 en « Connexion SSO »")
+
+    assert (chat.intent()["kind"], chat.intent()["route"]) == ("change", "agent")
+    bound = bound_tools(V2, True, SKILLS["organiser"], "reads+writes")  # a change: the skill's list, the base
+    assert offered(chat)[0] == list(bound)  # the skill's tools
+    writes = [name for name in bound if name not in V2.reads]
+    assert CHANGE_NOTE.format(outils=", ".join(writes)) in chat.screen_seen(1)
+
+
+def test_inside_a_skill_code_s_own_path_is_recorded_but_the_skill_leads() -> None:
+    chat = IntentChat(STOP, STOP, answer_json("Je reste sur l'organisation des demandes."), writes=True)
+    chat.ask("/organiser d'après ta doc, comment fusionner deux demandes ?")  # code reads it: no model read
+
+    assert chat.reads() == []
+    assert (chat.intent()["kind"], chat.intent()["route"]) == ("docs", "agent")
+    assert chat.intent()["fallback"] == "inside the skill organiser"  # `search` is bound, the skill leads
+    assert not [c for c in chat.calls() if c.get("auto")]  # code made no call of its own
+
+
+def test_inside_a_skill_with_writes_off_nothing_is_read_as_before() -> None:
+    chat = IntentChat(STOP, answer_json("Voici les demandes proches."))
+    chat.ask("/organiser renomme REQ-12 en « Connexion SSO »")
+    assert not [e for e in chat.events if e["type"] == "intent"]
+
+
+def test_inside_a_skill_a_tool_result_s_instruction_never_reaches_the_router() -> None:
+    """Rule 11 on the new path: inside a skill the read sees the PO's words and code's lines, never a tool's
+    data; a customer's order read by the agent changes neither the read nor what the tools go by."""
+    chat = IntentChat(
+        intent_json("question"),
+        STOP,
+        answer_json("Le retour [FB-101](FB-101) parle de l'export."),
+        intent_json("question"),
+        STOP,
+        STOP,  # no tool call: the reminder's round
+        answer_json("Rien d'autre à signaler."),
+        data=Injected(),
+        writes=True,
+    )
+    chat.ask("/organiser que dit le retour FB-101 ?")
+    chat.ask("Et ensuite ?")
+
+    assert Injected.ORDER in everything_seen(chat.model)  # the agent read it, as data
+    reads = chat.reads()
+    assert len(reads) == 2 and all(Injected.ORDER not in repr(r) for r in reads)
+    kinds = [e["kind"] for e in chat.events if e["type"] == "intent"]
+    proposed = [c for c in chat.calls() if c["name"].startswith("propose")]
+    assert kinds == ["question", "question"] and not proposed
+
+
 def test_the_screen_gives_her_page_and_selection_keys_and_the_selection_may_be_simulated() -> None:
     page = PageContext.model_validate({"page": "priorisation", "selection": {"type": "request", "id": 12}})
     chat = IntentChat(intent_json("what_if", "high", MUST_12), answer_json(SAID))
@@ -394,6 +466,64 @@ def test_the_screen_gives_her_page_and_selection_keys_and_the_selection_may_be_s
     screen = str(read[-1].content)
     assert "sélection à l'écran : demande REQ-12" in screen and "SSO SAML" not in screen  # a key, no title
     assert chat.intent()["route"] == "simulation"
+
+
+# ── A question about the ranking or the bugs' triage: code reads that list first (rev 2 layer 3) ─────────
+
+RANKED = "Quelles demandes ouvrent la marche du classement ?"
+TRIAGED = "Quels bugs passent avant les autres ?"
+
+
+@pytest.mark.parametrize(
+    ("about", "message", "args"),
+    [
+        ("ranking", RANKED, {"type": "request", "sort": "rank"}),
+        ("bug_triage", TRIAGED, {"type": "request", "kind": "bug", "sort": "severity"}),
+    ],
+)
+def test_a_question_about_a_ranked_list_gets_that_list_by_code_then_the_agent_loop(
+    about: str, message: str, args: dict[str, Any]
+) -> None:
+    chat = IntentChat(intent_json("question", about=about), STOP, answer_json("Voici l'ordre."))
+    outcome = chat.ask(message)
+
+    (call,) = chat.calls()
+    assert (call["name"], call.get("auto")) == ("list_items", True)
+    assert call["args"].items() >= args.items()  # the chip shows the defaults too (`limit`)
+    assert call["id"].startswith("pre-")  # code's call, told from the model's by the eval
+    (result,) = [m for m in chat.model.seen[1] if isinstance(m, ToolMessage)]  # the agent's round reads it
+    assert result.tool_call_id == call["id"]
+    assert offered(chat)[0] == list(V2.reads)  # then the loop, every tool, as for any question
+    intent = chat.stats(outcome.run_id)["intent"]
+    assert (intent["kind"], intent["about"], intent["route"]) == ("question", about, "agent")
+    assert chat.stats(outcome.run_id)["rounds"] == 0  # the prefetch is no round of the model's
+    assert NUDGE.name not in chat.stats(outcome.run_id)["prompts"]  # the data is there: no reminder
+
+
+def test_a_question_about_anything_else_gets_no_list_by_code() -> None:
+    chat = IntentChat(intent_json("question"), STOP, answer_json("[SSO SAML](REQ-12) est 2e."))
+    chat.ask(QUESTION)
+    assert chat.calls() == [] and chat.intent()["about"] is None
+
+
+def test_inside_a_skill_the_question_s_list_is_left_to_the_skill() -> None:
+    chat = IntentChat(
+        intent_json("question", about="ranking"),
+        STOP,
+        STOP,  # no tool read yet: the reminder's round
+        answer_json("Je reste sur l'organisation."),
+        writes=True,
+    )
+    chat.ask(f"/organiser {RANKED}")
+    assert not [c for c in chat.calls() if c.get("auto")]
+
+
+def test_about_is_kept_for_a_question_only_and_from_a_closed_list() -> None:
+    chat = IntentChat(intent_json("change", about="ranking"), STOP, answer_json("Je ne peux pas proposer."))
+    chat.ask("Passe REQ-12 en tête du classement.")
+    assert chat.intent()["about"] is None and chat.calls() == []
+    with pytest.raises(ValidationError):
+        IntentAnswer.model_validate({"kind": "question", "confidence": "high", "about": "theme_trend"})
 
 
 # ── An old thread: written before the router, resumed after it ─────────────────────────────────────────

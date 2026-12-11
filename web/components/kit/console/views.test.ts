@@ -27,8 +27,12 @@ import {
   toggleAll,
   toggled,
   typedIds,
+  quirkRows,
+  unknownWindow,
   usedByIndex,
   usesDefaults,
+  windowSource,
+  windowWarning,
   type ProviderOption,
 } from "./views";
 
@@ -235,4 +239,50 @@ test("pickerRows: the default first, the models it may take, the refused last; �
   assert.deepEqual(pickerRows(choices, blocked, MODELS, "box").map((r) => r.key), ["local/alpha-local"]);
   // a graph on one provider alone: no default row
   assert.equal(pickerRows({ ...choices, defaultLabel: null }, blocked, MODELS)[0].key, "local/alpha-local");
+});
+
+// ── a model's window and quirks ──────────────────────────────────────────────────────────────────────
+
+test("the window's source: the provider's reading, the PO's own, or unknown; a number typed becomes the PO's", () => {
+  const read = { context: 32768, context_source: "provider" as const };
+  assert.equal(windowSource(read), "provider");
+  assert.equal(windowSource(read, 32768), "provider"); // the same number: still the provider's
+  assert.equal(windowSource(read, 16384), "po"); // typed: the PO's once saved
+  assert.equal(windowSource(read, null), "unknown"); // emptied: read again at the next « Test »
+  assert.equal(windowSource({ context: 32768, context_source: "po" }), "po");
+  assert.equal(windowSource({ context: null, context_source: null }), "unknown");
+});
+
+test("an unknown window is flagged on an enabled chat model only", () => {
+  assert.equal(unknownWindow({ context: null, enabled: true }), true);
+  assert.equal(unknownWindow({ context: 8192, enabled: true }), false);
+  assert.equal(unknownWindow({ context: null, enabled: false }), false); // a disabled model cannot refuse a turn
+});
+
+test("the assignments warn a graph that fits its window when its model's is unknown, never before the catalog is read", () => {
+  const catalog = [
+    { id: "local/alpha-local", context: null },
+    { id: "gx/beta-7b", context: 32768 },
+  ];
+  assert.equal(windowWarning({ window: true }, "local/alpha-local", catalog), true);
+  assert.equal(windowWarning({ window: true }, "gx/beta-7b", catalog), false);
+  assert.equal(windowWarning({ window: true }, "gx/not-in-catalog", catalog), true); // no catalog entry: no window
+  assert.equal(windowWarning({ window: false }, "local/alpha-local", catalog), false); // it does not fit its calls
+  assert.equal(windowWarning({}, "local/alpha-local", catalog), false); // an API older than the window need
+  assert.equal(windowWarning({ window: true }, "local/alpha-local", undefined), false); // not read yet
+});
+
+test("the quirk boxes: the registry's in its order with their help, then the model's own it does not list", () => {
+  const known = [
+    { name: "strip_thought", stage: "stream", help: "removes a thought block" },
+    { name: "recover_tool_calls", stage: "answer", help: "reads a tool call written as text" },
+  ];
+  assert.deepEqual(quirkRows(known, ["recover_tool_calls"]), [
+    { name: "strip_thought", help: "removes a thought block" },
+    { name: "recover_tool_calls", help: "reads a tool call written as text" },
+  ]);
+  assert.deepEqual(quirkRows(known, ["retired_quirk"]).at(-1), { name: "retired_quirk", help: null });
+  // before the list loads: the model's own, so a quirk set on it is never hidden
+  assert.deepEqual(quirkRows(undefined, ["recover_tool_calls"]), [{ name: "recover_tool_calls", help: null }]);
+  assert.deepEqual(quirkRows(undefined, []), []);
 });

@@ -3,9 +3,9 @@
 The live adapters are in `tools/live.py`; the tests pass fakes.
 """
 
-from collections.abc import Awaitable, Callable, Collection, Sequence
+from collections.abc import Awaitable, Callable, Collection, Mapping, Sequence
 from datetime import datetime
-from typing import Literal, Protocol
+from typing import Any, Literal, Protocol
 
 from pydantic import BaseModel, ConfigDict
 
@@ -15,10 +15,8 @@ from app.assistant.refs import Known, ObjectRef, RecordType
 from app.backlog.links import BacklogIndex
 from app.changes.ops.base import OperationArgs
 from app.changes.service import Decision, ProposalView
-from app.domain.changes import Target
 from app.domain.method import MethodRules
 from app.domain.vocabulary import Segment
-from app.prioritization.overrides.model import Override
 from app.prioritization.views import PlanView, PreviewRequest, PreviewView
 from app.retrieval.chunking import Lang, Source
 from app.retrieval.feedback_search import SearchHit
@@ -310,22 +308,13 @@ class Proposals(Protocol):
     decided by the PO only. There is no « apply » here for a tool: `decide` serves the PO's typed « oui »
     (D2), which `prepare` reads by code before any model call."""
 
-    async def propose_rename(self, target: Target, title: str, thread_id: str | None) -> ProposalView:
-        """Writes a waiting proposal and opens its graph (paused at its `interrupt()`). Raises
-        `TargetNotFound`, `TitleRefused`."""
-        ...
-
-    async def propose(self, args: OperationArgs, thread_id: str | None) -> ProposalView:
-        """Any other operation's proposal (merge, move, delete, reprioritize), the same way: the row, then its
-        graph up to the `interrupt()`. Raises `TargetNotFound`, `OperationRefused` (with the reason)."""
-        ...
-
-    async def propose_priority(
-        self, request_id: int, override: Override, thread_id: str | None
+    async def propose(
+        self, args: OperationArgs, thread_id: str | None, annex: Mapping[str, Any] | None = None
     ) -> ProposalView:
-        """A `reprioritize` proposal (TV.1): the request's whole override state as the PO would have it, its
-        Args `{"operation": "reprioritize", "request": <id>, "override": Override}` (V3's operation); the same
-        way as `propose`."""
+        """Any operation's proposal (`changes/ops/`, ADR-117): the waiting row, then its graph up to the
+        `interrupt()`. `annex`: what the tool computed beside the diff, shown on the card (a new request's
+        description and needs). Raises `TargetNotFound`, `OperationRefused` (with the reason),
+        `TitleRefused`."""
         ...
 
     async def in_thread(self, thread_id: str, limit: int) -> list[ProposalView]:

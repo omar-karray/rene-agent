@@ -19,7 +19,6 @@ SINGLE_REQUEST: dict[str, tuple[type[BaseModel], dict[str, Any]]] = {
     "propose_priority": (ProposePriorityArgs, {"moscow": "must", "note": "Urgent pour un client."}),
     "draft_story": (StoryArgs, {}),
     "propose_move": (ProposeMoveArgs, {"theme": "TH-1"}),
-    "propose_delete": (ProposeDeleteArgs, {}),
 }
 
 
@@ -49,6 +48,13 @@ def test_a_tool_on_one_request_reads_ref_as_request_and_its_schema_still_says_re
     assert args.model_validate({"ref": "REQ-240", **others}) == args.model_validate(
         {"request": "REQ-240", **others}
     )
+
+
+def test_a_delete_names_a_request_or_a_theme_as_ref_and_still_reads_request() -> None:
+    properties = ProposeDeleteArgs.model_json_schema()["properties"]
+    assert "ref" in properties and "request" not in properties
+    assert ProposeDeleteArgs.model_validate({"request": "REQ-240"}).ref == "REQ-240"
+    assert ProposeDeleteArgs.model_validate({"ref": "TH-3"}).ref == "TH-3"
 
 
 def test_a_what_if_s_change_reads_ref_as_request_gemma_s_call_of_session_136() -> None:

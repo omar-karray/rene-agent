@@ -17,7 +17,6 @@ import { Field, INPUT } from "./fields";
 import { ActionHint } from "./hint";
 import { ConfirmModal, ModalFrame, ModalShell } from "./modal";
 import {
-  connectionQuery,
   ErrorLine,
   Fact,
   FoldButton,
@@ -26,6 +25,7 @@ import {
   RowMenu,
   SetInEnv,
   StateMark,
+  useConnection,
   useRefreshCatalog,
   useToggleSet,
   WriteButton,
@@ -285,7 +285,7 @@ export function ProviderCard({
   const canAct = useCanAct();
   const refresh = useRefreshCatalog();
   // Read on open when enabled (a disabled provider is never read); « Test » reads it again.
-  const connection = useQuery({ ...connectionQuery(p.id), enabled: p.enabled });
+  const connection = useConnection(p.id, p.enabled);
   const toggle = useMutation({ mutationFn: () => llmApi.editProvider(p.id, { enabled: !p.enabled }), onSettled: refresh });
   const editable = p.source === "console";
   const s = cardState(p, readStatus(connection));

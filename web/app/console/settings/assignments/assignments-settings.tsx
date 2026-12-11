@@ -3,7 +3,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { AssignmentTable, type GraphChoices } from "@/components/kit/console/assignments";
-import { PAGES } from "@/components/kit/console/catalog";
+import { catalogId, PAGES } from "@/components/kit/console/catalog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api as productApi } from "@/lib/api";
 import { formatKey } from "@/lib/keys";
@@ -11,7 +11,7 @@ import type { LlmHealth, ProviderHealth } from "@/lib/health";
 import { api, type GraphModel, type ModelsView, type RunView } from "../../_lib/api";
 import { graphModel, providerLabel, ScoreLines, useModels } from "../../_components/model-picker";
 import { QueryError, StatusDot } from "../../_components/status";
-import { RENE_GRAPHS } from "../rene";
+import { RENE_GRAPHS, RENE_HOST_WORDS } from "../rene";
 
 /*
  * Settings → Assignments (TC.14's Models page, moved by ADR-121): every model choice of the console in one place. On
@@ -20,7 +20,8 @@ import { RENE_GRAPHS } from "../rene";
  * (tools, JSON schema), the model it runs on now and its eval scores per provider and model, its last run when one is
  * among the recent runs, and « Change », a modal that greys the models the graph cannot take (one API, `GET`/`PUT
  * /console/models`, as Runs → Graphs and the runner, so they always agree): a model is offered once its verification
- * (Settings → Models) passed what the graph needs.
+ * (Settings → Models) passed what the graph needs. The chat, which fits each call in its model's window, is warned
+ * under its model when that window is unknown.
  */
 
 const RECENT_RUNS = 50; // the last run of a graph is shown when it is among these (no endpoint of its own)
@@ -64,11 +65,13 @@ export function AssignmentsSettings() {
           <Providers view={models.data} health={health.data} />
           <AssignmentTable
             graphs={models.data.graphs}
+            words={RENE_HOST_WORDS}
             describe={(graph) => RENE_GRAPHS[graph.graph] ?? { name: graph.graph, does: "" }}
             current={(graph) => ({
               providerLabel: providerLabel(models.data, graph.provider),
               model: graphModel(graph, models.data),
               fromDefault: graph.source === "default",
+              id: catalogId(graph.provider, graphModel(graph, models.data)),
             })}
             details={(graph) => <ScoreLines graph={graph} view={models.data} />}
             lastRun={(graph) => <LastRun last={runs.data?.find((r) => r.graph === graph.graph)} />}

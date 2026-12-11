@@ -1,4 +1,5 @@
-"""Holds this turn's tool results to the results budget (ADR-072, `budget.fit_levels`).
+"""Holds this turn's tool results to a limit (ADR-072, `budget.fit_levels`): the results budget, or less
+when the call's window leaves less (`memory/fit.py`).
 
 The newest result is sent whole; older ones are abridged to their facts (`budget.abridge`), then reduced to
 their keys when even that does not fit. A shortened result says so in its own data, and its artifact keeps the
@@ -6,12 +7,13 @@ data it now carries, so the answer's figure check reads what was sent.
 """
 
 from collections.abc import Callable, Sequence
+from dataclasses import dataclass
 from typing import Any
 
 from langchain_core.messages import BaseMessage, ToolMessage
 
-from app.assistant.memory.budget import ContextBudget, Level, abridge, fit_levels
-from app.assistant.memory.history import current, message_tokens, tool_results
+from app.assistant.memory.budget import Level, abridge, fit_levels
+from app.assistant.memory.history import message_tokens
 from app.assistant.tools.tool import render_result, summary_line
 
 # What a result the budget did not send whole says of itself (ADR-072): true whatever the call.
@@ -70,17 +72,40 @@ def levels(results: Sequence[ToolMessage], limit: int) -> list[Level]:
     return fit_levels(sizes, limit)
 
 
-def fit_results(turn: Sequence[BaseMessage], limit: int) -> tuple[list[BaseMessage], int]:
-    """This turn's messages with its tool results held to `limit` tokens: the newest whole, the older ones
-    whole, abridged or reduced to their keys (`levels`; the call each answers stays: a provider refuses a
-    call without its answer). Returns the messages and how many results were not sent whole."""
+@dataclass(frozen=True)
+class Results:
+    """This turn's messages after the question as a call sends them: each tool result whole, abridged or
+    reduced to its keys (`forms`, oldest first), the calls they answer unchanged."""
+
+    messages: list[BaseMessage]
+    forms: list[Level]
+    limit: int  # the tokens they were held to
+
+    @property
+    def tokens(self) -> int:
+        return sum(message_tokens(m) for m in self.messages)
+
+    @property
+    def shortened(self) -> int:
+        """How many results were not sent whole."""
+        return sum(1 for form in self.forms if form != "whole")
+
+    @property
+    def tool_results(self) -> list[ToolMessage]:
+        return [m for m in self.messages if isinstance(m, ToolMessage)]
+
+    def counts(self) -> dict[str, int]:
+        """How many results went in each form (the run stats' `kept.results`)."""
+        return {form: self.forms.count(form) for form in ("whole", "abridged", "keys")}
+
+
+def fit_results(turn: Sequence[BaseMessage], limit: int) -> Results:
+    """This turn's messages held to `limit` tokens: the newest tool result whole, the older ones whole,
+    abridged or reduced to their keys (`levels`). The calls they answer stay as they are (a provider refuses
+    a call without its answer) and count in the limit: the results get what the calls leave."""
     results = [m for m in turn if isinstance(m, ToolMessage)]
-    level = dict(zip(map(id, results), levels(results, limit), strict=True))
-    fitted = [SHORTEN[level[id(m)]](m) if isinstance(m, ToolMessage) else m for m in turn]
-    return fitted, sum(1 for v in level.values() if v != "whole")
-
-
-def turn_data(messages: Sequence[BaseMessage], budget: ContextBudget) -> tuple[list[ToolMessage], int]:
-    """This turn's tool results within the results budget (the oldest summarised), and how many were."""
-    fitted, cut = fit_results(tool_results(current(messages)), budget.results)
-    return [m for m in fitted if isinstance(m, ToolMessage)], cut
+    calls = sum(message_tokens(m) for m in turn if not isinstance(m, ToolMessage))
+    forms = levels(results, limit - calls)
+    form = dict(zip(map(id, results), forms, strict=True))
+    fitted = [SHORTEN[form[id(m)]](m) if isinstance(m, ToolMessage) else m for m in turn]
+    return Results(fitted, forms, limit)

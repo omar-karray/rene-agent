@@ -1,10 +1,12 @@
 """Runs one chat turn end to end: a PO message, from the first tool to the answer, recorded as a `run` row.
 
 Each turn is a run of graph `assistant` with its steps and its model calls; the thread is checkpointed under
-`chat-<uuid>`. The run's stats say which tool set answered and its revision (ADR-073, ADR-084), the tools
-called, the budget report of each model call, the focus and the prompt versions sent. A turn that fails once
-its run started (a provider out of service, a bug) stays in the thread (ADR-081): its question, then an
-`error` entry with the short line code wrote (`failure.describe_failure`), sent live as the `error` event.
+`chat-<uuid>`. Every model call of the turn is fitted in the window of the model that answers it (ADR-061,
+`ContextBudget.for_model`). The run's stats say which tool set answered and its revision (ADR-073, ADR-084),
+the tools called, the budget report of each model call, the focus and the prompt versions sent. A turn that
+fails once its run started (a provider out of service, a call over its window, a bug) stays in the thread
+(ADR-081): its question, then an `error` entry with the short line code wrote (`failure.describe_failure`),
+sent live as the `error` event.
 """
 
 import asyncio
@@ -87,7 +89,16 @@ async def run_turn(
     callbacks: list[BaseCallbackHandler] = [recorder]
     if context.calls is not None:
         callbacks.append(CallLog(run_id, context.calls))
-    ctx = replace(context, router=llm, run_id=run_id, tools=replace(context.tools, thread_id=thread_id))
+    # Every call of the turn fits the window of the model that answers it (ADR-061): its catalog entry's,
+    # else the settings', else the default; less what it may write.
+    limits = llm.limits
+    ctx = replace(
+        context,
+        router=llm,
+        run_id=run_id,
+        tools=replace(context.tools, thread_id=thread_id),
+        budget=context.budget.for_model(limits.context, limits.output_cap),
+    )
     graph = compiled(ctx.checkpointer)
     graph_input: AssistantState = {
         "question": question,
@@ -140,6 +151,8 @@ async def run_turn(
             rounds=state.get("rounds", 0),
             tool_turns=state.get("tool_turns", 0),
             invalid_calls=state.get("invalid", 0),
+            # tool calls the model wrote as text and code recovered (`recover_tool_calls`, ADR-121 amended)
+            recovered_calls=state.get("recovered", 0),
             fallback=final["fallback"],
             reworded=final.get("reworded", []),  # section links code renamed rather than fall back (ADR-079)
             clarified=final.get("clarify", False),
@@ -150,6 +163,8 @@ async def run_turn(
             dropped_links=final.get("dropped_links", []),  # links to unread refs code removed (ADR-091, B)
             refused=final.get("refused", []),  # each refused attempt's reasons: why a fallback fell back
             steered=state.get("steered"),  # the tool offered alone in the first round (a what-if, ADR-099)
+            # the tools the agent bound, by the router's read (rev 2 layer 3): their scope and names
+            bound=state.get("bound"),
             # the PO's intent as read first (TC.36, ADR-106): kind, code or model, confidence, the path taken
             intent=state.get("intent"),
             refused_calls=state.get("refused_calls", []),  # each call code refused, and why (ADR-100)

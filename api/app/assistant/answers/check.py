@@ -1,20 +1,22 @@
 """Checks the model's answer before the PO reads it (rules 1, 2 and 5).
 
 `check_answer` refuses an answer that cites what no tool showed, links a key to another object, names a
-section by words that are not its heading, writes a figure absent from the data, or rewrites a drafted story
-the PO already sees on its card. Its reasons are French: the answer call feeds them back for its one retry.
+section by words that are not its heading, writes a figure absent from the data, rewrites a drafted story
+the PO already sees on its card, or announces a change or a story the turn's tools did not make
+(`promises.py`, rev 2). Its reasons are French: the answer call feeds them back for its one retry.
 `AnswerCheck` runs it across the two attempts and, on the last one, lets code mend an answer whose only faults
 are section links' words (`wording.reword_links`) rather than fall back. Before each check, code removes the
 links to objects the turn never read, their words kept (`unlink_unread`, ADR-091): the run says so.
 """
 
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import cast
 
-from app.assistant.answers.answer import Answer
+from app.assistant.answers.answer import Announced, Answer
+from app.assistant.answers.promises import promise_errors
 from app.assistant.answers.wording import reword_links, wording_error
 from app.assistant.refs import (
     ARTICLE,
@@ -88,18 +90,21 @@ def _key_errors(label: str, ref: ObjectRef) -> list[str]:
 class Refused(ValueError):
     """`check_answer`'s refusal. Its message is every reason, joined, as the retry feeds it back. `worded`
     holds the section links whose only fault is their words (`wording_error`), so the answer node can tell an
-    answer code may mend (`wording_only`) from one it may not."""
+    answer code may mend (`wording_only`) from one it may not. `unbacked`: what it announced that the turn did
+    not make (`promises.promise_errors`): code's own line answers instead (`fallback.nothing_changed`)."""
 
     def __init__(
         self,
         reasons: Sequence[str],
         worded: Sequence[tuple[str, ObjectRef]] = (),
         invented: Sequence[str] = (),
+        unbacked: Sequence[Announced] = (),
     ) -> None:
         super().__init__(" ; ".join(reasons))
         self.reasons = list(reasons)
         self.worded = list(worded)
         self.invented = list(invented)  # the figures no data gave (a computed one among them, ADR-099)
+        self.unbacked = list(unbacked)
 
     @property
     def wording_only(self) -> bool:
@@ -131,6 +136,7 @@ def check_answer(
     sections: Mapping[ObjectRef, Sequence[str]] | None = None,
     *,
     story_shown: bool = False,
+    made: Collection[Announced] | None = None,
 ) -> Answer:
     """Code's check of an answer (French reasons, fed back for the one retry):
     - every ref, link target and key in the text is in the grammar and was shown by a tool, with its type
@@ -141,7 +147,9 @@ def check_answer(
       data);
     - every figure, once the links, keys and list markers are taken out, is among `allowed`;
     - `story_shown` (a story drafted this turn, its card shown by code): the answer introduces it and never
-      writes it out (`STORY_FORM`), so the PO approves the text she read on the card (ADR-076).
+      writes it out (`STORY_FORM`), so the PO approves the text they read on the card (ADR-076);
+    - `made` (what the turn's tools made, `promises.changes_made`; None: not checked, for a caller with no
+      turn): the answer announces nothing beyond it, and writes no story when none was drafted (rev 2).
     Returns the answer with its refs written as keys, the link targets and keys of the text added
     (deduplicated, model's order first). Raises `Refused`, which says which section links were refused for
     their words only (what `AnswerCheck` may mend on the last attempt)."""
@@ -192,8 +200,10 @@ def check_answer(
         )
     if story_shown and STORY_FORM.search(answer.reponse):
         errors.append(STORY_SHOWN)
+    promised, unbacked = ([], []) if made is None else promise_errors(answer, made)
+    errors += promised
     if errors:
-        raise Refused(errors, worded, invented)
+        raise Refused(errors, worded, invented, unbacked)
     return answer.model_copy(update={"refs": [str(r) for r in dict.fromkeys(cited)]})
 
 
@@ -246,6 +256,7 @@ class AnswerCheck:
     allowed: set[Decimal]
     sections: Mapping[ObjectRef, Sequence[str]]
     story_shown: bool = False
+    made: Collection[Announced] | None = None  # what the turn's tools made (`promises.changes_made`)
     last: bool = False
     reworded: list[str] = field(default_factory=list)
     dropped: list[str] = field(
@@ -255,7 +266,9 @@ class AnswerCheck:
 
     def _check(self, answer: Answer) -> Answer:
         """`check_answer` with this turn's evidence."""
-        return check_answer(answer, self.seen, self.allowed, self.sections, story_shown=self.story_shown)
+        return check_answer(
+            answer, self.seen, self.allowed, self.sections, story_shown=self.story_shown, made=self.made
+        )
 
     def __call__(self, answer: Answer) -> Answer:
         answer, self.dropped = unlink_unread(answer, self.seen)

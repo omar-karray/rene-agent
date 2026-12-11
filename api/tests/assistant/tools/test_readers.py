@@ -45,12 +45,12 @@ REQUEST_ACCOUNTS = [
 ]
 
 
-ASKED: dict[str, Any] = {"story_intent": True, "writable": {"request": frozenset({11, 12, 14, 99})}}
+ASKED: dict[str, Any] = {"intent": "change", "writable": {"request": frozenset({11, 12, 14, 99})}}
 NAMED = frozenset({11})
 
 
 def named(drafts: "FakeDrafts") -> "ToolEnv":
-    return env(drafts=drafts, story_intent=True, writable={"request": NAMED})
+    return env(drafts=drafts, intent="change", writable={"request": NAMED})
 
 
 def rendered(name: str, result: ToolResult) -> str:
@@ -487,6 +487,7 @@ def test_a_feedback_gives_its_facts_and_key_quote_and_a_flagged_one_no_text() ->
 def test_a_feedback_gives_each_need_with_its_verdict_against_the_wiki() -> None:
     limit, unchecked = read_one("fb:102").data["besoins"]
     assert limit == {
+        "numero": 1,  # how a proposal names it: FB-102, besoin 1 (ADR-118)
         "enonce": "Export du Gantt complet en PDF",
         "type": "feature",
         "resolution": "known_limit",
@@ -564,10 +565,12 @@ def test_the_ref_is_parsed_strictly_and_its_error_shows_the_grammar() -> None:
 # ── draft_story ─────────────────────────────────────────────────────────────────────────────────────
 
 
-def test_a_draft_needs_the_po_to_ask_for_a_story_in_this_message() -> None:
+def test_a_draft_needs_the_po_to_ask_for_a_change_in_this_message() -> None:
+    """The intent reader's reading decides, never a word list (ADR-112): a question drafts nothing."""
     drafts = FakeDrafts()
+    asked_a_question = env(drafts=drafts, intent="question", writable={"request": frozenset({12})})
     with pytest.raises(ToolError, match="pas demandé de story"):
-        call("draft_story", {"request": "REQ-12"}, env(drafts=drafts, writable={"request": frozenset({12})}))
+        call("draft_story", {"request": "REQ-12"}, asked_a_question)
     assert drafts.started == []
 
 

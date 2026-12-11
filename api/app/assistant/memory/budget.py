@@ -2,20 +2,33 @@
 per call in the turn's run stats. Pure: no I/O, no model.
 
 **The rule for tokens** (`estimate_tokens`): characters divided by 4, rounded up. Never a model's count, never
-a tokenizer download: a written rule anyone can check. French prose and JSON run at about 4.8 characters a
-token on the local model (measured on the assistant baseline), so four overestimates by about a fifth, on
-purpose: a budget that passes on the estimate also passes on the server. The run stats keep the provider's own
-count beside it (`usage.context_tokens`), so the console can compare.
+a tokenizer download: a written rule anyone can check. It runs **under** the server's count on French prose
+and JSON: Gemma 4 on LM Studio counts 3.28 characters a token on the intent reader's calls (92 calls, 3.27 to
+3.31) and 3.24 on the answer's (99 calls, 2.83 at worst), measured on the layer 3 evals of 2026-12-11; the
+tool specs run the other way (their JSON, accents escaped, over-counts Gemma's own rendering of them by about
+a sixth). The window's margin covers the difference (below); the block limits keep their calibration. The run
+stats keep the provider's own count beside it (`usage.context_tokens`), so the console can compare.
 
-**The budget per call** (`ContextBudget`, plan §5.3):
+**The window** (`Window`, `resolve_window`): a call fits in the window of the model that answers it: the
+chosen catalog model's `context` (the console's catalog, per model: one stack runs several), else
+`Settings.context_window` (`CONTEXT_WINDOW`), else `DEFAULT_WINDOW`, 8,192 tokens, LM Studio's default loaded
+context and the smallest window René meets. Its **room**, what the call's estimate may reach, is the window
+less the model's output cap (`ModelLimits.output_cap`: what the call may write) less the **margin**,
+`MARGIN_SHARE` of what the output leaves: a quarter, so an estimate within the room stays within the window on
+any text the server counts at 3 characters a token or more (the median measured is 3.28).
 
-| Block                    | Limit | What code does when it is over                                          |
+**The budget per call** (`ContextBudget`, plan §5.3), enforced before every model call in this order
+(`memory/fit.py`): the history gives way first, then this turn's tool results, then the focus at its limit;
+the instructions and tools, the question and the newest tool result are never cut. A call that does not fit
+even so raises `ContextOverflow`, which the turn reports in words.
+
+| Block                    | Limit | What code does when it is over (or the room is short)                   |
 |--------------------------|-------|-------------------------------------------------------------------------|
-| instructions + tools     | 1,500 | reported only: the prompt and the tool specs are fixed text             |
+| instructions + tools     | 1,500 | never cut: the prompt and the tool specs are fixed text                 |
 | focus                    |   400 | the working set's lines past the limit become « et N autres »           |
-| history                  | 1,200 | the oldest exchanges are left out, the newest always kept               |
+| history                  | 1,200 | the newest exchanges that fit; the older ones become one line by code   |
 | this turn's tool results | 4,000 | the newest whole; older ones abridged to their facts, then their keys   |
-| total                    | 8,000 | reported                                                                |
+| total                    | 8,000 | reported (the room is what is enforced)                                 |
 
 The page notes, the question and the activity digest (at most five lines written by code, ADR-064) have no
 limit of their own: they count in the total.
@@ -29,21 +42,22 @@ never loses the first one's counts, and a model never borrows the other's. A req
 1,750 tokens whole on the live data (its needs 600 to 1,000) and about 300 abridged; a theme 200 to 375 whole,
 about 120 abridged. 4,000 holds the newest request whole with its quotes (about 2,200) and five abridged
 objects beside it, so a comparison of two or three objects keeps every figure.
-
-**The window** (`Settings.context_window`, the model server's context length, unknown when null): at 80 % of
-it a call is flagged and logged as a warning, before the server would cut the prompt itself.
 """
 
 import math
-from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, replace
 from typing import Any, Literal
 
 CHARS_PER_TOKEN = 4
-WARN_SHARE = 0.8  # of the window: warn before the server cuts
+WARN_SHARE = 0.8  # of the room: a call this full is logged as a warning
+DEFAULT_WINDOW = 8192  # tokens, when neither the model nor the settings say (LM Studio's default context)
+MARGIN_SHARE = 0.25  # of what the output leaves: covers the estimate's undercount (the docstring)
 
 # Every block a call may hold, in the order the call sends them (the volatile ones last: the prompt cache).
 BLOCKS = ("instructions", "tools", "history", "question", "results", "screen", "focus", "activity")
+
+WindowSource = Literal["model", "settings", "default"]  # where a call's window was read
 
 
 def estimate_tokens(text: str) -> int:
@@ -52,8 +66,39 @@ def estimate_tokens(text: str) -> int:
 
 
 @dataclass(frozen=True)
+class Window:
+    """The context window a model call fits in: its size, where it was read, and the output it keeps free."""
+
+    size: int
+    source: WindowSource
+    output: int  # the model's output cap: what the call may write
+
+    @property
+    def margin(self) -> int:
+        """Tokens kept free for the estimate's undercount: `MARGIN_SHARE` of what the output leaves."""
+        return math.ceil(max(self.size - self.output, 0) * MARGIN_SHARE)
+
+    @property
+    def room(self) -> int:
+        """What a call's estimate may reach: the window less the output and the margin."""
+        return max(self.size - self.output - self.margin, 0)
+
+
+def resolve_window(model: int | None, settings: int | None, output: int) -> Window:
+    """A call's window: the chosen model's (its catalog entry), else the settings' (`CONTEXT_WINDOW`), else
+    `DEFAULT_WINDOW`; `output`: the model's output cap."""
+    if model is not None:
+        return Window(model, "model", output)
+    if settings is not None:
+        return Window(settings, "settings", output)
+    return Window(DEFAULT_WINDOW, "default", output)
+
+
+@dataclass(frozen=True)
 class ContextBudget:
-    """Tokens per call, by block; `window`: the model's context length, None when unknown."""
+    """Tokens per call, by block. `window`: the settings' context length (`CONTEXT_WINDOW`), None when unset;
+    `fit`: the window of the turn's model, resolved once that model is known (`for_model`, `run_turn`); None
+    only for a view built alone (a test of a view): the block limits apply, no room is enforced."""
 
     instructions: int = 1500  # the instructions and the tool specs together
     focus: int = 400
@@ -61,6 +106,7 @@ class ContextBudget:
     results: int = 4000  # the newest request whole with its quotes, and five abridged objects (ADR-072)
     total: int = 8000
     window: int | None = None
+    fit: Window | None = None
 
     def limits(self) -> dict[str, int]:
         """The limit of each block that has one (`tools` shares the instructions')."""
@@ -71,27 +117,47 @@ class ContextBudget:
             "focus": self.focus,
         }
 
+    def for_model(self, context: int | None, output: int) -> "ContextBudget":
+        """This budget for the turn's model: `context`, its window as its catalog entry declares it (None:
+        unknown), `output`, its output cap (`resolve_window`)."""
+        return replace(self, fit=resolve_window(context, self.window, output))
 
-def fit_newest[T](items: Sequence[T], size: Callable[[T], int], limit: int) -> tuple[list[T], int]:
-    """The newest items whose sizes add up to `limit` at most, in their order, and how many older ones
-    were left out. The newest item is always kept, alone over the limit if need be: the call is about it."""
-    kept: list[T] = []
-    used = 0
-    for item in reversed(items):
-        cost = size(item)
-        if kept and used + cost > limit:
-            break
-        kept.append(item)
-        used += cost
-    kept.reverse()
-    return kept, len(items) - len(kept)
+
+class ContextOverflow(Exception):
+    """A model call over its room with everything cut that may be (ADR-061): the turn fails, said in words
+    (`failure.describe_failure`), before anything is sent. `fresh`: its fixed part alone (instructions,
+    tools, question) is over, so no shorter conversation would fit: the model's window is too small."""
+
+    def __init__(self, call: str, total: int, window: Window, *, fresh: bool) -> None:
+        self.call, self.total, self.window, self.fresh = call, total, window, fresh
+        what = "its instructions, tools and question alone" if fresh else "with everything cut that may be"
+        super().__init__(
+            f"{call} call: about {total} tokens, {what}, over its room of {window.room} tokens "
+            f"(a {window.size}-token window from the {window.source}, {window.output} kept for the output)"
+        )
+
+
+def check_room(call: str, total: int, fixed: int, budget: ContextBudget) -> None:
+    """Raises `ContextOverflow` when a call's estimate (`total`) is over its room; `fixed`: the part no cut
+    can shorten (instructions, tools, question and its blocks), which says whether a fresh thread would fit.
+    No room resolved (`budget.fit` None): nothing to check."""
+    window = budget.fit
+    if window is not None and total > window.room:
+        raise ContextOverflow(call, total, window, fresh=fixed > window.room)
 
 
 def measure(
-    call: str, sizes: Mapping[str, int], *, cut: Mapping[str, int], budget: ContextBudget
+    call: str,
+    sizes: Mapping[str, int],
+    *,
+    cut: Mapping[str, int],
+    budget: ContextBudget,
+    kept: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """One model call's report: tokens per block (every block, 0 when absent), the total, the blocks over
-    their limit (`total` too), what code cut, and the window's warning."""
+    """One model call's report: tokens per block (every block, 0 when absent), the total (the estimate), the
+    blocks over their limit (`total` too), what code cut (counts by block) and what it kept (`kept`: the
+    history's exchanges, the results' forms), and the window: its size and where it was read, the output kept
+    free, the margin, the room, and the warning when the call fills most of its room."""
     blocks = {b: int(sizes.get(b, 0)) for b in BLOCKS}
     total = sum(blocks.values())
     shared = {**blocks, "instructions": blocks["instructions"] + blocks["tools"]}
@@ -99,15 +165,20 @@ def measure(
     over = [b for b in BLOCKS if b in limits and shared[b] > limits[b]]
     if total > budget.total:
         over.append("total")
-    window = budget.window
+    window = budget.fit
     return {
         "call": call,
         "blocks": blocks,
         "total": total,
         "over": over,
         "cut": {k: v for k, v in cut.items() if v},
-        "window": window,
-        "window_warning": window is not None and total >= window * WARN_SHARE,
+        "kept": dict(kept or {}),
+        "window": None if window is None else window.size,
+        "window_source": None if window is None else window.source,
+        "output": None if window is None else window.output,
+        "margin": None if window is None else window.margin,
+        "room": None if window is None else window.room,
+        "window_warning": window is not None and total >= window.room * WARN_SHARE,
     }
 
 

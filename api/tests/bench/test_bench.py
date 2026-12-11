@@ -906,10 +906,10 @@ def test_launch_all_with_a_retired_tool_set_runs_today_s_and_names_the_session_b
     detail = bench.settle(sid)
     latest = {s: detail["questions"][0]["chats"][s]["latest"] for s in "ab"}
     assert {s: (a["toolset"], a["toolset_revision"]) for s, a in latest.items()} == {
-        "a": ("v2", "v2.6"),
-        "b": ("v2", "v2.6"),
+        "a": ("v2", "v2.7"),
+        "b": ("v2", "v2.7"),
     }
-    assert detail["session"]["name"] == "A mistral-medium-test · v2.6 · B mistral-medium-test · v2.6"
+    assert detail["session"]["name"] == "A mistral-medium-test · v2.7 · B mistral-medium-test · v2.7"
     bad = {"a": {**medium, "tools": "nine"}}
     assert _ask_all(bench, sid, bad, "alone").status_code == 422
 

@@ -14,7 +14,7 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from langchain_core.messages import AIMessage
+from langchain_core.messages import AIMessage, HumanMessage
 
 from app.analysis.guided import session
 from app.analysis.guided.graph import GuidedContext
@@ -24,9 +24,11 @@ from app.assistant.graph.build import GRAPH
 from app.assistant.graph.state import AssistantContext
 from app.assistant.guided.moves import GuidedButton, Step, session_word, step_of
 from app.assistant.guided.port import SessionPort
+from app.assistant.memory.history import CODE_SAID
 from app.assistant.refs import ObjectRef
 from app.assistant.skills.registry import SKILLS
 from app.assistant.tools.sets.toolset import SKILL_TOOLS, WRITE_TOOLS
+from app.assistant.tools.sets.v2 import V2
 from app.assistant.turn import TurnOutcome, run_turn
 from tests.analysis.support.guided import FLAGGED, PRAISE, SMS, TWO, World
 from tests.assistant.support.api import connect, follow, thread_of
@@ -118,10 +120,16 @@ def test_a_button_names_its_card_and_only_edit_carries_a_title() -> None:
     assert session_word("On reprend") == "resume" and session_word("passer ce retour, svp") is None
 
 
-def test_the_skill_ships_with_read_tools_only_and_the_graph_routes_its_steps_to_code() -> None:
+def test_the_skill_binds_its_need_tools_and_the_base_proposals_and_the_graph_routes_its_steps_to_code() -> (
+    None
+):
+    """ADR-112 (amends ADR-103's « read tools only »): inside `/analyser` René corrects a need or takes a
+    feedback out, and keeps the base proposals (place a need, create a request…); the PO decides each card."""
     skill = SKILLS["analyser"]
     assert skill.title == "Analyser les retours"
-    assert not set(skill.tools) & ({*WRITE_TOOLS, *SKILL_TOOLS})  # René proposes nothing inside it
+    assert set(skill.tools) & set(SKILL_TOOLS) == {"propose_need_change", "propose_feedback_change"}
+    bound = V2.bound(True, skill.tools)
+    assert set(WRITE_TOOLS) <= set(bound) and list(bound)[: len(skill.tools)] == list(skill.tools)
     edges = {(e.source, e.target) for e in GRAPH.get_graph().edges}
     assert {("prepare", "guide"), ("guide", "__end__")} <= edges
 
@@ -202,11 +210,12 @@ def test_a_free_question_is_rene_s_the_session_waits_and_he_is_told_where_it_sta
 
     chat.ask("Pourquoi une nouvelle demande plutôt qu'une existante ?")
 
-    assert [t["function"]["name"] for t in chat.model.tools[0]] == list(SKILLS["analyser"].tools)
+    readers = [name for name in SKILLS["analyser"].tools if name not in SKILL_TOOLS]  # writes off: no card
+    assert [t["function"]["name"] for t in chat.model.tools[0]] == readers
     note = chat.screen_seen(0)
     assert "analyse guidée" in note and "Retour 1 sur 5 · FB-1" in note
     assert f"proposition {waiting.proposal_id} en attente de la PO : créer la demande" in note
-    assert "« Analyser les retours » (/analyser, version 1)" in chat.system_seen(0)
+    assert "« Analyser les retours » (/analyser, version 2)" in chat.system_seen(0)
     assert "guided" not in chat.answers()[-1]  # René's answer, violet, his chip
     after = run(session.session_view(chat.world.ctx))
     assert (after.status, after.proposal_id) == ("waiting", waiting.proposal_id)  # nothing moved
@@ -467,7 +476,6 @@ def test_reanalyser_typed_or_pressed_reads_the_feedback_again() -> None:
 # ── Rev 2 layer 0: the beta's failures, expected to fail until their layer (strict: unmark them then) ────
 
 
-@pytest.mark.xfail(strict=True, reason="rev 2 layer 3: L2.1, code's lines reach the model as notes (ADR-112)")
 def test_code_s_lines_never_reach_the_model_as_its_own_words() -> None:
     """Thread 99da089d: René said « J'ai créé la nouvelle demande » with no tool call. The plan's hypothesis,
     « taught by the transcript », confirmed here: every line code writes for a guided step (« C'est fait : la
@@ -486,6 +494,8 @@ def test_code_s_lines_never_reach_the_model_as_its_own_words() -> None:
         str(m.content) for call in chat.model.seen for m in call if isinstance(m, AIMessage) and m.content
     ]
     assert code_lines and not set(code_lines) & set(said_by_the_model)
+    notes = [str(m.content) for m in chat.model.seen[0] if isinstance(m, HumanMessage)]
+    assert any(f"{CODE_SAID}{code_lines[1]}" in note for note in notes)  # a note under « oui »
 
 
 def run(coroutine: Any) -> Any:

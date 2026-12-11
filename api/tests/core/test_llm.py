@@ -15,7 +15,7 @@ import pytest
 from fastapi.testclient import TestClient
 from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage, ToolMessage
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
 from app.core.llm import (
     CloudRedactionRequired,
@@ -189,6 +189,36 @@ async def test_a_check_can_normalise_the_value_and_a_second_failure_raises() -> 
     model = ScriptedModel([ok(), ok()])
     with pytest.raises(LLMOutputError, match="toujours faux"):
         await client_with(model).structured(Verdict, MESSAGES, check=refuse)
+    assert len(model.calls) == 2
+
+
+def sdk_validation_error() -> ValidationError:
+    """What the OpenAI SDK raises from inside its own parse when the provider's JSON misses the schema: a
+    pydantic `ValidationError`, before LangChain's `include_raw` parser can catch it."""
+    try:
+        Verdict.model_validate_json('{"kind": "question"}')
+    except ValidationError as e:
+        return e
+    raise AssertionError("the payload should be refused")  # pragma: no cover
+
+
+async def test_a_validation_error_raised_inside_the_sdk_is_retried_with_its_error_fed_back() -> None:
+    """The retry gap (rev 2 layer 3): a schema miss the SDK raised itself reached the caller as
+    `LLMUnavailable`, with no retry. It is an invalid output like any other (rule 2): one retry, its error fed
+    back."""
+    model = ScriptedModel([sdk_validation_error(), ok("feature_request")])
+
+    result = await client_with(model).structured(Verdict, MESSAGES)
+
+    assert (result.value.kind, result.attempts) == ("feature_request", 2)
+    assert "Input should be 'bug' or 'feature_request'" in str(model.calls[1][-1].content)
+
+
+async def test_two_validation_errors_raised_inside_the_sdk_are_an_output_error_not_an_outage() -> None:
+    model = ScriptedModel([sdk_validation_error(), sdk_validation_error()])
+
+    with pytest.raises(LLMOutputError, match="after one retry"):
+        await client_with(model).structured(Verdict, MESSAGES)
     assert len(model.calls) == 2
 
 

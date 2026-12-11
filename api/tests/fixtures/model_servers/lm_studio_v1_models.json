@@ -1,0 +1,8 @@
+{
+  "object": "list",
+  "data": [
+    { "id": "acme/orca-chat-12b", "object": "model", "owned_by": "organization_owner" },
+    { "id": "acme/orca-chat-4b", "object": "model", "owned_by": "organization_owner" },
+    { "id": "text-embedding-acme-small", "object": "model", "owned_by": "organization_owner" }
+  ]
+}

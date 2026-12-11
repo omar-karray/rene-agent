@@ -3,14 +3,18 @@ a cloud one masks PII.
 
 Every call the product makes is structured (hard rule 2): `with_structured_output(method="json_schema")`, one
 retry that feeds the validation error back, then `LLMOutputError`. The caller's optional `check` (code
-validation against its inputs) shares that retry. A transport failure raises `LLMUnavailable` at once: no
-hidden client retries, the caller or the PO switches provider. The one exception to structured output is
-`stream`: free text read by a person, parsed by no code.
+validation against its inputs) shares that retry, and so does a schema miss the provider's SDK raises from
+its own parse (a pydantic `ValidationError`, before LangChain's `include_raw` could catch it). A transport
+failure raises `LLMUnavailable` at once: no hidden client retries, the caller or the PO switches provider.
+The one exception to structured output is `stream`: free text read by a person, parsed by no code.
 
 The chat assistant (T8.1, ADR-045) adds two calls, both behind the same gate and redaction:
 - `tool_turn`: the model picks one of the assistant's tools (native tool calling, `bind_tools`). Its text, if
   any, is never shown: only the tool call is used, and the caller validates its arguments with Pydantic.
-  LM Studio ignores `tool_choice="required"` (chat probe, 2026-12-04), so none is sent.
+  LM Studio ignores `tool_choice="required"` (chat probe, 2026-12-04), so none is sent. The model's quirks at
+  the `answer` stage (ADR-121, `quirks/registry.py`) repair the whole answer; the tool calls they add (calls
+  the model wrote as text) are counted on the turn (`ToolTurn.recovered`) and logged by tool name, never with
+  their arguments. The client asks the registry for that stage and names no quirk.
 - `stream_structured`: the assistant's answer, a json_schema call like `structured`, streamed: it yields the
   answer parsed so far (`Partial`) as the JSON arrives, `Retry` when an attempt is refused, then `Final`.
 
@@ -26,6 +30,7 @@ other kind of redactor: a one-way gate (`redactor`), applied to the messages onl
 from __future__ import annotations
 
 import asyncio
+import logging
 import time
 from collections.abc import AsyncGenerator, AsyncIterator, Sequence
 from typing import Any
@@ -33,6 +38,7 @@ from typing import Any
 from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage
 from langchain_core.utils.json import parse_partial_json
+from pydantic import ValidationError
 
 from app.core.llm.adapters import chat_model
 from app.core.llm.calls import (
@@ -56,7 +62,10 @@ from app.core.llm.calls import (
 )
 from app.core.llm.config import ProviderConfig
 from app.core.llm.errors import CloudRedactionRequired, LLMOutputError, LLMUnavailable, scrubbed
+from app.core.llm.quirks import answer_stage
 from app.core.redaction import NO_MASKING, Masking, StreamRestorer, restore_value
+
+log = logging.getLogger(__name__)
 
 
 def _redact_values(value: Any, redactor: Redactor) -> Any:
@@ -188,6 +197,8 @@ class LLMClient:
             for attempt in (1, 2):
                 try:
                     out: Any = await bound.ainvoke(history, attempt_config(attempt))
+                except ValidationError as e:  # the OpenAI SDK parses the schema itself: an invalid output
+                    out = {"parsed": None, "parsing_error": e}
                 except Exception as e:  # network, timeout, HTTP status: provider-specific types, one meaning
                     raise self._unavailable(e)  # noqa: B904 (chained or not by `_unavailable`)
                 parsed = out.get("parsed") if isinstance(out, dict) else None
@@ -234,7 +245,7 @@ class LLMClient:
 
     async def tool_turn(self, messages: Sequence[BaseMessage], tools: Sequence[ToolSpec]) -> ToolTurn:
         """One model turn with the tools bound: the answer may hold tool calls (validated by the caller),
-        their arguments restored."""
+        their arguments restored (after a recovery, so a recovered call's placeholders are restored too)."""
         masking = await self._masking()
         history = [self._redact(m, masking) for m in messages]
         bound = self.model.bind_tools([t.schema() for t in tools])
@@ -246,13 +257,33 @@ class LLMClient:
                 raise self._unavailable(e)  # noqa: B904 (chained or not by `_unavailable`)
         if not isinstance(out, AIMessage):
             raise LLMOutputError(f"{self.config.name}: a tool turn answered {type(out).__name__}")
+        message, recovered = self._repaired(out, tools)
         return ToolTurn(
-            message=_restored_turn(out, masking),
+            message=_restored_turn(message, masking),
             provider=self.config.name,
             model=self.config.model,
             seconds=time.monotonic() - t0,
             tokens=tokens_of(out),
+            recovered=recovered,
         )
+
+    def _repaired(self, message: AIMessage, tools: Sequence[ToolSpec]) -> tuple[AIMessage, int]:
+        """The answer after the model's `answer` quirks (ADR-121), when it has any, and how many tool calls
+        they added. One INFO line per added call, by tool name: its arguments may hold customer words."""
+        stage = answer_stage(self.config.quirks)
+        repaired = None if stage is None else stage.repair(message, {t.name for t in tools})
+        if repaired is None:
+            return message, 0
+        had = {call["id"] for call in message.tool_calls}
+        added = [call for call in repaired.tool_calls if call["id"] not in had]
+        for call in added:
+            log.info(
+                "%s/%s: a tool call written as text recovered: %s",
+                self.config.name,
+                self.config.model,
+                call["name"],
+            )
+        return repaired, len(added)
 
     async def stream_structured(
         self, schema: type[T], messages: Sequence[BaseMessage], *, check: Check[T] | None = None

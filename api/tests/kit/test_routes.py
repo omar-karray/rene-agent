@@ -3,7 +3,10 @@
 The rules they keep: a key never appears in a response, a log line, an activity line or an error text; a
 console-added provider is third-party (masked) unless an admin says self-hosted; an environment provider is
 read-only; « Add from provider » reads the served ids (a recorded `/models`); « Verify » runs the probe on the
-provider's own client and stores it; the model file round-trips; a reviewer sees « set », nothing more.
+provider's own client and stores it; the model file round-trips; a reviewer sees « set », nothing more. A
+model enters with the window its provider reports, « Test » refreshes it, the PO's own is kept
+(`test_windows.py` for the reading itself). Every model server is a fake (`tests/kit/support/servers.py`):
+no network.
 """
 
 import logging
@@ -11,15 +14,14 @@ from collections.abc import Iterator
 from dataclasses import replace
 from typing import Any, cast
 
-import httpx
 import pytest
-import respx
 from fastapi.testclient import TestClient
 from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.messages import AIMessage
 
 from app.console.catalog import plug_console
 from app.core.llm import LLMRouter
+from app.core.llm.quirks import REGISTRY
 from app.kit.console.plug import ConsolePlug, get_plug, plug
 from app.kit.llm.configs import CatalogProviders
 from app.kit.llm.probe import HARBOUR, HIGH_TIDE
@@ -27,6 +29,7 @@ from app.kit.llm.secrets import SecretBox, SecretsUnavailable, new_master_key
 from app.main import app
 from tests.console.support.read_only import REVIEWER
 from tests.kit.support.memory import MemoryCatalogStore, RecordingMasker
+from tests.kit.support.servers import FakeServers, lm_studio, loaded_with
 from tests.support.fakes import ScriptedToolModel
 
 ENV = {
@@ -41,6 +44,7 @@ NEW = {"id": "gx", "label": "Gateway X", "base_url": BASE, "key": KEY}
 
 class Kit:
     def __init__(self, *, box: SecretBox | None, script: list[Any] | None = None) -> None:
+        self.servers = FakeServers(lm_studio())  # `local` is an LM Studio; any other URL answers 404
         self.store = MemoryCatalogStore(env=ENV)
         self.box = box
         self.model = ScriptedToolModel(script=script or [])
@@ -62,7 +66,12 @@ def _plugged(kit: Kit) -> Iterator[Kit]:
 
     plug(
         ConsolePlug(
-            store=kit.store, router=lambda: kit.router, secrets=lambda: kit.box, admin=is_admin, env=ENV
+            store=kit.store,
+            router=lambda: kit.router,
+            secrets=lambda: kit.box,
+            admin=is_admin,
+            env=ENV,
+            transport=kit.servers.transport,
         )
     )
     try:
@@ -162,27 +171,57 @@ def test_add_from_provider_reads_the_served_ids_and_adds_the_checked_ones(
     kit: Kit, client: TestClient
 ) -> None:
     client.post("/console/llm/providers", json=NEW)
-    with respx.mock:
-        route = respx.get(f"{BASE}/models").mock(
-            return_value=httpx.Response(200, json={"data": [{"id": "models/gemma-x"}, {"id": "llama-y"}]})
-        )
-        seen = client.get("/console/llm/providers/gx/connection").json()
+    kit.servers.routes[f"{BASE}/models"] = {"data": [{"id": "models/gemma-x"}, {"id": "llama-y"}]}
+    seen = client.get("/console/llm/providers/gx/connection").json()
     added = client.post(
         "/console/llm/models", json={"provider_id": "gx", "served_ids": ["gemma-x", "gemma-x"]}
     )
     again = client.get("/console/llm/models").json()
 
-    assert (
-        route.calls.last.request.headers["Authorization"] == f"Bearer {KEY}"
-    )  # the key goes to its server only
+    assert kit.servers.seen[0] == (f"{BASE}/models", f"Bearer {KEY}")  # the key goes to its server only
     assert KEY not in str(seen)
+    unknown = {"in_catalog": False, "context": None, "max_context": None}  # a third party: no window read
     assert seen["status"] == "ok" and seen["served"] == [
-        {"id": "gemma-x", "in_catalog": False},
-        {"id": "llama-y", "in_catalog": False},
+        {"id": "gemma-x", **unknown},
+        {"id": "llama-y", **unknown},
     ]
     assert added.json() == {"added": ["gx/gemma-x"], "already": []}
     assert [m["id"] for m in again if m["provider_id"] == "gx"] == ["gx/gemma-x"]
     assert kit.router.configs["gx"].model == "gemma-x"
+
+
+def test_gemma_4_added_to_a_self_hosted_provider_comes_with_its_tool_call_quirk(
+    kit: Kit, client: TestClient
+) -> None:
+    """`known_quirks` (ADR-121): Gemma 4 on a server we run gets `recover_tool_calls`; a third-party one,
+    and another family, get none. The console edits them afterwards."""
+    client.get("/console/llm/providers")  # the environment's providers imported
+    gemma = "google/gemma-4-31b-qat"
+    client.post("/console/llm/models", json={"provider_id": "local", "served_ids": [gemma, "qwen/qwen3-8b"]})
+    client.post("/console/llm/providers", json=NEW)  # third-party
+    client.post("/console/llm/models", json={"provider_id": "gx", "served_ids": [gemma]})
+
+    quirks = {m["id"]: m["quirks"] for m in client.get("/console/llm/models").json()}
+    assert (quirks[f"local/{gemma}"], quirks["local/qwen/qwen3-8b"], quirks[f"gx/{gemma}"]) == (
+        ["recover_tool_calls"],
+        [],
+        [],
+    )
+    edited = client.patch(f"/console/llm/models/local/{gemma}", json={"quirks": []})
+    assert edited.status_code == 200 and edited.json()["quirks"] == []
+
+
+def test_the_quirks_are_served_from_the_registry_to_every_reader(client: TestClient) -> None:
+    """`GET /console/llm/quirks`: the model editor's boxes and help lines, in the registry's order; a read."""
+    served = client.get("/console/llm/quirks")
+    as_reviewer = client.get("/console/llm/quirks", headers=REVIEWER)
+
+    assert served.status_code == 200 and as_reviewer.json() == served.json()
+    assert served.json() == [{"name": q.name, "stage": q.stage, "help": q.help} for q in REGISTRY]
+    assert [(q["name"], q["stage"]) for q in served.json()] == [
+        ("strip_thought", "stream"),
+        ("recover_tool_calls", "answer"),
+    ]
 
 
 def test_verify_runs_the_probe_and_stores_it_with_its_date(client: TestClient) -> None:
@@ -347,3 +386,66 @@ def test_a_model_is_deleted_unless_a_graph_runs_on_it_or_env_lists_it(kit: Kit, 
         ("model.deleted", {"provider": "gx", "model": "gx/gemma-x"}),
         ("model.deleted", {"provider": "local", "model": "local/lab-extra"}),
     ]
+
+
+# ── each model's window, from its provider ──────────────────────────────────────────────────────────
+
+ORCA = "acme/orca-chat-12b"  # the fake LM Studio loads it at 32,768 of 131,072
+
+
+def _window(client: TestClient, model_id: str) -> tuple[int | None, str | None]:
+    model = client.get(f"/console/llm/models/{model_id}").json()
+    return model["context"], model["context_source"]
+
+
+def test_a_model_added_takes_the_window_its_provider_reports(kit: Kit, client: TestClient) -> None:
+    served = client.get("/console/llm/providers/local/connection").json()
+    client.post(
+        "/console/llm/models", json={"provider_id": "local", "served_ids": [ORCA, "acme/orca-chat-4b"]}
+    )
+
+    orca = next(s for s in served["served"] if s["id"] == ORCA)
+    assert (orca["context"], orca["max_context"]) == (32_768, 131_072)
+    assert _window(client, f"local/{ORCA}") == (32_768, "provider")
+    assert _window(client, "local/acme/orca-chat-4b") == (None, None)  # not loaded: unknown, never guessed
+    assert kit.router.configs["local"].model_limits[ORCA].context == 32_768  # the chat fits in it at once
+
+
+def test_test_refreshes_the_providers_window_and_keeps_the_pos(kit: Kit, client: TestClient) -> None:
+    client.post(
+        "/console/llm/models", json={"provider_id": "local", "served_ids": [ORCA, "acme/orca-chat-4b"]}
+    )
+    client.patch("/console/llm/models/local/acme/orca-chat-4b", json={"context": 16_384})  # the PO's own
+    kit.servers.routes.update(lm_studio(native=loaded_with(65_536)))  # LM Studio reloaded it with more
+    kit.servers.routes["http://box.test:1234/api/v0/models"]["data"][1]["loaded_context_length"] = 8_192
+
+    tested = client.get("/console/llm/providers/local/connection").json()
+
+    assert tested["refreshed"] == [f"local/{ORCA}"]
+    assert _window(client, f"local/{ORCA}") == (65_536, "provider")
+    assert _window(client, "local/acme/orca-chat-4b") == (16_384, "po")
+    assert kit.router.configs["local"].model_limits[ORCA].context == 65_536
+    assert client.get("/console/llm/providers/local/connection").json()["refreshed"] == []  # nothing moved
+
+
+def test_the_editor_saving_an_unchanged_window_keeps_its_source(kit: Kit, client: TestClient) -> None:
+    client.post("/console/llm/models", json={"provider_id": "local", "served_ids": [ORCA]})
+    model = f"/console/llm/models/local/{ORCA}"
+
+    same = client.patch(model, json={"context": 32_768, "label": "Orca"}).json()
+    emptied = client.patch(model, json={"context": None}).json()
+    client.get("/console/llm/providers/local/connection")  # « Test » reads it again
+    refilled = _window(client, f"local/{ORCA}")
+    typed = client.patch(model, json={"context": 24_000}).json()
+
+    assert (same["context"], same["context_source"], same["label"]) == (32_768, "provider", "Orca")
+    assert (emptied["context"], emptied["context_source"]) == (None, None)
+    assert refilled == (32_768, "provider")
+    assert (typed["context"], typed["context_source"]) == (24_000, "po")
+
+
+def test_the_needs_say_which_graph_fits_its_calls_in_the_window(client: TestClient) -> None:
+    needs = {n["graph"]: n for n in client.get("/console/llm/needs").json()}
+
+    assert needs["assistant"]["window"] is True
+    assert not [g for g, n in needs.items() if g != "assistant" and n["window"]]

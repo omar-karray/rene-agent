@@ -849,10 +849,10 @@ passes per event kind and outcome, in French and English.
 
 | # | Decision | Recommended | Status |
 |---|---|---|---|
-| 1 | The two new need buttons | « Plus tard » (comes back) and « Sans suite » (out for good) | open |
+| 1 | The two new need buttons | « Plus tard » (comes back) and « Sans suite » (out for good) | **decided: as recommended** (owner, 2026-12-11) |
 | 2 | Story skill command | `/story` | open |
 | 3 | Story delete | soft, with « Annuler » | open |
-| 4 | René's card replaces the waiting analysis card | yes | open |
+| 4 | René's card replaces the waiting analysis card | yes | **decided: yes** (owner, 2026-12-11) |
 | 5 | Each signed-in person has their own conversations and their own analysis session; a feedback is claimed while analysed | — | **decided** (owner, 2026-12-10: « we do it right from now ») |
 | 6 | Drop the « two off-topic messages » automatic unload | yes (keep the chip, pin, Quitter and end events) | open |
 | 10 | The owner sees every reviewer's threads in the console, read-only | yes (to follow the demo) | open |
@@ -860,11 +860,12 @@ passes per event kind and outcome, in French and English.
 | 8 | New providers and models (Google AI Studio, Gemma 4, OpenRouter) | — | **decided: after rev 2** (2026-12-10) |
 | 9 | Granite and Qwen bench on the Mac mini | — | **decided: V3** (2026-12-10) |
 | 11 | Theme create / merge / delete by René | — | **decided: yes, rev 2, lane LT** (owner, 2026-12-10) |
-| 12 | « Passer » on a feedback | its remaining needs become « plus tard » (the feedback is partiel and comes back); the alternative is to drop the button | open (recommended accepted as the working rule) |
+| 12 | « Passer » on a feedback | its remaining needs become « plus tard » (the feedback is partiel and comes back); the alternative is to drop the button | **decided: as recommended** (owner, 2026-12-11) |
 | 13 | Page buttons for the new actions (§3c) | — | **decided: after the seal**, the owner picks which (2026-12-10) |
 | 14 | Deleting a request asks « Sans suite » or « Plus tard » for its needs | — | **decided: yes, lane LT** (2026-12-10) |
 | 15 | Organise: toolbox only, or toolbox plus a guided cleanup | — | **decided: toolbox + guided cleanup, lane LT** (2026-12-10) |
 | 16 | Needs as full objects: a key `BES-n`, and reword / split / merge / add / delete | — | **decided: yes, lane LN** (owner, 2026-12-10) |
+| 18 | A need taken out of its request: who picks « Plus tard » or « Sans suite » | the PO, at the click (two buttons on the card); René only proposes « take it out » | **decided: the PO, at the click** (owner, 2026-12-11) |
 | 17 | Bugs to the backlog in Plane (work item, label « Bug », priority from severity), on the PO's click; statuses, override, reclassify, life read from Plane | — | **decided: yes, lane LB** (owner, 2026-12-10: « the usual practice ») |
 
 ## 9. Not in rev 2

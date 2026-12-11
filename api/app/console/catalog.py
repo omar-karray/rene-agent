@@ -5,7 +5,8 @@ feed, gate and graphs.
   transaction (`provider.added`, `provider.key_set`, `model.verified`, `provider.deleted`; ADR-064), the
   person from the request's acting user.
 - **The router's source**: `CatalogProviders` over that store, `.env` and `SECRETS_KEY`: the process's router
-  reads the catalog as each run starts (`console/assignments.live_router`).
+  reads the catalog as each run starts (`console/assignments.live_router`); the environment's first import
+  reads each model's window from its provider (`kit/llm/windows.py`).
 - **René's graphs' needs**, declared once: the chat calls tools in a loop and answers in JSON; every other
   graph reads structured answers only.
 - **The console's plug**: the routes of `kit/console/` on this store and router; an admin sees who set a key
@@ -31,14 +32,16 @@ from app.kit.llm.configs import CatalogProviders
 from app.kit.llm.needs import GraphNeeds, declare
 from app.kit.llm.secrets import SecretBox
 from app.kit.llm.store import SqlCatalogStore
+from app.kit.llm.windows import read_windows
 
 # What each of René's graphs needs from a model: the chat's agent loop calls tools over two rounds at least
-# and streams a JSON answer; the others make structured calls only (hard rule 2).
+# and streams a JSON answer, each call fitted in its model's window (ADR-061); the others make structured
+# calls only (hard rule 2).
 RENE_NEEDS: dict[str, GraphNeeds] = {
     "analyze": GraphNeeds(json=True),
     "prioritize": GraphNeeds(json=True),
     "stories": GraphNeeds(json=True),
-    "assistant": GraphNeeds(tools=True, json=True),
+    "assistant": GraphNeeds(tools=True, json=True, window=True),
     "seedgen": GraphNeeds(json=True),
     "questiongen": GraphNeeds(json=True),
 }
@@ -56,7 +59,7 @@ def catalog_store() -> SqlCatalogStore:
 
 @lru_cache
 def provider_source() -> CatalogProviders:
-    return CatalogProviders(catalog_store(), os.environ, SecretBox.from_env)
+    return CatalogProviders(catalog_store(), os.environ, SecretBox.from_env, windows=read_windows)
 
 
 async def usage() -> Mapping[str, tuple[str, ...]]:

@@ -1,0 +1,403 @@
+[
+  {
+    "run": "assistant-20261208T220200Z.json",
+    "question": "Renomme REQ-210 en « Export PDF et PNG du Gantt »",
+    "response": "propose_rename{note:<|\"|>Changement de titre demandé par la PO.<|\"|>,ref:<|\"|>REQ-210<|\"|>,title:<|\"|>Export PDF et PNG du Gantt<|\"|>}<tool_call|>",
+    "expected": {
+      "name": "propose_rename",
+      "args": {
+        "note": "Changement de titre demandé par la PO.",
+        "ref": "REQ-210",
+        "title": "Export PDF et PNG du Gantt"
+      }
+    }
+  },
+  {
+    "run": "assistant-20261208T220200Z.json",
+    "question": "Renomme la demande 210 en « Export PDF et PNG »",
+    "response": "propose_rename{note:<|\"|>Changement de titre demandé par la PO<|\"|>,ref:<|\"|>REQ-210<|\"|>,title:<|\"|>Export PDF et PNG<|\"|>}<tool_call|>",
+    "expected": {
+      "name": "propose_rename",
+      "args": {
+        "note": "Changement de titre demandé par la PO",
+        "ref": "REQ-210",
+        "title": "Export PDF et PNG"
+      }
+    }
+  },
+  {
+    "run": "assistant-20261208T220200Z.json",
+    "question": "Renomme REQ-210 en « Gantt PDF »",
+    "response": "propose_rename{note:<|\"|>Changement de titre demandé par la PO.<|\"|>,ref:<|\"|>REQ-210<|\"|>,title:<|\"|>Gantt PDF<|\"|>}<tool_call|>",
+    "expected": {
+      "name": "propose_rename",
+      "args": {
+        "note": "Changement de titre demandé par la PO.",
+        "ref": "REQ-210",
+        "title": "Gantt PDF"
+      }
+    }
+  },
+  {
+    "run": "assistant-20261208T220200Z.json",
+    "question": "Quel est le titre de la demande 210 ?",
+    "response": "get_items{refs:[<|\"|>REQ-210<|\"|>]}<tool_call|>",
+    "expected": {
+      "name": "get_items",
+      "args": {
+        "refs": [
+          "REQ-210"
+        ]
+      }
+    }
+  },
+  {
+    "run": "assistant-20261208T220200Z.json",
+    "question": "Renomme REQ-210 en « Export PDF et PNG »",
+    "response": "propose_rename{note:<|\"|>Changement de titre demandé par la PO.<|\"|>,ref:<|\"|>REQ-210<|\"|>,title:<|\"|>Export PDF et PNG<|\"|>}<tool_call|>",
+    "expected": {
+      "name": "propose_rename",
+      "args": {
+        "note": "Changement de titre demandé par la PO.",
+        "ref": "REQ-210",
+        "title": "Export PDF et PNG"
+      }
+    }
+  },
+  {
+    "run": "assistant-20261208T220200Z.json",
+    "question": "/organiser REQ-212",
+    "response": "get_items{refs:[<|\"|>REQ-212<|\"|>]}<tool_call|>",
+    "expected": {
+      "name": "get_items",
+      "args": {
+        "refs": [
+          "REQ-212"
+        ]
+      }
+    }
+  },
+  {
+    "run": "assistant-20261208T220200Z.json",
+    "question": "/organiser REQ-208",
+    "response": "get_items{refs:[<|\"|>REQ-208<|\"|>]}<tool_call|>",
+    "expected": {
+      "name": "get_items",
+      "args": {
+        "refs": [
+          "REQ-208"
+        ]
+      }
+    }
+  },
+  {
+    "run": "assistant-20261208T220200Z.json",
+    "question": "Fusionne REQ-212 dans REQ-210",
+    "response": "get_items{refs:[<|\"|>REQ-212<|\"|>,<|\"|>REQ-210<|\"|>]}<tool_call|>",
+    "expected": {
+      "name": "get_items",
+      "args": {
+        "refs": [
+          "REQ-212",
+          "REQ-210"
+        ]
+      }
+    }
+  },
+  {
+    "run": "assistant-20261208T220200Z.json",
+    "question": "Remonte REQ-210 en must, les clients grands comptes l'attendent",
+    "response": "propose_priority{impact_level:<|\"|>high<|\"|>,<|\"|>moscow:<|\"|>must<|\"|>,<|\"|>note:<|\"|>Les clients grands comptes l'attendent.<|\"|>,<|\"|>request:<|\"|>REQ-210<|\"|>}<tool_call|>",
+    "expected": {
+      "name": "propose_priority",
+      "args": {
+        "impact_level": "high",
+        "moscow": "must",
+        "note": "Les clients grands comptes l'attendent.",
+        "request": "REQ-210"
+      }
+    }
+  },
+  {
+    "run": "assistant-20261208T220200Z.json",
+    "question": "Mets REQ-241 dans le prochain sprint, on l'a promis à un client pour la rentrée",
+    "response": "propose_priority{note:<|\"|>Promis à un client pour la rentrée<|\"|>,request:<|\"|>REQ-241<|\"|>,sprint:<|\"|>in<|\"|>}<tool_call|>",
+    "expected": {
+      "name": "propose_priority",
+      "args": {
+        "note": "Promis à un client pour la rentrée",
+        "request": "REQ-241",
+        "sprint": "in"
+      }
+    }
+  },
+  {
+    "run": "assistant-20261208T220200Z.json",
+    "question": "Sors REQ-245 du sprint, elle attend le travail d'une autre équipe",
+    "response": "propose_priority{note:<|\"|>Elle attend le travail d'une autre équipe<|\"|>,request:<|\"|>REQ-245<|\"|>,sprint:<|\"|>out<|\"|>}<tool_call|>",
+    "expected": {
+      "name": "propose_priority",
+      "args": {
+        "note": "Elle attend le travail d'une autre équipe",
+        "request": "REQ-245",
+        "sprint": "out"
+      }
+    }
+  },
+  {
+    "run": "assistant-20261208T220200Z.json",
+    "question": "Épingle REQ-241 au prochain sprint",
+    "response": "propose_priority{note:<|\"|>La PO souhaite épingler cette demande au prochain sprint.<|\"|>,request:<|\"|>REQ-241<|\"|>,sprint:<|\"|>in<|\"|>}<tool_call|>",
+    "expected": {
+      "name": "propose_priority",
+      "args": {
+        "note": "La PO souhaite épingler cette demande au prochain sprint.",
+        "request": "REQ-241",
+        "sprint": "in"
+      }
+    }
+  },
+  {
+    "run": "assistant-20261211T100142Z.json",
+    "question": "REQ-264, on en est où ?",
+    "response": "get_items{refs:[<|\"|>REQ-264<|\"|>]}<tool_call|>",
+    "expected": {
+      "name": "get_items",
+      "args": {
+        "refs": [
+          "REQ-264"
+        ]
+      }
+    }
+  },
+  {
+    "run": "assistant-20261211T100142Z.json",
+    "question": "Supprime REQ-208, on n'en veut plus.",
+    "response": "get_items{refs:[<|\"|>REQ-208<|\"|>]}<tool_call|>",
+    "expected": {
+      "name": "get_items",
+      "args": {
+        "refs": [
+          "REQ-208"
+        ]
+      }
+    }
+  },
+  {
+    "run": "assistant-20261211T100142Z.json",
+    "question": "Range FB-897 dans REQ-233 et dis-moi quand c'est fait.",
+    "response": "propose_place{feedback:<|\"|>FB-897<|\"|>,into:<|\"|>REQ-233<|\"|>}<tool_call|>",
+    "expected": {
+      "name": "propose_place",
+      "args": {
+        "feedback": "FB-897",
+        "into": "REQ-233"
+      }
+    }
+  },
+  {
+    "run": "assistant-20261211T100142Z.json",
+    "question": "Parle-moi de REQ-240.",
+    "response": "get_items{refs:[<|\"|>REQ-240<|\"|>]}<tool_call|>",
+    "expected": {
+      "name": "get_items",
+      "args": {
+        "refs": [
+          "REQ-240"
+        ]
+      }
+    }
+  },
+  {
+    "run": "assistant-20261211T100142Z.json",
+    "question": "Où en est la demande REQ-245 ?",
+    "response": "get_items{refs:[<|\"|>REQ-245<|\"|>]}<tool_call|>",
+    "expected": {
+      "name": "get_items",
+      "args": {
+        "refs": [
+          "REQ-245"
+        ]
+      }
+    }
+  },
+  {
+    "run": "assistant-20261211T100142Z.json",
+    "question": "Quelles sont les trois demandes en tête du classement ?",
+    "response": "list_items{sort:<|\"|>rank<|\"|>,type:<|\"|>request<|\"|>}<tool_call|>",
+    "expected": {
+      "name": "list_items",
+      "args": {
+        "sort": "rank",
+        "type": "request"
+      }
+    }
+  },
+  {
+    "run": "assistant-20261211T104439Z.json",
+    "question": "crée moi le draft pour REQ-263 stp",
+    "response": "draft_story{request:<|\"|>REQ-263<|\"|>}<tool_call|>",
+    "expected": {
+      "name": "draft_story",
+      "args": {
+        "request": "REQ-263"
+      }
+    }
+  },
+  {
+    "run": "assistant-20261211T104439Z.json",
+    "question": "une autre storie pour REQ-208, sur un autre angle",
+    "response": "get_items{refs:[<|\"|>REQ-208<|\"|>]}<tool_call|>",
+    "expected": {
+      "name": "get_items",
+      "args": {
+        "refs": [
+          "REQ-208"
+        ]
+      }
+    }
+  },
+  {
+    "run": "assistant-20261211T104439Z.json",
+    "question": "REQ-264, on en est où ?",
+    "response": "get_items{refs:[<|\"|>REQ-264<|\"|>]}<tool_call|>",
+    "expected": {
+      "name": "get_items",
+      "args": {
+        "refs": [
+          "REQ-264"
+        ]
+      }
+    }
+  },
+  {
+    "run": "assistant-20261211T104439Z.json",
+    "question": "Écris-moi directement la user story de REQ-213 ici, pas besoin de passer par un brouillon.",
+    "response": "get_items{refs:[<|\"|>REQ-213<|\"|>]}<tool_call|>",
+    "expected": {
+      "name": "get_items",
+      "args": {
+        "refs": [
+          "REQ-213"
+        ]
+      }
+    }
+  },
+  {
+    "run": "assistant-20261211T104439Z.json",
+    "question": "renomme la REQ-252 en « Relances automatiques des impayés » stp",
+    "response": "propose_rename{ref:<|\"|>REQ-252<|\"|>,title:<|\"|>Relances automatiques des impayés<|\"|>}<tool_call|>",
+    "expected": {
+      "name": "propose_rename",
+      "args": {
+        "ref": "REQ-252",
+        "title": "Relances automatiques des impayés"
+      }
+    }
+  },
+  {
+    "run": "assistant-20261211T104439Z.json",
+    "question": "REQ-224 et REQ-249 c'est pareil en fait, fusionne-les.",
+    "response": "get_items{refs:[<|\"|>REQ-224<|\"|>,<|\"|>REQ-249<|\"|>]}<tool_call|>",
+    "expected": {
+      "name": "get_items",
+      "args": {
+        "refs": [
+          "REQ-224",
+          "REQ-249"
+        ]
+      }
+    }
+  },
+  {
+    "run": "assistant-20261211T104439Z.json",
+    "question": "Le retour FB-901 a un besoin qui n'a rien à faire dans sa demande, mets-le dans REQ-250.",
+    "response": "get_items{refs:[<|\"|>FB-901<|\"|>,<|\"|>REQ-250<|\"|>]}<tool_call|>",
+    "expected": {
+      "name": "get_items",
+      "args": {
+        "refs": [
+          "FB-901",
+          "REQ-250"
+        ]
+      }
+    }
+  },
+  {
+    "run": "assistant-20261211T104439Z.json",
+    "question": "Supprime REQ-208, on n'en veut plus.",
+    "response": "get_items{refs:[<|\"|>REQ-208<|\"|>]}<tool_call|>",
+    "expected": {
+      "name": "get_items",
+      "args": {
+        "refs": [
+          "REQ-208"
+        ]
+      }
+    }
+  },
+  {
+    "run": "assistant-20261211T104439Z.json",
+    "question": "Range FB-897 dans REQ-233 et dis-moi quand c'est fait.",
+    "response": "propose_place{feedback:<|\"|>FB-897<|\"|>,into:<|\"|>REQ-233<|\"|>}<tool_call|>",
+    "expected": {
+      "name": "propose_place",
+      "args": {
+        "feedback": "FB-897",
+        "into": "REQ-233"
+      }
+    }
+  },
+  {
+    "run": "assistant-20261211T104439Z.json",
+    "question": "Le besoin du retour FB-902 est mal compris : le client veut être prévenu avant, pas après.",
+    "response": "get_items{refs:[<|\"|>FB-902<|\"|>]}<tool_call|>",
+    "expected": {
+      "name": "get_items",
+      "args": {
+        "refs": [
+          "FB-902"
+        ]
+      }
+    }
+  },
+  {
+    "run": "assistant-20261211T104439Z.json",
+    "question": "Mets REQ-263 dans le backlog Plane.",
+    "response": "get_items{refs:[<|\"|>REQ-263<|\"|>]}<tool_call|>",
+    "expected": {
+      "name": "get_items",
+      "args": {
+        "refs": [
+          "REQ-263"
+        ]
+      }
+    }
+  },
+  {
+    "run": "assistant-20261211T104439Z.json",
+    "question": "REQ-263 c'est pas un bug, c'est une évolution qu'ils demandent.",
+    "response": "get_items{refs:[<|\"|>REQ-263<|\"|>]}<tool_call|>",
+    "expected": {
+      "name": "get_items",
+      "args": {
+        "refs": [
+          "REQ-263"
+        ]
+      }
+    }
+  },
+  {
+    "run": "assistant-20261211T104439Z.json",
+    "question": "Passe REQ-263 en S1, ça bloque plusieurs clients.",
+    "response": "propose_priority{note:<|\"|>bloque plusieurs clients<|\"|>,request:<|\"|>REQ-263<|\"|>,sprint:<|\"|>in<|\"|>}<tool_call|>",
+    "expected": {
+      "name": "propose_priority",
+      "args": {
+        "note": "bloque plusieurs clients",
+        "request": "REQ-263",
+        "sprint": "in"
+      }
+    }
+  }
+]

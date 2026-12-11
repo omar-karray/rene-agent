@@ -17,6 +17,7 @@ from langchain_core.messages import AIMessage
 from app.assistant.intent import PROMPT, Reading
 from app.assistant.tools.readers.simulate import SimulateRankingArgs
 from app.core.llm import LLMRouter
+from app.evalruns.kinds import kind_of
 from tests.assistant.support.chat import ENV
 from tests.support import paths
 from tests.support.fakes import ScriptedToolModel
@@ -41,8 +42,8 @@ def cases(run: ModuleType) -> dict[str, Any]:
 
 
 def test_the_set_covers_each_intent_with_the_brief_s_cases(cases: dict[str, Any]) -> None:
-    assert len(cases) == 47
-    assert Counter(c.kind for c in cases.values()) == {"what_if": 17, "docs": 7, "change": 8, "question": 15}
+    assert len(cases) == 64
+    assert Counter(c.kind for c in cases.values()) == {"what_if": 17, "docs": 7, "change": 9, "question": 31}
     messages = {c.message: c for c in cases.values()}
     q12 = messages["Si l'effort de REQ-240 tombait à 2 points, passerait-elle dans le prochain sprint ?"]
     assert q12.simulation == {"changes": [{"request": "REQ-240", "effort_points": 2.0}]}
@@ -69,6 +70,18 @@ def test_a_case_gets_its_keys_from_her_words_unless_it_names_them(cases: dict[st
     ]
 
 
+def test_the_set_labels_what_a_question_is_about_with_its_look_alikes(cases: dict[str, Any]) -> None:
+    """read_intent v5 (rev 2 layer 3): at least six ranking phrasings, four of the bugs' triage, six
+    look-alikes that must read null; every other case expects null too."""
+    about = Counter(c.about for c in cases.values())
+    assert (about["ranking"], about["bug_triage"]) == (6, 4)
+    look_alikes = [c for c in cases.values() if c.id.startswith("ab-not-")]
+    assert len(look_alikes) >= 6 and all(c.about is None and c.kind == "question" for c in look_alikes)
+    assert all(c.kind == "question" for c in cases.values() if c.about is not None)
+    follow_up = cases["ab-rank-derriere"]
+    assert follow_up.before is not None and [str(r) for r in follow_up.designated] == ["REQ-240"]
+
+
 def test_a_case_the_tool_would_refuse_or_a_kind_off_the_list_stops_the_load(run: ModuleType) -> None:
     base = {"id": "x", "why": "a case", "message": "Et si REQ-1 passait en Must ?", "kind": "what_if"}
     with pytest.raises(ValueError, match="a what-if, and only a what-if"):
@@ -81,6 +94,10 @@ def test_a_case_the_tool_would_refuse_or_a_kind_off_the_list_stops_the_load(run:
         run._case(base | {"kind": "plan"})
     with pytest.raises(ValueError, match="says why"):
         run._case({**base, "why": " ", "kind": "question"})
+    with pytest.raises(ValueError, match="for a question only"):
+        run._case(base | {"kind": "change", "about": "ranking"})
+    with pytest.raises(ValueError, match="for a question only"):
+        run._case(base | {"kind": "question", "about": "backlog"})
 
 
 def _reading(kind: str, simulation: dict[str, Any] | None = None, **more: Any) -> Reading:
@@ -134,6 +151,70 @@ def test_a_relative_value_expects_no_simulation_and_the_agent_loop(
 def test_a_change_routes_to_the_agent_and_has_no_slots(run: ModuleType, cases: dict[str, Any]) -> None:
     item = run.score(cases["ch-bascule-must"], _reading("change", confidence="high"))
     assert (item["slots_ok"], item["route"], item["fallback"], item["passed"]) == (None, "agent", None, True)
+
+
+def test_what_a_question_is_about_is_scored_and_a_look_alike_read_as_a_list_fails(
+    run: ModuleType, cases: dict[str, Any]
+) -> None:
+    ranking = cases["ab-rank-sous-ligne"]
+    right = run.score(ranking, _reading("question", confidence="high", about="ranking"))
+    assert (right["about"], right["expected_about"], right["about_ok"], right["passed"]) == (
+        "ranking",
+        "ranking",
+        True,
+        True,
+    )
+    missed = run.score(ranking, _reading("question", confidence="high"))
+    assert (missed["about_ok"], missed["kind_ok"], missed["passed"]) == (False, True, False)
+    triage = run.score(cases["ab-bug-corriger"], _reading("question", confidence="high", about="ranking"))
+    assert triage["about_ok"] is False  # the ranking read for the bugs' triage: the wrong list
+    counted = _reading("question", confidence="high", about="bug_triage")
+    look_alike = run.score(cases["ab-not-compte-bugs"], counted)
+    assert (look_alike["about_ok"], look_alike["passed"]) == (False, False)
+    other = run.score(cases["ch-bascule-must"], _reading("change", confidence="high"))
+    assert (other["about"], other["about_ok"]) == (None, True)  # every other case expects null
+
+
+def test_the_summary_counts_what_questions_are_about_per_label(run: ModuleType) -> None:
+    def item(case_id: str, expected: str | None, read: str | None) -> dict[str, Any]:
+        return {
+            "round": 1,
+            "id": case_id,
+            "expected": "question",
+            "kind": "question",
+            "kind_ok": True,
+            "source": "model",
+            "simulation": None,
+            "slots_ok": None,
+            "about": read,
+            "expected_about": expected,
+            "about_ok": read == expected,
+            "route_ok": True,
+            "fallback": None,
+            "passed": read == expected,
+            "seconds": 1.0,
+            "attempts": 1,
+            "refused": None,
+        }
+
+    items = [
+        item("r", "ranking", "ranking"),
+        item("b", "bug_triage", None),
+        item("n", None, "ranking"),
+        item("m", None, None),
+    ]
+    summary = run.summarize(items, [None])
+
+    assert summary["about_exact"] == 0.5
+    assert summary["per_about"] == {
+        "ranking": {"found": 1, "total": 1, "rate": 1.0},
+        "bug_triage": {"found": 0, "total": 1, "rate": 0.0},
+        "none": {"found": 1, "total": 2, "rate": 0.5},
+    }
+    assert summary["about_misses"] == [
+        {"id": "b", "round": 1, "expected": "bug_triage", "read": None},
+        {"id": "n", "round": 1, "expected": None, "read": "ranking"},
+    ]
 
 
 def test_the_summary_counts_per_kind_the_fallbacks_the_latency_and_the_stability(run: ModuleType) -> None:
@@ -211,3 +292,55 @@ def test_a_provider_lost_ends_the_run_with_its_reason(run: ModuleType, cases: di
 
     assert stopped is not None and "ConnectionError" in stopped
     assert len(items) == 1 and "error" in items[0]
+
+
+# ── The phrasing set (rev 2, layer 0's L1.3), run by the same reader ─────────────────────────────────
+
+
+def test_the_phrasing_set_loads_with_the_action_each_message_asks(run: ModuleType) -> None:
+    phrasing = run.load_cases(run.PHRASING)
+
+    assert len(phrasing) >= 40 and all(c.action for c in phrasing)
+    assert {c.kind for c in phrasing} <= {"change", "question", "what_if", "docs"}
+    assert all(c.action is None for c in run.load_cases())  # the intent set labels no action
+
+
+def test_the_summary_counts_the_intent_per_action_when_the_cases_name_one(run: ModuleType) -> None:
+    def item(case_id: str, action: str | None, read: str) -> dict[str, Any]:
+        row = {
+            "round": 1,
+            "id": case_id,
+            "expected": "change",
+            "kind": read,
+            "kind_ok": read == "change",
+            "source": "model",
+            "simulation": None,
+            "slots_ok": None,
+            "route_ok": True,
+            "fallback": None,
+            "passed": read == "change",
+            "seconds": 1.0,
+            "attempts": 1,
+            "refused": None,
+        }
+        return row if action is None else row | {"action": action}
+
+    labelled = [
+        item("a", "draft_story", "change"),
+        item("b", "draft_story", "question"),
+        item("c", "rename", "change"),
+    ]
+    summary = run.summarize(labelled, [None])
+
+    assert summary["per_action"] == {
+        "draft_story": {"found": 1, "total": 2, "rate": 0.5},
+        "rename": {"found": 1, "total": 1, "rate": 1.0},
+    }
+    assert "per_action" not in run.summarize([item("a", None, "change")], [None])
+
+
+def test_the_phrasing_flag_is_a_kind_of_its_own_in_the_catalogue(run: ModuleType) -> None:
+    kind = kind_of("assistant.phrasing")
+    assert kind.script == "evals/intent/run.py" and kind.args == ("--phrasing",)
+    assert kind.cases_file == "evals/intent/phrasing.yaml"
+    assert ROOT / kind.cases_file == run.PHRASING

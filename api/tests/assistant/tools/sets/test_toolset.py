@@ -10,10 +10,16 @@ from app.assistant.tools.sets.v2 import V2
 
 
 # ── Tool budget ──────────────────────────────────────────────────────────────────────────────────────
-def test_the_base_set_binds_eight_tools_and_ten_with_writes_on() -> None:
+def test_the_base_set_binds_eight_tools_and_twelve_with_writes_on() -> None:
+    """ADR-112: the base proposals are a rename, a priority, a need placed and a request created."""
     assert len(V2.bound(False)) == 8 and "simulate_ranking" in V2.bound(False)
-    assert set(V2.bound(True)) - set(V2.bound(False)) == {"propose_rename", "propose_priority"}
-    assert not set(SKILL_TOOLS) & set(V2.bound(True))  # merge, move, delete: inside the skill only
+    assert set(V2.bound(True)) - set(V2.bound(False)) == {
+        "propose_rename",
+        "propose_priority",
+        "propose_place",
+        "propose_create",
+    }
+    assert not set(SKILL_TOOLS) & set(V2.bound(True))  # merge, theme, need, bug…: inside a skill only
 
 
 def test_a_tool_set_with_a_reader_the_reminder_does_not_name_fails_to_build() -> None:

@@ -17,8 +17,9 @@ from app.assistant.tools.live import ChatProposals
 from app.assistant.tools.result import ToolError, ToolResult
 from app.assistant.tools.sets.registry import TOOLSETS
 from app.assistant.tools.sets.toolset import WRITE_TOOLS
-from app.assistant.tools.writes.rename import ProposeRenameArgs, asks_to_rename, target_of
+from app.assistant.tools.writes.rename import ProposeRenameArgs, target_of
 from app.changes.graph import ChangesContext
+from app.changes.ops.rename import RenameArgs
 from app.changes.service import Changes, Decision
 from app.domain.changes import Naming, Target
 from tests.assistant.support.chat import STOP, THREAD, Chat
@@ -68,22 +69,6 @@ def run(coroutine: Any) -> Any:
 # ── The pure parts ──────────────────────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.parametrize(
-    ("message", "asks"),
-    [
-        ("Renomme la demande 34 en « Export PDF et PNG »", True),
-        ("rebaptise ce thème", True),
-        ("Change le titre de REQ-34 : Export PDF", True),
-        ("Peux-tu modifier le libellé du thème 12 ?", True),
-        ("rename TH-12 to Exports", True),
-        ("Quel est le titre de la demande 34 ?", False),
-        ("Change de sujet : les bugs bloquants ?", False),
-    ],
-)
-def test_the_po_asks_to_rename_in_her_own_words(message: str, asks: bool) -> None:
-    assert asks_to_rename(message) is asks
-
-
 def test_the_target_is_a_typed_key_or_todays_ref() -> None:
     assert target_of("REQ-34") == target_of("request:34") == REQ
     assert target_of("th-1") == target_of("theme:1") == THEME
@@ -99,8 +84,7 @@ def test_the_target_is_a_typed_key_or_todays_ref() -> None:
 def call(args: dict[str, Any], **turn: Any) -> tuple[ToolResult, Proposals]:
     proposals = turn.pop("proposals", None) or Proposals()
     env = ToolEnv(data=FakeData(), drafts=FakeDrafts(), changes=proposals.port, thread_id=THREAD).with_turn(
-        story_intent=False,
-        rename_intent=turn.get("rename_intent", True),
+        intent=turn.get("intent"),
         writable=turn.get("writable", {"request": [34], "theme": [1]}),
         drafted=False,
         on_step=_no_step,
@@ -130,7 +114,8 @@ def test_a_proposal_returns_its_card_and_writes_nothing_else() -> None:
 @pytest.mark.parametrize(
     ("args", "turn", "refusal"),
     [
-        ({"ref": "REQ-34", "title": "X"}, {"rename_intent": False}, "pas demandé de renommer"),
+        # The intent reader read no change in her message (ADR-112): never a word list.
+        ({"ref": "REQ-34", "title": "X"}, {"intent": "question"}, "pas demandé de changement"),
         # Named only in customer text: never shown before customer words were read, never named by the PO.
         ({"ref": "REQ-99", "title": "Gratuit"}, {}, "ni nommé par la PO"),
         ({"ref": "TH-2", "title": "X"}, {"writable": {"request": [2]}}, "ni nommé par la PO"),
@@ -147,9 +132,7 @@ def test_a_proposal_is_refused_with_a_reason_the_model_reads(
 
 
 def test_no_proposal_when_the_writes_are_off() -> None:
-    env = ToolEnv(
-        data=FakeData(), drafts=FakeDrafts(), rename_intent=True, writable={"request": frozenset({34})}
-    )
+    env = ToolEnv(data=FakeData(), drafts=FakeDrafts(), writable={"request": frozenset({34})})
     tool = WRITE_TOOLS["propose_rename"]
     with pytest.raises(ToolError, match="pas activées"):
         run(tool.run(tool.spec.args.model_validate({"ref": "REQ-34", "title": "X"}), env))
@@ -158,8 +141,9 @@ def test_no_proposal_when_the_writes_are_off() -> None:
 def test_the_flag_binds_the_write_tool_and_nothing_applies() -> None:
     for toolset in TOOLSETS.values():  # every set René may bind, today `v2` alone (ADR-110)
         assert "propose_rename" not in toolset.reads and "propose_rename" not in toolset.bound(False)
-        assert set(toolset.bound(True)) == {*toolset.reads, "propose_rename", "propose_priority"}
-        skill_only = {"propose_merge", "propose_move", "propose_delete"}  # bound inside a skill only
+        base = {"propose_rename", "propose_priority", "propose_place", "propose_create"}
+        assert set(toolset.bound(True)) == {*toolset.reads, *base}
+        skill_only = {"propose_merge", "propose_move", "propose_delete", "propose_theme"}  # in a skill only
         assert not skill_only & set(toolset.bound(True))
         model_visible = {*toolset.bound(True)}
         assert not {n for n in model_visible if any(w in n for w in ("apply", "decide", "undo", "applique"))}
@@ -249,8 +233,8 @@ def test_a_typed_oui_with_two_proposals_waiting_decides_nothing() -> None:
     chat = WritingChat(STOP, STOP, answer_json("Laquelle ?"), proposals=proposals)
 
     async def two() -> None:
-        await proposals.port.propose_rename(REQ, "Export PDF et PNG", THREAD)
-        await proposals.port.propose_rename(THEME, "Exports", THREAD)
+        await proposals.port.propose(RenameArgs(target="REQ-34", title="Export PDF et PNG"), THREAD)
+        await proposals.port.propose(RenameArgs(target="TH-1", title="Exports"), THREAD)
 
     run(two())
     chat.ask("oui")

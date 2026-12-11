@@ -99,6 +99,7 @@ READERS: Mapping[str, Callable[[Raw], list[CaseNote]]] = {
     "stories.critic": _invest,
     "stories.estimate": _estimates,
     "assistant.intent": _with_why("cases"),
+    "assistant.phrasing": _with_why("cases"),
 }
 
 

@@ -125,6 +125,7 @@ class GraphModel(BaseModel):
     only: ProviderChoice | None = None  # runs on this provider alone, with these models (`MISTRAL_ONLY`)
     tools: bool = False  # it needs a model that passed the tool steps (ADR-121)
     json_schema: bool = True  # it needs a model that passed the JSON step
+    window: bool = False  # it fits each call in its model's window: the console warns on an unknown one
     # catalog id (`provider/model`) → why this graph cannot take it (never verified, failed its needs,
     # disabled); empty without the catalog
     blocked: dict[str, str] = {}
@@ -183,6 +184,7 @@ def _graph_model(
         only=only,
         tools=needs is not None and needs.tools,
         json_schema=needs is None or needs.json,
+        window=needs is not None and needs.window,
         blocked=_blocked(graph, llm, catalog),
     )
 

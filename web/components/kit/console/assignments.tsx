@@ -1,16 +1,28 @@
 "use client";
 
 import { useMutation, useQuery } from "@tanstack/react-query";
+import Link from "next/link";
 import { Sparkles } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { useCanAct } from "@/app/console/_components/can-act";
 import { cn } from "@/lib/utils";
 import { llmApi, type CatalogModel } from "./api";
+import { modelHref } from "./catalog";
 import { RadioRow, SearchField } from "./fields";
 import { ModalFrame, ModalShell } from "./modal";
+import { UnknownWindow } from "./models";
 import { Chip, LLM_KEYS, ServedMark, useCachedConnections, WriteButton } from "./parts";
-import { DEFAULT_ROW, pickerRows, servedState, type Choice, type PickerRow, type ProviderOption, type Served } from "./views";
-import { ASSIGNMENTS as W, COMMON, MARKS } from "./words";
+import {
+  DEFAULT_ROW,
+  pickerRows,
+  servedState,
+  windowWarning,
+  type Choice,
+  type PickerRow,
+  type ProviderOption,
+  type Served,
+} from "./views";
+import { ASSIGNMENTS as W, COMMON, DEFAULT_HOST_WORDS, MARKS, type HostWords } from "./words";
 
 /*
  * Settings → Assignments, the kit's part (ADR-121): a table, one row per graph of the host: its name and what it does,
@@ -20,6 +32,8 @@ import { ASSIGNMENTS as W, COMMON, MARKS } from "./words";
  * its provider, whether it is served now and « current » on the one in use; the environment default first, the models
  * the guard refuses last, greyed with why; a model never verified that the guard lets through (an `.env` model) is
  * selectable and marked. One click selects a row; « Use this model » waits while the current one is selected.
+ * A graph that fits each call in its model's window (`window`, from the API's needs) is warned under its model when
+ * that model's window is unknown (the host words what it then assumes), with a link to the model.
  * The host reads its graphs from its API, words them (`describe`), says what each runs on now (`current`), lists its
  * providers (`choices`) and saves a choice (`onSave`); the kit knows no graph by name.
  */
@@ -31,6 +45,8 @@ export type AssignedGraph = {
   tools?: boolean;
   /** It needs a model that passed the JSON step. */
   json_schema?: boolean;
+  /** It fits each call in its model's window: a model whose window is unknown is warned about (never greyed). */
+  window?: boolean;
   /** Catalog id (`provider/model`) → why this graph cannot take it; the picker greys those. */
   blocked?: Record<string, string>;
 };
@@ -38,8 +54,8 @@ export type AssignedGraph = {
 /** How the host names a graph and says what it does. */
 export type GraphWords = { name: string; does: string };
 
-/** What a graph runs on now, as the table shows it. */
-export type CurrentModel = { providerLabel: string; model: string; fromDefault: boolean };
+/** What a graph runs on now, as the table shows it; `id`: its catalog id (`provider/model`), for its window. */
+export type CurrentModel = { providerLabel: string; model: string; fromDefault: boolean; id?: string };
 
 /** What the picker offers a graph: its providers, its choice now, and the environment default's name (null: none). */
 export type GraphChoices = { providers: ProviderOption[]; current: Choice; defaultLabel: string | null };
@@ -51,6 +67,7 @@ const CELL = "px-4 py-3 align-top";
 
 export function AssignmentTable<G extends AssignedGraph>({
   graphs,
+  words: host = DEFAULT_HOST_WORDS,
   describe,
   current,
   details,
@@ -59,6 +76,7 @@ export function AssignmentTable<G extends AssignedGraph>({
   onSave,
 }: {
   graphs: readonly G[];
+  words?: HostWords;
   describe: (graph: G) => GraphWords;
   current: (graph: G) => CurrentModel;
   /** What the host says under the model (its eval scores). */
@@ -68,6 +86,7 @@ export function AssignmentTable<G extends AssignedGraph>({
   onSave: (graph: G, choice: Choice) => Promise<unknown>;
 }) {
   const canAct = useCanAct();
+  const catalog = useQuery({ queryKey: LLM_KEYS.models, queryFn: llmApi.models });
   // the subject is kept while the modal closes, so its content does not flip during the fade
   const [changing, setChanging] = useState<{ subject: Subject | null; open: boolean }>({ subject: null, open: false });
   return (
@@ -102,6 +121,9 @@ export function AssignmentTable<G extends AssignedGraph>({
                   </td>
                   <td className={cn(CELL, "min-w-56")}>
                     <ModelMark current={now} />
+                    {windowWarning(graph, now.id, catalog.data) && now.id && (
+                      <WindowWarning line={host.unknownWindow} href={modelHref(now.id)} />
+                    )}
                     {details && <div className="mt-1">{details(graph)}</div>}
                   </td>
                   {lastRun && <td className={cn(CELL, "text-muted-foreground")}>{lastRun(graph)}</td>}
@@ -161,6 +183,18 @@ function ModelMark({ current: c }: { current: CurrentModel }) {
         </span>
       </span>
       <span className="text-[11px] text-muted-foreground">{c.fromDefault ? W.fromDefault : W.setHere}</span>
+    </div>
+  );
+}
+
+/** The warning under a graph's model when its window is unknown, and a link to set it. */
+function WindowWarning({ line, href }: { line: string; href: string }) {
+  return (
+    <div className="mt-1.5 max-w-96" data-window-warning>
+      <UnknownWindow line={line} className="mt-0 text-warn" />
+      <Link href={href} className="ml-4 text-[11px] underline underline-offset-2">
+        {W.openModel}
+      </Link>
     </div>
   );
 }

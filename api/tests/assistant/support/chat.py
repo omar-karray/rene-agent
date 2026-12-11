@@ -1,6 +1,7 @@
 """Helpers other test files import, first written for `tests/assistant/graph/test_graph.py`."""
 
 import asyncio
+from dataclasses import replace
 from datetime import UTC, datetime
 from typing import Any
 
@@ -13,6 +14,7 @@ from app.assistant.tools.env import ToolEnv
 from app.assistant.tools.sets.v2 import V2
 from app.assistant.turn import TurnOutcome, run_turn
 from app.core.llm import LLMRouter
+from app.core.llm.config import ModelLimits, Quirk
 from app.domain.vocabulary import Segment
 from app.retrieval.feedback_search import SearchHit
 from tests.assistant.support.world import FakeData, FakeDrafts
@@ -30,6 +32,10 @@ DEMO_NOW = datetime(2026, 12, 4, 9, 0, tzinfo=UTC)
 
 THREAD = "chat-test"
 
+
+# The scripted model's window: wide, so a test of something else never meets it (ADR-061); a test of the
+# window chooses its own (`Chat(window=…)`).
+WIDE_WINDOW = 131_072
 
 STOP = AIMessage("")  # a tool turn with no tool call: the model has what it needs
 
@@ -53,10 +59,21 @@ class MemoryRuns:
 class Chat:
     """One test's world: the model, the readers, the stories, the checkpointer and the events emitted."""
 
-    def __init__(self, *script: Any, data: FakeData | None = None, drafts: FakeDrafts | None = None) -> None:
+    def __init__(
+        self,
+        *script: Any,
+        data: FakeData | None = None,
+        drafts: FakeDrafts | None = None,
+        quirks: tuple[Quirk, ...] = (),
+        window: int | None = WIDE_WINDOW,
+    ) -> None:
+        """`quirks` and `window`: the chat model's, as the catalog would declare them (ADR-121, ADR-061);
+        `window` None: the model declares none (the settings' or the default window applies)."""
         self.model = ScriptedToolModel(script=list(script))
         self.data = data or FakeData()
         self.drafts = drafts or FakeDrafts()
+        self.quirks = quirks
+        self.window = window
         self.saver = InMemorySaver()
         self.runs = MemoryRuns()
         self.events: list[dict[str, Any]] = []
@@ -66,7 +83,7 @@ class Chat:
             self.events.append(event)
 
         return AssistantContext(
-            router=LLMRouter(ENV, models={"local": self.model}),
+            router=self.router(),
             tools=ToolEnv(data=self.data, drafts=self.drafts),
             checkpointer=self.saver,
             runs=self.runs,
@@ -75,6 +92,15 @@ class Chat:
             clock=lambda: DEMO_NOW,
             toolset=V2,  # René's tool set (ADR-110)
         )
+
+    def router(self) -> LLMRouter:
+        """The router on the scripted model, its quirks and window declared as the catalog would."""
+        router = LLMRouter(ENV, models={"local": self.model})
+        local = router.configs["local"]
+        limits = {} if self.window is None else {local.model: ModelLimits(context=self.window)}
+        quirks = {local.model: self.quirks} if self.quirks else {}
+        router.configs["local"] = replace(local, model_quirks=quirks, model_limits=limits)
+        return router
 
     def ask(self, question: str, page: PageContext | None = None) -> TurnOutcome:
         return asyncio.run(run_turn(self.context(), THREAD, question, page))

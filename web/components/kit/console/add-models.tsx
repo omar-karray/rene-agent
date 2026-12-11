@@ -8,10 +8,11 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import { llmApi, type CatalogProvider, type Scope, type ServedId } from "./api";
+import { formatTokens } from "./catalog";
 import { CheckRow, Field, SearchField, SELECT, TEXTAREA } from "./fields";
 import { ModalFrame, ModalShell } from "./modal";
 import { ModelFile } from "./model-file";
-import { Chip, connectionQuery, LLM_KEYS, StateMark, useConnections, useRefreshCatalog } from "./parts";
+import { Chip, LLM_KEYS, StateMark, useConnection, useConnections, useRefreshCatalog } from "./parts";
 import {
   addTab,
   addTarget,
@@ -25,7 +26,7 @@ import {
   type AddTab,
   type Listing,
 } from "./views";
-import { ADD_MODELS as W, CONNECTION, DEFAULT_HOST_WORDS, STATE, type HostWords } from "./words";
+import { ADD_MODELS as W, CONNECTION, DEFAULT_HOST_WORDS, MODELS, STATE, type HostWords } from "./words";
 
 /*
  * « Add models » (ADR-121), one `lg` modal shared by a provider's card and the Models page. Left, the enabled
@@ -73,7 +74,7 @@ export function useAddModels(initialProvider: string, onDone: () => void) {
   const enabled = (providers.data ?? []).filter((p) => p.enabled);
   const [chosen, setChosen] = useState<string | null>(null);
   const provider = chosen ?? addTarget(enabled, initialProvider);
-  const connection = useQuery({ ...connectionQuery(provider), enabled: provider !== "" });
+  const connection = useConnection(provider, provider !== "");
   const listing: Listing =
     connection.error || (connection.data && connection.data.status !== "ok") ? "failed" : connection.data ? "listed" : "pending";
   const [chosenTab, setTab] = useState<AddTab | null>(null);
@@ -306,6 +307,11 @@ export function ServedPicker({
                 }
               >
                 <span className="font-mono text-xs break-all">{s.id}</span>
+                {s.context != null && (
+                  <span className="ml-2 font-mono text-[11px] text-muted-foreground" title={W.windowHint} data-served-window>
+                    {MODELS.params.context(formatTokens(s.context))}
+                  </span>
+                )}
               </CheckRow>
             </li>
           ))}

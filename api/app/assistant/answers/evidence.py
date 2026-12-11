@@ -13,10 +13,10 @@ from decimal import Decimal
 from typing import Any
 
 from app.assistant.graph.state import AssistantState
-from app.assistant.memory.budget import ContextBudget
+from app.assistant.memory.fit import Fitted
 from app.assistant.memory.focus import focus_of
-from app.assistant.memory.history import TOOLS_USED, current, earlier, tool_results
-from app.assistant.memory.results import data_of, turn_data
+from app.assistant.memory.history import TOOLS_USED, current, tool_results
+from app.assistant.memory.results import data_of
 from app.assistant.refs import SECTION_TYPES, ObjectRef, RefError, parse_ref
 from app.assistant.tools.result import figures
 from app.assistant.views import date_text, notes_text
@@ -24,16 +24,16 @@ from app.core.text_checks import numbers_in
 from app.domain.keys import KEY_TYPES, Key
 
 
-def allowed_figures(state: AssistantState, demo_now: datetime, budget: ContextBudget) -> set[Decimal]:
-    """The numbers an answer may write: this turn's tool data the answer reads whole (non-id fields), the
-    earlier answers it sees, the question, the screen notes, the focus's labels and facts (never its keys),
-    what happened since the last message (its counts, a run's key), the date."""
-    messages = state.get("messages", [])
+def allowed_figures(state: AssistantState, demo_now: datetime, sent: Fitted) -> set[Decimal]:
+    """The numbers an answer may write: this turn's tool data as the answer call sends it (`sent`: whole or
+    abridged, non-id fields), the earlier answers it sends, the question, the screen notes, the focus's labels
+    and facts (never its keys), what happened since the last message (its counts, a run's key), the date.
+    Never code's line for the left-out exchanges, nor the tools' lines under an earlier question: ids."""
     allowed: set[Decimal] = set()
-    for result in turn_data(messages, budget)[0]:
+    for result in sent.results.tool_results:
         artifact = result.artifact if isinstance(result.artifact, dict) else {}
         allowed |= figures(artifact.get("data", {}))
-    for said in earlier(messages, budget.history)[0]:  # what was said and asked, not the summary's ids
+    for said in sent.history.messages:  # what was said and asked, not the summary's ids
         allowed |= numbers_in(str(said.content).split(TOOLS_USED)[0])
     allowed |= numbers_in(state.get("question", ""))
     allowed |= numbers_in(notes_text(state.get("notes", [])))

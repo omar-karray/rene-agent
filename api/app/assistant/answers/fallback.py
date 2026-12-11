@@ -9,12 +9,17 @@ question in the chat (`tool_lines`). A turn with no object asks her to rephrase.
 One case is no question (ADR-099): the PO asked René to compute (« multiplié par deux ») and the model's
 answer was refused for a figure no data gave. Code then says René does not compute and gives the figures it
 read on the turn's objects (`figures_read`), so the turn ends with the facts, not with a vague question.
+
+Another is the truth (rev 2 rule 3, ADR-112): the last answer was refused for announcing a change or a story
+the turn's tools did not make (`promises.py`). Code then says what is true, and offers it (`nothing_changed`):
+« Je n'ai encore rien changé : souhaitez-vous que je vous le propose ? »; for a story, on the one request the
+PO designated, an offer code records, so their « oui » drafts it (owner rule C).
 """
 
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from app.assistant.answers.answer import MAX_REFS, Answer
+from app.assistant.answers.answer import MAX_REFS, Announced, Answer
 from app.assistant.graph.state import AssistantState, PageContext
 from app.assistant.memory.focus import focus_of, ref_of
 from app.assistant.memory.history import current, tool_results
@@ -24,6 +29,11 @@ from app.assistant.tools.tool import summary_line
 FALLBACK = "Je n'ai pas pu formuler une réponse vérifiée."
 CLARIFY = "Je ne suis pas sûr de ce que vous cherchez"
 REPHRASE = f"{FALLBACK} Pouvez-vous reformuler ou préciser la question ?"
+# The answer announced what no tool did (rev 2, conversation spec §2.1): code says what is true.
+NOTHING_CHANGED = "Je n'ai encore rien changé : souhaitez-vous que je vous le propose ?"
+NO_STORY = "Je n'ai encore rédigé aucune story"
+NO_STORY_FOR = NO_STORY + " pour {request} : souhaitez-vous que je la rédige ?"
+NO_STORY_WHICH = NO_STORY + " : pour quelle demande souhaitez-vous que je la rédige ?"
 MAX_OPTIONS = 3
 RECORDS: tuple[ObjectType, ...] = ("request", "theme", "story")  # what a question offers as itself
 
@@ -51,7 +61,7 @@ NAMED_AS: dict[str, str] = {
 
 def is_fallback(text: str) -> bool:
     """Whether an answer is code's fallback (a refused answer: the bench does not count it as answered)."""
-    return text.startswith(FALLBACK) or text.startswith(CLARIFY)
+    return text.startswith((FALLBACK, CLARIFY, NOTHING_CHANGED, NO_STORY))
 
 
 def tool_lines(state: AssistantState) -> list[str]:
@@ -150,6 +160,35 @@ def figures_read(state: AssistantState, citable: Mapping[str, Sequence[int]]) ->
     if not lines:
         return None
     return Answer(reponse="\n".join([NO_COMPUTATION, *lines]), refs=[str(r) for r in shown][:MAX_REFS])
+
+
+def designated_request(state: AssistantState) -> int | None:
+    """The one request the PO designated this turn: named or pointed at in their message (`named`, settled by
+    code from their words), or selected on their screen; None for none, or several. Never one a tool showed: a
+    customer's words cannot choose it (rule 11)."""
+    named = [ref_of(r) for r in state.get("named", [])]
+    raw = state.get("context")
+    page = PageContext.model_validate(raw) if raw else None
+    selection = None if page is None else page.selection
+    selected = [] if selection is None else [ObjectRef(selection.type, selection.id)]
+    requests = list(dict.fromkeys(int(r.id) for r in [*named, *selected] if r.type == "request"))
+    return requests[0] if len(requests) == 1 else None
+
+
+def nothing_changed(
+    state: AssistantState, unbacked: Sequence[Announced], citable: Mapping[str, Sequence[int]]
+) -> tuple[Answer, int | None]:
+    """Code's answer when the last one announced what the turn did not make (`promises.py`): nothing changed,
+    and the offer. For a story, the request it is offered for (René's offer, recorded by the answer node so a
+    « oui » drafts it), the one the PO designated; with none or several, the PO is asked which."""
+    if "story" not in unbacked:
+        return Answer(reponse=NOTHING_CHANGED, refs=[]), None
+    request = designated_request(state)
+    if request is None:
+        return Answer(reponse=NO_STORY_WHICH, refs=[]), None
+    key = ObjectRef("request", request)
+    refs = [str(key)] if request in citable.get("request", ()) else []
+    return Answer(reponse=NO_STORY_FOR.format(request=key), refs=refs), request
 
 
 def fallback_details(state: AssistantState) -> dict[str, Any]:

@@ -28,6 +28,7 @@ export function model(over: Partial<CatalogModel> & { provider_id: string; serve
     masked: true,
     label: "",
     context: null,
+    context_source: null,
     max_output: null,
     capabilities: [],
     params: {},

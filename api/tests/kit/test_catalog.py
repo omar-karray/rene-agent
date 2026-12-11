@@ -7,7 +7,8 @@ from typing import cast
 import pytest
 from langchain_core.language_models.chat_models import BaseChatModel
 
-from app.core.llm import LLMRouter
+from app.core.llm import LLMRouter, ModelLimits
+from app.core.llm.config import MAX_OUTPUT_TOKENS
 from app.kit.llm.catalog import ModelEntry, ProviderEntry, cost_of, provider_id_refusal, split_model_id
 from app.kit.llm.configs import CatalogProviders
 from app.kit.llm.secrets import SecretBox, new_master_key
@@ -87,6 +88,37 @@ async def test_the_catalog_adds_and_disables_an_environment_providers_models() -
 
     assert mistral.allowed == ("mistral-medium-2604", "ministral-8b-2512")
     assert mistral.api_key == "mk-not-a-real-key"  # still `.env`'s
+
+
+async def test_the_imported_local_gemma_4_runs_with_its_tool_call_quirk() -> None:
+    """`.env`'s Gemma 4 on the self-hosted server enters the catalog with `recover_tool_calls` (ADR-121); the
+    router builds its client with it."""
+    gemma = "google/gemma-4-26b-a4b-qat"
+    env = {**ENV, "LOCAL_LLM_MODEL": gemma}
+    store = MemoryCatalogStore(env=env)
+    router = LLMRouter(env, source=CatalogProviders(store, env, lambda: None), masker=RecordingMasker())
+    await router.reload()
+
+    assert store.models[f"local/{gemma}"].quirks == ("recover_tool_calls",)
+    assert store.models["mistral/mistral-medium-2604"].quirks == ()
+    assert router.client("local").config.quirks == ("recover_tool_calls",)
+
+
+async def test_a_model_s_window_and_output_cap_in_the_catalog_reach_its_turn() -> None:
+    """The context window and output cap the console sets on a model are what the chat fits its calls in
+    (ADR-061): the router carries them per model, like the quirks; a model with none declares nothing."""
+    store = MemoryCatalogStore(env=ENV)
+    router = LLMRouter(ENV, source=source(store), masker=RecordingMasker())
+    await router.reload()
+    await store.update_model("local/gemma-local", {"context": 32_768, "max_output": 1500})
+    await router.reload()
+
+    declared = ModelLimits(context=32_768, max_output=1500)
+    assert router.configs["local"].model_limits == {"gemma-local": declared}
+    assert router.limits == declared and router.limits.output_cap == 1500
+    assert router.client("local").config.limits.context == 32_768
+    mistral = await router.for_graph("assistant", chosen="mistral")
+    assert mistral.limits == ModelLimits() and mistral.limits.output_cap == MAX_OUTPUT_TOKENS
 
 
 def test_a_console_provider_is_third_party_until_said_otherwise() -> None:

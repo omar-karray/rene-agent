@@ -9,11 +9,15 @@ code identifiers only, never a key's value. Who did it comes from the host's `Wh
 An environment provider is read-only here: `update_provider`, `set_key` and `delete_provider` refuse it
 (`ReadOnlyProvider`). A deletion takes the provider's models and its sealed key with it, in one transaction;
 whether a graph still runs on one is the route's check (`kit/llm/removal.py`), not the store's.
+
+Who set a model's window (`ModelEntry.context_source`) is kept in its `params` JSON under
+`CONTEXT_SOURCE_KEY`, taken out on every read: no column, no migration, and the parameters a page shows never
+hold it.
 """
 
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from typing import Any, Protocol, cast
@@ -26,8 +30,10 @@ from app.core.llm.config import Quirk
 from app.db.models import CatalogModel, Provider, ProviderSecret
 from app.db.session import get_sessionmaker
 from app.kit.llm.catalog import (
+    CONTEXT_SOURCES,
     Capability,
     Catalog,
+    ContextSource,
     KeyState,
     ModelEntry,
     ProviderEntry,
@@ -53,8 +59,12 @@ MODEL_FIELDS = frozenset(
         "currency",
         "scope",
         "enabled",
+        "context_source",
     }
 )
+# The model's columns a change writes: its window's source lives in `params` (`CONTEXT_SOURCE_KEY`).
+MODEL_COLUMNS = MODEL_FIELDS - {"context_source"}
+CONTEXT_SOURCE_KEY = "_context_source"  # an underscore: no provider takes it as a call parameter
 
 
 class CatalogMissing(LookupError):
@@ -160,7 +170,15 @@ def _provider(row: Provider) -> ProviderEntry:
     )
 
 
+def _context_source(params: dict[str, Any]) -> ContextSource | None:
+    """The window's source, taken out of a row's `params`."""
+    source = params.pop(CONTEXT_SOURCE_KEY, None)
+    return cast(ContextSource, source) if source in CONTEXT_SOURCES else None
+
+
 def _model(row: CatalogModel) -> ModelEntry:
+    params = dict(row.params)
+    source = _context_source(params)
     return ModelEntry(
         provider_id=row.provider_id,
         served_id=row.served_id,
@@ -168,7 +186,7 @@ def _model(row: CatalogModel) -> ModelEntry:
         context=row.context,
         max_output=row.max_output,
         capabilities=cast(tuple[Capability, ...], tuple(row.capabilities)),
-        params=dict(row.params),
+        params=params,
         quirks=cast(tuple[Quirk, ...], tuple(row.quirks)),
         price_in=row.price_in,
         price_out=row.price_out,
@@ -176,6 +194,7 @@ def _model(row: CatalogModel) -> ModelEntry:
         scope=row.scope.value,
         enabled=row.enabled,
         verification=None if row.verification is None else Verification.from_json(row.verification),
+        context_source=source,
     )
 
 
@@ -194,6 +213,20 @@ def _provider_values(entry: ProviderEntry) -> dict[str, Any]:
     }
 
 
+def _model_params(entry: ModelEntry) -> dict[str, Any]:
+    """The `params` column: the parameters sent with each call, and the window's source when there is one."""
+    params = {k: v for k, v in entry.params.items() if k != CONTEXT_SOURCE_KEY}
+    return params if entry.context_source is None else {**params, CONTEXT_SOURCE_KEY: entry.context_source}
+
+
+def _model_columns(changed: Iterable[str]) -> set[str]:
+    """The columns a change of `changed` fields writes: a window or its source writes both, with `params`."""
+    names = set(changed)
+    if names & {"context", "context_source", "params"}:
+        names |= {"context", "params"}
+    return names & MODEL_COLUMNS
+
+
 def _model_values(entry: ModelEntry) -> dict[str, Any]:
     return {
         "id": entry.id,
@@ -203,7 +236,7 @@ def _model_values(entry: ModelEntry) -> dict[str, Any]:
         "context": entry.context,
         "max_output": entry.max_output,
         "capabilities": list(entry.capabilities),
-        "params": dict(entry.params),
+        "params": _model_params(entry),
         "quirks": list(entry.quirks),
         "price_in": entry.price_in,
         "price_out": entry.price_out,
@@ -343,7 +376,7 @@ class SqlCatalogStore:
                 raise CatalogMissing(f"no model {catalog_id!r}")
             entry = apply_changes(_model(row), changes, MODEL_FIELDS)
             values = _model_values(entry)
-            for name in changes:
+            for name in _model_columns(changes):
                 setattr(row, name, values[name])
         return entry
 
@@ -429,7 +462,7 @@ class SqlCatalogStore:
                     session.add(CatalogModel(**values))
                     models_added.append(model.id)
                 else:
-                    for name in MODEL_FIELDS:
+                    for name in MODEL_COLUMNS:
                         setattr(row_m, name, values[name])
                     models_updated.append(model.id)
         return ImportSummary(

@@ -45,7 +45,8 @@ PAGE_LABEL: dict[str, str] = {
 WRITABLE_TYPES: tuple[RecordType, ...] = (
     "request",
     "theme",
-)  # what a write may name: a story's request, a rename's target
+    "feedback",
+)  # what a write may name: a story's request, a proposal's request or theme, a need's feedback (rev 2)
 
 
 # The object selected on the PO's screen, as the web sends it.
@@ -91,10 +92,12 @@ class AssistantState(TypedDict, total=False):
     rounds: int
     tool_turns: int
     invalid: int
+    recovered: int  # this turn's tool calls the model wrote as text, recovered by code (ADR-121 quirk)
     drafted: bool
     proposed: bool  # a proposal tool wrote a proposal this turn: one change at a time (ADR-091)
     # René's draft offer (ADR-091, owner rule C): the request `draft_story` was refused for, the PO having
-    # named it but not asked for a story, recorded by code, never read from René's text. It lives one turn: a
+    # named it but not asked for a story, or the one code's own line offers a story for (a story written as
+    # chat text was refused, rev 2), recorded by code, never read from René's text. It lives one turn: a
     # short « oui » to the next message asks for that request's story, and nothing else.
     offered_draft: int | None
     confirmed_draft: int | None  # this turn: the request the PO's « oui » asked a story for
@@ -102,13 +105,20 @@ class AssistantState(TypedDict, total=False):
     customer_read: bool  # a tool of this turn returned customer words: later ids do not join `writable`
     nudged: bool  # the turn's first tool turn called no tool: reminded once to (`views.NUDGE`)
     steered: str | None  # the tool offered alone in a first round (a what-if: `simulate_ranking`), or None
+    # The tools this turn's agent calls bound (`binding.bound_tools`, by the router's read): their scope
+    # (`reads` or `reads+writes`) and names; None when no agent call ran (a code path, a question code asked)
+    bound: dict[str, Any] | None
     # This turn's intent as `read_intent` read it (TC.36, ADR-106, `intent.intent_record`): kind, who read it,
     # confidence, the path taken and why a code path fell back; None when not read (router off, a skill, v1)
     intent: dict[str, Any] | None
     refused_calls: list[dict[str, Any]]  # this turn's tool calls code refused: name, args, why (ADR-100)
-    prefetched: bool  # code read what the PO named (not context only, `CONTEXT_TYPES`): no no-tool reminder
+    # code read what the PO named (not context only, `CONTEXT_TYPES`), or the list her question is about: no
+    # no-tool reminder
+    prefetched: bool
     spent: list[Tokens | None]  # each model call of this turn, in order: its tokens (None: not reported)
-    pending: dict[str, Any] | None  # the validated tool call `tools` runs; `by_code`: code chose it (TC.36)
+    # The validated tool call `tools` runs; `by_code`: code chose it (TC.36); `prefetch`: the list a question
+    # is about (the ranking, the bugs' triage), read by code before the agent loop
+    pending: dict[str, Any] | None
     clarify: dict[str, Any] | None  # a bare number names several objects: the question code asks (ADR-060)
     guided: dict[str, Any] | None  # this turn's step of the guided analysis (`guided.moves.Step`), code's
     # The proposal the thread's last guided step showed (TC.37), kept across turns: a typed « oui » answers it
@@ -183,7 +193,8 @@ class AssistantContext:
     emit: Emit = _ignore
     clock: Callable[[], datetime] = _utc_now  # when a message was written, shown to the PO (real time)
     run_id: int = 0
-    # Tokens per call and block (ADR-061); the API sets the window from the settings.
+    # Tokens per call and block (ADR-061); the API sets the settings' window, and each turn fits its calls in
+    # the window of the model that answers it (`ContextBudget.for_model`, in `run_turn`).
     budget: ContextBudget = field(default_factory=ContextBudget)
 
 

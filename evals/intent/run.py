@@ -2,6 +2,12 @@
 
     make eval-intent PROVIDER=local [REPEAT=3] [LIMIT=n]
     make eval-intent PROVIDER=mistral
+    make eval-phrasing PROVIDER=local [REPEAT=3]
+
+`--phrasing` reads `phrasing.yaml` instead (rev 2, lane L1.3): the PO's typed style, typos and all, each
+message labelled with the action René must take; recorded as `assistant.phrasing`. The reader returns no
+action, so the intent is what is scored, counted per labelled action too (`per_action`): a change typed
+badly must still read as a change before any tool can follow.
 
 Each case of `cases.yaml` (a message, her message before, her selection, the keys code resolved, the intent
 expected and, for a what-if, `simulate_ranking`'s arguments) is read through the **production** read
@@ -16,13 +22,17 @@ Scored here, by code (hard rule 1):
 - the slots: for a what-if, the read's arguments equal the expected ones exactly (as `simulate_ranking` is
   called with them: requests by key, absent levers left out); a what-if labelled `simulation: null` (a
   relative value, which the read never computes) expects a read that supposes nothing;
+- what a question is `about` (rev 2 layer 3): the ranking itself, the bugs' triage, or nothing (null, every
+  case that names none: a look-alike, and every other kind); right or not per case, its rate per label and
+  the misses listed: code reads that list first on its word, so a look-alike read as the ranking costs a
+  prefetch the question never needed;
 - the route: a what-if to the simulation (one labelled `simulation: null` to the agent loop), a docs question
   to the docs search, anything else to the agent loop;
   the fallback rate is the share of cases whose read did not hold (a refused read, a low confidence, a slot
   code refused), whatever their kind;
 - the cost: model calls (a retry is a second one), seconds per model read (mean, median, max), tokens of the
   answering attempts; the cases code read with no call;
-- `--repeat n`: stability, the cases read the same (kind and slots) on every round.
+- `--repeat n`: stability, the cases read the same (kind, slots and `about`) on every round.
 
 On `mistral` the cloud client pseudonymises PII with the seed files as its lexicon (TT.1, ADR-058); the cases
 hold no name. Runs in copilot-api, as every step eval (TC.32, ADR-095); recorded in the `eval_run` table, its
@@ -46,10 +56,11 @@ from typing import Any, cast
 
 import yaml
 
-from app.assistant.graph.binding import bound_tools
+from app.assistant.graph.binding import UNSURE, bound_tools
 from app.assistant.graph.read_intent import screen_of
 from app.assistant.graph.state import PageContext
 from app.assistant.intent import (
+    ABOUT_CALLS,
     INTENT_KINDS,
     PROMPT,
     Asked,
@@ -69,10 +80,11 @@ from app.evalruns.record import recorded, run_main
 
 ROOT = Path(__file__).resolve().parents[2]
 CASES = Path(__file__).resolve().with_name("cases.yaml")
+PHRASING = CASES.with_name("phrasing.yaml")
 PROVIDERS: tuple[ModelProvider, ...] = ("local", "mistral")
 EXPECTED_ROUTE: Mapping[str, Route] = {"what_if": "simulation", "docs": "docs"}  # anything else: the agent
 KEYS = re.compile(r"\b(?:REQ|TH|FB|US)-\d+\b")
-BOUND = tuple(bound_tools(V2, False, None))  # v2's tools, writes off: the product's default
+BOUND = tuple(bound_tools(V2, False, None, UNSURE))  # v2's tools, writes off: the product's default
 
 
 # ── The cases ───────────────────────────────────────────────────────────────────────────────────────
@@ -88,6 +100,8 @@ class Case:
     before: str | None
     selection: ObjectRef | None
     designated: tuple[ObjectRef, ...]
+    action: str | None = None  # the phrasing set's label (what René must do); not read by the reader
+    about: str | None = None  # a question about the ranking or the bugs' triage; None: neither
 
     def asked(self) -> Asked:
         page = None
@@ -114,6 +128,9 @@ def _case(raw: Mapping[str, Any]) -> Case:
     # a what-if states its simulation, null when it supposes no value the tool can take (a relative one)
     if ("simulation" in raw) != (kind == "what_if") or (kind != "what_if" and expected is not None):
         raise ValueError(f"{case_id}: a what-if, and only a what-if, gives its simulation")
+    about = raw.get("about")
+    if about is not None and (kind != "question" or about not in ABOUT_CALLS):
+        raise ValueError(f"{case_id}: about is one of {', '.join(ABOUT_CALLS)}, for a question only")
     message = str(raw["message"])
     named = raw.get("designated")
     keys = KEYS.findall(message) if named is None else [str(k) for k in named]
@@ -130,6 +147,8 @@ def _case(raw: Mapping[str, Any]) -> Case:
         before=raw.get("before"),
         selection=None if selection is None else parse_ref(str(selection)),
         designated=tuple(dict.fromkeys(parse_ref(k) for k in keys)),
+        action=None if raw.get("action") is None else str(raw["action"]),
+        about=None if about is None else str(about),
     )
 
 
@@ -159,6 +178,7 @@ def score(case: Case, reading: Reading) -> dict[str, Any]:
     nothing = case.kind == "what_if" and case.simulation is None  # a relative value: the agent loop
     expected_route = "agent" if nothing else EXPECTED_ROUTE.get(case.kind, "agent")
     route_ok = route == expected_route
+    about_ok = reading.about == case.about
     return {
         "expected": case.kind,
         "kind": reading.kind,
@@ -168,10 +188,13 @@ def score(case: Case, reading: Reading) -> dict[str, Any]:
         "simulation": read_args,
         "expected_simulation": case.simulation,
         "slots_ok": slots_ok,
+        "about": reading.about,
+        "expected_about": case.about,
+        "about_ok": about_ok,
         "route": route,
         "route_ok": route_ok,
         "fallback": fallback,
-        "passed": kind_ok and route_ok and slots_ok is not False,
+        "passed": kind_ok and route_ok and slots_ok is not False and about_ok,
         "seconds": reading.seconds,
         "attempts": reading.attempts,
         "refused": reading.refused,
@@ -179,11 +202,12 @@ def score(case: Case, reading: Reading) -> dict[str, Any]:
 
 
 def _signature(item: Mapping[str, Any]) -> str:
-    return json.dumps([item.get("kind"), item.get("simulation")], sort_keys=True)
+    return json.dumps([item.get("kind"), item.get("simulation"), item.get("about")], sort_keys=True)
 
 
 def stability(items: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
-    """The cases read the same, kind and slots, on every round they were answered (one round: None)."""
+    """The cases read the same, kind, slots and `about`, on every round they were answered (one round:
+    None)."""
     by_case: dict[str, set[str]] = {}
     rounds = {i["round"] for i in items}
     for item in items:
@@ -203,11 +227,21 @@ def summarize(items: Sequence[Mapping[str, Any]], tokens: Sequence[Tokens | None
         mine = [i for i in answered if i["expected"] == kind]
         found = sum(bool(i["kind_ok"]) for i in mine)
         per_kind[kind] = {"found": found, "total": len(mine), "rate": rate(found, len(mine))}
+    per_action: dict[str, dict[str, Any]] = {}
+    for action in sorted({str(i["action"]) for i in answered if i.get("action") is not None}):
+        mine = [i for i in answered if i.get("action") == action]
+        found = sum(bool(i["kind_ok"]) for i in mine)
+        per_action[action] = {"found": found, "total": len(mine), "rate": rate(found, len(mine))}
+    per_about = {}
+    for label in (*ABOUT_CALLS, None):
+        mine = [i for i in answered if i.get("expected_about") == label]
+        found = sum(bool(i.get("about_ok")) for i in mine)
+        per_about[label or "none"] = {"found": found, "total": len(mine), "rate": rate(found, len(mine))}
     what_ifs = [i for i in answered if i["slots_ok"] is not None]
     by_model = [i for i in answered if i["source"] == "model"]
     seconds = [float(i["seconds"]) for i in by_model if i["seconds"] is not None]
     calls = sum(int(i["attempts"] or 0) for i in by_model)
-    return {
+    summary: dict[str, Any] = {
         "cases": len({i["id"] for i in items}),
         "answered": len(answered),
         "failed": len(items) - len(answered),
@@ -220,6 +254,13 @@ def summarize(items: Sequence[Mapping[str, Any]], tokens: Sequence[Tokens | None
         ],
         "slots_exact": rate(sum(bool(i["slots_ok"]) for i in what_ifs), len(what_ifs)),
         "slot_misses": sorted({i["id"] for i in what_ifs if not i["slots_ok"]}),
+        "about_exact": rate(sum(bool(i.get("about_ok")) for i in answered), len(answered)),
+        "per_about": per_about,
+        "about_misses": [
+            {"id": i["id"], "round": i["round"], "expected": i.get("expected_about"), "read": i.get("about")}
+            for i in answered
+            if not i.get("about_ok")
+        ],
         "route_ok_rate": rate(sum(bool(i["route_ok"]) for i in answered), len(answered)),
         "fallback_rate": rate(sum(i["fallback"] is not None for i in answered), len(answered)),
         "fallbacks": [{"id": i["id"], "why": i["fallback"]} for i in answered if i["fallback"] is not None],
@@ -241,6 +282,9 @@ def summarize(items: Sequence[Mapping[str, Any]], tokens: Sequence[Tokens | None
             "tokens": total_tokens(tokens),
         },
     }
+    if per_action:  # the phrasing set: the intent per action it labels
+        summary["per_action"] = per_action
+    return summary
 
 
 # ── Running ─────────────────────────────────────────────────────────────────────────────────────────
@@ -265,7 +309,9 @@ async def run_cases(
     tokens: list[Tokens | None] = []
     for round_no in range(1, repeat + 1):
         for case in cases:
-            head = {"round": round_no, "id": case.id}
+            head: dict[str, Any] = {"round": round_no, "id": case.id}
+            if case.action is not None:
+                head["action"] = case.action
             try:
                 reading = await read(router, case.asked())
             except LLMUnavailable as e:
@@ -286,12 +332,15 @@ async def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--provider", required=True, choices=PROVIDERS)
     parser.add_argument("--repeat", type=int, default=1, help="rounds over the set (stability)")
     parser.add_argument("--limit", type=int, help="the first n cases")
+    parser.add_argument("--phrasing", action="store_true", help="the phrasing set (phrasing.yaml) instead")
     args = parser.parse_args(argv)
     if args.repeat < 1 or (args.limit is not None and args.limit < 1):
         parser.error("--repeat and --limit are at least 1")
     provider = cast(ModelProvider, args.provider)
 
-    cases = load_cases()[: args.limit]  # a case the tool would refuse stops here, before any call
+    cases = load_cases(PHRASING if args.phrasing else CASES)[
+        : args.limit
+    ]  # a case the tool would refuse stops here, before any call
     router = eval_router(provider)
     health = await check_health(router.configs[provider])
     if health.status != "ok":
@@ -301,16 +350,21 @@ async def main(argv: list[str] | None = None) -> int:
     model = router.configs[provider].model
     params = {"repeat": args.repeat, "limit": args.limit}
     async with recorded(
-        "assistant.intent", provider=provider, model=model, prompts=[PROMPT.ref], params=params
+        "assistant.phrasing" if args.phrasing else "assistant.intent",
+        provider=provider,
+        model=model,
+        prompts=[PROMPT.ref],
+        params=params,
     ) as rec:
-        say(f"intent · {provider} ({model}) · {PROMPT.ref} · {len(cases)} cases x {args.repeat}")
+        name = "phrasing" if args.phrasing else "intent"
+        say(f"{name} · {provider} ({model}) · {PROMPT.ref} · {len(cases)} cases x {args.repeat}")
         started = time.monotonic()
         items, tokens, stopped = await run_cases(router, cases, args.repeat)
         summary = summarize(items, tokens)
         if stopped is not None:
             summary["stopped"] = stopped
         body = {
-            "kind": "intent",
+            "kind": "phrasing" if args.phrasing else "intent",
             "provider": provider,
             "model": model,
             "prompt": PROMPT.ref,

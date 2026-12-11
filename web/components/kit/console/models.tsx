@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Plus } from "lucide-react";
+import { AlertTriangle, Plus } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
@@ -27,13 +27,14 @@ import {
   VerificationChip,
   WriteButton,
 } from "./parts";
-import { filterModels, keyParams, servedState, usesDefaults, type Served } from "./views";
+import { filterModels, keyParams, servedState, unknownWindow, usesDefaults, type Served } from "./views";
 import { COMMON, DEFAULT_HOST_WORDS, MARKS, MODELS as W, PROVIDERS, type HostWords } from "./words";
 
 /*
  * Settings → Models, the kit's part (ADR-121; owner, 2026-12-11): the catalog the graphs choose from, in two sections,
  * Inference and Embeddings, never grouped by provider (the Providers page says where each runs). A row: the model id,
  * a small provider chip, its key parameters (context, max output, capabilities, the parameters sent with each call),
+ * one quiet line when its window is unknown (the host words what it then assumes),
  * its verification (with « Verify » until it passed), where it is used (the graphs assigned it, from the host), and
  * whether its provider serves it now (each enabled provider is read on open; « — » while unknown). Its
  * actions, « Edit » and « Remove », open the console's modal. On top: a search, a provider filter that the URL sets
@@ -109,6 +110,7 @@ export function ModelsPage({
           ) : (
             <ModelTable
               models={shown}
+              words={words}
               usedBy={usedBy}
               served={(m) => servedState(m.served_id, read.get(m.provider_id)?.data)}
               onEdit={(model) => setEditing({ model, open: true })}
@@ -246,12 +248,14 @@ function ParamLine({ model: m }: { model: CatalogModel }) {
 /** The inference catalog, one row per model. Exported for the render test. */
 export function ModelTable({
   models,
+  words = DEFAULT_HOST_WORDS,
   usedBy,
   served,
   onEdit,
   onRemove,
 }: {
   models: readonly CatalogModel[];
+  words?: HostWords;
   usedBy: (id: string) => readonly string[];
   served: (model: CatalogModel) => Served | null;
   onEdit: (model: CatalogModel) => void;
@@ -274,7 +278,15 @@ export function ModelTable({
         </thead>
         <tbody>
           {models.map((m) => (
-            <ModelRow key={m.id} model={m} usedBy={usedBy(m.id)} served={served(m)} onEdit={onEdit} onRemove={onRemove} />
+            <ModelRow
+              key={m.id}
+              model={m}
+              unknownWindowLine={words.unknownWindow}
+              usedBy={usedBy(m.id)}
+              served={served(m)}
+              onEdit={onEdit}
+              onRemove={onRemove}
+            />
           ))}
         </tbody>
       </table>
@@ -284,12 +296,14 @@ export function ModelTable({
 
 function ModelRow({
   model: m,
+  unknownWindowLine,
   usedBy,
   served,
   onEdit,
   onRemove,
 }: {
   model: CatalogModel;
+  unknownWindowLine: string;
   usedBy: readonly string[];
   served: Served | null;
   onEdit: (model: CatalogModel) => void;
@@ -314,6 +328,7 @@ function ModelRow({
       </td>
       <td className={cn(CELL, "max-w-72")}>
         <ParamLine model={m} />
+        {unknownWindow(m) && <UnknownWindow line={unknownWindowLine} />}
       </td>
       <td className={CELL}>
         <span className="flex flex-wrap items-center gap-1.5">
@@ -347,6 +362,16 @@ function ModelRow({
         </WriteButton>
       </td>
     </tr>
+  );
+}
+
+/** A chat model with no window known: one quiet line under its parameters, an amber mark before it. */
+export function UnknownWindow({ line, className }: { line: string; className?: string }) {
+  return (
+    <span className={cn("mt-1 flex items-start gap-1 text-[11px] leading-snug text-muted-foreground", className)} data-window-unknown>
+      <AlertTriangle className="mt-px size-3 shrink-0 text-warn-dot" aria-hidden />
+      <span>{line}</span>
+    </span>
   );
 }
 

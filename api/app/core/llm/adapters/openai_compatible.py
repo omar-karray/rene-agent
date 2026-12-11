@@ -7,9 +7,10 @@ degenerate loops, a 3 s connect timeout, no hidden client retries. A streamed an
 (`stream_usage=True`, i.e. `stream_options.include_usage`, which LangChain leaves off for any non-OpenAI
 base URL).
 
-A model with the `strip_thought` quirk (ADR-121) gets its answers through `ThoughtStripping`, a transport that
-removes `<thought>` blocks from the server's reply before the OpenAI SDK reads it: the SDK parses json_schema
-answer itself, so the thought must be gone by then. Async calls only: the product makes no sync call.
+A model with quirks at the `stream` stage (ADR-121, `quirks/registry.py`) gets its answers through
+`StreamFiltering`, a transport that runs them on the server's reply before the OpenAI SDK reads it: the SDK
+parses a json_schema answer itself, so the text must be clean by then. The adapter asks the registry for that
+stage and names no quirk. Async calls only: the product makes no sync call.
 """
 
 from __future__ import annotations
@@ -23,15 +24,15 @@ from langchain_openai import ChatOpenAI
 from pydantic import SecretStr
 
 from app.core.llm.config import CONNECT_TIMEOUT_S, MAX_OUTPUT_TOKENS, READ_TIMEOUT_S, ProviderConfig
-from app.core.llm.quirks import ThoughtFilter, strip_thought
+from app.core.llm.quirks import StreamStage, TextFilter, stream_stage
 
 
 def openai_compatible(
     config: ProviderConfig, *, temperature: float = 0.0, transport: httpx2.AsyncBaseTransport | None = None
 ) -> ChatOpenAI:
     """`transport`: where requests go (a recorded server in tests); the network when None."""
-    if "strip_thought" in config.quirks:
-        transport = ThoughtStripping(transport or httpx2.AsyncHTTPTransport())
+    if (stage := stream_stage(config.quirks)) is not None:
+        transport = StreamFiltering(transport or httpx2.AsyncHTTPTransport(), stage)
     return ChatOpenAI(
         base_url=config.base_url,
         api_key=SecretStr(config.api_key),
@@ -46,11 +47,12 @@ def openai_compatible(
     )
 
 
-class ThoughtStripping(httpx2.AsyncBaseTransport):
-    """Every chat answer's `<thought>` blocks removed, whole (JSON) or streamed (server-sent events)."""
+class StreamFiltering(httpx2.AsyncBaseTransport):
+    """Every chat answer's content through the model's `stream` stage, whole (JSON) or streamed (server-sent
+    events)."""
 
-    def __init__(self, inner: httpx2.AsyncBaseTransport) -> None:
-        self._inner = inner
+    def __init__(self, inner: httpx2.AsyncBaseTransport, stage: StreamStage) -> None:
+        self._inner, self._stage = inner, stage
 
     async def handle_async_request(self, request: httpx2.Request) -> httpx2.Response:
         response = await self._inner.handle_async_request(request)
@@ -63,13 +65,14 @@ class ThoughtStripping(httpx2.AsyncBaseTransport):
             if k.lower() not in {"content-length", "content-encoding"}
         ]
         if kind.startswith("text/event-stream"):
-            return httpx2.Response(200, headers=headers, stream=_Events(response), request=request)
+            events = _Events(response, self._stage)
+            return httpx2.Response(200, headers=headers, stream=events, request=request)
         if kind.startswith("application/json"):
             body = json.loads(await response.aread())
             for choice in body.get("choices", []):
                 message = choice.get("message") or {}
                 if isinstance(message.get("content"), str):
-                    message["content"] = strip_thought(message["content"])
+                    message["content"] = self._stage.text(message["content"])
             return httpx2.Response(200, headers=headers, content=json.dumps(body).encode(), request=request)
         return response
 
@@ -78,21 +81,21 @@ class ThoughtStripping(httpx2.AsyncBaseTransport):
 
 
 class _Events(httpx2.AsyncByteStream):
-    """A server-sent event stream with each choice's content passed through its own `ThoughtFilter`."""
+    """A server-sent event stream with each choice's content passed through its own filter."""
 
-    def __init__(self, response: httpx2.Response) -> None:
-        self._response = response
-        self._filters: dict[int, ThoughtFilter] = {}
+    def __init__(self, response: httpx2.Response, stage: StreamStage) -> None:
+        self._response, self._stage = response, stage
+        self._filters: dict[int, TextFilter] = {}
 
     def _event(self, line: str) -> str:
         if not line.startswith("data:") or line[5:].strip() == "[DONE]":
             return line
         chunk: dict[str, Any] = json.loads(line[5:])
         for choice in chunk.get("choices", []):
-            delta, f = (
-                choice.get("delta") or {},
-                self._filters.setdefault(choice.get("index", 0), ThoughtFilter()),
-            )
+            delta, index = choice.get("delta") or {}, choice.get("index", 0)
+            if index not in self._filters:
+                self._filters[index] = self._stage.filter()
+            f = self._filters[index]
             if isinstance(delta.get("content"), str):
                 delta["content"] = f.feed(delta["content"])
             if choice.get("finish_reason") and (rest := f.flush()):
