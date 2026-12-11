@@ -191,9 +191,8 @@ export function SkillChip({ chip, t }: { chip: SkillChipModel; t: Dictionary }) 
   );
 }
 
-/** The calm line under the composer after a refused change; nothing otherwise. */
-export function SkillChipError({ chip }: { chip: SkillChipModel }) {
-  const line = chip.view.errorLine;
+/** The calm line under the composer: the skill chip's after a refused change, the model chip's; nothing otherwise. */
+export function ChipErrorLine({ line }: { line: string | null }) {
   if (line === null) return null;
   return (
     <p role="status" className="mt-1.5 px-1 text-[11px] text-warn">

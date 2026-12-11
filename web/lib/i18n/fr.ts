@@ -62,6 +62,7 @@ import type { NoticeGraph, NoticeOutcome } from "../activity";
 import { formatKey } from "../keys";
 import { GUIDED_FR } from "./guided-fr";
 import { HEARD_FR } from "./heard-fr";
+import { MODEL_MENU_FR } from "./model-menu-fr";
 import { SKILL_CHIP_FR } from "./skill-chip-fr";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;
@@ -1494,15 +1495,10 @@ export const fr = {
     /** The tag before a wiki or docs section's heading on its chip. */
     sectionTag: { wiki: "Wiki", doc: "Doc" } satisfies Record<SectionType, string>,
     themeSheet: (id: number) => `Retours du thème ${formatKey("theme", id)}`,
+    /** The model chip's menu, the skill menu's sibling (`lib/model-menu.ts`). */
+    modelMenu: MODEL_MENU_FR,
     /** The quiet line under the composer: the model that answers (a menu to switch it), the last answer's tokens. */
     bar: {
-      model: (name: string) => `Modèle : ${name}. Changer de modèle`,
-      menuTitle: "Modèle de la conversation",
-      scope: `Ce choix ne vaut que pour vos conversations avec ${BRAND.name}, dans ce navigateur. L'analyse, la priorisation et les stories suivent chacune le modèle choisi pour elle dans la console.`,
-      byDefault: (provider: string) => `Par défaut (${provider})`,
-      byDefaultHint: "Choisi dans la console",
-      locked: "Verrouillé tant que les données ne sont pas pseudonymisées",
-      noKey: "Aucune clé d'API sur le serveur",
       tokens: (n: string) => `${n} jetons`,
       tokensLabel: (n: string) => `${n} jetons pour la dernière réponse : voir le détail`,
       last: "Dernière réponse",
