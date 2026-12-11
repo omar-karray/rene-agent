@@ -7,11 +7,11 @@ import type { Cell, Group, SideTally, Versus, VersusQuestion } from "@/lib/bench
 
 /** A scale as `GET /console/bench/grades` serves it (the test's own, not the API's words). */
 export const SCALE: GradeStep[] = [
-  { value: 1, emoji: "😞", label: "wrong" },
-  { value: 2, emoji: "🙁", label: "weak" },
-  { value: 3, emoji: "😐", label: "fair" },
-  { value: 4, emoji: "🙂", label: "good" },
-  { value: 5, emoji: "🤩", label: "great" },
+  { value: 1, label: "wrong" },
+  { value: 2, label: "weak" },
+  { value: 3, label: "fair" },
+  { value: 4, label: "good" },
+  { value: 5, label: "great" },
 ];
 
 export const GEMMA = "local:vendor/gemma-test";

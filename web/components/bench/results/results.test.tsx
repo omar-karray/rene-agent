@@ -34,13 +34,15 @@ function draw(node: ReactNode, renderer: TargetRenderer = PLAIN): string {
 
 const noop = () => {};
 
-test("the headline: each model's pass rate, answered, and the PO's grade with its emojis, never merged", () => {
+test("the headline: each model's pass rate, answered, and the PO's grade with its faces, never merged", () => {
   const html = draw(<Tiles r={results()} scale={SCALE} />);
   assert.match(html, /80%/);
   assert.match(html, /8 of 10 judged/);
   assert.match(html, /PO&#x27;s grade/);
   assert.match(html, /3\.8/);
-  assert.match(html, /graded 5 of 10 · 🙂 4 · 😐 1 · 80% at 4\+/);
+  assert.match(html, /graded 5 of 10/);
+  assert.match(html, /lucide-smile[^]*good:<\/span>4[^]*lucide-meh[^]*fair:<\/span>1[^]*80% at 4\+/);
+  assert.doesNotMatch(html, /\p{Extended_Pictographic}/u); // no emoji: faces
   assert.match(html, /not graded/); // the other model
 });
 
@@ -124,7 +126,7 @@ test("the side panel's answer: code's verdict, the PO's grade and comment beside
   const turn = { ...answer(c.answer_id, "q02", "Le thème 72 compte 16 retours."), score: score(c.answer_id, "q02", "fail") };
   const html = draw(<SideAnswer head={<b>A</b>} cell={c} turn={turn} scale={SCALE} read onOpen={noop} />, FAKE);
   assert.match(html, /text-bad[^>]*>fail/);
-  assert.match(html, /🙂 4/);
+  assert.match(html, /aria-label="PO&#x27;s grade 4"><svg[^>]*lucide-smile[^]*?<\/svg> 4</);
   assert.match(html, /juste mais court/);
   assert.match(html, /figures: 16 missing/);
   assert.match(html, /Le thème 72 compte 16 retours/);

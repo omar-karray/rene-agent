@@ -10,7 +10,7 @@ import { BENCH } from "@/components/bench/dictionary";
 import { BenchResults } from "@/components/bench/results/bench-results";
 import { GeneratorCard } from "@/components/bench/sets/generator-card";
 import { SetsStatus } from "@/components/bench/sets/sets-status";
-import { SETS_KEY, setsApi, type Imported, type ThreadSetMade } from "@/components/bench/sets/api";
+import { SETS_KEY, setName, setsApi, type Imported, type ThreadSetMade } from "@/components/bench/sets/api";
 import { useTarget } from "@/components/bench/target";
 import { Workbench } from "@/components/bench/workbench/workbench";
 import type { OpenAt } from "@/lib/bench-results";
@@ -24,8 +24,8 @@ import { layerName } from "./rene/sets/words";
 
 /*
  * The bench, one view (the old « Assistant workbench », ADR-120): on top, the sets' card (the set in use, « Set ▾ »,
- * « New set ▾ » and, unfolded, the generator's form); below, the workbench on that set, its two chats each showing one
- * session; beside it, « Results » as a tab. A set generated, imported or taken from a conversation lands in the
+ * « New set ▾ » and, unfolded, the generator's form); below, the workbench on that set (its Sessions card, then the
+ * questions and the chat); beside it, « Results » as a tab. A set generated, imported or taken from a conversation lands in the
  * workbench and the card folds; the card opens by itself while there is no set. A click in Results, or a link
  * `?session=12`, opens that session in chat A on its set (the workbench stays mounted while Results is shown, so
  * nothing in it is lost).
@@ -201,6 +201,7 @@ export function BenchPage({ link }: { link: BenchLink }) {
               <Workbench
                 key={`${setId}-${opened?.tick ?? 0}`}
                 setId={setId}
+                setName={current.data ? setName(current.data) : summary ? setName(summary) : setId}
                 fresh={fresh === setId}
                 writes={summary?.writes ?? 0}
                 conversationOnly={Boolean(summary?.thread)}

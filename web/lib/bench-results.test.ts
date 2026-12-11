@@ -5,8 +5,8 @@ import { test } from "node:test";
 import {
   anyRunning,
   gradeCounts,
-  gradeLine,
   gradeMean,
+  gradeParts,
   incompleteLines,
   missRows,
   modelColors,
@@ -28,11 +28,11 @@ import {
 const GEMMA = "local:vendor/gemma-test";
 const MEDIUM = "mistral:mistral-medium-test";
 const SCALE: GradeStep[] = [
-  { value: 1, emoji: "😞", label: "Wrong" },
-  { value: 2, emoji: "😕", label: "Partial" },
-  { value: 3, emoji: "😐", label: "OK, could do better" },
-  { value: 4, emoji: "🙂", label: "OK" },
-  { value: 5, emoji: "🤩", label: "Excellent" },
+  { value: 1, label: "Wrong" },
+  { value: 2, label: "Partial" },
+  { value: 3, label: "OK, could do better" },
+  { value: 4, label: "OK" },
+  { value: 5, label: "Excellent" },
 ];
 const NO_GRADES: GradeStats = { answered: 0, graded: 0, mean: null, counts: {}, good_share: null };
 
@@ -148,22 +148,38 @@ test("the headline tile per model: rate over judged, answered x/y, median, token
     [gemma.name, gemma.passRate, gemma.passLine, gemma.answered, gemma.median, gemma.tokens, gemma.grade],
     ["gemma-test", "80%", "8 of 10 judged", "10/10", "12.3 s", "1,200 in · 90 out per answer", "3.9"],
   );
-  assert.equal(gemma.gradeLine, "graded 8 of 10 · 🤩 2 · 🙂 5 · 😞 1 · 88% at 4+");
-  assert.deepEqual([medium.passRate, medium.answered, medium.notAnswered, medium.tokens, medium.grade, medium.gradeLine], [
+  assert.deepEqual(gemma.grades, {
+    graded: "graded 8 of 10",
+    counts: [
+      { value: 5, label: "Excellent", count: 2 },
+      { value: 4, label: "OK", count: 5 },
+      { value: 1, label: "Wrong", count: 1 },
+    ],
+    share: "88% at 4+",
+  });
+  assert.deepEqual([medium.passRate, medium.answered, medium.notAnswered, medium.tokens, medium.grade, medium.grades], [
     "83%",
     "6/10",
     4,
     "tokens not reported",
     "—",
-    "not graded",
+    null,
   ]);
 });
 
-test("the grades read from the API's scale: emojis best first, grades never given left out", () => {
-  assert.equal(gradeCounts(GRADED, SCALE), "🤩 2 · 🙂 5 · 😞 1");
+test("the grades read from the API's scale: best first, each with its word, grades never given left out", () => {
+  assert.deepEqual(
+    gradeCounts(GRADED, SCALE).map((g) => [g.value, g.label, g.count]),
+    [
+      [5, "Excellent", 2],
+      [4, "OK", 5],
+      [1, "Wrong", 1],
+    ],
+  );
   assert.equal(gradeMean(GRADED), "3.9");
-  assert.equal(gradeLine(NO_GRADES, SCALE), "not graded");
-  assert.equal(gradeLine(GRADED, []), "graded 8 of 10 · 88% at 4+"); // the scale not read yet: the counts wait
+  assert.equal(gradeParts(NO_GRADES, SCALE), null);
+  // The scale not read yet: the counts wait, the rest is said.
+  assert.deepEqual(gradeParts(GRADED, []), { graded: "graded 8 of 10", counts: [], share: "88% at 4+" });
 });
 
 test("the banner names how many were not answered, the cause and what to do", () => {

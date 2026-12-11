@@ -1,28 +1,29 @@
 "use client";
 
-import { MessagesSquare, Sparkles } from "lucide-react";
-import type { ReactNode } from "react";
+import { MessagesSquare, Plus, Sparkles } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Pane } from "@/components/workspace/pane";
+import { READ_ONLY_TITLE } from "@/lib/account";
 import { ofSession, type Activity, type SessionActivity } from "@/lib/bench-activity";
 import type { Slot } from "@/lib/bench-workbench";
 import { ActivityDot } from "../activity";
 import type { Session, SessionRow } from "../api";
 import { BENCH } from "../dictionary";
 import { useTarget, type ChatView } from "../target";
-import { SessionEdit } from "./session-edit";
 import { PANE_LABELS } from "./workspace";
 
 const W = BENCH.workbench.chat;
 const NONE = "none";
 
 /*
- * One of the workbench's two chat panes (TC.15, TC.17, ADR-120), A above and B below. Its header picks the session it
- * shows among the set's (a dot on those that run), names that session's model (fixed when it was made, never switched
- * here) or, on a recorded conversation, where it was recorded; its menu (`session-menu.tsx`) renames and describes it in
- * place, starts a new one, exports, deletes. Under the header, the session's description. The body is the target's own
- * thread (René's chat, read-only: the bench asks, the PO grades on the left): alone, the thread of the answer in view;
- * in conversation, the session's conversation, scrolled to the clicked question's turn.
+ * One of the workbench's two chats (TC.15, TC.17, ADR-120), shown alone or A above B (`chat-switch.tsx`). Its header
+ * picks the session it shows among the set's (a dot on those that run) and names that session's model (fixed when it
+ * was made, never switched here) or, on a recorded conversation, where it was recorded; under it, the session's
+ * description. Renaming, describing, exporting and deleting live in « Edit sessions »; the run controls in the
+ * Sessions card. The body is the target's own thread (René's chat, read-only: the bench asks, the PO grades on the
+ * left): alone, the thread of the answer in view; in conversation, the session's conversation, scrolled to the clicked
+ * question's turn. A chat with no session says how to get one, with « New session » at hand.
  */
 
 export type Folding = { collapsible: boolean; collapsed: boolean; onToggle: () => void };
@@ -59,11 +60,10 @@ export function ChatPane({
   recordedThread,
   activity,
   onPick,
-  menu,
+  onNew,
+  canAct,
   view,
   answers,
-  editing,
-  onEdited,
   folding,
 }: {
   slot: Slot;
@@ -75,20 +75,17 @@ export function ChatPane({
   recordedThread: string | null;
   activity: readonly SessionActivity[];
   onPick: (id: number | null) => void;
-  /** The pane's session menu. */
-  menu: ReactNode;
+  /** « New session », into this chat. */
+  onNew: () => void;
+  canAct: boolean;
   view: ChatView;
   /** The session's answers, every attempt. */
   answers: number;
-  /** Rename or describe in place, from the menu; null: neither. */
-  editing: "name" | "description" | null;
-  onEdited: () => void;
   folding: Folding;
 }) {
   const { Thread } = useTarget();
   const label = W.name(slot);
   const live: Activity = ofSession(activity, session?.id ?? null);
-  const describing = session !== null && editing === "description";
   return (
     <Pane
       id={`bench-chat-${slot}`}
@@ -101,40 +98,31 @@ export function ChatPane({
       meta={
         <span className="flex min-w-0 items-center gap-1.5">
           <ActivityDot activity={live} />
-          {session !== null && editing === "name" ? (
-            <SessionEdit session={session} field="name" onDone={onEdited} />
-          ) : (
-            <Select
-              value={session ? String(session.id) : NONE}
-              onValueChange={(v) => onPick(v === NONE ? null : Number(v))}
-              disabled={!sessions?.length}
-            >
-              <SelectTrigger size="sm" aria-label={W.picker(slot)} title={session?.description ?? session?.name} className="h-7 max-w-64 min-w-0 font-mono text-[11px]">
-                <SelectValue placeholder={W.noSession} />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={NONE} className="text-xs text-muted-foreground">
-                  {W.noSession}
+          <Select
+            value={session ? String(session.id) : NONE}
+            onValueChange={(v) => onPick(v === NONE ? null : Number(v))}
+            disabled={!sessions?.length}
+          >
+            <SelectTrigger size="sm" aria-label={W.picker(slot)} title={session?.description ?? session?.name} className="h-7 max-w-64 min-w-0 font-mono text-[11px]">
+              <SelectValue placeholder={W.noSession} />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={NONE} className="text-xs text-muted-foreground">
+                {W.noSession}
+              </SelectItem>
+              {sessions?.map((s) => (
+                <SelectItem key={s.id} value={String(s.id)} className="text-xs" title={s.description ?? undefined}>
+                  <ActivityDot activity={ofSession(activity, s.id)} />
+                  <span className="min-w-0 truncate">{W.option(s.id, s.name, s.model, s.answers ?? 0, s.recorded)}</span>
                 </SelectItem>
-                {sessions?.map((s) => (
-                  <SelectItem key={s.id} value={String(s.id)} className="text-xs" title={s.description ?? undefined}>
-                    <ActivityDot activity={ofSession(activity, s.id)} />
-                    <span className="min-w-0 truncate">{W.option(s.id, s.name, s.model, s.answers ?? 0, s.recorded)}</span>
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          )}
-          {menu}
+              ))}
+            </SelectContent>
+          </Select>
           {session && (session.recorded ? <RecordedLabel session={session} thread={recordedThread} /> : <ModelLabel session={session} />)}
         </span>
       }
       toolbar={
-        describing ? (
-          <div className="flex border-t px-4 py-1.5">
-            <SessionEdit session={session} field="description" onDone={onEdited} />
-          </div>
-        ) : session?.description ? (
+        session?.description ? (
           <p className="truncate border-t px-4 py-1 text-[11px] text-muted-foreground" title={session.description}>
             {session.description}
           </p>
@@ -151,7 +139,12 @@ export function ChatPane({
       {session ? (
         <Thread view={view} />
       ) : (
-        <p className="flex flex-1 items-center justify-center p-4 text-center text-xs text-muted-foreground">{W.pickOrNew(slot)}</p>
+        <div className="flex flex-1 flex-col items-center justify-center gap-3 p-4 text-center text-xs text-muted-foreground">
+          <p>{sessions?.length ? W.pickOrNew(slot) : W.noneYet}</p>
+          <Button size="sm" variant="outline" disabled={!canAct} title={canAct ? W.newHint(slot) : READ_ONLY_TITLE} onClick={onNew}>
+            <Plus aria-hidden /> {W.newSession}
+          </Button>
+        </div>
       )}
     </Pane>
   );

@@ -24,8 +24,9 @@ export type GradeStats = {
   counts: Record<string, number>;
   good_share: number | null;
 };
-/** One step of the PO's scale, as `GET /console/bench/grades` serves it (never redeclared here). */
-export type GradeStep = { value: number; emoji: string; label: string };
+/** One step of the PO's scale, as `GET /console/bench/grades` serves it (never redeclared here). The API also serves
+ * an emoji per step, for other clients: the web draws an icon per value instead (`grading/grade-icon.tsx`). */
+export type GradeStep = { value: number; label: string };
 export type Rates = {
   tally: ResultsTally;
   asked: number;
@@ -178,25 +179,29 @@ export function gradeMean(stats: GradeStats | undefined): string {
   return stats?.mean === null || stats?.mean === undefined ? "—" : stats.mean.toFixed(1);
 }
 
-/** « 🤩 2 · 🙂 5 · 😐 1 »: each grade given, the best first, with its emoji from the API's scale; grades never given
- * are left out. Empty when nothing was graded. */
-export function gradeCounts(stats: GradeStats | undefined, scale: readonly GradeStep[]): string {
-  if (!stats) return "";
+/** A grade given, how many times, with its word from the API's scale. */
+export type GradeCount = { value: number; label: string; count: number };
+
+/** Each grade given, the best first, with its word from the API's scale; grades never given are left out. Empty when
+ * nothing was graded, or while the scale is not read. */
+export function gradeCounts(stats: GradeStats | undefined, scale: readonly GradeStep[]): GradeCount[] {
+  if (!stats) return [];
   return [...scale]
     .sort((x, y) => y.value - x.value)
-    .filter((g) => (stats.counts[String(g.value)] ?? 0) > 0)
-    .map((g) => `${g.emoji} ${stats.counts[String(g.value)]}`)
-    .join(" · ");
+    .map((g) => ({ value: g.value, label: g.label, count: stats.counts[String(g.value)] ?? 0 }))
+    .filter((g) => g.count > 0);
 }
 
-/** « graded 8 of 10 · 🤩 2 · 🙂 5 · 😐 1 · 88% at 4+ »: the grades of a group in a line; « not graded » when none. */
-export function gradeLine(stats: GradeStats | undefined, scale: readonly GradeStep[]): string {
-  if (!stats || stats.graded === 0) return "not graded";
-  const parts = [`graded ${stats.graded} of ${stats.answered}`];
-  const counts = gradeCounts(stats, scale);
-  if (counts) parts.push(counts);
-  if (stats.good_share !== null) parts.push(`${percent(stats.good_share)} at 4+`);
-  return parts.join(" · ");
+/** The grades of a group, in parts: « graded 8 of 10 », the counts (drawn as icons), « 88% at 4+ »; null when none. */
+export type GradeParts = { graded: string; counts: GradeCount[]; share: string | null };
+
+export function gradeParts(stats: GradeStats | undefined, scale: readonly GradeStep[]): GradeParts | null {
+  if (!stats || stats.graded === 0) return null;
+  return {
+    graded: `graded ${stats.graded} of ${stats.answered}`,
+    counts: gradeCounts(stats, scale),
+    share: stats.good_share === null ? null : `${percent(stats.good_share)} at 4+`,
+  };
 }
 
 // ── The headline ────────────────────────────────────────────────────────────────────────────────────────────────
@@ -213,7 +218,7 @@ export type Tile = {
   median: string;
   tokens: string; // « 1,234 in · 56 out per answer »
   grade: string; // the mean, « 3.8 »
-  gradeLine: string; // « graded 8 of 10 · 🤩 2 · 🙂 5 · 88% at 4+ »
+  grades: GradeParts | null; // « graded 8 of 10 », the counts, « 88% at 4+ »; null: not graded
 };
 
 export function tiles(r: Results, scale: readonly GradeStep[] = []): Tile[] {
@@ -237,7 +242,7 @@ export function tiles(r: Results, scale: readonly GradeStep[] = []): Tile[] {
       median: secs(speed?.p50),
       tokens,
       grade: gradeMean(s.grades),
-      gradeLine: gradeLine(s.grades, scale),
+      grades: gradeParts(s.grades, scale),
     };
   });
 }

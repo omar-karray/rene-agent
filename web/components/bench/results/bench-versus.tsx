@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
-import { gradeLine, type GradeStep, type ModelColor, type OpenAt } from "@/lib/bench-results";
+import { gradeParts, type GradeStep, type ModelColor, type OpenAt } from "@/lib/bench-results";
 import {
   SIDE_KEYS,
   changedIn,
@@ -36,6 +36,7 @@ import {
 import { cn } from "@/lib/utils";
 import { benchApi, type Turn, type Turns } from "../api";
 import { BENCH } from "../dictionary";
+import { GradeIcon, GradeLine } from "../grading/grade-icon";
 import { useTarget } from "../target";
 import { AXIS_TICK, COLOR, Swatch, TD, TH, VERDICT_TONE } from "./chart-kit";
 import { resultsApi } from "./client";
@@ -258,7 +259,7 @@ function SummaryLine({ v, colors, scale }: { v: Versus; colors: Colors; scale: r
         {SIDE_KEYS.map((k) => (
           <span key={k} className="flex items-center gap-1.5">
             <span className="text-muted-foreground">{k.toUpperCase()}</span>
-            <span>{gradeLine(v.totals[k].grades, scale)}</span>
+            <GradeLine parts={gradeParts(v.totals[k].grades, scale)} none={BENCH.common.notGraded} />
           </span>
         ))}
       </p>
@@ -574,13 +575,17 @@ function PanelBody({
 
 const SHORT = 280;
 
-/** The PO's grade as the scale says it, « 🙂 4 » with its label in the title; nothing when not graded. */
+/** The PO's grade, its face and its value, its word in the title; nothing when not graded. */
 export function GradeMark({ grade, scale }: { grade: number | null | undefined; scale: readonly GradeStep[] }) {
   if (grade === null || grade === undefined) return null;
   const step = scale.find((g) => g.value === grade);
   return (
-    <span className="font-mono tabular-nums" title={step ? `${W.grade}: ${step.label}` : W.grade} aria-label={`${W.grade} ${grade}`}>
-      {step?.emoji} {grade}
+    <span
+      className="inline-flex items-center gap-0.5 font-mono tabular-nums"
+      title={step ? `${W.grade}: ${step.label}` : W.grade}
+      aria-label={`${W.grade} ${grade}`}
+    >
+      <GradeIcon value={grade} toned className="size-3" /> {grade}
     </span>
   );
 }

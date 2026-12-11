@@ -2,7 +2,7 @@
  * The PO's grade of one answer and its comment, as one value (pure, `grading.test.ts`): what the row shows and edits,
  * what one save sends (both fields, every time: `PUT …/answers/{id} {grade, comment}`, null clears), and the rules of
  * the picker: the current grade clicked again clears it; keys 1 to 5 grade the focused row. The scale itself (each
- * grade's emoji and word) is the API's (`GET /console/bench/grades`), never declared here.
+ * grade's word) is the API's (`GET /console/bench/grades`), never declared here; its face is the web's (grade-icon.tsx).
  */
 import type { Grading } from "../api";
 

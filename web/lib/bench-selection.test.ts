@@ -14,6 +14,7 @@ import {
   splitSyntax,
   syntaxOf,
   toggled,
+  withoutSlot,
   type CellRef,
 } from "./bench-selection.ts";
 
@@ -67,4 +68,10 @@ test("the skipped cells read in a line, the first four named", () => {
   const many = ["q01", "q02", "q03", "q04", "q05"].map((q) => ({ ...cell(q, "a"), why }));
   assert.equal(skippedLine(many.slice(0, 1)), `1 skipped: q01:a ${why}`);
   assert.match(skippedLine(many) ?? "", /^5 skipped: q01:a .*; and 1 more$/);
+});
+
+test("a pane's relaunch clears its cells only", () => {
+  const both = keysOf([cell("q01", "a"), cell("q01", "b"), cell("q03", "a")]);
+  assert.deepEqual([...withoutSlot(both, "a")], ["q01:b"]);
+  assert.deepEqual([...withoutSlot(both, "b")].sort(), ["q01:a", "q03:a"]);
 });
