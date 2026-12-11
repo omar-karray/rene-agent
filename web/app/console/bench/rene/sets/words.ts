@@ -79,6 +79,8 @@ export const RENE_SETS = {
       remove: (key: string) => `Remove ${key}`,
       help: "The questions are about these objects (follow-ups included); a layer with no question about them says so.",
     },
+    advanced: "Advanced: tools, subjects, seed",
+    instructionLabel: "Instruction",
     seed: "Seed",
     seedHint: "same data and seed, same objects",
     randomSeed: "Random seed",
@@ -103,7 +105,15 @@ export const RENE_SETS = {
     },
     job: {
       running: "running",
-      written: "written",
+      written: "draft ready",
+      /** The graph's steps in product words (verb + object); the last one holds the draft, nothing written. */
+      steps: {
+        read_state: "Read the state",
+        pick_subjects: "Pick the subjects",
+        write_questions: "Write the questions",
+        name_set: "Name the set",
+        save_set: "Hold the draft",
+      } as Record<string, string>,
       failed: "failed",
       settings: (questions: number, seed: number) => `${questions} questions · seed ${seed}`,
       states: { waiting: "waiting", running: "running", done: "done", failed: "failed", skipped: "not needed" },

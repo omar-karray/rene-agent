@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 from app.bench.routes.deps import get_bench_runner, get_bench_store, get_sets_dir
 from app.bench.runner import BenchRunner
 from app.bench.sets import QuestionSet, write_set
+from app.bench.sets.drafts import DraftStore, get_drafts
 from app.bench.targets.plug import get_target
 from app.main import app
 from tests.bench.support.memory import MemoryBench
@@ -60,6 +61,7 @@ def bench_client(
     """The app on `tmp_path`'s sets (`qs`, else two questions), the store in memory and `target`."""
     write_set(tmp_path, qs or two_questions())
     store, runner = MemoryBench(), BenchRunner()
+    drafts = DraftStore()
     fake = target or FakeTarget(stats=store.stats)
     fake.stats = store.stats
     app.dependency_overrides.update(
@@ -68,6 +70,7 @@ def bench_client(
             get_bench_store: lambda: store,
             get_bench_runner: lambda: runner,
             get_target: lambda: fake,
+            get_drafts: lambda: drafts,
         }
     )
     try:

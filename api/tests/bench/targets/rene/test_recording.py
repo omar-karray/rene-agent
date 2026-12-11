@@ -5,7 +5,7 @@ them (`ReneRecordings`: a pasted id, the thread read, the set written).
 
 Offline: the thread is a list of entries (the checkpoint's shape, as `GET /assistant/threads/{id}` serves
 it) and its run rows, read by a fake `ThreadReader`; the state is an empty `Facts`; the bench's store is in
-memory. The route (`POST /console/bench/thread-sets`) is the core's, tested on a fake target.
+memory. The routes (a conversation's draft, its recorded session) are the core's, tested on a fake target.
 """
 
 import asyncio

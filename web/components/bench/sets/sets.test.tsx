@@ -1,25 +1,27 @@
 /**
- * The question sets' card on fake data (the bench's generic part, round 4): the sets listed by folder with their marks
- * and « Edit set », the lead's read-only group, « Set ▾ » and « New set ▾ »; the pure groups and draft; the Edit set,
- * generator and conversation modals' contents; and the lines that say what the last import or conversation made. No
- * network: the queries are seeded or left pending.
+ * The question sets on fake data (the bench's generic part, round 6): the card (a folder selector and that folder's
+ * sets, « Manage sets », « New set ▾ »); the side panel's list (the folder tree, each set's actions, the drafts), the
+ * delete confirmation, the folder form; « Edit set » and a draft's « Save set »; the generator's four sections with
+ * their labels aligned; the pure groups and draft. No network: the queries are seeded or left pending.
  */
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { Dialog } from "@/components/ui/dialog";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { PLAIN, TargetProvider } from "../target";
-import type { Session } from "../api";
-import { SETS_KEY, type GeneratorView, type PromptPreview } from "./api";
+import { SETS_KEY, type Draft, type GeneratorView, type PromptPreview } from "./api";
 import { ONE_SET, SETS, summary } from "./fixtures";
-import { GeneratorBody, PromptView } from "./generator-dialog";
+import { canSendFolder, cleanFolder, FolderForm } from "./folders";
+import { FORM_GRID, FormGrid, Row } from "./form-grid";
+import { GeneratorPanel, PromptView } from "./generator-view";
 import { setGroups } from "./groups";
-import { SetEditBody } from "./set-edit-dialog";
+import { DRAFT_KEY, DraftView, SetEditView } from "./set-editor";
 import { changed, draftOf, editOf, moved, newQuestion, nextId } from "./set-draft";
 import { SetsCard } from "./sets-card";
-import { SetsStatus } from "./sets-status";
+import { DeleteSetBody, DRAFTS_KEY, SetsManager } from "./sets-manager";
 
 const noop = () => {};
 const FOLDERS = [{ name: "Ranking", sets: 1 }, { name: "Empty", sets: 0 }];
@@ -42,17 +44,11 @@ function render(node: ReactNode, seed: (client: QueryClient) => void = noop): st
 const LISTED = [summary({ set: "qs-20261210-090000-FOLD", title: "In a folder", folder: "Ranking" }), ...SETS];
 
 const card = (more: Partial<Parameters<typeof SetsCard>[0]> = {}) => (
-  <SetsCard
-    sets={LISTED}
-    setId={SETS[0].set}
-    onPick={noop}
-    onGenerate={noop}
-    onImported={noop}
-    onThreadSet={noop}
-    onDuplicated={noop}
-    {...more}
-  />
+  <SetsCard sets={LISTED} folders={FOLDERS} setId={SETS[0].set} onPick={noop} onAsk={noop} onDuplicated={noop} older={false} onOlder={noop} {...more} />
 );
+
+/** The labels of every `Row` in the markup, in order. */
+const rowLabels = (html: string) => [...html.matchAll(/data-row-label="[^"]*"[^>]*>([^<]+)</g)].map((m) => m[1]);
 
 test("the groups: the folders (even empty), then no folder, then the lead's; older versions on demand", () => {
   const groups = setGroups(LISTED, FOLDERS, { older: false, inUse: null });
@@ -69,29 +65,81 @@ test("the groups: the folders (even empty), then no folder, then the lead's; old
   assert.ok(setGroups(LISTED, FOLDERS, { older: false, inUse: SETS[2].set }).at(-1)?.sets.some((s) => s.set === SETS[2].set));
 });
 
-test("the card lists the sets by folder, each with its dot, marks, questions and « Edit set »; no inline generator", () => {
+test("the card: the folder of the set in use and its sets only, « Manage sets », « New set ▾ », « Set ▾ »", () => {
   const html = render(card());
   assert.match(html, /aria-label="Question sets"/);
-  assert.match(html, /aria-label="Question sets, by folder"/);
-  for (const group of ["Ranking", "Empty", "No folder", "The lead&#x27;s sets"]) assert.match(html, new RegExp(`>${group}</span>`));
+  assert.match(html, /aria-label="Folder in view"/);
+  assert.match(html, /aria-label="Question sets in No folder"/);
   assert.match(html, /aria-current="true" aria-label="Open Themes and requests in the workbench"/);
   assert.match(html, /aria-label="Edit Themes and requests"/);
-  assert.match(html, /aria-label="View Golden · ranking \(the lead&#x27;s: read-only\)"/);
-  assert.match(html, /aria-label="The lead&#x27;s set: read-only here/);
-  assert.match(html, />golden:ranking v2</);
   assert.match(html, />conversation</);
   assert.match(html, />copy</);
   assert.match(html, />12 q</);
-  assert.match(html, /aria-label="Folder Ranking: actions"/);
+  assert.doesNotMatch(html, /In a folder/); // another folder's set: not in view
+  assert.doesNotMatch(html, /Golden · ranking/);
+  assert.match(html, /Manage sets/);
   assert.match(html, /New set/);
   assert.match(html, />Set</);
-  assert.doesNotMatch(html, /question-generator/);
-  assert.doesNotMatch(html, /superseded/); // the older version stays hidden
+  // A set of a folder in use: that folder shows.
+  const inFolder = render(card({ setId: "qs-20261210-090000-FOLD" }));
+  assert.match(inFolder, /aria-label="Question sets in Ranking"/);
+  assert.match(inFolder, /In a folder/);
 });
 
 test("with no set and no folder, the card says so", () => {
-  const html = render(card({ sets: [], setId: null }), (c) => c.setQueryData([...SETS_KEY, "folders"], []));
+  const html = render(card({ sets: [], folders: [], setId: null }), (c) => c.setQueryData([...SETS_KEY, "folders"], []));
   assert.match(html, /No question set yet: generate or import one\./);
+});
+
+test("folders: a French name may be sent (round 6's root cause: the ASCII-only gate), the API judges the rest", () => {
+  assert.equal(canSendFolder("Thèmes clés", null), true);
+  assert.equal(canSendFolder("  l’équipe   produit ", null), true);
+  assert.equal(cleanFolder("  l’équipe   produit "), "l’équipe produit");
+  assert.equal(canSendFolder("   ", null), false);
+  assert.equal(canSendFolder("Ranking ", "Ranking"), false);
+  const html = render(<FolderForm renaming={null} onDone={noop} />);
+  assert.match(html, /aria-label="Folder name"/);
+  assert.match(html, /Letters of any language, digits, spaces, apostrophes, _ or -; at most 40 characters\./);
+});
+
+const manager = (more: Partial<Parameters<typeof SetsManager>[0]> = {}) => (
+  <SetsManager sets={LISTED} folders={FOLDERS} setId={SETS[0].set} older={false} onOpen={noop} onEdit={noop} onDraft={noop} onDuplicated={noop} onRecorded={noop} {...more} />
+);
+
+test("the panel's list: the folder tree, a folder renamed or deleted once empty, each set's actions", () => {
+  const html = render(manager(), (c) => c.setQueryData(DRAFTS_KEY, []));
+  for (const group of ["Ranking", "Empty", "No folder", "The lead&#x27;s sets"]) assert.match(html, new RegExp(`>${group}</span>`));
+  assert.match(html, /New folder/);
+  assert.match(html, /aria-label="Rename Ranking"/);
+  assert.match(html, /aria-label="Delete Ranking"[^>]*disabled=""|disabled=""[^>]*aria-label="Delete Ranking"/); // holds a set
+  assert.match(html, /aria-label="Delete Empty"/);
+  assert.doesNotMatch(html, /aria-label="Delete Empty"[^>]*disabled=""/);
+  for (const action of ["Edit", "Duplicate", "Move", "Delete", "Open"]) assert.match(html, new RegExp(`aria-label="${action} Themes and requests`));
+  assert.match(html, /aria-label="Record its session: the answers given in A real talk/);
+  // The lead's set: View and Duplicate, never Edit, Move or Delete.
+  assert.match(html, /aria-label="View Golden · ranking"/);
+  assert.match(html, /aria-label="Duplicate Golden · ranking"/);
+  assert.doesNotMatch(html, /aria-label="(Edit|Delete|Move) Golden · ranking/);
+});
+
+test("the panel's list starts with the drafts not saved yet", () => {
+  const drafts = [{ id: "qs-20261211-100000-DRFT", origin: "generated" as const, title: "Brouillon", questions: 4, folder: null, created_at: "2026-12-11T10:00:00Z" }];
+  const html = render(manager(), (c) => c.setQueryData(DRAFTS_KEY, drafts));
+  assert.match(html, /Drafts, not saved/);
+  assert.match(html, /aria-label="Open the draft Brouillon"/);
+  assert.ok(html.indexOf("Drafts, not saved") < html.indexOf(">Ranking</span>"));
+});
+
+test("deleting a set asks first: « Delete set X? N questions. »", () => {
+  const html = render(
+    <Dialog>
+      <DeleteSetBody s={SETS[0]} onDone={noop} />
+    </Dialog>,
+  );
+  assert.match(html, /Delete set Themes and requests\?/);
+  assert.match(html, /12 questions\./);
+  assert.match(html, />Delete set</);
+  assert.match(html, />Cancel</);
 });
 
 test("the draft: moved, a new id, a new question with no tool judged, read back whole, changed or not", () => {
@@ -113,37 +161,61 @@ test("the draft: moved, a new id, a new question with no tool judged, read back 
   assert.throws(() => editOf({ ...draft, questions: [{ ...draft.questions[0], figures: "no equals" }] }), /label = value/);
 });
 
-const editDialog = (id: string) => (
-  <SetEditBody
-    setId={id}
-    summary={LISTED.find((s) => s.set === id)}
-    folders={FOLDERS}
-    layers={[{ id: "objects", label: "Objects" }]}
-    onDone={noop}
-    onDuplicated={noop}
-  />
+const editView = (id: string) => (
+  <SetEditView setId={id} summary={LISTED.find((s) => s.set === id)} folders={FOLDERS} layers={[{ id: "objects", label: "Objects" }]} onDone={noop} onDuplicated={noop} />
 );
 
-test("Edit set: name, folder, each question with its layer, order and removal, a new one, one Save", () => {
-  const html = render(editDialog(SETS[4].set), (c) => c.setQueryData([...SETS_KEY, "set", SETS[4].set], ONE_SET));
+test("Edit set in the panel: name and folder aligned, each question with its layer, order and removal, one Save", () => {
+  const html = render(editView(SETS[4].set), (c) => c.setQueryData([...SETS_KEY, "set", SETS[4].set], ONE_SET));
+  assert.deepEqual(rowLabels(html), ["Set name", "Folder"]);
   assert.match(html, /placeholder="No title: its id names it"/);
-  assert.match(html, /aria-label="Folder"/);
   assert.match(html, /aria-label="q01: layer"/);
   assert.match(html, /aria-label="Move q02 down"[^>]*disabled=""|disabled=""[^>]*aria-label="Move q02 down"/);
   assert.match(html, /aria-label="Remove q01"/);
   assert.match(html, /retours du thème = 16/);
   assert.match(html, /aria-label="A new question"/);
-  assert.match(html, /Save set/);
+  assert.match(html, />Save</);
+  assert.doesNotMatch(html, /Discard/);
 });
 
 test("Edit set on the lead's set: read-only, with « Duplicate to edit » and no Save", () => {
   const gold = { ...ONE_SET, set: SETS[1].set, title: "Golden · ranking" };
-  const html = render(editDialog(SETS[1].set), (c) => c.setQueryData([...SETS_KEY, "set", SETS[1].set], gold));
+  const html = render(editView(SETS[1].set), (c) => c.setQueryData([...SETS_KEY, "set", SETS[1].set], gold));
   assert.match(html, /The lead&#x27;s set: read-only so its sessions stay comparable/);
   assert.match(html, /Duplicate to edit/);
-  assert.doesNotMatch(html, /Save set/);
+  assert.doesNotMatch(html, />Save</);
   assert.doesNotMatch(html, /aria-label="A new question"/);
   assert.match(html, /readOnly=""|readonly=""/);
+});
+
+const DRAFT: Draft = {
+  id: "qs-20261211-100000-TALK",
+  origin: "conversation",
+  folder: "Ranking",
+  notes: ["1 message without an answer"],
+  created_at: "2026-12-11T10:00:00Z",
+  set: {
+    ...ONE_SET,
+    set: "qs-20261211-100000-TALK",
+    title: "Revue du lundi",
+    from_thread: { thread_id: "chat-" + "a".repeat(32) },
+    questions: ONE_SET.questions.map((q, i) => ({ ...q, recorded: { status: i === 0 ? "done" : "error" } })),
+  },
+};
+
+test("a draft in the panel: every question editable (a conversation's too), its notes, « Save set » and Discard", () => {
+  const html = render(<DraftView draftId={DRAFT.id} folders={FOLDERS} layers={[]} onSaved={noop} onClosed={noop} />, (c) =>
+    c.setQueryData(DRAFT_KEY(DRAFT.id), DRAFT),
+  );
+  assert.match(html, />from a conversation</);
+  assert.match(html, /1 message without an answer/);
+  assert.match(html, /value="Revue du lundi"/);
+  assert.match(html, /answered there/);
+  assert.match(html, /no answer there \(error\)/);
+  assert.match(html, /aria-label="Remove q01"/);
+  assert.doesNotMatch(html, /aria-label="q01: the question"[^>]*readonly/i);
+  assert.match(html, />Save set</);
+  assert.match(html, /> ?Discard</);
 });
 
 const VIEW: GeneratorView = {
@@ -153,27 +225,49 @@ const VIEW: GeneratorView = {
   ],
   provider: "local",
   model: "gemma",
-  params: [{ name: "temperature", label: "Temperature", help: "how varied", min: 0, max: 1, step: 0.05, default: 0, integer: false }],
+  params: [
+    { name: "temperature", label: "Temperature", help: "how varied", min: 0, max: 1, step: 0.05, default: 0, integer: false },
+    { name: "max_tokens", label: "Max tokens", help: "the answer's cap", min: 64, max: 4096, step: 64, default: 1024, integer: true },
+  ],
   prompts: { questiongen: "3" },
   running: false,
 };
 
-test("the generator modal: the target's inputs, the model, its parameters, the folder, the prompt, Generate", () => {
-  const html = render(
-    <GeneratorBody onOpenChange={noop} inputs={<p>René&apos;s inputs</p>} settings={{ size: 3 }} blocked={null} running={false} progress={null} folders={FOLDERS} onStarted={noop} />,
-    (c) => c.setQueryData([...SETS_KEY, "generator"], VIEW),
-  );
-  assert.match(html, /René&#x27;s inputs/);
+const generator = (more: Partial<Parameters<typeof GeneratorPanel>[0]> = {}) => (
+  <GeneratorPanel
+    inputs={
+      <FormGrid>
+        <Row label="Layers">René&apos;s sliders</Row>
+      </FormGrid>
+    }
+    settings={{ size: 3 }}
+    blocked={null}
+    running={false}
+    job={null}
+    progress={null}
+    folders={FOLDERS}
+    onDraft={noop}
+    {...more}
+  />
+);
+
+test("the generator: four numbered sections, every label in the same column template, the prompt folded", () => {
+  const html = render(generator(), (c) => c.setQueryData([...SETS_KEY, "generator"], VIEW));
+  const sections = [...html.matchAll(/<section aria-label="([^"]+)" data-section="(\d)"/g)].map((m) => `${m[2]} ${m[1]}`);
+  assert.deepEqual(sections, ["1 What to generate", "2 Model and parameters", "3 Prompt preview", "4 Draft"]);
+  // Aligned: every grid is the one template, and every label sits in its first column.
+  const grids = html.match(/class="grid items-start[^"]*"/g) ?? [];
+  assert.equal(grids.length, 3);
+  for (const g of grids) assert.ok(g.includes(FORM_GRID));
+  assert.deepEqual(rowLabels(html), ["Layers", "Lands in", "Model", "Temperature", "Max tokens"]);
   assert.match(html, /aria-label="The model that writes the questions"/);
-  assert.match(html, />Temperature</);
-  assert.match(html, /step="0.05"/);
-  assert.match(html, /Lands in/);
-  assert.match(html, /Show the prompt/);
+  assert.match(html, /type="range"[^>]*step="0.05"/);
+  assert.match(html, /aria-label="Max tokens: value"/);
+  assert.match(html, /<details class="[^"]*"><summary[^>]*>Prompt preview<\/summary>/); // folded: no open attribute
   assert.match(html, /as it will be sent, no model called/);
-  assert.match(html, />Generate</);
-  const blocked = render(
-    <GeneratorBody onOpenChange={noop} inputs={null} settings={{ size: 0 }} blocked="Pick at least one layer" running={false} progress={null} folders={[]} onStarted={noop} />,
-    (c) => c.setQueryData([...SETS_KEY, "generator"], VIEW),
+  assert.match(html, />Generate a draft</);
+  const blocked = render(generator({ settings: { size: 0 }, blocked: "Pick at least one layer" }), (c) =>
+    c.setQueryData([...SETS_KEY, "generator"], VIEW),
   );
   assert.match(blocked, /Pick at least one layer/);
 });
@@ -193,30 +287,4 @@ test("the prompt, as it will be sent: each message by role, the calls listed, a 
   assert.match(html, /answers as QuestionDraft/);
   assert.match(html, /1 call for the questions, then one for the title/);
   assert.match(html, /backlog: 0 of 2/);
-});
-
-const SESSION: Session = {
-  id: 31,
-  set_id: SETS[3].set,
-  name: "gemma-4-26b-a4b-3f9a",
-  description: null,
-  provider: "local",
-  model: "google/gemma-4-26b-a4b",
-  mode: "conversation",
-  recorded: true,
-  created_at: "2026-12-10T09:00:00Z",
-  updated_at: "2026-12-10T09:00:00Z",
-};
-
-test("the last import and conversation are said while their set is in use, with the API's notes", () => {
-  const imported = { set: summary({ set: "qs-new", questions: 5 }), imported_from: { set: "qs-old" }, notes: ["2 questions renumbered"] };
-  const html = render(<SetsStatus setId="qs-new" imported={imported} threadSet={null} />);
-  assert.match(html, /Imported as <code[^>]*>qs-new<\/code> from <code[^>]*>qs-old<\/code>: 5 questions, expected facts as the file wrote them\./);
-  assert.match(html, /class="block text-warn">2 questions renumbered/);
-  assert.equal(render(<SetsStatus setId="qs-other" imported={imported} threadSet={null} />), "");
-
-  const made = { set: SETS[3], source: { thread_id: "chat-" + "a".repeat(32) }, notes: [], session: SESSION };
-  const thread = render(<SetsStatus setId={SETS[3].set} imported={null} threadSet={made} />);
-  assert.match(thread, /Taken from <code[^>]*>chat-a+<\/code>: 3 messages, René&#x27;s answers kept as the recorded session gemma-4-26b-a4b-3f9a\./);
-  assert.doesNotMatch(thread, /René A|René B/);
 });

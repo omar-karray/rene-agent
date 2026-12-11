@@ -68,10 +68,15 @@ test("the form says why it cannot send", () => {
   assert.match(blockedReason(OPTIONS, { ...base, running: true }) ?? "", /being written/);
 });
 
-test("René's inputs in the generator modal: heading, categories, layers, tools, the total; no submit of their own", () => {
+test("René's inputs as rows of the generator's grid: labels aligned, tools, subjects and seed folded; no submit", () => {
   const html = render(<SetForm options={OPTIONS} running={false} onChange={() => {}} />);
-  assert.match(html, /<h3[^>]*>René&#x27;s inputs<\/h3>/);
-  assert.match(html, />Categories/);
+  // Every label is a row label of the one column template, in order; the advanced ones inside a closed fold.
+  const labels = [...html.matchAll(/data-row-label="[^"]*"[^>]*>([^<]+)</g)].map((m) => m[1]);
+  assert.deepEqual(labels.slice(0, 2), ["Categories", "Layers"]);
+  assert.ok(labels.includes("Tools to test") && labels.includes("Subjects") && labels.includes("Seed"));
+  assert.equal((html.match(/md:grid-cols-\[8rem_minmax\(0,1fr\)\]/g) ?? []).length, 2);
+  assert.match(html, /<details class="[^"]*"><summary[^>]*>Advanced: tools, subjects, seed<\/summary>/);
+  assert.doesNotMatch(html, /<fieldset/);
   assert.match(html, /data-hint="asks about actions Unavailable: draft_story is not ticked\."><button[^>]*disabled=""/);
   assert.match(html, /aria-label="Objects"/);
   assert.match(html, />draft_story</);
@@ -79,9 +84,11 @@ test("René's inputs in the generator modal: heading, categories, layers, tools,
   assert.doesNotMatch(html, /type="submit"/);
 });
 
-test("the job's progress, for the modal: its set and its steps", () => {
+test("the job's progress, in the generator's Draft section: its draft and its steps in product words", () => {
   const html = render(<JobProgress job={JOB} />);
   assert.match(html, /qs-20261210-101500-WXYZ/);
+  assert.match(html, /Hold the draft/);
+  assert.doesNotMatch(html, />save_set</);
 });
 
 test("how a set was made: its writer and cost, the state it read, its aim, what was dropped", () => {

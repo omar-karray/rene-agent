@@ -1,7 +1,7 @@
 "use client";
 
 import { X } from "lucide-react";
-import { useRef, useState, type ReactNode } from "react";
+import { useRef, useState } from "react";
 import { MentionList, useMentionPicker } from "@/app/(produit)/_components/chat/mention-picker";
 import { ObjectKey } from "@/components/object-key";
 import { DICTIONARIES } from "@/lib/i18n/locale";
@@ -17,26 +17,17 @@ import { ActionHint } from "@/components/bench/action-hint";
  * default; picked, a layer none of them serves is held at 0). Layers: one slider each, with « Auto » presets in the
  * eval's own mix and « None »; the follow-ups have their own slider. Tools: René's tools by group (none ticked: all
  * but the opt-in ones). Subjects: objects picked with the chat's own `@` picker. Code-made and neutral: nothing here
- * is written by a model.
+ * is written by a model. Each is the control of a row of the generator's form grid (`set-form.tsx`): its label is
+ * the row's, its top line what it holds now and its presets.
  */
 
 const W = RENE_SETS.generator;
 const SECTION = "min-w-0 space-y-2";
-const LEGEND = "flex w-full items-center gap-2 text-[11px] tracking-wide text-muted-foreground uppercase";
+/** A control's top line, beside its row's label: what it holds now and its presets. */
+const HEAD = "flex min-h-7 w-full flex-wrap items-center gap-2 text-[11px] text-muted-foreground";
 const CHIP =
   "rounded-md border px-1.5 py-0.5 text-[11px] text-muted-foreground hover:bg-muted aria-pressed:border-foreground/40 aria-pressed:bg-muted aria-pressed:text-foreground disabled:cursor-not-allowed disabled:opacity-50";
 const PRESET = "rounded-md border px-1.5 py-0.5 text-[11px] tabular-nums";
-
-/** A labelled field, its hint under it (the console's generator forms' look). */
-export function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
-  return (
-    <label className="flex min-w-0 flex-col gap-1">
-      <span className="text-[11px] tracking-wide text-muted-foreground uppercase">{label}</span>
-      {children}
-      {hint && <span className="text-[11px] text-muted-foreground">{hint}</span>}
-    </label>
-  );
-}
 
 function Clear({ text, onClear }: { text: string; onClear: () => void }) {
   return (
@@ -109,11 +100,10 @@ export function LayerSliders({
   const none = noCounts(layers);
   const empty = total === 0 && followUps === 0;
   return (
-    <fieldset className={SECTION}>
-      <legend className={LEGEND}>
-        {W.layers.legend}
-        <span className="ml-auto inline-flex items-center gap-1 normal-case">
-          <span className="tracking-normal">{W.layers.auto}</span>
+    <div className={SECTION}>
+      <div className={HEAD}>
+        <span className="inline-flex items-center gap-1">
+          <span>{W.layers.auto}</span>
           {presets.map((n) => {
             const preset = { ...none, ...dealCounts(auto, n) };
             const on = sameCounts(counts, preset);
@@ -147,7 +137,7 @@ export function LayerSliders({
             </button>
           </ActionHint>
         </span>
-      </legend>
+      </div>
       <div className="space-y-2">
         {layers.map((l) => {
           const off = served !== null && !served.has(l.id);
@@ -178,7 +168,7 @@ export function LayerSliders({
         {over && W.layers.over(maxTotal)}
         {total === 0 && W.layers.empty}
       </p>
-    </fieldset>
+    </div>
   );
 }
 
@@ -195,13 +185,10 @@ export function CategoryFilter({
   const picked = new Set(value ?? []);
   const order = categories.map((c) => c.id);
   return (
-    <fieldset className={SECTION}>
-      <legend className={LEGEND}>
-        {W.categories.legend}
-        <span className="ml-auto normal-case tracking-normal">
-          {value === null ? W.categories.all : <Clear text={W.categories.picked(picked.size)} onClear={() => onChange(null)} />}
-        </span>
-      </legend>
+    <div className={SECTION}>
+      <div className={HEAD}>
+        {value === null ? W.categories.all : <Clear text={W.categories.picked(picked.size)} onClear={() => onChange(null)} />}
+      </div>
       <div className="flex flex-wrap gap-1">
         <button type="button" aria-pressed={value === null} onClick={() => onChange(null)} className={CHIP}>
           {W.categories.allChip}
@@ -223,7 +210,7 @@ export function CategoryFilter({
         ))}
       </div>
       <p className="text-[11px] text-muted-foreground">{W.categories.help}</p>
-    </fieldset>
+    </div>
   );
 }
 
@@ -242,13 +229,10 @@ export function ToolFilter({
   const ticked = new Set(value ?? []);
   const order = tools.map((t) => t.name);
   return (
-    <fieldset className={SECTION}>
-      <legend className={LEGEND}>
-        {W.tools.legend}
-        <span className="ml-auto normal-case tracking-normal">
-          {value === null ? W.tools.all : <Clear text={W.tools.ticked(ticked.size)} onClear={() => onChange(null)} />}
-        </span>
-      </legend>
+    <div className={SECTION}>
+      <div className={HEAD}>
+        {value === null ? W.tools.all : <Clear text={W.tools.ticked(ticked.size)} onClear={() => onChange(null)} />}
+      </div>
       <ul className="space-y-1.5">
         {groups.map((g) => (
           <li key={g.id} className="grid grid-cols-[8rem_minmax(0,1fr)] gap-x-3">
@@ -278,7 +262,7 @@ export function ToolFilter({
         ))}
       </ul>
       <p className="text-[11px] text-muted-foreground">{W.tools.help}</p>
-    </fieldset>
+    </div>
   );
 }
 
@@ -292,11 +276,8 @@ export function SubjectPicker({ value, max, onChange }: { value: string[]; max: 
   });
   const full = value.length >= max;
   return (
-    <fieldset className={SECTION}>
-      <legend className={LEGEND}>
-        {W.subjects.legend}
-        <span className="ml-auto normal-case tracking-normal">{value.length === 0 ? W.subjects.codePicks : W.subjects.count(value.length, max)}</span>
-      </legend>
+    <div className={SECTION}>
+      <div className={HEAD}>{value.length === 0 ? W.subjects.codePicks : W.subjects.count(value.length, max)}</div>
       <div className="relative">
         <textarea
           ref={input}
@@ -344,6 +325,6 @@ export function SubjectPicker({ value, max, onChange }: { value: string[]; max: 
         </ul>
       )}
       <p className="text-[11px] text-muted-foreground">{W.subjects.help}</p>
-    </fieldset>
+    </div>
   );
 }

@@ -12,6 +12,7 @@ Multi-line texts are written as `|` blocks so a set file reads like the lead's o
 import hashlib
 import os
 import re
+import unicodedata
 from collections.abc import Sequence
 from datetime import datetime
 from pathlib import Path
@@ -25,8 +26,11 @@ from app.core.yaml_io import safe_load
 SET_ID = re.compile(r"^qs-\d{8}-\d{6}-[0-9A-F]{4}$")
 SETS = Path("evals") / "assistant" / "sets"  # under the repository root
 FOLDER_CHARS = 40
-# Letters, digits, spaces, `_` and `-`, starting with a letter or a digit: no dot, no slash, no path.
-FOLDER = re.compile(rf"^[A-Za-z0-9][A-Za-z0-9 _-]{{0,{FOLDER_CHARS - 1}}}$")
+# Letters (any language: « Thèmes clés »), digits, spaces, `_`, `-` and an apostrophe, starting with a
+# letter or a digit: no dot, no slash, no path. Round 6's root cause: an ASCII-only rule refused the owner's
+# French names, and the web greyed « Create » without saying why. Names are NFC: macOS may hand a folder's
+# name back decomposed.
+FOLDER = re.compile(rf"^[^\W_][\w '\u2019-]{{0,{FOLDER_CHARS - 1}}}$")
 
 
 class FolderRefused(ValueError):
@@ -59,33 +63,50 @@ def dump(qs: QuestionSet) -> str:
 # ── Folders ─────────────────────────────────────────────────────────────────────────────────────────
 
 
+def _nfc(value: str) -> str:
+    return unicodedata.normalize("NFC", value)
+
+
 def folder_name(value: str) -> str:
-    """A folder's name, its spaces folded; `FolderRefused` (422) when it is not one."""
-    name = " ".join(value.split())
+    """A folder's name, NFC, its spaces folded; `FolderRefused` (422) when it is not one."""
+    name = _nfc(" ".join(value.split()))
     if not FOLDER.match(name):
         raise FolderRefused(
             422,
-            f"a folder's name holds 1 to {FOLDER_CHARS} letters, digits, spaces, _ or -, starting with"
+            f"a folder's name holds 1 to {FOLDER_CHARS} letters, digits, spaces, _, - or ', starting with"
             " a letter or a digit",
         )
     return name
 
 
-def list_folders(directory: Path) -> list[str]:
-    """The folders, by name."""
+def _folder_dirs(directory: Path) -> dict[str, Path]:
+    """Each folder by its NFC name, with the path the filesystem gave."""
     if not directory.is_dir():
-        return []
-    return sorted((p.name for p in directory.iterdir() if p.is_dir() and FOLDER.match(p.name)), key=str.lower)
+        return {}
+    return {_nfc(p.name): p for p in directory.iterdir() if p.is_dir() and FOLDER.match(_nfc(p.name))}
+
+
+def _sort_key(name: str) -> tuple[str, str]:
+    """« Équipe » before « Tests »: by the letters without their accents, then as written."""
+    plain = "".join(c for c in unicodedata.normalize("NFD", name) if not unicodedata.combining(c))
+    return plain.lower(), name
+
+
+def list_folders(directory: Path) -> list[str]:
+    """The folders, by name (NFC), in reading order."""
+    return sorted(_folder_dirs(directory), key=_sort_key)
 
 
 def _folder_dir(directory: Path, folder: str | None, *, exists: bool = True) -> Path:
     if folder is None:
         return directory
     name = folder_name(folder)
-    path = directory / name
-    if exists and not path.is_dir():
+    found = _folder_dirs(directory).get(name)
+    if found is not None:
+        return found
+    if exists:
         raise FolderRefused(404, f"no folder {name!r}")
-    return path
+    return directory / name
 
 
 def make_folder(directory: Path, folder: str) -> str:
@@ -127,7 +148,7 @@ def _checked_id(set_id: str) -> str:
 def _found(directory: Path, set_id: str) -> Path | None:
     """The set's file, in the directory or one of its folders; None: no such set."""
     name = f"{_checked_id(set_id)}.yaml"
-    for place in [directory, *(directory / f for f in list_folders(directory))]:
+    for place in [directory, *_folder_dirs(directory).values()]:
         if (place / name).is_file():
             return place / name
     return None
@@ -140,7 +161,15 @@ def path_of(directory: Path, set_id: str) -> Path:
 
 def folder_of(directory: Path, set_id: str) -> str | None:
     found = _found(directory, set_id)
-    return None if found is None or found.parent == directory else found.parent.name
+    return None if found is None or found.parent == directory else _nfc(found.parent.name)
+
+
+def delete_set(directory: Path, set_id: str) -> None:
+    """The set's file removed; `FileNotFoundError` when there is none."""
+    found = _found(directory, set_id)
+    if found is None:
+        raise FileNotFoundError(set_id)
+    found.unlink()
 
 
 def _write(path: Path, qs: QuestionSet) -> Path:
@@ -190,7 +219,7 @@ def read_set(directory: Path, set_id: str) -> QuestionSet:
 def _files(directory: Path) -> list[Path]:
     if not directory.is_dir():
         return []
-    places = [directory, *(directory / f for f in list_folders(directory))]
+    places = [directory, *_folder_dirs(directory).values()]
     return [p for place in places for p in place.glob("qs-*.yaml") if SET_ID.match(p.stem)]
 
 
@@ -199,7 +228,7 @@ def located_sets(directory: Path) -> list[tuple[QuestionSet, str | None]]:
     found = [
         (
             QuestionSet.model_validate(safe_load(p.read_text(encoding="utf-8"))),
-            None if p.parent == directory else p.parent.name,
+            None if p.parent == directory else _nfc(p.parent.name),
         )
         for p in _files(directory)
     ]

@@ -1,4 +1,5 @@
-"""The set being written, one at a time in this API process: its steps' progress, as the console polls it."""
+"""The set being made, one at a time in this API process: its steps' progress, as the console polls it. The
+set is a draft once made (`drafts.py`): written only when the PO saves it."""
 
 import asyncio
 import time
@@ -31,6 +32,7 @@ class JobView(BaseModel):
     seconds: float | None
     steps: list[StepView]
     error: str | None
+    draft: bool = False  # its draft still held (the route says; `drafts.py`)
 
 
 class SetJob:

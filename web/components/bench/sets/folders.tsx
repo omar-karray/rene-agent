@@ -1,30 +1,36 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { FolderPlus, LoaderCircle } from "lucide-react";
+import { Check, FolderPlus, LoaderCircle, X } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { BENCH } from "../dictionary";
 import { SETS_KEY, setsApi, type Folder } from "./api";
 
 /*
- * The sets' folders (owner, 2026-12-11): one level under the sets directory, named by the PO. The list's groups
- * (`sets-card.tsx`), the folder a set goes to (Edit set, the generator, the import, a conversation: `FolderSelect`),
- * and the small dialog that creates or renames one (`FolderDialog`). The API checks the name and says what it refuses.
+ * The sets' folders (owner, 2026-12-11): one level under the sets directory, named by the PO. The folder a set goes to
+ * (`FolderSelect`: Edit set, a draft, the generator, Move) and the inline form that creates or renames one in the sets
+ * panel (`FolderForm`). Round 6's root cause: this form greyed « Create » with an ASCII-only pattern, so a French name
+ * (« Thèmes clés ») could never be sent, and the API refused it too. Now the API alone judges the name (letters of
+ * any language, NFC), and its refusal is shown here, in place.
  */
 
 const W = BENCH.sets.folders;
 const NONE = "__none__"; // a Radix Select item cannot hold the empty string
 export const FOLDERS_KEY = [...SETS_KEY, "folders"] as const;
-/** A folder's name as the API takes it (`files.FOLDER`). */
-export const FOLDER_NAME = /^[A-Za-z0-9][A-Za-z0-9 _-]{0,39}$/;
+/** A folder name's cap (api/app/bench/sets/files.py `FOLDER_CHARS`). */
+export const FOLDER_CHARS = 40;
 
 export function useFolders() {
   return useQuery({ queryKey: FOLDERS_KEY, queryFn: setsApi.folders });
 }
+
+/** The name as the API will read it: trimmed, inner spaces folded. */
+export const cleanFolder = (name: string) => name.trim().replace(/\s+/g, " ");
+/** Whether « Create » / « Rename » may send: a name, a new one. The API alone judges its characters. */
+export const canSendFolder = (name: string, renaming: string | null) => cleanFolder(name) !== "" && cleanFolder(name) !== renaming;
 
 export function FolderSelect({
   folders,
@@ -32,16 +38,18 @@ export function FolderSelect({
   onChange,
   disabled,
   id,
+  label = W.pick,
 }: {
   folders: Folder[];
   value: string | null;
   onChange: (folder: string | null) => void;
   disabled?: boolean;
   id?: string;
+  label?: string;
 }) {
   return (
     <Select value={value ?? NONE} onValueChange={(v) => onChange(v === NONE ? null : v)} disabled={disabled}>
-      <SelectTrigger id={id} size="sm" aria-label={W.pick} className="min-w-40 text-xs">
+      <SelectTrigger id={id} size="sm" aria-label={label} className="min-w-40 text-xs">
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
@@ -58,68 +66,57 @@ export function FolderSelect({
   );
 }
 
-/** Creates a folder (`renaming` null) or renames one. */
-export function FolderDialog({
-  open,
-  onOpenChange,
-  renaming,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  renaming: string | null;
-}) {
+/** Creates a folder (`renaming` null) or renames one, inline; the API's refusal is said under it. */
+export function FolderForm({ renaming, onDone }: { renaming: string | null; onDone: () => void }) {
   const queryClient = useQueryClient();
   const [name, setName] = useState(renaming ?? "");
-  const clean = name.trim().replace(/\s+/g, " ");
+  const clean = cleanFolder(name);
   const save = useMutation({
     mutationFn: () => (renaming === null ? setsApi.newFolder(clean) : setsApi.renameFolder(renaming, clean)),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: SETS_KEY });
-      onOpenChange(false);
+      onDone();
     },
   });
-  const ok = FOLDER_NAME.test(clean) && clean !== renaming;
+  const ok = canSendFolder(name, renaming);
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent closeLabel={BENCH.sets.close} className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>{renaming === null ? W.newTitle : W.renameTitle(renaming)}</DialogTitle>
-          <DialogDescription>{W.description}</DialogDescription>
-        </DialogHeader>
-        <form
-          className="space-y-3"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (ok && !save.isPending) save.mutate();
+    <form
+      className="space-y-1"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (ok && !save.isPending) save.mutate();
+      }}
+    >
+      <div className="flex items-center gap-1.5">
+        <Input
+          value={name}
+          maxLength={FOLDER_CHARS}
+          autoFocus
+          aria-label={W.name}
+          placeholder={W.name}
+          aria-invalid={save.isError || undefined}
+          onChange={(e) => {
+            setName(e.target.value);
+            save.reset();
           }}
-        >
-          <Input
-            value={name}
-            maxLength={40}
-            autoFocus
-            aria-label={W.name}
-            aria-invalid={save.isError || undefined}
-            onChange={(e) => {
-              setName(e.target.value);
-              save.reset();
-            }}
-          />
-          {save.error && (
-            <p role="alert" className="text-xs text-bad">
-              {save.error.message}
-            </p>
-          )}
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-              {BENCH.sets.cancel}
-            </Button>
-            <Button type="submit" disabled={!ok || save.isPending}>
-              {save.isPending ? <LoaderCircle className="animate-spin" aria-hidden /> : <FolderPlus aria-hidden />}
-              {renaming === null ? W.create : W.save}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+          onKeyDown={(e) => e.key === "Escape" && onDone()}
+          className="h-7 text-xs"
+        />
+        <Button type="submit" size="xs" disabled={!ok || save.isPending}>
+          {save.isPending ? <LoaderCircle className="animate-spin" aria-hidden /> : renaming === null ? <FolderPlus aria-hidden /> : <Check aria-hidden />}
+          {renaming === null ? W.create : W.save}
+        </Button>
+        <Button type="button" size="icon-xs" variant="ghost" aria-label={BENCH.sets.cancel} onClick={onDone}>
+          <X aria-hidden />
+        </Button>
+      </div>
+      {save.error ? (
+        <p role="alert" className="text-[11px] text-bad">
+          {W.refused(save.error.message)}
+        </p>
+      ) : (
+        <p className="text-[11px] text-muted-foreground">{W.rules}</p>
+      )}
+    </form>
   );
 }
