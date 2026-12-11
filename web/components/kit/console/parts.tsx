@@ -16,8 +16,8 @@ import { READ_ONLY_TITLE } from "@/lib/account";
 import { cn } from "@/lib/utils";
 import { llmApi, type CatalogModel, type Connection } from "./api";
 import { ActionHint } from "./hint";
-import { failedSteps, readStatus, toggled, type CardTone, type ReadStatus, type Served } from "./views";
-import { COMMON, MARKS, MODELS } from "./words";
+import { failedSteps, readStatus, toggled, type CardTone, type ReadStatus, type Served, type TestReading } from "./views";
+import { COMMON, MARKS, MODELS, TEST_LINE } from "./words";
 
 /*
  * The pieces the kit's pages share (ADR-121): the query keys a write refreshes and « Test »'s query; a page's section;
@@ -179,6 +179,56 @@ export function StateMark({ tone, words, className }: { tone: CardTone; words: r
       <span className={cn("size-1.5 shrink-0 rounded-full", DOT[tone])} aria-hidden />
       {words.join(" · ")}
     </span>
+  );
+}
+
+/** The test line's dot and words for a reading; `note` follows the idle words (what the test does, or what it needs). */
+export function testLineMark(reading: TestReading, note?: string): { tone: CardTone; words: string[] } {
+  switch (reading.kind) {
+    case "idle":
+      return { tone: "idle", words: [TEST_LINE.idle, note ?? TEST_LINE.reads] };
+    case "testing":
+      return { tone: "idle", words: [TEST_LINE.testing] };
+    case "ok":
+    case "slow":
+      return {
+        tone: reading.kind === "ok" ? "ok" : "degraded",
+        words: [reading.kind === "ok" ? TEST_LINE.answers : TEST_LINE.slowly, TEST_LINE.served(reading.served), TEST_LINE.ms(reading.ms)],
+      };
+    case "not_openai":
+      return { tone: "degraded", words: TEST_LINE.not_openai };
+    default:
+      return { tone: "down", words: TEST_LINE[reading.kind] };
+  }
+}
+
+/**
+ * A connection test in one calm line (a dot and its words, no coloured block) and its button: « Test » before the
+ * first run, « Test again » after; no button without `onTest`, and a disabled one while it cannot run or runs.
+ */
+export function TestLine({
+  reading,
+  note,
+  onTest,
+  canTest = true,
+  className,
+}: {
+  reading: TestReading;
+  note?: string;
+  onTest?: () => void;
+  canTest?: boolean;
+  className?: string;
+}) {
+  const { tone, words } = testLineMark(reading, note);
+  return (
+    <div className={cn("flex min-h-11 items-center gap-3 rounded-lg bg-muted px-3 py-2.5", className)} data-test-line={reading.kind}>
+      <StateMark tone={tone} words={words} className="min-w-0 flex-1" />
+      {onTest && (
+        <Button type="button" variant="outline" size="xs" disabled={!canTest || reading.kind === "testing"} onClick={onTest}>
+          {reading.kind === "idle" ? TEST_LINE.test : TEST_LINE.again}
+        </Button>
+      )}
+    </div>
   );
 }
 
