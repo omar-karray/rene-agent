@@ -10,6 +10,7 @@ import { GUIDED_EN } from "./guided-en";
 import { HEARD_EN } from "./heard-en";
 import { MODEL_MENU_EN } from "./model-menu-en";
 import { SKILL_CHIP_EN } from "./skill-chip-en";
+import { SKILL_SWITCH_EN } from "./skill-switch-en";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -1134,6 +1135,8 @@ export const en = {
     },
     /** The skill chip under the composer (rev 2 layer 5, plan L6.1): its states, menu and calm line. */
     skillChip: SKILL_CHIP_EN,
+    /** René's switch line, when his code changes the thread's skill (`lib/skill-switch.ts`). */
+    skillSwitch: SKILL_SWITCH_EN,
     guided: GUIDED_EN,
     moves: {
       label: "Effect on the ranking",

@@ -17,17 +17,22 @@ import {
 import { usePathname } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import {
+  assistantApi,
   useAssistant,
   type Assistant,
   type AssistantEvent,
   type Page,
   type RecordType,
   type Selection,
+  type ThreadFocus,
 } from "@/lib/assistant";
 import type { RunNotice } from "@/lib/activity";
 import type { Heard } from "@/lib/heard";
 import { GUIDED_KEY, GUIDED_READING_KEY, GUIDED_TOOL } from "@/lib/guided";
+import { focusAfterSkill, type SkillChange } from "@/lib/skill-switch";
 import { useHistorySync } from "./chat-history";
+import { SKILLS_KEY } from "./skill-bar";
+import { focusKey } from "./subject-bar";
 import { useRunNotices } from "./run-notices";
 import {
   DEFAULT_PREFS,
@@ -233,9 +238,33 @@ export function ChatProvider({ children }: { children: ReactNode }) {
 
   const syncHistory = useHistorySync();
   const queryClient = useQueryClient();
+  // The thread the stream belongs to, for the chip to follow a skill change mid-turn (set once the hook below knows it).
+  const liveThread = useRef<string | null>(null);
+  // A replayed turn's change may come before the focus and the skills are read: both are read first, then the change
+  // laid over them (it names the skill after it, so laying it over a focus that already has it changes nothing).
+  const followSkill = useCallback(
+    async (change: SkillChange) => {
+      const id = liveThread.current;
+      if (id === null) return;
+      try {
+        const [skills, focus] = await Promise.all([
+          queryClient.fetchQuery({ queryKey: SKILLS_KEY, queryFn: assistantApi.skills, staleTime: Infinity }),
+          queryClient.fetchQuery({ queryKey: focusKey(id), queryFn: () => assistantApi.focus(id), staleTime: Infinity }),
+        ]);
+        const next = focusAfterSkill(focus, change, skills);
+        if (next) queryClient.setQueryData<ThreadFocus>(focusKey(id), next);
+        else void queryClient.invalidateQueries({ queryKey: focusKey(id) });
+      } catch {
+        // the API does not answer: the focus read at the turn's end says where the skill is
+      }
+    },
+    [queryClient],
+  );
   const onEvent = useCallback(
     (event: AssistantEvent) => {
       syncHistory(event); // the title and the list follow the thread
+      // René's code changed the skill (or stayed in a pinned one): the chip and the header follow now, not at the end.
+      if (event.type === "skill") void followSkill(event);
       // A guided step reads a feedback: its panel waits on it (`GUIDED_READING_KEY`), then shows what René read and
       // where its needs went once the step answers.
       if (event.type === "status" && event.tool === GUIDED_TOOL && event.feedback_id) {
@@ -251,9 +280,12 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       setAnnouncement(spoken(event.text));
       if (readPrefs().mode !== "open") setUnread(true);
     },
-    [syncHistory, queryClient],
+    [syncHistory, queryClient, followSkill],
   );
   const assistant = useAssistant(THREAD_KEY, onEvent, "product");
+  useEffect(() => {
+    liveThread.current = assistant.threadId;
+  }, [assistant.threadId]);
   // A run's end, pushed while a conversation is open: the pill shows the unread dot when the window is reduced.
   const onNotice = useCallback(() => {
     if (readPrefs().mode !== "open") setUnread(true);

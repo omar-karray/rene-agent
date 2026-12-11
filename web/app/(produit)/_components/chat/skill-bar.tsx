@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 import { focusKey } from "./subject-bar";
 
 // The skills ship with the API (one SKILL.md each): they change with a deploy, never during a session.
-const SKILLS_KEY = ["assistant-skills"] as const;
+export const SKILLS_KEY = ["assistant-skills"] as const;
 // What the composer holds while the `/` menu is open: a slash and the start of a command, nothing else yet.
 const TYPING_COMMAND = /^\/([a-z_]*)$/;
 

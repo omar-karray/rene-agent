@@ -120,12 +120,15 @@ export function Entry({
   onRetry,
   onGuided,
   latest,
+  skillLine,
 }: {
   entry: OtherEntry;
   onRetry: (question: string) => void;
   onGuided?: OnGuided;
   /** The thread's latest entry: only there does René's question still wait for its answer. */
   latest?: boolean;
+  /** A skill change's line in the PO's locale (`switchLines`); none: the PO's own change, nothing to say. */
+  skillLine?: string | null;
 }) {
   const locale = useLocale();
   const t = DICTIONARIES[locale];
@@ -149,7 +152,22 @@ export function Entry({
       return <TurnFailed entry={entry} t={t} onRetry={onRetry} />;
     case "after":
       return <AfterLine heard={entry.heard} t={t} />;
+    case "skill":
+      return skillLine ? <SwitchLine line={skillLine} /> : null;
   }
+}
+
+/**
+ * René's switch line (rev 2 L6.5): his code changed the thread's skill, or stayed in a pinned one. Code wrote it, in the
+ * PO's locale, so neutral ink like the « after » lines, a short rule before it; never a message bubble, no model chip.
+ */
+function SwitchLine({ line }: { line: string }) {
+  return (
+    <p role="status" className="flex items-center gap-2 text-sm leading-relaxed text-muted-foreground">
+      <span aria-hidden className="h-4 w-0.5 shrink-0 rounded-full bg-border" />
+      {line}
+    </p>
+  );
 }
 
 /**

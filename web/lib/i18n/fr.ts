@@ -64,6 +64,7 @@ import { GUIDED_FR } from "./guided-fr";
 import { HEARD_FR } from "./heard-fr";
 import { MODEL_MENU_FR } from "./model-menu-fr";
 import { SKILL_CHIP_FR } from "./skill-chip-fr";
+import { SKILL_SWITCH_FR } from "./skill-switch-fr";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;
 
@@ -1314,6 +1315,8 @@ export const fr = {
     },
     /** The skill chip under the composer (rev 2 layer 5, plan L6.1): its states, menu and calm line. */
     skillChip: SKILL_CHIP_FR,
+    /** René's switch line, when his code changes the thread's skill (`lib/skill-switch.ts`). */
+    skillSwitch: SKILL_SWITCH_FR,
     /**
      * « Analyser les retours » in the chat (TC.37, rev 2 layer 4a): every line code says of a guided step, drawn from
      * its data (no model: neutral ink, no chip), verbatim from the conversation map §3.10 (`guided-fr.ts`).

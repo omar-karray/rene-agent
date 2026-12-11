@@ -17,16 +17,16 @@ import { ApiError } from "@/lib/api";
 import { assistantApi, type Assistant, type ThreadFocus } from "@/lib/assistant";
 import type { Dictionary } from "@/lib/i18n/fr";
 import { choiceOf, skillChip, skillErrorKind, type SkillChipView, type SkillErrorKind, type SkillPending } from "@/lib/skill-chip";
-import { pinSkill, withPin } from "@/lib/skill-pin";
 import { cn } from "@/lib/utils";
 import { useSkills } from "./skill-bar";
 import { focusKey } from "./subject-bar";
 
 /*
  * The skill chip (rev 2 layer 5, plan L6.1), beside the model chip under the composer: the thread's skill, one click to
- * choose another (`POST …/skill`), a pin to keep it, « Quitter » (`DELETE …/skill`). It replaces the banner that sat above
- * the composer. The rules (states, words, the calm line) are `lib/skill-chip.ts`; the pin is stubbed until the API keeps
- * it (`lib/skill-pin.ts`). Neutral ink: the skill is a method René follows; violet stays for what the model writes.
+ * choose another (`POST …/skill`), a pin to keep it (`PATCH …/skill`), « Quitter » (`DELETE …/skill`; the routes are
+ * `lib/skill-switch.ts`). It replaces the banner that sat above the composer. The rules (states, words, the calm line)
+ * are `lib/skill-chip.ts`. A change René's code makes in a turn reaches it through the stream (`chat-context.tsx`).
+ * Neutral ink: the skill is a method René follows; violet stays for what the model writes.
  */
 
 export type SkillChipModel = {
@@ -53,7 +53,7 @@ export function useSkillChip(assistant: Assistant, t: Dictionary): SkillChipMode
     retry: false,
   });
   const skills = useSkills(true);
-  const read = threadId !== null && focus.data ? withPin(threadId, focus.data) : null;
+  const read = threadId !== null && focus.data ? focus.data : null;
   const skill = read?.skill ?? null;
 
   const handlers = {
@@ -73,10 +73,7 @@ export function useSkillChip(assistant: Assistant, t: Dictionary): SkillChipMode
     ...handlers,
   });
   const pin = useMutation({
-    mutationFn: async ({ id, pinned, current }: { id: string; pinned: boolean; current: ThreadFocus }) => ({
-      id,
-      next: await pinSkill(id, pinned, current),
-    }),
+    mutationFn: async ({ id, pinned }: { id: string; pinned: boolean }) => ({ id, next: await assistantApi.pinSkill(id, pinned) }),
     ...handlers,
   });
 
@@ -99,7 +96,7 @@ export function useSkillChip(assistant: Assistant, t: Dictionary): SkillChipMode
       if (view.locked === null && choiceOf(skill, name)) start.mutate(name);
     },
     pin: (pinned) => {
-      if (view.canPin && threadId !== null && read) pin.mutate({ id: threadId, pinned, current: read });
+      if (view.canPin && threadId !== null) pin.mutate({ id: threadId, pinned });
     },
     leave: () => {
       if (view.canLeave && threadId !== null) leave.mutate(threadId);

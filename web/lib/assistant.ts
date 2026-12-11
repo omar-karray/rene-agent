@@ -15,6 +15,7 @@ import { formatKey, parseKey, type KeyType } from "./keys";
 import type { ChatChoice } from "./chat-choice";
 import { GUIDED_KEY, type GuidedButton, type GuidedStep } from "./guided";
 import { afterEntryOf, type AfterEntry } from "./heard";
+import { skillEntryOf, skillRoutes, type SkillChange, type SkillEntry, type SkillRoute } from "./skill-switch";
 import type { WhatIfAsked } from "./plan";
 import type { Channel, RequestKind, Segment, StoryStatus } from "./product";
 
@@ -133,6 +134,8 @@ export type AssistantEvent = Sequenced &
     // a failed turn (ADR-081): `summary` the short line code wrote, `detail` the technical one; `turn` null when
     // the thread could not be written
     | { type: "error"; turn?: number | null; detail: string; summary?: string; retryable: boolean }
+    // the thread's skill changed in the turn, or René stayed in a pinned one (rev 2 L6, lib/skill-switch.ts)
+    | ({ type: "skill" } & SkillChange)
     | { type: "done"; reason: DoneReason }
   );
 export const EVENT_TYPES = [
@@ -144,6 +147,7 @@ export const EVENT_TYPES = [
   "reset",
   "answer",
   "usage",
+  "skill",
   "error",
   "done",
 ] as const satisfies readonly AssistantEvent["type"][];
@@ -174,7 +178,9 @@ export type ChatEntry =
   // a failed turn, kept in the thread since ADR-081 (`summary`: none from an older thread, nor for a refused POST)
   | { kind: "error"; turn: number; detail: string; summary?: string | null; retryable: boolean; question: string | null }
   // René's « after » line, read again from the feed at each read of the thread (rev 2 layer 2, lib/heard.ts)
-  | AfterEntry;
+  | AfterEntry
+  // a change of the thread's skill: René's switch line when his code made it (rev 2 L6, lib/skill-switch.ts)
+  | SkillEntry;
 
 export type ThreadState = {
   thread_id: string;
@@ -218,7 +224,8 @@ export type ThreadFocus = {
   primary: FocusItem | null;
   working_set: FocusItem[];
   skill: SkillView | null;
-  /** The skill is pinned (plan L6.4): René does not switch from it. Not sent by the API yet: `skill-pin.ts` stubs it. */
+  /** The skill is pinned (rev 2 L6.4): René never switches from it nor leaves it; false outside a skill. Absent from an
+   * older API: not pinned. */
   pinned?: boolean;
 };
 
@@ -226,7 +233,15 @@ export type ThreadFocus = {
  * A skill René can work in (`GET /assistant/skills`, ADR-091): a method and a narrower set of tools that the PO starts
  * herself, with its command (`/organiser`) in the composer or the skill API. René never starts one.
  */
-export type SkillView = { name: string; title: string; description: string; command: string; version: number };
+export type SkillView = {
+  name: string;
+  title: string;
+  description: string;
+  command: string;
+  version: number;
+  /** The short name René's switch line says (« Analyse »; rev 2 L6.5). Absent from an older API: the title. */
+  mode?: string;
+};
 
 /** Where a request goes when a hypothetical change is applied to the plan, computed by code (`ranking.preview`). */
 export type MoveView = {
@@ -269,6 +284,11 @@ export type RefHint = {
 /** One object the picker offers: its typed key (what picking it writes), its type, its label as the screens show it. */
 export type RefOption = { ref: string; type: PickType; label: string | null; hint: RefHint };
 
+/** A call to the skill API (`lib/skill-switch.ts` holds the routes): each answers the thread's focus. */
+function skillCall(route: SkillRoute): Promise<ThreadFocus> {
+  return request<ThreadFocus>(route.path, route.method === "DELETE" ? { method: "DELETE" } : jsonBody(route.method, route.body));
+}
+
 export const assistantApi = {
   createThread: (origin: ThreadOrigin = "product") =>
     request<{ thread_id: string }>("/assistant/threads", jsonBody("POST", { origin })),
@@ -292,6 +312,10 @@ export const assistantApi = {
   thread: async (id: string): Promise<ThreadState> => {
     const thread = await request<ThreadState>(`/assistant/threads/${encodeURIComponent(id)}`);
     const entries = thread.entries.flatMap((e): ChatEntry[] => {
+      if (e.kind === "skill") {
+        const skill = skillEntryOf(e);
+        return skill === null ? [] : [skill];
+      }
       if (e.kind !== "after") return [e];
       const after = afterEntryOf(e);
       return after === null ? [] : [after];
@@ -331,15 +355,14 @@ export const assistantApi = {
     ),
   /** The skills the composer's `/` menu offers (ADR-091). */
   skills: () => request<SkillView[]>("/assistant/skills"),
-  /** Starts a skill in the thread (`target`: a key, REQ-12 or TH-3); 404 unknown skill, 409 while a turn runs. */
-  startSkill: (id: string, name: string, target?: string) =>
-    request<ThreadFocus>(
-      `/assistant/threads/${encodeURIComponent(id)}/skill`,
-      jsonBody("POST", target ? { name, target } : { name }),
-    ),
-  /** « Quitter »: the thread leaves its skill; 409 while a turn runs. */
-  leaveSkill: (id: string) =>
-    request<ThreadFocus>(`/assistant/threads/${encodeURIComponent(id)}/skill`, { method: "DELETE" }),
+  /** Starts a skill in the thread (`target`: a key, REQ-12 or TH-3), unpinned unless `pinned`; 404 unknown skill, 409
+   * while a turn runs, 422 a bad target. */
+  startSkill: (id: string, name: string, options?: { target?: string; pinned?: boolean }) =>
+    skillCall(skillRoutes.start(id, name, options)),
+  /** Pins the skill or unpins it (rev 2 L6.4); 404 no skill in the thread, 409 while a turn runs. */
+  pinSkill: (id: string, pinned: boolean) => skillCall(skillRoutes.pin(id, pinned)),
+  /** « Quitter »: the thread leaves its skill and its pin; 409 while a turn runs. */
+  leaveSkill: (id: string) => skillCall(skillRoutes.leave(id)),
   /** The `@` picker: an exact key or number first, then by words; `q` empty, the first few of each type. */
   refs: (q: string) => request<RefOption[]>(`/assistant/refs?${new URLSearchParams({ q })}`),
   /** A wiki or docs section René cited; 404 once a re-index removed it. */
@@ -480,6 +503,12 @@ export function reduce(state: ChatState, action: ChatAction): ChatState {
       const { detail, summary, retryable } = action;
       const error: ChatEntry = { kind: "error", turn: failed, detail, summary: summary ?? null, retryable, question };
       return { ...seen, entries: [...kept, error] };
+    }
+    case "skill": {
+      // At its place among the turn's events, as a reload reads it from the thread (`at`: the thread's, not the event's).
+      const { name, pinned, by, reason, line } = action;
+      const change: ChatEntry = { kind: "skill", turn, at: null, name, pinned, by, reason, line };
+      return { ...seen, entries: [...state.entries, change] };
     }
     case "done": {
       const entries =
