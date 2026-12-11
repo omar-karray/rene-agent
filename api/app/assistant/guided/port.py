@@ -35,8 +35,9 @@ class GuidedSession(Protocol):
         """A stopped session goes on, `next` (a feedback the PO named) taken after the current one."""
         ...
 
-    def listen(self, on_reading: Callable[[int], Awaitable[None]]) -> None:
-        """Who is told the feedback each step is about to read (the chat's live status)."""
+    def listen(self, on_reading: Callable[[int], Awaitable[None]], thread_id: str | None = None) -> None:
+        """Who is told the feedback each step is about to read (the chat's live status), and the conversation
+        that drives the steps (its proposals are that thread's, rev 2 layer 2)."""
         ...
 
     async def proposal(self, proposal_id: int) -> ProposalView | None:
@@ -57,14 +58,17 @@ class SessionPort:
         self._busy = busy
         self._ctx: GuidedContext | None = None
         self._on_reading: Callable[[int], Awaitable[None]] | None = None
+        self._thread_id: str | None = None
 
-    def listen(self, on_reading: Callable[[int], Awaitable[None]]) -> None:
-        self._on_reading = on_reading
+    def listen(self, on_reading: Callable[[int], Awaitable[None]], thread_id: str | None = None) -> None:
+        self._on_reading, self._thread_id = on_reading, thread_id
 
     async def _context(self) -> GuidedContext:
         if self._ctx is None:
             self._ctx = await self._open()
-        return self._ctx if self._on_reading is None else replace(self._ctx, on_reading=self._on_reading)
+        if self._on_reading is None:
+            return self._ctx
+        return replace(self._ctx, on_reading=self._on_reading, thread_id=self._thread_id)
 
     async def _free(self) -> GuidedContext:
         if (why := self._busy()) is not None:

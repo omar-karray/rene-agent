@@ -61,7 +61,7 @@ async def guide(state: AssistantState, runtime: Context) -> AssistantState:
         async def reading(feedback_id: int) -> None:
             await status(ctx, "tool", tool=GUIDED_TOOL, feedback_id=feedback_id)
 
-        ctx.guided.listen(reading)
+        ctx.guided.listen(reading, ctx.tools.thread_id)
     driven = await drive(ctx.guided, step, state.get("guided_shown"), state.get("guided_next"))
     view = driven.view
     on_screen = None if view is None else view.proposal_id

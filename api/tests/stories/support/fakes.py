@@ -78,6 +78,7 @@ class MemoryStoriesStore:
         drafted_run_id: int | None = None,
         status: Status | None = None,
         plane_issue_id: str | None = None,
+        plane_ref: str | None = None,
         push_error: str | None = None,
         clear_push_error: bool = False,
         invest: InvestVerdict | StepFailure | None = None,
@@ -138,6 +139,7 @@ class MemoryStoriesStore:
         if record is None or record.deleted_at is None or record.request_id is None:
             return False
         self.records[story_id] = record.model_copy(update={"deleted_at": None})
+        self.events.append(("story.restored", story_id))
         return True
 
     def request_gone(self, request_id: int) -> None:

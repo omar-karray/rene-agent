@@ -1,0 +1,98 @@
+/**
+ * What René hears of the PO's own actions elsewhere (rev 2 layer 2, L7.2, ADR-115): `GET /activity/stream?thread=`
+ * sends `event: after` for a change made on a page, a card decided on the Flux panel, a story drafted, sent or deleted
+ * from the Stories page (`api/app/activity/heard.py`). The server records each one in the fact's own transaction; the
+ * web never reports them. The open chat writes René's « after » line from it, by code (no model call), in the PO's
+ * locale (`lib/i18n/heard-fr.ts`, `heard-en.ts`), once his turn is over. The thread's checkpoint never stores them:
+ * a reload reads them again from the feed, at their place between the messages (`AfterEntry`), and the live line the
+ * reload already holds is not shown twice (`chat-view.ts` `unheard`). René's next turn reads the same events as notes.
+ */
+
+import type { ChangeOperation } from "./changes";
+
+export const HEARD_TYPES = [
+  "change.applied",
+  "change.undone",
+  "proposal.decided",
+  "story.drafted",
+  "story.rejected",
+  "story.pushed",
+  "story.push_failed",
+  "story.edited",
+  "story.deleted",
+  "story.restored",
+] as const;
+export type HeardType = (typeof HEARD_TYPES)[number];
+/** The card outcomes the stream tells (an applied card is told by its change, a done one by the page's change). */
+export type HeardDecision = "rejected" | "stale";
+
+export type Heard = {
+  /** The event's id (`activity_event.id`). */
+  id: number;
+  type: HeardType;
+  /** The keys it names: a story's first (« US-7 », then its request), a change's targets. */
+  refs: readonly string[];
+  operation: ChangeOperation | null;
+  status: HeardDecision | null;
+  /** A change René proposed and the PO accepted. */
+  proposed: boolean;
+  /** A sent story's work item (« CAD-12 »). */
+  planeRef: string | null;
+  at: string;
+};
+
+/** The words René's « after » lines are written with, one locale's. */
+export type HeardWords = {
+  region: string;
+  dismiss: string;
+  line: (heard: Heard) => string;
+};
+
+/** The keys as a line lists them: « REQ-34 », « REQ-34 et REQ-35 », « REQ-34, REQ-35 et TH-3 ». */
+export function keyList(refs: readonly string[], and: string): string {
+  if (refs.length <= 1) return refs[0] ?? "";
+  return `${refs.slice(0, -1).join(", ")} ${and} ${refs[refs.length - 1]}`;
+}
+
+const isType = (v: unknown): v is HeardType => HEARD_TYPES.includes(v as HeardType);
+const text = (v: unknown): string | null => (typeof v === "string" && v !== "" ? v : null);
+
+/** An `after` event's data → what was heard; anything malformed → null. */
+export function parseHeard(data: string): Heard | null {
+  try {
+    return heardOf(JSON.parse(data));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * A line kept in the conversation: the thread's read (`GET /assistant/threads/{id}`, `api/app/assistant/after_lines.py`)
+ * lays each one after the turn it happened in or after (`turn`, 0: before the first message).
+ */
+export type AfterEntry = { kind: "after"; turn: number; heard: Heard };
+
+/** A thread entry of kind `after`, as the API sends it → the line; anything malformed → null (the line is dropped). */
+export function afterEntryOf(raw: unknown): AfterEntry | null {
+  if (typeof raw !== "object" || raw === null) return null;
+  const { turn, heard } = raw as Record<string, unknown>;
+  const told = heardOf(heard);
+  return typeof turn === "number" && told !== null ? { kind: "after", turn, heard: told } : null;
+}
+
+/** The stream's `Heard` (snake case, as `api/app/activity/heard.py` sends it) → the web's; malformed → null. */
+export function heardOf(raw: unknown): Heard | null {
+  if (typeof raw !== "object" || raw === null) return null;
+  const { id, type, refs, operation, status, proposed, plane_ref, at } = raw as Record<string, unknown>;
+  if (typeof id !== "number" || !isType(type) || !Array.isArray(refs)) return null;
+  return {
+    id,
+    type,
+    refs: refs.filter((r): r is string => typeof r === "string"),
+    operation: text(operation) as ChangeOperation | null,
+    status: status === "rejected" || status === "stale" ? status : null,
+    proposed: proposed === true,
+    planeRef: text(plane_ref),
+    at: typeof at === "string" ? at : "",
+  };
+}

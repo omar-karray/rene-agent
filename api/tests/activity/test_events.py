@@ -97,6 +97,10 @@ def test_a_story_tells_its_key_its_request_and_plane_item() -> None:
     )
     approved = story_event("approved", 7, 34, None)
     assert (approved.type, approved.data) == ("story.approved", {})
+    sent = story_event("pushed", 7, 34, "w-9", plane_ref="CAD-12")
+    assert sent.data == {"plane_issue_id": "w-9", "plane_ref": "CAD-12"}  # René's « C'est envoyé » line
+    restored = story_event("restored", 7, 34)
+    assert (restored.type, restored.actor, restored.refs) == ("story.restored", "po", ("US-7", "REQ-34"))
 
 
 def test_a_setting_and_a_reset_say_what_changed_by_code_name() -> None:

@@ -17,7 +17,8 @@ and no model-visible tool can resume it.
 One thread per proposal, `proposal-<id>`, checkpointed in Postgres with the stories' checkpointer: a waiting
 proposal survives a restart, and `make demo-bake` keeps it with the checkpoint tables. A second decision finds
 the proposal decided and returns its outcome without touching the graph (`resume_review`), so a double click
-writes once.
+writes once. A card closed because the PO made its change on a page (`done`, « déjà fait par vous ») refuses
+every decision (`ProposalClosed`, the route's 409): its graph stays paused and is never resumed.
 """
 
 import asyncio
@@ -31,7 +32,7 @@ from langgraph.graph.state import CompiledStateGraph
 from langgraph.runtime import Runtime
 from langgraph.types import Command, interrupt
 
-from app.changes.service import Changes, Decision, ProposalNotFound, ProposalView
+from app.changes.service import Changes, Decision, ProposalClosed, ProposalNotFound, ProposalView
 
 THREAD_PREFIX = "proposal-"
 
@@ -71,7 +72,10 @@ async def await_decision(state: ChangesState) -> ChangesState:
 
 async def apply_decision(state: ChangesState, runtime: Context) -> ChangesState:
     decision = Decision.model_validate(state["decision"])
-    view = await runtime.context.changes.decide(state["proposal_id"], decision, actor="rene", via="chat")
+    thread_id = state["proposal"].get("thread_id")  # decided on the card, in the conversation that shows it
+    view = await runtime.context.changes.decide(
+        state["proposal_id"], decision, actor="rene", via="chat", thread_id=thread_id
+    )
     return {"outcome": view.model_dump(mode="json")}
 
 
@@ -121,12 +125,15 @@ _locks: dict[int, asyncio.Lock] = {}  # one decision at a time per proposal, in 
 
 async def resume_review(context: ChangesContext, proposal_id: int, decision: Decision) -> ProposalView:
     """The PO's decision. A decided proposal answers its outcome and nothing runs; a waiting one resumes its
-    graph. Raises `ProposalNotFound`, `TitleRefused` (an edited title), `NotWaiting`."""
+    graph. A card the PO did on a page meanwhile (`done`) is refused: it can no longer be applied. Raises
+    `ProposalNotFound`, `ProposalClosed`, `TitleRefused` (an edited title), `NotWaiting`."""
     await context.changes.check_decision(proposal_id, decision)
     async with _locks.setdefault(proposal_id, asyncio.Lock()):
         view = await context.changes.proposal(proposal_id)
         if view is None:
             raise ProposalNotFound(f"proposal {proposal_id} does not exist")
+        if view.status == "done":
+            raise ProposalClosed(view)
         if view.status != "waiting":
             return view
         graph, config = _graph(context), _config(proposal_id)

@@ -5,12 +5,16 @@
   `until`: inclusive days in the PO's time zone, `DEMO_TIMEZONE`, on the real clock); `before` an event id
   for « load more » (`next_before`, null when the page is the last). With everyone the feed names
   (`usernames`) and the closed vocabularies, for the filters.
-- `GET /activity/stream?after=` (server-sent events): the chat's notice (plan §5.7, D5). A run of ingest,
-  analysis or prioritize that ends (finished, failed, interrupted) is sent as `event: notice` with its event
-  id as the SSE `id`, so an `EventSource` that reconnects resumes after the last one it got
-  (`Last-Event-ID`). Without `after` or `Last-Event-ID` it starts at the newest event: no backlog. The web
-  shows each notice as a chip written by code (« Analyse terminée · voir »); clicking it sends a ready-made
-  question. René never starts a turn by himself.
+- `GET /activity/stream?after=&thread=` (server-sent events): what the open chat hears outside a turn,
+  each with its event id as the SSE `id`, so an `EventSource` that reconnects resumes after the last one it
+  got (`Last-Event-ID`). Without `after` or `Last-Event-ID` it starts at the newest event: no backlog.
+  - `event: notice` (plan §5.7, D5): a run of ingest, analysis or prioritize that ends (finished, failed,
+    interrupted), whoever ran it. The web shows a chip written by code (« Analyse terminée · voir »);
+    clicking it sends a ready-made question. René never starts a turn by himself.
+  - `event: after` (rev 2 layer 2, L7.2): what the signed-in person did elsewhere than in `thread` (the
+    conversation that listens): a change on a page, a card decided on the Flux panel, a story drafted, sent
+    or deleted from the Stories page (`heard.heard_of`). The web writes René's « after » line from it, by
+    code, in French or English, after the turn running in that conversation, if any.
 
 The stream reads the table every `POLL_S` seconds (one query on the primary key) rather than listening in
 process: a run started by `make analysis` or Studio, in another process, is told too, and only once its event
@@ -20,6 +24,7 @@ is committed. A comment line every `HEARTBEAT_S` keeps proxies from closing a qu
 import asyncio
 import json
 from collections.abc import AsyncIterator, Awaitable, Callable
+from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 from typing import Annotated
 from zoneinfo import ZoneInfo
@@ -28,7 +33,9 @@ from fastapi import APIRouter, Depends, Header, Query
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
+from app.activity.heard import HEARD_TYPES, Heard, heard_of
 from app.activity.log import MAX_LIMIT, ActivityLog, ActivityQuery, get_activity_log
+from app.activity.scope import acting_user
 from app.core.settings import Settings, get_settings
 from app.domain.activity import NOTICE_GRAPHS, RUN_ENDS, Event, run_key
 from app.domain.vocabulary import ACTIVITY_ACTORS, ACTIVITY_TYPES, ActivityActor, ActivityType
@@ -112,28 +119,48 @@ def notice_of(event: Event) -> Notice | None:
     return Notice(id=event.id, type=event.type, graph=graph, run_id=run_id, ref=run_key(run_id), at=event.at)
 
 
-def sse(notice: Notice) -> str:
-    return f"id: {notice.id}\nevent: notice\ndata: {json.dumps(notice.model_dump(mode='json'))}\n\n"
+def sse(told: Notice | Heard) -> str:
+    kind = "notice" if isinstance(told, Notice) else "after"
+    return f"id: {told.id}\nevent: {kind}\ndata: {json.dumps(told.model_dump(mode='json'))}\n\n"
+
+
+@dataclass(frozen=True)
+class Listener:
+    """Who listens: the signed-in person, and the conversation open in their chat (its own events are not
+    told again)."""
+
+    username: str
+    thread_id: str | None = None
+
+
+def told_to(event: Event, listener: Listener | None) -> Notice | Heard | None:
+    """What the event is to the listening chat: a run's notice, an « after » line, or nothing."""
+    if (notice := notice_of(event)) is not None:
+        return notice
+    return None if listener is None else heard_of(event, listener.username, listener.thread_id)
 
 
 async def notices(
     activity: ActivityLog,
     mark: int,
+    listener: Listener | None = None,
     *,
     poll: float = POLL_S,
     heartbeat: float = HEARTBEAT_S,
     sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
 ) -> AsyncIterator[str]:
-    """The run ends after `mark`, oldest first, as they are committed; a comment line when quiet for
-    `heartbeat` seconds. Ends when the client goes (the response cancels it)."""
+    """The run ends after `mark` and, with a listener, what they did elsewhere, oldest first, as they are
+    committed; a comment line when quiet for `heartbeat` seconds. Ends when the client goes (the response
+    cancels it)."""
+    types = RUN_ENDS if listener is None else (*RUN_ENDS, *HEARD_TYPES)
     quiet = 0.0
     while True:
-        ended = await activity.query(ActivityQuery(after_id=mark, types=RUN_ENDS, limit=MAX_LIMIT))
-        for event in reversed(ended):
+        found = await activity.query(ActivityQuery(after_id=mark, types=types, limit=MAX_LIMIT))
+        for event in reversed(found):
             mark = max(mark, event.id)
-            if (notice := notice_of(event)) is not None:
+            if (told := told_to(event, listener)) is not None:
                 quiet = 0.0
-                yield sse(notice)
+                yield sse(told)
         if quiet >= heartbeat:
             quiet = 0.0
             yield ": keepalive\n\n"
@@ -152,9 +179,13 @@ def resume_mark(last_event_id: str | None, after: int | None) -> int | None:
 async def activity_stream(
     activity: Log,
     after: Annotated[int | None, Query(ge=0)] = None,
+    thread: Annotated[str | None, Query(max_length=64)] = None,
     last_event_id: Annotated[str | None, Header(alias="Last-Event-ID")] = None,
 ) -> StreamingResponse:
-    """Run ends as server-sent events, for the open chat's notices (plan §5.7, D5)."""
+    """Run ends and the PO's own actions elsewhere than in `thread`, as server-sent events, for the open
+    chat (plan §5.7, D5; rev 2 layer 2, L7.2)."""
     mark = resume_mark(last_event_id, after)
     start = await activity.latest_id() if mark is None else mark
-    return StreamingResponse(notices(activity, start), media_type="text/event-stream", headers=SSE_HEADERS)
+    listener = Listener(acting_user(), thread)  # read here, in the request's task (`current_user`)
+    stream = notices(activity, start, listener)
+    return StreamingResponse(stream, media_type="text/event-stream", headers=SSE_HEADERS)

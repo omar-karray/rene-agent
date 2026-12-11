@@ -44,7 +44,7 @@ from app.domain.changes import (
     ThemeRow,
     ThemeState,
 )
-from app.domain.vocabulary import BugStatus, NeedKind, NeedOrigin, ProposalStatus, Severity
+from app.domain.vocabulary import BugStatus, ChangeOperation, NeedKind, NeedOrigin, ProposalStatus, Severity
 from app.prioritization.overrides.model import Override
 from tests.analysis.support.fakes import MemoryRequestStore, MemoryThemeStore, StoredRequest, StoredTheme
 
@@ -465,6 +465,10 @@ class MemoryTx:
     async def proposals_in(self, thread_id: str, limit: int) -> list[ProposalRow]:
         rows = [p for p in self.t.proposals.values() if p.thread_id == thread_id]
         return sorted(rows, key=lambda p: -p.id)[:limit]
+
+    async def waiting_proposals(self, operation: ChangeOperation) -> list[ProposalRow]:
+        rows = [p for p in self.t.proposals.values() if p.status == "waiting" and p.operation == operation]
+        return sorted(rows, key=lambda p: -p.id)
 
     async def close_proposal(self, proposal_id: int, status: ProposalStatus) -> ProposalRow:
         row = self.t.proposals[proposal_id].model_copy(update={"status": status, "decided_at": self.t.now()})

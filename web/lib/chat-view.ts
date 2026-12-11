@@ -6,6 +6,7 @@
  * No runtime import: `chat-view.test.ts` runs it under Node.
  */
 import type { ChatEntry, Ref } from "./assistant";
+import type { Heard } from "./heard";
 
 export type ToolEntry = Extract<ChatEntry, { kind: "tool" }>;
 export type OtherEntry = Exclude<ChatEntry, { kind: "tool" }>;
@@ -22,6 +23,15 @@ export function segments(entries: readonly ChatEntry[]): Segment[] {
     else out.push({ kind: "tools", turn: entry.turn, tools: [entry] });
   }
   return out;
+}
+
+/**
+ * The live « after » lines the thread does not hold yet: once the thread is read again (a reload, another tab, a
+ * conversation reopened), a line the stream told is in its entries, at its place, and is not shown twice.
+ */
+export function unheard(live: readonly Heard[], entries: readonly ChatEntry[]): readonly Heard[] {
+  const kept = new Set(entries.flatMap((e) => (e.kind === "after" ? [e.heard.id] : [])));
+  return kept.size === 0 ? live : live.filter((h) => !kept.has(h.id));
 }
 
 /** `{type, id}` → `type:id`, the key of the tools' `links` and `labels` (lib/assistant.ts `refKey`). */

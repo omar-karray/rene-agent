@@ -62,6 +62,7 @@ ONE_OF_EACH = [
         23, "model.verified", "po", provider="google-ai-studio", model="google-ai-studio/gemma-x", passed=True
     ),
     event(24, "model.assigned", "po", setting="model", graph="stories", provider="mistral", model=None),
+    event(25, "story.restored", "po", refs=("US-8", "REQ-35")),
 ]
 
 
@@ -92,6 +93,13 @@ def test_every_type_makes_one_fact() -> None:
         ["clé du fournisseur google-ai-studio changée"],
         ["modèle google-ai-studio/gemma-x vérifié : réussi"],
         ["réglage : modèle des stories changé"],
+        ["story US-8 remise par la PO (REQ-35)"],
+    ]
+
+
+def test_a_card_the_po_did_on_a_page_reads_as_done_never_stale() -> None:
+    assert lines_of(event(1, "proposal.decided", "po", refs=("REQ-34",), status="done")) == [
+        "proposition déjà faite par la PO : REQ-34"
     ]
 
 

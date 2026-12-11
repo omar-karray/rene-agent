@@ -7,7 +7,8 @@ something the database does not hold. A fact that lives elsewhere (a generated b
 Mailpit; a backlog that changed in Plane) has no transaction of ours to share: it is `record`ed in its own,
 after the fact, and `record_quietly` where losing the trace must not undo the fact (logged, never raised).
 
-`stage` fills in who and which run from the task (`app/activity/scope.py`) when the event does not say.
+`stage` fills in who, which run and which conversation from the task (`app/activity/scope.py`) when the event
+does not say.
 
 **Read with indexes only.** René's digest reads `after(mark)` on the primary key, the console's feed filters
 on `at` and `(username, at)` (migration 0019); the runs the events name are read by `run.id` (`runs`: their
@@ -27,7 +28,7 @@ from sqlalchemy import ColumnElement, Select, and_, func, insert, or_, select
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncSession, async_sessionmaker
 
-from app.activity.scope import acting_user, current_run
+from app.activity.scope import acting_user, current_run, current_thread
 from app.db.models import ActivityEvent, ChatThread, Run
 from app.db.session import get_sessionmaker
 from app.domain.activity import RUN_EVENTS, Event, NewEvent, RunReport
@@ -100,13 +101,14 @@ Executor = AsyncSession | AsyncConnection
 
 
 def event_values(event: NewEvent) -> dict[str, Any]:
-    """The row of an event, who and which run read from the task when the event does not say."""
+    """The row of an event, who, which run and which conversation read from the task when the event does
+    not say."""
     return {
         "type": event.type,
         "actor": event.actor,
         "username": event.username or acting_user(),
         "run_id": event.run_id if event.run_id is not None else current_run(),
-        "thread_id": event.thread_id,
+        "thread_id": event.thread_id if event.thread_id is not None else current_thread(),
         "refs": list(event.refs),
         "data": dict(event.data),
     }

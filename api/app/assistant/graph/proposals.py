@@ -27,6 +27,7 @@ PROPOSAL_STATUS: dict[str, str] = {
     "applied": "appliquée",
     "rejected": "ignorée par la PO",
     "stale": "périmée (l'objet a changé depuis) : rien n'a été appliqué",
+    "done": "déjà faite par la PO sur une page : la carte est close, rien à appliquer",
 }
 
 

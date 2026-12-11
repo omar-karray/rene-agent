@@ -17,7 +17,9 @@
 - `POST /proposals/{id}/decision {action: apply|edit|reject, title?}`: the PO's decision, the only way to
   resume the proposal's graph (`changes/graph.py`). A decided proposal answers its outcome again and nothing
   is written (a double click applies once). A target changed since the proposal answers `stale`, not applied.
-  404 unknown, 422 an edited title refused, 409 a waiting proposal whose graph is not paused.
+  404 unknown, 422 an edited title refused, 409 a waiting proposal whose graph is not paused, and 409
+  `{reason: "done"}` for a card the PO made moot on a page (« déjà fait par vous »: the same change applied
+  through `POST /changes` closes it; rev 2 layer 2).
 - `POST /changes/{id}/undo {via?}`: « Annuler » on an entry: its inverse applied by code (no model), logged as
   an entry of its own (`undoes_id`). 404 unknown; 409 with the reason (`not_undoable`, `already_undone`,
   `target_gone`, `changed_since`) otherwise.
@@ -43,6 +45,7 @@ from app.changes.service import (
     EntryNotFound,
     Fate,
     Preview,
+    ProposalClosed,
     ProposalNotFound,
     ProposalView,
     TargetRef,
@@ -123,6 +126,8 @@ async def decide(proposal_id: int, decision: Decision, graph: Graph) -> Proposal
         raise HTTPException(status_code=422, detail=f"{e.problem}: {e}") from e
     except EditRefused as e:
         raise HTTPException(status_code=422, detail=str(e)) from e
+    except ProposalClosed as e:  # « déjà fait par vous »: the card cannot be applied twice
+        raise HTTPException(status_code=409, detail={"reason": "done", "detail": str(e)}) from e
     except NotWaiting as e:
         raise HTTPException(status_code=409, detail=str(e)) from e
 

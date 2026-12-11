@@ -85,6 +85,8 @@ from app.domain.changes import (
 from app.domain.vocabulary import ChangeActor, ChangeOperation, ChangeVia, ProposalStatus
 from app.prioritization.overrides.model import Override
 
+WAITING_SCANNED = 100  # waiting cards of one operation a page's change compares itself with
+
 
 class AlreadyLogged(RuntimeError):
     """A `change_log` unique key refused the entry: the proposal applied, or the entry undone, meanwhile."""
@@ -255,6 +257,11 @@ class ChangeTx(Protocol):
 
     async def proposals_in(self, thread_id: str, limit: int) -> list[ProposalRow]:
         """The thread's proposals, newest first."""
+        ...
+
+    async def waiting_proposals(self, operation: ChangeOperation) -> list[ProposalRow]:
+        """The waiting proposals of one operation, newest first, at most `WAITING_SCANNED`: the cards a page's
+        change may have made moot (rev 2 layer 2, « déjà fait par vous »)."""
         ...
 
     async def close_proposal(self, proposal_id: int, status: ProposalStatus) -> ProposalRow:
@@ -852,6 +859,15 @@ class SqlChangeTx:
             .where(ChangeProposal.thread_id == thread_id)
             .order_by(ChangeProposal.id.desc())
             .limit(limit)
+        )
+        return [_proposal(row) for row in await self._session.scalars(query)]
+
+    async def waiting_proposals(self, operation: ChangeOperation) -> list[ProposalRow]:
+        query = (
+            select(ChangeProposal)
+            .where(ChangeProposal.status == "waiting", ChangeProposal.operation == operation)
+            .order_by(ChangeProposal.id.desc())
+            .limit(WAITING_SCANNED)
         )
         return [_proposal(row) for row in await self._session.scalars(query)]
 

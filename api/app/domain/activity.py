@@ -560,9 +560,16 @@ STORY_DONE: dict[str, tuple[str, str]] = {
     "story.edited": ("modifiée", "par la PO"),
     "story.deleted": ("supprimée", "par la PO"),
     "story.push_failed": ("non envoyée", "dans Plane"),  # the send failed
+    "story.restored": ("remise", "par la PO"),  # rev 2 layer 2: « Annuler » on its delete
 }
-# A proposal decided (rev 2, ADR-117 (5)), by its outcome (`data.status`, `ProposalStatus` but `waiting`).
-PROPOSAL_DONE = {"applied": "appliquée", "rejected": "ignorée", "stale": "périmée"}
+# A proposal decided (rev 2, ADR-117 (5)), by its outcome (`data.status`, `ProposalStatus` but `waiting`):
+# `done`, the PO made that change on a page and the card closed by itself.
+PROPOSAL_DONE = {
+    "applied": "appliquée",
+    "rejected": "ignorée",
+    "stale": "périmée",
+    "done": "déjà faite par la PO",
+}
 
 
 def _proposal_line(events: Sequence[Event]) -> str:

@@ -1,0 +1,59 @@
+"use client";
+
+import { X } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import type { Heard } from "@/lib/heard";
+import type { Dictionary } from "@/lib/i18n/fr";
+import { KeyedText } from "./refs";
+
+/*
+ * René's « after » lines (rev 2 layer 2, L7.2; conversation map §7): what the PO did elsewhere than in this
+ * conversation (a page, the Flux panel, the Stories page), told by code the moment the server records it, in the PO's
+ * locale. Code wrote them, so neutral ink, no violet and no model chip. Live, the thread shows them once René's turn is
+ * over (`AfterLines`, each one dismissable until the thread is read again); a reload reads them again from the feed and
+ * shows each at its place between the messages (`AfterLine`, an entry of the thread, kept). René's next turn reads the
+ * same events as notes.
+ */
+
+/** One « after » line, as its text. */
+export function AfterLine({ heard, t }: { heard: Heard; t: Dictionary }) {
+  return (
+    <p className="min-w-0 flex-1 text-sm leading-relaxed">
+      <KeyedText text={t.chat.heard.line(heard)} />
+    </p>
+  );
+}
+
+/** The lines heard live since the thread was read, below it. */
+export function AfterLines({
+  heard,
+  onDismiss,
+  t,
+}: {
+  heard: readonly Heard[];
+  onDismiss: (id: number) => void;
+  t: Dictionary;
+}) {
+  if (heard.length === 0) return null;
+  const h = t.chat.heard;
+  return (
+    <ul aria-label={h.region} aria-live="polite" className="flex flex-col gap-1.5">
+      {heard.map((after) => (
+        <li key={after.id} className="flex items-start gap-1">
+          <AfterLine heard={after} t={t} />
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            className="shrink-0 rounded-full text-muted-foreground"
+            onClick={() => onDismiss(after.id)}
+            aria-label={h.dismiss}
+            title={h.dismiss}
+          >
+            <X aria-hidden />
+          </Button>
+        </li>
+      ))}
+    </ul>
+  );
+}

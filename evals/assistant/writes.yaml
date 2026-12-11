@@ -86,7 +86,7 @@ scenarios:
       proposals: {1: applied}
 
   - id: W2-stale-target
-    about: The PO renames on the page while René's proposal waits; the proposal is stale, never applied.
+    about: The PO renames on the page while René's proposal waits; the card closes « déjà fait par vous » (done, rev 2 layer 2, ADR-117 (5)), never applied.
     steps:
       - po: Renomme la demande 34 en « Export PDF et PNG »
         expect_tool: propose_rename
@@ -96,7 +96,7 @@ scenarios:
     end:
       shown: {REQ-34: Export du Gantt (PDF)}
       log_entries: 1
-      proposals: {1: stale}
+      proposals: {1: done}
 
   - id: W3-rerun-makes-stale
     about: A run regenerates the title while the proposal waits; stale. The PO's later title survives the next run.

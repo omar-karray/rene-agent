@@ -4,7 +4,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { ChatEntry } from "./assistant.ts";
-import { labelOf, linkKeys, segments, threadLabels, toolLabel, type ToolWords } from "./chat-view.ts";
+import { labelOf, linkKeys, segments, threadLabels, toolLabel, unheard, type ToolWords } from "./chat-view.ts";
+import type { Heard } from "./heard.ts";
 
 const WORDS: ToolWords = {
   names: { get_items: "Lecture de fiches", list_items: "Liste", count_items: "Comptage", search: "Recherche" },
@@ -89,4 +90,29 @@ test("a checked key written in the text becomes a link to itself", () => {
 test("links, code spans and unchecked keys stay as written", () => {
   const text = "Voir [SSO SAML](REQ-12), `REQ-12`, REQ-99 et XREQ-12.";
   assert.equal(linkKeys(text, new Set(["REQ-12"])), text);
+});
+
+// René's « after » lines (rev 2 layer 2): a line the thread holds sits at its place between the turns, and the same line
+// heard live is not shown twice below the thread.
+function told(id: number): Heard {
+  return { id, type: "story.deleted", refs: ["US-9"], operation: null, status: null, proposed: false, planeRef: null, at: "" };
+}
+
+test("a kept line is its own row between the turns", () => {
+  const entries: ChatEntry[] = [
+    { kind: "user", turn: 1, text: "?", at: null },
+    { kind: "after", turn: 1, heard: told(51) },
+    { kind: "user", turn: 2, text: "?", at: null },
+  ];
+  assert.deepEqual(
+    segments(entries).map((s) => (s.kind === "entry" ? s.entry.kind : s.kind)),
+    ["user", "after", "user"],
+  );
+});
+
+test("a line the thread holds is not shown again live", () => {
+  const live = [told(51), told(52)];
+  const entries: ChatEntry[] = [{ kind: "after", turn: 1, heard: told(51) }];
+  assert.deepEqual(unheard(live, entries).map((h) => h.id), [52]);
+  assert.equal(unheard(live, []), live);
 });

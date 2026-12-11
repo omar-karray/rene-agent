@@ -8,7 +8,8 @@
 |                                             | process (`start_turn`), so a closed tab never stops it       |
 | `GET /assistant/threads/{id}/events`        | server-sent events of the current turn, then live            |
 | `DELETE /assistant/threads/{id}/turn`       | stops the running turn                                       |
-| `GET /assistant/threads/{id}`               | what the PO saw, whether a turn runs, the last `seq`         |
+| `GET /assistant/threads/{id}`               | what the PO saw, whether a turn runs, the last `seq`; René's |
+|                                             | « after » lines at their place (`after_lines.py`)            |
 | `GET`, `PUT /assistant/threads/{id}/focus`  | the focus the chips show and edit (ADR-061)                  |
 | `GET /assistant/skills`                     | the skills the PO may start: name, title, description,       |
 |                                             | command (ADR-091)                                            |
@@ -56,11 +57,13 @@ from dataclasses import replace
 from datetime import UTC, datetime
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Body, Header, HTTPException, Query, Response
+from fastapi import APIRouter, Body, Depends, Header, HTTPException, Query, Response
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, model_validator
 
+from app.activity.log import ActivityLog, get_activity_log
 from app.activity.scope import acting_user
+from app.assistant.after_lines import with_after_lines
 from app.assistant.checkpoint import (
     FocusError,
     read_entries,
@@ -97,6 +100,8 @@ log = logging.getLogger(__name__)
 
 
 router = APIRouter(prefix="/assistant", tags=["assistant"])
+
+Activity = Annotated[ActivityLog, Depends(get_activity_log)]
 
 
 def _now() -> datetime:
@@ -335,9 +340,12 @@ async def stop_turn(thread_id: str, hub: Hub, threads: Threads) -> dict[str, boo
 
 
 @router.get("/threads/{thread_id}")
-async def get_thread(thread_id: str, hub: Hub, ctx: Ctx, llm: Router, threads: Threads) -> ThreadState:
-    """What the PO saw of the thread, whether a turn runs, and the chat's provider. 404 for another person's
-    thread, and for a thread with no message that this process did not create."""
+async def get_thread(
+    thread_id: str, hub: Hub, ctx: Ctx, llm: Router, threads: Threads, activity: Activity
+) -> ThreadState:
+    """What the PO saw of the thread, with René's « after » lines at their place (`after_lines.py`), whether a
+    turn runs, and the chat's provider. 404 for another person's thread, and for a thread with no message that
+    this process did not create."""
     await _owned(hub, threads, thread_id)
     thread = await read_thread(ctx, thread_id)
     if thread is None and not hub.known(thread_id):
@@ -348,7 +356,11 @@ async def get_thread(thread_id: str, hub: Hub, ctx: Ctx, llm: Router, threads: T
         running=hub.running(thread_id),
         turn_id=turn,
         last_seq=seq,
-        entries=[] if thread is None else thread.entries,
+        entries=[]
+        if thread is None
+        else await with_after_lines(
+            thread.entries, activity=activity, thread=await threads.get(thread_id), owner=acting_user()
+        ),
         provider=await llm.provider_for("assistant"),
     )
 

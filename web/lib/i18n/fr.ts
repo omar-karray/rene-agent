@@ -59,6 +59,7 @@ import type { ThemeChoice } from "../theme";
 import type { Locale } from "./locale";
 import type { NoticeGraph, NoticeOutcome } from "../activity";
 import { formatKey } from "../keys";
+import { HEARD_FR } from "./heard-fr";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;
 
@@ -1222,6 +1223,7 @@ export const fr = {
         return `${what} ${ref} a été interrompue : que s'est-il passé ?`;
       },
     },
+    heard: HEARD_FR,
     history: {
       open: "Conversations précédentes",
       title: "Conversations",
@@ -1799,6 +1801,7 @@ export const fr = {
         applied: "appliquée",
         rejected: "ignorée",
         stale: "périmée",
+        done: "déjà fait par vous",
       } satisfies Record<ProposalStatus, string>,
       before: "Avant",
       after: "Après",
@@ -1816,6 +1819,7 @@ export const fr = {
       applied: (title: string) => `Appliqué : « ${title} ».`,
       rejected: "Ignorée : rien n'a changé.",
       stale: `Périmée : le titre a changé depuis la proposition, rien n'a été appliqué. Demandez à ${BRAND.name} de proposer à nouveau.`,
+      done: "Déjà fait par vous sur une page : cette proposition est close, rien de plus à appliquer.",
       undo: "Annuler le renommage",
       undone: "Renommage annulé.",
       open: (key: string) => `Ouvrir ${key}`,
@@ -2099,6 +2103,7 @@ export const fr = {
         skipped: (n: number) => plural(n, "passée", "passées"),
         stale: (n: number) => plural(n, "périmée", "périmées"),
         reread: (n: number) => plural(n, "réanalysée", "réanalysées"),
+        done: (n: number) => `${n} déjà ${n > 1 ? "faites" : "faite"} par vous`,
       } satisfies Record<GuidedOutcome, (n: number) => string>,
       tallyLabel: "Vos décisions",
       notes: {

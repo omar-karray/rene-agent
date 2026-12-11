@@ -100,7 +100,18 @@ def test_rev2_adds_the_operations_of_the_one_action_set() -> None:
 def test_rev2_adds_the_activity_kinds_rene_hears() -> None:
     added = set(vocabulary.ACTIVITY_TYPES) - set(ACTIVITY_BEFORE_REV2)
     platform = {"provider.added", "provider.key_set", "model.verified", "model.assigned"}  # ADR-121
-    assert added - platform == {"proposal.decided", "story.edited", "story.deleted", "story.push_failed"}
+    assert added - platform == {
+        "proposal.decided",
+        "story.edited",
+        "story.deleted",
+        "story.push_failed",
+        "story.restored",  # layer 2
+    }
+
+
+def test_layer_2_adds_the_card_the_po_did_on_a_page() -> None:
+    """ADR-117 (5): a card closes « déjà fait par vous » (`done`), distinct from « périmée » (`stale`)."""
+    assert vocabulary.PROPOSAL_STATUSES == ("waiting", "applied", "rejected", "stale", "done")
 
 
 @pytest.mark.parametrize(

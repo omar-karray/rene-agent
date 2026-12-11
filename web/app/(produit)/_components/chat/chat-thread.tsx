@@ -13,8 +13,9 @@ import {
   type RefOption,
 } from "@/lib/assistant";
 import type { RunNotice } from "@/lib/activity";
+import type { Heard } from "@/lib/heard";
 import { useChatModel } from "@/lib/chat-model";
-import { segments } from "@/lib/chat-view";
+import { segments, unheard } from "@/lib/chat-view";
 import { GUIDED_TOOL, type GuidedButton } from "@/lib/guided";
 import { usableChoice } from "@/lib/health";
 import type { Dictionary } from "@/lib/i18n/fr";
@@ -25,6 +26,7 @@ import { Entry, ToolGroup } from "./chat-entry";
 import { ModelControl, TokenControl, useLlmHealth } from "./composer-controls";
 import { MentionList, useMentionPicker } from "./mention-picker";
 import { AnswerMarkdown, RefLinks } from "./refs";
+import { AfterLines } from "./after-lines";
 import { RunNotices } from "./run-notices";
 import { SkillBanner, SlashList, useCommandSkill, useSlashPicker } from "./skill-bar";
 import { SubjectBar, useSubject } from "./subject-bar";
@@ -32,6 +34,7 @@ import { SubjectBar, useSubject } from "./subject-bar";
 const STICK_PX = 48; // within this of the bottom, new lines keep the view at the bottom
 const HINT_ID = "chat-composer-hint"; // the keys, described to the textarea
 const NO_NOTICES: readonly RunNotice[] = []; // one array: the scroll effect does not rerun at every render
+const NO_HEARD: readonly Heard[] = [];
 
 export type ChatThreadProps = {
   /** The thread and its live stream (`useAssistant`), owned by the caller, which hooks its own `onEvent`. */
@@ -57,6 +60,13 @@ export type ChatThreadProps = {
   notices?: readonly RunNotice[];
   /** Hides a notice; without it no notice is shown (the console's panel). */
   onDismissNotice?: (id: number) => void;
+  /**
+   * What the PO did elsewhere (rev 2 layer 2, L7.2), heard live: René's « after » lines, after his turn. Once the thread
+   * is read again, it holds them at their place, and they are not shown twice.
+   */
+  heard?: readonly Heard[];
+  /** Hides an « after » line; without it none is shown (the console's panel). */
+  onDismissHeard?: (id: number) => void;
   /** Lends the thread's send to the frame (the product's `ChatApi.ask`); returns the unregister. */
   registerSend?: (send: (text: string) => boolean) => () => void;
 };
@@ -83,6 +93,8 @@ export function ChatThread({
   readOnly = false,
   notices = NO_NOTICES,
   onDismissNotice,
+  heard = NO_HEARD,
+  onDismissHeard,
   registerSend,
 }: ChatThreadProps) {
   const locale = useLocale();
@@ -105,7 +117,7 @@ export function ChatThread({
   useLayoutEffect(() => {
     const el = log.current;
     if (el && stick.current) el.scrollTop = el.scrollHeight;
-  }, [assistant.chat, frameKey, notices]);
+  }, [assistant.chat, frameKey, notices, heard]);
 
   // The PO's own model for the chat, sent with each message when it can answer; else the console's (ADR-062).
   const choice = useChatModel();
@@ -194,6 +206,8 @@ export function ChatThread({
           )
         )}
         {live && <LiveTurn live={live} t={t} />}
+        {/* René's « after » lines wait for the end of his turn (conversation map §7). */}
+        {!readOnly && onDismissHeard && !running && <AfterLines heard={unheard(heard, entries)} onDismiss={onDismissHeard} t={t} />}
         {!readOnly && onDismissNotice && (
           <RunNotices notices={notices} busy={running} onAsk={send} onDismiss={onDismissNotice} t={t} />
         )}

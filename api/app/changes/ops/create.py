@@ -13,6 +13,7 @@ all name it `REQ-n` first; a proposal the PO ignores leaves a gap in the ids, no
   proposed makes the proposal stale (its facts changed), never moved by surprise.
 - Writes: the request (René's title and description; the PO's own title when she edited it, « Modifier »), in
   its theme if named, its needs, and the keep mark (and on the theme): she accepted it, so a reset keeps it.
+  The keep mark goes on each request a need left too, as `release` does: a reset keeps it without that need.
   Its centroid and evidence follow its needs, and so do the requests they left. It is saved with no backlog
   check: the next automated run matches it to the backlog.
 - Inverse: each need back where it was (its request, open, or set aside as it was) and the request deleted,
@@ -155,6 +156,7 @@ class Create(Defaults):
                 SetNeeds(ids, target.id),
                 Keep(target),
                 *((Keep(Target("theme", theme.id)),) if theme is not None else ()),
+                *(Keep(Target("request", r)) for r in sources),
             ),
             refresh=(target.id, *sources),
         )

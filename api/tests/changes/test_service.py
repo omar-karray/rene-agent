@@ -170,15 +170,20 @@ def test_two_decisions_at_once_apply_once() -> None:
     assert len(memory.entries) == 1
 
 
-def test_a_target_changed_since_makes_the_proposal_stale() -> None:
+def test_the_same_change_made_on_a_page_closes_the_card_done() -> None:
+    """ADR-117 (5): the PO renames on the page the request René's card renames: the card is done (« déjà fait
+    par vous »), not stale; a card on another target stays waiting."""
     memory = store()
     changes = Changes(memory)
 
     async def scenario() -> None:
         proposal_id = await proposed(changes)
+        other = await proposed(changes, target=TH, title="Exports")
         await changes.rename_now(REQ, "Renommée à l'écran")  # the PO, on the page, meanwhile
+        still = await changes.proposal(other)
+        assert still is not None and still.status == "waiting"
         view = await changes.decide(proposal_id, Decision(action="apply"))
-        assert (view.status, view.applied) == ("stale", None)
+        assert (view.status, view.applied) == ("done", None)
 
     run(scenario())
     assert memory.naming(REQ).own == "Renommée à l'écran" and len(memory.entries) == 1
@@ -336,12 +341,19 @@ def test_each_change_tells_the_feed_who_did_it_and_what_it_touched() -> None:
     changes = Changes(memory)
 
     async def scenario() -> None:
-        await changes.decide(await proposed(changes), Decision(action="apply"))  # René's, accepted
+        # René's, accepted on its card in the conversation that shows it
+        await changes.decide(await proposed(changes), Decision(action="apply"), thread_id=THREAD)
         entry = await changes.rename_now(TH, "Exports")  # the PO's, on screen
         await changes.undo(entry.id)
 
     run(scenario())
-    applied, renamed, undone = memory.events
+    applied, decided, renamed, undone = memory.events
+    assert (decided.type, decided.actor, decided.thread_id, decided.data["status"]) == (
+        "proposal.decided",
+        "po",
+        THREAD,
+        "applied",
+    )
     assert (applied.type, applied.actor, applied.refs, applied.thread_id) == (
         "change.applied",
         "rene",
@@ -359,12 +371,16 @@ def test_each_change_tells_the_feed_who_did_it_and_what_it_touched() -> None:
     assert "Exports" not in repr(memory.events)  # titles stay in the log, never in the feed
 
 
-def test_a_rejected_proposal_tells_the_feed_nothing() -> None:
+def test_a_rejected_proposal_tells_the_feed_its_decision_only() -> None:
+    """L7.1: no change, but the decision is heard (`proposal.decided`, ignored); decided from a page (the
+    Flux panel), it names no conversation."""
     memory = store()
     changes = Changes(memory)
 
     async def scenario() -> None:
-        await changes.decide(await proposed(changes), Decision(action="reject"))
+        await changes.decide(await proposed(changes), Decision(action="reject"), via="screen")
 
     run(scenario())
-    assert memory.events == []
+    (decided,) = memory.events
+    assert (decided.type, decided.refs, decided.thread_id) == ("proposal.decided", ("REQ-34",), None)
+    assert decided.data == {"status": "rejected", "operation": "rename", "proposal_id": 1, "via": "screen"}

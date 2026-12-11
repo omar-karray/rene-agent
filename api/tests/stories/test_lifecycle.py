@@ -227,6 +227,7 @@ def test_undo_gives_the_draft_back_waiting_where_it_stood() -> None:
     restored = run(restore_story(world.context(), 1))
 
     assert restored.deleted_at is None
+    assert world.store.events[-1] == ("story.restored", 1)  # heard by René (rev 2 layer 2, L7.1)
     assert [(s.story_id, s.waiting) for s in run(list_stories(world.context()))] == [(1, True)]
     assert run(resume_story(world.context(), 1, APPROVE)).status == "pushed"
 

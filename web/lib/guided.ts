@@ -15,7 +15,8 @@ export type GuidedStatus = "idle" | "waiting" | "paused" | "running" | "crashed"
 /** `po`: « Arrêter »; `provider`: the model server stopped answering; `quiet`: a breath between feedback. */
 export type PauseReason = "po" | "provider" | "quiet";
 /** What became of one proposal (`queue.Outcome`). */
-export type GuidedOutcome = "applied" | "edited" | "rejected" | "stale" | "skipped" | "reread";
+/** `done`: the PO made the card's change on a page meanwhile (rev 2, « déjà fait par vous »). */
+export type GuidedOutcome = "applied" | "edited" | "rejected" | "stale" | "skipped" | "reread" | "done";
 /** What the PO is told of a feedback besides its proposals (`queue.Note`). */
 export type GuidedNote = "read_failed" | "kept" | "nothing_to_place" | "flagged" | "flagged_only" | "recovered";
 /** The PO's answers: on the card (apply, edit, reject, reread), or beside it (skip, stop). */
@@ -53,7 +54,15 @@ export type GuidedView = {
   run_id: number | null;
 };
 
-export const OUTCOMES: readonly GuidedOutcome[] = ["applied", "edited", "rejected", "skipped", "stale", "reread"];
+export const OUTCOMES: readonly GuidedOutcome[] = [
+  "applied",
+  "edited",
+  "rejected",
+  "skipped",
+  "stale",
+  "reread",
+  "done",
+];
 
 /** The tally as the panel lists it: the outcomes that happened, in a fixed order. */
 export function tallyItems(tally: GuidedView["tally"]): { outcome: GuidedOutcome; n: number }[] {

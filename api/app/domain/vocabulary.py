@@ -58,8 +58,10 @@ ChangeOperation = Literal[
     "bug_severity",
     "reclassify",
 ]
-# A proposal waits for the PO, then is applied, rejected, or stale (its target changed since it was proposed).
-ProposalStatus = Literal["waiting", "applied", "rejected", "stale"]
+# A proposal waits for the PO, then is applied, rejected, or stale (its target changed since it was proposed);
+# or done (rev 2, layer 2, ADR-117 (5)): the PO made that very change on a page meanwhile, so the card closes
+# « déjà fait par vous », never « périmée », and can no longer be applied.
+ProposalStatus = Literal["waiting", "applied", "rejected", "stale", "done"]
 # Who made a change, and through what: the PO (on a screen, or by accepting René's proposal in the chat), René
 # (never alone: always a proposal the PO accepted), or the automated pipeline (a run).
 ChangeActor = Literal["po", "rene", "pipeline"]
@@ -99,6 +101,8 @@ ActivityType = Literal[
     "provider.key_set",
     "model.verified",
     "model.assigned",
+    # Rev 2 layer 2 (L7.1): a deleted story put back (« Annuler » on its delete).
+    "story.restored",
 ]
 ActivityActor = Literal["po", "rene", "pipeline", "system"]
 

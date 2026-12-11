@@ -25,6 +25,7 @@ import {
   type Selection,
 } from "@/lib/assistant";
 import type { RunNotice } from "@/lib/activity";
+import type { Heard } from "@/lib/heard";
 import { GUIDED_KEY, GUIDED_READING_KEY, GUIDED_TOOL } from "@/lib/guided";
 import { useHistorySync } from "./chat-history";
 import { useRunNotices } from "./run-notices";
@@ -77,6 +78,9 @@ type ChatApi = {
   /** Runs that ended while the conversation was open (ADR-064): chips the PO may click to ask René, never sent alone. */
   notices: readonly RunNotice[];
   dismissNotice: (id: number) => void;
+  /** What the PO did elsewhere, René's « after » lines heard live (rev 2 layer 2, L7.2), newest last. */
+  heard: readonly Heard[];
+  dismissHeard: (id: number) => void;
   page: Page;
   /** What the PO has open on the page (a feedback, a theme, a request, a story), sent with each message. */
   selection: Selection | null;
@@ -254,7 +258,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   const onNotice = useCallback(() => {
     if (readPrefs().mode !== "open") setUnread(true);
   }, []);
-  const { notices, dismiss: dismissNotice } = useRunNotices(assistant.threadId, onNotice);
+  const { notices, dismiss: dismissNotice, heard, dismissHeard } = useRunNotices(assistant.threadId, onNotice);
 
   // Focus follows the PO's own moves (not a reload): the composer when opened, the pill when reduced.
   const focusNext = useRef<ChatMode | null>(null);
@@ -359,6 +363,8 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       unread,
       notices,
       dismissNotice,
+      heard,
+      dismissHeard,
       page,
       selection,
       setSelection,
@@ -382,6 +388,8 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       unread,
       notices,
       dismissNotice,
+      heard,
+      dismissHeard,
       page,
       selection,
       announcement,

@@ -243,6 +243,8 @@ export function ChatWindow() {
             frameKey={where.kind}
             notices={chat.notices}
             onDismissNotice={chat.dismissNotice}
+            heard={chat.heard}
+            onDismissHeard={chat.dismissHeard}
             registerSend={chat.registerSend}
           />
           {history && (

@@ -147,10 +147,20 @@ def test_a_need_held_in_another_request_may_be_taken_and_undo_puts_it_back() -> 
     entry = apply(memory, args)
     made = int(entry.target.key.removeprefix("REQ-"))
     left, new = request(memory, 34), request(memory, made)
-    assert left is not None and left.need_ids == (1,)  # like `place`: the request it left is not marked
+    assert left is not None and left.need_ids == (1,)
+    assert left.row.po_kept_at is not None  # like `release`: a reset keeps REQ-34 without need 2
     assert new is not None and new.need_ids == (2, 5)
     assert entry.detail.source is not None and entry.detail.source.key == "REQ-34"
     undo(memory, entry)
     back, opened = need(memory, 2), need(memory, 5)
     assert back is not None and back.request_id == 34 and opened is not None and opened.request_id is None
     assert request(memory, made) is None
+    source = request(memory, 34)
+    assert source is not None and source.need_ids == (1, 2)
+    assert source.row.po_kept_at is not None  # the PO's undo leaves the mark, as for `release`
+
+
+def test_a_request_made_of_open_needs_only_marks_no_other_request() -> None:
+    memory = ops_world()
+    apply(memory, CreateArgs(kind="feature", title="Export image", description="Une image.", needs=(5,)))
+    assert all(r.row.po_kept_at is None for r in (request(memory, 34), request(memory, 35)) if r is not None)

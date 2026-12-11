@@ -80,6 +80,29 @@ def test_a_turn_tells_what_happened_since_the_mark_then_moves_it() -> None:
     assert (quiet.block, quiet.mark) == (NOTHING, 4)
 
 
+def test_the_next_turn_reads_what_the_po_did_on_the_pages_as_notes() -> None:
+    """L7.3 (layer 2): « et maintenant ? » after a push from the Stories page knows the push; a card ignored
+    on the Flux panel, one the PO did on a page, a story deleted then put back: each a line, five at most."""
+    log = feed(
+        event(1, "story.pushed", "po", refs=("US-7", "REQ-34"), plane_ref="CAD-12"),
+        event(2, "proposal.decided", "po", refs=("BES-5",), status="rejected", operation="place"),
+        event(3, "proposal.decided", "po", refs=("REQ-9",), status="done", operation="rename"),
+        event(4, "story.deleted", "po", refs=("US-8", "REQ-35")),
+        event(5, "story.restored", "po", refs=("US-8", "REQ-35")),
+        event(6, "story.push_failed", "po", refs=("US-9", "REQ-36")),
+    )
+    awareness = asyncio.run(catch_up(log, 0, THREAD, new_thread=False))
+    assert awareness.block.splitlines() == [  # five lines at most (`DIGEST_LINES`), troubles first
+        "depuis le dernier message de la PO :",
+        "- story US-9 non envoyée dans Plane (REQ-36)",
+        "- story US-8 remise par la PO (REQ-35)",
+        "- story US-8 supprimée par la PO (REQ-35)",
+        "- 2 propositions décidées : REQ-9, BES-5",
+        "- story US-7 envoyée dans Plane (REQ-34)",
+    ]
+    assert awareness.mark == 6
+
+
 def test_the_digest_reads_the_runs_it_names_and_tells_what_they_made() -> None:
     log = window_log()
     awareness = asyncio.run(catch_up(log, 30, THREAD, new_thread=False))
