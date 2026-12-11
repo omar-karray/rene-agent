@@ -2098,14 +2098,12 @@ export const fr = {
    */
   auth: {
     title: "Connexion",
-    tagline: "le copilote des Product Owners de Cadenza",
+    tagline: BRAND.role.fr, // the line under the name (lib/brand.ts)
     fiction: "Cadenza est un éditeur SaaS fictif.",
     signIn: {
       form: "Connexion",
       username: "Identifiant ou e-mail",
       password: "Mot de passe",
-      show: "Afficher",
-      hide: "Masquer",
       showLabel: "Afficher le mot de passe",
       hideLabel: "Masquer le mot de passe",
       forgot: "Mot de passe oublié ?",

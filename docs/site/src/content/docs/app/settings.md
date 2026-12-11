@@ -75,7 +75,7 @@ Three controls sit in the header, beside the gear.
   - « Réglages » (Settings) opens this screen, like the gear.
   - « Se déconnecter » (Sign out) ends the session for René, Plane and the mailbox at once (one sign-in covers them all) and comes back to the sign-in page.
 
-  On a machine without the sign-in (a developer's stack) the avatar shows a person icon and the menu reads « Session locale » (Local session), « Pas de connexion sur cette machine » (No sign-in on this machine), with no sign-out. If the account cannot be read, the menu says « Compte indisponible » (Account unavailable).
+  On a machine without the sign-in (a developer's stack) the avatar shows a person icon and the menu reads « Session locale » (Local session), « Pas de connexion sur cette machine » (No sign-in on this machine). Its « Se déconnecter » opens René's own sign-in page in its « Vous êtes déconnecté. » (You are signed out) view: a preview of that page, which ends nothing, since there is no session to end. If the account cannot be read, the menu says « Compte indisponible » (Account unavailable).
 
 **Signing in.** On the public beta, every address of René opens on a sign-in page first. It carries René's « R » and is dark, like René itself. The user name and password are handed out by the owner; there is no self-service sign-up or password reset. A session lasts up to twelve hours, and ends after two hours without activity; « Remember me » on the sign-in page keeps it for a month on that browser.
 

@@ -13,7 +13,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { initials, roleOf, type Account } from "@/lib/account";
+import { initials, roleOf, signOutHref, type Account } from "@/lib/account";
 import { api } from "@/lib/api";
 import type { Dictionary } from "@/lib/i18n/fr";
 import { DICTIONARIES, type Locale } from "@/lib/i18n/locale";
@@ -26,7 +26,7 @@ type Words = Dictionary["shell"]["account"];
  * person, a link to the settings screen and the sign-out. In production the gate (Authelia) names the person
  * (`GET /api/me`): the avatar shows their initials, the menu their name, e-mail and role, and « Se déconnecter » is
  * Authelia's sign-out, which brings the browser back to René's sign-in. Locally there is no gate: « Session locale »,
- * no sign-out. Worded in the product's locale, or in `locale` when given (the console is English only, ADR-025).
+ * and « Se déconnecter » opens René's sign-in in its signed-out view (UI only: it ends nothing). Worded in the product's locale, or in `locale` when given (the console is English only, ADR-025).
  */
 export function AccountMenu({
   settingsHref,
@@ -44,6 +44,7 @@ export function AccountMenu({
   const account = me.data;
   const person = account?.gated ? account : null;
   const label = person ? a.openAs(person.name ?? person.username) : a.open;
+  const signOut = signOutHref(account);
   return (
     <DropdownMenu>
       <DropdownMenuTrigger aria-label={label} title={label} className={cn(HEADER_CONTROL, "w-8 px-0", className)}>
@@ -62,13 +63,21 @@ export function AccountMenu({
             {a.settings}
           </Link>
         </DropdownMenuItem>
-        {account?.logoutUrl && (
+        {signOut && (
           <DropdownMenuItem asChild>
-            {/* a full page load: Authelia's portal ends the session, then sends the browser back */}
-            <a href={account.logoutUrl}>
-              <LogOut aria-hidden />
-              {a.signOut}
-            </a>
+            {account?.gated ? (
+              // a full page load: Authelia's portal ends the session, then sends the browser back
+              <a href={signOut}>
+                <LogOut aria-hidden />
+                {a.signOut}
+              </a>
+            ) : (
+              // locally: René's sign-in in its signed-out view (UI only, there is no session to end)
+              <Link href={signOut}>
+                <LogOut aria-hidden />
+                {a.signOut}
+              </Link>
+            )}
           </DropdownMenuItem>
         )}
       </DropdownMenuContent>

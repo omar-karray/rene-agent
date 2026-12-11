@@ -8,9 +8,7 @@ export type SignInWords = {
   form: string;
   username: string;
   password: string;
-  /** The password field's toggle: its visible word, then what it does, for a screen reader. */
-  show: string;
-  hide: string;
+  /** The password field's toggle (an eye icon): what it does, for a screen reader and as its hover title. */
   showLabel: string;
   hideLabel: string;
   forgot: string;
@@ -32,8 +30,6 @@ export const SIGN_IN_WORDS_EN: SignInWords = {
   form: "Sign in",
   username: "Username or email",
   password: "Password",
-  show: "Show",
-  hide: "Hide",
   showLabel: "Show the password",
   hideLabel: "Hide the password",
   forgot: "Forgot password?",
