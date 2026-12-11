@@ -370,6 +370,7 @@
       "dropped_links": [],
       "fallback": false,
       "focus": {
+       "pinned": false,
        "primary": null,
        "skill": null,
        "working_set": []
@@ -1269,6 +1270,7 @@
       "dropped_links": [],
       "fallback": false,
       "focus": {
+       "pinned": false,
        "primary": {
         "id": 11,
         "type": "request"
@@ -1738,6 +1740,7 @@
       "dropped_links": [],
       "fallback": false,
       "focus": {
+       "pinned": false,
        "primary": {
         "id": 11,
         "type": "request"
@@ -2188,6 +2191,7 @@
       "dropped_links": [],
       "fallback": false,
       "focus": {
+       "pinned": false,
        "primary": null,
        "skill": null,
        "working_set": []
@@ -2612,6 +2616,7 @@
       "dropped_links": [],
       "fallback": false,
       "focus": {
+       "pinned": false,
        "primary": null,
        "skill": null,
        "working_set": []
@@ -3136,6 +3141,7 @@
       "dropped_links": [],
       "fallback": false,
       "focus": {
+       "pinned": false,
        "primary": {
         "id": "gantt",
         "type": "module"
@@ -3528,6 +3534,7 @@
       "dropped_links": [],
       "fallback": false,
       "focus": {
+       "pinned": false,
        "primary": {
         "id": 11,
         "type": "request"
@@ -4203,6 +4210,7 @@
       "dropped_links": [],
       "fallback": false,
       "focus": {
+       "pinned": false,
        "primary": {
         "id": 11,
         "type": "request"
@@ -4802,6 +4810,7 @@
       "dropped_links": [],
       "fallback": true,
       "focus": {
+       "pinned": false,
        "primary": {
         "id": 11,
         "type": "request"
@@ -5584,6 +5593,7 @@
       "dropped_links": [],
       "fallback": false,
       "focus": {
+       "pinned": false,
        "primary": {
         "id": 11,
         "type": "request"
@@ -6336,6 +6346,7 @@
       "dropped_links": [],
       "fallback": false,
       "focus": {
+       "pinned": false,
        "primary": {
         "id": 11,
         "type": "request"
@@ -6794,6 +6805,7 @@
       "dropped_links": [],
       "fallback": false,
       "focus": {
+       "pinned": false,
        "primary": {
         "id": 11,
         "type": "request"
@@ -7259,6 +7271,7 @@
       "dropped_links": [],
       "fallback": false,
       "focus": {
+       "pinned": false,
        "primary": {
         "id": 11,
         "type": "request"
@@ -7942,6 +7955,7 @@
       "dropped_links": [],
       "fallback": false,
       "focus": {
+       "pinned": false,
        "primary": {
         "id": 11,
         "type": "request"
@@ -8113,6 +8127,7 @@
       "dropped_links": [],
       "fallback": false,
       "focus": {
+       "pinned": false,
        "primary": {
         "id": 11,
         "type": "request"
@@ -8719,6 +8734,7 @@
       "dropped_links": [],
       "fallback": false,
       "focus": {
+       "pinned": false,
        "primary": {
         "id": "gantt",
         "type": "module"
@@ -8912,6 +8928,14 @@
        "index": 1,
        "text": "/organiser REQ-12 et REQ-11 disent la même chose",
        "type": "user"
+      },
+      {
+       "by": "po",
+       "line": null,
+       "name": "organiser",
+       "pinned": false,
+       "reason": "start",
+       "type": "skill"
       },
       {
        "args": {
@@ -9532,6 +9556,7 @@
       "dropped_links": [],
       "fallback": false,
       "focus": {
+       "pinned": false,
        "primary": {
         "id": 12,
         "type": "request"
@@ -9923,6 +9948,7 @@
       "dropped_links": [],
       "fallback": false,
       "focus": {
+       "pinned": false,
        "primary": {
         "id": 12,
         "type": "request"

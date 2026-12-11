@@ -11,6 +11,10 @@ session again, never applied by the chat.
 The feedback being analysed becomes the focus's subject (the PO moved the session to it): « ce retour » in her
 next question points at it, and it is citable, with the request a need would join. The proposal the thread
 shows is kept (`guided_shown`): a typed « oui » answers that card, and only while it is the session's.
+
+The skill ends with the session (rev 2 L6.3, `end_event`): once its queue went through, or on « Arrêter »,
+the thread leaves « Analyser les retours » and René says so (« Je quitte le mode Analyse. »), unless the PO
+pinned it. The session itself stays where it is: the « Reprendre » button, or `/analyser`, takes it on.
 """
 
 from collections.abc import Mapping, Sequence
@@ -18,7 +22,7 @@ from typing import Any, cast
 
 from app.assistant.answers.answer import wire
 from app.assistant.graph.binding import SKILL_SETS, active_skill
-from app.assistant.graph.events import say, status
+from app.assistant.graph.events import say, status, tell_skill
 from app.assistant.graph.state import AssistantState, Context
 from app.assistant.guided.drive import DECISIONS, Driven, drive
 from app.assistant.guided.lines import payload, refs_of, session_note, step_text
@@ -27,6 +31,8 @@ from app.assistant.guided.port import GuidedSession
 from app.assistant.memory.focus import focus_of, start_turn
 from app.assistant.refs import ObjectRef, Refs, RefType
 from app.assistant.skills.commands import command_in
+from app.assistant.skills.model import EndEvent
+from app.assistant.skills.switch import end_skill
 from app.assistant.tools.result import merge_refs
 from app.assistant.tools.sets.toolset import ToolSet
 from app.changes.service import ProposalView
@@ -82,14 +88,31 @@ async def guide(state: AssistantState, runtime: Context) -> AssistantState:
     said = await say(ctx, state["turn"], shown, None)
     focus = focus_of(state)
     feedback = [r for r in refs if r.type == "feedback"]
+    focus = start_turn(focus, named=feedback) if feedback else focus
+    if (event := end_event(driven)) is not None:  # the skill ends here, unless the PO pinned it (L6.3)
+        focus, change = end_skill(focus, event)
+        if change is not None:
+            said = {**said, "entries": [*said["entries"], await tell_skill(ctx, state["turn"], change)]}
     return {
         **said,
-        "focus": (start_turn(focus, named=feedback) if feedback else focus).to_state(),
+        "focus": focus.to_state(),
         "seen": cast(dict[str, list[int]], citable(refs)),
         "guided_shown": on_screen if view is not None else state.get("guided_shown"),
         "guided_next": _named_next(driven, state.get("guided_next")),
         "guided_asked": None if driven.asked is None else driven.asked.model_dump(mode="json"),
     }
+
+
+def end_event(driven: Driven) -> EndEvent | None:
+    """The skill's end event the step is (rev 2 L6.3): « Arrêter » went through (`analysis_stopped`), or the
+    queue went through (`analysis_done`); None for any other step, and for one that moved nothing."""
+    if driven.refused is not None or driven.asked is not None:
+        return None
+    if driven.move == "stop":
+        return "analysis_stopped"
+    if driven.view is not None and driven.view.status == "done":
+        return "analysis_done"
+    return None
 
 
 async def _answered(port: GuidedSession | None, driven: Driven) -> ProposalView | None:

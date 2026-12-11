@@ -7,6 +7,9 @@ An answer code wrote (a guided step, a question code asks, a fallback: no model)
 transcript marked as code's (`CODE_AUTHOR`), so the history gives it to the model as a note under the PO's
 message, never as words René said (rev 2 rule 3, ADR-112): a model reading « C'est fait : la demande … est
 créée » as its own line imitates it with no tool call (thread 99da089d).
+
+A change of the thread's skill (`skills/switch.py`, rev 2 L6) is neither: a `skill` event and an entry in the
+thread (`tell_skill`), never a message of the transcript.
 """
 
 from typing import Any
@@ -16,6 +19,7 @@ from langchain_core.messages import AIMessage, ToolMessage
 
 from app.assistant.graph.state import AssistantContext, AssistantState
 from app.assistant.memory.history import CODE_AUTHOR
+from app.assistant.skills.switch import SkillChange
 from app.assistant.tools.result import ToolResult, labels_of
 from app.assistant.tools.tool import render_result, without_seed_keys
 
@@ -41,6 +45,12 @@ async def say(
     entry = {"kind": "answer", "turn": turn, "at": at, **shown, "usage": usage}
     said = AIMessage(shown["text"], name=CODE_AUTHOR) if by_code(shown) else AIMessage(shown["text"])
     return {"messages": [said], "entries": [entry]}
+
+
+async def tell_skill(ctx: AssistantContext, turn: int, change: SkillChange) -> dict[str, Any]:
+    """A change of the thread's skill, sent live (`skill` event); returns the thread's entry for it."""
+    await ctx.emit(change.event())
+    return change.entry(turn, ctx.clock().isoformat(timespec="seconds"))
 
 
 def tool_chip(call_id: str, name: str, result: ToolResult, ms: int, error: str | None) -> dict[str, Any]:

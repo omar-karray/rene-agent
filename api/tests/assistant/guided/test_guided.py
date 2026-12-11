@@ -19,7 +19,7 @@ from langchain_core.messages import AIMessage, HumanMessage
 from app.analysis.guided import session
 from app.analysis.guided.graph import GuidedContext
 from app.analysis.guided.routes import get_guided_context, refuse_while_busy
-from app.assistant.checkpoint import read_focus, read_thread
+from app.assistant.checkpoint import read_focus, read_thread, write_pin
 from app.assistant.graph.build import GRAPH
 from app.assistant.graph.state import AssistantContext
 from app.assistant.guided.moves import GuidedButton, Step, session_word, step_of
@@ -255,8 +255,10 @@ def test_stop_then_resume_comes_back_to_the_same_card_and_skip_passes_the_feedba
     chat.ask("Arrêter")
     assert chat.step()["view"]["status"] == "paused" and "Session arrêtée" in chat.text()
     assert "Il reste 2 retours dans la file." in chat.text() and chat.step()["remaining"] == 2
+    # « Arrêter » ends the skill (rev 2 L6.3): its « Reprendre » button takes the session on, and the skill
+    assert run(read_focus(chat.saver, THREAD)).skill is None
 
-    chat.ask("Reprendre")
+    chat.press("Reprendre", action="resume")
     assert (chat.step()["view"]["status"], chat.step()["view"]["proposal_id"]) == ("waiting", first)
     assert "proposition 1 sur 2" in chat.text()
 
@@ -376,6 +378,7 @@ def test_a_refused_title_a_resume_with_nothing_stopped_and_oui_with_nothing_wait
     chat.ask("Reprendre")
     assert chat.step()["refused"] == "not_paused"
 
+    run(write_pin(chat.context(), THREAD, True))  # pinned: the skill outlives its queue (rev 2 L6.3)
     chat.ask("oui")  # applies the one card; the queue is done
     assert chat.step()["view"]["status"] == "done"
     chat.ask("oui")

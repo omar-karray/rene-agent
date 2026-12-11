@@ -191,7 +191,7 @@ def test_the_focus_is_read_and_set_between_turns_and_the_next_turn_reads_it() ->
     for client in connect(chat):
         thread = thread_of(client)
         empty = client.get(f"/assistant/threads/{thread}/focus").json()
-        assert empty == {"primary": None, "working_set": [], "skill": None}
+        assert empty == {"primary": None, "working_set": [], "skill": None, "pinned": False}
         edit = {"primary": {"type": "theme", "id": 1}, "working_set": [{"type": "request", "id": 11}]}
         put = client.put(f"/assistant/threads/{thread}/focus", json=edit)
         assert put.status_code == 200

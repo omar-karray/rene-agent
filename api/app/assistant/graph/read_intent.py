@@ -27,6 +27,12 @@ runs inside a skill the PO started, when writes are on: a skill keeps the base p
 rule 4). There the skill still leads: the turn always goes to the agent loop, with the skill's tools, the
 read recorded with why (`fallback`).
 
+**The read also loads a skill** (rev 2 L6.2, `skills/switch.py`): when it holds, a change whose objects
+(what the PO named or pointed at) match one skill's own trigger (`Skill.loads_on`) loads that skill for this
+turn and the next ones, and René says so (« Je passe en mode Analyse. », a `skill` event, code's line). A
+pinned skill stays: no switch, René says he stays, and the turn runs in it with the base proposals (L6.4). A
+question loads nothing; neither does a read that does not hold.
+
 Not read, the turn goes straight to the agent loop, as before TC.36: the router off
 (`AssistantContext.intent`, `ASSISTANT_INTENT`), a set it does not serve (v1: no `simulate_ranking`), or
 inside a skill with writes off (nothing to propose: the skill is their intent, ADR-091). The read lands in the
@@ -39,7 +45,7 @@ from typing import Any
 from langchain_core.messages import AIMessage
 
 from app.assistant.graph.binding import active_skill, bound_scope, bound_tools, scope_of
-from app.assistant.graph.events import code_call_id, status
+from app.assistant.graph.events import code_call_id, status, tell_skill
 from app.assistant.graph.hints import WHAT_IF_NOTE
 from app.assistant.graph.state import PAGE_LABEL, AssistantContext, AssistantState, Context, PageContext
 from app.assistant.intent import (
@@ -56,6 +62,9 @@ from app.assistant.intent import (
 )
 from app.assistant.memory.focus import focus_of, ref_of
 from app.assistant.refs import TYPE_LABEL, ObjectRef
+from app.assistant.skills.model import Skill
+from app.assistant.skills.registry import SKILLS
+from app.assistant.skills.switch import load_skill, skill_to_load
 from app.assistant.tools.sets.toolset import ToolSet
 from app.assistant.tools.tool import Tool
 from app.assistant.views import intent_report, log_budget
@@ -161,12 +170,11 @@ def _notes(reading: Reading, route: Route, notes: Sequence[str], proposal: str |
 
 
 async def read_intent(state: AssistantState, runtime: Context) -> AssistantState:
-    """The `read_intent` node: the PO's intent read (by code, else by the model), then the path: code's call
-    (`tools`, then `answer`) or the agent loop; inside a skill, always the loop."""
+    """The `read_intent` node: the PO's intent read (by code, else by the model), the skill it loads (if any),
+    then the path: code's call (`tools`, then `answer`) or the agent loop; inside a skill, always the loop."""
     ctx = runtime.context
     if not reads_intent(ctx, state):
         return {"next": "agent"}
-    skill = active_skill(state, ctx.toolset)
     asked, allowed = asked_of(state)
     reading = read_by_code(asked)
     reports: list[dict[str, Any]] = []
@@ -176,6 +184,8 @@ async def read_intent(state: AssistantState, runtime: Context) -> AssistantState
         log_budget(reports[-1], ctx.run_id)
         await status(ctx, "thinking")  # the read takes a model call: the PO sees René at work
         reading = await read_by_model(ctx.router, asked)
+    focus, change = load_skill(focus_of(state), _to_load(state, reading))
+    skill = active_skill({"focus": focus.to_state()}, ctx.toolset)
     # the tools this turn binds, by the read (`binding.SCOPE_BY_KIND`): code's paths call read tools only
     bound = bound_tools(
         ctx.toolset, ctx.writes, skill, scope_of(reading.kind, reading.source, reading.confidence)
@@ -190,13 +200,16 @@ async def read_intent(state: AssistantState, runtime: Context) -> AssistantState
     intent = intent_record(reading, route, fallback)
     await ctx.emit({"type": "intent", **intent})
     proposal = proposal_note(reading, ctx.toolset, bound, ctx.writes)
+    notes = _notes(reading, route, state.get("notes", []), proposal)
     out: AssistantState = {
         "intent": intent,
-        "notes": _notes(reading, route, state.get("notes", []), proposal),
+        "notes": notes if change is None or (said := change.note()) is None else [*notes, said],
         # the read's tokens count in the turn's usage (a code read made no call)
         **({"spent": [*state.get("spent", []), reading.tokens]} if reading.source == "model" else {}),
         **({"budget_log": [*state.get("budget_log", []), *reports]} if reports else {}),
     }
+    if change is not None:  # René's switch, or his stay in the pinned skill: said before his answer
+        out |= {"focus": focus.to_state(), "entries": [await tell_skill(ctx, state["turn"], change)]}
     if route != "agent":  # code's call: `tools` runs it, then the answer is written
         return {**out, **_code_call(*code_call_args(route, reading, state["question"]))}
     listed = about_call(reading, bound) if skill is None else None
@@ -204,6 +217,13 @@ async def read_intent(state: AssistantState, runtime: Context) -> AssistantState
         return {**out, "next": "agent"}
     # a question about the ranking or the bugs' triage: code reads that list first, then the agent loop
     return {**out, **_code_call(*listed, prefetch=True)}
+
+
+def _to_load(state: AssistantState, reading: Reading) -> Skill | None:
+    """The skill the read loads (`switch.skill_to_load`): by its kind and whether it holds, and the types of
+    what the PO named or pointed at in the message (`named`: never the screen's object read beside it)."""
+    named = [ref_of(r).type for r in state.get("named", [])]
+    return skill_to_load(reading.kind, reading.holds, named, SKILLS.values())
 
 
 def _code_call(name: str, args: dict[str, Any], *, prefetch: bool = False) -> AssistantState:

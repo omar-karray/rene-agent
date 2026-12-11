@@ -113,6 +113,17 @@ class Reading:
     tokens: Tokens | None = None  # the answering attempt's, as the provider reported them
     refused: str | None = None  # both attempts refused (rule 2): why; the turn goes to the agent loop
 
+    @property
+    def holds(self) -> bool:
+        """Whether the read holds (`read_holds`): what the tools bound and a skill's load go by."""
+        return read_holds(self.source, self.confidence)
+
+
+def read_holds(source: Source, confidence: Confidence | None) -> bool:
+    """Whether a read holds: code's own, or the model's at high or medium confidence. A low one, or a read
+    refused twice (no confidence), does not."""
+    return source == "code" or confidence in ("high", "medium")
+
 
 def read_by_code(asked: Asked) -> Reading | None:
     """The intent code's own rules read (`hints.code_intent`), with a what-if's one change
