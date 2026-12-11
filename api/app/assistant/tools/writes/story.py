@@ -1,11 +1,13 @@
 """Runs `draft_story`: a user story for a request, written by the stories graph and left waiting for the PO.
 
-Bounded three ways (ADR-045): the PO's own message must ask for a story (`asks_for_story`: an injected text
-in a tool result cannot start one), at most one per turn, and the request must be one the PO named or a tool
-showed before any customer text was read. When she named a request without asking, the refusal tells René to
-offer a draft and code records the offer (`NotAsked`): her short « oui » on the next message asks for that
-request's story, and only that one (ADR-091, owner rule C). No tool writes to Plane: a story reaches it only
-through the stories graph's own `interrupt()`, resumed by the PO (hard rule 4).
+Bounded by provenance, never by the PO's wording (ADR-045, ADR-112): at most one per turn, and the request
+must be one the PO named, selected, or a tool showed before any customer text was read (`ToolEnv.draftable`,
+rule 11). Whether she asks for one is the intent reader's reading of her message (`ToolEnv.asks_change`).
+When she named a request without asking, the refusal tells René to offer a draft and code records the offer
+(`NotAsked`): her short « oui » on the next message asks for that request's story, and code holds its key
+(`ToolEnv.confirmed_story`): whatever key the model types then, the offered request is drafted (ADR-112 (2),
+owner rule C). No tool writes to Plane: a story reaches it only through the stories graph's own `interrupt()`,
+resumed by the PO (hard rule 4).
 """
 
 import re
@@ -21,24 +23,6 @@ from app.core.llm import LLMOutputError, LLMUnavailable
 from app.stories.basis.select import NoNeedToShow
 from app.stories.store import NotAStory, RequestNotFound
 
-# The PO asks for a story in their own message: a draft is never started on a text read in a tool result.
-# An explicit ask (René v2.3 widened it, owner rule C): a making verb, then « story » / « user story » within
-# four words (« Rédige la story de… », « on peut lui créer une story en brouillon ? », « prépare-moi une user
-# story », « fais une story »); or a draft named as such (« un brouillon de story », « un draft de story »).
-# The verbs are their asking forms only (imperative, infinitive, present), never a past participle: « la story
-# créée hier », « ce qui a été fait pour la story » ask nothing. Neither « Rédige un résumé » nor « Quelles
-# stories attendent » nor « quelles stories sont en brouillon » asks for one.
-_MAKE = (
-    r"r[ée]dig\w*|[ée]cri(?:s|re|vez)|draft\w*|formalis\w*"
-    r"|cr[ée]e(?:r|z)?|cr[ée]ons|g[ée]n[èée]r(?:e|er|es|ez)|pr[ée]par(?:e|er|es|ez)|propos(?:e|er|es|ez)"
-    r"|fais|faites|faire(?=\W+(?:une?|la|les|des|sa|ma|cette)\W)"
-)
-STORY_INTENT = re.compile(
-    rf"\b(?:{_MAKE})\b(?:\W+\w+){{0,4}}?\W+(?:user\W+)?stor(?:y|ies)\b"
-    r"|\b(?:brouillon|draft)\W+(?:de|d|pour)\W+(?:\w+\W+)?(?:user\W+)?stor(?:y|ies)\b",
-    re.IGNORECASE,
-)
-
 # A short confirmation, the whole message (« oui », « vas-y », « fais-le », « ok go », « oui faites-le ») :
 # it asks for a story only when René offered one on the turn before (`ToolEnv.confirmed_story`).
 _YES = (
@@ -47,11 +31,6 @@ _YES = (
     r"|s'il\s+(?:te|vous)\s+pla[iî]t"
 )
 CONFIRMATION = re.compile(rf"\A\W*(?:(?:{_YES})\b\W*){{1,4}}\Z", re.IGNORECASE)
-
-
-def asks_for_story(text: str) -> bool:
-    """Whether the PO's message asks for a story (`STORY_INTENT`)."""
-    return STORY_INTENT.search(text) is not None
 
 
 def confirms(text: str) -> bool:
@@ -89,16 +68,33 @@ def _card_data(card: StoryCard, existing: bool) -> dict[str, Any]:
     }
 
 
+def offered(env: ToolEnv, request_id: int) -> int | None:
+    """The request René offers a story for when the PO did not ask: the one the model named if a write may
+    name it, else the conversation's subject when it is such a request (the model typed another key, the
+    beta's thread 3921ae00); None: nothing to offer on a key a customer text may have chosen."""
+    if request_id in env.draftable:
+        return request_id
+    subject = env.focus.primary
+    if subject is not None and subject.type == "request" and subject.id in env.draftable:
+        return int(subject.id)
+    return None
+
+
 async def draft_story(args: DraftStoryArgs, env: ToolEnv) -> ToolResult:
-    """The request's waiting draft, or a new one from the stories graph, when the three bounds hold."""
-    request_id = args.request
+    """The request's waiting draft, or a new one from the stories graph, when the bounds hold. After the
+    PO's « oui » to René's offer, the offered request, whatever key the model typed."""
+    confirmed = env.confirmed_story
+    request_id = confirmed if confirmed is not None else args.request
     key = ObjectRef("request", request_id)
-    asked = env.story_intent or env.confirmed_story == request_id
-    if not asked and request_id not in env.draftable:  # nothing to offer on a key a customer text chose
-        raise ToolError(NOT_ASKED)
     if env.drafted:
         raise ToolError("une seule story par message : réponds avec celle déjà rédigée")
-    if request_id not in env.draftable:
+    asked = confirmed is not None or env.asks_change
+    if not asked:
+        offer = offered(env, request_id)
+        if offer is None:  # nothing to offer on a key a customer text chose
+            raise ToolError(NOT_ASKED)
+        key, request_id = ObjectRef("request", offer), offer
+    elif confirmed is None and request_id not in env.draftable:  # an offer was checked when recorded
         raise ToolError(
             f"la demande {key} n'a été ni nommée par la PO ni vue avant la lecture des retours clients : "
             "demande à la PO de quelle demande il s'agit, avec sa clé"

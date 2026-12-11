@@ -72,10 +72,10 @@ def test_a_request_s_needs_are_listed_with_their_verdict_and_cited_section() -> 
     result = run("list_items", {"type": "need", "request": "REQ-11"})
 
     items = result.data["items"]
-    assert [(i["ref"], i["type"], i["facts"]["position"]) for i in items] == [
-        ("FB-101", "need", 0),
-        ("FB-102", "need", 0),
-        ("FB-208", "need", 0),
+    assert [(i["ref"], i["type"], i["facts"]["numero"]) for i in items] == [  # « besoin 1 », counted from 1
+        ("FB-101", "need", 1),
+        ("FB-102", "need", 1),
+        ("FB-208", "need", 1),
     ]
     assert items[1]["relations"]["wiki"] == {"count": 1, "refs": ["wiki:42"]}
     assert items[2]["label"] is None and items[2]["facts"]["signale"] is True  # flagged: no words

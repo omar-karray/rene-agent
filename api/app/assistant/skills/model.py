@@ -7,15 +7,20 @@ The file is a YAML front matter between two `---` lines, then the body:
     title: Organiser les demandes # French, shown in the chat's banner and listed in the system prompt
     description: …                # one line, French, listed in the system prompt
     version: 1                    # moves with any change to the body or the tools (rule 6's spirit)
-    tools: [get_items, …]         # the tools bound while it is active, at most `MAX_TOOLS`
+    tools: [get_items, …]         # its tools: the set's it uses and those it adds (at most `MAX_TOOLS` added)
     ---
     The method, in French, step by step, with its rules and invented examples.
 
 The body is instructions written by the team (trusted, like a prompt file): it goes in the system part, never
 customer text.
+
+A skill adds tools and a method; it never takes the base actions away (ADR-112): while it is active, a turn
+binds its list and the base proposals (`tools/sets/toolset.py`). `MAX_TOOLS` counts what it adds, its own
+tools (`own_tools`): those of its list the set does not bind outside a skill.
 """
 
 import re
+from collections.abc import Collection
 from dataclasses import dataclass
 
 import yaml
@@ -23,7 +28,8 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.core.yaml_io import safe_load
 
-MAX_TOOLS = 7  # the tools one skill may bind: a small model chooses well among few
+MAX_TOOLS = 7  # the tools one skill may add to the base set: a small model chooses well among few
+MAX_LISTED = 16  # the tools one skill may list, the set's it uses included
 _FRONT = re.compile(r"\A---\n(?P<front>.*?)\n---\n(?P<body>.*)\Z", re.DOTALL)
 NAME = re.compile(r"^[a-z][a-z0-9_]{1,30}$")
 
@@ -39,7 +45,7 @@ class FrontMatter(BaseModel):
     title: str = Field(min_length=3, max_length=60)
     description: str = Field(min_length=10, max_length=200)
     version: int = Field(ge=1)
-    tools: list[str] = Field(min_length=1, max_length=MAX_TOOLS)
+    tools: list[str] = Field(min_length=1, max_length=MAX_LISTED)
 
     @field_validator("name")
     @classmethod
@@ -105,3 +111,16 @@ def parse_skill(text: str) -> Skill:
         tools=tuple(front.tools),
         body=body,
     )
+
+
+def own_tools(skill: Skill, base: Collection[str]) -> tuple[str, ...]:
+    """The tools a skill adds: those of its list the set does not bind outside a skill (`base`: the set's
+    read tools and the base proposals). What `MAX_TOOLS` counts."""
+    return tuple(name for name in skill.tools if name not in base)
+
+
+def check_size(skill: Skill, base: Collection[str]) -> None:
+    """Refuses a skill that adds more than `MAX_TOOLS` tools to `base` (`SkillError`)."""
+    added = own_tools(skill, base)
+    if len(added) > MAX_TOOLS:
+        raise SkillError(f"{skill.name}: {len(added)} tools of its own, at most {MAX_TOOLS}: {added}")

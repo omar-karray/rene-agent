@@ -45,7 +45,8 @@ PAGE_LABEL: dict[str, str] = {
 WRITABLE_TYPES: tuple[RecordType, ...] = (
     "request",
     "theme",
-)  # what a write may name: a story's request, a rename's target
+    "feedback",
+)  # what a write may name: a story's request, a proposal's request or theme, a need's feedback (rev 2)
 
 
 # The object selected on the PO's screen, as the web sends it.

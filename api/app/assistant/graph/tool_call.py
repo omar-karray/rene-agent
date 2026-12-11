@@ -5,6 +5,10 @@ goes to the PO. A `ToolError` becomes the tool's answer. The same read twice in 
 instead of a second copy (ADR-072). Two guards follow customer words (rule 11): the focus moves only on what a
 call chose before any customer text was read, and a write may name only what was shown before it.
 
+Whether the PO asks for a change is the intent reader's reading of her message (`intent_kind`), never a
+word list (ADR-112); what a write may name is bounded by provenance: a `search` over requests or themes reads
+René's own titles, so what it shows may be written to, unless customer text was read before it (plan L2.5).
+
 A call `read_intent` chose (`by_code`: a what-if's simulation, René's docs search) is code's, as a prefetch
 is: its chip is marked `auto`, it takes none of the model's rounds, and the turn goes on to `answer`; when it
 fails, back to the agent loop, the read's record saying why (ADR-106).
@@ -28,9 +32,7 @@ from app.assistant.refs import REF_TYPES, ObjectRef, Refs, RefType, writes_exter
 from app.assistant.tools.result import ToolError, ToolResult, merge_refs
 from app.assistant.tools.sets.toolset import ToolSet
 from app.assistant.tools.tool import Tool
-from app.assistant.tools.writes.priority import asks_to_reprioritize
-from app.assistant.tools.writes.rename import asks_to_rename
-from app.assistant.tools.writes.story import NotAsked, asks_for_story
+from app.assistant.tools.writes.story import NotAsked
 
 
 async def tool_call(state: AssistantState, runtime: Context) -> AssistantState:
@@ -53,14 +55,12 @@ async def tool_call(state: AssistantState, runtime: Context) -> AssistantState:
     writable = state.get("writable", {})
     focus = focus_of(state)
     env = ctx.tools.with_turn(
-        story_intent=asks_for_story(state["question"]),
-        rename_intent=asks_to_rename(state["question"]),
         writable=writable,
         drafted=state.get("drafted", False),
         on_step=on_step,
         focus=focus,
         activity_from=state.get("activity_from"),
-        priority_intent=asks_to_reprioritize(state["question"]),
+        intent=intent_kind(state),
         skill=None if skill is None else skill.name,
         proposed=state.get("proposed", False),
         confirmed_story=state.get("confirmed_draft"),
@@ -84,7 +84,7 @@ async def tool_call(state: AssistantState, runtime: Context) -> AssistantState:
     # this call's own result included, shown customer words (then what it showed may be written to)? A
     # repeated read reads nothing: it changes neither.
     trusted = not state.get("customer_read", False)
-    customer_read = not trusted or (tool.customer_text and repeated is None)
+    customer_read = not trusted or (tool.reads_customer_text(args) and repeated is None)
     if error is None and repeated is None:
         named = [ref_of(r) for r in state.get("named", [])]
         focus = moved(focus, tool, args, result, trusted=trusted, named=named)
@@ -105,6 +105,14 @@ async def tool_call(state: AssistantState, runtime: Context) -> AssistantState:
         "pending": None,
         "focus": focus.to_state(),
     }
+
+
+def intent_kind(state: AssistantState) -> str | None:
+    """What the PO's message asks, as `read_intent` read it (its `kind`); None when it was not read (inside a
+    skill she started, the router off): the tools' guard then lets the bound tools decide (ADR-112)."""
+    intent = state.get("intent")
+    kind = intent.get("kind") if intent else None
+    return kind if isinstance(kind, str) else None
 
 
 def _after_code(state: AssistantState, name: str, error: str | None) -> AssistantState:

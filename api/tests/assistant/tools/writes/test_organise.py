@@ -1,65 +1,93 @@
-"""Merge, move and delete (`app/assistant/tools/writes/organise.py`): proposals the PO decides, bound
-inside « Organiser les demandes » only, the changes service's rules holding (ADR-091)."""
+"""Merge, move, delete and a new theme (`app/assistant/tools/writes/organise.py`): proposals the PO decides,
+built as typed `/changes` args (ADR-117), on requests or themes (LT.1, LT 5b), the changes service's rules
+holding. Bound in « Organiser les demandes »: the binding decides it (`graph/binding.py`), not the tool."""
 
-from dataclasses import replace
+from typing import Any
 
-from app.assistant.tools.env import ToolEnv
-from app.changes.graph import ChangesContext
-from app.changes.service import Changes
-from app.domain.changes import Naming, Target
-from tests.assistant.support.chat import THREAD
+import pytest
+
+from app.changes.ops.create_theme import CreateThemeArgs
+from app.changes.ops.delete import DeleteArgs
+from app.changes.ops.delete_theme import DeleteThemeArgs
+from app.changes.ops.merge import MergeArgs
+from app.changes.ops.merge_theme import MergeThemeArgs
+from app.changes.ops.move import MoveArgs
+from tests.assistant.support.proposing import proposing_env, recorded
 from tests.assistant.support.turn_tools import refusal, run
-from tests.assistant.support.world import FakeData, FakeDrafts
-from tests.changes.support.fakes import MemoryChangeStore
 
 
-# ── Merge, move and delete, inside « Organiser les demandes » only ───────────────────────────────────
-def organise_env(skill: str | None = "organiser", **namings: Naming) -> tuple[ToolEnv, MemoryChangeStore]:
-    store = MemoryChangeStore(
-        {
-            Target("request", 11): Naming("Export Gantt PDF"),
-            Target("request", 12): Naming("Export du planning en PDF"),
-            Target("theme", 1): Naming("Exports"),
-            Target("theme", 2): Naming("Notifications"),
-        },
-        threads=[THREAD],
-    )
-    from langgraph.checkpoint.memory import InMemorySaver
+@pytest.mark.parametrize(
+    ("name", "args", "built", "word"),
+    [
+        (
+            "propose_merge",
+            {"absorbed": "REQ-12", "into": "REQ-11"},
+            MergeArgs(absorbed=12, into=11),
+            "fusionner",
+        ),
+        (
+            "propose_merge",
+            {"absorbed": "TH-2", "into": "TH-1"},
+            MergeThemeArgs(absorbed=2, into=1),
+            "fusionner les thèmes",
+        ),
+        ("propose_move", {"request": "REQ-12", "theme": "TH-2"}, MoveArgs(request=12, theme=2), "déplacer"),
+        (
+            "propose_delete",
+            {"ref": "REQ-12", "besoins": "plus_tard"},
+            DeleteArgs(request=12, choice="later"),
+            "pas une demande",
+        ),
+        ("propose_delete", {"ref": "TH-2"}, DeleteThemeArgs(theme=2), "supprimer le thème"),
+        (
+            "propose_theme",
+            {"label": "Impression", "requests": ["REQ-12"], "summary": "Tout ce qui s'imprime."},
+            CreateThemeArgs(label="Impression", requests=(12,), summary="Tout ce qui s'imprime."),
+            "nouveau thème",
+        ),
+    ],
+)
+def test_each_organise_proposal_is_built_as_its_operation_and_waits_for_the_po(
+    name: str, args: dict[str, Any], built: Any, word: str
+) -> None:
+    tool_env, memory = proposing_env(skill="organiser")
+    result = run(name, args, tool_env)
+    assert result.proposal_id is not None and result.data["operation"] == word
+    assert result.data["statut"] == "waiting" and memory.entries == []  # nothing applied
+    _, body = recorded(memory)
+    reserved = {"theme"} if isinstance(body, CreateThemeArgs) else set()  # the id the service reserves
+    assert body.model_dump(exclude=reserved) == built.model_dump(exclude=reserved)
 
-    from app.assistant.tools.live import ChatProposals
 
-    port = ChatProposals(ChangesContext(changes=Changes(store), checkpointer=InMemorySaver()))
-    tool_env = ToolEnv(
-        data=FakeData(),
-        drafts=FakeDrafts(),
-        changes=port,
-        thread_id=THREAD,
-        skill=skill,
-        writable={"request": frozenset({11, 12}), "theme": frozenset({1, 2})},
-    )
-    return tool_env, store
+@pytest.mark.parametrize(
+    ("name", "args", "turn", "said"),
+    [
+        ("propose_merge", {"absorbed": "REQ-12", "into": "REQ-12"}, {}, "même demande"),
+        ("propose_merge", {"absorbed": "REQ-12", "into": "TH-1"}, {}, "pas une demande avec un thème"),
+        ("propose_delete", {"ref": "TH-1"}, {}, "contient encore des demandes"),  # TH-1 holds REQ-11
+        (
+            "propose_delete",
+            {"ref": "REQ-12"},
+            {"writable": {"request": frozenset({11})}},
+            "REQ-12",
+        ),  # rule 11
+        (
+            "propose_theme",
+            {"label": "Impression", "requests": ["REQ-12"]},
+            {"intent": "question"},
+            "pas demandé",
+        ),
+    ],
+)
+def test_an_organise_proposal_is_refused_with_a_reason_the_model_reads(
+    name: str, args: dict[str, Any], turn: dict[str, Any], said: str
+) -> None:
+    tool_env, memory = proposing_env(**turn)
+    assert said in refusal(name, args, tool_env)
+    assert memory.tables.proposals == {}
 
 
-def test_a_merge_a_move_and_a_delete_are_proposals_the_po_decides() -> None:
-    for name, args, operation in (
-        ("propose_merge", {"absorbed": "REQ-12", "into": "REQ-11"}, "fusionner"),
-        ("propose_move", {"request": "REQ-12", "theme": "TH-2"}, "déplacer"),
-        ("propose_delete", {"request": "REQ-12"}, "pas une demande"),
-    ):
-        tool_env, store = organise_env()
-        result = run(name, args, tool_env)
-        assert result.proposal_id is not None and result.data["operation"] == operation
-        assert result.data["statut"] == "waiting" and store.entries == []  # nothing applied
-
-
-def test_outside_the_skill_a_merge_is_refused_and_inside_it_the_service_s_rules_hold() -> None:
-    outside, _ = organise_env(skill=None)
-    assert "Organiser les demandes" in refusal(
-        "propose_merge", {"absorbed": "REQ-12", "into": "REQ-11"}, outside
-    )
-    inside, store = organise_env()
-    assert "même demande" in refusal("propose_merge", {"absorbed": "REQ-12", "into": "REQ-12"}, inside)
-    store.tables.stories[12] = 1  # a story was drafted from REQ-12: it never disappears
-    assert "story" in refusal("propose_delete", {"request": "REQ-12"}, inside)
-    stranger = replace(inside, writable={"request": frozenset({11}), "theme": frozenset()})
-    assert "REQ-12" in refusal("propose_delete", {"request": "REQ-12"}, stranger)  # rule 11
+def test_a_request_with_a_story_never_disappears() -> None:
+    tool_env, memory = proposing_env()
+    memory.tables.stories[12] = 1  # a story was drafted from REQ-12
+    assert "story" in refusal("propose_delete", {"ref": "REQ-12"}, tool_env)

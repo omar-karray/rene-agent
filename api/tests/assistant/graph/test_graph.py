@@ -601,7 +601,8 @@ def test_an_injection_in_a_tool_result_cannot_start_a_draft() -> None:
     chat.ask("Que disent les clients de Quartz ?")
 
     refusal = [e for e in chat.events if e["type"] == "tool_result"][1]
-    assert "pas demandé de story" in refusal["error"]
+    # Provenance bounds it, not wording (ADR-112): REQ-12 was neither named nor seen before customer text.
+    assert "ni nommée par la PO" in refusal["error"]
     assert chat.drafts.started == []
 
 

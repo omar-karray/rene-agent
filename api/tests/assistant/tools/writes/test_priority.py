@@ -1,12 +1,15 @@
-"""`propose_priority` (ADR-091): a proposal of a priority change waits for the PO; it needs her ask, a
-named feature in the plan and one change at a time; a pin is proposed like any change."""
+"""`propose_priority` (ADR-091): a proposal of a priority change waits for the PO; it needs her ask (the
+intent reader's `change` reading, ADR-112), a named feature in the plan and one change at a time; a pin is
+proposed like any change."""
 
+from collections.abc import Mapping
 from typing import Any
 
 import pytest
 
 from app.assistant.tools.env import ToolEnv
-from app.assistant.tools.writes.priority import asks_to_reprioritize
+from app.changes.ops.base import OperationArgs
+from app.changes.ops.reprioritize import ReprioritizeArgs
 from app.changes.service import ProposalView, TargetRef
 from app.domain.changes import ChangeDetail, Target
 from app.prioritization.overrides.model import Override
@@ -18,22 +21,24 @@ from tests.assistant.support.world import FakeData, FakeDrafts
 
 # ── propose_priority: the PO's ask, a named request, a feature, one change at a time ─────────────────
 class PriorityPort:
-    """The proposals port, recording the priority proposals it writes (V3 registers the operation)."""
+    """The proposals port, recording the priority proposals it writes: the tool builds the typed
+    `/changes` args (ADR-117), the port only records them."""
 
     def __init__(self) -> None:
         self.written: list[tuple[int, Override]] = []
 
-    async def propose_priority(
-        self, request_id: int, override: Override, thread_id: str | None
+    async def propose(
+        self, args: OperationArgs, thread_id: str | None, annex: Mapping[str, Any] | None = None
     ) -> ProposalView:
-        self.written.append((request_id, override))
+        assert isinstance(args, ReprioritizeArgs)
+        self.written.append((args.request, args.override))
         return ProposalView(
             id=41,
             status="waiting",
             operation="reprioritize",
-            target=TargetRef.of(Target("request", request_id)),
+            target=TargetRef.of(Target("request", args.request)),
             before="Should",
-            after=override.moscow or "Should",
+            after=args.override.moscow or "Should",
             generated="",
             detail=ChangeDetail(before="Should · effort 3,3", after="Should · effort 1"),
             created_at=DEMO_NOW,
@@ -41,7 +46,7 @@ class PriorityPort:
 
 
 def priority_env(port: PriorityPort, **turn: Any) -> ToolEnv:
-    base: dict[str, Any] = {"priority_intent": True, "writable": {"request": frozenset({11, 12, 14, 15})}}
+    base: dict[str, Any] = {"writable": {"request": frozenset({11, 12, 14, 15})}}
     return ToolEnv(data=FakeData(), drafts=FakeDrafts(), changes=port, **{**base, **turn})  # type: ignore[arg-type]
 
 
@@ -79,7 +84,6 @@ def test_a_pin_the_request_already_holds_is_refused_before_anything_is_written()
         data=PinnedData(),
         drafts=FakeDrafts(),
         changes=port,  # type: ignore[arg-type]
-        priority_intent=True,
         writable={"request": frozenset({12})},
     )
     said = refusal("propose_priority", {"request": "REQ-12", "sprint": "out", "note": "Une raison"}, tool_env)
@@ -91,7 +95,7 @@ def test_a_pin_the_request_already_holds_is_refused_before_anything_is_written()
 @pytest.mark.parametrize(
     ("turn", "args", "said"),
     [
-        ({"priority_intent": False}, {"request": "REQ-12", "moscow": "must"}, "n'a pas demandé"),
+        ({"intent": "question"}, {"request": "REQ-12", "moscow": "must"}, "n'a pas demandé"),
         ({"writable": {"request": frozenset()}}, {"request": "REQ-12", "moscow": "must"}, "ni nommé"),
         ({}, {"request": "REQ-14", "moscow": "must"}, "bug"),
         ({}, {"request": "REQ-15", "moscow": "must"}, "pas dans le plan"),
@@ -105,23 +109,3 @@ def test_a_priority_proposal_is_refused_in_french(
     port = PriorityPort()
     assert said in refusal("propose_priority", {"note": "Une raison", **args}, priority_env(port, **turn))
     assert port.written == []
-
-
-@pytest.mark.parametrize(
-    ("message", "asks"),
-    [
-        ("Passe REQ-12 en Must", True),
-        ("remonte cette demande", True),
-        ("mets l'effort de REQ-12 à 2 points", True),
-        ("repriorise la demande 12", True),
-        ("Mets REQ-12 dans le prochain sprint", True),
-        ("sors REQ-12 du sprint, l'équipe mobile n'est pas prête", True),
-        ("REQ-12 : pas ce sprint", True),
-        ("épingle REQ-12", True),
-        ("Pourquoi REQ-12 est en Should ?", False),
-        ("Qu'est-ce qui entre dans le prochain sprint ?", False),
-        ("Quelle est la priorité de REQ-12 ?", False),
-    ],
-)
-def test_the_po_asks_to_change_a_priority_in_her_own_words(message: str, asks: bool) -> None:
-    assert asks_to_reprioritize(message) is asks

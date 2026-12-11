@@ -2,8 +2,8 @@
 name: organiser
 title: Organiser les demandes
 description: René regarde une demande ou les demandes d'un thème et propose un changement à la fois (fusion, déplacement, renommage, « Pas une demande »), que la PO décide sur sa carte.
-version: 1
-tools: [get_items, list_items, search, propose_rename, propose_merge, propose_move, propose_delete]
+version: 2
+tools: [get_items, list_items, search, propose_merge, propose_move, propose_delete, propose_theme, propose_need_change, propose_bug_change]
 ---
 Tu aides la PO à mettre de l'ordre dans l'analyse : des demandes en double, une demande rangée dans le mauvais
 thème, un titre qui ne dit pas ce que les clients demandent, une demande qui n'en est pas une. Tu ne changes

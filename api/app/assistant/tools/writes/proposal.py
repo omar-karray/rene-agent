@@ -1,48 +1,100 @@
-"""What René's proposal tools share (ADR-063, ADR-065, René v2.3): the guards, the refusals, the card.
+"""The one way René proposes a change (ADR-112, ADR-117, plan §3c): every proposal tool goes through
+`propose`.
 
-Every proposal tool writes a `change_proposal` and nothing else; the PO's card (or her typed « oui ») is the
-only way it applies (hard rule 4). Before writing, code checks, in this order:
-- the port is there (`ASSISTANT_WRITES` on);
-- one proposal per turn: the PO decides one change at a time;
-- the PO asked for it: her own message (`propose_rename`, `propose_priority`) or the skill she started
-  (`propose_merge`, `propose_move`, `propose_delete`, bound only inside « Organiser les demandes »); a
-  customer text read in a tool result can do neither;
-- every object it names is one the PO named, had on screen or saw in the conversation before this turn read
-  customer words (`ToolEnv.writable`, rule 11).
-Then the service checks the operation's own rules (a story or the PO's priority holds the request, the same
-request twice…): a refusal comes back as a French `ToolError` the model reads, never as a failed turn.
+A proposal tool builds the operation's typed arguments (`changes/ops/`, the same body `POST /changes` takes)
+and hands them here with the objects they name. `propose` then, in this order:
+- takes the proposals port, when a proposal may be written now (`port_for`): writes are on
+  (`ASSISTANT_WRITES`), no proposal ran yet this turn (the PO decides one change at a time), and the PO
+  asks for a change (the intent reader's reading, or none read: `ToolEnv.asks_change`; never a word list,
+  ADR-112);
+- checks that every object it names may be written to this turn (`check_named`): one the PO named, had on
+  screen, or the conversation showed before this turn read customer words (`ToolEnv.writable`, rule 11);
+- writes the waiting proposal through the changes service, whose operation checks its own rules (a story or
+  the PO's priority holds a request, the same request twice…): a refusal comes back as a French `ToolError`
+  the model reads, never as a failed turn;
+- returns the card as the model reads it (`card_data`), and the proposal's id the tools node records in the
+  turn (`ToolResult.proposal_id`: one change at a time, and what the answer check compares with).
+
+Nothing here applies anything: the PO's card (or her typed « oui ») is the only way a proposal applies (hard
+rule 4).
 """
 
+from collections.abc import Mapping, Sequence
 from typing import Any
 
-from app.assistant.refs import ObjectRef, RecordType
+from pydantic import BaseModel, ValidationError
+
+from app.assistant.refs import ObjectRef, RefType
+from app.assistant.tools.args import invalid_args
 from app.assistant.tools.env import ToolEnv
 from app.assistant.tools.ports import Proposals
-from app.assistant.tools.result import ToolError
+from app.assistant.tools.result import ToolError, ToolResult, merge_refs
 from app.assistant.tools.text import model_text
+from app.changes.ops.base import OperationArgs
 from app.changes.service import ProposalView
-from app.domain.changes import Refusal
+from app.domain.changes import (
+    ChangeDetail,
+    Named,
+    NeedNamed,
+    OperationRefused,
+    Refusal,
+    TargetNotFound,
+    TitleProblem,
+    TitleRefused,
+)
 
-ORGANISE = "organiser"  # the skill whose tools are merge, move and delete (`skills/organiser/SKILL.md`)
+ORGANISE = "organiser"  # « Organiser les demandes » (`skills/organiser/SKILL.md`)
+ANALYSE = "analyser"  # « Analyser les retours » (`skills/analyser/SKILL.md`)
 
 NOT_ENABLED = "les modifications ne sont pas activées : réponds sans rien proposer"
 ONE_AT_A_TIME = "une proposition par message : la PO décide d'abord de celle-ci avec sa carte"
-NOT_IN_SKILL = (
-    "cette proposition ne se fait que dans « Organiser les demandes », que la PO lance elle-même "
-    "(/organiser) : ne propose rien, réponds-lui"
+NOT_ASKED = (
+    "la PO n'a pas demandé de changement dans ce message : ne propose rien ; si un changement serait utile, "
+    "dis-le-lui en une phrase et laisse-la le demander"
 )
 NOT_NAMED = (
     "{key} n'a été ni nommé par la PO, ni sélectionné à l'écran, ni vu dans la conversation avant la lecture "
     "de textes clients : demande-lui si c'est bien de {key} qu'il s'agit"
 )
 
-# What the model reads when the service refuses an operation, by `OperationRefused.reason`.
+# What the model reads when the service refuses an operation, by `OperationRefused.reason`: each says what
+# René can do instead, so a refusal leads somewhere (plan LT 5b).
 REFUSED: dict[Refusal, str] = {
     "same_request": "c'est la même demande des deux côtés : rien à proposer",
-    "same_theme": "la demande est déjà dans ce thème : rien à proposer",
-    "last_need": "c'est le seul besoin de sa demande : propose plutôt de fusionner les deux demandes",
-    "has_story": "une story a été rédigée à partir de cette demande : elle ne peut pas disparaître",
-    "has_po_priority": "la PO a fixé la priorité de cette demande : elle ne peut pas disparaître",
+    "same_theme": "c'est déjà là : la demande est dans ce thème, ou c'est le même thème des deux côtés",
+    "last_need": (
+        "c'est le seul besoin de sa demande : propose plutôt de fusionner les deux demandes (propose_merge)"
+    ),
+    "has_story": (
+        "une story a été rédigée à partir de cette demande : elle ne peut pas disparaître ; propose plutôt "
+        "de la renommer ou de la déplacer"
+    ),
+    "has_po_priority": (
+        "la PO a fixé la priorité de cette demande : elle ne peut pas disparaître tant que cette priorité "
+        "reste ; dis-le-lui"
+    ),
+    "is_bug": "c'est un bug : il passe par sa sévérité (propose_bug_change), pas par une priorité RICE",
+    "same_priority": "la demande a déjà ces valeurs : rien ne change, aucune proposition",
+    "not_open": "ce besoin a été rangé ou mis de côté entre-temps : relis le retour avant de proposer",
+    "not_empty": (
+        "ce thème contient encore des demandes : il ne peut pas être supprimé ; propose plutôt de le "
+        "fusionner dans un autre thème (propose_merge)"
+    ),
+    "other_feedback": "deux besoins ne se fusionnent que s'ils viennent du même retour",
+    "not_verbatim": (
+        "chaque citation doit être recopiée mot pour mot du retour : relis le retour (get_items) et cite-le "
+        "exactement"
+    ),
+    "not_placed": "ce besoin n'est dans aucune demande : il n'y a rien dont le sortir",
+    "unchanged": "c'est déjà le cas : rien ne change, aucune proposition",
+    "same_need": "c'est le même besoin des deux côtés : rien à proposer",
+    "not_bug": "cette demande n'est pas un bug : cette action ne vaut que pour un bug",
+}
+
+REFUSED_TITLE: dict[TitleProblem, str] = {
+    "empty": "le titre proposé est vide",
+    "too_long": "le titre proposé est trop long",
+    "unchanged": "c'est déjà le titre affiché : rien à proposer",
 }
 
 NEXT = (
@@ -50,50 +102,137 @@ NEXT = (
 )
 
 
-def port_for(env: ToolEnv, *, intent: bool, skill: str | None = None) -> Proposals:
-    """The proposals port when a proposal may be written now; a `ToolError` saying why not otherwise.
-    `intent`: the PO's message asked for this change; `skill`: the skill the tool belongs to (its intent)."""
+def body[M: BaseModel](model: type[M], **fields: Any) -> M:
+    """An operation's arguments (or a part of them) built from what the model gave; a French `ToolError`
+    saying which field is wrong (a sentence too short, a quote missing) otherwise, never a failed turn."""
+    try:
+        return model(**fields)
+    except ValidationError as e:
+        raise ToolError(f"proposition invalide : {invalid_args(model, e)}") from e
+
+
+def port_for(env: ToolEnv) -> Proposals:
+    """The proposals port when a proposal may be written now; a `ToolError` saying why not otherwise."""
     if env.changes is None:
         raise ToolError(NOT_ENABLED)
     if env.proposed:
         raise ToolError(ONE_AT_A_TIME)
-    if skill is not None and env.skill != skill:
-        raise ToolError(NOT_IN_SKILL)
-    if skill is None and not intent:
-        raise ToolError("la PO n'a pas demandé ce changement dans son message : ne propose rien, réponds-lui")
+    if not env.asks_change:
+        raise ToolError(NOT_ASKED)
     return env.changes
 
 
 def check_named(env: ToolEnv, *refs: ObjectRef) -> None:
     """Every object a proposal names may be written to this turn (rule 11); a `ToolError` otherwise."""
     for ref in refs:
-        kind: RecordType = "theme" if ref.type == "theme" else "request"
-        if ref.id not in env.writable.get(kind, frozenset()):
+        if ref.id not in env.writable.get(ref.type, frozenset()):
             raise ToolError(NOT_NAMED.format(key=ref))
 
 
-def card_data(view: ProposalView, operation: str, **shown: Any) -> dict[str, Any]:
-    """The card as the model reads it: which proposal, what it does (code's diff), and that the PO decides.
-    Titles are generated from customer words: capped and defused."""
-    detail = view.detail
-    words = {
-        "sujet": None if detail.subject is None else _named(detail.subject.key, detail.subject.title),
-        "destination": None
-        if detail.destination is None
-        else _named(detail.destination.key, detail.destination.title),
-        "source": None if detail.source is None else _named(detail.source.key, detail.source.title),
-        "besoins": detail.needs,
-    }
+async def propose(
+    env: ToolEnv,
+    args: OperationArgs,
+    *,
+    named: Sequence[ObjectRef],
+    operation: str,
+    shown: Mapping[str, Any] | None = None,
+    annex: Mapping[str, Any] | None = None,
+    preview: dict[str, Any] | None = None,
+    flagged: bool = False,
+) -> ToolResult:
+    """The proposal of `args`, written when the guards hold (the module's docstring): its card as the model
+    reads it, the objects it names as citable refs, and its id. `operation`: the card's word for the model
+    (« fusionner »); `shown`: what the tool adds to the card (the titles, a priority's moves); `annex`: what
+    the PO's card shows beside the diff; `preview`: a priority's what-if, for the chat's card; `flagged`: the
+    need comes from a flagged feedback, whose words never reach the model (rule 11)."""
+    port = port_for(env)
+    check_named(env, *named)
+    try:
+        view = await port.propose(args, env.thread_id, annex)
+    except TargetNotFound as e:
+        if len(named) == 1:
+            raise ToolError(f"{named[0]} n'existe pas (ou plus)") from e
+        raise ToolError(f"{', '.join(map(str, named))} : l'un d'eux n'existe pas (ou plus)") from e
+    except OperationRefused as e:
+        raise ToolError(REFUSED[e.reason]) from e
+    except TitleRefused as e:
+        raise ToolError(REFUSED_TITLE[e.problem]) from e
+    refs = merge_refs(*({_ref_type(r): [int(r.id)]} for r in named))
+    return ToolResult(
+        data=card_data(view, operation, flagged=flagged, **(shown or {})),
+        refs=refs,
+        count=1,
+        proposal_id=view.id,
+        preview=preview,
+    )
+
+
+def _ref_type(ref: ObjectRef) -> RefType:
+    assert ref.type in ("request", "theme", "feedback")  # what a proposal names (`check_named`)
+    return ref.type
+
+
+def card_data(view: ProposalView, operation: str, *, flagged: bool = False, **shown: Any) -> dict[str, Any]:
+    """The card as the model reads it: which proposal, what it does (code's diff, by key), and that the PO
+    decides. Titles and needs' sentences are generated from customer words: capped and defused; a flagged
+    feedback's need is named by its feedback only."""
     return {
         "proposal_id": view.id,
         "cible": view.target.key,
         "operation": operation,
-        **{k: v for k, v in words.items() if v is not None},
+        **{k: v for k, v in diff_words(view.detail, flagged=flagged).items() if v is not None},
+        **values(view, flagged=flagged),
         **shown,
         "statut": view.status,
         "next": NEXT,
     }
 
 
-def _named(key: str, title: str) -> dict[str, Any]:
-    return {"ref": key, "label": model_text(title, 120)}
+def diff_words(detail: ChangeDetail, *, flagged: bool = False) -> dict[str, Any]:
+    """Code's diff as the model reads it: each object by its key and capped title, each need by its feedback
+    and René's sentence (none for a flagged feedback); nothing is the model's own wording."""
+    return {
+        "sujet": _named(detail.subject),
+        "source": _named(detail.source),
+        "destination": _named(detail.destination),
+        "besoin": _need(detail.need, flagged),
+        "autre_besoin": _need(detail.other, flagged),
+        "besoins": detail.needs,
+        "demandes": detail.requests,
+        "retour": detail.feedback,
+        "choix": None if detail.choice is None else ASIDE[detail.choice],
+    }
+
+
+ASIDE = {"later": "plus tard", "excluded": "sans suite"}  # `NeedAside`, as the PO's card says it
+
+# The operations whose diff is a value that changes (`ChangeDetail.before` / `after`): a need's sentence, a
+# bug's status or severity, a request's kind. A priority's card says its own (`writes/priority.py`).
+VALUE_OPERATIONS = frozenset(
+    {"edit_need", "split_need", "merge_needs", "add_need", "bug_status", "bug_severity", "reclassify"}
+)
+NEED_SENTENCES = frozenset({"edit_need", "split_need", "merge_needs", "add_need"})  # René's or the PO's words
+
+
+def values(view: ProposalView, *, flagged: bool = False) -> dict[str, Any]:
+    """The value a proposal changes, before and after: a rename's titles; a need's sentence (none from a
+    flagged feedback), a bug's status or severity, a request's kind. Capped and defused: a title or a
+    sentence comes from customer words."""
+    if view.operation == "rename":
+        return {"titre_actuel": model_text(view.before, 300), "titre_propose": model_text(view.after, 300)}
+    if view.operation not in VALUE_OPERATIONS or (flagged and view.operation in NEED_SENTENCES):
+        return {}
+    detail = view.detail
+    return {"avant": model_text(detail.before, 300) or None, "apres": model_text(detail.after, 300) or None}
+
+
+def _named(named: Named | None) -> dict[str, Any] | None:
+    return None if named is None else {"ref": named.key, "label": model_text(named.title, 120)}
+
+
+def _need(need: NeedNamed | None, flagged: bool) -> dict[str, Any] | None:
+    if need is None:
+        return None
+    if flagged:
+        return {"retour": need.feedback_key, "signale": True}
+    return {"retour": need.feedback_key, "enonce": model_text(need.statement, 160)}

@@ -111,6 +111,12 @@ class StoryArgs(CompactArgs, DraftStoryArgs):
     pass
 
 
+def titles_only(args: SearchArgs) -> bool:
+    """A search over requests or themes shows René's own titles, no customer words (plan L2.5): what it finds
+    may be written to this turn."""
+    return args.scope in ("request", "theme")
+
+
 V2_TOOLS: dict[str, Tool] = {
     t.name: replace(t, run=in_v2_words(t.run))
     for t in (
@@ -184,6 +190,7 @@ V2_TOOLS: dict[str, Tool] = {
             ),
             search,
             customer_text=True,
+            words_free=titles_only,
             returns="items",
         ),
         Tool(
@@ -219,9 +226,9 @@ V2_TOOLS: dict[str, Tool] = {
             ToolSpec(
                 "draft_story",
                 "Rédige la user story d'une demande (ou rend le brouillon qui attend déjà) : elle attend la "
-                "validation de la PO. Seulement si la PO demande une story dans son message, pour une "
-                "demande nommée ou sélectionnée par elle, ou trouvée par list_items(type=request, "
-                "sort=rank) avant toute recherche.",
+                "validation de la PO, rien ne part dans Plane. Quand la PO demande une story, pour une "
+                "demande nommée ou sélectionnée par elle, ou trouvée avant toute lecture de retours clients. "
+                "Une story s'écrit avec cet outil, jamais en texte dans ta réponse.",
                 StoryArgs,
             ),
             draft_story,
@@ -238,8 +245,10 @@ V2_TOOLS: dict[str, Tool] = {
 # line's neighbours, a feedback's path to its theme, the search's relevance note, `simulate_ranking`'s and
 # `search`'s words for a supposition and for « ta doc »; v2.5, a what-if's first round offers
 # `simulate_ranking` alone, and « les bugs à trier » are the new ones (`count_items`, owner 2026-12-08); v2.6,
-# a tool on one request reads `ref` as `request`, and a refused call is told in French (ADR-100).
-V2_REVISION = "v2.6"
+# a tool on one request reads `ref` as `request`, and a refused call is told in French (ADR-100); v2.7, rev 2
+# layer 3 (ADR-112): the base proposals `propose_place` and `propose_create`, the skills' new proposals, no
+# wording gate, a need's number beside its feedback, and a search over requests or themes writable.
+V2_REVISION = "v2.7"
 V2 = ToolSet(
     "v2",
     V2_REVISION,

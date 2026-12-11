@@ -31,6 +31,10 @@ class Tool:
     # Its data holds customer words (quotes, summaries, justifications): after it, the turn's ids are no
     # longer trusted to pick a request for a story (`ToolEnv.draftable`), nor to move the focus.
     customer_text: bool = False
+    # The calls of a `customer_text` tool that read none, by their arguments (`search` over requests or
+    # themes: René's own titles, plan L2.5): what they show may still be written to this turn. None: every
+    # call of a `customer_text` tool reads customer words.
+    words_free: Callable[[Any], bool] | None = None
     # The objects it returns, for the focus (`memory/focus.py`, `after_tool`): its `refs` of this type, in
     # order (not the relations it also shows); "argument": the one object its `ref` argument names, read whole
     # (its data is the object's view: its card); "target": the object its `ref` argument names, acted on (its
@@ -42,6 +46,11 @@ class Tool:
     def name(self) -> str:
         """The name the model calls the tool by."""
         return self.spec.name
+
+    def reads_customer_text(self, args: BaseModel) -> bool:
+        """Whether this call's result holds customer words (rule 11): then nothing it or a later call of the
+        turn shows may be written to."""
+        return self.customer_text and not (self.words_free is not None and self.words_free(args))
 
     def subjects(self, args: BaseModel, result: ToolResult) -> list[ObjectRef]:
         """The objects this call returned (the focus's « single object » or « list »)."""

@@ -27,6 +27,7 @@ from app.assistant.guided.port import SessionPort
 from app.assistant.refs import ObjectRef
 from app.assistant.skills.registry import SKILLS
 from app.assistant.tools.sets.toolset import SKILL_TOOLS, WRITE_TOOLS
+from app.assistant.tools.sets.v2 import V2
 from app.assistant.turn import TurnOutcome, run_turn
 from tests.analysis.support.guided import FLAGGED, PRAISE, SMS, TWO, World
 from tests.assistant.support.api import connect, follow, thread_of
@@ -118,10 +119,16 @@ def test_a_button_names_its_card_and_only_edit_carries_a_title() -> None:
     assert session_word("On reprend") == "resume" and session_word("passer ce retour, svp") is None
 
 
-def test_the_skill_ships_with_read_tools_only_and_the_graph_routes_its_steps_to_code() -> None:
+def test_the_skill_binds_its_need_tools_and_the_base_proposals_and_the_graph_routes_its_steps_to_code() -> (
+    None
+):
+    """ADR-112 (amends ADR-103's « read tools only »): inside `/analyser` René corrects a need or takes a
+    feedback out, and keeps the base proposals (place a need, create a request…); the PO decides each card."""
     skill = SKILLS["analyser"]
     assert skill.title == "Analyser les retours"
-    assert not set(skill.tools) & ({*WRITE_TOOLS, *SKILL_TOOLS})  # René proposes nothing inside it
+    assert set(skill.tools) & set(SKILL_TOOLS) == {"propose_need_change", "propose_feedback_change"}
+    bound = V2.bound(True, skill.tools)
+    assert set(WRITE_TOOLS) <= set(bound) and list(bound)[: len(skill.tools)] == list(skill.tools)
     edges = {(e.source, e.target) for e in GRAPH.get_graph().edges}
     assert {("prepare", "guide"), ("guide", "__end__")} <= edges
 
@@ -202,11 +209,12 @@ def test_a_free_question_is_rene_s_the_session_waits_and_he_is_told_where_it_sta
 
     chat.ask("Pourquoi une nouvelle demande plutôt qu'une existante ?")
 
-    assert [t["function"]["name"] for t in chat.model.tools[0]] == list(SKILLS["analyser"].tools)
+    readers = [name for name in SKILLS["analyser"].tools if name not in SKILL_TOOLS]  # writes off: no card
+    assert [t["function"]["name"] for t in chat.model.tools[0]] == readers
     note = chat.screen_seen(0)
     assert "analyse guidée" in note and "Retour 1 sur 5 · FB-1" in note
     assert f"proposition {waiting.proposal_id} en attente de la PO : créer la demande" in note
-    assert "« Analyser les retours » (/analyser, version 1)" in chat.system_seen(0)
+    assert "« Analyser les retours » (/analyser, version 2)" in chat.system_seen(0)
     assert "guided" not in chat.answers()[-1]  # René's answer, violet, his chip
     after = run(session.session_view(chat.world.ctx))
     assert (after.status, after.proposal_id) == ("waiting", waiting.proposal_id)  # nothing moved

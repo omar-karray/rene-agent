@@ -2,8 +2,8 @@
 name: analyser
 title: Analyser les retours
 description: Le code lit un à un les retours pas encore lus et propose où ranger chaque besoin ; la PO décide chaque proposition, René répond à ses questions entre deux.
-version: 1
-tools: [get_items, list_items, search]
+version: 2
+tools: [get_items, list_items, search, propose_need_change, propose_feedback_change]
 ---
 Le code mène l'analyse guidée : il lit le retour suivant, propose où ranger chacun de ses besoins (dans une
 demande existante, ou dans une nouvelle demande rédigée à partir du retour) et attend la décision de la PO.

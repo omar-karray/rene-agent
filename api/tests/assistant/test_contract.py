@@ -64,11 +64,12 @@ from app.assistant.tools.tool import render_result
 from app.assistant.turn import run_turn
 from app.assistant.views import ANSWER, NUDGE, SYSTEM, system_text
 from app.changes.graph import ChangesContext
+from app.changes.ops.base import OperationArgs
+from app.changes.ops.reprioritize import ReprioritizeArgs
 from app.changes.service import Changes, ProposalView, TargetRef
 from app.core.llm import LLMRouter, LLMUnavailable, ProviderConfig, response_format
-from app.domain.changes import ChangeDetail, Naming, Target
+from app.domain.changes import ChangeDetail, Target
 from app.domain.method import MethodRules
-from app.prioritization.overrides.model import Override
 from app.retrieval.chunking import Lang, Source
 from app.retrieval.knowledge_search import KnowledgeHit, KnowledgeSearch, KnowledgeSection, SectionLink
 from app.seed.world import load_world
@@ -78,8 +79,8 @@ from tests.assistant.support.backlog import WORLD as BACKLOG
 from tests.assistant.support.canon import ACTIVITY, CUSTOMERS
 from tests.assistant.support.chat import DEMO_NOW, ENV, STOP, MemoryRuns
 from tests.assistant.support.knowledge import section_id
+from tests.assistant.support.proposing import change_world
 from tests.assistant.support.world import FakeData, FakeDrafts, card
-from tests.changes.support.fakes import MemoryChangeStore
 from tests.retrieval.support.knowledge import indexed, make_repo, searcher
 from tests.support import paths
 from tests.support.fakes import ScriptedToolModel, answer_json, tool_call
@@ -161,12 +162,16 @@ class ContractData(FakeData):
 
 
 class Proposals(ChatProposals):
-    """The chat's proposals over the in-memory store; a priority proposal is written here as V3's
-    `reprioritize` operation will (its registry entry lands with V3): the fixture does not wait on it."""
+    """The chat's proposals over the in-memory store (`tests/assistant/support/proposing.py`'s world); a
+    priority proposal is answered here with a fixed card, so the fixture does not depend on the plan the
+    in-memory store does not hold."""
 
-    async def propose_priority(
-        self, request_id: int, override: Override, thread_id: str | None
+    async def propose(
+        self, args: OperationArgs, thread_id: str | None, annex: Mapping[str, Any] | None = None
     ) -> ProposalView:
+        if not isinstance(args, ReprioritizeArgs):
+            return await super().propose(args, thread_id, annex)
+        request_id, override = args.request, args.override
         target = Target("request", request_id)
         return ProposalView(
             id=900 + request_id,
@@ -183,16 +188,7 @@ class Proposals(ChatProposals):
 
 
 def proposals() -> ChatProposals:
-    store = MemoryChangeStore(
-        {
-            Target("request", 11): Naming("Export Gantt PDF"),
-            Target("request", 12): Naming("SSO SAML"),
-            Target("theme", 1): Naming("Export Gantt en PDF"),
-            Target("theme", 2): Naming("Notifications Android"),
-        },
-        threads=[THREAD],
-    )
-    return Proposals(ChangesContext(changes=Changes(store), checkpointer=InMemorySaver()))
+    return Proposals(ChangesContext(changes=Changes(change_world()), checkpointer=InMemorySaver()))
 
 
 def tool_env(knowledge: Knowledge, **turn: Any) -> ToolEnv:
@@ -470,17 +466,35 @@ def calls(knowledge: Knowledge) -> dict[ToolSetName, list[tuple[str, dict[str, A
                 {"request": "REQ-12", "effort_points": 1, "note": "Un petit lot suffit au premier client"},
             ),
             ("propose_priority", {"request": "REQ-14", "moscow": "must", "note": "Bloque les comptes"}),
+            ("propose_place", {"feedback": "FB-102", "besoin": 2, "into": "REQ-12"}),
+            ("propose_place", {"feedback": "FB-208", "into": "plus_tard"}),
+            ("propose_place", {"feedback": "FB-102", "into": "REQ-12"}),
+            (
+                "propose_create",
+                {"feedback": "FB-102", "besoin": 2, "title": "Impression complète du planning"},
+            ),
+            ("propose_create", {"feedback": "FB-208", "title": "Une demande"}),
         ],
     }
 
 
-# What the skill-only proposals do, inside « Organiser les demandes » (its env) and outside it (refused).
+# What the skill-only proposals do inside their skill (the binding decides where they are bound).
 SKILL_CALLS: list[tuple[str | None, str, dict[str, Any]]] = [
     ("organiser", "propose_merge", {"absorbed": "REQ-12", "into": "REQ-11"}),
+    ("organiser", "propose_merge", {"absorbed": "TH-2", "into": "TH-1"}),
     ("organiser", "propose_move", {"request": "REQ-12", "theme": "TH-2"}),
-    ("organiser", "propose_delete", {"request": "REQ-12"}),
+    ("organiser", "propose_delete", {"ref": "REQ-12", "besoins": "plus_tard"}),
+    ("organiser", "propose_delete", {"ref": "TH-2"}),
     ("organiser", "propose_merge", {"absorbed": "REQ-12", "into": "REQ-12"}),
-    (None, "propose_merge", {"absorbed": "REQ-12", "into": "REQ-11"}),
+    ("organiser", "propose_theme", {"label": "Impression", "requests": ["REQ-12"]}),
+    ("organiser", "propose_need_change", {"op": "edit", "feedback": "FB-102", "besoin": 1, "kind": "bug"}),
+    ("organiser", "propose_need_change", {"op": "edit", "feedback": "FB-208", "statement": "Une phrase"}),
+    (
+        "organiser",
+        "propose_bug_change",
+        {"op": "severity", "request": "REQ-14", "severity": "S1", "note": "Bloquant"},
+    ),
+    ("analyser", "propose_feedback_change", {"op": "exclude", "feedback": "FB-101"}),
 ]
 
 
@@ -490,9 +504,7 @@ def skill_results(knowledge: Knowledge) -> list[dict[str, Any]]:
     for skill, tool_name, args in SKILL_CALLS:
         tool = SKILL_TOOLS[tool_name]
         env = tool_env(knowledge).with_turn(
-            story_intent=False,
-            rename_intent=False,
-            writable={"request": [11, 12, 14], "theme": [1, 2]},
+            writable={"request": [11, 12, 14], "theme": [1, 2], "feedback": [101, 102, 208]},
             drafted=False,
             on_step=_no_step,
             skill=skill,
@@ -521,12 +533,10 @@ def tool_results(knowledge: Knowledge) -> dict[str, list[dict[str, Any]]]:
         for tool_name, args in planned:
             tool = bound[tool_name]
             env = tool_env(knowledge).with_turn(
-                story_intent=True,
-                rename_intent=True,
-                writable={"request": [11, 12, 14], "theme": [1]},
+                writable={"request": [11, 12, 14], "theme": [1], "feedback": [102, 208]},
                 drafted=False,
                 on_step=_no_step,
-                priority_intent=True,
+                intent="change",
             )
             row: dict[str, Any] = {"tool": tool_name, "args": args}
             try:

@@ -37,6 +37,9 @@ def _key_id(kind: RefType, value: object) -> object:
 # Tool arguments naming one object by its key: a string to the model (« TH-12 »), the object's id to code.
 ThemeKey = Annotated[int, BeforeValidator(partial(_key_id, "theme")), WithJsonSchema({"type": "string"})]
 RequestKey = Annotated[int, BeforeValidator(partial(_key_id, "request")), WithJsonSchema({"type": "string"})]
+FeedbackKey = Annotated[
+    int, BeforeValidator(partial(_key_id, "feedback")), WithJsonSchema({"type": "string"})
+]
 
 
 def request_field(description: str) -> Any:

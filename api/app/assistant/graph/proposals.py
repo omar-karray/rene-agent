@@ -66,7 +66,51 @@ def what_it_does(view: ProposalView) -> str:
             f"créer la demande « {_title(detail.subject.title)} » avec {needs} "
             f"{'besoin' if needs == 1 else 'besoins'}"
         )
-    return f"{view.operation} sur {target.key}"
+    return rev2_does(view) or f"{view.operation} sur {target.key}"
+
+
+ASIDE = {"later": "plus tard", "excluded": "sans suite"}
+BUG_STATUS = {"to_triage": "à trier", "to_fix": "à corriger", "wont_fix": "ne sera pas corrigé"}
+
+
+def rev2_does(view: ProposalView) -> str | None:
+    """What one of rev 2's proposals does (ADR-117: a need set aside, a feedback out or back, a theme, a
+    need corrected, a bug's decision), by key; None for another operation."""
+    detail = view.detail
+    need = f"le besoin de {detail.need.feedback_key}" if detail.need is not None else "le besoin"
+    subject = detail.subject.key if detail.subject is not None else view.target.key
+    feedback = detail.feedback or view.target.key
+    match view.operation:
+        case "release":
+            return f"sortir {need} de sa demande ({ASIDE.get(detail.choice or '', 'mis de côté')})"
+        case "exclude":
+            return f"sortir {feedback} de l'analyse (hors analyse)"
+        case "include":
+            return f"remettre {feedback} dans l'analyse"
+        case "create_theme":
+            return f"créer le thème {subject} avec {detail.requests or 0} demande(s)"
+        case "merge_theme":
+            into = detail.destination.key if detail.destination is not None else "un autre thème"
+            return f"fusionner le thème {subject} dans {into}"
+        case "delete_theme":
+            return f"supprimer le thème vide {subject}"
+        case "edit_need":
+            return f"corriger {need}"
+        case "split_need":
+            return f"scinder {need} en deux"
+        case "merge_needs":
+            return f"fusionner deux besoins de {feedback}"
+        case "add_need":
+            return f"ajouter un besoin à {feedback}"
+        case "delete_need":
+            return f"supprimer {need} (il n'existe pas)"
+        case "bug_status":
+            return f"passer le bug {subject} en « {BUG_STATUS.get(detail.after, detail.after)} »"
+        case "bug_severity":
+            return f"fixer la sévérité du bug {subject} : {detail.before} → {detail.after}"
+        case "reclassify":
+            return f"changer le type de {subject} : {detail.before} → {detail.after}"
+    return None
 
 
 def _proposal_note(view: ProposalView) -> str:

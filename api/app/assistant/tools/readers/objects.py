@@ -646,6 +646,7 @@ def need_view(need: GroundedNeedView) -> dict[str, Any]:
     the sections it rests on citable as `wiki:<id>`. Statement and reason are written from customer words:
     defused and capped like every model text."""
     return {
+        "numero": need.position + 1,  # what a proposal names it by, beside its feedback (`which_need.py`)
         "enonce": model_text(need.statement, 160),
         "type": need.kind,
         "resolution": need.resolution,  # null: not checked against the documentation yet
