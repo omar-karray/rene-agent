@@ -362,6 +362,8 @@ class ActivityType(StrEnum):
     MODEL_VERIFIED = "model.verified"  # the probe's outcome on one catalog model
     MODEL_ASSIGNED = "model.assigned"  # a graph's model chosen in the console (was `settings.changed`)
     STORY_RESTORED = "story.restored"  # a deleted story put back (0030)
+    PROVIDER_DELETED = "provider.deleted"  # a console provider, its models and its key (0031)
+    MODEL_DELETED = "model.deleted"  # a model removed from the catalog (0031)
 
 
 class ActivityActor(StrEnum):

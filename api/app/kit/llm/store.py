@@ -3,10 +3,12 @@
 
 The database is the catalog's truth at runtime; the model file is its import and export (`model_file.py`).
 Each write records its fact in the same transaction through the host's `Recorder` (René: the activity feed,
-ADR-064): `provider.added`, `provider.key_set`, `model.verified`, with code identifiers only, never a key's
-value. Who did it comes from the host's `Who` (the signed-in person).
+ADR-064): `provider.added`, `provider.key_set`, `model.verified`, `provider.deleted`, `model.deleted`, with
+code identifiers only, never a key's value. Who did it comes from the host's `Who` (the signed-in person).
 
-An environment provider is read-only here: `update_provider` and `set_key` refuse it (`ReadOnlyProvider`).
+An environment provider is read-only here: `update_provider`, `set_key` and `delete_provider` refuse it
+(`ReadOnlyProvider`). A deletion takes the provider's models and its sealed key with it, in one transaction;
+whether a graph still runs on one is the route's check (`kit/llm/removal.py`), not the store's.
 """
 
 from __future__ import annotations
@@ -16,7 +18,7 @@ from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from typing import Any, Protocol, cast
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -98,6 +100,10 @@ class CatalogStore(Protocol):
 
     async def update_model(self, catalog_id: str, changes: Mapping[str, Any]) -> ModelEntry: ...
 
+    async def delete_provider(self, provider_id: str) -> tuple[str, ...]: ...
+
+    async def delete_model(self, catalog_id: str) -> None: ...
+
     async def record_verification(self, catalog_id: str, verification: Verification) -> None: ...
 
     async def replace_sealed(self, rows: Mapping[str, Sealed]) -> None: ...
@@ -119,6 +125,14 @@ def apply_changes[E: (ProviderEntry, ModelEntry)](
 
 def provider_event(kind: str, provider_id: str) -> tuple[str, dict[str, Any]]:
     return kind, {"provider": provider_id}
+
+
+def deletion_event(provider_id: str, models: Sequence[str]) -> tuple[str, dict[str, Any]]:
+    return "provider.deleted", {"provider": provider_id, "models": len(models)}
+
+
+def model_deletion_event(catalog_id: str, provider_id: str) -> tuple[str, dict[str, Any]]:
+    return "model.deleted", {"provider": provider_id, "model": catalog_id}
 
 
 def verification_event(
@@ -332,6 +346,32 @@ class SqlCatalogStore:
             for name in changes:
                 setattr(row, name, values[name])
         return entry
+
+    async def delete_provider(self, provider_id: str) -> tuple[str, ...]:
+        """A console provider, its models and its sealed key, in one transaction; the ids of the models that
+        went with it."""
+        async with self._sessions()() as session, session.begin():
+            row = await self._editable(session, provider_id)
+            models = tuple(
+                await session.scalars(
+                    select(CatalogModel.id)
+                    .where(CatalogModel.provider_id == provider_id)
+                    .order_by(CatalogModel.id)
+                )
+            )
+            await session.execute(delete(CatalogModel).where(CatalogModel.provider_id == provider_id))
+            await session.execute(delete(ProviderSecret).where(ProviderSecret.provider_id == provider_id))
+            await session.delete(row)
+            await self._event(session, deletion_event(provider_id, models))
+        return models
+
+    async def delete_model(self, catalog_id: str) -> None:
+        async with self._sessions()() as session, session.begin():
+            row = await session.get(CatalogModel, catalog_id)
+            if row is None:
+                raise CatalogMissing(f"no model {catalog_id!r}")
+            await session.delete(row)
+            await self._event(session, model_deletion_event(catalog_id, row.provider_id))
 
     async def record_verification(self, catalog_id: str, verification: Verification) -> None:
         async with self._sessions()() as session, session.begin():

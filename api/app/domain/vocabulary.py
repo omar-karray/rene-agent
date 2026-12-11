@@ -103,6 +103,8 @@ ActivityType = Literal[
     "model.assigned",
     # Rev 2 layer 2 (L7.1): a deleted story put back (« Annuler » on its delete).
     "story.restored",
+    "provider.deleted",  # a console provider deleted with its models and its key (the providers seal pass)
+    "model.deleted",  # a model removed from the catalog (the providers seal pass)
 ]
 ActivityActor = Literal["po", "rene", "pipeline", "system"]
 

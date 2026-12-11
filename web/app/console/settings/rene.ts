@@ -1,0 +1,33 @@
+import type { HostWords } from "@/components/kit/console/words";
+import { BRAND } from "@/lib/brand";
+
+/*
+ * René's words for the console kit's pages (ADR-121): whom each scope of a catalog model serves, and René's graphs as
+ * Settings → Assignments names them. The kit (`components/kit/console/`) words everything else.
+ */
+
+export const RENE_HOST_WORDS: HostWords = {
+  scopes: {
+    product: `product: ${BRAND.name}'s graphs and the lab`,
+    lab: "lab: the generators and the bench only",
+  },
+};
+
+/** Each graph whose model is chosen in Assignments, in plain words; one the API adds later shows its id. */
+export const RENE_GRAPHS: Record<string, { name: string; does: string }> = {
+  analyze: { name: "Analysis", does: "Reads each feedback, groups the themes and writes the feature requests." },
+  prioritize: { name: "Prioritization", does: "Assesses the impact of each request; code scores and ranks it." },
+  stories: { name: "Stories", does: "Drafts a user story with its acceptance criteria, then estimates it." },
+  assistant: {
+    name: "Chat",
+    does: `${BRAND.name}'s answers in the app: the default, which the PO's own choice overrides.`,
+  },
+  seedgen: {
+    name: "Dataset generator",
+    does: "Writes the fictional feedback: the console's batches and Flux's « Recevoir un retour client ». Mistral only.",
+  },
+  questiongen: {
+    name: "Question generator",
+    does: `Words the question sets that bench ${BRAND.name}'s chat (code picks the facts). Mistral only.`,
+  },
+};

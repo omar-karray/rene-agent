@@ -2,14 +2,15 @@
 feed, gate and graphs.
 
 - **The store**: the kit's `SqlCatalogStore`, its writes recorded in René's activity feed in their own
-  transaction (`provider.added`, `provider.key_set`, `model.verified`; ADR-064), the person from the request's
-  acting user.
+  transaction (`provider.added`, `provider.key_set`, `model.verified`, `provider.deleted`; ADR-064), the
+  person from the request's acting user.
 - **The router's source**: `CatalogProviders` over that store, `.env` and `SECRETS_KEY`: the process's router
   reads the catalog as each run starts (`console/assignments.live_router`).
 - **René's graphs' needs**, declared once: the chat calls tools in a loop and answers in JSON; every other
   graph reads structured answers only.
 - **The console's plug**: the routes of `kit/console/` on this store and router; an admin sees who set a key
-  and when (ADR-107); « used by » reads the console's assignments.
+  and when (ADR-107); « used by » reads the console's assignments, and keeps a provider or a model a graph
+  runs on from being deleted; the models `.env` lists stay; the model file is « René's model file ».
 """
 
 import os
@@ -85,5 +86,7 @@ def plug_console(router: LLMRouter | None = None) -> None:
             secrets=SecretBox.from_env,
             admin=is_admin,
             usage=usage,
+            env=os.environ,
+            model_file_title="René's model file",
         )
     )
