@@ -1,5 +1,5 @@
-"""The guided analysis's graph (P7, G9): the unread feedback as a queue, each read, grounded and placed, each
-placement a proposal the PO decides at an `interrupt()`.
+"""The guided analysis's graph (P7, G9; rev 2, ADR-113, ADR-116): one person's queue of feedback, each read,
+grounded and placed, each placement a proposal the PO decides at an `interrupt()`.
 
     START ─ load_queue ─ pick_feedback ─┬─ read_feedback ─ ground_needs ─ place_needs ─ propose_placement ─┐
                                         ├─ pause_session ⏸ (quiet)                                        │
@@ -7,20 +7,25 @@ placement a proposal the PO decides at an `interrupt()`.
     propose_placement ─┬─ await_decision ⏸ ─ apply_decision ─┬─ propose_placement (the next one)
                        └─ pick_feedback (none left)          ├─ read_feedback (« Réanalyser »)
                                                              └─ pause_session ⏸ (« Arrêter »)
+    read_feedback ── await_decision ⏸ (« Réanalyser » failed: the card on screen waits again)
     read_feedback, ground_needs, place_needs ── pause_session ⏸ (the model server stopped answering)
     pause_session ─ await_decision | read_feedback | pick_feedback   (« Reprendre »: where it left off)
 
-- `load_queue` (code): the feedback never read, oldest first, the one the session was started on ahead
-  (`queue.queue_of`, `first`); the session's tally at zero.
-- `pick_feedback` (code): the next of the queue; END when none is left. Feedback with nothing to propose are
-  passed over without stopping, `QUIET_LIMIT` at most in one step: then `pause_session`, which the panel
-  resumes at once unless the PO pressed « Arrêter » (one step of the PO's never waits on many model calls).
+- `load_queue` (code): the session's scope from the feedback's states (`queue.queue_of`): the new ones (the
+  default), the partial ones, or only the feedback the PO named, read or not; the one the session was started
+  on ahead (`first`); never one « hors analyse »; the session's tally at zero.
+- `pick_feedback` (code): frees the feedback it leaves, then claims the next of the queue (`claims.py`): one
+  another person's session holds is passed over (`claimed`). END when none is left. Feedback with nothing to
+  propose are passed over without stopping, `QUIET_LIMIT` at most in one step: then `pause_session`, which
+  the panel resumes at once unless the PO pressed « Arrêter » (one step of the PO's never waits on many model
+  calls).
 - `read_feedback` (model): the reading stage's own graph on that one id (`analysis/graphs/read_feedback.py`):
   the same prompt, check, retry, delimiting and flag as the automated run. Saved as the run saves it: a
   reading is derived data; nothing the PO shapes is written here. Before it reads, it tells who listens
   (`GuidedContext.on_reading`: René's chat says « René lit FB-412 » and the feedback's panel waits for it).
-  After « Réanalyser » it reads the feedback again (its needs replaced), unless the feedback holds a need the
-  PO kept: then its open needs are placed again, and the PO is told (`kept`).
+  After « Réanalyser » it reads the feedback again into a draft (`reread.py`): written, and the card on screen
+  set aside, only once the new reading is whole; a failed one leaves the card waiting. A feedback holding a
+  need the PO kept is not read again: its open needs are placed again, and the PO is told (`kept`).
 - `ground_needs` (model): the grounding stage's graph on that id, the same way.
 - `place_needs` (code, and the model for a new request): `requests/place.place` on the feedback's open needs;
   what it would write becomes drafts (`drafts.drafts_of`), and what it leaves, notes (`queue.notes_of`). What
@@ -30,10 +35,14 @@ placement a proposal the PO decides at an `interrupt()`.
 - `await_decision`: `interrupt()` and nothing else (LangGraph runs an interrupted node again from its start).
 - `apply_decision` (code): Valider, Modifier (a new request's title), Ignorer through `Changes.decide`,
   actor `rene`, via `screen`; « Passer » ignores this proposal and the rest of the feedback; « Réanalyser »
-  ignores them too and reads the feedback again; « Arrêter » pauses. A feedback the PO named meanwhile
-  (`/analyser FB-412` while a card waited: `GuidedDecision.next`) is taken next (`queue.put_next`).
-- `pause_session`: `interrupt()`; « Reprendre » goes back where the session stopped: the proposal on screen,
-  the feedback the model server failed on (read again: each stage skips what it already did), or the queue.
+  reads the feedback again; « Arrêter » pauses and frees the feedback. Each answer renews the claim. A
+  feedback the PO named meanwhile (`/analyser FB-412` while a card waited: `GuidedDecision.next`) is taken
+  next (`queue.put_next`).
+- `pause_session`: `interrupt()`; « Reprendre » goes back where the session stopped: the proposal on screen
+  (claimed again), the feedback the model server failed on (read again: each stage skips what it already
+  did), or the queue.
+
+Node, action and outcome names are added, never renamed: a session checkpointed before rev 2 resumes.
 
 No node writes PO-shaped data but `apply_decision`, and only on the PO's resume (hard rule 4's spirit). The
 model never resumes anything: the panel's buttons do, and the chat's messages code reads (`session.py`,
@@ -41,7 +50,7 @@ model never resumes anything: the panel's buttons do, and the chat's messages co
 """
 
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Literal, NotRequired, TypedDict
 
 from langgraph.checkpoint.base import BaseCheckpointSaver
@@ -50,20 +59,25 @@ from langgraph.runtime import Runtime
 from langgraph.types import interrupt
 from pydantic import BaseModel, ConfigDict, model_validator
 
+from app.activity.scope import LOCAL
 from app.analysis.context import AnalysisContext
 from app.analysis.graphs import ground_needs as grounding
 from app.analysis.graphs import read_feedback as reading
+from app.analysis.guided.claims import ClaimStore
 from app.analysis.guided.drafts import Draft, drafts_of
+from app.analysis.guided.facts import FactsReader
 from app.analysis.guided.queue import (
     OUTCOMES,
     Note,
     Outcome,
+    Scope,
     arrivals,
     counted,
     notes_of,
     put_next,
     queue_of,
 )
+from app.analysis.guided.reread import DraftReadings
 from app.analysis.reading.select import Selection
 from app.analysis.requests.place import place
 from app.changes.service import Changes, Decision, ProposalView
@@ -71,6 +85,9 @@ from app.domain.changes import OperationRefused, TargetNotFound
 from app.screens.provenance import GeneratedBy
 
 GRAPH_NAME = "guided_analysis"  # the `run` rows of its steps, and the console's name for it
+SESSION = (
+    "guided-analysis"  # the owner's session's thread, as before rev 2 (ADR-116); others add `:<username>`
+)
 QUIET_LIMIT = 3  # feedback with nothing to propose passed over in one step before the session pauses
 WRITE_PROMPT = "write_requests"  # the prompt that writes a new request (its card's provenance)
 
@@ -133,13 +150,23 @@ class Pause(TypedDict):
     resume_at: ResumeAt
 
 
+class Claimed(TypedDict):
+    """A feedback of the queue another person's session held when this one reached it: passed over."""
+
+    feedback_id: int
+    by: str
+
+
 class GuidedState(TypedDict, total=False):
     first: int | None  # the feedback the session was started on, read first (`session.start`); then cleared
-    queue: list[int]  # the unread feedback when the session started, oldest first
+    scope: Scope  # what the session walks (absent from a session started before rev 2: the new ones)
+    named: list[int]  # the feedback the PO named: the session's whole queue (absent or empty: the scope)
+    queue: list[int]  # the feedback the session walks, in order (`queue.queue_of`)
     cursor: int  # how many of the queue were taken
     feedback_id: int | None  # the feedback being analysed
     read_failed: bool  # its reading was invalid twice: it stays unread
-    reread: bool  # « Réanalyser »: read the current feedback again
+    reread: bool  # « Réanalyser »: read the current feedback again (the card on screen waits meanwhile)
+    reread_failed: bool  # the new reading failed: nothing written, the card on screen still waits
     kept: bool  # it could not be read again: it holds a need the PO kept
     drafts: list[dict[str, Any]]  # its placements not proposed yet (`Draft`, as JSON)
     proposal_id: int | None  # the proposal waiting for the PO
@@ -147,6 +174,7 @@ class GuidedState(TypedDict, total=False):
     seen: list[Seen]  # every feedback taken, in order
     tally: dict[str, int]  # the PO's decisions over the session, by outcome
     quiet: int  # feedback in a row with nothing to propose, in this step
+    claimed: list[Claimed]  # the feedback passed over because another person's session held them
     decision: dict[str, Any]  # the PO's last answer (`GuidedDecision`, as JSON)
     pause: Pause | None  # why the session waits at `pause_session`
     resume_at: ResumeAt | None  # where « Reprendre » goes
@@ -155,11 +183,17 @@ class GuidedState(TypedDict, total=False):
 @dataclass(frozen=True)
 class GuidedContext:
     """What the graph talks to: the analysis stages' context (its run id is the step's run), the change
-    service that applies the PO's decisions, and the checkpointer that keeps the session across steps."""
+    service that applies the PO's decisions, the checkpointer that keeps the session across steps, the
+    feedback's facts (their states, `states.py`) and the claims (`claims.py`). Each person has their own
+    session (ADR-116): `username` claims what it takes, `session` is its thread (`session.session_of`)."""
 
     analysis: AnalysisContext
     changes: Changes
     checkpointer: BaseCheckpointSaver[Any]
+    facts: FactsReader
+    claims: ClaimStore
+    username: str = LOCAL
+    session: str = SESSION
     # Told the feedback about to be read (René's chat streams it: « René lit FB-412 »); None: no one listens.
     on_reading: Callable[[int], Awaitable[None]] | None = None
 
@@ -182,7 +216,12 @@ def _requests(ctx: AnalysisContext) -> Any:
 
 async def load_queue(state: GuidedState, runtime: Context) -> GuidedState:
     """A fresh session: every key set, so a session started on the thread of a finished one starts clean."""
-    queue = queue_of(await runtime.context.analysis.readings.unread(), state.get("first"))
+    queue = queue_of(
+        await runtime.context.facts.facts(),
+        scope=state.get("scope", "new"),
+        first=state.get("first"),
+        named=state.get("named") or (),
+    )
     return {
         "first": None,  # the thread keeps its keys: a later session must not inherit this one's start
         "queue": queue,
@@ -194,32 +233,60 @@ async def load_queue(state: GuidedState, runtime: Context) -> GuidedState:
         "seen": [],
         "tally": {outcome: 0 for outcome in OUTCOMES},
         "quiet": 0,
+        "claimed": [],
         "pause": None,
         "resume_at": None,
     }
 
 
+async def _claim(ctx: GuidedContext, feedback_id: int) -> str | None:
+    """Takes or renews this person's claim on the feedback; the other person who holds it, if one does."""
+    return await ctx.claims.claim(feedback_id, ctx.username, ctx.analysis.clock())
+
+
+async def _release(ctx: GuidedContext, feedback_id: int | None) -> None:
+    if feedback_id is not None:
+        await ctx.claims.release(feedback_id, ctx.username)
+
+
+def _pulls_arrivals(state: GuidedState) -> bool:
+    """A session of the new feedback takes those that turn new meanwhile; a named or partial one does not."""
+    return state.get("scope", "new") == "new" and not state.get("named")
+
+
 async def pick_feedback(state: GuidedState, runtime: Context) -> GuidedState:
-    """The next feedback of the queue; at its end, the feedback that arrived since join it (`arrivals`); none
-    left, or `QUIET_LIMIT` passed over in this step: no feedback."""
+    """Leaves the current feedback (its claim released), then takes the next of the queue no other person's
+    session holds (those are passed over, `claimed`); at the queue's end, the feedback that turned new since
+    join it (`arrivals`); none left, or `QUIET_LIMIT` passed over in this step: no feedback."""
+    ctx = runtime.context
+    await _release(ctx, state.get("feedback_id"))
     queue, cursor = state.get("queue", []), state.get("cursor", 0)
     joined: GuidedState = {}
-    if cursor >= len(queue):
-        queue = [*queue, *arrivals(await runtime.context.analysis.readings.unread(), queue)]
-        if cursor >= len(queue):
-            return {"feedback_id": None}
+    if cursor >= len(queue) and _pulls_arrivals(state):
+        queue = [*queue, *arrivals(await ctx.facts.facts(), queue)]
         joined = {"queue": queue}
+    if cursor >= len(queue):
+        return joined | {"feedback_id": None}
     if state.get("quiet", 0) >= QUIET_LIMIT:
-        return {"feedback_id": None, "quiet": 0} | _pause("quiet", "pick_feedback")
-    return joined | {
-        "feedback_id": queue[cursor],
-        "cursor": cursor + 1,
-        "read_failed": False,
-        "reread": False,
-        "kept": False,
-        "drafts": [],
-        "proposed": 0,
-    }
+        return joined | {"feedback_id": None, "quiet": 0} | _pause("quiet", "pick_feedback")
+    claimed = list(state.get("claimed", []))
+    while cursor < len(queue):
+        feedback_id, cursor = queue[cursor], cursor + 1
+        if (holder := await _claim(ctx, feedback_id)) is not None:
+            claimed.append({"feedback_id": feedback_id, "by": holder})
+            continue
+        return joined | {
+            "feedback_id": feedback_id,
+            "cursor": cursor,
+            "claimed": claimed,
+            "read_failed": False,
+            "reread": False,
+            "reread_failed": False,
+            "kept": False,
+            "drafts": [],
+            "proposed": 0,
+        }
+    return joined | {"feedback_id": None, "cursor": cursor, "claimed": claimed}
 
 
 def after_pick_feedback(state: GuidedState) -> str:
@@ -240,19 +307,51 @@ def _only(state: GuidedState) -> Selection:
 
 async def read_feedback(state: GuidedState, runtime: Context) -> GuidedState:
     """The reading stage on this feedback alone; one already read is left as it is, unless the PO asked to
-    read it again (« Réanalyser ») and its reading is not hers (it holds no need she kept)."""
+    read it again (« Réanalyser »): then the new reading is a draft until it is whole (`_read_again`)."""
     ctx = runtime.context
     feedback_id = state.get("feedback_id")
     assert feedback_id is not None  # routed here with one
-    again = state.get("reread", False)
-    kept = again and not await ctx.analysis.readings.unread([feedback_id], again=True)
     if ctx.on_reading is not None:
         await ctx.on_reading(feedback_id)
-    selection = Selection(ids=(feedback_id,), again=again and not kept)
-    out = await READ.ainvoke({"selection": selection}, context=ctx.analysis)
+    if state.get("reread", False):
+        return await _read_again(state, ctx, feedback_id)
+    out = await READ.ainvoke({"selection": Selection(ids=(feedback_id,))}, context=ctx.analysis)
     if out.get("stopped"):
         return _pause("provider", "read_feedback", str(out["stopped"]))
-    return {"pause": None, "read_failed": bool(out.get("extract_failed")), "reread": False, "kept": kept}
+    return {"pause": None, "read_failed": bool(out.get("extract_failed")), "kept": False}
+
+
+async def _read_again(state: GuidedState, ctx: GuidedContext, feedback_id: int) -> GuidedState:
+    """« Réanalyser » (L4.6, `reread.py`): the card on screen is set aside and the new reading written only
+    once it came back whole; a failed reading writes nothing and the card waits again. A feedback whose
+    reading is the PO's is not read again: its open needs are proposed again (`kept`)."""
+    if not await ctx.analysis.readings.unread([feedback_id], again=True):
+        return await _set_aside(state, ctx) | {"reread": False, "read_failed": False, "kept": True}
+    draft = DraftReadings(ctx.analysis.readings)
+    selection = Selection(ids=(feedback_id,), again=True)
+    out = await READ.ainvoke({"selection": selection}, context=replace(ctx.analysis, readings=draft))
+    if out.get("stopped"):  # « Reprendre » reads it again; the card waits meanwhile
+        return _pause("provider", "read_feedback", str(out["stopped"]))
+    if not draft.read(feedback_id):
+        return {"pause": None, "reread": False, "reread_failed": True}
+    update = await _set_aside(state, ctx)
+    await draft.commit()
+    return update | {"pause": None, "reread": False, "read_failed": False, "kept": False}
+
+
+async def _set_aside(state: GuidedState, ctx: GuidedContext) -> GuidedState:
+    """The card « Réanalyser » answered, declined through the change service, with the rest of the
+    feedback's drafts: René proposes again from the new reading."""
+    decision = GuidedDecision.model_validate(state["decision"])
+    view = await ctx.changes.decide(
+        decision.proposal_id, decision.change_decision(), actor="rene", via="screen"
+    )
+    return {
+        "proposal_id": None,
+        "drafts": [],
+        "proposed": 0,
+        "tally": counted(state.get("tally", {}), outcome_of(decision, view)),
+    }
 
 
 async def ground_needs(state: GuidedState, runtime: Context) -> GuidedState:
@@ -264,7 +363,9 @@ async def ground_needs(state: GuidedState, runtime: Context) -> GuidedState:
 
 
 def after_read_feedback(state: GuidedState) -> str:
-    return "pause_session" if state.get("pause") else "ground_needs"
+    if state.get("pause"):
+        return "pause_session"
+    return "await_decision" if state.get("reread_failed") else "ground_needs"
 
 
 def after_ground_needs(state: GuidedState) -> str:
@@ -385,21 +486,29 @@ def _next(state: GuidedState, feedback_id: int | None) -> GuidedState:
 
 async def apply_decision(state: GuidedState, runtime: Context) -> GuidedState:
     """The PO's answer applied through the change service (one transaction, idempotent); « Arrêter » pauses
-    with the proposal still waiting."""
+    with the proposal still waiting and frees the feedback for the others; « Réanalyser » leaves the card
+    waiting until the new reading is whole (`read_feedback`). Each answer renews this person's claim; a
+    feedback another person took meanwhile (the claim expired) is theirs now: nothing is decided here, the
+    card is counted stale and the session moves on."""
+    ctx = runtime.context
     decision = GuidedDecision.model_validate(state["decision"])
+    feedback_id = state.get("feedback_id")
     if decision.action == "stop":
+        await _release(ctx, feedback_id)
         return _next(state, decision.next) | _pause("po", "await_decision")
-    view = await runtime.context.changes.decide(
+    update: GuidedState = _next(state, decision.next) | {"reread_failed": False}
+    if feedback_id is not None and await _claim(ctx, feedback_id) is not None:
+        await ctx.changes.decide(decision.proposal_id, Decision(action="reject"), actor="rene", via="screen")
+        stale = counted(state.get("tally", {}), "stale")
+        return update | {"proposal_id": None, "drafts": [], "tally": stale}
+    if decision.action == "reread":
+        return update | {"reread": True}
+    view = await ctx.changes.decide(
         decision.proposal_id, decision.change_decision(), actor="rene", via="screen"
     )
-    update: GuidedState = _next(state, decision.next) | {
-        "proposal_id": None,
-        "tally": counted(state.get("tally", {}), outcome_of(decision, view)),
-    }
+    update |= {"proposal_id": None, "tally": counted(state.get("tally", {}), outcome_of(decision, view))}
     if decision.action == "skip":  # the rest of this feedback is passed over: its needs stay open
         update["drafts"] = []
-    if decision.action == "reread":  # the rest is set aside too: René reads the feedback again
-        update |= {"drafts": [], "proposed": 0, "reread": True}
     return update
 
 
@@ -409,12 +518,16 @@ def after_apply_decision(state: GuidedState) -> str:
     return "read_feedback" if state.get("reread") else "propose_placement"
 
 
-async def pause_session(state: GuidedState) -> GuidedState:
-    """Waits for « Reprendre ». Nothing before `interrupt()`: the node runs again from its start on resume."""
+async def pause_session(state: GuidedState, runtime: Context) -> GuidedState:
+    """Waits for « Reprendre ». Nothing before `interrupt()`: the node runs again from its start on resume.
+    Back on a card, the feedback is claimed again (« Arrêter » freed it); if another person took it meanwhile,
+    the PO's answer to the card finds it out (`apply_decision`)."""
     pause = state.get("pause")
     assert pause is not None  # routed here with one
     answer = interrupt({"kind": "paused", **pause})
     named = answer.get("next") if isinstance(answer, dict) else None
+    if pause["resume_at"] == "await_decision" and (feedback_id := state.get("feedback_id")) is not None:
+        await _claim(runtime.context, feedback_id)
     return _next(state, named) | {"pause": None, "resume_at": pause["resume_at"]}
 
 
@@ -441,7 +554,9 @@ def build_graph() -> StateGraph[GuidedState, GuidedContext, GuidedState, GuidedS
     graph.add_edge("load_queue", "pick_feedback")
     # The possible targets, listed: LangGraph draws the graph (console, docs) from them, not from the code.
     graph.add_conditional_edges("pick_feedback", after_pick_feedback, ["read_feedback", "pause_session", END])
-    graph.add_conditional_edges("read_feedback", after_read_feedback, ["ground_needs", "pause_session"])
+    graph.add_conditional_edges(
+        "read_feedback", after_read_feedback, ["ground_needs", "pause_session", "await_decision"]
+    )
     graph.add_conditional_edges("ground_needs", after_ground_needs, ["place_needs", "pause_session"])
     graph.add_conditional_edges("place_needs", after_place_needs, ["propose_placement", "pause_session"])
     graph.add_conditional_edges(

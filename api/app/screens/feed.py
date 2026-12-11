@@ -19,6 +19,9 @@
 Each row: the channel, the date, the account (name and segment: the company, never a person; no author field
 is selected), a short excerpt, René's reading as extraction stored it (kind, urgency, sentiment, the needs it
 read, the flags), its themes, its requests and the work items it leads to (`backlog_refs`, each with why).
+Since rev 2 also where it stands in the analysis (`status`: nouveau, partiel, analysé, hors analyse, derived
+by `analysis.guided.states` from the same facts the guided queue reads, ADR-113) and, while another person's
+guided session analyses it, that person (`claimed_by`, ADR-116; never the reader's own claim).
 
 Kinds since analysis v2 (ADR-057, `domain/needs.py`): a feedback holds needs, each a feature or a bug, and
 counts under every kind it carries: its own `kind` and each open need's (`feedback_kinds`; a need the
@@ -48,6 +51,10 @@ from sqlalchemy import ColumnElement, Select, func, literal_column, select, tupl
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import InstrumentedAttribute
 
+from app.activity.scope import acting_user
+from app.analysis.guided.claims import SqlClaimStore
+from app.analysis.guided.facts import facts_in
+from app.analysis.guided.states import feedback_status
 from app.analysis.need_reader import counts_under, facts_of, kind_rows
 from app.backlog.links import BacklogIndex, BacklogRef, LinkReader, get_link_reader
 from app.backlog.routes import get_snapshot_cache
@@ -56,7 +63,7 @@ from app.changes.shown import request_title, theme_label
 from app.db.models import Account, CustomerRequest, Evidence, Feedback, FeedbackNeed, Theme, feedback_theme
 from app.db.session import get_sessionmaker
 from app.domain.needs import NeedFacts, feedback_kinds, is_mixed
-from app.domain.vocabulary import Channel, FeedbackKind, Resolution, Segment
+from app.domain.vocabulary import Channel, FeedbackKind, FeedbackStatus, Resolution, Segment
 from app.prioritization.rules.scoring import sentiment_class
 from app.screens.catalog import Now, Rules, excerpt
 from app.screens.feedback import RequestLink, SentimentView, ThemeLink
@@ -97,6 +104,7 @@ class FeedRow(_Row):
     analysed: bool
     account: AccountRow | None
     need_facts: tuple[NeedFacts, ...] = ()  # each need's kind and grounding (v2): its kinds, `mixed`
+    status: FeedbackStatus  # where it stands in the analysis (`analysis.guided.states`, ADR-113)
 
 
 @dataclass(frozen=True)
@@ -168,6 +176,10 @@ class FeedReader(Protocol):
         """Each feedback's requests, by id: one per need it has placed (v2, migration 0014)."""
         ...
 
+    async def claimed(self, ids: Sequence[int], at: datetime) -> dict[int, str]:
+        """The feedback among `ids` a person's guided session analyses now: id → that person (ADR-116)."""
+        ...
+
 
 # ── Views ───────────────────────────────────────────────────────────────────────────────────────────
 
@@ -201,6 +213,10 @@ class FeedItem(BaseModel):
     internal_author: bool  # Cadenza staff relaying a customer
     excerpt: str  # plain text, never markup
     reading: Reading
+    # Where it stands in the analysis, by code (rev 2, ADR-113): nouveau, partiel, analysé, hors analyse
+    status: FeedbackStatus
+    # Another person's guided session analyses it now (ADR-116): their name; None: free, or the reader's own
+    claimed_by: str | None = None
     themes: list[ThemeLink]
     requests: list[RequestLink]  # by id; empty: none yet
     backlog_refs: list[BacklogRef]
@@ -222,6 +238,7 @@ def feed_item(
     requests: Sequence[RequestLink],
     refs: Sequence[BacklogRef],
     neutral_band: float,
+    claimed_by: str | None = None,
 ) -> FeedItem:
     flagged = row.suspicious
     return FeedItem(
@@ -244,6 +261,8 @@ def feed_item(
             key_quote=None if flagged else row.key_quote,
             suspicious_instruction=flagged,
         ),
+        status=row.status,
+        claimed_by=claimed_by,
         themes=sorted(themes, key=lambda t: t.id),
         requests=sorted(requests, key=lambda r: r.id),
         backlog_refs=list(refs),
@@ -375,11 +394,14 @@ class SqlFeedReader:
     async def page(self, filters: FeedFilters, after: Cursor | None, limit: int) -> list[FeedRow]:
         async with self._sessions() as session:
             rows: Sequence[Any] = (await session.execute(feed_query(filters, after, limit))).all()
-            needs_of = await _need_facts(session, [row[0] for row in rows]) if rows else {}
+            ids = [row[0] for row in rows]
+            needs_of = await _need_facts(session, ids) if rows else {}
+            states = {f.id: feedback_status(f) for f in await facts_in(session, ids)} if rows else {}
         return [
             FeedRow.model_validate(  # channel, kind and segment validated against the vocabulary
                 {
                     "need_facts": needs_of.get(i, ()),
+                    "status": states.get(i, "new"),
                     "id": i,
                     "channel": str(channel),
                     "received_at": at,
@@ -415,6 +437,9 @@ class SqlFeedReader:
                 segment,
             ) in rows
         ]
+
+    async def claimed(self, ids: Sequence[int], at: datetime) -> dict[int, str]:
+        return await SqlClaimStore(self._sessions).holders(ids, at) if ids else {}
 
     async def count(self, filters: FeedFilters) -> int:
         async with self._sessions() as session:
@@ -522,9 +547,14 @@ async def feed(
     ids = [r.id for r in shown]
     themes = await reader.themes_of(ids) if ids else {}
     requests = await reader.requests_of(ids) if ids else {}
+    me = acting_user()
+    others = {i: who for i, who in (await reader.claimed(ids, at)).items() if who != me}
     band = rules.confidence.neutral_band
     items = [
-        feed_item(r, themes.get(r.id, []), requests.get(r.id, []), index.refs_of(r.id), band) for r in shown
+        feed_item(
+            r, themes.get(r.id, []), requests.get(r.id, []), index.refs_of(r.id), band, others.get(r.id)
+        )
+        for r in shown
     ]
     last = shown[-1] if shown and len(rows) > limit else None
     return FeedPage(

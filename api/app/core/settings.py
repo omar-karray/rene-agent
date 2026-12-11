@@ -64,6 +64,10 @@ class Settings(BaseSettings):
     # demo clock (rule 13, ADR-022, app/core/clock.py): ISO-8601 with an offset; empty = the real clock
     demo_now: datetime | None = None
     demo_timezone: str = "Europe/Paris"  # the PO's and the dataset's local time
+    # The owner's account (the gate's `Remote-User`; `local` without a gate): their guided analysis keeps the
+    # session thread it had before each person got their own (ADR-116, `analysis/guided/session.session_of`),
+    # so a card parked there still resumes. The same account as the migration's `BACKFILL_THREAD_OWNER`.
+    analysis_owner: str = "local"
     # René proposes changes to the analysis in the chat (René v2 P3, ADR-063, D7): the `propose_rename` tool
     # is bound only when on; the PO's renames on the pages, the proposals' buttons and undo work either way
     assistant_writes: bool = False

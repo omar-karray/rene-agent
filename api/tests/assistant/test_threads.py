@@ -9,6 +9,7 @@ from datetime import UTC, datetime, timedelta
 from fastapi.testclient import TestClient
 from sqlalchemy.dialects import postgresql
 
+from app.activity.scope import LOCAL
 from app.assistant.checkpoint import read_entries
 from app.assistant.threads import (
     TITLE_CHARS,
@@ -19,6 +20,7 @@ from app.assistant.threads import (
     fold,
     like_pattern,
     project,
+    search_query,
     title_of,
 )
 from tests.assistant.support.api import connect, follow, thread_of
@@ -133,7 +135,7 @@ def test_the_list_is_newest_activity_first_and_searches_title_and_text() -> None
     }
     for thread_id, (question, answer, at) in rows.items():
         p = Projection(question, 1, f"{question}\n\n{answer}", at, at)
-        asyncio.run(threads.turn_ended(thread_id, p, at))
+        asyncio.run(threads.turn_ended(thread_id, p, at, LOCAL))
     for client in connect(Chat(), threads=threads):
         listed = client.get("/assistant/threads").json()
         assert [r["id"] for r in listed] == ["chat-b", "chat-c", "chat-a"]
@@ -243,6 +245,49 @@ def test_the_erase_statements_find_runs_by_thread_and_keep_their_numbers() -> No
     assert "input_tokens" not in calls and "seconds" not in calls
     assert "run SET stats=(run.stats || jsonb_build_object(" in marked
     assert row.startswith("DELETE FROM chat_thread WHERE chat_thread.id =")
+
+
+# ── One person's conversations (LU.1, ADR-116) ─────────────────────────────────────────────────────────
+
+CAMILLE = {"Remote-User": "camille"}
+
+
+def test_each_person_lists_and_opens_only_their_own_conversations() -> None:
+    chat = answered("Deux retours sur le Gantt.", "Trois comptes ETI.")
+    threads = MemoryThreads(chat.runs.runs)
+    for client in connect(chat, threads=threads):
+        mine = thread_of(client)
+        ask(client, mine, "Quels retours sur le Gantt ?")
+        theirs = client.post("/assistant/threads", headers=CAMILLE).json()["thread_id"]
+        sent = client.post(
+            f"/assistant/threads/{theirs}/messages", json={"text": "Et les ETI ?"}, headers=CAMILLE
+        )
+        assert sent.status_code == 202
+        with client.stream("GET", f"/assistant/threads/{theirs}/events", headers=CAMILLE) as response:
+            response.read()
+
+        assert (threads.rows[mine].owner, threads.rows[theirs].owner) == (LOCAL, "camille")
+        assert [r["id"] for r in client.get("/assistant/threads").json()] == [mine]
+        assert [r["id"] for r in client.get("/assistant/threads", headers=CAMILLE).json()] == [theirs]
+
+        foreign = [
+            client.get(f"/assistant/threads/{theirs}"),
+            client.get(f"/assistant/threads/{theirs}/events"),
+            client.get(f"/assistant/threads/{theirs}/focus"),
+            client.post(f"/assistant/threads/{theirs}/messages", json={"text": "Je lis ?"}),
+            client.patch(f"/assistant/threads/{theirs}", json={"title": "Pris"}),
+            client.delete(f"/assistant/threads/{theirs}/turn"),
+            client.delete(f"/assistant/threads/{theirs}"),
+            client.get(f"/assistant/threads/{mine}", headers=CAMILLE),
+        ]
+        assert [r.status_code for r in foreign] == [404] * len(foreign)  # never said to exist
+        assert threads.rows[theirs].title == "Et les ETI ?"  # untouched
+        assert client.get(f"/assistant/threads/{mine}").status_code == 200
+
+
+def test_the_list_statement_reads_one_person_s_rows() -> None:
+    sql = str(search_query("gantt", 20, "camille").compile(dialect=postgresql.dialect()))
+    assert "chat_thread.username = %(username_1)s" in sql
 
 
 # ── Backfill ──────────────────────────────────────────────────────────────────────────────────────────

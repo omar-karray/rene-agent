@@ -7,8 +7,11 @@
  * panel. Types only from elsewhere: `node --test` runs this file as is.
  */
 
-/** `idle`: never started; `waiting`: a proposal on screen; `paused`: stopped, with why; `done`: the queue went through. */
-export type GuidedStatus = "idle" | "waiting" | "paused" | "done";
+/**
+ * `idle`: never started; `waiting`: a proposal on screen; `paused`: stopped, with why; `running`: a step under way;
+ * `crashed`: a step died midway (« Reprendre » runs it again); `done`: the queue went through.
+ */
+export type GuidedStatus = "idle" | "waiting" | "paused" | "running" | "crashed" | "done";
 /** `po`: « Arrêter »; `provider`: the model server stopped answering; `quiet`: a breath between feedback. */
 export type PauseReason = "po" | "provider" | "quiet";
 /** What became of one proposal (`queue.Outcome`). */
@@ -21,11 +24,15 @@ export type GuidedAction = "apply" | "edit" | "reject" | "skip" | "reread" | "st
 export type GuidedProgress = { total: number; taken: number; left: number };
 /** A feedback the session took: how many proposals it made, and what else the PO was told. */
 export type GuidedSeen = { feedback_id: number; proposals: number; notes: GuidedNote[] };
+/** A feedback the session passed over: another person's session held it (`graph.Claimed`). */
+export type GuidedClaimed = { feedback_id: number; by: string };
 
 export type GuidedView = {
   status: GuidedStatus;
-  /** Feedback never read now: what a new session would queue. */
+  /** The new feedback now (never read, or a need undecided): what a new session would queue. */
   unread: number;
+  /** The partial feedback now: a need « plus tard », the others decided. */
+  partial: number;
   progress: GuidedProgress | null;
   feedback_id: number | null;
   /** The proposal on screen (`waiting`, or `paused` by the PO over one). */
@@ -34,9 +41,13 @@ export type GuidedView = {
   step: number;
   steps: number;
   notes: GuidedNote[];
+  /** « Réanalyser » could not read the feedback again: nothing written, the card on screen still waits. */
+  reread_failed: boolean;
   /** The last feedback taken, newest first. */
   seen: GuidedSeen[];
   tally: Partial<Record<GuidedOutcome, number>>;
+  /** Passed over in this session: another person was analysing them. */
+  claimed: GuidedClaimed[];
   pause: { reason: PauseReason; detail: string | null } | null;
   /** The last step's run (its model calls, in the console). */
   run_id: number | null;
@@ -147,10 +158,10 @@ export function isCurrent(step: GuidedStep, live: GuidedView | undefined): boole
   );
 }
 
-/** A current entry waiting on a card: the card's answers, « Passer » and « Arrêter »; paused: « Reprendre ». */
+/** A current entry waiting on a card: the card's answers, « Passer » and « Arrêter »; paused or crashed: « Reprendre ». */
 export function stepButtons(step: GuidedStep, live: GuidedView | undefined): StepButtons {
   if (!live || !isCurrent(step, live)) return { decide: false, aside: [] };
   if (live.status === "waiting" && live.proposal_id !== null) return { decide: true, aside: ["skip", "stop"] };
-  if (live.status === "paused") return { decide: false, aside: ["resume"] };
+  if (live.status === "paused" || live.status === "crashed") return { decide: false, aside: ["resume"] };
   return { decide: false, aside: [] };
 }

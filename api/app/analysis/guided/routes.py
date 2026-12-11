@@ -1,21 +1,27 @@
 """The guided analysis's endpoints (P7, G10): what the Flux panel « Analyser avec René » reads and posts.
 
-- `GET /analysis/guided`: the session as the panel shows it (`GuidedView`): `idle` with the unread count, a
-  proposal `waiting`, `paused` (with why), or `done`.
-- `POST /analysis/guided/start` (`{first?}`, optional): starts a session over the unread feedback and runs it
-  to its first proposal (synchronous, like a story draft: a step is one feedback's reading, grounding and
-  writing on the model, a few at most when they leave nothing to propose). `first`, a feedback id, is read
-  before the others when it is unread: Flux's « Recevoir un retour client » starts the session on the feedback
-  that just arrived (`app/seedgen/sample.py`). A session that waits is answered as it is.
+Every route reads the signed-in person's own session (ADR-116, `session.session_of`).
+
+- `GET /analysis/guided`: the session as the panel shows it (`GuidedView`): `idle` with the new and partial
+  counts, a proposal `waiting`, `paused` (with why), `running`, `crashed` (« Reprendre » runs it on), or
+  `done`.
+- `POST /analysis/guided/start` (`{first?, scope?, named?}`, optional): starts a session over the new feedback
+  (`scope` `new`, the default) or the partial ones (`partial`), or over the `named` feedback only, in that
+  order, read or not, and runs it to its first proposal (synchronous, like a story draft: a step is one
+  feedback's reading, grounding and writing on the model, a few at most when they leave nothing to propose).
+  `first`, a feedback id, is read before the others: Flux's « Recevoir un retour client » starts the session
+  on the feedback that just arrived (`app/seedgen/sample.py`). A session that waits is answered as it is; one
+  that crashed is run on.
 - `POST /analysis/guided/decision {proposal_id, action, title?}`: Appliquer (`apply`), Modifier (`edit`, a
   new request's title), Ignorer (`reject`), Passer (`skip`: the rest of this feedback), Arrêter (`stop`). The
   answer to a proposal that is not the one on screen resumes nothing (a double click applies once). 404 for an
   unknown proposal, 422 for an edit refused (an operation with no title, a title empty, too long or
   unchanged).
-- `POST /analysis/guided/resume`: « Reprendre » a paused session where it stopped.
+- `POST /analysis/guided/resume`: « Reprendre » a paused session where it stopped, or a crashed one.
 
-409 while a step runs, and while another run that uses the model or rewrites the analysis goes on (an
-analysis, a prioritization, a story batch, a reset): the same rule as `POST /analysis/run`.
+409 while a step of the person's session runs, and while another run that uses the model or rewrites the
+analysis goes on (an analysis, a prioritization, a story batch, a reset): the same rule as `POST
+/analysis/run`.
 
 René's chat drives the same session (« Analyser les retours », TC.37, `app/assistant/guided/`): it builds its
 context with `get_guided_context` and asks `busy_now` before a step, so the panel and the chat move one
@@ -29,10 +35,14 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Body, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.activity.scope import acting_user
 from app.analysis.context import AnalysisContext, SqlRunStore, live_context
 from app.analysis.guided import session
+from app.analysis.guided.claims import SqlClaimStore
+from app.analysis.guided.facts import SqlFactsReader
 from app.analysis.guided.graph import GRAPH_NAME, GuidedContext, GuidedDecision
-from app.analysis.guided.session import Busy, GuidedView
+from app.analysis.guided.queue import Scope
+from app.analysis.guided.session import Busy, GuidedView, session_of
 from app.changes.ops.base import EditRefused
 from app.changes.service import Changes, ProposalNotFound
 from app.changes.store import SqlChangeStore
@@ -51,6 +61,8 @@ from app.runtime.graph_runs import (
 
 router = APIRouter(tags=["analysis"])
 
+NAMED_MAX = 50  # feedback one session may be started on by name
+
 
 def get_analysis_factory(
     settings: Annotated[Settings, Depends(get_settings)],
@@ -68,10 +80,19 @@ def get_analysis_factory(
 async def get_guided_context(
     llm: Router, make: Annotated[Callable[..., AnalysisContext], Depends(get_analysis_factory)]
 ) -> GuidedContext:
+    """The signed-in person's session (ADR-116): the person is the task's acting user (`current_user`, set
+    for every route, and carried into a chat turn's task), so the chat, which calls this directly, gets the
+    same session as the routes."""
+    username = acting_user()
+    sessions = get_sessionmaker()
     return GuidedContext(
         analysis=make(llm),
-        changes=Changes(SqlChangeStore(get_sessionmaker())),
+        changes=Changes(SqlChangeStore(sessions)),
         checkpointer=await shared_checkpointer(),
+        facts=SqlFactsReader(sessions),
+        claims=SqlClaimStore(sessions),
+        username=username,
+        session=session_of(username, get_settings().analysis_owner),
     )
 
 
@@ -123,17 +144,21 @@ async def guided_view(ctx: Guided) -> GuidedView:
 
 
 class GuidedStart(BaseModel):
-    """What a session starts on: `first`, a feedback id read before the others (when it is unread)."""
+    """What a session walks (L4.3): `scope`, the new feedback (the default) or the partial ones; or `named`,
+    those feedback only, in that order, read or not. `first`: a feedback read before the scope's others."""
 
     model_config = ConfigDict(extra="forbid")
 
     first: int | None = Field(default=None, ge=1)
+    scope: Scope = "new"
+    named: list[Annotated[int, Field(ge=1)]] = Field(default_factory=list, max_length=NAMED_MAX)
 
 
 @router.post("/analysis/guided/start", dependencies=[Free])
 async def guided_start(ctx: Guided, body: Annotated[GuidedStart | None, Body()] = None) -> GuidedView:
     """The first proposal, or the session that already waits."""
-    return await _stepped(session.start(ctx, body.first if body else None))
+    given = body or GuidedStart()
+    return await _stepped(session.start(ctx, given.first, scope=given.scope, named=given.named))
 
 
 @router.post("/analysis/guided/decision", dependencies=[Free])

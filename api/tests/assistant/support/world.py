@@ -322,6 +322,7 @@ def feed_row(i: int, days_ago: int) -> FeedRow:
         suspicious=False,
         internal_author=False,
         analysed=True,
+        status="analysed",
         account=BATIPLUS,
     )
 

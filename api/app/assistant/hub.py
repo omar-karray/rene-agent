@@ -23,7 +23,8 @@ Event = dict[str, Any]  # one chat event as streamed: `type`, its payload, then 
 class _Live:
     """One thread's live state: its current turn's task and events, and the condition subscribers wait on."""
 
-    def __init__(self) -> None:
+    def __init__(self, owner: str | None = None) -> None:
+        self.owner = owner  # who this process created the thread for; None: a thread it only ran a turn of
         self.seq = 0  # the last seq given in this thread (this process)
         self.turn: int | None = None
         self.events: list[Event] = []  # the current turn's, from its first
@@ -76,9 +77,10 @@ class AssistantHub:
         """The focus edit ended: turns may start again."""
         self._editing.discard(thread_id)
 
-    def create(self, thread_id: str) -> None:
-        """Starts tracking a thread, dropping the oldest idle ones beyond `KEEP_THREADS`."""
-        self._threads[thread_id] = _Live()
+    def create(self, thread_id: str, owner: str | None = None) -> None:
+        """Starts tracking a thread created for `owner` (ADR-116), dropping the oldest idle ones beyond
+        `KEEP_THREADS`."""
+        self._threads[thread_id] = _Live(owner)
         for old in list(self._threads)[: max(0, len(self._threads) - self._keep)]:
             if not self.running(old):
                 del self._threads[old]
@@ -86,6 +88,11 @@ class AssistantHub:
     def known(self, thread_id: str) -> bool:
         """Whether this process tracks the thread."""
         return thread_id in self._threads
+
+    def owner(self, thread_id: str) -> str | None:
+        """Who this process created the thread for; None when it did not create it (or forgot it)."""
+        live = self._threads.get(thread_id)
+        return None if live is None else live.owner
 
     def running(self, thread_id: str) -> bool:
         """Whether a turn of this thread is running in this process."""

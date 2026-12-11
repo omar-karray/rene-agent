@@ -8,6 +8,7 @@ Field order is generation order: the model reads the text, picks the evidence qu
 Descriptions are in French because the model reads them in the JSON schema it is constrained by.
 """
 
+import difflib
 import re
 from typing import Annotated, Literal
 
@@ -127,6 +128,48 @@ def locate_quote(quote: str, text: str) -> str | None:
     if at < 0:
         return None
     return text[origin[at] : origin[at + len(needle) - 1] + 1]
+
+
+SNAP_MIN_WORDS = 5  # a shorter quote is too easy to match by chance
+SNAP_RATIO = 0.9  # character similarity of the whole window, after folding
+_WORD_EDGES = ".,;:!?\"'()…"  # punctuation glued to a word: not a word difference
+
+
+def _words(folded: str) -> list[tuple[int, int, str]]:
+    """Each word of a folded text: its start, its end, and the word without the punctuation around it."""
+    return [(m.start(), m.end(), m.group().strip(_WORD_EDGES)) for m in re.finditer(r"\S+", folded)]
+
+
+def snap_quote(quote: str, text: str) -> str | None:
+    """The customer's own span that `quote` nearly copies, when the model corrected their spelling; else None.
+
+    Measured on FB-467: the model wrote « du changement » where the customer wrote « des changement », and the
+    strict copy was refused twice. The quote snaps to the window of the text with the same number of words
+    when the two are near-identical: at least `SNAP_MIN_WORDS` words, at most one word in six differs, and
+    the folded characters agree at `SNAP_RATIO`. Ties keep the first window. A paraphrase changes more than
+    that, so it still fails; and the span returned is always the customer's characters, never the model's."""
+    needle = _fold(quote)[0].strip(_EDGES)
+    wanted = [w for _, _, w in _words(needle)]
+    n = len(wanted)
+    if n < SNAP_MIN_WORDS:
+        return None
+    haystack, origin = _fold(text)
+    words = _words(haystack)
+    allowed = max(1, n // 6)
+    best: tuple[float, int, int] | None = None
+    for i in range(len(words) - n + 1):
+        window = words[i : i + n]
+        differing = sum(a != b for a, (_, _, b) in zip(wanted, window, strict=True))
+        if differing == 0 or differing > allowed:  # 0: a copy `locate_quote` would have found
+            continue
+        start, end = window[0][0], window[-1][1]
+        ratio = difflib.SequenceMatcher(None, needle, haystack[start:end].strip(_WORD_EDGES)).ratio()
+        if ratio >= SNAP_RATIO and (best is None or ratio > best[0]):
+            best = (ratio, start, end)
+    if best is None:
+        return None
+    _, start, end = best
+    return text[origin[start] : origin[end - 1] + 1].strip(_EDGES + ",;:!?")
 
 
 def ground_quote(insight: FeedbackInsight, text: str) -> FeedbackInsight:

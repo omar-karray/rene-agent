@@ -5,7 +5,8 @@ from typing import Any, get_args
 import pytest
 from pydantic import ValidationError
 
-from app.domain.insight import FeedbackInsight, ground_quote, locate_quote
+from app.analysis.reading.check import grounded
+from app.domain.insight import FeedbackInsight, ground_quote, locate_quote, snap_quote
 from app.domain.vocabulary import FEEDBACK_KINDS
 
 TEXT = (
@@ -194,3 +195,40 @@ def test_a_lone_star_or_underscore_stays_content() -> None:
 )
 def test_list_markers_are_layout_only_at_the_start_of_a_line(quote: str) -> None:
     assert locate_quote(quote, LIST) is None
+
+
+# L3.5: a near-copy whose spelling the model corrected (measured on FB-467) snaps back to the customer's
+# words.
+SLOPPY = (
+    "Chaque semaine on perd des changement dans le planning partagé, et personne ne sait qui a modifié quoi."
+)
+
+
+def test_a_quote_whose_spelling_the_model_corrected_snaps_to_the_customers_words() -> None:
+    quote = "on perd du changement dans le planning partagé"
+    assert locate_quote(quote, SLOPPY) is None  # the strict copy refuses it
+    assert snap_quote(quote, SLOPPY) == "on perd des changement dans le planning partagé"
+
+
+def test_a_snapped_quote_keeps_the_customers_characters_and_drops_the_trailing_point() -> None:
+    quote = "« Personne ne sait qui a modifie quoi. »"  # accent dropped by the model
+    assert snap_quote(quote, SLOPPY) == "personne ne sait qui a modifié quoi"
+
+
+@pytest.mark.parametrize(
+    "quote",
+    [
+        "on perd du changement",  # too short to snap: four words match too easily
+        "on perd des modifications dans le planning commun",  # two words of eight changed: a paraphrase
+        "les changements disparaissent du planning partagé chaque semaine",  # reworded
+        "on perd des changement dans le planning partagé",  # an exact copy is locate_quote's, not a snap
+    ],
+)
+def test_a_paraphrase_a_short_quote_or_an_exact_copy_does_not_snap(quote: str) -> None:
+    assert snap_quote(quote, SLOPPY) is None
+
+
+def test_the_reading_check_keeps_a_snapped_quote_as_evidence() -> None:
+    assert grounded("on perd du changement dans le planning partagé", SLOPPY) == (
+        "on perd des changement dans le planning partagé"
+    )

@@ -1908,6 +1908,9 @@ export const fr = {
       relayed: "relayé par l'équipe",
       unanalysed: `Pas encore lu par ${BRAND.name}`,
       flagged: "Signalé",
+      partial: "Partiel : un besoin plus tard",
+      excluded: "Hors analyse",
+      claimedBy: (who: string) => `En cours d'analyse par ${who}`,
       urgency: (n: number) => `urgence ${n}/3`,
       planePartial:
         "Plane ne répond pas : les liens par commentaire et par ticket Intake n'apparaissent pas pour l'instant.",
