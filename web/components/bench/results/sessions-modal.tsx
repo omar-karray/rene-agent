@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { X } from "lucide-react";
 import { useState } from "react";
 import { QueryError } from "@/app/console/_components/status";
-import { CheckRow, Field, INPUT, SELECT, SearchField } from "@/components/kit/console/fields";
+import { CheckRow, Field, INPUT, SearchField, Select } from "@/components/kit/console/fields";
 import { ConsoleModal } from "@/components/kit/console/modal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -190,7 +190,7 @@ function SetSelect({ value, onChange, ...control }: { value: string | null; onCh
   const sets = useQuery({ queryKey: [...SETS_KEY, "sets"], queryFn: setsApi.sets });
   if (sets.error) return <QueryError error={sets.error} />;
   return (
-    <select {...control} className={cn(SELECT, "w-full")} value={value ?? ""} onChange={(e) => onChange(e.target.value)} disabled={!sets.data?.length}>
+    <Select {...control} className="w-full" value={value ?? ""} onChange={(e) => onChange(e.target.value)} disabled={!sets.data?.length}>
       <option value="" disabled>
         {sets.isPending ? W.loadingSets : W.chooseSet}
       </option>
@@ -201,7 +201,7 @@ function SetSelect({ value, onChange, ...control }: { value: string | null; onCh
           {s.superseded ? ` · ${W.superseded}` : ""}
         </option>
       ))}
-    </select>
+    </Select>
   );
 }
 
