@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode, type Ref } from "react";
+import { useState, type ComponentType, type ReactNode, type Ref } from "react";
 import {
   PanelBottomClose,
   PanelBottomOpen,
@@ -31,6 +31,9 @@ import { cn } from "@/lib/utils";
 
 export type PaneSide = "left" | "right" | "top" | "bottom";
 
+/** The pane's mark in its header and on its rail: a Lucide icon, or any small mark drawn the same way (a chat's colour). */
+export type PaneIcon = ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
+
 export type PaneLabels = {
   collapse: (title: string) => string;
   expand: (title: string) => string;
@@ -55,13 +58,15 @@ type Props = {
   id: string;
   label: string;
   title: string;
-  icon: LucideIcon;
+  icon: PaneIcon;
   /** Which edge of the workspace the pane sits on: sets the fold icons' direction and the rail's shape. */
   side: PaneSide;
   /** null while loading: a placeholder of the same size holds the place. */
   count: number | null;
   /** The count in words, for screen readers and the tooltip. */
   countLabel: string | null;
+  /** false: the count shows on the rail only (the pane says it in words elsewhere, e.g. a line under its header). */
+  countInHeader?: boolean;
   /** Beside the count, inline (a filter chip, a project id). */
   meta?: ReactNode;
   /** Buttons before the fold button. */
@@ -92,6 +97,7 @@ export function Pane({
   side,
   count,
   countLabel,
+  countInHeader = true,
   meta,
   actions,
   toolbar,
@@ -141,7 +147,7 @@ export function Pane({
           <div className="flex h-11 shrink-0 items-center gap-2 pr-2 pl-4">
             <Icon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
             <h2 className="text-sm font-medium whitespace-nowrap">{title}</h2>
-            <Count count={count} label={countLabel} />
+            {countInHeader && <Count count={count} label={countLabel} />}
             {meta}
             <div className="ml-auto flex shrink-0 items-center gap-0.5">
               {actions}
@@ -217,7 +223,7 @@ function Rail({
 }: {
   controls: string;
   title: string;
-  icon: LucideIcon;
+  icon: PaneIcon;
   side: PaneSide;
   count: number | null;
   countLabel: string | null;

@@ -80,19 +80,32 @@ export function sessionFigures(row: SessionRow): SessionFigures {
 }
 
 /*
- * One session, one chat (owner, 2026-12-11): the same session is never shown in both chats. Every way in (a chat's
- * dropdown, « Open in A/B », « New session »'s « Opens in ») offers the other chat's session disabled, and a state that
- * holds it in both (an old one) keeps it in A and clears B.
+ * One session, one chat (owner, 2026-12-11): the same session is never shown in two chats. Every way in (« + Chat »'s
+ * modal, a chat's « Change session », « Open in a chat », « New session ») offers a session another chat shows disabled,
+ * and a state that holds it twice (an old one) keeps it in the first letter and clears the later ones.
  */
 
-export const otherChat = (slot: SelectionSlot): SelectionSlot => (slot === "a" ? "b" : "a");
+const LETTERS: readonly SelectionSlot[] = ["a", "b", "c", "d"];
 
-/** The chats' sessions with the rule applied: the same session in A and B stays in A only. */
+/** The chats' sessions with the rule applied: a session shown twice stays in its first letter only. */
 export function oneChatEach<T extends number | null | undefined>(ids: Record<SelectionSlot, T>): Record<SelectionSlot, T | null> {
-  return ids.a !== null && ids.a !== undefined && ids.a === ids.b ? { a: ids.a, b: null } : ids;
+  const seen = new Set<number>();
+  const out = {} as Record<SelectionSlot, T | null>;
+  for (const slot of LETTERS) {
+    const id = ids[slot];
+    out[slot] = typeof id === "number" && seen.has(id) ? null : id;
+    if (typeof id === "number") seen.add(id);
+  }
+  return out;
 }
 
-/** Whether `session` may open in `slot`: not when the other chat shows it. */
+/** The chat that shows `session`; null: none. */
+export function shownIn(session: number, ids: Record<SelectionSlot, number | null>): SelectionSlot | null {
+  return LETTERS.find((slot) => ids[slot] === session) ?? null;
+}
+
+/** Whether `session` may open in `slot`: not when another chat shows it. */
 export function canOpenIn(slot: SelectionSlot, session: number, ids: Record<SelectionSlot, number | null>): boolean {
-  return ids[otherChat(slot)] !== session;
+  const where = shownIn(session, ids);
+  return where === null || where === slot;
 }

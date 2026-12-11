@@ -4,10 +4,12 @@ import { Loader2, Play, RotateCw, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import type { Slot, WorkQuestion } from "@/lib/bench-workbench";
+import { SLOTS, type Slot, type WorkQuestion } from "@/lib/bench-workbench";
 import { cn } from "@/lib/utils";
 import { BENCH } from "../dictionary";
 import { Expected } from "../expected";
+import { InfoTip } from "@/components/kit/console/info-tip";
+import { sessionTip, SlotMark } from "./chat-session";
 import { GradedSection } from "../grading/graded-section";
 import { QuestionNotes } from "../notes/question-notes";
 import { useTarget } from "../target";
@@ -23,7 +25,8 @@ const Q = BENCH.workbench.question;
  * right and pushes the workbench aside (`workbench.tsx`; an overlay sheet only where the width cannot hold it), and
  * holds everything about the question: its id, layer, angle and what it follows; its text (editable, « back to the
  * set's text »), what code expects (the target's test card: tests, tools, about, asked; the expected facts) and the
- * PO's notes (expected answer, observation), one autosaved unit (`notes/`). Then one section per chat in use: its
+ * PO's notes (read here, edited in the console's modal, `notes/`). Then one compact section per open chat (A to D, each
+ * with its letter and colour, round 9): its
  * session, the latest answer's status, time, tokens, turn and attempts, code's verdict, ▶ or ↻ to ask it there, the
  * PO's evaluation (the five faces and the comment, `grading/graded-section.tsx`; keys 1 to 5 grade the focused
  * section), and the answer's trace, folded. × or Esc closes it; the chats keep following the selected question.
@@ -59,10 +62,15 @@ function ChatSection({
   const head: ReactNode = (
     <div className="space-y-1">
       <div className="flex min-w-0 items-center gap-2">
-        <span className="shrink-0 rounded border px-1.5 py-0.5 font-mono text-[10px] leading-none text-muted-foreground">{slot.toUpperCase()}</span>
-        <span className="min-w-0 truncate font-mono" title={`${session.name} · ${session.model}`}>
-          {session.name}
+        <span className="flex shrink-0 items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[10px] leading-none text-muted-foreground">
+          <SlotMark slot={slot} className="inline-block size-2 shrink-0 rounded-[2px]" />
+          {slot.toUpperCase()}
         </span>
+        <InfoTip {...sessionTip(session)} size="md" align="start">
+          <span className="min-w-0 truncate font-mono" tabIndex={0}>
+            {session.name}
+          </span>
+        </InfoTip>
         {session.recorded && <span className="shrink-0 font-mono text-[10px] text-muted-foreground">{Q.rec}</span>}
         <span className="ml-auto" />
         <IconAction
@@ -122,7 +130,7 @@ export function QuestionPanel({
   onClose: () => void;
 }) {
   const { TestCard } = useTarget();
-  const shown = (["a", "b"] as const).filter((s) => sessions[s] !== null);
+  const shown = SLOTS.filter((s) => sessions[s] !== null);
   const onlyRecorded = shown.length > 0 && shown.every((s) => sessions[s]?.recorded);
   return (
     <aside aria-label={W.label(question.id)} className="flex h-full min-w-0 flex-col bg-background">

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Layers, ListRestart, LoaderCircle, LocateFixed, Play, Plus, Settings2, Square } from "lucide-react";
+import { Layers, ListRestart, LoaderCircle, Play, Plus, Settings2, Square } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { GEN_ACTION } from "@/components/generated";
@@ -15,6 +15,9 @@ import { READ_ONLY_HOVER, useCanAct } from "@/app/console/_components/can-act";
 import { ActivityDot } from "../activity";
 import { benchApi, type Session } from "../api";
 import { BENCH } from "../dictionary";
+import { InfoTip } from "@/components/kit/console/info-tip";
+import { sessionTip, SlotMark } from "./chat-session";
+import { FollowToggle } from "./follow-toggle";
 import { RunOptionsButton } from "./run-options";
 import { ActionHint } from "../action-hint";
 
@@ -217,15 +220,18 @@ function SessionRunRow({
     <li className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-2 text-xs" aria-label={W.row(slot, session.name)}>
       <span className="flex min-w-0 flex-1 items-center gap-2">
         <ActionHint hint={W.chatOf(slot)}>
-          <span className="shrink-0 rounded border px-1.5 py-0.5 font-mono text-[10px] leading-none text-muted-foreground">
+          <span className="flex shrink-0 items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[10px] leading-none text-muted-foreground" tabIndex={0}>
+            <SlotMark slot={slot} className="inline-block size-2 shrink-0 rounded-[2px]" />
             {slot.toUpperCase()}
           </span>
         </ActionHint>
-        <span className="min-w-0 truncate font-mono" title={session.description ?? session.name}>
-          {session.name}
-        </span>
+        <InfoTip {...sessionTip(session)} size="md" align="start">
+          <span className="min-w-0 truncate font-mono" tabIndex={0}>
+            {session.name}
+          </span>
+        </InfoTip>
         <ActionHint hint={W.modelFixed}>
-          <span className="hidden min-w-0 truncate font-mono text-[11px] text-muted-foreground sm:inline">
+          <span className="hidden min-w-0 truncate font-mono text-[11px] text-muted-foreground xl:inline">
             {session.provider} · {session.model}
           </span>
         </ActionHint>
@@ -236,18 +242,7 @@ function SessionRunRow({
         </span>
       </span>
       <span className="flex shrink-0 items-center gap-1">
-        <ActionHint hint={follow ? W.followOn : W.followOff} wrap>
-          <Button
-            size="sm"
-            variant={follow ? "secondary" : "ghost"}
-            aria-pressed={follow}
-            aria-label={W.follow(slot)}
-            disabled={session.recorded}
-            onClick={() => onFollow(!follow)}
-          >
-            <LocateFixed aria-hidden /> {W.followShort}
-          </Button>
-        </ActionHint>
+        <FollowToggle slot={slot} on={follow} disabled={session.recorded} onChange={onFollow} />
         <RunOptionsButton value={options} onChange={setOptions} name={session.name} questions={questions} writes={writes} conversation={conversation} />
         <ActionHint hint={launchWhy}>
           <Button

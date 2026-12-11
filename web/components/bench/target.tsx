@@ -23,6 +23,8 @@ export type ChatView = {
   kept: Answer | null;
   /** In a few words: « conversation · 3 turns », « q03 · following ». */
   caption: string | null;
+  /** The caption says the chat follows a run. */
+  following?: boolean;
   /** Changes when a turn of the thread starts or ends: the thread is read back then. */
   version: string;
   /** Shown while there is no thread. */

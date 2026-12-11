@@ -14,14 +14,15 @@ import {
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { actionTitle, READ_ONLY_TITLE } from "@/lib/account";
 import { ofSession, type SessionActivity } from "@/lib/bench-activity";
-import { canOpenIn, otherChat, sessionFigures } from "@/lib/bench-sessions";
-import { SLOTS, type Slot } from "@/lib/bench-workbench";
+import { freeSlot, type ChatIds } from "@/lib/bench-chats";
+import { sessionFigures, shownIn as chatOf } from "@/lib/bench-sessions";
 import { cn } from "@/lib/utils";
 import { READ_ONLY_HOVER, useCanAct } from "@/app/console/_components/can-act";
 import { benchApi, type SessionRow } from "../api";
 import { BENCH } from "../dictionary";
 import { GradeIcon } from "../grading/grade-icon";
 import { SessionEdit } from "./session-edit";
+import { SlotMark } from "./chat-session";
 import { ActionHint } from "../action-hint";
 
 const W = BENCH.workbench.sessionsSheet;
@@ -43,7 +44,7 @@ export function SessionsSheet({
   sessions,
   activity,
   inChat,
-  onOpenIn,
+  onOpen,
   onRemoved,
 }: {
   open: boolean;
@@ -52,8 +53,9 @@ export function SessionsSheet({
   sessions: SessionRow[];
   activity: readonly SessionActivity[];
   /** The session each chat shows. */
-  inChat: Record<Slot, number | null>;
-  onOpenIn: (slot: Slot, id: number) => void;
+  inChat: ChatIds;
+  /** « Open in a chat »: the first free chat shows it. */
+  onOpen: (id: number) => void;
   /** A session deleted: a chat showing it shows none. */
   onRemoved: (id: number) => void;
 }) {
@@ -67,7 +69,7 @@ export function SessionsSheet({
         <ol className="scroll-thin min-h-0 flex-1 space-y-2 overflow-y-auto p-4" aria-label={W.title}>
           {sessions.length === 0 && <li className="text-sm text-muted-foreground">{W.none}</li>}
           {sessions.map((s) => (
-            <SessionItem key={s.id} row={s} activity={activity} inChat={inChat} onOpenIn={onOpenIn} onRemoved={onRemoved} />
+            <SessionItem key={s.id} row={s} activity={activity} inChat={inChat} onOpen={onOpen} onRemoved={onRemoved} />
           ))}
         </ol>
       </SheetContent>
@@ -80,13 +82,14 @@ export function SessionItem({
   row,
   activity,
   inChat,
-  onOpenIn,
+  onOpen,
   onRemoved,
 }: {
   row: SessionRow;
   activity: readonly SessionActivity[];
-  inChat: Record<Slot, number | null>;
-  onOpenIn: (slot: Slot, id: number) => void;
+  inChat: ChatIds;
+  /** « Open in a chat »: the first free chat shows it. */
+  onOpen: (id: number) => void;
   onRemoved: (id: number) => void;
 }) {
   const queryClient = useQueryClient();
@@ -114,7 +117,8 @@ export function SessionItem({
       .then(() => setCopied(what))
       .catch(() => undefined); // the clipboard refused (permissions): nothing to say
   const f = sessionFigures(row);
-  const shownIn = SLOTS.filter((slot) => inChat[slot] === row.id);
+  const shownIn = chatOf(row.id, inChat);
+  const free = freeSlot(inChat);
 
   return (
     <li className="space-y-1.5 rounded-lg border p-3 text-xs" aria-label={row.name}>
@@ -127,25 +131,24 @@ export function SessionItem({
           </span>
         )}
         <span className="shrink-0 font-mono text-[11px] text-muted-foreground">#{row.id}</span>
-        {shownIn.map((slot) => (
-          <span key={slot} className="shrink-0 rounded border px-1.5 py-0.5 font-mono text-[10px] leading-none text-muted-foreground">
-            {W.shownIn(slot)}
+        {shownIn !== null && (
+          <span className="flex shrink-0 items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[10px] leading-none text-muted-foreground">
+            <SlotMark slot={shownIn} className="inline-block size-2 shrink-0 rounded-[2px]" />
+            {W.shownIn(shownIn)}
           </span>
-        ))}
+        )}
         <span className="ml-auto flex shrink-0 items-center gap-1">
-          {SLOTS.map((slot) => (
-            <ActionHint key={slot} hint={inChat[slot] === row.id ? W.alreadyIn(slot) : !canOpenIn(slot, row.id, inChat) ? W.inOther(otherChat(slot)) : W.openInHint(slot)}>
-              <Button
-                size="xs"
-                variant="outline"
-                disabled={inChat[slot] === row.id || !canOpenIn(slot, row.id, inChat)}
-                className={READ_ONLY_HOVER}
-                onClick={() => onOpenIn(slot, row.id)}
-              >
-                {W.openIn(slot)}
-              </Button>
-            </ActionHint>
-          ))}
+          <ActionHint hint={shownIn !== null ? W.alreadyIn(shownIn) : free === null ? W.full : W.openInHint(free)}>
+            <Button
+              size="xs"
+              variant="outline"
+              disabled={shownIn !== null || free === null}
+              className={READ_ONLY_HOVER}
+              onClick={() => onOpen(row.id)}
+            >
+              {W.openIn}
+            </Button>
+          </ActionHint>
           <DropdownMenu modal={false}>
             <DropdownMenuTrigger asChild>
               <ActionHint hint={copied ? W.copied(copied) : W.menu(row.name)}>
