@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronDown, LogOut } from "lucide-react";
+import { ChevronDown, LogOut, Pin, PinOff } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -24,7 +24,7 @@ import { focusKey } from "./subject-bar";
 
 /*
  * The skill chip (rev 2 layer 5, plan L6.1), beside the model chip under the composer: the thread's skill, one click to
- * choose another (`POST …/skill`), 📌 to pin it, « Quitter » (`DELETE …/skill`). It replaces the banner that sat above
+ * choose another (`POST …/skill`), a pin to keep it, « Quitter » (`DELETE …/skill`). It replaces the banner that sat above
  * the composer. The rules (states, words, the calm line) are `lib/skill-chip.ts`; the pin is stubbed until the API keeps
  * it (`lib/skill-pin.ts`). Neutral ink: the skill is a method René follows; violet stays for what the model writes.
  */
@@ -108,8 +108,8 @@ export function useSkillChip(assistant: Assistant, t: Dictionary): SkillChipMode
 }
 
 /**
- * « Compétence ▾ » with no skill (muted, a ring: an offer, not a state), « Analyser les retours ▾ » with one, « 📌 … »
- * pinned. The menu lists the skills (the current one checked), then 📌 and « Quitter », then one line on what a skill
+ * « Compétence ▾ » with no skill (muted, a ring: an offer, not a state), « Analyser les retours ▾ » with one, a pin icon
+ * before it when pinned. The menu lists the skills (the current one checked), then Épingler / Désépingler and « Quitter », then one line on what a skill
  * does. While a turn runs it still opens, its choices closed with the reason on top.
  */
 export function SkillChip({ chip, t }: { chip: SkillChipModel; t: Dictionary }) {
@@ -131,11 +131,7 @@ export function SkillChip({ chip, t }: { chip: SkillChipModel; t: Dictionary }) 
               : "bg-muted font-medium text-foreground ring-border hover:bg-foreground/10 data-[state=open]:bg-foreground/10",
           )}
         >
-          {view.pinned && (
-            <span aria-hidden className="text-[10px]">
-              📌
-            </span>
-          )}
+          {view.pinned && <Pin className="size-3 shrink-0" aria-hidden />}
           <span className="truncate" lang={title ? "fr" : undefined}>
             {view.label}
           </span>
@@ -176,9 +172,7 @@ export function SkillChip({ chip, t }: { chip: SkillChipModel; t: Dictionary }) 
           <>
             <DropdownMenuSeparator />
             <DropdownMenuItem disabled={!view.canPin} onSelect={() => chip.pin(!view.pinned)} className="items-start">
-              <span aria-hidden className="w-4 text-center text-xs">
-                📌
-              </span>
+              {view.pinned ? <PinOff className="mt-0.5" aria-hidden /> : <Pin className="mt-0.5" aria-hidden />}
               <span className="flex min-w-0 flex-col gap-0.5">
                 <span>{view.pinned ? w.unpin : w.pin}</span>
                 <span className="text-[11px] leading-snug text-muted-foreground">{w.pinHint}</span>

@@ -1,6 +1,6 @@
 /**
  * The skill's pin (rev 2 layer 5, plan L6.4), a STUB until the API keeps it. A pinned skill stops René's switch, never
- * his work: the chip's 📌 sets it, the thread's focus carries it.
+ * his work: the chip's pin sets it, the thread's focus carries it.
  *
  * The route the API builder of layer 5 adds (not here: this lane changes no API):
  *   `PATCH /assistant/threads/{id}/skill {pinned: bool}` → 200 the focus, whose `FocusView` gains `pinned: bool`

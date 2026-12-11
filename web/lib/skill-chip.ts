@@ -1,7 +1,7 @@
 /**
  * The skill chip under René's composer (rev 2 layer 5, plan L6.1), as pure rules: what it says in each state, which
  * of its menu's choices are open, and the calm line after a refused change. The chip sits beside the model chip: the
- * thread's skill (`ThreadFocus.skill`), one click to choose another (`GET /assistant/skills`), 📌 to pin it, « Quitter »
+ * thread's skill (`ThreadFocus.skill`), one click to choose another (`GET /assistant/skills`), a pin to keep it, « Quitter »
  * to leave it. Code's words, neutral ink: the skill is a method René follows, not something the model wrote.
  *
  * No React, no DOM: `node --test` reads it as it is (lib/skill-chip.test.ts walks every state in French and English).
