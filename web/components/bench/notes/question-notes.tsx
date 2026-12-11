@@ -21,8 +21,9 @@ const FIELD =
 type NotedQuestion = { id: string; set_text: string; text: string; po_expected: string | null; observation: string | null };
 
 /**
- * A question's notes, unfolded in its card (TC.15): its text (the generator's words, amber, until the PO edits them;
- * « back to the set's text »), then beside what code expects, the PO's expected answer and observation. One unit,
+ * A question's notes, in the question's side panel (TC.15; owner, 2026-12-11): its text (the generator's words, amber,
+ * until the PO edits them; « back to the set's text »), then what code expects, then the PO's expected answer and
+ * observation, one under the other (the panel is narrow). One unit,
  * saved by the bench's machinery (`grading/autosave.ts`): on blur, after a pause, on Cmd/Ctrl+Enter, flushed when the
  * page hides; Esc reverts; where the save stands beside it. The notes go to every session the panes show, so a launch
  * from either sends the same text.
@@ -91,11 +92,12 @@ export function QuestionNotes({
         </span>
       </GenBlock>
 
-      <div className="grid gap-x-4 gap-y-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
-        <div className="space-y-1">
-          <p className="text-[11px] tracking-wide text-muted-foreground uppercase">{W.codeExpects}</p>
-          {codeExpects}
-        </div>
+      <div className="space-y-1">
+        <p className="text-[11px] tracking-wide text-muted-foreground uppercase">{W.codeExpects}</p>
+        {codeExpects}
+      </div>
+      <div className="space-y-1">
+        <p className="text-[11px] tracking-wide text-muted-foreground uppercase">{W.yourNotes}</p>
         <div className="space-y-1.5">
           <textarea lang="fr" rows={1} placeholder={W.expected} aria-label={W.expectedFor(question.id)} className={FIELD} {...field("expected")} />
           <textarea

@@ -3,7 +3,17 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { QuestionView, SessionDetail, Turn } from "../components/bench/api";
-import { chatView, conversationTurns, turnIn, workQuestions, type ViewWords } from "./bench-workbench.ts";
+import {
+  chatView,
+  conversationTurns,
+  escClosesPanel,
+  listStep,
+  stepQuestion,
+  turnIn,
+  workQuestions,
+  type KeyTarget,
+  type ViewWords,
+} from "./bench-workbench.ts";
 
 const WORDS: ViewWords = {
   conversation: (n) => `conversation · ${n} turns`,
@@ -136,4 +146,29 @@ test("a question's turn in a thread is its latest there; a conversation counts i
   assert.equal(turnIn([{ thread_id: "u", turn: 2 }], "t"), null);
   assert.equal(conversationTurns([turn(1, "q01", "t"), turn(2, "q02", "t"), turn(3, "q03", "u")], "t"), 2);
   assert.equal(conversationTurns(undefined, null), 0);
+});
+
+test("↑ and ↓ step through the questions, the ends stay put", () => {
+  const ids = ["q01", "q02", "q03"];
+  assert.equal(stepQuestion(ids, "q01", 1), "q02");
+  assert.equal(stepQuestion(ids, "q02", -1), "q01");
+  assert.equal(stepQuestion(ids, "q03", 1), "q03");
+  assert.equal(stepQuestion(ids, "q01", -1), "q01");
+  assert.equal(stepQuestion(ids, null, 1), "q01");
+  assert.equal(stepQuestion(ids, null, -1), "q03");
+  assert.equal(stepQuestion(ids, "gone", 1), "q01");
+  assert.equal(stepQuestion([], "q01", 1), null);
+});
+
+test("Esc closes the panel unless a field or an overlay takes it; ↑ and ↓ step, never in a field", () => {
+  const k = (key: string, more: Partial<KeyTarget> = {}): KeyTarget => ({ key, defaultPrevented: false, editable: false, overlayOpen: false, ...more });
+  assert.equal(escClosesPanel(k("Escape")), true);
+  assert.equal(escClosesPanel(k("Escape", { editable: true })), false);
+  assert.equal(escClosesPanel(k("Escape", { overlayOpen: true })), false);
+  assert.equal(escClosesPanel(k("Escape", { defaultPrevented: true })), false);
+  assert.equal(escClosesPanel(k("Enter")), false);
+  assert.equal(listStep(k("ArrowDown")), 1);
+  assert.equal(listStep(k("ArrowUp")), -1);
+  assert.equal(listStep(k("ArrowUp", { editable: true })), null);
+  assert.equal(listStep(k("j")), null);
 });

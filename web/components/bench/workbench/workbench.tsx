@@ -2,17 +2,29 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronsDownUp, ChevronsUpDown, ListChecks, Plus } from "lucide-react";
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Pane } from "@/components/workspace/pane";
 import { SplitDivider } from "@/components/workspace/split-divider";
 import { actionTitle } from "@/lib/account";
 import { activeSessions, listIsStale, ofSession, sessionToFollow } from "@/lib/bench-activity";
-import { SPLIT, STACK } from "@/lib/bench-layout";
+import { SPLIT, STACK, WORK } from "@/lib/bench-layout";
 import { orderedCells, syntaxOf, toggled, withoutSlot } from "@/lib/bench-selection";
-import { chatView, conversationTurns, SLOTS, workQuestions, type Pick, type Slot } from "@/lib/bench-workbench";
+import {
+  chatView,
+  conversationTurns,
+  escClosesPanel,
+  listStep,
+  SLOTS,
+  stepQuestion,
+  workQuestions,
+  type KeyTarget,
+  type Pick,
+  type Slot,
+} from "@/lib/bench-workbench";
 import { oneChatEach } from "@/lib/bench-sessions";
 import { useMediaQuery } from "@/lib/layout-store";
 import { cn } from "@/lib/utils";
@@ -26,6 +38,7 @@ import { ChatPane } from "./chat-pane";
 import { ChatSwitch } from "./chat-switch";
 import { NewSessionDialog } from "./new-session-dialog";
 import { BenchQuestionCard, type PaneSession } from "./question-card";
+import { QuestionPanel } from "./question-panel";
 import { NO_SELECTION, SelectionBar, type BenchSelection, type SelectionPane } from "./selection-bar";
 import { SessionsCard, type ChatRun } from "./sessions-card";
 import { SessionsSheet } from "./sessions-sheet";
@@ -43,10 +56,13 @@ const W = BENCH.workbench;
  * Below, the set's questions on the left and the chat on the right, the split resizable (`lib/bench-layout.ts`, kept
  * per browser). Two chats, A and B, each show one session of the set (a session is one model, fixed when it was made);
  * the switch above the chat (`chat-switch.tsx`) shows one at a time, adds chat B, or shows both, A above B, the two
- * then sharing the height by a second divider and each folding to a strip. A question folds to one line (its text, a
- * chip per chat in use, ▶) or unfolds to every field (`question-card.tsx`). A click on a question unfolds it alone
- * and the chats follow it: alone, each shows that question's thread; in conversation, each scrolls to its turn there.
- * The API runs the turns (a closed tab loses nothing) and keeps every answer.
+ * then sharing the height by a second divider and each folding to a strip. A question is a compact row (its id, layer,
+ * text on one line, a chip per chat in use, ▶; `question-card.tsx`), its chevron showing the whole text. A click on a
+ * row, or ↑/↓ in the list, selects it (owner, round 3 of 2026-12-11): its side panel (`question-panel.tsx`: notes,
+ * what code expects, each chat's answer, evaluation and relaunch) slides in on the right and pushes the workbench
+ * aside, its width kept per browser by a third divider; below `PANEL_QUERY` it opens as an overlay sheet instead. × or
+ * Esc closes it. The chats follow the selected question: alone, each shows its thread; in conversation, each scrolls
+ * to its turn there. The API runs the turns (a closed tab loses nothing) and keeps every answer.
  *
  * What runs now (TC.34 part 4): a dot on its row of the Sessions card (and on its set), nowhere else; the list is read
  * again when a session of the set runs that it does not hold (a launch from the terminal) or one stops; a session that
@@ -55,25 +71,28 @@ const W = BENCH.workbench;
  */
 
 const POLL_MS = 1000;
-/** A longer set opens with its questions folded to one line each. */
-const LONG_SET = 6;
 /** The split workspace; below, the panes stack. Keep in step with the `lg:` classes. */
 const WIDE_QUERY = "(min-width: 1024px)";
+/** Wide enough for the questions, the chats and the question's panel side by side; below, the panel is a sheet. */
+const PANEL_QUERY = "(min-width: 1280px)";
 const RAIL = "2.75rem";
 const MIN_QUESTIONS_PX = 320;
 const MIN_CHATS_PX = 352;
 const MIN_CHAT_PX = 120;
+const MIN_PANEL_PX = 320;
 
-/** Which questions are unfolded: all of a short set, none of a long one, until the PO says otherwise; a click on a
- * question unfolds it alone (owner, 2026-12-10). */
+/** Which rows show their whole text: none until the PO unfolds one (a row's detail lives in the side panel). */
 function useUnfolded(setId: string, ids: string[]) {
   const [state, setState] = useState<{ set: string; open: ReadonlySet<string> } | null>(null);
-  const open = state !== null && state.set === setId ? state.open : new Set(ids.length > LONG_SET ? [] : ids);
+  const open: ReadonlySet<string> = state !== null && state.set === setId ? state.open : new Set();
   const keep = (next: ReadonlySet<string>) => setState({ set: setId, open: next });
   return {
     isOpen: (id: string) => open.has(id),
-    only: (id: string) => keep(new Set([id])),
-    toggle: (id: string) => keep(open.has(id) ? new Set() : new Set([id])),
+    toggle: (id: string) => {
+      const next = new Set(open);
+      if (!next.delete(id)) next.add(id);
+      keep(next);
+    },
     anyOpen: open.size > 0,
     foldAll: () => keep(new Set()),
     unfoldAll: () => keep(new Set(ids)),
@@ -122,6 +141,14 @@ function PaneAction({ label, onClick, disabled, children }: { label: string; onC
 
 const none = (): Record<Slot, number | null | undefined> => ({ a: undefined, b: undefined });
 
+/** A key event read for the pure key rules (`lib/bench-workbench.ts`): typed in a field? an overlay open above? */
+function keyTarget(e: { key: string; defaultPrevented: boolean; target: EventTarget | null }): KeyTarget {
+  const el = e.target instanceof HTMLElement ? e.target : null;
+  const editable = el !== null && (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName));
+  const overlayOpen = document.querySelector('[role="dialog"][data-state="open"], [role="menu"], [role="listbox"]') !== null;
+  return { key: e.key, defaultPrevented: e.defaultPrevented, editable, overlayOpen };
+}
+
 export function Workbench({
   setId,
   setName,
@@ -150,7 +177,9 @@ export function Workbench({
   const [follow, setFollow] = useState<Record<Slot, boolean>>({ a: true, b: true });
   const [shown, setShown] = useState<Slot>("a");
   const selected = pick?.id ?? null;
-  const { layout, setSplit, setStack, toggle, toggleBothChats } = useBenchLayout();
+  const { layout, setSplit, setStack, setPanel, toggle, toggleBothChats } = useBenchLayout();
+  // The selected question's side panel: open on a selection, closed by × or Esc (the chats keep the selection).
+  const [panelOpen, setPanelOpen] = useState(open?.question != null);
 
   const sessions = useQuery({ queryKey: ["bench", "sessions", { set_id: setId }], queryFn: () => benchApi.sessions({ set_id: setId }) });
   const listed = (id: number | null | undefined): id is number => typeof id === "number" && sessions.data?.some((s) => s.id === id) === true;
@@ -215,7 +244,27 @@ export function Workbench({
   const unfolded = useUnfolded(setId, questionIds);
   const select = (id: string) => {
     setPick((last) => ({ id, tick: (last?.tick ?? 0) + 1 }));
-    unfolded.only(id);
+    setPanelOpen(true);
+  };
+  const panelQuestion = panelOpen && selected !== null ? (questions.find((q) => q.id === selected) ?? null) : null;
+  // Esc closes the panel, unless a field or an overlay (dialog, sheet, menu) takes it first.
+  useEffect(() => {
+    if (!panelOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (escClosesPanel(keyTarget(e))) setPanelOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [panelOpen]);
+  // ↑/↓ in the list move the selection; the row takes the focus, the panel and the chats follow.
+  const stepKeys = (e: ReactKeyboardEvent<HTMLElement>) => {
+    const step = listStep(keyTarget(e));
+    if (step === null) return;
+    const next = stepQuestion(questionIds, current, step);
+    if (next === null) return;
+    e.preventDefault();
+    select(next);
+    document.getElementById(`bench-q-row-${next}`)?.focus();
   };
   const inUse = SLOTS.filter((s) => session(s) !== null);
   const busy = SLOTS.some(busyIn);
@@ -275,7 +324,11 @@ export function Workbench({
   // The workspace: the questions' divider, and with both chats the chats' divider and folds (wide screens).
   const wide = useMediaQuery(WIDE_QUERY, true);
   const frame = useRef<HTMLDivElement>(null);
+  const shell = useRef<HTMLDivElement>(null);
   const chatsFrame = useRef<HTMLDivElement>(null);
+  const panelInline = useMediaQuery(PANEL_QUERY, true);
+  const [workPreview, setWorkPreview] = useState<number | null>(null);
+  const panelWidth = `calc((100% - 1px) * ${workPreview === null ? layout.panel : 1 - workPreview})`;
   const [splitPreview, setSplitPreview] = useState<number | null>(null);
   const [stackPreview, setStackPreview] = useState<number | null>(null);
   // Sizes animate only once the PO folds: the stored layout lands on first paint without a slide.
@@ -380,141 +433,185 @@ export function Workbench({
           </Button>
         </div>
       ) : (
-        <div
-          ref={frame}
-          className="flex flex-col overflow-hidden rounded-xl border bg-background lg:h-[calc(100dvh-15rem)] lg:min-h-[30rem] lg:flex-row"
-        >
-          <div
-            style={{ "--questions-w": questionsWidth } as CSSProperties}
-            className={cn("min-w-0 lg:min-h-0 lg:w-(--questions-w)", !questionsFolded && "lg:min-w-[20rem]", slide("width", splitPreview !== null))}
-          >
-            <Pane
-              id="bench-questions"
-              label={W.questions.title}
-              title={W.questions.title}
-              icon={ListChecks}
-              side="left"
-              count={questions.length ? questions.length : null}
-              countLabel={questions.length ? BENCH.common.questions(questions.length) : null}
-              railNote={busy ? W.questions.toGo(toGo) : null}
-              actions={
-                <>
-                  {questions.length > 0 && <CopyButton text={questions.map((q) => `${q.id} ${q.text}`).join("\n")} label={W.questions.copy} />}
-                  {unfolded.anyOpen ? (
-                    <PaneAction label={W.questions.foldAll} onClick={unfolded.foldAll} disabled={!questions.length}>
-                      <ChevronsDownUp aria-hidden />
-                    </PaneAction>
-                  ) : (
-                    <PaneAction label={W.questions.unfoldAll} onClick={unfolded.unfoldAll} disabled={!questions.length}>
-                      <ChevronsUpDown aria-hidden />
-                    </PaneAction>
-                  )}
-                </>
-              }
-              toolbar={
-                selectionPanes.length > 0 && (
-                  <SelectionBar
-                    panes={selectionPanes}
-                    questionIds={questionIds}
-                    version={`${paneA.version}|${paneB.version}`}
-                    selection={selection}
-                    onSelection={setSelection}
-                  />
-                )
-              }
-              collapsible={wide}
-              collapsed={questionsFolded}
-              onToggle={() => fold("questions")}
-              labels={PANE_LABELS}
+        <div ref={shell} className="flex overflow-hidden rounded-xl border bg-background lg:h-[calc(100dvh-15rem)] lg:min-h-[30rem]">
+          <div id="bench-work" ref={frame} className="flex min-w-0 flex-1 flex-col lg:min-h-0 lg:flex-row">
+            <div
+              style={{ "--questions-w": questionsWidth } as CSSProperties}
+              className={cn("min-w-0 lg:min-h-0 lg:w-(--questions-w)", !questionsFolded && "lg:min-w-[20rem]", slide("width", splitPreview !== null))}
             >
-              <ol className="space-y-1.5 p-2" aria-label={W.questions.title}>
-                {inUse.length === 0
-                  ? sessions.data && ids.a === null
-                    ? <p className="p-2 text-xs text-muted-foreground">{W.questions.pickSession}</p>
-                    : Array.from({ length: 4 }, (_, i) => <Skeleton key={i} className="h-9" />)
-                  : questions.map((q) => (
-                      <BenchQuestionCard
-                        key={`${pairKey}-${q.id}`}
-                        question={q}
-                        sessions={paneSessions}
-                        selected={q.id === current}
-                        onSelect={() => select(q.id)}
-                        ticked={{ a: selection.cells.has(`${q.id}:a`), b: selection.cells.has(`${q.id}:b`) }}
-                        onTick={(slot) => tick(q.id, slot)}
-                        unfolded={unfolded.isOpen(q.id)}
-                        onFold={() => unfolded.toggle(q.id)}
-                        onAsk={(slots) => {
-                          select(q.id);
-                          ask.mutate({ question: q.id, slots });
-                        }}
-                      />
-                    ))}
-              </ol>
-            </Pane>
-          </div>
-          <SplitDivider
-            orientation="vertical"
-            frame={frame}
-            controls="bench-questions"
-            split={split}
-            limits={SPLIT}
-            minFirstPx={MIN_QUESTIONS_PX}
-            minSecondPx={MIN_CHATS_PX}
-            onPreview={setSplitPreview}
-            onCommit={setSplit}
-            disabled={questionsFolded}
-            label={W.dividers.width}
-            hint={W.dividers.widthHint}
-            className="hidden lg:block"
-          />
-          <div className={cn("flex min-w-0 flex-col max-lg:border-t lg:min-h-0 lg:flex-1", !questionsFolded && "lg:min-w-[22rem]")}>
-            <ChatSwitch
-              shown={shown}
-              both={both}
-              sessions={{ a: session("a"), b: session("b") }}
-              onShow={(slot) => {
-                if (both) toggleBothChats();
-                setShown(slot);
-              }}
-              onBoth={() => {
-                setAnimated(true);
-                toggleBothChats();
-              }}
-            />
-            <div ref={chatsFrame} className="flex min-h-0 flex-1 flex-col">
-              <div
-                style={{ "--chat-a-h": chatAHeight } as CSSProperties}
-                className={cn(
-                  "min-h-0 max-lg:h-[70dvh] lg:h-(--chat-a-h)",
-                  both && chatFolded === null && "lg:min-h-[7.5rem]",
-                  slide("height", stackPreview !== null),
-                )}
+              <Pane
+                id="bench-questions"
+                label={W.questions.title}
+                title={W.questions.title}
+                icon={ListChecks}
+                side="left"
+                count={questions.length ? questions.length : null}
+                countLabel={questions.length ? BENCH.common.questions(questions.length) : null}
+                railNote={busy ? W.questions.toGo(toGo) : null}
+                actions={
+                  <>
+                    {questions.length > 0 && <CopyButton text={questions.map((q) => `${q.id} ${q.text}`).join("\n")} label={W.questions.copy} />}
+                    {unfolded.anyOpen ? (
+                      <PaneAction label={W.questions.foldAll} onClick={unfolded.foldAll} disabled={!questions.length}>
+                        <ChevronsDownUp aria-hidden />
+                      </PaneAction>
+                    ) : (
+                      <PaneAction label={W.questions.unfoldAll} onClick={unfolded.unfoldAll} disabled={!questions.length}>
+                        <ChevronsUpDown aria-hidden />
+                      </PaneAction>
+                    )}
+                  </>
+                }
+                toolbar={
+                  selectionPanes.length > 0 && (
+                    <SelectionBar
+                      panes={selectionPanes}
+                      questionIds={questionIds}
+                      version={`${paneA.version}|${paneB.version}`}
+                      selection={selection}
+                      onSelection={setSelection}
+                    />
+                  )
+                }
+                collapsible={wide}
+                collapsed={questionsFolded}
+                onToggle={() => fold("questions")}
+                labels={PANE_LABELS}
               >
-                {chat(visible[0])}
+                <ol className="space-y-1 p-2" aria-label={W.questions.title} onKeyDown={stepKeys}>
+                  {inUse.length === 0
+                    ? sessions.data && ids.a === null
+                      ? <p className="p-2 text-xs text-muted-foreground">{W.questions.pickSession}</p>
+                      : Array.from({ length: 4 }, (_, i) => <Skeleton key={i} className="h-9" />)
+                    : questions.map((q) => (
+                        <BenchQuestionCard
+                          key={`${pairKey}-${q.id}`}
+                          question={q}
+                          sessions={paneSessions}
+                          selected={q.id === current}
+                          onSelect={() => select(q.id)}
+                          ticked={{ a: selection.cells.has(`${q.id}:a`), b: selection.cells.has(`${q.id}:b`) }}
+                          onTick={(slot) => tick(q.id, slot)}
+                          unfolded={unfolded.isOpen(q.id)}
+                          onFold={() => unfolded.toggle(q.id)}
+                          onAsk={(slots) => {
+                            select(q.id);
+                            ask.mutate({ question: q.id, slots });
+                          }}
+                        />
+                      ))}
+                </ol>
+              </Pane>
+            </div>
+            <SplitDivider
+              orientation="vertical"
+              frame={frame}
+              controls="bench-questions"
+              split={split}
+              limits={SPLIT}
+              minFirstPx={MIN_QUESTIONS_PX}
+              minSecondPx={MIN_CHATS_PX}
+              onPreview={setSplitPreview}
+              onCommit={setSplit}
+              disabled={questionsFolded}
+              label={W.dividers.width}
+              hint={W.dividers.widthHint}
+              className="hidden lg:block"
+            />
+            <div className={cn("flex min-w-0 flex-col max-lg:border-t lg:min-h-0 lg:flex-1", !questionsFolded && "lg:min-w-[22rem]")}>
+              <ChatSwitch
+                shown={shown}
+                both={both}
+                sessions={{ a: session("a"), b: session("b") }}
+                onShow={(slot) => {
+                  if (both) toggleBothChats();
+                  setShown(slot);
+                }}
+                onBoth={() => {
+                  setAnimated(true);
+                  toggleBothChats();
+                }}
+              />
+              <div ref={chatsFrame} className="flex min-h-0 flex-1 flex-col">
+                <div
+                  style={{ "--chat-a-h": chatAHeight } as CSSProperties}
+                  className={cn(
+                    "min-h-0 max-lg:h-[70dvh] lg:h-(--chat-a-h)",
+                    both && chatFolded === null && "lg:min-h-[7.5rem]",
+                    slide("height", stackPreview !== null),
+                  )}
+                >
+                  {chat(visible[0])}
+                </div>
+                {both && (
+                  <>
+                    <SplitDivider
+                      orientation="horizontal"
+                      frame={chatsFrame}
+                      controls="bench-chat-a"
+                      split={stack}
+                      limits={STACK}
+                      minFirstPx={MIN_CHAT_PX}
+                      minSecondPx={MIN_CHAT_PX}
+                      onPreview={setStackPreview}
+                      onCommit={setStack}
+                      disabled={chatFolded !== null}
+                      label={W.dividers.height}
+                      hint={W.dividers.heightHint}
+                      className="hidden lg:block"
+                    />
+                    <div className={cn("min-h-0 max-lg:h-[70dvh] max-lg:border-t lg:flex-1", chatFolded === null && "lg:min-h-[7.5rem]")}>{chat("b")}</div>
+                  </>
+                )}
               </div>
-              {both && (
-                <>
-                  <SplitDivider
-                    orientation="horizontal"
-                    frame={chatsFrame}
-                    controls="bench-chat-a"
-                    split={stack}
-                    limits={STACK}
-                    minFirstPx={MIN_CHAT_PX}
-                    minSecondPx={MIN_CHAT_PX}
-                    onPreview={setStackPreview}
-                    onCommit={setStack}
-                    disabled={chatFolded !== null}
-                    label={W.dividers.height}
-                    hint={W.dividers.heightHint}
-                    className="hidden lg:block"
-                  />
-                  <div className={cn("min-h-0 max-lg:h-[70dvh] max-lg:border-t lg:flex-1", chatFolded === null && "lg:min-h-[7.5rem]")}>{chat("b")}</div>
-                </>
-              )}
             </div>
           </div>
+          {panelInline && panelQuestion && (
+            <>
+              <SplitDivider
+                orientation="vertical"
+                frame={shell}
+                controls="bench-work"
+                split={workPreview ?? 1 - layout.panel}
+                limits={WORK}
+                minFirstPx={MIN_QUESTIONS_PX + MIN_CHATS_PX}
+                minSecondPx={MIN_PANEL_PX}
+                onPreview={setWorkPreview}
+                onCommit={(work) => setPanel(1 - work)}
+                disabled={false}
+                label={W.panel.width}
+                hint={W.panel.widthHint}
+              />
+              <div
+                id="bench-question-panel"
+                style={{ "--panel-w": panelWidth } as CSSProperties}
+                className="w-(--panel-w) min-w-[20rem] shrink-0 duration-200 animate-in fade-in-0 slide-in-from-right-10 motion-reduce:animate-none"
+              >
+                <QuestionPanel
+                  question={panelQuestion}
+                  sessions={paneSessions}
+                  onAsk={(slots) => ask.mutate({ question: panelQuestion.id, slots })}
+                  onClose={() => setPanelOpen(false)}
+                />
+              </div>
+            </>
+          )}
         </div>
+      )}
+      {!panelInline && (
+        <Sheet open={panelQuestion !== null} onOpenChange={(o) => !o && setPanelOpen(false)}>
+          <SheetContent side="right" showCloseButton={false} aria-describedby={undefined} className="w-full gap-0 p-0 sm:max-w-xl">
+            <SheetTitle className="sr-only">{panelQuestion ? W.panel.label(panelQuestion.id) : W.panel.answers}</SheetTitle>
+            {panelQuestion && (
+              <QuestionPanel
+                question={panelQuestion}
+                sessions={paneSessions}
+                onAsk={(slots) => ask.mutate({ question: panelQuestion.id, slots })}
+                onClose={() => setPanelOpen(false)}
+              />
+            )}
+          </SheetContent>
+        </Sheet>
       )}
       {newFor !== null && (
         <NewSessionDialog

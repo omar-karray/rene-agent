@@ -185,3 +185,27 @@ export function chatView({
     jump: null,
   };
 }
+
+/** The question ↑ or ↓ from `current` in the list (the question's side panel follows it); the ends stay put, and with
+ * nothing selected ↓ takes the first and ↑ the last. Null: an empty list. */
+export function stepQuestion(ids: readonly string[], current: string | null, step: 1 | -1): string | null {
+  if (ids.length === 0) return null;
+  const at = current === null ? -1 : ids.indexOf(current);
+  if (at === -1) return step === 1 ? ids[0] : ids[ids.length - 1];
+  return ids[Math.min(ids.length - 1, Math.max(0, at + step))];
+}
+
+/** A key's event, as the workbench's key handlers see it. */
+export type KeyTarget = { key: string; defaultPrevented: boolean; editable: boolean; overlayOpen: boolean };
+
+/** Esc closes the question's side panel, unless a field takes it (it goes back to the saved text there) or a dialog,
+ * sheet or menu is open above the page (that one closes first). */
+export function escClosesPanel(k: KeyTarget): boolean {
+  return k.key === "Escape" && !k.defaultPrevented && !k.editable && !k.overlayOpen;
+}
+
+/** ↑ and ↓ move the selection in the question list, never while typing in a field. */
+export function listStep(k: KeyTarget): 1 | -1 | null {
+  if (k.defaultPrevented || k.editable) return null;
+  return k.key === "ArrowDown" ? 1 : k.key === "ArrowUp" ? -1 : null;
+}

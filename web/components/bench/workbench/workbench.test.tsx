@@ -15,8 +15,10 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { READ_ONLY_TITLE } from "@/lib/account";
 import { PLAIN, TargetProvider } from "../target";
+import { workQuestions } from "@/lib/bench-workbench";
 import { SCALE, SET_ID, detail, row, session, turns } from "../fixtures";
-import { GradedRow } from "../grading/graded-row";
+import { GradedSection } from "../grading/graded-section";
+import { QuestionPanel } from "./question-panel";
 import { ChatPane } from "./chat-pane";
 import { SessionItem } from "./sessions-sheet";
 import { Workbench } from "./workbench";
@@ -98,34 +100,75 @@ test("the questions rail: each question with one chip per chat in use, a tick fo
   assert.match(html, /aria-label="Ask q01"/);
   assert.doesNotMatch(html, /type="checkbox"[^>]*Select q01/);
   assert.doesNotMatch(html, /aria-label="Relaunch q01"/);
-  // The unfolded rows hold one ask per chat: asked already, it asks again.
-  assert.match(html, /aria-label="Ask again in Chat A"/);
 });
 
-const graded = (more: Partial<Parameters<typeof GradedRow>[0]> = {}) => (
-  <GradedRow
-    sessionId={7}
-    answer={{ id: 101, grade: 4, comment: "juste" }}
-    notAnswered={false}
-    lead={<span>lead</span>}
-    trail={<span>code&apos;s verdict</span>}
-    label="René A's answer to q01"
-    {...more}
-  />
+test("a question is a compact row: no notes, no grading, no trace, no per-chat ask in the list", () => {
+  const html = render(bench());
+  const list = html.slice(html.indexOf('<ol class="space-y-1 p-2" aria-label="Questions"'), html.indexOf("</ol>"));
+  assert.match(list, /id="bench-q-row-q01"/);
+  assert.match(list, /aria-expanded="false" aria-label="Unfold q01"/);
+  for (const gone of [/Expected answer/, /Observation/, /Code expects/, /aria-label="Grade"/, /Comment/, /Ask again in Chat A/]) {
+    assert.doesNotMatch(list, gone);
+  }
+  // Nothing selected: no panel.
+  assert.doesNotMatch(html, /id="bench-question-panel"/);
+});
+
+const opened = () => <Workbench setId={SET_ID} setName="Themes and requests" fresh={false} open={{ session: 7, question: "q01" }} />;
+
+test("a selected question opens its side panel beside the chats, pushing them: text, code expects, notes, then chat A's answer", () => {
+  const html = render(opened());
+  const at = html.indexOf('id="bench-question-panel"');
+  assert.ok(at > html.indexOf('id="bench-work"'), "the panel sits after the work area, in the same row");
+  assert.match(html, /aria-label="Resize the question&#x27;s panel"/);
+  const panel = html.slice(at);
+  assert.match(panel, /<aside aria-label="Question q01: its detail, answers and evaluation"/);
+  assert.match(panel, /aria-label="Close the question&#x27;s panel" title="Close \(Esc\)"/);
+  assert.match(panel, /Combien de retours au thème 72 \?/);
+  for (const part of ["Code expects", "Your notes", "Answers"]) assert.match(panel, new RegExp(`>${part}<`));
+  assert.match(panel, /aria-label="Expected answer for q01"/);
+  assert.match(panel, /aria-label="Observation on q01"/);
+  assert.match(panel, /retours du thème<\/span> = <span class="font-medium">16</);
+  assert.match(panel, /aria-label="Chat A&#x27;s answer to q01: keys 1 to 5 grade it"/);
+  assert.match(panel, /aria-label="Ask again in Chat A"/);
+  assert.match(panel, /aria-label="Evaluation"/);
+  // The row is marked selected in the list.
+  assert.match(html, /aria-pressed="true" aria-label="Show q01&#x27;s answers in the chats"/);
+});
+
+function both(): ReactNode {
+  const b = detail({ session: session({ id: 8, name: "mistral-small-9c1d", provider: "mistral", model: "mistral-small" }) });
+  const [q01] = workQuestions({ a: DETAIL, b }, { a: turns(), b: turns() });
+  const pane = (id: number, name: string) => ({ id, name, model: "m", recorded: false, conversation: null, mode: "alone" as const });
+  return <QuestionPanel question={q01} sessions={{ a: pane(7, "gemma-4-26b-a4b-3f9a"), b: pane(8, "mistral-small-9c1d") }} onAsk={() => {}} onClose={() => {}} />;
+}
+
+test("the panel holds one section per chat in use, each with its session, verdict, relaunch, evaluation and trace", () => {
+  const html = render(both());
+  const a = html.indexOf('aria-label="Chat A&#x27;s answer to q01');
+  const b = html.indexOf('aria-label="Chat B&#x27;s answer to q01');
+  assert.ok(a > 0 && b > a, "A's section, then B's");
+  assert.match(html.slice(a, b), /gemma-4-26b-a4b-3f9a/);
+  assert.match(html.slice(b), /mistral-small-9c1d/);
+  assert.match(html, /aria-label="Ask again in Chat B"/);
+  assert.equal((html.match(/role="group" aria-label="Evaluation"/g) ?? []).length, 2);
+  assert.equal((html.match(/tabindex="0"/g) ?? []).length, 2);
+});
+
+test("grading from the panel: five faces from the API's scale (no emoji), useGrading's grade pressed and toned, the comment", () => {
+  const html = render(opened());
+  const panel = html.slice(html.indexOf('id="bench-question-panel"'));
+  for (const face of ["frown", "annoyed", "meh", "smile", "laugh"]) assert.match(panel, new RegExp(`lucide-${face}`));
+  for (const g of SCALE) assert.match(panel, new RegExp(`aria-label="${g.value} · ${g.label.replace(/[(),]/g, "\\$&")}`));
+  assert.doesNotMatch(panel, EMOJI);
+  assert.match(panel, /aria-pressed="true" aria-label="4 · OK \(click again to clear\)"[^]*?lucide-smile[^"]*text-ok/);
+  assert.match(panel, /value="juste"/);
+  assert.match(panel, /Keys 1 to 5 grade the focused answer/);
+});
+
+const graded = (more: Partial<Parameters<typeof GradedSection>[0]> = {}) => (
+  <GradedSection sessionId={7} answer={{ id: 101, grade: 4, comment: "juste" }} notAnswered={false} head={<span>head</span>} label="Chat A's answer to q01" {...more} />
 );
-
-test("a graded row: five faces from the API's scale (no emoji), the current one pressed and toned, the comment, the verdict beside", () => {
-  const html = render(graded());
-  for (const face of ["frown", "annoyed", "meh", "smile", "laugh"]) assert.match(html, new RegExp(`lucide-${face}`));
-  for (const g of SCALE) assert.match(html, new RegExp(`aria-label="${g.value} · ${g.label.replace(/[(),]/g, "\\$&")}`));
-  assert.doesNotMatch(html, EMOJI);
-  assert.equal((html.match(/aria-pressed="true"/g) ?? []).length, 1);
-  assert.match(html, /aria-pressed="true" aria-label="4 · OK \(click again to clear\)"[^]*?lucide-smile[^"]*text-ok/);
-  assert.match(html, /value="juste"/);
-  assert.match(html, /code&#x27;s verdict/);
-  assert.match(html, /tabindex="0"/);
-  assert.match(html, /Keys 1 to 5 grade the focused row/);
-});
 
 test("grading is off for a reviewer and for a turn never answered, and says why", () => {
   const reviewer = render(graded(), false);
