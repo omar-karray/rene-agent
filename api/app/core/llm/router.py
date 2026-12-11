@@ -324,8 +324,9 @@ class LLMRouter:
 
     def client(self, name: str, model: str | None = None, sampling: Sampling = DEFAULT_SAMPLING) -> LLMClient:
         """The client of `name` calling `model` (default: this router's model of it, `model_of`), with
-        `sampling`. One per provider, model and sampling, each at the provider's gate, each cloud one masked (rule 12). A model outside the
-        provider's allowed list gets no client: `LLMUnavailable`, so the run records why."""
+        `sampling`. One per provider, model and sampling, each at the provider's gate, each cloud one masked
+        (rule 12). A model outside the provider's allowed list gets no client: `LLMUnavailable`, so the run
+        records why."""
         if name not in self.configs:
             raise LLMUnavailable(f"unknown provider {name!r}: not in the catalog")
         chosen = model or self.model_of(name)
