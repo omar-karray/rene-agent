@@ -3,7 +3,7 @@
 // and the assignment picker's rows. No DOM, no network.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { DEFAULT_PRESETS, EMPTY_PROVIDER, GOOGLE_AI_STUDIO } from "./catalog";
+import { DEFAULT_PRESETS, EMPTY_PROVIDER, GOOGLE_AI_STUDIO, idFromName } from "./catalog";
 import { GATEWAY, LOCAL, MODELS, SERVED } from "./fixtures";
 import {
   addTab,
@@ -11,19 +11,23 @@ import {
   cardState,
   changes,
   checkNewProvider,
-  CUSTOM,
   failedSteps,
   filterModels,
+  idNote,
   keyParams,
   modelOptions,
   NEW_PROVIDER,
   NO_FILTER,
+  isFiltered,
+  OWN_SERVER,
   pickerRows,
   pickPreset,
   readStatus,
   servedCounts,
   servedRows,
   servedState,
+  SLOW_MS,
+  testReading,
   toggleAll,
   toggled,
   typedIds,
@@ -58,18 +62,48 @@ test("cardState: disabled first, failing on a refusal or a bad test, connected o
   assert.equal(cardState(LOCAL).key, null);
 });
 
-test("pickPreset: a tile fills the form, « Custom » empties it; the key's mode kept, the confirmation asked again", () => {
+test("pickPreset: nothing chosen at first; a preset fills the form; the key's mode kept, the confirmation asked again", () => {
+  assert.equal(NEW_PROVIDER.pick, null);
   const picked = pickPreset({ ...NEW_PROVIDER, keyMode: "env", confirmed: true }, "Google AI Studio", DEFAULT_PRESETS);
   assert.deepEqual(picked.draft, GOOGLE_AI_STUDIO);
   assert.equal(picked.pick, "Google AI Studio");
   assert.equal(picked.keyMode, "env");
   assert.equal(picked.confirmed, false);
-  const custom = pickPreset(picked, CUSTOM, DEFAULT_PRESETS);
-  assert.deepEqual([custom.pick, custom.draft], [CUSTOM, EMPTY_PROVIDER]);
-  assert.equal(pickPreset(picked, "unknown", DEFAULT_PRESETS).pick, CUSTOM);
+  assert.equal(pickPreset(picked, "unknown", DEFAULT_PRESETS).pick, OWN_SERVER);
 });
 
-test("checkNewProvider: empty fields hold « Add » back; a typed field says what is wrong; « None » needs no key", () => {
+test("pickPreset: « Your own server » is self-hosted; it keeps what was typed, but empties what a preset filled", () => {
+  const typed = { ...NEW_PROVIDER, draft: { ...EMPTY_PROVIDER, label: "Gateway lab", id: "gateway-lab" } };
+  const own = pickPreset(typed, OWN_SERVER, DEFAULT_PRESETS);
+  assert.equal(own.pick, OWN_SERVER);
+  assert.deepEqual(own.draft, { ...typed.draft, privacy: "self_hosted" });
+  const fromPreset = pickPreset(pickPreset(typed, "Google AI Studio", DEFAULT_PRESETS), OWN_SERVER, DEFAULT_PRESETS);
+  assert.deepEqual(fromPreset.draft, { ...EMPTY_PROVIDER, privacy: "self_hosted" });
+  assert.equal(pickPreset({ ...own, confirmed: true }, OWN_SERVER, DEFAULT_PRESETS).confirmed, false);
+});
+
+test("idNote: the rule while the id is empty, the prefix it gives its models once valid, else its refusal", () => {
+  assert.deepEqual(idNote("", null), { kind: "rule" });
+  assert.deepEqual(idNote("gateway-lab", null), { kind: "prefix", id: "gateway-lab" });
+  assert.deepEqual(idNote("gateway_lab", "lowercase"), { kind: "refusal", why: "lowercase" });
+});
+
+test("testReading: running while it fetches; ok turns slow past SLOW_MS; a failed read is unreachable; else idle", () => {
+  const answer = { ...SERVED, status: "ok" as const, latency_ms: 42 };
+  const n = SERVED.served.length;
+  const idle = { error: null, isFetching: false };
+  assert.deepEqual(testReading(idle), { kind: "idle" });
+  assert.deepEqual(testReading({ ...idle, data: answer, isFetching: true }), { kind: "testing" });
+  assert.deepEqual(testReading({ ...idle, data: answer }), { kind: "ok", served: n, ms: 42 });
+  assert.equal(testReading({ ...idle, data: { ...answer, latency_ms: SLOW_MS } }).kind, "ok");
+  assert.deepEqual(testReading({ ...idle, data: { ...answer, latency_ms: 2100 } }), { kind: "slow", served: n, ms: 2100 });
+  assert.deepEqual(testReading({ ...idle, data: { ...answer, latency_ms: null } }), { kind: "ok", served: n, ms: 0 });
+  for (const status of ["refused", "unreachable", "not_openai"] as const)
+    assert.deepEqual(testReading({ ...idle, data: { ...answer, status } }), { kind: status });
+  assert.deepEqual(testReading({ ...idle, error: new Error("502") }), { kind: "unreachable" });
+});
+
+test("checkNewProvider: empty fields hold « Add » back in order; a typed field says what is wrong; « None » needs no key", () => {
   const empty = checkNewProvider(NEW_PROVIDER, false);
   assert.deepEqual(empty.missing, ["label", "id", "baseUrl", "key"]);
   assert.deepEqual([empty.id, empty.baseUrl, empty.ready], [null, null, false]);
@@ -86,6 +120,26 @@ test("checkNewProvider: empty fields hold « Add » back; a typed field says wha
   assert.notEqual(bad.id, null);
   assert.notEqual(bad.baseUrl, null);
   assert.equal(bad.ready, false);
+  // « Your own server » with the URL and key still empty: those two, then the confirmation
+  const own = pickPreset({ ...NEW_PROVIDER, draft: { ...EMPTY_PROVIDER, label: "Lab", id: "lab" } }, OWN_SERVER, DEFAULT_PRESETS);
+  assert.deepEqual(checkNewProvider(own, false).missing, ["baseUrl", "key", "confirm"]);
+  assert.deepEqual(checkNewProvider({ ...own, confirmed: true }, false).missing, ["baseUrl", "key"]);
+});
+
+test("checkNewProvider: a wrong id's refusal suggests the id the name gives; the fixed example only without a name", () => {
+  const own = pickPreset({ ...NEW_PROVIDER, draft: { ...EMPTY_PROVIDER, label: "Gateway lab", id: "gateway_lab" } }, OWN_SERVER, DEFAULT_PRESETS);
+  assert.match(checkNewProvider(own, true).id ?? "", /inner dashes only \(gateway-lab\)$/);
+  const unnamed = { ...own, draft: { ...own.draft, label: "  " } };
+  assert.match(checkNewProvider(unnamed, true).id ?? "", /inner dashes only \(google-ai-studio\)$/);
+});
+
+test("idFromName: lowercase, other runs as one dash, accents dropped, at most 16 characters, no dash at the ends", () => {
+  assert.equal(idFromName("Gateway lab"), "gateway-lab");
+  assert.equal(idFromName("  Mon Serveur Été! "), "mon-serveur-ete");
+  assert.equal(idFromName("A very long provider name"), "a-very-long-prov");
+  assert.equal(idFromName("Lab 2 — GPU box"), "lab-2-gpu-box");
+  assert.equal(idFromName("abcdefghijklmno-pq"), "abcdefghijklmno");
+  assert.equal(idFromName("!!!"), "");
 });
 
 test("filterModels: one provider (all when empty), and a query in the id, label or provider, any case", () => {
@@ -97,6 +151,21 @@ test("filterModels: one provider (all when empty), and a query in the id, label 
   assert.deepEqual(filterModels(MODELS, { query: "gateway", provider: "gx" }).length, 3);
   assert.deepEqual(filterModels(MODELS, { query: "alpha", provider: "gx" }), []);
   assert.deepEqual(filterModels(MODELS, { query: "", provider: "unknown" }), []);
+});
+
+test("filterModels: a verification state (any when empty or left out), with the provider and the query; isFiltered says when to offer « Clear »", () => {
+  const ids = (f: Parameters<typeof filterModels>[1]) => filterModels(MODELS, f).map((m) => m.id);
+  assert.deepEqual(ids({ query: "", provider: "", state: "passed" }), ["gx/beta-7b"]);
+  assert.deepEqual(ids({ query: "", provider: "", state: "failed" }), ["gx/gamma-2b"]);
+  assert.deepEqual(ids({ query: "", provider: "", state: "never" }), ["gx/delta-1b", "local/alpha-local"]);
+  assert.deepEqual(ids({ query: "", provider: "gx", state: "never" }), ["gx/delta-1b"]);
+  assert.deepEqual(ids({ query: "alpha", provider: "", state: "passed" }), []);
+  assert.equal(ids({ query: "", provider: "", state: "" }).length, 4);
+  assert.equal(isFiltered(NO_FILTER), false);
+  assert.equal(isFiltered({ query: "  ", provider: "" }), false);
+  assert.equal(isFiltered({ query: "a", provider: "" }), true);
+  assert.equal(isFiltered({ query: "", provider: "gx" }), true);
+  assert.equal(isFiltered({ query: "", provider: "", state: "failed" }), true);
 });
 
 test("failedSteps: what the last verification did not pass; nothing when never verified", () => {

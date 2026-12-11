@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { SELECT, type FieldControl } from "@/components/kit/console/fields";
+import { Select, type FieldControl } from "@/components/kit/console/fields";
 import { cn } from "@/lib/utils";
 import { BENCH } from "../dictionary";
 import { SETS_KEY, setsApi, type Folder } from "./api";
@@ -30,25 +30,28 @@ export function FolderSelect({
   disabled,
   control,
   label = W.pick,
+  size,
   className,
 }: {
   folders: Folder[];
   value: string | null;
   onChange: (folder: string | null) => void;
   disabled?: boolean;
+  size?: "default" | "compact";
   /** The field's id and note, when it sits in a `Field`; else it says its own label. */
   control?: FieldControl;
   label?: string;
   className?: string;
 }) {
   return (
-    <select
+    <Select
       {...control}
+      size={size}
       aria-label={control ? undefined : label}
       value={value ?? NONE}
       disabled={disabled}
       onChange={(e) => onChange(e.target.value === NONE ? null : e.target.value)}
-      className={cn(SELECT, "w-full", className)}
+      className={cn("w-full", className)}
     >
       <option value={NONE}>{W.noFolder}</option>
       {folders.map((f) => (
@@ -56,6 +59,6 @@ export function FolderSelect({
           {f.name}
         </option>
       ))}
-    </select>
+    </Select>
   );
 }
