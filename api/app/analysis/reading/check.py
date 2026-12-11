@@ -6,7 +6,8 @@ Two steps, one rule each:
   nature (unless it is a churn threat).
 - `checked` normalises a valid answer into a `Reading` without asking anything back: each quote replaced by
   the customer's verbatim span (`domain.insight.locate_quote`: quotes, apostrophes, spaces, case and list
-  markers tolerated, a paraphrase not), a quote that is no copy dropped (counted), quotes deduplicated, needs
+  markers tolerated, a paraphrase not; a near-copy whose spelling the model corrected snaps back to the
+  customer's words, `snap_quote`), a quote that is no copy dropped (counted), quotes deduplicated, needs
   with the same statement merged (case, accents, punctuation ignored), a module that is not a canon key set to
   null, the nature dropped when there are needs.
 
@@ -26,7 +27,7 @@ from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 
 from app.analysis.reading.schema import MAX_QUOTES, FeedbackReading, Nature, Need
-from app.domain.insight import QUOTE_MIN, locate_quote
+from app.domain.insight import QUOTE_MIN, locate_quote, snap_quote
 from app.domain.vocabulary import FeedbackKind, NeedKind
 
 KIND_OF_NEED: dict[NeedKind, FeedbackKind] = {"feature": "feature_request", "bug": "bug"}
@@ -94,8 +95,8 @@ def statement_key(statement: str) -> str:
 
 
 def grounded(quote: str, text: str) -> str | None:
-    """The customer's own span that `quote` copies, long enough to be evidence; None if it is no copy."""
-    span = locate_quote(quote, text)
+    """The customer's own span that `quote` copies or nearly copies, long enough to be evidence; else None."""
+    span = locate_quote(quote, text) or snap_quote(quote, text)
     return span if span is not None and len(span) >= QUOTE_MIN else None
 
 

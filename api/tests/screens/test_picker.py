@@ -53,6 +53,7 @@ def feed_row(id: int, text: str, days_ago: int, key_quote: str | None = None) ->
         suspicious=False,
         internal_author=False,
         analysed=True,
+        status="analysed",
         account=None,
     )
 

@@ -17,14 +17,17 @@ function view(over: Partial<GuidedView>): GuidedView {
   return {
     status: "waiting",
     unread: 4,
+    partial: 0,
     progress: { total: 4, taken: 1, left: 3 },
     feedback_id: 1,
     proposal_id: 10,
     step: 1,
     steps: 1,
     notes: [],
+    reread_failed: false,
     seen: [],
     tally: {},
+    claimed: [],
     pause: null,
     run_id: 7,
     ...over,
@@ -77,6 +80,13 @@ test("a paused entry offers « Reprendre » only while the session is still paus
   const paused = { status: "paused" as const, pause: { reason: "po" as const, detail: null } };
   assert.deepEqual(stepButtons(step(paused), view(paused)), { decide: false, aside: ["resume"] });
   assert.deepEqual(stepButtons(step(paused), view({})), { decide: false, aside: [] });
+});
+
+test("a step that crashed offers « Reprendre », and a step under way offers nothing", () => {
+  const crashed = { status: "crashed" as const };
+  assert.deepEqual(stepButtons(step(crashed), view(crashed)), { decide: false, aside: ["resume"] });
+  const running = { status: "running" as const };
+  assert.deepEqual(stepButtons(step(running), view(running)), { decide: false, aside: [] });
 });
 
 test("an entry the session moved past offers nothing: another proposal, another feedback, the panel's step", () => {

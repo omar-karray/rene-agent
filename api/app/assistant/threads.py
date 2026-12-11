@@ -4,6 +4,10 @@ The LangGraph checkpoint of a thread (`chat-<uuid>`) is the record of a conversa
 projection of it, written by code, so the history can list and search conversations without opening every
 checkpoint. No model call anywhere here.
 
+- Each conversation is its owner's (rev 2, ADR-116): the person signed in when it was created (`owner`,
+  `chat_thread.username`; `local` without a gate). The history lists a person's own only; the routes answer
+  another person's thread with 404, never its content (`owner_of`: a thread with no row is the one this
+  process created it for, else `local`'s).
 - When a turn starts (`after_question`): the row exists, its title is the first question if it has none yet
   (`title_of`), and it moved now. The window shows the title while the first answer is still being written.
 - When a turn ends, answered, stopped or failed (`after_turn`): what the checkpoint holds now, projected
@@ -30,9 +34,22 @@ from typing import Any, Literal, Protocol, cast
 
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from pydantic import BaseModel
-from sqlalchemy import CursorResult, Delete, Result, ScalarSelect, Update, delete, func, select, text, update
+from sqlalchemy import (
+    CursorResult,
+    Delete,
+    Result,
+    ScalarSelect,
+    Select,
+    Update,
+    delete,
+    func,
+    select,
+    text,
+    update,
+)
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.activity.scope import LOCAL
 from app.assistant.checkpoint import read_entries
 from app.db.models import ChatOrigin, ChatThread, LlmCall, Run
 
@@ -117,7 +134,8 @@ def project(entries: Sequence[Mapping[str, Any]]) -> Projection:
 
 @dataclass(frozen=True)
 class Fields:
-    """A row's content, as the rules compute it (the stores only keep it)."""
+    """A row's content, as the rules compute it (the stores only keep it). `owner`: the person whose
+    conversation it is (ADR-116), set when the row is made and never changed."""
 
     title: str | None
     origin: Origin | None
@@ -125,6 +143,7 @@ class Fields:
     updated_at: datetime
     turns: int
     text: str
+    owner: str = LOCAL
 
     @property
     def search(self) -> str:
@@ -132,23 +151,24 @@ class Fields:
         return fold(f"{self.title or ''}\n{self.text}")
 
 
-def created(origin: Origin | None, at: datetime) -> Fields:
-    """A new row: no title, no exchange yet."""
-    return Fields(title=None, origin=origin, created_at=at, updated_at=at, turns=0, text="")
+def created(origin: Origin | None, at: datetime, owner: str = LOCAL) -> Fields:
+    """A new row of `owner`'s: no title, no exchange yet."""
+    return Fields(title=None, origin=origin, created_at=at, updated_at=at, turns=0, text="", owner=owner)
 
 
-def after_question(current: Fields | None, question: str, at: datetime) -> Fields:
-    """A turn starts: the row exists (origin unknown if the thread was created elsewhere), the title is the
-    first question unless the row has one, and the conversation moved now."""
-    row = current or created(None, at)
+def after_question(current: Fields | None, question: str, at: datetime, owner: str = LOCAL) -> Fields:
+    """A turn starts: the row exists (origin unknown if the thread was created elsewhere, its owner the person
+    asking), the title is the first question unless the row has one, and the conversation moved now."""
+    row = current or created(None, at, owner)
     return replace(row, title=row.title or title_of(question), updated_at=max(row.updated_at, at))
 
 
-def after_turn(current: Fields | None, projection: Projection, at: datetime) -> Fields:
+def after_turn(current: Fields | None, projection: Projection, at: datetime, owner: str = LOCAL) -> Fields:
     """A turn ended: the checkpoint's exchanges and text; the title kept if set (by the first question or the
-    PO), else made from the first question. `at` stands in for a checkpoint without times."""
+    PO), else made from the first question. `at` stands in for a checkpoint without times; `owner` makes a
+    missing row."""
     start = projection.started or at
-    row = current or created(None, start)
+    row = current or created(None, start, owner)
     title = row.title or (title_of(projection.first_question) if projection.first_question else None)
     return replace(
         row,
@@ -165,9 +185,17 @@ def renamed(current: Fields, title: str) -> Fields:
     return replace(current, title=clean_title(title))
 
 
-def matches(fields: Fields, q: str | None) -> bool:
-    """Whether a row matches a search: every row for no query, else the folded query as a substring."""
-    return not q or fold(q) in fields.search
+def matches(fields: Fields, q: str | None, owner: str) -> bool:
+    """Whether a row is listed for `owner`'s search: only their own, every one for no query, else the folded
+    query as a substring."""
+    return fields.owner == owner and (not q or fold(q) in fields.search)
+
+
+def owner_of(row_owner: str | None, created_for: str | None) -> str:
+    """Whose conversation a thread is: its row's owner; with no row, the person this process created it for;
+    else `local` (a conversation older than its row: the backfill and the migration leave those to `local`, so
+    a signed-in person never reads one that is not theirs)."""
+    return row_owner or created_for or LOCAL
 
 
 # ── What the routes return ─────────────────────────────────────────────────────────────────────────────
@@ -209,26 +237,32 @@ class Erased:
 
 
 class ThreadStore(Protocol):
-    """Where the conversation rows live; each method applies one of the rules above."""
+    """Where the conversation rows live; each method applies one of the rules above. A row's owner is set
+    when it is made (`owner`: the person the thread was created or first asked for) and only `search` and
+    `owner_of` read it: the routes check the owner before any other method (ADR-116)."""
 
-    async def create(self, thread_id: str, origin: Origin, at: datetime) -> None:
+    async def create(self, thread_id: str, origin: Origin, at: datetime, owner: str) -> None:
         """A new thread's row, with the frame that started it (`created`)."""
         ...
 
-    async def question(self, thread_id: str, question: str, at: datetime) -> None:
+    async def question(self, thread_id: str, question: str, at: datetime, owner: str) -> None:
         """A turn starts (`after_question`)."""
         ...
 
-    async def turn_ended(self, thread_id: str, projection: Projection, at: datetime) -> None:
+    async def turn_ended(self, thread_id: str, projection: Projection, at: datetime, owner: str) -> None:
         """A turn ended (`after_turn`)."""
         ...
 
     async def insert_missing(self, thread_id: str, projection: Projection, at: datetime) -> bool:
-        """The backfill's row, only when the thread has none; whether one was added."""
+        """The backfill's row (`local`'s), only when the thread has none; whether one was added."""
         ...
 
-    async def search(self, q: str | None, limit: int) -> list[ThreadSummary]:
-        """The titled rows matching `q`, newest activity first."""
+    async def search(self, q: str | None, limit: int, owner: str) -> list[ThreadSummary]:
+        """`owner`'s titled rows matching `q`, newest activity first."""
+        ...
+
+    async def owner_of(self, thread_id: str) -> str | None:
+        """The row's owner; None when the thread has no row."""
         ...
 
     async def get(self, thread_id: str) -> ThreadSummary | None:
@@ -248,6 +282,15 @@ def like_pattern(q: str) -> str:
     """A folded query as a LIKE substring pattern, its wildcards taken literally (escape character `\\`)."""
     escaped = fold(q).replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
     return f"%{escaped}%"
+
+
+def search_query(q: str | None, limit: int, owner: str) -> Select[ChatThread]:
+    """`owner`'s titled conversations matching `q`, newest activity first (the index on `username,
+    updated_at`)."""
+    query = select(ChatThread).where(ChatThread.username == owner, ChatThread.title.is_not(None))
+    if q:
+        query = query.where(ChatThread.search.like(like_pattern(q), escape="\\"))
+    return query.order_by(ChatThread.updated_at.desc(), ChatThread.id).limit(limit)
 
 
 def thread_runs(thread_id: str) -> ScalarSelect[int]:
@@ -280,11 +323,13 @@ def _fields(row: ChatThread) -> Fields:
         updated_at=row.updated_at,
         turns=row.turns,
         text=row.text,
+        owner=row.username,
     )
 
 
 def _write(row: ChatThread, fields: Fields) -> None:
     """The rules' fields onto a database row, its search column included."""
+    row.username = fields.owner
     row.title = fields.title
     row.origin = None if fields.origin is None else ChatOrigin(fields.origin)
     row.created_at = fields.created_at
@@ -327,27 +372,27 @@ class SqlThreadStore:
             _write(row, fields)
             return fields
 
-    async def create(self, thread_id: str, origin: Origin, at: datetime) -> None:
-        await self._change(thread_id, lambda current: current or created(origin, at))
+    async def create(self, thread_id: str, origin: Origin, at: datetime, owner: str) -> None:
+        await self._change(thread_id, lambda current: current or created(origin, at, owner))
 
-    async def question(self, thread_id: str, question: str, at: datetime) -> None:
-        await self._change(thread_id, lambda current: after_question(current, question, at))
+    async def question(self, thread_id: str, question: str, at: datetime, owner: str) -> None:
+        await self._change(thread_id, lambda current: after_question(current, question, at, owner))
 
-    async def turn_ended(self, thread_id: str, projection: Projection, at: datetime) -> None:
-        await self._change(thread_id, lambda current: after_turn(current, projection, at))
+    async def turn_ended(self, thread_id: str, projection: Projection, at: datetime, owner: str) -> None:
+        await self._change(thread_id, lambda current: after_turn(current, projection, at, owner))
 
     async def insert_missing(self, thread_id: str, projection: Projection, at: datetime) -> bool:
         done = await self._change(thread_id, lambda _: after_turn(None, projection, at), only_if_missing=True)
         return done is not None
 
-    async def search(self, q: str | None, limit: int) -> list[ThreadSummary]:
-        query = select(ChatThread).where(ChatThread.title.is_not(None))
-        if q:
-            query = query.where(ChatThread.search.like(like_pattern(q), escape="\\"))
-        query = query.order_by(ChatThread.updated_at.desc(), ChatThread.id).limit(limit)
+    async def search(self, q: str | None, limit: int, owner: str) -> list[ThreadSummary]:
         async with self._sessions() as session:
-            rows = (await session.scalars(query)).all()
+            rows = (await session.scalars(search_query(q, limit, owner))).all()
         return [summary(row.id, _fields(row)) for row in rows]
+
+    async def owner_of(self, thread_id: str) -> str | None:
+        async with self._sessions() as session:
+            return await session.scalar(select(ChatThread.username).where(ChatThread.id == thread_id))
 
     async def get(self, thread_id: str) -> ThreadSummary | None:
         async with self._sessions() as session:

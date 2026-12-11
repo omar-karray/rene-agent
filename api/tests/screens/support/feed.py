@@ -40,6 +40,7 @@ def row(fid: int, **fields: Any) -> FeedRow:
         "internal_author": False,
         "analysed": True,
         "account": ACME,
+        "status": "analysed",
     }
     return FeedRow.model_validate(values | fields)
 
@@ -51,10 +52,18 @@ class FakeReader:
         self.rows = [row(fid) for fid in range(1, 8)]
         self.rows[1] = row(2, channel="intake", suspicious=True, text=INJECTED, key_quote="flou")
         self.rows[2] = row(
-            3, channel="comment", account=None, analysed=False, kind=None, sentiment=None, needs=()
+            3,
+            channel="comment",
+            account=None,
+            analysed=False,
+            kind=None,
+            sentiment=None,
+            needs=(),
+            status="new",
         )
         self.themes = {1: [ThemeLink(id=7, label="Export PDF du Gantt")]}
         self.requests = {1: [RequestLink(id=10, title="Export PDF", kind="feature")]}
+        self.claims: dict[int, str] = {}  # feedback id → the person whose guided session holds it
         self.filters: list[FeedFilters] = []
 
     def _matching(self, f: FeedFilters) -> list[FeedRow]:
@@ -83,6 +92,9 @@ class FakeReader:
 
     async def requests_of(self, ids: Sequence[int]) -> dict[int, list[RequestLink]]:
         return {i: r for i, r in self.requests.items() if i in ids}
+
+    async def claimed(self, ids: Sequence[int], at: datetime) -> dict[int, str]:
+        return {i: who for i, who in self.claims.items() if i in ids}
 
 
 class Plane:

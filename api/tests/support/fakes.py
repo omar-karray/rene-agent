@@ -268,14 +268,14 @@ class MemoryThreads:
         self.runs = runs if runs is not None else {}
         self.calls = calls if calls is not None else {}
 
-    async def create(self, thread_id: str, origin: Origin, at: datetime) -> None:
-        self.rows.setdefault(thread_id, created(origin, at))
+    async def create(self, thread_id: str, origin: Origin, at: datetime, owner: str) -> None:
+        self.rows.setdefault(thread_id, created(origin, at, owner))
 
-    async def question(self, thread_id: str, question: str, at: datetime) -> None:
-        self.rows[thread_id] = after_question(self.rows.get(thread_id), question, at)
+    async def question(self, thread_id: str, question: str, at: datetime, owner: str) -> None:
+        self.rows[thread_id] = after_question(self.rows.get(thread_id), question, at, owner)
 
-    async def turn_ended(self, thread_id: str, projection: Projection, at: datetime) -> None:
-        self.rows[thread_id] = after_turn(self.rows.get(thread_id), projection, at)
+    async def turn_ended(self, thread_id: str, projection: Projection, at: datetime, owner: str) -> None:
+        self.rows[thread_id] = after_turn(self.rows.get(thread_id), projection, at, owner)
 
     async def insert_missing(self, thread_id: str, projection: Projection, at: datetime) -> bool:
         if thread_id in self.rows:
@@ -283,11 +283,15 @@ class MemoryThreads:
         self.rows[thread_id] = after_turn(None, projection, at)
         return True
 
-    async def search(self, q: str | None, limit: int) -> list[ThreadSummary]:
-        found = [(i, f) for i, f in self.rows.items() if f.title is not None and matches(f, q)]
+    async def search(self, q: str | None, limit: int, owner: str) -> list[ThreadSummary]:
+        found = [(i, f) for i, f in self.rows.items() if f.title is not None and matches(f, q, owner)]
         found.sort(key=lambda row: row[0])
         found.sort(key=lambda row: row[1].updated_at, reverse=True)
         return [summary(i, f) for i, f in found[:limit]]
+
+    async def owner_of(self, thread_id: str) -> str | None:
+        row = self.rows.get(thread_id)
+        return None if row is None else row.owner
 
     async def get(self, thread_id: str) -> ThreadSummary | None:
         row = self.rows.get(thread_id)

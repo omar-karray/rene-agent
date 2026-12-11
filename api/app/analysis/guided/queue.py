@@ -1,12 +1,16 @@
 """The guided analysis's queue and what it keeps of each feedback, pure (no I/O, no model).
 
-- **The queue**: the feedback never read when the session starts, oldest first (by id: the order ingest saved
-  them), except the one the session was started on (`first`: Flux's « Recevoir un retour client » starts it on
-  the feedback that just arrived), which comes first when it is unread. A feedback that arrives meanwhile
-  (Flux's « Recevoir un retour client » while a session runs) joins the end of the queue when the session
-  reaches it (`arrivals`): nothing waits for a session to end. One already queued is never taken twice, so
-  a reading that failed (it stays unread) does not come back. A feedback whose reading the PO froze is not
-  unread (`reading/store.py`), so never queued.
+- **The queue** (rev 2, L4.3, ADR-113): what a session walks, from each feedback's state (`states.py`), oldest
+  first (by id: the order ingest saved them). A session walks one scope: the `new` feedback (the default:
+  never read, or read with a need still undecided), or the `partial` ones (a need « plus tard », the others
+  decided); or only the feedback the PO named, in her order, read or not (L3.3: a named feedback is taken even
+  when read; its open needs are proposed again). « Hors analyse » is never queued, named or not, and neither
+  is a feedback whose reading the PO froze before it was ever read (nothing can be read). `first` (Flux's
+  « Recevoir un retour client ») comes ahead of the scope's feedback, read or not. In a session of the new
+  ones, a feedback that turns new meanwhile joins the end of the queue when the session reaches it
+  (`arrivals`): nothing waits for a session to end. One already queued is never taken twice, so a reading that
+  failed (it stays new) does not come back in the same session. Who else analyses a feedback is the claims'
+  business (`claims.py`), checked when the session takes it.
 - **The tally**: what the PO decided over the session, by outcome. Every decision counts once.
 - **The notes**: what a feedback leaves besides proposals, said to the PO rather than hidden: its reading
   failed (it stays unread), nothing in it asks for a request (praise, a question the documentation answers),
@@ -20,8 +24,11 @@ from typing import Literal, get_args
 
 from pydantic import BaseModel
 
-from app.analysis.reading.select import UnreadFeedback
+from app.analysis.guided.states import FeedbackFacts, feedback_status
 from app.analysis.requests.place import Placement
+
+# What a session walks (L4.3): the new feedback, or the partial ones; named feedback are their own scope.
+Scope = Literal["new", "partial"]
 
 # What became of one proposal: applied as proposed, applied with the PO's own title, ignored, stale (the
 # analysis changed under it, nothing applied), passed over with the rest of its feedback, or set aside for
@@ -35,13 +42,26 @@ Note = Literal["read_failed", "kept", "nothing_to_place", "flagged", "flagged_on
 NOTES: tuple[Note, ...] = get_args(Note)
 
 
-def queue_of(unread: Sequence[UnreadFeedback], first: int | None = None) -> list[int]:
-    """The session's queue: the unread feedback's ids, oldest first, each once; `first` ahead of them when it
-    is one of them (a feedback already read is not queued again)."""
-    ids = sorted({item.id for item in unread})
-    if first in ids:
-        ids.remove(first)
-        ids.insert(0, first)
+def queue_of(
+    facts: Sequence[FeedbackFacts],
+    *,
+    scope: Scope = "new",
+    first: int | None = None,
+    named: Sequence[int] = (),
+) -> list[int]:
+    """The session's queue (see the module's note): `named` alone, in order, when given; else the feedback in
+    `scope`, by id, `first` ahead of them. Each id once."""
+    known = {f.id: f for f in facts}
+
+    def takeable(feedback_id: int | None) -> bool:
+        found = known.get(feedback_id) if feedback_id is not None else None
+        return found is not None and not found.excluded and found.readable
+
+    if named:
+        return [i for i in dict.fromkeys(named) if takeable(i)]
+    ids = sorted(f.id for f in facts if takeable(f.id) and feedback_status(f) == scope)
+    if first is not None and takeable(first):
+        ids = [first, *(i for i in ids if i != first)]
     return ids
 
 
@@ -51,11 +71,11 @@ class Progress(BaseModel):
     left: int  # not taken yet
 
 
-def arrivals(unread: Sequence[UnreadFeedback], queue: Sequence[int]) -> list[int]:
-    """The unread feedback the queue does not hold yet (arrived since it was loaded), oldest first, each
-    once."""
+def arrivals(facts: Sequence[FeedbackFacts], queue: Sequence[int]) -> list[int]:
+    """The new feedback the queue does not hold yet (arrived, or turned new, since it was loaded), oldest
+    first, each once."""
     held = set(queue)
-    return [i for i in queue_of(unread) if i not in held]
+    return [i for i in queue_of(facts) if i not in held]
 
 
 def put_next(queue: Sequence[int], cursor: int, feedback_id: int) -> list[int]:

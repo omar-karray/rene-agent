@@ -302,13 +302,11 @@ def test_a_step_while_one_runs_or_while_another_run_goes_on_is_refused_with_why(
     chat.ask("/analyser")
     waiting = chat.step()["view"]["proposal_id"]
 
-    held = asyncio.Lock()
-    run(held.acquire())
-    original, session._step = session._step, held  # a step of the panel's is running
+    original, session.is_running = session.is_running, lambda _: True  # a step of the panel's is running
     try:
         chat.ask("oui")
     finally:
-        session._step = original
+        session.is_running = original
     assert (chat.step()["refused"], chat.step()["view"]["proposal_id"]) == ("busy", waiting)
     assert "déjà en cours" in chat.text() and chat.world.changes_store.entries == []
 

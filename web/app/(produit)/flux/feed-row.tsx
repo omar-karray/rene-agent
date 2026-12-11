@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, Flag } from "lucide-react";
+import { ArrowRight, Flag, UserRound } from "lucide-react";
 import { AiText } from "../_components/ai";
 import { useLocale, useT } from "@/components/locale";
 import { ObjectKey } from "@/components/object-key";
@@ -19,6 +19,8 @@ import { ChannelIcon } from "./channel-icon";
  * backlog column (with Flux's own backlog links); the row stays selected, its backlog items lit on the right.
  * A feedback René has not read yet is marked like an unread mail: a sky dot in the margin, its excerpt in medium
  * weight, its reading line in the info colour (a signal colour, always with its text: « Pas encore lu par René »).
+ * Its state (code's, neutral): « Partiel » or « Hors analyse » as a chip; « En cours d'analyse par … » while another
+ * person's session holds it (ADR-116).
  */
 
 type Props = {
@@ -72,6 +74,15 @@ export function FeedRow({ item, selected, onOpen }: Props) {
             <span className="inline-flex items-center gap-1 rounded-full border px-1.5 text-foreground">
               <Flag aria-hidden className="size-3" />
               {f.flagged}
+            </span>
+          )}
+          {(item.status === "partial" || item.status === "excluded") && (
+            <span className="rounded-full border px-1.5 text-foreground">{f[item.status]}</span>
+          )}
+          {item.claimed_by && (
+            <span className="inline-flex items-center gap-1 rounded-full border px-1.5 text-foreground">
+              <UserRound aria-hidden className="size-3" />
+              {f.claimedBy(item.claimed_by)}
             </span>
           )}
           <ObjectKey type="feedback" id={item.id} className="ml-auto" />

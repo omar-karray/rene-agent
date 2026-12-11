@@ -49,7 +49,14 @@ export type FeedItem = {
   /** Analysis v2: one feedback can back several requests (a bug need and a feature need). Empty: none yet. */
   requests: { id: number; title: string; kind: RequestKind }[];
   backlog_refs: BacklogRef[];
+  /** Where it stands in the analysis, by code (`analysis/guided/states.py`). */
+  status: FeedbackStatus;
+  /** Another person's analysis session holds it now; never the reader themself. */
+  claimed_by: string | null;
 };
+
+/** `new`: never read, or a need undecided; `partial`: a need « plus tard »; `excluded`: « hors analyse ». */
+export type FeedbackStatus = "new" | "partial" | "analysed" | "excluded";
 
 export type FeedPage = {
   items: FeedItem[];

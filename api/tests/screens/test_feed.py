@@ -77,7 +77,17 @@ def test_a_row_has_the_account_excerpt_renes_reading_themes_request_and_backlog_
     assert first["requests"] == [{"id": 10, "title": "Export PDF", "kind": "feature"}]
     assert first["backlog_refs"] == [{"id": "w-1", "ref": "CAD-1", "title": "Ticket 1", "via": ["request"]}]
     assert body["backlog"] == "ok"
+    assert (first["status"], first["claimed_by"]) == ("analysed", None)
     assert not {k for k in first if "author" in k and k != "internal_author"}
+
+
+def test_a_row_says_where_it_stands_and_who_else_analyses_it_never_the_reader_themself(
+    reader: FakeReader,
+) -> None:
+    reader.claims = {1: "reviewer-b", 3: "local"}  # `local`: the person reading, without a gate
+    items = {i["id"]: i for i in get("/feed")["items"]}
+    assert (items[1]["status"], items[1]["claimed_by"]) == ("analysed", "reviewer-b")
+    assert (items[3]["status"], items[3]["claimed_by"]) == ("new", None)  # their own claim: not said
 
 
 def test_a_flagged_feedback_is_excerpted_from_its_start_without_the_needs_read_in_it(

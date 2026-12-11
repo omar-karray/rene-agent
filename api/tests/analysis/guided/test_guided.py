@@ -24,6 +24,7 @@ from app.analysis.guided.graph import GRAPH, GuidedDecision
 from app.analysis.guided.queue import Progress, arrivals, put_next, queue_of
 from app.analysis.guided.routes import get_guided_context, refuse_while_busy
 from app.analysis.guided.session import Found
+from app.analysis.guided.states import FeedbackFacts
 from app.analysis.reading.select import UnreadFeedback
 from app.changes.ops.base import EditRefused
 from app.main import app
@@ -45,6 +46,7 @@ def test_the_graph_reads_grounds_places_and_waits_for_the_po_feedback_after_feed
         ("pick_feedback", "__end__"),
         ("read_feedback", "ground_needs"),
         ("read_feedback", "pause_session"),
+        ("read_feedback", "await_decision"),  # « Réanalyser » failed: the card on screen waits again
         ("ground_needs", "place_needs"),
         ("ground_needs", "pause_session"),
         ("place_needs", "propose_placement"),
@@ -220,17 +222,21 @@ def test_a_done_session_starts_again_over_what_is_unread_now() -> None:
     assert view.progress is not None and view.progress.total == 1
 
 
+def _new(*ids: int) -> list[FeedbackFacts]:
+    return [FeedbackFacts(i, read=False) for i in ids]
+
+
 def test_the_queue_is_oldest_first_with_the_feedback_it_starts_on_ahead() -> None:
-    unread = [UnreadFeedback(i, "email", SMS, f"m-{i}") for i in (7, 3, 5, 3)]
-    assert queue_of(unread) == [3, 5, 7]
-    assert queue_of(unread, first=7) == [7, 3, 5]
-    assert queue_of(unread, first=9) == [3, 5, 7]  # already read (or unknown): not queued again
+    facts = _new(7, 3, 5)
+    assert queue_of(facts) == [3, 5, 7]
+    assert queue_of(facts, first=7) == [7, 3, 5]
+    assert queue_of(facts, first=9) == [3, 5, 7]  # unknown: not queued
 
 
-def test_arrivals_are_the_unread_the_queue_does_not_hold_yet() -> None:
-    unread = [UnreadFeedback(i, "email", SMS, f"m-{i}") for i in (9, 3, 5)]
-    assert arrivals(unread, [3, 5]) == [9]
-    assert arrivals(unread, [3, 5, 9]) == []  # a failed reading stays unread: never taken twice
+def test_arrivals_are_the_new_feedback_the_queue_does_not_hold_yet() -> None:
+    facts = _new(9, 3, 5)
+    assert arrivals(facts, [3, 5]) == [9]
+    assert arrivals(facts, [3, 5, 9]) == []  # a failed reading stays new: never taken twice
 
 
 def test_a_feedback_that_arrives_during_a_session_joins_its_queue() -> None:
@@ -337,7 +343,6 @@ async def _killed(feedback_id: int) -> None:
     raise RuntimeError(f"the step died while reading FB-{feedback_id} again")
 
 
-@pytest.mark.xfail(strict=True, reason="rev 2 layer 1: L3.1, a crashed step is seen and resumed (ADR-113)")
 def test_a_reread_that_dies_after_its_checkpoint_is_not_done_and_resumes() -> None:
     """« Réanalyser » gave no answer at all: the reread's step died after its checkpoint, the session saw no
     interrupt waiting and read it as `done` (`session.view_of`), and « Reprendre » did nothing (not paused).
@@ -355,9 +360,6 @@ def test_a_reread_that_dies_after_its_checkpoint_is_not_done_and_resumes() -> No
     assert all("stats" in row for row in world.runs.runs.values())  # every step's run row closed
 
 
-@pytest.mark.xfail(
-    strict=True, reason="rev 2 layer 1: L3.3, a named feedback is queued even when read (ADR-113)"
-)
 def test_a_named_feedback_already_read_is_taken_again() -> None:
     """`/analyser FB-885` answered « tous sont déjà lus »: the queue takes unread feedback only, so a named
     one already read was dropped (`queue.queue_of`). Rev 2: the queue accepts the feedback the PO names even
@@ -374,7 +376,6 @@ def test_a_named_feedback_already_read_is_taken_again() -> None:
 # ── Rev 2 layer 0, L1.4: the cancellation test ────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="rev 2 layer 1: L1.4 and L3.1, a cancelled reread resumes (ADR-113)")
 def test_a_reread_step_cancelled_midway_resumes_and_is_never_read_as_done() -> None:
     """The chat turn that runs a guided step is cancelled (the PO stops it, the connection drops, the server
     restarts) while the step reads a feedback again. Today `CancelledError` is not an `Exception`: the step's

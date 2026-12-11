@@ -79,14 +79,18 @@ async def _moved(
     port: GuidedSession, step: Step, before: GuidedView, shown: int | None, named: int | None
 ) -> tuple[GuidedView, Refusal | None]:
     """The session after the move, or as it was with why nothing moved."""
+    stopped = before.status in (
+        "paused",
+        "crashed",
+    )  # « Reprendre » runs either on (a crash from its checkpoint)
     if step.move == "open":  # the command: whatever the session's state, the PO gets it going
-        if before.status == "paused":
+        if stopped:
             return await port.resume(step.first or named), None
         if before.status == "waiting":
             return before, None
         return await port.start(step.first), None
     if step.move == "resume":
-        return (await port.resume(named), None) if before.status == "paused" else (before, "not_paused")
+        return (await port.resume(named), None) if stopped else (before, "not_paused")
     if before.status != "waiting" or before.proposal_id is None:
         return before, "nothing_waiting"
     answered = shown if step.proposal_id is None else step.proposal_id

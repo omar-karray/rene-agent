@@ -2,7 +2,9 @@
 
 import asyncio
 import re
-from dataclasses import dataclass, field
+from collections.abc import Collection
+from dataclasses import dataclass, field, replace
+from datetime import datetime
 from typing import Any
 
 from langchain_core.messages import BaseMessage
@@ -10,9 +12,12 @@ from langchain_core.runnables import RunnableLambda
 from langgraph.checkpoint.memory import InMemorySaver
 from pydantic import BaseModel
 
+from app.activity.scope import LOCAL
 from app.analysis.guided import session
+from app.analysis.guided.claims import held_by
 from app.analysis.guided.graph import Action, GuidedContext, GuidedDecision
-from app.analysis.guided.session import GuidedView
+from app.analysis.guided.session import GuidedView, session_of
+from app.analysis.guided.states import FeedbackFacts, NeedFacts
 from app.analysis.requests.model import OpenNeed, RequestPlan
 from app.changes.service import Changes
 from app.core.llm import LLMUnavailable
@@ -123,17 +128,91 @@ class ReadRequests(MemoryRequestStore):
         return await super().open_needs(ids, feedback_ids=feedback_ids)
 
 
+@dataclass
+class MemoryFacts:
+    """`SqlFactsReader` over the in-memory stores: a feedback read once its reading is saved, its needs'
+    requests as the request store placed them, « Sans suite » as the store's `excluded`; « Plus tard » and
+    « hors analyse » are this fake's own sets (their operations are the change service's, ADR-117)."""
+
+    readings: MemoryReadingStore
+    requests: ReadRequests
+    later: set[int] = field(default_factory=set)  # need ids « plus tard »
+    out: set[int] = field(default_factory=set)  # feedback ids « hors analyse »
+
+    async def facts(self, ids: Collection[int] = ()) -> list[FeedbackFacts]:
+        self.requests._sync()
+        placed = {n.id: n.request_id for n in self.requests.needs}
+        return [
+            FeedbackFacts(
+                id=i,
+                read=row.read,
+                excluded=i in self.out,
+                frozen=i in self.readings.frozen,
+                needs=tuple(
+                    NeedFacts(
+                        placed.get(n.id),
+                        n.id in self.later,
+                        n.id in self.requests.excluded,
+                        n.values.get("resolution"),
+                    )
+                    for n in self.readings.needs_of(i)
+                ),
+            )
+            for i, row in sorted(self.readings.rows.items())
+            if not ids or i in set(ids)
+        ]
+
+
+@dataclass
+class MemoryClaims:
+    """`SqlClaimStore`'s contract in memory: feedback id → (claimer, claimed at, last move)."""
+
+    rows: dict[int, tuple[str, datetime, datetime]] = field(default_factory=dict)
+
+    async def claim(self, feedback_id: int, username: str, now: datetime) -> str | None:
+        row = self.rows.get(feedback_id)
+        if row is not None and row[0] != username and held_by(row[0], row[2], now) is not None:
+            return row[0]
+        since = min(row[1], now) if row is not None and row[0] == username else now
+        self.rows[feedback_id] = (username, since, now)
+        return None
+
+    async def release(self, feedback_id: int, username: str) -> None:
+        if (row := self.rows.get(feedback_id)) is not None and row[0] == username:
+            del self.rows[feedback_id]
+
+    async def holders(self, feedback_ids: Collection[int], now: datetime) -> dict[int, str]:
+        return {
+            i: who
+            for i, (who, _, active) in self.rows.items()
+            if (not feedback_ids or i in set(feedback_ids)) and held_by(who, active, now) is not None
+        }
+
+
 class World:
+    """The guided analysis on in-memory stores. Several people share one world (`as_user`): their own
+    sessions on one checkpointer, the same data, the same claims."""
+
     def __init__(self, *texts: str) -> None:
         self.readings = MemoryReadingStore.of(*(texts or (SMS, SMS, PRAISE, FLAGGED, TWO)))
         self.requests = ReadRequests(readings=self.readings)
         self.changes_store = MemoryChangeStore(requests=self.requests, themes=MemoryThemeStore(self.requests))
         self.model = GuidedModel()
         self.runs = MemoryRunStore()
+        self.facts = MemoryFacts(self.readings, self.requests)
+        self.claims = MemoryClaims()
         analysis = analysis_context(self.readings, self.model, requests=self.requests, runs=self.runs)
         self.ctx = GuidedContext(
-            analysis=analysis, changes=Changes(self.changes_store), checkpointer=InMemorySaver()
+            analysis=analysis,
+            changes=Changes(self.changes_store),
+            checkpointer=InMemorySaver(),
+            facts=self.facts,
+            claims=self.claims,
         )
+
+    def as_user(self, username: str) -> GuidedContext:
+        """Another person's session on this world (the owner keeps `self.ctx`, `local`)."""
+        return replace(self.ctx, username=username, session=session_of(username, owner=LOCAL))
 
     # The PO's hands on the panel.
     def start(self) -> GuidedView:
