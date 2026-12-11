@@ -96,14 +96,14 @@ def test_every_type_makes_one_fact() -> None:
         ["modèle google-ai-studio/gemma-x vérifié : réussi"],
         ["réglage : modèle des stories changé"],
         ["story US-8 remise par la PO (REQ-35)"],
+        ["fournisseur de modèles supprimé : google-ai-studio (2 modèles retirés du catalogue)"],
+        ["modèle retiré du catalogue : google-ai-studio/gemma-x"],
     ]
 
 
 def test_a_card_the_po_did_on_a_page_reads_as_done_never_stale() -> None:
     assert lines_of(event(1, "proposal.decided", "po", refs=("REQ-34",), status="done")) == [
         "proposition déjà faite par la PO : REQ-34"
-        ["fournisseur de modèles supprimé : google-ai-studio (2 modèles retirés du catalogue)"],
-        ["modèle retiré du catalogue : google-ai-studio/gemma-x"],
     ]
 
 
