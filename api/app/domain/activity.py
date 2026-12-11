@@ -600,15 +600,31 @@ def _settings_line(event: Event) -> str:
 
 # The provider platform's writes (ADR-121), by type: what the console changed, named by code identifiers (a
 # provider's id, a catalog model's id), never a key's value.
-PLATFORM_TYPES: tuple[ActivityType, ...] = ("provider.added", "provider.key_set", "model.verified")
+PLATFORM_TYPES: tuple[ActivityType, ...] = (
+    "provider.added",
+    "provider.key_set",
+    "model.verified",
+    "provider.deleted",
+    "model.deleted",
+)
 
 
 def _platform_line(event: Event) -> str:
     """« fournisseur de modèles ajouté : google-ai-studio », « clé du fournisseur google-ai-studio changée »,
-    « modèle google-ai-studio/gemma-x vérifié : réussi »."""
+    « modèle google-ai-studio/gemma-x vérifié : réussi », « fournisseur de modèles supprimé : google-ai-studio
+    (2 modèles retirés du catalogue) »."""
     provider, model = str(event.data.get("provider", "")), str(event.data.get("model", ""))
     if event.type == "provider.added":
         return f"fournisseur de modèles ajouté : {provider}"
+    if event.type == "model.deleted":
+        return f"modèle retiré du catalogue : {model}"
+    if event.type == "provider.deleted":
+        count = event.data.get("models")
+        if not isinstance(count, int) or count == 0:
+            return f"fournisseur de modèles supprimé : {provider}"
+        plural = "s" if count > 1 else ""
+        gone = f"{count} modèle{plural} retiré{plural} du catalogue"
+        return f"fournisseur de modèles supprimé : {provider} ({gone})"
     if event.type == "provider.key_set":
         return f"clé du fournisseur {provider} changée"
     outcome = "réussi" if event.data.get("passed") else "échoué"

@@ -1,8 +1,9 @@
-// The console's model catalog helpers (lib/llm-catalog.ts): ids and their addresses, prices, verification words,
+// The console kit's catalog helpers (components/kit/console/catalog.ts): ids and their addresses, prices, verification words,
 // the provider id rule, blocked options. `node --test` strips the types; no network, no DOM.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  baseUrlRefusal,
   blockedReason,
   catalogId,
   envNameRefusal,
@@ -13,7 +14,7 @@ import {
   parseCount,
   providerIdRefusal,
   verificationLabel,
-} from "./llm-catalog.ts";
+} from "./catalog.ts";
 
 test("providerIdRefusal: the API's rule, 1 to 16 lowercase letters, digits, inner dashes", () => {
   assert.equal(providerIdRefusal("google-ai-studio"), null);
@@ -31,6 +32,17 @@ test("envNameRefusal: empty or an upper-case .env name", () => {
   assert.equal(envNameRefusal("GOOGLE_AI_STUDIO_KEY"), null);
   assert.notEqual(envNameRefusal("google_key"), null);
   assert.notEqual(envNameRefusal("1KEY"), null);
+});
+
+test("baseUrlRefusal: http or https with a host; no credentials, query or fragment", () => {
+  assert.equal(baseUrlRefusal("https://models.example.test/v1"), null);
+  assert.equal(baseUrlRefusal(" http://192.0.2.10:1234/v1 "), null);
+  assert.match(baseUrlRefusal("") ?? "", /required/);
+  assert.notEqual(baseUrlRefusal("models.example.test/v1"), null);
+  assert.notEqual(baseUrlRefusal("ftp://models.example.test"), null);
+  assert.notEqual(baseUrlRefusal("https://"), null);
+  assert.match(baseUrlRefusal("https://user:secret@models.example.test/v1") ?? "", /credentials/);
+  assert.notEqual(baseUrlRefusal("https://models.example.test/v1?key=x"), null);
 });
 
 test("modelHref and idFromSegments: a served id with a slash goes there and back", () => {

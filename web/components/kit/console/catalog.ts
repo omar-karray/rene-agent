@@ -1,8 +1,15 @@
 /**
- * The console's model catalog in plain functions (ADR-121, lane P): a catalog id and its address, a price per
- * million tokens, a verification in words, the provider id rule, the Google AI Studio preset, and whether a graph
- * may take a model. Computed here, never in a component, so `node --test` covers them (no DOM, no network).
+ * The console kit's model catalog in plain functions (ADR-121): a catalog id and its address, the kit's pages, a
+ * price per million tokens, a verification in words, the provider id and base URL rules, the presets, and whether a
+ * graph may take a model. Computed here, never in a component, so `node --test` covers them (no DOM, no network).
  */
+
+/** The kit's pages in the console (Settings → Providers, Models, Assignments). */
+export const PAGES = {
+  providers: "/console/settings/providers",
+  models: "/console/settings/models",
+  assignments: "/console/settings/assignments",
+} as const;
 
 /** The API's provider id rule (`kit/llm/catalog.py` `PROVIDER_ID`): 1 to 16 lowercase letters, digits, inner dashes. */
 const PROVIDER_ID = /^[a-z0-9](?:[a-z0-9-]{0,14}[a-z0-9])?$/;
@@ -22,6 +29,15 @@ export function envNameRefusal(name: string): string | null {
   return name === "" || ENV_NAME.test(name) ? null : "an upper-case .env name (GOOGLE_AI_STUDIO_KEY)";
 }
 
+/** Why `url` cannot be a provider's base URL, or null: http(s), a host, no credentials, query or fragment. */
+export function baseUrlRefusal(url: string): string | null {
+  const trimmed = url.trim();
+  if (trimmed === "") return "a base URL is required";
+  if (!/^https?:\/\/[^\s/]+\S*$/.test(trimmed)) return "an http:// or https:// address (https://…/v1)";
+  if (/[@?#]/.test(trimmed)) return "no credentials, query or fragment in it: the key has its own field";
+  return null;
+}
+
 /** A catalog model's id: its provider's id, a slash, the id the provider serves it under. */
 export function catalogId(provider: string, served: string): string {
   return `${provider}/${served}`;
@@ -34,7 +50,7 @@ export function idPath(id: string): string {
 
 /** The model's page in the console: `/console/settings/models/local/gemma-test`. */
 export function modelHref(id: string): string {
-  return `/console/settings/models/${idPath(id)}`;
+  return `${PAGES.models}/${idPath(id)}`;
 }
 
 /** The catch-all route's segments back to the catalog id (Next hands them encoded or decoded: both read the same). */
@@ -114,6 +130,10 @@ export const GOOGLE_AI_STUDIO: ProviderDraft = {
   base_url: "https://generativelanguage.googleapis.com/v1beta/openai",
   privacy: "third_party",
 };
+
+/** A preset fills « Add a provider » (« Google AI Studio »); the key is still the admin's to give. */
+export type ProviderPreset = { name: string; draft: ProviderDraft };
+export const DEFAULT_PRESETS: readonly ProviderPreset[] = [{ name: "Google AI Studio", draft: GOOGLE_AI_STUDIO }];
 
 /** A whole number from a form field, null when empty; NaN when it is not one (the form says so). */
 export function parseCount(text: string): number | null {

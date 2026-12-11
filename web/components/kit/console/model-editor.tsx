@@ -1,11 +1,11 @@
 "use client";
 
 import { useMutation } from "@tanstack/react-query";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
+import { useCanAct } from "@/app/console/_components/can-act";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { parseCount } from "@/lib/llm-catalog";
 import {
   CAPABILITIES,
   llmApi,
@@ -15,27 +15,33 @@ import {
   type EditModel,
   type Quirk,
   type Scope,
-} from "../../_lib/api";
-import { useCanAct } from "../../_components/can-act";
-import { ErrorLine, FIELD, SELECT, useRefreshCatalog, WriteButton } from "../_parts/llm";
+} from "./api";
+import { parseCount } from "./catalog";
+import { ErrorLine, FIELD, FIELD_WIDTH, FORM_GRID, FormRow as Row, SELECT, useRefreshCatalog, WriteButton } from "./parts";
+import { COMMON, DEFAULT_HOST_WORDS, MODEL_EDITOR as W, type HostWords } from "./words";
 
 /*
  * A catalog model's settings (`PATCH /console/llm/models/{id}`): its label, limits, capabilities, parameters sent with
  * each call, quirks, prices per million tokens and scope. Code checks the numbers before the API checks them again.
+ * The host words whom each scope serves.
  */
 
 const DECIMAL = /^\d+(\.\d+)?$/;
 const CURRENCY = /^[A-Z]{3}$/;
 
-const QUIRK_HELP: Record<Quirk, string> = {
-  strip_thought: "drops a reasoning model's <think> block before reading the answer",
-};
-
 function priceText(value: string | number | null): string {
   return value === null ? "" : String(value);
 }
 
-export function ModelEditor({ model: m, onDone }: { model: CatalogModel; onDone: () => void }) {
+export function ModelEditor({
+  model: m,
+  words = DEFAULT_HOST_WORDS,
+  onDone,
+}: {
+  model: CatalogModel;
+  words?: HostWords;
+  onDone: () => void;
+}) {
   const canAct = useCanAct();
   const refresh = useRefreshCatalog();
   const [label, setLabel] = useState(m.label);
@@ -53,12 +59,12 @@ export function ModelEditor({ model: m, onDone }: { model: CatalogModel; onDone:
   const out = parseCount(maxOutput);
   const parsedParams = readParams(params);
   const problems = [
-    ctx !== null && (Number.isNaN(ctx) || ctx < 1) && "context: a whole number of tokens",
-    out !== null && (Number.isNaN(out) || out < 1) && "max output: a whole number of tokens",
-    priceIn.trim() !== "" && !DECIMAL.test(priceIn.trim()) && "price in: a decimal number",
-    priceOut.trim() !== "" && !DECIMAL.test(priceOut.trim()) && "price out: a decimal number",
-    !CURRENCY.test(currency) && "currency: three capital letters (USD)",
-    parsedParams === undefined && "parameters: a JSON object",
+    ctx !== null && (Number.isNaN(ctx) || ctx < 1) && W.problems.context,
+    out !== null && (Number.isNaN(out) || out < 1) && W.problems.maxOutput,
+    priceIn.trim() !== "" && !DECIMAL.test(priceIn.trim()) && W.problems.priceIn,
+    priceOut.trim() !== "" && !DECIMAL.test(priceOut.trim()) && W.problems.priceOut,
+    !CURRENCY.test(currency) && W.problems.currency,
+    parsedParams === undefined && W.problems.params,
   ].filter((p): p is string => typeof p === "string");
 
   const save = useMutation({
@@ -83,55 +89,55 @@ export function ModelEditor({ model: m, onDone }: { model: CatalogModel; onDone:
 
   return (
     <form
-      className="grid gap-x-3 gap-y-2 text-xs md:grid-cols-[8rem_1fr]"
+      className={FORM_GRID}
       onSubmit={(e) => {
         e.preventDefault();
         if (problems.length === 0) save.mutate();
       }}
     >
-      <Row label="Label">
-        <Input value={label} maxLength={120} onChange={(e) => setLabel(e.target.value)} placeholder={m.served_id} className={`${FIELD} max-w-72`} />
+      <Row label={W.label}>
+        <Input value={label} maxLength={120} onChange={(e) => setLabel(e.target.value)} placeholder={m.served_id} className={`${FIELD} ${FIELD_WIDTH}`} />
       </Row>
-      <Row label="Limits">
+      <Row label={W.limits}>
         <span className="flex flex-wrap items-center gap-2">
-          context
+          {W.context}
           <Input inputMode="numeric" value={context} onChange={(e) => setContext(e.target.value)} className={`${FIELD} w-24`} />
-          max output
+          {W.maxOutput}
           <Input inputMode="numeric" value={maxOutput} onChange={(e) => setMaxOutput(e.target.value)} className={`${FIELD} w-24`} />
-          tokens
+          {W.tokens}
         </span>
       </Row>
-      <Row label="Capabilities">
+      <Row label={W.capabilities}>
         <Checks all={CAPABILITIES} picked={capabilities} onChange={setCapabilities} name={(c) => c.replace("_", " ")} />
       </Row>
-      <Row label="Quirks">
-        <Checks all={QUIRKS} picked={quirks} onChange={setQuirks} name={(q) => `${q.replace("_", " ")}: ${QUIRK_HELP[q]}`} />
+      <Row label={W.quirks}>
+        <Checks all={QUIRKS} picked={quirks} onChange={setQuirks} name={(q) => `${q.replace("_", " ")}: ${W.quirkHelp[q]}`} />
       </Row>
-      <Row label="Price / M tokens">
+      <Row label={W.price}>
         <span className="flex flex-wrap items-center gap-2">
-          in
+          {W.in}
           <Input inputMode="decimal" value={priceIn} onChange={(e) => setPriceIn(e.target.value)} className={`${FIELD} w-20`} />
-          out
+          {W.out}
           <Input inputMode="decimal" value={priceOut} onChange={(e) => setPriceOut(e.target.value)} className={`${FIELD} w-20`} />
-          <Input value={currency} maxLength={3} onChange={(e) => setCurrency(e.target.value.toUpperCase())} className={`${FIELD} w-14 font-mono`} aria-label="Currency" />
+          <Input value={currency} maxLength={3} onChange={(e) => setCurrency(e.target.value.toUpperCase())} className={`${FIELD} w-14 font-mono`} aria-label={W.currency} />
         </span>
       </Row>
-      <Row label="Scope">
+      <Row label={W.scope}>
         <select className={`${SELECT} w-fit`} value={scope} onChange={(e) => setScope(e.target.value as Scope)}>
-          <option value="product">product: René&apos;s graphs and the lab</option>
-          <option value="lab">lab: the generators and the bench only</option>
+          <option value="product">{words.scopes.product}</option>
+          <option value="lab">{words.scopes.lab}</option>
         </select>
       </Row>
-      <Row label="Parameters">
+      <Row label={W.params}>
         <Textarea
           value={params}
           onChange={(e) => setParams(e.target.value)}
           placeholder='{"temperature": 0.2}'
           spellCheck={false}
-          className="min-h-12 font-mono text-xs md:text-xs"
+          className={`min-h-20 font-mono text-xs md:text-xs ${FIELD_WIDTH}`}
         />
       </Row>
-      <div className="space-y-1 md:col-start-2">
+      <div className="space-y-1 sm:col-start-2">
         {problems.map((p) => (
           <p key={p} className="text-[11px] text-bad">
             {p}
@@ -139,10 +145,10 @@ export function ModelEditor({ model: m, onDone }: { model: CatalogModel; onDone:
         ))}
         <div className="flex flex-wrap gap-2">
           <WriteButton canAct={canAct} type="submit" variant="default" disabled={problems.length > 0 || save.isPending}>
-            {save.isPending ? "Saving…" : "Save"}
+            {save.isPending ? COMMON.saving : COMMON.save}
           </WriteButton>
           <Button size="sm" variant="ghost" type="button" onClick={onDone}>
-            Cancel
+            {COMMON.cancel}
           </Button>
         </div>
         <ErrorLine error={save.error} />
@@ -191,14 +197,5 @@ function Checks<T extends string>({
         </label>
       ))}
     </span>
-  );
-}
-
-function Row({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <>
-      <span className="pt-1.5 text-muted-foreground">{label}</span>
-      <div className="min-w-0">{children}</div>
-    </>
   );
 }

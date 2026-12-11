@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
-import { idFromSegments } from "@/lib/llm-catalog";
-import { ModelDetail } from "./model-detail";
+import { idFromSegments } from "@/components/kit/console/catalog";
+import { ModelDetail } from "@/components/kit/console/model-detail";
 
 export const metadata: Metadata = { title: "Model · Settings · Console" };
 
