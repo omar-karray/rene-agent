@@ -116,7 +116,9 @@ PO_TABLES: dict[str, type[Base]] = {
     "PO-kept themes": Theme,
     "PO-kept requests": CustomerRequest,
     "not-a-request needs": FeedbackNeed,
+    "later needs": FeedbackNeed,
     "frozen readings": Feedback,
+    "out-of-analysis feedback": Feedback,
 }
 # The feedback columns René's reading writes (`analyze.embed`), and the vector made from it; ingest's stay.
 READING_COLUMNS = (

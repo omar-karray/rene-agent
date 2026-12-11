@@ -6,6 +6,10 @@ on the same rows. Its transaction commits on success and rolls everything back w
 `MemoryChangeStore(namings)` seeds requests and themes from their texts alone, for the tests that only rename.
 `reset(forget_po=…)` is « Reset analysis » at scope `grouping` with `changes/keep.kept`'s cascade, as
 `console.reset.SqlResetStore.clear` runs it in SQL.
+
+Rev 2's facts live beside the analysis fakes' rows (`Tables`): a feedback's text and « hors analyse », the
+needs' « plus tard », the PO's sentences and origins, the needs without a vector (inserted or reworded: the
+next embedding pass computes it), the frozen readings, the bug facts, and the stories a deleted request left.
 """
 
 import copy
@@ -19,18 +23,28 @@ from app.analysis.requests.match import BacklogMatch
 from app.analysis.requests.model import OpenNeed, unit_mean
 from app.analysis.themes.members import member_changes
 from app.changes.keep import NeedFacts, kept
-from app.changes.store import AlreadyLogged, ChangeTx, EntryRow, NewEntry, NewProposal, ProposalRow
+from app.changes.store import (
+    AlreadyLogged,
+    ChangeTx,
+    EntryRow,
+    NewEntry,
+    NewProposal,
+    ProposalRow,
+    Reserved,
+)
 from app.domain.activity import NewEvent
 from app.domain.changes import (
     FeedbackState,
     Naming,
+    NeedRow,
     NeedState,
     RequestRow,
     RequestState,
     Target,
+    ThemeRow,
     ThemeState,
 )
-from app.domain.vocabulary import ProposalStatus
+from app.domain.vocabulary import BugStatus, NeedKind, NeedOrigin, ProposalStatus, Severity
 from app.prioritization.overrides.model import Override
 from tests.analysis.support.fakes import MemoryRequestStore, MemoryThemeStore, StoredRequest, StoredTheme
 
@@ -48,6 +62,15 @@ class Tables:
     )  # request id → soft-deleted ones
     later: set[int] = field(default_factory=set)  # needs waiting « plus tard » (`later_at`, rev 2)
     out: set[int] = field(default_factory=set)  # feedback « hors analyse » (`feedback.excluded_at`, rev 2)
+    texts: dict[int, str] = field(default_factory=dict)  # feedback id → its raw text (exists, even needless)
+    frozen: set[int] = field(default_factory=set)  # feedback whose reading is the PO's (`reading_frozen_at`)
+    po_statements: dict[int, str] = field(default_factory=dict)  # need id → the PO's sentence
+    origins: dict[int, NeedOrigin] = field(default_factory=dict)  # need id → `po` (absent: `reading`)
+    unembedded: set[int] = field(default_factory=set)  # needs whose vector the next embedding pass computes
+    bugs: dict[int, tuple[BugStatus | None, Severity | None, str | None]] = field(default_factory=dict)
+    orphans: set[int] = field(default_factory=set)  # soft-deleted stories whose request was deleted
+    run: int | None = 1  # the latest run whose reading wrote a need
+    need_serial: int = 0  # the last need id given
     po_priorities: set[int] = field(default_factory=set)  # requests with a PO override (`score.source = po`)
     overrides: dict[int, Override] = field(default_factory=dict)  # the latest PO `score` row per request
     proposals: dict[int, ProposalRow] = field(default_factory=dict)
@@ -61,7 +84,11 @@ class Tables:
         return START + timedelta(minutes=self.ticks)
 
 
-def _row(stored: StoredRequest, theme_id: int | None) -> RequestRow:
+def _row(
+    stored: StoredRequest,
+    theme_id: int | None,
+    bug: tuple[BugStatus | None, Severity | None, str | None] = (None, None, None),
+) -> RequestRow:
     match = stored.match
     return RequestRow(
         id=stored.id,
@@ -75,6 +102,23 @@ def _row(stored: StoredRequest, theme_id: int | None) -> RequestRow:
         first_run_id=stored.run_id,
         po_title=stored.po_title,
         po_kept_at=stored.po_kept_at,
+        bug_status=bug[0],
+        po_severity=bug[1],
+        po_severity_note=bug[2],
+    )
+
+
+def _theme_row(theme: StoredTheme) -> ThemeRow:
+    return ThemeRow(
+        id=theme.id,
+        label=theme.label,
+        summary=theme.summary,
+        user_problem=theme.user_problems[0] if theme.user_problems else "",
+        user_problems=tuple(theme.user_problems),
+        first_run_id=theme.first_run_id,
+        last_run_id=theme.last_run_id,
+        po_label=theme.po_label,
+        po_kept_at=theme.po_kept_at,
     )
 
 
@@ -102,12 +146,17 @@ class MemoryTx:
             return None
         override = self.t.overrides.get(request_id, Override())
         return RequestState(
-            row=_row(stored, self._themes.theme_of.get(request_id)),
+            row=_row(
+                stored, self._themes.theme_of.get(request_id), self.t.bugs.get(request_id, (None, None, None))
+            ),
             need_ids=tuple(sorted(self._requests.needs_of(request_id))),
             stories=self.t.stories.get(request_id, 0),
             po_priority=request_id in self.t.po_priorities or not override.empty,
             override=override,
             deleted_stories=self.t.deleted_stories.get(request_id, ()),
+            bug_needs=tuple(
+                sorted(n.id for n in self._requests.needs if n.request_id == request_id and n.kind == "bug")
+            ),
         )
 
     async def theme(self, theme_id: int, *, lock: bool = False) -> ThemeState | None:
@@ -123,29 +172,61 @@ class MemoryTx:
             request_ids=tuple(
                 sorted(r for r, t in self._themes.theme_of.items() if t == theme_id and r in present)
             ),
+            row=_theme_row(found),
         )
 
     async def need(self, need_id: int, *, lock: bool = False) -> NeedState | None:
         found = next((n for n in self._requests.needs if n.id == need_id), None)
         if found is None:
             return None
+        t = self.t
+        at = START  # the fakes keep facts, not their times
+        row = NeedRow(
+            id=found.id,
+            feedback_id=found.feedback_id,
+            position=found.position,
+            kind=found.kind,
+            statement=found.statement,
+            quotes=found.quotes,
+            module=found.module,
+            read_run_id=t.run or 1,
+            request_id=found.request_id,
+            excluded_at=at if found.id in self._requests.excluded else None,
+            later_at=at if found.id in t.later else None,
+            po_statement=t.po_statements.get(found.id),
+            origin=t.origins.get(found.id, "reading"),
+        )
         return NeedState(
             id=found.id,
             feedback_id=found.feedback_id,
             request_id=found.request_id,
-            excluded=found.id in self._requests.excluded,
+            excluded=row.excluded_at is not None,
             statement=found.statement,
-            later=found.id in self.t.later,
+            later=row.later_at is not None,
+            po_statement=row.po_statement,
+            kind=found.kind,
+            origin=row.origin,
+            row=row,
         )
 
     async def feedback(self, feedback_id: int, *, lock: bool = False) -> FeedbackState | None:
-        """A feedback exists here while one of its needs does (the fakes hold needs, not feedback rows)."""
-        needs = tuple(sorted(n.id for n in self._requests.needs if n.feedback_id == feedback_id))
-        if not needs:
+        """A feedback exists here while it has a text or one of its needs exists (the fakes hold needs, not
+        feedback rows)."""
+        needs = sorted((n for n in self._requests.needs if n.feedback_id == feedback_id), key=lambda n: n.id)
+        if not needs and feedback_id not in self.t.texts:
             return None
         return FeedbackState(
-            id=feedback_id, excluded=feedback_id in self.t.out, frozen=False, flagged=False, need_ids=needs
+            id=feedback_id,
+            excluded=feedback_id in self.t.out,
+            frozen=feedback_id in self.t.frozen,
+            flagged=False,
+            need_ids=tuple(n.id for n in needs),
+            text=self.t.texts.get(feedback_id, ""),
+            last_position=max((n.position for n in needs), default=-1),
         )
+
+    async def latest_run(self) -> int | None:
+        return self.t.run
 
     async def set_own(self, target: Target, own: str | None) -> None:
         if target.type == "request" and (stored := self._stored(target.id)) is not None:
@@ -195,12 +276,20 @@ class MemoryTx:
         self._themes.theme_of.pop(request_id, None)
         self.t.po_priorities.discard(request_id)
         self.t.overrides.pop(request_id, None)
+        self.t.bugs.pop(request_id, None)
+        self.t.orphans |= set(self.t.deleted_stories.pop(request_id, ()))  # `ON DELETE SET NULL`
 
     async def set_priority(self, request_id: int, override: Override) -> None:
         self.t.overrides[request_id] = override
 
-    async def reserve_request_id(self) -> int:
-        return self._requests.next_id()
+    async def reserve_id(self, table: Reserved) -> int:
+        if table == "request":
+            return self._requests.next_id()
+        if table == "theme":
+            self._themes.serial = max([self._themes.serial, *(t.id for t in self._themes.rows)]) + 1
+            return self._themes.serial
+        self.t.need_serial = max([self.t.need_serial, *(n.id for n in self._requests.needs)]) + 1
+        return self.t.need_serial
 
     async def insert_request(self, row: RequestRow) -> None:
         match = None if row.backlog_match is None else BacklogMatch.model_validate(row.backlog_match)
@@ -220,11 +309,121 @@ class MemoryTx:
         self._requests.rows.sort(key=lambda r: r.id)
         if row.theme_id is not None and self._theme(row.theme_id) is not None:
             self._themes.theme_of[row.id] = row.theme_id
+        if row.kind == "bug":
+            self.t.bugs[row.id] = (row.bug_status, row.po_severity, row.po_severity_note)
+
+    # Rev 2's writes.
+
+    async def set_feedback_out(self, feedback_id: int, out: bool) -> None:
+        if out:
+            self.t.out.add(feedback_id)
+        else:
+            self.t.out.discard(feedback_id)
+
+    async def insert_theme(self, row: ThemeRow) -> None:
+        self._themes.rows.append(
+            StoredTheme(
+                row.id,
+                row.label,
+                row.summary,
+                list(row.user_problems or (row.user_problem,)),
+                list(AXIS),
+                row.first_run_id,
+                row.last_run_id,
+                row.po_label,
+                row.po_kept_at,
+            )
+        )
+        self._themes.rows.sort(key=lambda t: t.id)
+
+    async def delete_theme(self, theme_id: int) -> None:
+        self._themes.rows = [t for t in self._themes.rows if t.id != theme_id]
+        self._themes.members = {(f, t) for f, t in self._themes.members if t != theme_id}
+
+    async def insert_need(self, row: NeedRow) -> None:
+        request = row.request_id if row.request_id is not None and self._stored(row.request_id) else None
+        self._requests.needs.append(
+            OpenNeed(
+                id=row.id,
+                feedback_id=row.feedback_id,
+                position=row.position,
+                kind=row.kind,
+                statement=row.statement,
+                quotes=row.quotes,
+                module=row.module,
+                vector=list(AXIS),
+                suspicious=False,
+                account_id=f"acct-{row.feedback_id}",
+                request_id=request,
+            )
+        )
+        self._requests.needs.sort(key=lambda n: n.id)
+        t = self.t
+        t.unembedded.add(row.id)
+        for flag, facts in ((row.excluded_at, self._requests.excluded), (row.later_at, t.later)):
+            if flag is not None:
+                facts.add(row.id)
+        if row.po_statement is not None:
+            t.po_statements[row.id] = row.po_statement
+        if row.origin == "po":
+            t.origins[row.id] = "po"
+
+    async def delete_need(self, need_id: int) -> None:
+        self._requests.needs = [n for n in self._requests.needs if n.id != need_id]
+        t = self.t
+        for facts in (self._requests.excluded, t.later, t.unembedded):
+            facts.discard(need_id)
+        t.po_statements.pop(need_id, None)
+        t.origins.pop(need_id, None)
+
+    async def set_need_statement(self, need_id: int, po_statement: str | None) -> None:
+        if po_statement is None:
+            self.t.po_statements.pop(need_id, None)
+        else:
+            self.t.po_statements[need_id] = po_statement
+        self.t.unembedded.add(need_id)
+
+    async def set_need_kind(self, need_ids: Collection[int], kind: NeedKind) -> None:
+        wanted = set(need_ids)
+        self._requests.needs = [replace(n, kind=kind) if n.id in wanted else n for n in self._requests.needs]
+
+    async def set_need_quotes(self, need_id: int, quotes: tuple[str, ...]) -> None:
+        self._requests.needs = [
+            replace(n, quotes=quotes) if n.id == need_id else n for n in self._requests.needs
+        ]
+        self.t.unembedded.add(need_id)
+
+    async def freeze_reading(self, feedback_id: int) -> None:
+        self.t.frozen.add(feedback_id)
+
+    async def set_request_kind(self, request_id: int, kind: NeedKind) -> None:
+        if (stored := self._stored(request_id)) is not None:
+            stored.kind = kind
+            if kind != "bug":
+                self.t.bugs.pop(request_id, None)
+
+    async def set_bug_status(self, request_id: int, status: BugStatus | None) -> None:
+        _, severity, note = self.t.bugs.get(request_id, (None, None, None))
+        self.t.bugs[request_id] = (status, severity, note)
+
+    async def set_severity(self, request_id: int, severity: Severity | None, note: str | None) -> None:
+        status, _, _ = self.t.bugs.get(request_id, (None, None, None))
+        self.t.bugs[request_id] = (status, severity, note)
+
+    async def link_stories(self, story_ids: Collection[int], request_id: int) -> None:
+        linked = tuple(s for s in sorted(story_ids) if s in self.t.orphans)
+        self.t.orphans -= set(linked)
+        held = self.t.deleted_stories.get(request_id, ())
+        self.t.deleted_stories[request_id] = tuple(sorted({*held, *linked}))
 
     async def refresh(self, request_ids: Collection[int]) -> None:
         present = sorted({i for i in request_ids if self._stored(i) is not None})
         for request_id in present:
-            vectors = [n.vector for n in self._requests.needs if n.request_id == request_id]
+            vectors = [
+                n.vector
+                for n in self._requests.needs
+                if n.request_id == request_id and n.id not in self.t.unembedded
+            ]
             if vectors:
                 stored = self._stored(request_id)
                 assert stored is not None
@@ -288,8 +487,8 @@ class MemoryTx:
     async def entry_of(self, proposal_id: int) -> EntryRow | None:
         return next((e for e in self.t.entries.values() if e.proposal_id == proposal_id), None)
 
-    async def entries_of(self, target: Target) -> list[EntryRow]:
-        return sorted((e for e in self.t.entries.values() if target.key in e.targets), key=lambda e: -e.id)
+    async def entries_of(self, key: str) -> list[EntryRow]:
+        return sorted((e for e in self.t.entries.values() if key in e.targets), key=lambda e: -e.id)
 
     async def entries_in(self, thread_id: str) -> list[EntryRow]:
         return sorted((e for e in self.t.entries.values() if e.thread_id == thread_id), key=lambda e: -e.id)
@@ -389,11 +588,16 @@ class MemoryChangeStore:
                 r.po_kept_at = None
             for t in themes.rows:
                 t.po_kept_at = None
-            requests.excluded = set()
+            requests.excluded, self.tables.later, self.tables.out = set(), set(), set()
         held = kept(
             {t.id for t in themes.rows if t.po_kept_at is not None},
             {r.id: (r.po_kept_at is not None, themes.theme_of.get(r.id)) for r in requests.rows},
-            {n.id: NeedFacts(n.feedback_id, n.request_id, n.id in requests.excluded) for n in requests.needs},
+            {
+                n.id: NeedFacts(
+                    n.feedback_id, n.request_id, n.id in requests.excluded, n.id in self.tables.later
+                )
+                for n in requests.needs
+            },
         )
         self.tables.stories, self.tables.po_priorities = {}, set()
         # `keep.clears("scores")`: the PO's rows stay on the requests the reset keeps

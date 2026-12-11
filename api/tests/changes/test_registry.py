@@ -5,8 +5,8 @@ found, and what it may never reach.
 - An operation is its module alone: named after the operation, with one `OPERATION`; a malformed module stops
   the import rather than leaving a gap in the action set.
 - One way in, one body per operation (owner, 2026-12-10): `POST /changes` takes every operation's typed body,
-  a built one's its module's `Args`, a pending one's fixed by the contract (`ops/_bodies.py`); the API
-  document lists each with its fields; a page cannot run one not built yet (501).
+  its module's `Args`; the API document lists each with its fields; every one runs from a page (`create`
+  too, since L2.3: its id is reserved by the service), `reanalyse` alone is never built (501).
 - Rule 4: no operation module reaches the send to Plane (the story graph, behind its `interrupt()`).
 """
 
@@ -30,12 +30,11 @@ from app.changes.ops import (
     on_page,
     operation,
 )
-from app.changes.ops._bodies import REV2_BODIES
 from app.domain.vocabulary import CHANGE_OPERATIONS
 from app.main import app
 from tests.support import paths
 
-BUILT = {"rename", "merge", "move", "delete", "place", "reprioritize", "create"}
+BEFORE_REV2 = {"rename", "merge", "move", "delete", "place", "reprioritize", "create"}
 
 
 def test_every_name_of_the_vocabulary_is_registered_or_pending_never_both() -> None:
@@ -44,7 +43,8 @@ def test_every_name_of_the_vocabulary_is_registered_or_pending_never_both() -> N
 
 
 def test_each_operation_module_is_found() -> None:
-    assert set(OPERATIONS) >= BUILT  # those built before rev 2
+    assert set(OPERATIONS) >= BEFORE_REV2
+    assert set(OPERATIONS) == set(CHANGE_OPERATIONS) - {"reanalyse"}  # rev 2's action set, whole (ADR-117)
     assert ops.operation_modules() == sorted(OPERATIONS)
 
 
@@ -56,9 +56,9 @@ def test_each_operation_names_itself_in_its_module_and_its_args() -> None:
 
 def test_a_pending_operation_is_not_found() -> None:
     with pytest.raises(NotBuilt):
-        operation("release")
+        operation("reanalyse")
     with pytest.raises(KeyError):  # what callers caught before rev 2 still catches it
-        operation("release")
+        operation("reanalyse")
 
 
 # ── One way in, one body per operation ─────────────────────────────────────────────────────────────────
@@ -81,7 +81,7 @@ def test_every_operation_has_exactly_one_body_and_every_body_one_operation() -> 
     by_name = dict(zip(named, bodies(), strict=True))
     for name, op in OPERATIONS.items():
         assert by_name[name] is op.Args  # a built operation's body is its own `Args`, never a copy
-    assert {by_name[name] for name in PENDING - NO_BODY} == set(REV2_BODIES)  # the contract's, until built
+    assert PENDING == NO_BODY == {"reanalyse"}
 
 
 def test_each_body_is_typed_to_its_own_operation_only() -> None:
@@ -142,14 +142,13 @@ def test_a_rev2_body_refuses_what_its_operation_could_not_take(body: dict[str, A
         TypeAdapter(OperationBody).validate_python(body)
 
 
-def test_a_page_runs_a_built_operation_only() -> None:
-    """`POST /changes` takes every body but runs only what is built: a pending operation, and `create`
-    (applied through its proposal, its id reserved then), answer 501."""
+def test_a_page_runs_every_built_operation() -> None:
+    """`POST /changes` runs every built operation, `create` included since L2.3 (its id reserved by the
+    service); `reanalyse` is never built."""
     assert on_page("rename") is OPERATIONS["rename"]
+    assert on_page("create") is OPERATIONS["create"] and not PROPOSED_ONLY
     with pytest.raises(NotBuilt, match="not built yet"):
-        on_page("release")
-    with pytest.raises(NotBuilt, match="through its proposal only"):
-        on_page("create")
+        on_page("reanalyse")
 
 
 @pytest.mark.parametrize(

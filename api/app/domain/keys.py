@@ -3,6 +3,7 @@
 | Type     | Key     | Id                                                              |
 |----------|---------|-----------------------------------------------------------------|
 | feedback | FB-382  | feedback.id                                                     |
+| need     | BES-412 | feedback_need.id (« besoin », rev 2, ADR-118)                   |
 | request  | REQ-34  | customer_request.id                                             |
 | theme    | TH-12   | theme.id                                                        |
 | story    | US-5    | story.id                                                        |
@@ -26,7 +27,7 @@ from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from typing import Literal, get_args
 
-KeyType = Literal["feedback", "request", "theme", "story", "backlog", "account", "run"]
+KeyType = Literal["feedback", "request", "theme", "story", "backlog", "account", "run", "need"]
 KEY_TYPES: tuple[KeyType, ...] = get_args(KeyType)
 
 PLANE_PROJECT = "CAD"  # the Plane project René reads (`Settings.plane_project`, created by `make seed`)
@@ -37,6 +38,7 @@ PREFIXES: dict[KeyType, str] = {
     "story": "US",
     "account": "ACC",
     "run": "RUN",
+    "need": "BES",
 }  # a backlog item's prefix is its Plane project's identifier
 PADDING: dict[KeyType, int] = {"account": 2}  # ACC-05
 

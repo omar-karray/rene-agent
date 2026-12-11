@@ -7,13 +7,21 @@ entry, run one after the other and the second sees the first's outcome. The uniq
 won.
 
 An operation reads the rows it changes as snapshots (`request`, `theme`, `need`, `feedback`: `domain.changes.
-RequestState` and its siblings: a request counts its live stories, rev 2, ADR-114) and writes through a closed
-vocabulary (`domain.changes.Write`): the PO's own text
-(`set_own`), the keep mark (`keep`), a request's theme, needs into a request or set aside, a request deleted
-or put back with its id, the PO's override of a request's priority (`set_priority`: a new PO `score` row,
-TV.1 V3). This is the one place in the code that writes `po_title`, `po_label` and the PO's
-four facts of ADR-065 (`po_kept_at`, `excluded_at`; `reading_frozen_at` is cleared only by
-`changes/keep.forget`): `tests/changes/test_guard.py` holds every other module to it. After the writes,
+RequestState` and its siblings, each with its whole row: a request counts its live stories, rev 2, ADR-114)
+and writes through a closed vocabulary (`domain.changes.Write`): the PO's own text (`set_own`), the keep mark
+(`keep`), a request's theme, needs into a request or set aside (« sans suite », « plus tard »), a request
+deleted or put back with its id, the PO's override of a request's priority (`set_priority`: a new PO `score`
+row, TV.1 V3); rev 2's: a feedback out of the analysis, a theme inserted or deleted, a need inserted or
+deleted, its sentence, kind and quotes, a feedback's reading frozen, a request's kind and bug facts, and
+soft-deleted stories linked back. This is the one place in the code that writes `po_title`, `po_label`, the
+PO's keep facts (ADR-065: `po_kept_at`, `excluded_at`, `later_at`, `reading_frozen_at`, cleared only by
+`changes/keep.forget`) and her other facts (`po_statement`, the bug's): `tests/changes/test_guard.py` holds
+every other module to it.
+
+A need whose words change (its sentence, its quotes) or that is inserted loses its vector here, and the next
+reading's embedding pass computes it again in-process (`analysis/reading/embed.vectors_for`, rule 12); until
+then its request's centroid is its other needs' mean. A row is inserted at an id reserved before
+(`reserve_id`: a proposal names it first) or with the id it had (an undo). After the writes,
 `refresh` makes what is derived from the needs follow (G2): the requests' centroids and evidence, the themes'
 members and centroids, with the analysis stores' own functions.
 
@@ -34,33 +42,44 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import InstrumentedAttribute
 
 from app.activity.log import stage
+from app.analysis.requests.model import unit_mean
 from app.analysis.requests.store import recenter_request, rewrite_evidence
-from app.analysis.themes.store import recenter_theme, rewrite_members
+from app.analysis.themes.store import feedback_centroid, recenter_theme, rewrite_members
+from app.core.embeddings import EMBEDDING_DIM
 from app.db.models import (
     BugStatus,
     ChangeLog,
     ChangeProposal,
     ChatThread,
     CustomerRequest,
+    Embedding,
     Feedback,
     FeedbackNeed,
     Framework,
+    NeedKind,
+    NeedOrigin,
     RequestKind,
     RequestStatus,
+    Resolution,
     Score,
     ScoreSource,
     Severity,
     Story,
     Theme,
+    feedback_theme,
 )
+from app.domain import vocabulary
 from app.domain.activity import NewEvent
 from app.domain.changes import (
     FeedbackState,
+    NeedRow,
     NeedState,
     RequestRow,
     RequestState,
+    Reserved,
     Target,
     TargetType,
+    ThemeRow,
     ThemeState,
 )
 from app.domain.vocabulary import ChangeActor, ChangeOperation, ChangeVia, ProposalStatus
@@ -133,6 +152,10 @@ class ChangeTx(Protocol):
         """The feedback's facts and its needs (rev 2: `exclude`, `include`, the need operations)."""
         ...
 
+    async def latest_run(self) -> int | None:
+        """The latest run whose reading wrote a need: a new theme's and a PO need's provenance."""
+        ...
+
     async def set_own(self, target: Target, own: str | None) -> None: ...
 
     async def keep(self, target: Target) -> None:
@@ -155,10 +178,10 @@ class ChangeTx(Protocol):
 
     async def delete_request(self, request_id: int) -> None: ...
 
-    async def reserve_request_id(self) -> int:
-        """A request id never given before, for a request proposed before it exists (P7's `create`): the
-        table's own sequence, so a run's next request never takes it. An id never used is a gap, nothing
-        else."""
+    async def reserve_id(self, table: Reserved) -> int:
+        """An id never given before in that table, for a row proposed before it exists (`create`'s request,
+        `create_theme`'s theme, `add_need`'s and `split_need`'s need): the table's own sequence, so a run's
+        next row never takes it. An id never used is a gap, nothing else."""
         ...
 
     async def insert_request(self, row: RequestRow) -> None:
@@ -168,6 +191,55 @@ class ChangeTx(Protocol):
     async def set_priority(self, request_id: int, override: Override) -> None:
         """The request's override as a new PO `score` row: the latest one is the current state (an empty
         override clears it)."""
+        ...
+
+    # Rev 2's writes (ADR-117).
+
+    async def set_feedback_out(self, feedback_id: int, out: bool) -> None:
+        """« Hors analyse » (`feedback.excluded_at`) set or lifted."""
+        ...
+
+    async def insert_theme(self, row: ThemeRow) -> None:
+        """The theme with its id; its centroid and members follow its requests (`refresh`)."""
+        ...
+
+    async def delete_theme(self, theme_id: int) -> None:
+        """An empty theme (the operation checked it); its member links go with it."""
+        ...
+
+    async def insert_need(self, row: NeedRow) -> None:
+        """The need with its id, without a vector (the next embedding pass computes it); a request deleted
+        since leaves it open."""
+        ...
+
+    async def delete_need(self, need_id: int) -> None: ...
+
+    async def set_need_statement(self, need_id: int, po_statement: str | None) -> None:
+        """The PO's sentence (None: René's again); its vector follows her words at the next pass."""
+        ...
+
+    async def set_need_kind(self, need_ids: Collection[int], kind: vocabulary.NeedKind) -> None: ...
+
+    async def set_need_quotes(self, need_id: int, quotes: tuple[str, ...]) -> None:
+        """Its quotes; its vector follows at the next pass."""
+        ...
+
+    async def freeze_reading(self, feedback_id: int) -> None:
+        """`reading_frozen_at`, set once: a feedback already frozen keeps its first mark."""
+        ...
+
+    async def set_request_kind(self, request_id: int, kind: vocabulary.NeedKind) -> None:
+        """A request leaving `bug` loses its bug facts first (`bug_facts` CHECK)."""
+        ...
+
+    async def set_bug_status(self, request_id: int, status: vocabulary.BugStatus | None) -> None: ...
+
+    async def set_severity(
+        self, request_id: int, severity: vocabulary.Severity | None, note: str | None
+    ) -> None: ...
+
+    async def link_stories(self, story_ids: Collection[int], request_id: int) -> None:
+        """Soft-deleted stories back on their request; one linked elsewhere since is left alone."""
         ...
 
     async def refresh(self, request_ids: Collection[int]) -> None:
@@ -199,8 +271,8 @@ class ChangeTx(Protocol):
         """The entry a proposal's apply wrote; None: not applied."""
         ...
 
-    async def entries_of(self, target: Target) -> list[EntryRow]:
-        """Every entry that names the target, newest first."""
+    async def entries_of(self, key: str) -> list[EntryRow]:
+        """Every entry that names this key (REQ-34, TH-12, BES-5, FB-382), newest first."""
         ...
 
     async def entries_in(self, thread_id: str) -> list[EntryRow]:
@@ -280,10 +352,25 @@ def _existing_theme(theme_id: int | None) -> Any:
     return None if theme_id is None else select(Theme.id).where(Theme.id == theme_id).scalar_subquery()
 
 
+def _existing_request(request_id: int | None) -> Any:
+    """The request's id if it still exists, else NULL."""
+    if request_id is None:
+        return None
+    return select(CustomerRequest.id).where(CustomerRequest.id == request_id).scalar_subquery()
+
+
+# A theme is inserted before its requests join it (`refresh` gives it its centroid then): a unit vector,
+# so the column's NOT NULL holds and no cosine reads a zero vector meanwhile.
+PLACEHOLDER: list[float] = [1.0] + [0.0] * (EMBEDDING_DIM - 1)
+SEQUENCES: dict[Reserved, str] = {"request": "request", "theme": "theme", "need": "feedback_need"}
+STALE_VECTOR = {"embedding": None, "embedding_model": None}  # the next embedding pass computes it again
+
+
 class SqlChangeTx:
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
         self._themes: set[int] = set()  # themes whose requests the writes changed: `refresh` rewrites them
+        self._inserted: set[int] = set()  # themes inserted here: `refresh` gives each its centroid
 
     async def _touch(self, request_ids: Collection[int]) -> None:
         """The themes these requests are in now: their members change with them."""
@@ -317,9 +404,13 @@ class SqlChangeTx:
         found = (await self._session.execute(query.with_for_update() if lock else query)).one_or_none()
         if found is None:
             return None
-        needs = await self._session.scalars(
-            select(FeedbackNeed.id).where(FeedbackNeed.request_id == request_id).order_by(FeedbackNeed.id)
-        )
+        needs = (
+            await self._session.execute(
+                select(FeedbackNeed.id, FeedbackNeed.kind)
+                .where(FeedbackNeed.request_id == request_id)
+                .order_by(FeedbackNeed.id)
+            )
+        ).all()
         stories = (
             await self._session.execute(
                 select(Story.id, Story.deleted_at).where(Story.request_id == request_id).order_by(Story.id)
@@ -350,15 +441,27 @@ class SqlChangeTx:
                 po_severity=None if severity is None else severity.value,
                 po_severity_note=note,
             ),
-            need_ids=tuple(needs),
+            need_ids=tuple(n for n, _ in needs),
             stories=sum(1 for _, deleted in stories if deleted is None),
             po_priority=not override.empty,
             override=override,
             deleted_stories=tuple(story for story, deleted in stories if deleted is not None),
+            bug_needs=tuple(n for n, kind in needs if kind == NeedKind.BUG),
         )
 
     async def theme(self, theme_id: int, *, lock: bool = False) -> ThemeState | None:
-        query = select(Theme.id, Theme.label, Theme.po_label, Theme.po_kept_at).where(Theme.id == theme_id)
+        t = Theme
+        query = select(
+            t.id,
+            t.label,
+            t.summary,
+            t.user_problem,
+            t.user_problems,
+            t.first_run_id,
+            t.last_run_id,
+            t.po_label,
+            t.po_kept_at,
+        ).where(t.id == theme_id)
         found = (await self._session.execute(query.with_for_update() if lock else query)).one_or_none()
         if found is None:
             return None
@@ -367,8 +470,20 @@ class SqlChangeTx:
             .where(CustomerRequest.theme_id == theme_id)
             .order_by(CustomerRequest.id)
         )
+        i, label, summary, problem, problems, first, last, own, kept = found
+        row = ThemeRow(
+            id=i,
+            label=label,
+            summary=summary,
+            user_problem=problem,
+            user_problems=None if problems is None else tuple(problems),
+            first_run_id=first,
+            last_run_id=last,
+            po_label=own,
+            po_kept_at=kept,
+        )
         return ThemeState(
-            id=found[0], label=found[1], po_label=found[2], po_kept_at=found[3], request_ids=tuple(requests)
+            id=i, label=label, po_label=own, po_kept_at=kept, request_ids=tuple(requests), row=row
         )
 
     async def need(self, need_id: int, *, lock: bool = False) -> NeedState | None:
@@ -376,49 +491,83 @@ class SqlChangeTx:
         query = select(
             n.id,
             n.feedback_id,
-            n.request_id,
-            n.excluded_at,
+            n.position,
+            n.kind,
             n.statement,
+            n.quotes,
+            n.module,
+            n.read_run_id,
+            n.request_id,
+            n.resolution,
+            n.grounding,
+            n.grounded_run_id,
+            n.excluded_at,
             n.later_at,
             n.po_statement,
-            n.kind,
             n.origin,
         ).where(n.id == need_id)
         found = (await self._session.execute(query.with_for_update() if lock else query)).one_or_none()
         if found is None:
             return None
-        i, feedback, request, excluded, statement, later, po_statement, kind, origin = found
+        row = NeedRow(
+            id=found.id,
+            feedback_id=found.feedback_id,
+            position=found.position,
+            kind=found.kind.value,
+            statement=found.statement,
+            quotes=tuple(found.quotes),
+            module=found.module,
+            read_run_id=found.read_run_id,
+            request_id=found.request_id,
+            resolution=None if found.resolution is None else found.resolution.value,
+            grounding=found.grounding,
+            grounded_run_id=found.grounded_run_id,
+            excluded_at=found.excluded_at,
+            later_at=found.later_at,
+            po_statement=found.po_statement,
+            origin=found.origin.value,
+        )
         return NeedState(
-            id=i,
-            feedback_id=feedback,
-            request_id=request,
-            excluded=excluded is not None,
-            statement=statement,
-            later=later is not None,
-            po_statement=po_statement,
-            kind=kind.value,
-            origin=origin.value,
+            id=row.id,
+            feedback_id=row.feedback_id,
+            request_id=row.request_id,
+            excluded=row.excluded_at is not None,
+            statement=row.statement,
+            later=row.later_at is not None,
+            po_statement=row.po_statement,
+            kind=row.kind,
+            origin=row.origin,
+            row=row,
         )
 
     async def feedback(self, feedback_id: int, *, lock: bool = False) -> FeedbackState | None:
         f = Feedback
-        query = select(f.id, f.excluded_at, f.reading_frozen_at, f.suspicious_instruction).where(
+        query = select(f.id, f.excluded_at, f.reading_frozen_at, f.suspicious_instruction, f.raw_text).where(
             f.id == feedback_id
         )
         found = (await self._session.execute(query.with_for_update() if lock else query)).one_or_none()
         if found is None:
             return None
-        needs = await self._session.scalars(
-            select(FeedbackNeed.id).where(FeedbackNeed.feedback_id == feedback_id).order_by(FeedbackNeed.id)
-        )
-        i, excluded, frozen, flagged = found
+        needs = (
+            await self._session.execute(
+                select(FeedbackNeed.id, FeedbackNeed.position)
+                .where(FeedbackNeed.feedback_id == feedback_id)
+                .order_by(FeedbackNeed.id)
+            )
+        ).all()
+        i, excluded, frozen, flagged, text = found
         return FeedbackState(
             id=i,
             excluded=excluded is not None,
             frozen=frozen is not None,
             flagged=bool(flagged),
-            need_ids=tuple(needs),
+            need_ids=tuple(n for n, _ in needs),
+            text=text,
+            last_position=max((p for _, p in needs), default=-1),
         )
+
+    async def latest_run(self) -> int | None:
+        return await self._session.scalar(select(func.max(FeedbackNeed.read_run_id)))
 
     async def set_own(self, target: Target, own: str | None) -> None:
         columns = COLUMNS[target.type]
@@ -474,9 +623,9 @@ class SqlChangeTx:
         await self._touch([request_id])
         await self._session.execute(delete(CustomerRequest).where(CustomerRequest.id == request_id))
 
-    async def reserve_request_id(self) -> int:
+    async def reserve_id(self, table: Reserved) -> int:
         reserved = await self._session.scalar(
-            select(func.nextval(func.pg_get_serial_sequence("request", "id")))
+            select(func.nextval(func.pg_get_serial_sequence(SEQUENCES[table], "id")))
         )
         assert reserved is not None
         return int(reserved)
@@ -516,6 +665,119 @@ class SqlChangeTx:
         )
         await self._session.flush()
 
+    async def set_feedback_out(self, feedback_id: int, out: bool) -> None:
+        await self._session.execute(
+            update(Feedback).where(Feedback.id == feedback_id).values(excluded_at=func.now() if out else None)
+        )
+
+    async def insert_theme(self, row: ThemeRow) -> None:
+        await self._session.execute(
+            insert(Theme).values(
+                id=row.id,
+                label=row.label,
+                summary=row.summary,
+                user_problem=row.user_problem,
+                user_problems=None if row.user_problems is None else list(row.user_problems),
+                centroid=PLACEHOLDER,
+                first_run_id=row.first_run_id,
+                last_run_id=row.last_run_id,
+                po_label=row.po_label,
+                po_kept_at=row.po_kept_at,
+            )
+        )
+        self._inserted.add(row.id)
+        self._themes.add(row.id)
+
+    async def delete_theme(self, theme_id: int) -> None:
+        await self._session.execute(delete(Theme).where(Theme.id == theme_id))
+        self._themes.discard(theme_id)
+        self._inserted.discard(theme_id)
+
+    async def insert_need(self, row: NeedRow) -> None:
+        await self._touch([row.request_id] if row.request_id is not None else [])
+        await self._session.execute(
+            insert(FeedbackNeed).values(
+                id=row.id,
+                feedback_id=row.feedback_id,
+                position=row.position,
+                kind=NeedKind(row.kind),
+                statement=row.statement,
+                quotes=list(row.quotes),
+                module=row.module,
+                read_run_id=row.read_run_id,
+                request_id=_existing_request(row.request_id),
+                resolution=None if row.resolution is None else Resolution(row.resolution),
+                grounding=row.grounding,
+                grounded_run_id=row.grounded_run_id,
+                excluded_at=row.excluded_at,
+                later_at=row.later_at,
+                po_statement=row.po_statement,
+                origin=NeedOrigin(row.origin),
+            )
+        )
+
+    async def delete_need(self, need_id: int) -> None:
+        held = await self._session.scalar(select(FeedbackNeed.request_id).where(FeedbackNeed.id == need_id))
+        await self._touch([held] if held is not None else [])
+        await self._session.execute(delete(FeedbackNeed).where(FeedbackNeed.id == need_id))
+
+    async def set_need_statement(self, need_id: int, po_statement: str | None) -> None:
+        await self._session.execute(
+            update(FeedbackNeed)
+            .where(FeedbackNeed.id == need_id)
+            .values(po_statement=po_statement, **STALE_VECTOR)
+        )
+
+    async def set_need_kind(self, need_ids: Collection[int], kind: vocabulary.NeedKind) -> None:
+        if need_ids:
+            await self._session.execute(
+                update(FeedbackNeed).where(FeedbackNeed.id.in_(sorted(need_ids))).values(kind=NeedKind(kind))
+            )
+
+    async def set_need_quotes(self, need_id: int, quotes: tuple[str, ...]) -> None:
+        await self._session.execute(
+            update(FeedbackNeed).where(FeedbackNeed.id == need_id).values(quotes=list(quotes), **STALE_VECTOR)
+        )
+
+    async def freeze_reading(self, feedback_id: int) -> None:
+        await self._session.execute(
+            update(Feedback)
+            .where(Feedback.id == feedback_id, Feedback.reading_frozen_at.is_(None))
+            .values(reading_frozen_at=func.now())
+        )
+
+    async def set_request_kind(self, request_id: int, kind: vocabulary.NeedKind) -> None:
+        values: dict[str, object] = {"kind": RequestKind(kind)}
+        if kind != "bug":
+            values |= {"bug_status": None, "po_severity": None, "po_severity_note": None}
+        await self._session.execute(
+            update(CustomerRequest).where(CustomerRequest.id == request_id).values(values)
+        )
+
+    async def set_bug_status(self, request_id: int, status: vocabulary.BugStatus | None) -> None:
+        await self._session.execute(
+            update(CustomerRequest)
+            .where(CustomerRequest.id == request_id)
+            .values(bug_status=None if status is None else BugStatus(status))
+        )
+
+    async def set_severity(
+        self, request_id: int, severity: vocabulary.Severity | None, note: str | None
+    ) -> None:
+        await self._session.execute(
+            update(CustomerRequest)
+            .where(CustomerRequest.id == request_id)
+            .values(po_severity=None if severity is None else Severity(severity), po_severity_note=note)
+        )
+
+    async def link_stories(self, story_ids: Collection[int], request_id: int) -> None:
+        if story_ids:
+            await self._session.execute(
+                update(Story)
+                .where(Story.id.in_(sorted(story_ids)), Story.request_id.is_(None))
+                .values(request_id=request_id)
+            )
+
     async def refresh(self, request_ids: Collection[int]) -> None:
         present = list(
             await self._session.scalars(
@@ -527,8 +789,32 @@ class SqlChangeTx:
         await rewrite_evidence(self._session, present)
         await self._touch(present)
         changes = await rewrite_members(self._session, self._themes)
-        for theme_id in changes.themes:
+        for theme_id in set(changes.themes) - self._inserted:
             await recenter_theme(self._session, theme_id, None)
+        for theme_id in sorted(self._inserted):
+            await self._center_new(theme_id)
+
+    async def _center_new(self, theme_id: int) -> None:
+        """A theme inserted here: its members' mean, else its requests' (no member has a vector yet), as the
+        themes stage centres a new theme (`analysis/themes/store`)."""
+        members = (
+            await self._session.scalars(
+                select(feedback_theme.c.feedback_id).where(feedback_theme.c.theme_id == theme_id)
+            )
+        ).all()
+        centroid = await feedback_centroid(self._session, members)
+        if centroid is None:
+            vectors: list[Embedding | None] = list(
+                await self._session.scalars(
+                    select(CustomerRequest.centroid).where(
+                        CustomerRequest.theme_id == theme_id, CustomerRequest.centroid.is_not(None)
+                    )
+                )
+            )
+            found = [[float(x) for x in v] for v in vectors if v is not None]
+            centroid = unit_mean(found) if found else None
+        if centroid is not None:
+            await self._session.execute(update(Theme).where(Theme.id == theme_id).values(centroid=centroid))
 
     async def add_proposal(self, new: NewProposal) -> ProposalRow:
         # The thread's history row may be missing (its creation is best effort): NULL then, never a failure.
@@ -599,10 +885,8 @@ class SqlChangeTx:
         row = await self._session.scalar(select(ChangeLog).where(ChangeLog.proposal_id == proposal_id))
         return None if row is None else _entry(row)
 
-    async def entries_of(self, target: Target) -> list[EntryRow]:
-        query = (
-            select(ChangeLog).where(ChangeLog.targets.contains([target.key])).order_by(ChangeLog.id.desc())
-        )
+    async def entries_of(self, key: str) -> list[EntryRow]:
+        query = select(ChangeLog).where(ChangeLog.targets.contains([key])).order_by(ChangeLog.id.desc())
         return [_entry(row) for row in await self._session.scalars(query)]
 
     async def entries_in(self, thread_id: str) -> list[EntryRow]:

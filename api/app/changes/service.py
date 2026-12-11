@@ -1,7 +1,8 @@
 """The PO's changes (ADR-063, ADR-065): preview, apply on screen, propose, decide, undo, history, fate.
 
-Five operations, one module each (`app/changes/ops/`), one set of shared rules (`domain/changes.py`), one log.
-Two ways in, the same rules:
+One module per operation (`app/changes/ops/`), one set of shared rules (`domain/changes.py`), one log: the
+one action set René and the PO share (ADR-117). No operation assumes who calls it: a page, René's card (layer
+3) and the guided analysis reach the same checks, refusals, log entry and undo. Two ways in, the same rules:
 - on a page: the PO previews an operation (`preview`: the diff and, if it cannot apply, why; nothing is
   written), confirms, and `apply_now` applies it at once, actor `po`, via `screen`;
 - in the chat: René's tool writes a proposal and nothing else (`propose`, `propose_rename`); the `changes`
@@ -12,6 +13,8 @@ Two ways in, the same rules:
   `decide` with actor `rene`, via `screen`.
 
 Each method is one transaction (`ChangeStore.transaction`):
+- a row the operation creates gets its id reserved first when the body leaves it out (`_reserve`, the
+  operation's `reserves`): `create`'s request, `create_theme`'s theme, `add_need`'s and `split_need`'s need;
 - the rows an operation reads are loaded under a row lock, with each need's request and each request's theme
   (`_load`), so two changes to one row run one after the other;
 - the writes run in order, then what is derived from the needs follows (`ChangeTx.refresh`, G2);
@@ -34,12 +37,12 @@ reads.
 from collections.abc import Iterable, Mapping
 from dataclasses import replace
 from datetime import datetime
-from typing import Any, Literal
+from typing import Any, Literal, assert_never
 
 from pydantic import BaseModel, ConfigDict, model_validator
 
 from app.changes.ops import on_page, operation
-from app.changes.ops.base import OperationArgs
+from app.changes.ops.base import Operation, OperationArgs
 from app.changes.ops.create import CreateArgs
 from app.changes.ops.rename import RenameArgs
 from app.changes.store import (
@@ -54,20 +57,32 @@ from app.changes.store import (
 from app.domain.activity import NewEvent
 from app.domain.changes import (
     ChangeDetail,
+    DeleteNeed,
     DeleteRequest,
+    DeleteTheme,
+    FreezeReading,
+    InsertNeed,
     InsertRequest,
+    InsertTheme,
     Inverse,
     Keep,
+    LinkStories,
     OperationRefused,
     RefKind,
     Refusal,
+    SetBugStatus,
+    SetFeedbackOut,
+    SetNeedKind,
+    SetNeedQuotes,
     SetNeeds,
+    SetNeedStatement,
     SetOwn,
     SetPriority,
+    SetRequestKind,
+    SetSeverity,
     SetTheme,
     Target,
     TargetKeyError,
-    TargetType,
     UndoRefusal,
     World,
     Write,
@@ -137,14 +152,27 @@ class Decision(BaseModel):
 # ── Views ───────────────────────────────────────────────────────────────────────────────────────────
 
 
+# What a change names first: a request, a theme, a need (`BES-5`, its operations) or a feedback (`FB-382`,
+# `exclude` / `include`).
+RefType = Literal["request", "theme", "need", "feedback"]
+
+
 class TargetRef(BaseModel):
-    key: str  # REQ-34
-    type: TargetType
+    key: str  # REQ-34, TH-12, BES-5, FB-382
+    type: RefType
     id: int
 
     @classmethod
     def of(cls, target: Target) -> "TargetRef":
         return cls(key=target.key, type=target.type, id=target.id)
+
+    @classmethod
+    def parse(cls, key: str) -> "TargetRef":
+        """A typed key a change names (`REQ-34`, `TH-12`, `BES-5`, `FB-382`); `TargetKeyError` otherwise."""
+        kind, ident = parse_ref(key)
+        if kind == "run" or key.startswith("need:"):
+            raise TargetKeyError(f"not a key a change names: {key[:40]!r} (REQ-n, TH-n, BES-n or FB-n)")
+        return cls(key=key, type=kind, id=ident)
 
 
 class ProposalView(BaseModel):
@@ -227,7 +255,7 @@ def _target(row_targets: list[str]) -> Target:
 
 
 def proposal_view(row: ProposalRow, entry: EntryRow | None) -> ProposalView:
-    target = _target(row.targets)
+    target = TargetRef.parse(row.targets[0])
     if "detail" in row.diff:
         detail = ChangeDetail.model_validate(row.diff["detail"])
         before, after, generated = detail.before, detail.after, detail.before
@@ -242,7 +270,7 @@ def proposal_view(row: ProposalRow, entry: EntryRow | None) -> ProposalView:
         id=row.id,
         status=row.status,
         operation=row.operation,
-        target=TargetRef.of(target),
+        target=target,
         before=before,
         after=after,
         generated=generated,
@@ -268,7 +296,7 @@ def change_view(entry: EntryRow, undone_by: int | None, refused: UndoRefusal | N
         actor=entry.actor,
         via=entry.via,
         operation=entry.operation,
-        target=TargetRef.of(_target(entry.targets)),
+        target=TargetRef.parse(entry.targets[0]),
         before=detail.before,
         after=detail.after,
         detail=detail,
@@ -297,8 +325,11 @@ def change_event(entry: EntryRow) -> NewEvent:
 
 async def _load(tx: ChangeTx, refs: Iterable[str], *, lock: bool) -> World:
     """The rows named, each need's request and each request's theme, in one lock order (feedback, needs,
-    requests, themes, each by id), so two changes never wait on each other in a circle."""
-    wanted: dict[RefKind, set[int]] = {"feedback": set(), "need": set(), "request": set(), "theme": set()}
+    requests, themes, each by id), so two changes never wait on each other in a circle; each need's feedback,
+    unlocked (the customer's words, which no change edits: what the need operations check a quote against);
+    the latest run when named (`run:latest`). A proposal's facts leave the feedback out (`ops.base.facts_of`):
+    one waiting before rev 2 stays current."""
+    wanted: dict[RefKind, set[int]] = {k: set() for k in ("feedback", "need", "request", "theme", "run")}
     for ref in refs:
         kind, ident = parse_ref(ref)
         wanted[kind].add(ident)
@@ -306,41 +337,84 @@ async def _load(tx: ChangeTx, refs: Iterable[str], *, lock: bool) -> World:
         i: f for i in sorted(wanted["feedback"]) if (f := await tx.feedback(i, lock=lock)) is not None
     }
     needs = {i: n for i in sorted(wanted["need"]) if (n := await tx.need(i, lock=lock)) is not None}
+    for said in sorted({n.feedback_id for n in needs.values()} - set(feedback)):
+        if (f := await tx.feedback(said, lock=False)) is not None:
+            feedback[said] = f
     wanted["request"] |= {n.request_id for n in needs.values() if n.request_id is not None}
     requests = {i: r for i in sorted(wanted["request"]) if (r := await tx.request(i, lock=lock)) is not None}
     wanted["theme"] |= {r.row.theme_id for r in requests.values() if r.row.theme_id is not None}
     themes = {i: t for i in sorted(wanted["theme"]) if (t := await tx.theme(i, lock=lock)) is not None}
-    return World(requests=requests, themes=themes, needs=needs, feedback=feedback)
+    run = await tx.latest_run() if wanted["run"] else None
+    return World(requests=requests, themes=themes, needs=needs, feedback=feedback, run=run)
 
 
 async def _execute(tx: ChangeTx, writes: Iterable[Write], refresh: Iterable[int]) -> None:
     for write in writes:
-        match write:
-            case SetOwn(target, own):
-                await tx.set_own(target, own)
-            case Keep(target):
-                await tx.keep(target)
-            case SetTheme(request_id, theme_id):
-                await tx.set_theme(request_id, theme_id)
-            case SetNeeds(need_ids, request_id, excluded, later):
-                await tx.set_needs(need_ids, request_id, excluded, later)
-            case DeleteRequest(request_id):
-                await tx.delete_request(request_id)
-            case InsertRequest(row):
-                await tx.insert_request(row)
-            case SetPriority(request_id, override):
-                await tx.set_priority(request_id, override)
-            case _:  # one of rev 2's writes (`domain.changes.REV2_WRITES`): refused, never skipped
-                raise NotImplementedError(f"{type(write).__name__}: the store has no executor for it yet")
+        await _write(tx, write)
     await tx.refresh(sorted(set(refresh)))
+
+
+async def _write(tx: ChangeTx, write: Write) -> None:
+    match write:
+        case SetOwn(target, own):
+            await tx.set_own(target, own)
+        case Keep(target):
+            await tx.keep(target)
+        case SetTheme(request_id, theme_id):
+            await tx.set_theme(request_id, theme_id)
+        case SetNeeds(need_ids, request_id, excluded, later):
+            await tx.set_needs(need_ids, request_id, excluded, later)
+        case DeleteRequest(request_id):
+            await tx.delete_request(request_id)
+        case InsertRequest(row):
+            await tx.insert_request(row)
+        case SetPriority(request_id, override):
+            await tx.set_priority(request_id, override)
+        case SetFeedbackOut(feedback_id, out):
+            await tx.set_feedback_out(feedback_id, out)
+        case InsertTheme(theme_row):
+            await tx.insert_theme(theme_row)
+        case DeleteTheme(theme_id):
+            await tx.delete_theme(theme_id)
+        case InsertNeed(need_row):
+            await tx.insert_need(need_row)
+        case DeleteNeed(need_id):
+            await tx.delete_need(need_id)
+        case SetNeedStatement(need_id, po_statement):
+            await tx.set_need_statement(need_id, po_statement)
+        case SetNeedKind(need_ids, kind):
+            await tx.set_need_kind(need_ids, kind)
+        case SetNeedQuotes(need_id, quotes):
+            await tx.set_need_quotes(need_id, quotes)
+        case FreezeReading(feedback_id):
+            await tx.freeze_reading(feedback_id)
+        case SetRequestKind(request_id, kind):
+            await tx.set_request_kind(request_id, kind)
+        case SetBugStatus(request_id, status):
+            await tx.set_bug_status(request_id, status)
+        case SetSeverity(request_id, severity, note):
+            await tx.set_severity(request_id, severity, note)
+        case LinkStories(story_ids, request_id):
+            await tx.link_stories(story_ids, request_id)
+        case _:
+            assert_never(write)
+
+
+async def _reserve(tx: ChangeTx, op: Operation, args: OperationArgs) -> OperationArgs:
+    """The body with an id reserved for each row the operation creates and the body left out."""
+    missing = {name: table for name, table in op.reserves.items() if getattr(args, name) is None}
+    if not missing:
+        return args
+    return args.model_copy(update={name: await tx.reserve_id(table) for name, table in missing.items()})
 
 
 async def _propose(
     tx: ChangeTx, args: OperationArgs, thread_id: str | None, annex: Mapping[str, Any] | None
 ) -> ProposalView:
     """A proposal written `waiting`, or the same one still waiting in this thread (same targets, same
-    arguments, the rows unchanged)."""
+    arguments, the rows unchanged). A row the operation creates is named by an id reserved now."""
     op = operation(args.operation)
+    args = await _reserve(tx, op, args)
     world = await _load(tx, op.reads(args), lock=False)
     draft = op.proposal(args, world)
     if annex is not None:
@@ -382,7 +456,7 @@ async def _release(tx: ChangeTx, keys: Iterable[str]) -> list[str]:
             target = Target.parse(key)
         except TargetKeyError:
             continue
-        entries = await tx.entries_of(target)
+        entries = await tx.entries_of(target.key)
         undone = await tx.undoers([e.id for e in entries])
         if all(e.undoes_id is not None or e.id in undone for e in entries):
             await tx.unkeep(target)
@@ -404,6 +478,7 @@ class Changes:
         `TargetNotFound`, `TitleRefused`."""
         op = on_page(args.operation)
         async with self._store.transaction() as tx:
+            args = await _reserve(tx, op, args)  # a gap in the ids if the PO goes no further
             world = await _load(tx, op.reads(args), lock=False)
         try:
             change = op.change(args, world)
@@ -416,6 +491,7 @@ class Changes:
         Raises `NotBuilt`, `TargetNotFound`, `OperationRefused`, `TitleRefused`."""
         op = on_page(args.operation)
         async with self._store.transaction() as tx:
+            args = await _reserve(tx, op, args)
             world = await _load(tx, op.reads(args), lock=True)
             change = op.change(args, world)
             await _execute(tx, change.writes, change.refresh)
@@ -456,8 +532,7 @@ class Changes:
         log name it before it exists, then proposed like any operation (`ops/create.py`). Raises
         `TargetNotFound`, `OperationRefused` (`not_open`)."""
         async with self._store.transaction() as tx:
-            args = CreateArgs(request=await tx.reserve_request_id(), **new.model_dump())
-            return await _propose(tx, args, thread_id, annex)
+            return await _propose(tx, CreateArgs(**new.model_dump()), thread_id, annex)
 
     async def propose_rename(self, target: Target, title: str, *, thread_id: str | None) -> ProposalView:
         """René's `propose_rename` tool."""
@@ -607,10 +682,11 @@ class Changes:
         world = await _load(tx, refs, lock=False)
         return {e.id: undo_refusal(inverses[e.id], e.id in undone, world) for e in entries}
 
-    async def history(self, target: Target) -> list[ChangeView]:
-        """Every change of the target, newest first, each saying whether « Annuler » applies now."""
+    async def history(self, target: Target | TargetRef) -> list[ChangeView]:
+        """Every change that names the target (a request, a theme, a need, a feedback), newest first, each
+        saying whether « Annuler » applies now."""
         async with self._store.transaction() as tx:
-            entries = await tx.entries_of(target)
+            entries = await tx.entries_of(target.key)
             undone = await tx.undoers([e.id for e in entries])
             refused = await self._refusals(tx, entries)
             return [change_view(e, undone.get(e.id), refused[e.id]) for e in entries]
@@ -650,7 +726,7 @@ class Changes:
         """The latest entry not undone that removed this request, and the request a merge put its needs in."""
         entries = [
             e
-            for e in await tx.entries_of(target)
+            for e in await tx.entries_of(target.key)
             if e.undoes_id is None
             and e.operation in ("merge", "delete")
             and e.after.get(target.key, 0) is None

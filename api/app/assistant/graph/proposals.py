@@ -98,7 +98,8 @@ async def proposals(
             recent = [decided if p.id == decided.id else p for p in recent]
             notes.append(f"la PO a répondu « {typed_answer(question)} » à la proposition {decided.id}")
     notes.extend(_proposal_note(p) for p in recent)
-    targets: list[Refs] = [{p.target.type: [p.target.id]} for p in recent]
+    # A need (`BES-n`, rev 2) is not one of René's citable types yet (layer 3): its card names its feedback.
+    targets: list[Refs] = [{p.target.type: [p.target.id]} for p in recent if p.target.type != "need"]
     refs = merge_refs(*targets)
     return notes, chips, refs
 
@@ -125,7 +126,7 @@ async def _decide_typed(
     except Exception:  # the card's buttons still work: a note, never a failed turn
         log.exception("typed decision on proposal %s failed", waiting.id)
         error = f"proposition {waiting.id} : décision impossible pour le moment, utiliser les boutons"
-    refs: Refs = {decided.target.type: [decided.target.id]}
+    refs: Refs = {} if decided.target.type == "need" else {decided.target.type: [decided.target.id]}
     result = ToolResult(data={}, refs=refs, count=1, proposal_id=decided.id)
     ms = round((time.perf_counter() - started) * 1000)
     chip = {**tool_chip(call_id, DECIDE_TOOL, result, ms, error), "auto": True}

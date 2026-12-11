@@ -168,7 +168,8 @@ def refs_of(view: GuidedView | None, proposal: ProposalView | None) -> list[Obje
     refs: list[ObjectRef] = []
     if view is not None and view.feedback_id is not None:
         refs.append(ObjectRef("feedback", view.feedback_id))
-    if proposal is not None and proposal.operation != "create":  # a place's target: the request joined
+    # A place's target: the request joined. Rev 2's need operations name a need, not citable by René yet.
+    if proposal is not None and proposal.operation != "create" and proposal.target.type != "need":
         refs.append(ObjectRef(proposal.target.type, proposal.target.id))
     return refs
 

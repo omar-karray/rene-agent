@@ -1,21 +1,17 @@
-"""The PO's changes to the analysis (ADR-063, ADR-065): rename, merge, move, « Pas une demande » and place on
-a page, decide René's proposals, undo, history, what became of a request. The rules are `domain/changes.py`
-and one module per operation (`changes/ops/`), the transactions `changes/service.py`.
+"""The PO's changes to the analysis (ADR-063, ADR-065, rev 2's ADR-113 to ADR-119): every operation of
+`changes/ops/` from a page, decide René's proposals, undo, history, what became of a request. The rules are
+`domain/changes.py` and one module per operation (`changes/ops/`), the transactions `changes/service.py`.
 
 - `POST /changes/preview {operation, …}`: what the operation would do now (`detail`), or why it cannot
-  (`refused`: `same_request`, `same_theme`, `last_need`, `has_story`, `has_po_priority`); nothing is written.
-  The body is one operation's arguments, one typed model per operation told apart by `operation`
-  (`changes/ops/__init__.OperationBody`, every operation of the vocabulary but `reanalyse`): `{operation:
-  "merge", absorbed, into}`, `{operation: "rename", target, title}`, … and rev 2's, whose bodies are fixed
-  before their logic (`ops/_bodies.py`). 404 for an unknown request, theme or need; 422 for a body or a title
-  refused; 501 for an operation not built yet, or `create` (applied through its proposal only).
+  (`refused`, one of `domain.changes.Refusal`); nothing is written. The body is one operation's arguments,
+  one typed model per operation told apart by `operation` (`changes/ops/__init__.OperationBody`, every
+  operation of the vocabulary but `reanalyse`, which has no body yet): `{operation: "merge", absorbed, into}`,
+  `{operation: "rename", target, title}`, `{operation: "release", need, choice}`, … A new row's id left out
+  (`create`'s `request`, `split_need`'s `new_need`, …) is reserved by the service. 404 for an unknown
+  request, theme, need or feedback; 422 for a body or a title refused; 501 for an operation not built.
 - `POST /changes {operation, …}`: the PO confirms: applied at once (actor `po`, via `screen`), logged with its
   inverse. The one way in for every operation (plan §3c rule 1). 201 with the log entry; 404; 409 `{reason}`
   when it cannot apply; 422 for a body or a title refused; 501 as for the preview.
-- `POST /requests/{id}/rename {title}`, `POST /themes/{id}/rename {title}`: the PO renames on the page, the
-  same `rename` as `POST /changes {operation: "rename"}` (aliases, kept for the web); the change is applied at
-  once (actor `po`, via `screen`) and logged. 201 with the log entry; 404 for an unknown
-  target; 422 for a title empty, too long (300 / 200 characters) or the one shown now.
 - `GET /proposals/{id}`: a proposal René made in the chat, as its card shows it (diff, status, the title
   applied). 404 if unknown.
 - `POST /proposals/{id}/decision {action: apply|edit|reject, title?}`: the PO's decision, the only way to
@@ -26,7 +22,7 @@ and one module per operation (`changes/ops/`), the transactions `changes/service
   an entry of its own (`undoes_id`). 404 unknown; 409 with the reason (`not_undoable`, `already_undone`,
   `target_gone`, `changed_since`) otherwise.
 - `GET /changes?target=REQ-34`: a target's history, newest first, each entry saying whether it can be undone
-  now and why not. 422 for a key that is not `REQ-n` or `TH-n`.
+  now and why not. 422 for a key that is not `REQ-n`, `TH-n`, `BES-n` or `FB-n`.
 - `GET /changes/fate?target=REQ-34`: what became of a request that no longer exists: merged (into the request
   that holds its needs now) or set aside, by which change, and whether it can be undone. 404 when it exists or
   the log says nothing of it.
@@ -35,7 +31,7 @@ and one module per operation (`changes/ops/`), the transactions `changes/service
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
 from app.changes.graph import ChangesContext, NotWaiting, resume_review
 from app.changes.ops import NotBuilt, OperationBody
@@ -49,6 +45,7 @@ from app.changes.service import (
     Preview,
     ProposalNotFound,
     ProposalView,
+    TargetRef,
     UndoRefused,
 )
 from app.changes.store import SqlChangeStore
@@ -75,21 +72,8 @@ async def get_changes_context(changes: Service) -> ChangesContext:
 Graph = Annotated[ChangesContext, Depends(get_changes_context)]
 
 
-class Rename(BaseModel):
-    title: str = Field(max_length=2000)  # checked once trimmed: 1 to 300 (request) or 200 (theme) characters
-
-
 class Undo(BaseModel):
     via: ChangeVia = "screen"  # the chat's card says `chat`
-
-
-async def _rename(changes: Changes, target: Target, title: str) -> ChangeView:
-    try:
-        return await changes.rename_now(target, title)
-    except TargetNotFound as e:
-        raise HTTPException(status_code=404, detail=str(e)) from e
-    except TitleRefused as e:
-        raise HTTPException(status_code=422, detail=f"{e.problem}: {e}") from e
 
 
 @router.post("/changes/preview")
@@ -118,18 +102,6 @@ async def apply(body: OperationBody, changes: Service) -> ChangeView:
         raise HTTPException(status_code=409, detail={"reason": e.reason, "detail": str(e)}) from e
     except TitleRefused as e:
         raise HTTPException(status_code=422, detail=f"{e.problem}: {e}") from e
-
-
-@router.post("/requests/{request_id}/rename", status_code=201)
-async def rename_request(request_id: int, body: Rename, changes: Service) -> ChangeView:
-    """The PO's own title for a request, shown instead of the generated one; a run never overwrites it."""
-    return await _rename(changes, Target("request", request_id), body.title)
-
-
-@router.post("/themes/{theme_id}/rename", status_code=201)
-async def rename_theme(theme_id: int, body: Rename, changes: Service) -> ChangeView:
-    """The PO's own label for a theme, shown instead of the generated one; a run never overwrites it."""
-    return await _rename(changes, Target("theme", theme_id), body.title)
 
 
 @router.get("/proposals/{proposal_id}")
@@ -175,8 +147,12 @@ def _parsed(target: str) -> Target:
 
 @router.get("/changes")
 async def history(changes: Service, target: Annotated[str, Query(max_length=20)]) -> list[ChangeView]:
-    """A request's or a theme's changes (`target=REQ-34`, `TH-12`), newest first."""
-    return await changes.history(_parsed(target))
+    """A request's, a theme's, a need's or a feedback's changes (`REQ-34`, `TH-12`, `BES-7`, `FB-885`),
+    newest first."""
+    try:
+        return await changes.history(TargetRef.parse(target))
+    except TargetKeyError as e:
+        raise HTTPException(status_code=422, detail=str(e)) from e
 
 
 @router.get("/changes/fate")

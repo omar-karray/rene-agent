@@ -59,6 +59,12 @@ def test_a_feedback_she_froze_is_kept_without_a_kept_need() -> None:
     assert (held.requests, held.needs, held.feedback) == (frozenset(), frozenset(), {109})
 
 
+def test_a_need_waiting_later_is_kept_with_its_feedbacks_reading() -> None:
+    """« Plus tard » (L4.6): the need stays aside after a reset, so its feedback's reading stays too."""
+    held = kept(set(), {}, {5: NeedFacts(105, None, False, later=True), 6: NeedFacts(106, None, False)})
+    assert (held.needs, held.feedback) == ({5}, {105})
+
+
 def test_nothing_marked_keeps_nothing() -> None:
     held = kept(set(), {34: (False, 12)}, {1: NeedFacts(101, 34, False)})
     assert not (held.themes or held.requests or held.needs or held.feedback)
@@ -73,7 +79,9 @@ def test_the_four_marks_are_the_resets_po_decisions() -> None:
         "theme.po_kept_at",
         "request.po_kept_at",
         "feedback_need.excluded_at",
+        "feedback_need.later_at",
         "feedback.reading_frozen_at",
+        "feedback.excluded_at",
     }
 
 

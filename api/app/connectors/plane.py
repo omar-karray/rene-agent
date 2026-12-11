@@ -104,6 +104,7 @@ class WorkItem(_Model):
     external_source: str | None = None
     external_id: str | None = None
     created_at: datetime
+    completed_at: datetime | None = None  # set by Plane when the item enters a `completed` state (LB.4)
 
     @field_validator("state", mode="before")
     @classmethod

@@ -28,6 +28,7 @@ import asyncio
 import time
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
@@ -73,6 +74,7 @@ class PlaneItem(BaseModel):
     external_source: str | None = None
     external_id: str | None = None
     comment_ids: tuple[str, ...] = ()
+    completed_at: datetime | None = None  # when it entered `completed`: a bug fix date (`domain/bugs`, LB.4)
 
 
 class BacklogSnapshot(BaseModel):
@@ -120,6 +122,7 @@ async def read_snapshot(plane: PlaneClient, identifier: str) -> BacklogSnapshot:
                 external_source=w.external_source,
                 external_id=w.external_id,
                 comment_ids=ids,
+                completed_at=w.completed_at,
             )
         )
     return BacklogSnapshot(

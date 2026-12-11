@@ -18,9 +18,12 @@ import { api } from "./api";
 import type { OverrideInput } from "./plan";
 import type { GeneratedBy } from "./product";
 
+/** What the PO renames on a page. */
 export type TargetType = "request" | "theme";
-/** A request or a theme as a change names it: its typed key (REQ-34, TH-12). */
-export type TargetRef = { key: string; type: TargetType; id: number };
+/** What a change names first (rev 2): a request, a theme, a need (BES-7), a feedback (FB-382). */
+export type ChangeTargetType = TargetType | "need" | "feedback";
+/** The object a change names first, by its typed key (REQ-34, TH-12, BES-7, FB-382). */
+export type TargetRef = { key: string; type: ChangeTargetType; id: number };
 export type ChangeActor = "po" | "rene" | "pipeline";
 export type ChangeVia = "chat" | "screen" | "run";
 export type ChangeOperation =
@@ -31,8 +34,26 @@ export type ChangeOperation =
   | "place"
   | "reanalyse"
   | "reprioritize"
-  /** A new request René wrote in the guided analysis (P7): proposed only, never run from a page. */
-  | "create";
+  /** A new request: René's in the guided analysis (P7), or the PO's from needs held anywhere (L2.3). */
+  | "create"
+  // Rev 2 (ADR-113 to ADR-119): a need out of its request, a feedback out of / back into the analysis,
+  | "release"
+  | "exclude"
+  | "include"
+  // the themes,
+  | "create_theme"
+  | "merge_theme"
+  | "delete_theme"
+  // the needs (BES-n),
+  | "edit_need"
+  | "split_need"
+  | "merge_needs"
+  | "add_need"
+  | "delete_need"
+  // and the bugs.
+  | "bug_status"
+  | "bug_severity"
+  | "reclassify";
 /** What the PO runs from a request's or a theme's page besides rename (ADR-065). */
 export type PageOperation = "merge" | "move" | "delete" | "place";
 export type UndoRefusal =
@@ -47,7 +68,25 @@ export type Refusal =
   | "is_bug"
   | "same_priority"
   /** create: a need it would hold was placed or set aside meanwhile. */
-  | "not_open";
+  | "not_open"
+  /** delete_theme: the theme still holds requests (merge it instead). */
+  | "not_empty"
+  /** merge_needs: the two needs come from two feedback items. */
+  | "other_feedback"
+  /** split_need, add_need: a quote copies nothing of the customer's words. */
+  | "not_verbatim"
+  /** release: the need is in no request. */
+  | "not_placed"
+  | "unchanged"
+  | "same_need"
+  /** bug_status, bug_severity: the request is a feature. */
+  | "not_bug";
+/** Where a need goes when it leaves a request: « Plus tard » or « Sans suite » (the PO's choice). */
+export type NeedAside = "later" | "excluded";
+export type NeedKind = "feature" | "bug";
+export type BugStatus = "to_triage" | "to_fix" | "wont_fix";
+export type Severity = "S1" | "S2" | "S3";
+type NeedPart = { statement: string; quotes: string[] };
 export type ProposalStatus = "waiting" | "applied" | "rejected" | "stale";
 export type DecisionAction = "apply" | "edit" | "reject";
 
@@ -69,14 +108,40 @@ export type ChangeDetail = {
   need: NeedNamed | null;
   /** merge: the needs moved; delete: the needs set aside. */
   needs: number | null;
+  // Rev 2 (ADR-117): `before` / `after` carry the value that changed (a need's sentence, a bug's status…).
+  /** exclude, include: the feedback (FB-382); the need operations: the need's feedback. */
+  feedback?: string | null;
+  /** release, delete: « plus tard » or « sans suite », the PO's choice. */
+  choice?: NeedAside | null;
+  /** create_theme: the requests it holds; merge_theme: the requests moved. */
+  requests?: number | null;
+  /** bug_status, bug_severity: the PO's reason or note. */
+  note?: string | null;
+  /** split_need: the new need; merge_needs: the need absorbed. */
+  other?: NeedNamed | null;
 };
 
 /** An operation's arguments, as `POST /changes/preview` and `POST /changes` read them. */
 export type OperationArgs =
+  | { operation: "rename"; target: string; title: string }
   | { operation: "merge"; absorbed: number; into: number }
   | { operation: "move"; request: number; theme: number }
-  | { operation: "delete"; request: number }
+  | { operation: "delete"; request: number; choice?: NeedAside }
   | { operation: "place"; need: number; request: number }
+  | { operation: "release"; need: number; choice: NeedAside }
+  | { operation: "exclude"; feedback: number }
+  | { operation: "include"; feedback: number }
+  | { operation: "create_theme"; label: string; summary?: string; requests: number[] }
+  | { operation: "merge_theme"; absorbed: number; into: number }
+  | { operation: "delete_theme"; theme: number }
+  | { operation: "edit_need"; need: number; statement?: string; kind?: NeedKind }
+  | { operation: "split_need"; need: number; parts: [NeedPart, NeedPart] }
+  | { operation: "merge_needs"; absorbed: number; into: number; statement: string }
+  | { operation: "add_need"; feedback: number; kind: NeedKind; statement: string; quotes: string[] }
+  | { operation: "delete_need"; need: number }
+  | { operation: "bug_status"; request: number; status: BugStatus; note?: string }
+  | { operation: "bug_severity"; request: number; severity: Severity | null; note?: string }
+  | { operation: "reclassify"; request: number; kind: NeedKind }
   /** The PO's override of one request (TV.1): its whole override after the change (every field null clears it). */
   | { operation: "reprioritize"; request: number; override: OverrideInput };
 

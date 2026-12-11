@@ -6,10 +6,12 @@ with its own checks, diff and inverse; what they all share is here. Rev 2 (ADR-1
 set René and the PO share: the new operations (`domain.vocabulary.ChangeOperation`) read and write through
 the types below, extended for them in layer 1's contract.
 
-**Targets.** What a change names is written as its typed key (D1): `REQ-34` (a request), `TH-12` (a theme). A
-need is named `need:5` inside an entry (its key `BES-5`, ADR-118, comes with its lane); a feedback, which only
-`exclude` / `include` change, by its key `FB-382` (`feedback_ref`). Only requests and themes are titled
-targets (`Target`).
+**Targets.** What a change names is written as its typed key (D1): `REQ-34` (a request), `TH-12` (a theme),
+`BES-5` (a need, ADR-118: `need_key`), `FB-382` (a feedback, which only `exclude` / `include` change:
+`feedback_ref`). Inside an entry's inverse and a proposal's facts a need stays `need:5` (`need_ref`), as
+before its key existed, so what was logged then still reads; `parse_ref` reads both. Only requests and themes
+are titled targets (`Target`); the latest analysis run is read under `run:latest` (`LATEST_RUN`), by the
+operations that give a new row its provenance.
 
 **Naming.** A request's or a theme's text is two: the one a run generated (`request.title`, `theme.label`) and
 the PO's own (`po_title`, `po_label`, NULL until she sets one). Every screen, René and the story draft show
@@ -25,23 +27,25 @@ listed apart, ADR-114), a theme lists its requests, a need says whether it waits
 `DeleteRequest`, `InsertRequest`, `SetPriority`), JSON both ways, so an inverse is a list of writes too. Rev 2
 adds the writes its operations need (`REV2_WRITES`): a feedback out of the analysis and back, a theme put back
 whole or deleted, a need's own facts (the PO's sentence, its kind, its quotes; put back whole or deleted), a
-bug's facts, a request's kind, and soft-deleted stories linked back to a request whose delete is undone. The
-store learns to execute each one with the operation that first writes it (layer 1's operations lane); until
-then the service refuses it (`changes.service`), never skips it.
+feedback's reading frozen, a bug's facts, a request's kind, and soft-deleted stories linked back to a request
+whose delete is undone. The store executes every one (`changes.store`).
 `Keep` marks a row the PO shaped: « Reset analysis » keeps it (ADR-065). The mark is sticky: an undo restores
 the row, never the mark, since another of the PO's changes may rest on it; a reset that forgets the PO's
-decisions clears it.
+decisions clears it. `FreezeReading` is the same for a feedback whose needs the PO corrected (ADR-118): the
+next reading keeps her version.
 
 **Inverse.** `{"operation", "expect": [...], "writes": [...], "refresh": [...]}`: what the targets must still
-hold, and the writes that put them back. `undo_refusal` says why it cannot apply now (`UndoRefusal`); an undo
-is an entry of its own and is not undone in turn. A rename logged before P6a keeps its older shape (`set` /
-`expect` by key), read by `Inverse.of`.
+hold (`Expect`, against a row's `undo_facts`: its `facts` and what an undo also checks, a need's words, a
+request's kind and bug facts, a theme's requests), and the writes that put them back. `undo_refusal` says
+why it cannot apply now (`UndoRefusal`); an undo is an entry of its own and is not undone in turn. A rename
+logged before P6a keeps its older shape (`set` / `expect` by key), read by `Inverse.of`.
 
 **Refusals.** A title is trimmed, non-empty, within the column, and new (`clean_title`). An operation that
 cannot apply says why (`OperationRefused`): the same request, the same theme, a request's last need, a live
 story or a PO priority on a request that would disappear (`removable`), a priority set on a bug (its lane is
 severity) or set to what it already is; rev 2's theme with requests left, two needs of different feedback, a
-quote not in the customer's words. `typed_decision` reads a typed « oui » / « non » (D2).
+quote not in the customer's words, a need released from no request, a change to what already holds, a need
+merged into itself, a bug's own action on a feature. `typed_decision` reads a typed « oui » / « non » (D2).
 """
 
 import re
@@ -59,6 +63,7 @@ from app.domain.vocabulary import (
     NEED_KINDS,
     SEVERITIES,
     BugStatus,
+    NeedAside,
     NeedKind,
     NeedOrigin,
     Severity,
@@ -71,6 +76,11 @@ TARGET_TYPES: tuple[TargetType, ...] = get_args(TargetType)
 # them against `app/db/models.py`.
 MAX_CHARS: dict[TargetType, int] = {"request": 300, "theme": 200}
 NEED_PREFIX = "need:"
+LATEST_RUN = "run:latest"  # the latest analysis run: a new theme's or a PO need's provenance (`World.run`)
+# The tables a row may be proposed in before it exists, its id reserved then (`create`'s request,
+# `create_theme`'s theme, `add_need`'s and `split_need`'s need): the proposal, the log and « Annuler »
+# name it.
+Reserved = Literal["request", "theme", "need"]
 
 
 class TargetKeyError(ValueError):
@@ -108,8 +118,13 @@ def theme_key(theme_id: int) -> str:
 
 
 def need_ref(need_id: int) -> str:
-    """How an entry names a need: `need:5` (a need has no typed key, D1)."""
+    """How an inverse and a proposal's facts name a need: `need:5`, as before its key existed."""
     return f"{NEED_PREFIX}{need_id}"
+
+
+def need_key(need_id: int) -> str:
+    """How an entry's targets and a line name a need: its typed key, `BES-5` (ADR-118)."""
+    return format_key("need", need_id)
 
 
 def feedback_ref(feedback_id: int) -> str:
@@ -152,7 +167,10 @@ UndoRefusal = Literal["not_undoable", "already_undone", "target_gone", "changed_
 # new request made of needs that are no longer open (`not_open`: placed or set aside since, P7's `create`).
 # Rev 2, appended: a theme that still holds requests cannot be deleted, René proposes the merge (`not_empty`,
 # LT); two needs merge only within one feedback (`other_feedback`, LN); a split or an added need keeps the
-# customer's exact words (`not_verbatim`, LN).
+# customer's exact words (`not_verbatim`, LN); a need in no request cannot be released from one
+# (`not_placed`, L4.6); a change to what already holds (`unchanged`: a feedback already out or in, a need
+# already so worded, a bug already at that status or severity, a request already of that kind); a need merged
+# into itself (`same_need`); a bug's own action on a feature request (`not_bug`, LB).
 Refusal = Literal[
     "same_request",
     "same_theme",
@@ -165,6 +183,10 @@ Refusal = Literal[
     "not_empty",
     "other_feedback",
     "not_verbatim",
+    "not_placed",
+    "unchanged",
+    "same_need",
+    "not_bug",
 ]
 REFUSALS: tuple[Refusal, ...] = get_args(Refusal)
 
@@ -237,6 +259,8 @@ class RequestState(_Frozen):
     # Its soft-deleted stories (rev 2, ADR-114), sorted: if the request goes, they lose it (`ON DELETE SET
     # NULL`), and the undo that puts it back links them again (`LinkStories`).
     deleted_stories: tuple[int, ...] = ()
+    # Its needs of kind `bug`, sorted (rev 2, LB): what an undone « ce n'est pas un bug » gives back.
+    bug_needs: tuple[int, ...] = ()
 
     @property
     def naming(self) -> Naming:
@@ -256,6 +280,12 @@ class RequestState(_Frozen):
             "priority": self.override.model_dump(mode="json"),
             "stories": self.stories,
         }
+
+    def undo_facts(self) -> dict[str, Any]:
+        """Its facts, and what a bug's undo also checks: its kind and the PO's bug facts (rev 2, ADR-119)."""
+        row = self.row
+        bug = {"status": row.bug_status, "severity": row.po_severity, "note": row.po_severity_note}
+        return self.facts() | {"kind": row.kind, "bug": bug}
 
 
 class ThemeRow(_Frozen):
@@ -281,6 +311,9 @@ class ThemeState(_Frozen):
     # Its requests, sorted (rev 2, LT): an empty theme is the only one `delete_theme` takes; a theme's facts
     # leave them out, so a waiting rename of the theme stays current when a request moves in or out.
     request_ids: tuple[int, ...] = ()
+    # The whole row (rev 2, LT), which the stores read: what `merge_theme` and `delete_theme` keep in the log
+    # to put the theme back with its id. None only in a world built by hand that never removes a theme.
+    row: ThemeRow | None = None
 
     @property
     def naming(self) -> Naming:
@@ -293,30 +326,15 @@ class ThemeState(_Frozen):
     def facts(self) -> dict[str, Any]:
         return {"own": self.po_label}
 
+    def undo_facts(self) -> dict[str, Any]:
+        """Its facts and its requests: an undo that deletes a theme is refused once a request joined it."""
+        return self.facts() | {"requests": list(self.request_ids)}
 
-class NeedState(_Frozen):
-    id: int
-    feedback_id: int
-    request_id: int | None
-    excluded: bool  # « Pas une demande », « Sans suite » in rev 2 (`excluded_at` set)
-    statement: str  # René's words
-    # Rev 2 (0028, ADR-113, ADR-118): « Plus tard » (`later_at` set), the PO's own sentence, the kind, where
-    # it comes from.
-    later: bool = False
-    po_statement: str | None = None
-    kind: NeedKind = "feature"
-    origin: NeedOrigin = "reading"
-
-    @property
-    def shown(self) -> str:
-        """The sentence every reader shows: the PO's when she set one, else René's."""
-        return shown(self.po_statement, self.statement)
-
-    def facts(self) -> dict[str, Any]:
-        """Where it is and whether it is set aside. « Plus tard » is named only when set, so a proposal or an
-        inverse written before it existed still finds the need as it saw it."""
-        facts: dict[str, Any] = {"request": self.request_id, "excluded": self.excluded}
-        return facts | {"later": True} if self.later else facts
+    def whole(self) -> ThemeRow:
+        """The row the log keeps; a world built by hand without it is a test's mistake."""
+        if self.row is None:
+            raise TargetNotFound(f"{self.key}: its row was not read")
+        return self.row
 
 
 class NeedRow(_Frozen):
@@ -341,6 +359,50 @@ class NeedRow(_Frozen):
     origin: NeedOrigin = "reading"
 
 
+class NeedState(_Frozen):
+    id: int
+    feedback_id: int
+    request_id: int | None
+    excluded: bool  # « Pas une demande », « Sans suite » in rev 2 (`excluded_at` set)
+    statement: str  # René's words
+    # Rev 2 (0028, ADR-113, ADR-118): « Plus tard » (`later_at` set), the PO's own sentence, the kind, where
+    # it comes from.
+    later: bool = False
+    po_statement: str | None = None
+    kind: NeedKind = "feature"
+    origin: NeedOrigin = "reading"
+    # The whole row (rev 2, LN), which the stores read: its quotes, position and provenance, what the need
+    # operations check and the log keeps to put it back with its key. None only in a world built by hand.
+    row: NeedRow | None = None
+
+    @property
+    def key(self) -> str:
+        return need_key(self.id)
+
+    def whole(self) -> NeedRow:
+        """The row the log keeps; a world built by hand without it is a test's mistake."""
+        if self.row is None:
+            raise TargetNotFound(f"{self.key}: its row was not read")
+        return self.row
+
+    @property
+    def shown(self) -> str:
+        """The sentence every reader shows: the PO's when she set one, else René's."""
+        return shown(self.po_statement, self.statement)
+
+    def facts(self) -> dict[str, Any]:
+        """Where it is and whether it is set aside. « Plus tard » is named only when set, so a proposal or an
+        inverse written before it existed still finds the need as it saw it."""
+        facts: dict[str, Any] = {"request": self.request_id, "excluded": self.excluded}
+        return facts | {"later": True} if self.later else facts
+
+    def undo_facts(self) -> dict[str, Any]:
+        """Its facts, « plus tard » always named, and its words: what the need operations' undo checks."""
+        words = {"own": self.po_statement, "kind": self.kind}
+        quotes = {} if self.row is None else {"quotes": list(self.row.quotes)}
+        return self.facts() | {"later": self.later} | words | quotes
+
+
 class FeedbackState(_Frozen):
     """A feedback now, as `exclude` / `include` and the need operations read it (rev 2, ADR-113, ADR-118)."""
 
@@ -351,6 +413,9 @@ class FeedbackState(_Frozen):
         bool  # it addresses an AI (`suspicious_instruction`): nothing is written from its words (rule 11)
     )
     need_ids: tuple[int, ...]  # sorted
+    # The customer's words (rev 2, LN): what a quote of a split or an added need must copy (`not_verbatim`).
+    text: str = ""
+    last_position: int = -1  # its needs' highest `position` (-1: none): a new need takes the next one
 
     @property
     def key(self) -> str:
@@ -358,6 +423,9 @@ class FeedbackState(_Frozen):
 
     def facts(self) -> dict[str, Any]:
         return {"excluded": self.excluded, "needs": list(self.need_ids)}
+
+    def undo_facts(self) -> dict[str, Any]:
+        return self.facts()
 
 
 State = RequestState | ThemeState | NeedState | FeedbackState
@@ -371,6 +439,7 @@ class World:
     themes: Mapping[int, ThemeState] = field(default_factory=dict)
     needs: Mapping[int, NeedState] = field(default_factory=dict)
     feedback: Mapping[int, FeedbackState] = field(default_factory=dict)
+    run: int | None = None  # the latest analysis run, when an operation reads `LATEST_RUN`
 
     def request(self, request_id: int) -> RequestState:
         if (found := self.requests.get(request_id)) is None:
@@ -392,6 +461,12 @@ class World:
             raise TargetNotFound(f"{feedback_ref(feedback_id)} does not exist")
         return found
 
+    def latest_run(self) -> int:
+        """The run a new theme or a PO need names as its provenance; none yet: nothing was ever analysed."""
+        if self.run is None:
+            raise TargetNotFound("no analysis run yet")
+        return self.run
+
     def state(self, ref: str) -> State | None:
         """A row by the name an entry gives it (`REQ-34`, `TH-12`, `need:5`, `FB-382`); None when it does not
         exist."""
@@ -400,6 +475,8 @@ class World:
             return self.needs.get(ident)
         if kind == "feedback":
             return self.feedback.get(ident)
+        if kind == "run":
+            return None
         return self.requests.get(ident) if kind == "request" else self.themes.get(ident)
 
     def shown(self, ref: str) -> str:
@@ -408,16 +485,21 @@ class World:
         return found.naming.shown if isinstance(found, RequestState | ThemeState) else ref
 
 
-RefKind = Literal["request", "theme", "need", "feedback"]
+RefKind = Literal["request", "theme", "need", "feedback", "run"]
 
 
 def parse_ref(ref: str) -> tuple[RefKind, int]:
-    """The row an entry names: `need:5`, a feedback key (`FB-382`), or a target key (`REQ-34`, `TH-12`)."""
+    """The row an entry names: `need:5` or `BES-5`, a feedback key (`FB-382`), a target key (`REQ-34`,
+    `TH-12`), or the latest run (`run:latest`, id 0)."""
     if ref.startswith(NEED_PREFIX):
         return "need", int(ref.removeprefix(NEED_PREFIX))
+    if ref == LATEST_RUN:
+        return "run", 0
     parsed = parse_key(ref)
     if parsed is not None and parsed.type == "feedback":
         return "feedback", parsed.id
+    if parsed is not None and parsed.type == "need":
+        return "need", parsed.id
     target = Target.parse(ref)
     return target.type, target.id
 
@@ -516,6 +598,14 @@ class DeleteNeed:
 
 
 @dataclass(frozen=True)
+class FreezeReading:
+    """The PO corrected this feedback's needs (ADR-118): its reading is hers, so the next reading and « Reset
+    analysis » keep it (`feedback.reading_frozen_at`, set once, sticky as `Keep`)."""
+
+    feedback_id: int
+
+
+@dataclass(frozen=True)
 class SetNeedStatement:
     """The PO's own sentence for a need (None: back to René's)."""
 
@@ -589,12 +679,13 @@ Write = (
     | SetNeedStatement
     | SetNeedKind
     | SetNeedQuotes
+    | FreezeReading
     | SetRequestKind
     | SetBugStatus
     | SetSeverity
     | LinkStories
 )
-# The writes rev 2 adds: the store executes each with the operation that first writes it (see the docstring).
+# The writes rev 2 adds (see the docstring).
 REV2_WRITES: tuple[type[Write], ...] = (
     SetFeedbackOut,
     InsertTheme,
@@ -604,6 +695,7 @@ REV2_WRITES: tuple[type[Write], ...] = (
     SetNeedStatement,
     SetNeedKind,
     SetNeedQuotes,
+    FreezeReading,
     SetRequestKind,
     SetBugStatus,
     SetSeverity,
@@ -644,6 +736,8 @@ def write_json(write: Write) -> dict[str, Any]:
             return {"op": "need_kind", "ids": list(need_ids), "kind": kind}
         case SetNeedQuotes(need_id, quotes):
             return {"op": "need_quotes", "need": need_id, "quotes": list(quotes)}
+        case FreezeReading(feedback_id):
+            return {"op": "freeze", "feedback": feedback_id}
         case SetRequestKind(request_id, kind):
             return {"op": "request_kind", "request": request_id, "kind": kind}
         case SetBugStatus(request_id, status):
@@ -691,6 +785,8 @@ def _rev2_write_of(op: str, data: Mapping[str, Any]) -> Write:
         return SetNeedKind(tuple(int(i) for i in data["ids"]), _one_of(data["kind"], NEED_KINDS))
     if op == "need_quotes":
         return SetNeedQuotes(int(data["need"]), tuple(str(q) for q in data["quotes"]))
+    if op == "freeze":
+        return FreezeReading(int(data["feedback"]))
     if op == "request_kind":
         return SetRequestKind(int(data["request"]), _one_of(data["kind"], NEED_KINDS))
     if op == "bug_status":
@@ -784,7 +880,7 @@ def undo_refusal(inverse: Inverse | None, undone: bool, world: World) -> UndoRef
             continue
         if not expect.exists:
             return "changed_since"
-        facts = found.facts()
+        facts = found.undo_facts()
         if any(facts.get(name) != value for name, value in expect.facts.items()):
             return "changed_since"
     return None
@@ -874,6 +970,13 @@ class ChangeDetail(_Frozen):
     needs: int | None = None  # merge: the needs moved; delete: the needs set aside
     override_before: Override | None = None  # reprioritize: the request's override before (empty: none)
     override_after: Override | None = None  # reprioritize: the override it set
+    # Rev 2 (ADR-117). `before` / `after` carry the value that changed: a need's sentence (`edit_need`), a
+    # bug's status or severity, a request's kind.
+    feedback: str | None = None  # exclude, include: the feedback (FB-382); the need ops: the need's feedback
+    choice: NeedAside | None = None  # release, delete: « plus tard » or « sans suite », the PO's choice
+    requests: int | None = None  # create_theme: the requests it holds; merge_theme: the requests moved
+    note: str | None = None  # bug_status, bug_severity: the PO's reason or note
+    other: NeedNamed | None = None  # split_need: the new need; merge_needs: the need absorbed
 
 
 def named(key: str, data: Mapping[str, Any] | None) -> Named | None:

@@ -99,8 +99,8 @@ export function ProposalCard({
   const answerable = waiting && decidable;
   const rename = view.operation === "rename";
   const editable = rename || view.operation === "create";
-  // A new request exists once applied: until then its key names nothing to open.
-  const exists = view.operation !== "create" || view.status === "applied";
+  // A new request exists once applied: until then its key names nothing to open. A need (BES-n) has no panel yet.
+  const exists = (view.operation !== "create" || view.status === "applied") && target.type !== "need";
 
   return (
     <article className="flex flex-col gap-3 rounded-lg border bg-background p-3 text-sm">
@@ -111,7 +111,7 @@ export function ProposalCard({
           {exists ? (
             <button
               type="button"
-              onClick={() => openRef({ type: target.type, id: target.id })}
+              onClick={() => target.type !== "need" && openRef({ type: target.type, id: target.id })}
               aria-label={p.open(target.key)}
               aria-haspopup="dialog"
               {...{ [PANEL_TRIGGER]: "" }}
@@ -298,11 +298,12 @@ function EditForm({
   // A rename: René's title, checked against the one shown before it; a new request: René's title, checked against
   // itself (the PO's own must differ). As the API checks them.
   const proposed = view.operation === "create" ? (view.detail.subject?.title ?? "") : view.after;
+  const titled = view.target.type === "theme" ? "theme" : "request"; // only a rename or a create is edited
   const [text, setText] = useState(proposed);
-  const problem = titleProblem(text, view.target.type, view.operation === "create" ? proposed : view.before);
+  const problem = titleProblem(text, titled, view.operation === "create" ? proposed : view.before);
   const note =
     problem === "too_long"
-      ? t.changes.problems.too_long(MAX_TITLE[view.target.type])
+      ? t.changes.problems.too_long(MAX_TITLE[titled])
       : problem === "empty"
         ? t.changes.problems.empty
         : problem === "unchanged"
