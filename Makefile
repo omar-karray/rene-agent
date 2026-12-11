@@ -10,7 +10,7 @@ WAIT_TIMEOUT ?= 900
 env_value = $(shell grep -m1 '^$(1)=' .env 2>/dev/null | cut -d= -f2-)
 
 .DEFAULT_GOAL := help
-.PHONY: help setup release auth-activity auth-activity-help prereqs env bootstrap wait status doctor console llm-check secrets-rotate storage-check connectors-check pii-check \
+.PHONY: help user-add user-passwd users setup release auth-activity auth-activity-help prereqs env bootstrap wait status doctor console llm-check secrets-rotate storage-check connectors-check pii-check \
         up down restart ps logs build \
         migrate db-check embeddings-pull embeddings-reembed embeddings-parity \
         knowledge-index knowledge-check knowledge-eval \
@@ -91,6 +91,20 @@ build: ## Build our images
 migrate: ## Apply Alembic migrations + LangGraph's checkpoint tables, then the .env's sign-in accounts when missing (idempotent)
 	$(COMPOSE) exec copilot-api python -m app.db.migrate
 	$(COMPOSE) exec copilot-api python -m app.auth.accounts ensure-env
+
+# René's sign-in accounts (ADR-122) on the running stack. The password is asked twice in the terminal, never an
+# argument, never printed. NAME and EMAIL are optional; GROUP is admins or reviewers.
+user-add: ## Create a sign-in account: make user-add ACCOUNT=<username> GROUP=admins|reviewers [NAME="…"] [EMAIL=…]
+	@test -n "$(ACCOUNT)" || { echo 'usage: make user-add ACCOUNT=<username> GROUP=admins|reviewers [NAME="…"] [EMAIL=…]'; exit 2; }
+	$(COMPOSE) exec copilot-api python -m app.auth.accounts add "$(ACCOUNT)" --group "$(or $(GROUP),reviewers)" \
+	  $(if $(NAME),--name "$(NAME)") $(if $(EMAIL),--email "$(EMAIL)")
+
+user-passwd: ## A new password for an account (asked twice; its sessions end): make user-passwd ACCOUNT=<username>
+	@test -n "$(ACCOUNT)" || { echo 'usage: make user-passwd ACCOUNT=<username>'; exit 2; }
+	$(COMPOSE) exec copilot-api python -m app.auth.accounts passwd "$(ACCOUNT)"
+
+users: ## List the sign-in accounts (no password, no hash)
+	$(COMPOSE) exec -T copilot-api python -m app.auth.accounts list
 
 # Embeddings (ADR-055): EmbeddingGemma on the self-hosted model server by default (EMBEDDINGS_BACKEND=server),
 # in process as the fallback (EMBEDDINGS_BACKEND=local). The fallback's files are the only model download
