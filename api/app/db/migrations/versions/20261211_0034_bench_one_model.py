@@ -17,8 +17,8 @@ Written by hand to match `app/db/models.py::BenchSession` and `BenchAnswer` (no 
 autogenerate; `alembic check` confirms it on the stack). Downgrade deletes the rows again and restores the old
 columns (a slot `a`, a verdict per row cannot be rebuilt from a grade).
 
-Revision ID: 0033
-Revises: 0032 (provider deleted)
+Revision ID: 0034
+Revises: 0033 (a guided card replaced, layer 4a)
 Create Date: 2026-12-10
 """
 
@@ -27,8 +27,8 @@ from collections.abc import Sequence
 import sqlalchemy as sa
 from alembic import op
 
-revision: str = "0033"
-down_revision: str | None = "0032"
+revision: str = "0034"
+down_revision: str | None = "0033"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

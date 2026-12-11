@@ -1,4 +1,4 @@
-"""Migration 0033 (ADR-120, after the providers seal's 0032): a session is one model, the verdict a
+"""Migration 0034 (ADR-120, after layer 4a's 0033): a session is one model, the verdict a
 grade; the old A/B rows are deleted.
 
 Offline, as `tests/db/test_migrations.py` reads the history: the SQL `alembic upgrade --sql` would run, no
@@ -15,7 +15,7 @@ from app.db.migrate import alembic_config
 
 
 def _sql(monkeypatch: pytest.MonkeyPatch, down: bool = False) -> str:
-    """The SQL of 0032 → 0033 (or back, `down`): no connection is made in offline mode."""
+    """The SQL of 0033 → 0034 (or back, `down`): no connection is made in offline mode."""
     monkeypatch.setenv("DATABASE_URL", "postgresql+psycopg://user@db.invalid/copilot")
     get_settings.cache_clear()
     try:
@@ -23,9 +23,9 @@ def _sql(monkeypatch: pytest.MonkeyPatch, down: bool = False) -> str:
         config = alembic_config()
         config.output_buffer = buffer
         if down:
-            command.downgrade(config, "0033:0032", sql=True)
+            command.downgrade(config, "0034:0033", sql=True)
         else:
-            command.upgrade(config, "0032:0033", sql=True)
+            command.upgrade(config, "0033:0034", sql=True)
         return buffer.getvalue()
     finally:
         get_settings.cache_clear()
