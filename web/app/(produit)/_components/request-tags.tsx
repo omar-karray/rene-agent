@@ -1,4 +1,4 @@
-import { Badge } from "@/components/ui/badge";
+import { InfoChip } from "@/components/kit/info-chip";
 import type { Dictionary } from "@/lib/i18n/fr";
 
 /** A request's title opening its side panel, in a list that names it without the model's spark. */
@@ -8,8 +8,8 @@ export const TITLE_LINK =
 /** « signal isolé »: a request no theme carries, its reason in the tooltip. */
 export function IsolatedTag({ t }: { t: Dictionary }) {
   return (
-    <Badge variant="outline" title={t.ranking.isolatedHint} className="font-normal text-muted-foreground">
+    <InfoChip title={t.ranking.isolatedHint} className="font-normal">
       {t.ranking.isolated}
-    </Badge>
+    </InfoChip>
   );
 }

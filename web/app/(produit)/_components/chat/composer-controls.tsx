@@ -80,7 +80,7 @@ export function ModelChip({ chip, t }: { chip: ModelChipModel; t: Dictionary }) 
           type="button"
           aria-label={view.ariaLabel}
           title={view.title ?? undefined}
-          className="inline-flex h-5 min-w-0 items-center gap-1 rounded-full bg-ai-muted pr-1 pl-1.5 text-[11px] leading-none font-medium text-ai ring-1 ring-ai/15 transition-colors outline-none ring-inset hover:bg-ai/10 focus-visible:ring-2 focus-visible:ring-ai/60 data-[state=open]:bg-ai/10"
+          className="inline-flex h-5 min-w-0 items-center gap-1 rounded-full bg-ai-muted pr-1 pl-1.5 text-[11px] leading-5 font-medium text-ai ring-1 ring-ai/15 transition-colors outline-none ring-inset hover:bg-ai/10 focus-visible:ring-2 focus-visible:ring-ai/60 data-[state=open]:bg-ai/10"
         >
           <Sparkles className="size-3 shrink-0" aria-hidden />
           <span className="truncate">{view.label}</span>

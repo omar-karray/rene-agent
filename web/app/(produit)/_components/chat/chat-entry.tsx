@@ -231,7 +231,7 @@ function UserMessage({ entry, locale }: { entry: Extract<ChatEntry, { kind: "use
   const from = entry.context?.selection ?? null;
   return (
     <div className="flex flex-col items-end gap-1">
-      <p className="max-w-[85%] rounded-2xl rounded-br-md bg-foreground px-3 py-2 text-sm whitespace-pre-wrap text-background">
+      <p className="max-w-[85%] rounded-2xl rounded-br-md bg-bubble-user px-3 py-2 text-sm whitespace-pre-wrap text-foreground">
         {entry.text}
       </p>
       <span className="flex items-center gap-1 text-[11px] text-muted-foreground">

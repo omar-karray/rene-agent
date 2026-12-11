@@ -122,7 +122,7 @@ export function SkillChip({ chip, t }: { chip: SkillChipModel; t: Dictionary }) 
           aria-label={view.ariaLabel}
           data-skill-state={view.state}
           className={cn(
-            "inline-flex h-5 max-w-44 min-w-0 shrink items-center gap-1 rounded-full pr-1 pl-1.5 text-[11px] leading-none ring-1 ring-inset transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/60",
+            "inline-flex h-5 max-w-44 min-w-0 shrink items-center gap-1 rounded-full pr-1 pl-1.5 text-[11px] leading-5 ring-1 ring-inset transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/60",
             view.state === "none"
               ? "text-muted-foreground ring-border hover:bg-muted hover:text-foreground data-[state=open]:bg-muted data-[state=open]:text-foreground"
               : "bg-muted font-medium text-foreground ring-border hover:bg-foreground/10 data-[state=open]:bg-foreground/10",

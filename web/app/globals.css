@@ -29,6 +29,10 @@
   --color-gen-muted: var(--gen-muted);
   /* The page under the surfaces (cards, panes, the chat window are `bg-background`). */
   --color-canvas: var(--canvas);
+  /* The PO's bubble in a chat: a fill one step off the window, no border (a bordered bubble reads as the tool block), never
+     the inverted look, which only the main action keeps (the owner's pick, 2026-12-11). Informative chips draw no token of
+     their own: `border-border` and `text-muted-foreground` (InfoChip, components/kit/info-chip.tsx). */
+  --color-bubble-user: var(--bubble-user);
   /* Signals (app/(produit)/_components/status.tsx maps meanings to them): ink for text, a subtle tint, a hairline,
      and a solid dot or mark. */
   --color-warn: var(--warn);
@@ -128,6 +132,8 @@
   --ai: #6550c4;
   --ai-foreground: #ffffff;
   --ai-muted: #f5f3fd;
+  /* The PO's bubble, light: a cool grey one step off the white window (1.13:1), the foreground on it at 17.6:1. */
+  --bubble-user: #f1f1f3;
   /* The generators' ink: Tailwind's amber 700, 5.0:1 on white and 4.7:1 on its tint (AA), white text on it at 5.0:1. */
   --gen: #b45309;
   --gen-foreground: #ffffff;
@@ -215,6 +221,9 @@
   --ai: #a898f5;
   --ai-foreground: #15112b;
   --ai-muted: #1e1a30;
+  /* The PO's bubble, dark: two steps lighter than the window (1.28:1; #26262a, 1.23:1, read too faint without a border),
+     the foreground on it at 12.3:1. */
+  --bubble-user: #29292e;
   /* The generators' ink on dark: amber 400 (11.1:1 on a surface, 9.9:1 on its tint), near-black text on it (10.9:1). */
   --gen: #fbbf24;
   --gen-foreground: #1c1406;

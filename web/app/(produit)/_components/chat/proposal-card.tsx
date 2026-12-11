@@ -5,7 +5,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, Ban, Check, Clock, Pencil, RotateCcw, Undo2, X, type LucideIcon } from "lucide-react";
 import { useT } from "@/components/locale";
 import { ObjectKey } from "@/components/object-key";
-import { Badge } from "@/components/ui/badge";
+import { InfoChip } from "@/components/kit/info-chip";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -169,7 +169,7 @@ export function ProposalCard({
             </span>
           )}
         </h3>
-        <Badge variant={waiting ? "secondary" : "outline"}>{p.statuses[view.status]}</Badge>
+        <InfoChip>{p.statuses[view.status]}</InfoChip>
       </header>
 
       {/* « Remplacée »: René's own card for that need, below in the thread, is the one to decide. */}
@@ -179,7 +179,7 @@ export function ProposalCard({
 
       {answerable && editing === null && (
         <>
-          <p className="rounded-md bg-muted/60 px-2 py-1.5 text-xs">{p.waiting}</p>
+          <InfoChip className="self-start">{p.waiting}</InfoChip>
           <footer className="flex flex-wrap items-center gap-2">
             {buttons.map((button) => {
               const Icon = ICONS[button];

@@ -24,7 +24,7 @@ import { ObjectHover } from "./object-hover";
  */
 
 export const CHIP =
-  "inline-flex h-5 max-w-64 min-w-0 shrink-0 items-baseline gap-1 rounded-md border bg-muted/40 px-1.5 text-xs leading-5 whitespace-nowrap";
+  "inline-flex h-5 max-w-64 min-w-0 shrink-0 items-baseline gap-1 rounded-md border bg-muted/40 px-1.5 text-xs leading-[18px] whitespace-nowrap";
 /** A chip that opens something: the hover and focus states. */
 const CHIP_LINK =
   "cursor-pointer align-baseline transition-colors outline-none hover:border-foreground/40 hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50";

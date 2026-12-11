@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, PencilLine, X } from "lucide-react";
 import { useT } from "@/components/locale";
-import { Badge } from "@/components/ui/badge";
+import { InfoChip } from "@/components/kit/info-chip";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { invalidateAfterWrite } from "@/lib/changes";
@@ -47,7 +47,7 @@ export function StoryCard({ storyId }: { storyId: number }) {
         <h3 className="font-semibold leading-snug" lang="fr">{body.title}</h3>
         <span className="flex items-center gap-1.5">
           <AiChip by={generated_by} />
-          <Badge variant={status === "draft" ? "secondary" : "outline"}>{s.statuses[status]}</Badge>
+          <InfoChip>{s.statuses[status]}</InfoChip>
         </span>
       </header>
       <AiBlock className="flex flex-col gap-3">
