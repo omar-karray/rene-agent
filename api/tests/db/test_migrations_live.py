@@ -256,7 +256,7 @@ def check_constraints(engine: Engine) -> None:
             "VALUES (:id, 'rename', '[]', '{}', '{}', '{}', :status)"
         )
         assert not refused(c, card, id=N + 20, status="done")
-        assert refused(c, card, id=N + 21, status="forgotten")
+        assert refused(c, card, id=N + 21, status="lost")
         # LU (ADR-116): one claim per feedback, its times in order, gone with its feedback
         claim = "INSERT INTO feedback_claim (feedback_id, username, claimed_at, active_at) VALUES "
         later = AT + timedelta(minutes=5)
