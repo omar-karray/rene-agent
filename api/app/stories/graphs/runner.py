@@ -3,9 +3,16 @@ draft-story tool import.
 
 Each invocation of the `story` graph (a draft, a decision, a retried push) is a `run` with its steps and model
 calls, on the console's model for the graph (ADR-062), with the API's shared checkpointer. `start_story` keeps
-v1's signature exactly (René's tool calls it; `tests/stories/test_packages_contract.py` pins it) and goes
-through the in-flight registry (`inflight.py`, D7): a request with a draft running joins it, one with a draft
-waiting for the PO gets that draft back, never a second one.
+v1's signature (René's tool calls it; `tests/stories/test_packages_contract.py` pins it) and goes through the
+in-flight registry (`inflight.py`, D7): a request with a draft running joins it, one with a draft waiting for
+the PO gets that draft back. A request may hold several stories (rev 2, ADR-114): `another=True` drafts a
+new one beside the waiting ones (« une autre story pour REQ-m »), still joining a draft in flight.
+
+A soft delete (rev 2, ADR-114): `delete_story` marks a draft or a rejected story deleted, never one approved
+or sent (`NotDeletable`, with the reason), nor one whose draft is still being written (`DraftInProgress`);
+its thread stays parked, and `resume_story` refuses it
+(`StoryDeleted`). `restore_story` is its undo, refused once the story's request is gone (`NotRestorable`,
+« sans demande »). Both take the story's lock, so a delete never races the PO's approval.
 
 A push that fails at Plane (D6) is not an error of the invocation: the story is `approved` with its
 `push_error`, the outcome says so, and the run is recorded as failed. `retry_push` runs the same thread again
@@ -79,6 +86,23 @@ class NotWaiting(RuntimeError):
 
 class NotRetryable(RuntimeError):
     """The story has no failed push to retry (not approved, or pushed already)."""
+
+
+class StoryDeleted(RuntimeError):
+    """The PO deleted the story: its parked thread is not resumed (restore it first)."""
+
+
+class NotDeletable(RuntimeError):
+    """The story was approved or sent to Plane: it stays (ADR-114)."""
+
+
+class DraftInProgress(RuntimeError):
+    """The story's draft is still being written (critique, revision, estimate): it is not deleted until it
+    reaches the PO's review."""
+
+
+class NotRestorable(RuntimeError):
+    """The deleted story's request was deleted after it: it stays deleted, « sans demande »."""
 
 
 def check_edits(decision: ReviewDecision, persona_ids: frozenset[str]) -> None:
@@ -252,14 +276,19 @@ async def _waiting_draft(context: StoriesContext, request_id: int) -> StoryOutco
 
 
 async def start_story(
-    context: StoriesContext, request_id: int, *, watchers: Sequence[BaseCallbackHandler] = ()
+    context: StoriesContext,
+    request_id: int,
+    *,
+    another: bool = False,
+    watchers: Sequence[BaseCallbackHandler] = (),
 ) -> StoryOutcome:
     """Draft a story for the request; the graph pauses at the review (`waiting`). Joins the request's draft in
-    flight, or returns its waiting one (D7). `watchers` are extra callback handlers on the run (René follows
-    the draft's steps with one). Raises `RequestNotFound`, `NotAStory`, `LLMUnavailable`, `LLMOutputError`."""
+    flight, or returns its newest waiting one (D7), unless `another` asks for a new story beside it.
+    `watchers` are extra callback handlers on the run (René follows the draft's steps with one). Raises
+    `RequestNotFound`, `NotAStory`, `LLMUnavailable`, `LLMOutputError`."""
 
     async def start() -> StoryOutcome:
-        if (waiting := await _waiting_draft(context, request_id)) is not None:
+        if not another and (waiting := await _waiting_draft(context, request_id)) is not None:
             return waiting
         thread_id = f"story-{uuid4().hex}"
         graph_input: StoryState = {
@@ -278,6 +307,8 @@ async def resume_story(context: StoriesContext, story_id: int, decision: ReviewD
     check_edits(decision, context.drafter.persona_ids)
     async with _lock(story_id):
         record, waiting = await waiting_story(context, story_id)
+        if record.deleted_at is not None:
+            raise StoryDeleted(f"story {story_id} is deleted: restore it before deciding")
         if not waiting:
             raise NotWaiting(f"story {story_id} is {record.status}, not waiting for a review")
         return await _invoke(context, Command(resume=decision.model_dump(mode="json")), record.thread_id)
@@ -287,9 +318,7 @@ async def retry_push(context: StoriesContext, story_id: int) -> StoryOutcome:
     """`POST /stories/{id}/push`: the same thread re-invoked from its failed `push_to_plane` (D6). Only an
     approved story with a `push_error` (`NotRetryable` otherwise); one work item, never two."""
     async with _lock(story_id):
-        record = await context.store.get_story(story_id)
-        if record is None:
-            raise StoryNotFound(f"story {story_id} does not exist")
+        record = await _record(context, story_id)
         snapshot = await _graph(context).aget_state(_config(record.thread_id))
         pending = tuple(snapshot.next) == (PUSH_NODE,)  # only a thread past `approve` waits there
         if record.status != "approved" or record.push_error is None or not pending:
@@ -298,12 +327,61 @@ async def retry_push(context: StoriesContext, story_id: int) -> StoryOutcome:
 
 
 async def waiting_story(context: StoriesContext, story_id: int) -> tuple[StoryRecord, bool]:
-    """The story row and whether its thread is paused at the review (`StoryNotFound`)."""
+    """The story row and whether it waits for the PO's review: its thread paused there, and the story not
+    deleted (a deleted one's thread stays parked, waiting for nothing). `StoryNotFound`."""
+    record = await _record(context, story_id)
+    if record.deleted_at is not None:
+        return record, False
+    snapshot = await _graph(context).aget_state(_config(record.thread_id))
+    return record, bool(snapshot.interrupts)
+
+
+async def delete_story(context: StoriesContext, story_id: int) -> StoryRecord:
+    """Soft-deletes a draft or a rejected story (`story.deleted`); a deleted one is answered as it is.
+    `StoryNotFound`; `NotDeletable` for a story approved or sent, with its Plane item when it has one;
+    `DraftInProgress` while its draft is being written (a regenerate holds the story's lock already)."""
+    async with _lock(story_id):
+        record = await _record(context, story_id)
+        if record.deleted_at is not None:
+            return record
+        if record.status in ("approved", "pushed"):
+            sent = f", sent to Plane as {record.plane_issue_id}" if record.plane_issue_id else ""
+            raise NotDeletable(f"story {story_id} is {record.status}{sent}: it cannot be deleted")
+        if await _being_drafted(context, record):
+            raise DraftInProgress(
+                f"story {story_id} is still being drafted: delete it once it waits for review"
+            )
+        await context.store.delete_story(story_id)
+        return await _record(context, story_id)
+
+
+async def restore_story(context: StoriesContext, story_id: int) -> StoryRecord:
+    """The delete's undo: the story is back where it stood (a waiting draft waits again, its thread was
+    parked). A live one is answered as it is. `StoryNotFound`; `NotRestorable` when its request is gone."""
+    async with _lock(story_id):
+        record = await _record(context, story_id)
+        if record.deleted_at is None:
+            return record
+        if record.request_id is None:
+            raise NotRestorable(f"story {story_id} lost its request, deleted after it: it stays deleted")
+        await context.store.restore_story(story_id)
+        return await _record(context, story_id)
+
+
+async def _being_drafted(context: StoriesContext, record: StoryRecord) -> bool:
+    """A draft of its request is in flight (`IN_FLIGHT`) and this story's thread has not reached the review
+    yet: it is the one being written (an older draft of the request already waits at its interrupt)."""
+    if record.status != "draft" or record.request_id is None or not IN_FLIGHT.running(record.request_id):
+        return False
+    return not (await _graph(context).aget_state(_config(record.thread_id))).interrupts
+
+
+async def _record(context: StoriesContext, story_id: int) -> StoryRecord:
+    """The story's row, a deleted one included (`StoryNotFound`)."""
     record = await context.store.get_story(story_id)
     if record is None:
         raise StoryNotFound(f"story {story_id} does not exist")
-    snapshot = await _graph(context).aget_state(_config(record.thread_id))
-    return record, bool(snapshot.interrupts)
+    return record
 
 
 async def list_stories(
@@ -345,7 +423,9 @@ async def plane_preview(
 ) -> PlanePreview:
     """Exactly what Plane would receive if the PO approved the story as it stands (`push_to_plane`'s own
     payload, with the request's plan category now)."""
-    category = await context.category(record.request_id) if context.category is not None else None
+    category = None  # a deleted story whose request is gone has no plan category
+    if context.category is not None and record.request_id is not None:
+        category = await context.category(record.request_id)
     estimate = record.estimate if isinstance(record.estimate, Estimate) else None
     item = plane_payload(
         record.id,

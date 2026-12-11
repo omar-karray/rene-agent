@@ -1076,7 +1076,8 @@ async def load_facts(data: SqlAssistantData) -> Facts:  # pragma: no cover  (run
             )
         ).all()
         evidence = (await s.execute(select(Evidence.request_id, Evidence.feedback_id))).all()
-        stories = (await s.execute(select(Story.id, Story.request_id, Story.status))).all()
+        live_stories = select(Story.id, Story.request_id, Story.status).where(Story.deleted_at.is_(None))
+        stories = (await s.execute(live_stories)).all()  # a deleted story is gone (ADR-114)
         accounts = (await s.scalars(select(Account))).all()
         sections = (
             await s.execute(

@@ -70,6 +70,8 @@ OPEN: dict[tuple[str, str], str] = {
     ("POST", "/stories/batch"): "product: stories drafted in a batch",
     ("POST", "/stories/{story_id}/resume"): "product: the PO's approval (the interrupt, rule 4)",
     ("POST", "/stories/{story_id}/push"): "product: a push to Plane again",
+    ("DELETE", "/stories/{story_id}"): "product: the PO deletes a draft or a rejected story (soft, ADR-114)",
+    ("POST", "/stories/{story_id}/restore"): "product: the delete's undo (ADR-114)",
     ("POST", "/digest/send"): "product: Home's weekly digest",
     # ── Neither: their own protection, or no change.
     ("POST", "/webhooks/plane"): "Plane's webhook: its own HMAC signature, from inside the stack (no gate)",

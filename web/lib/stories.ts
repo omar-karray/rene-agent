@@ -7,16 +7,19 @@
 import type { BatchReport, StoryListItem, StoryStatus, UserStory } from "./product";
 
 /**
- * Where a story stands for the PO: its status, with two states of its own. `waiting`: a draft paused at the review;
- * `push_failed`: approved, the push to Plane failed (« Validée, envoi à reprendre »).
+ * Where a story stands for the PO: its status, with three states of its own. `waiting`: a draft paused at the review;
+ * `push_failed`: approved, the push to Plane failed (« Validée, envoi à reprendre »); `deleted`: the PO deleted it
+ * (rev 2, ADR-114), read by id only, since it leaves every list.
  */
-export type StoryState = StoryStatus | "waiting" | "push_failed";
+export type StoryState = StoryStatus | "waiting" | "push_failed" | "deleted";
 
 export function storyState(story: {
   status: StoryStatus;
   waiting?: boolean;
   push_error?: string | null;
+  deleted_at?: string | null;
 }): StoryState {
+  if (story.deleted_at) return "deleted";
   if (story.waiting) return "waiting";
   if (story.status === "approved" && story.push_error) return "push_failed";
   return story.status;

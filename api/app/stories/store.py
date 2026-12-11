@@ -7,9 +7,15 @@ fake (`tests/stories/support/fakes.py`). What a draft reads of the request is `b
   or the push's error), so the row always matches the thread. `invest` and `estimate` hold the result or a
   `StepFailure`.
 - A failed push keeps the story `approved` with `push_error`; a later successful push clears it (D6).
-- Activity (ADR-064): `story.drafted` (actor `rene`, or `pipeline` in a batch), `story.approved` and
-  `story.rejected` (actor `po`), `story.pushed`, each staged in the update's transaction.
-- `rejected_request_ids`: the requests whose latest story the PO rejected (the batch skips them, S3/S5).
+- The PO's edit at the review (`edit_story`, rev 2, ADR-114): the PO's words, saved while the story waits.
+- A soft delete (`delete_story`, rev 2, ADR-114): `deleted_at` on a draft or a rejected story only (an SQL
+  guard, beside the `deleted_unsent` CHECK); `restore_story` clears it while the story still has its request
+  (`live_has_request`). A deleted story leaves every list here (`list_stories`, `rejected_request_ids`);
+  `get_story` still reads it by id, marked, so the runner can refuse it and a screen can say it is gone.
+- Activity (ADR-064): `story.drafted` (actor `rene`, or `pipeline` in a batch), `story.approved`,
+  `story.rejected`, `story.edited` and `story.deleted` (actor `po`), `story.pushed` and `story.push_failed`,
+  each staged in the write's transaction. A restore has no kind of its own (the vocabulary has none yet).
+- `rejected_request_ids`: the requests whose latest live story the PO rejected (the batch skips them, S3/S5).
 - Runs: a story's invocation is a run of graph `stories`; a batch is a run of graph `draft_stories` (S3),
   opened with `start_run(…, graph=)`. `open_runs` names the runs going on among some graphs (a batch waits
   for the runs that use the model), `last_run` the latest run of a graph (the latest batch's report).
@@ -18,7 +24,8 @@ The names René's draft-story tool imports (`Status`, `StoryRow`, `RequestNotFou
 shapes: `tests/stories/test_packages_contract.py` pins them.
 """
 
-from collections.abc import Collection
+from collections.abc import Callable, Collection
+from datetime import datetime
 from typing import Any, Literal, Protocol
 
 from pydantic import BaseModel, ConfigDict
@@ -26,6 +33,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.activity.log import stage
+from app.core.clock import now
 from app.db import runs
 from app.db.models import Run, Story, StoryStatus
 from app.domain.activity import NewEvent
@@ -61,7 +69,7 @@ class StoryRecord(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     id: int
-    request_id: int
+    request_id: int | None  # None only on a deleted story whose request was deleted after it (0029)
     thread_id: str
     status: Status
     story: UserStory
@@ -74,6 +82,7 @@ class StoryRecord(BaseModel):
     drafted_run_id: int | None = None
     batch_run_id: int | None = None
     parent_story_id: int | None = None
+    deleted_at: datetime | None = None  # soft-deleted (rev 2, ADR-114): out of every list, no decision
 
 
 class StoryRow(BaseModel):
@@ -127,16 +136,39 @@ class StoriesStore(Protocol):
         new draft is not the story they were about); values given in the same call are then saved."""
         ...
 
-    async def get_story(self, story_id: int) -> StoryRecord | None: ...
+    async def edit_story(
+        self,
+        story_id: int,
+        story: UserStory,
+        *,
+        invest: InvestVerdict | None = None,
+        estimate: Estimate | None = None,
+    ) -> None:
+        """The PO's words saved at the review, with `story.edited` staged; `invest` and `estimate`, when
+        given, replace the stored ones (the graph marks them stale)."""
+        ...
+
+    async def delete_story(self, story_id: int) -> bool:
+        """Marks a live draft or rejected story deleted, with `story.deleted` staged; False when no row was
+        marked (no such story, deleted already, or approved or sent)."""
+        ...
+
+    async def restore_story(self, story_id: int) -> bool:
+        """Clears a deleted story's mark while it still has its request; False when none was restored."""
+        ...
+
+    async def get_story(self, story_id: int) -> StoryRecord | None:
+        """A story with a thread, by id: a deleted one too (`deleted_at`)."""
+        ...
 
     async def list_stories(
         self, status: Status | None = None, request_id: int | None = None
     ) -> list[StoryRow]:
-        """Stories with a thread, newest first, optionally of one status and/or of one request."""
+        """Live stories with a thread, newest first, optionally of one status and/or of one request."""
         ...
 
     async def rejected_request_ids(self) -> set[int]:
-        """The requests whose newest story (with a thread) the PO rejected."""
+        """The requests whose newest live story (with a thread) the PO rejected."""
         ...
 
     async def start_run(self, provider: str, model: str, graph: str = GRAPH_NAME) -> int: ...
@@ -164,33 +196,46 @@ def invest_passed(invest: dict[str, Any] | None) -> bool | None:
     return bool(invest["passed"])
 
 
+Told = Status | Literal["drafted", "edited", "deleted", "push_failed"]  # what a story event tells
 EVENT_OF: dict[str, ActivityType] = {
     "drafted": "story.drafted",
     "approved": "story.approved",
     "rejected": "story.rejected",
     "pushed": "story.pushed",
+    "edited": "story.edited",
+    "deleted": "story.deleted",
+    "push_failed": "story.push_failed",
 }
 TOLD_STATUSES = frozenset({"approved", "pushed", "rejected"})  # the status changes an event tells
 
 
 def story_event(
-    status: Status | Literal["drafted"],
+    told: Told,
     story_id: int,
-    request_id: int,
+    request_id: int | None,
     plane_issue_id: str | None = None,
     actor: ActivityActor = "po",
 ) -> NewEvent:
-    """`story.drafted` / `story.approved` / `story.rejected` / `story.pushed`: the story and its request by
-    key; a push keeps Plane's item id. The PO approves and rejects at the `interrupt()`, and the push follows
-    her approval; René drafts (`pipeline` when a batch started the draft)."""
-    refs = (format_key("story", story_id), format_key("request", request_id))
+    """`story.<told>`: the story and its request by key (only a story deleted with its request has none); a
+    push keeps Plane's item id. The PO approves, rejects, edits and deletes; the push follows the PO's
+    approval, and a failed one is told too; René drafts (`pipeline` when a batch started the draft)."""
+    refs: tuple[str, ...] = (format_key("story", story_id),)
+    if request_id is not None:
+        refs += (format_key("request", request_id),)
     data = {"plane_issue_id": plane_issue_id} if plane_issue_id else {}
-    return NewEvent(EVENT_OF[status], actor, refs=refs, data=data)
+    return NewEvent(EVENT_OF[told], actor, refs=refs, data=data)
+
+
+LIVE = Story.deleted_at.is_(None)  # every list and count reads live stories only (ADR-114)
+DELETABLE = (StoryStatus.DRAFT, StoryStatus.REJECTED)  # never one approved or sent (`deleted_unsent`)
 
 
 class SqlStoriesStore:
-    def __init__(self, sessions: async_sessionmaker[AsyncSession]) -> None:
+    def __init__(
+        self, sessions: async_sessionmaker[AsyncSession], clock: Callable[[], datetime] = now
+    ) -> None:
         self._sessions = sessions
+        self._clock = clock  # the demo clock (`DEMO_NOW`, rule 13): what a delete is dated
 
     async def create_story(
         self,
@@ -254,9 +299,57 @@ class SqlStoriesStore:
             return
         async with self._sessions() as session, session.begin():
             saved = update(Story).where(Story.id == story_id).values(**values).returning(Story.request_id)
-            request_id = (await session.execute(saved)).scalar_one_or_none()
-            if request_id is not None and status in TOLD_STATUSES:  # the graph sets each status once
-                await stage(session, story_event(status, story_id, request_id, plane_issue_id))
+            found = (await session.execute(saved)).one_or_none()
+            if found is None:
+                return
+            if status in TOLD_STATUSES:  # the graph sets each status once
+                await stage(session, story_event(status, story_id, found.request_id, plane_issue_id))
+            if push_error is not None:
+                await stage(session, story_event("push_failed", story_id, found.request_id))
+
+    async def edit_story(
+        self,
+        story_id: int,
+        story: UserStory,
+        *,
+        invest: InvestVerdict | None = None,
+        estimate: Estimate | None = None,
+    ) -> None:
+        values: dict[str, Any] = {"payload": story.model_dump(mode="json")}
+        if invest is not None:
+            values["invest"] = invest.model_dump(mode="json")
+        if estimate is not None:
+            values["estimate"] = estimate.model_dump(mode="json")
+        async with self._sessions() as session, session.begin():
+            saved = update(Story).where(Story.id == story_id).values(**values).returning(Story.request_id)
+            found = (await session.execute(saved)).one_or_none()
+            if found is not None:
+                await stage(session, story_event("edited", story_id, found.request_id))
+
+    async def delete_story(self, story_id: int) -> bool:
+        marked = (
+            update(Story)
+            .where(Story.id == story_id, LIVE, Story.status.in_(DELETABLE))
+            .values(deleted_at=self._clock())
+            .returning(Story.request_id)
+        )
+        async with self._sessions() as session, session.begin():
+            found = (await session.execute(marked)).one_or_none()
+            if found is None:
+                return False
+            await stage(session, story_event("deleted", story_id, found.request_id))
+            return True
+
+    async def restore_story(self, story_id: int) -> bool:
+        cleared = (
+            update(Story)
+            .where(Story.id == story_id, Story.deleted_at.is_not(None), Story.request_id.is_not(None))
+            .values(deleted_at=None)
+            .returning(Story.id)
+        )
+        async with self._sessions() as session, session.begin():
+            # TODO(rev 2 layer 2): stage `story.restored` here once the activity vocabulary has it.
+            return (await session.execute(cleared)).one_or_none() is not None
 
     async def get_story(self, story_id: int) -> StoryRecord | None:
         async with self._sessions() as session:
@@ -279,13 +372,14 @@ class SqlStoriesStore:
                     "drafted_run_id": row.drafted_run_id,
                     "batch_run_id": row.batch_run_id,
                     "parent_story_id": row.parent_story_id,
+                    "deleted_at": row.deleted_at,
                 }
             )
 
     async def list_stories(
         self, status: Status | None = None, request_id: int | None = None
     ) -> list[StoryRow]:
-        query = select(Story).where(Story.thread_id.is_not(None)).order_by(Story.id.desc())
+        query = select(Story).where(Story.thread_id.is_not(None), LIVE).order_by(Story.id.desc())
         if status is not None:
             query = query.where(Story.status == status)
         if request_id is not None:
@@ -306,13 +400,13 @@ class SqlStoriesStore:
                 batch_run_id=row.batch_run_id,
             )
             for row in rows
-            if row.request_id is not None  # NULL: a deleted story whose request is gone (rev 2, 0029)
+            if row.request_id is not None  # a live story always has one (`live_has_request`)
         ]
 
     async def rejected_request_ids(self) -> set[int]:
-        newest = (  # one row per request: its newest story with a thread, as `list_stories` lists them
+        newest = (  # one row per request: its newest live story with a thread, as `list_stories` lists them
             select(Story.request_id, Story.status)
-            .where(Story.thread_id.is_not(None))
+            .where(Story.thread_id.is_not(None), LIVE)
             .distinct(Story.request_id)
             .order_by(Story.request_id, Story.id.desc())
         )
@@ -321,7 +415,7 @@ class SqlStoriesStore:
         return {
             request_id
             for request_id, status in rows
-            if status == StoryStatus.REJECTED and request_id is not None  # NULL: see `list_stories`
+            if status == StoryStatus.REJECTED and request_id is not None  # a live story has one
         }
 
     async def start_run(self, provider: str, model: str, graph: str = GRAPH_NAME) -> int:

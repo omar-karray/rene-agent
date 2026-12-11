@@ -57,6 +57,7 @@ const STATE_SIGNAL: Record<StoryState, Signal> = {
   approved: "ok",
   pushed: "ok",
   rejected: "quiet",
+  deleted: "quiet",
 };
 
 /** What a story's decision changes on screen: the story, the lists, its request's stories and Effort. */
@@ -260,12 +261,16 @@ function StoryWorkspace({
     <section className="flex flex-col gap-4" aria-label={s.heading}>
       <div className="flex flex-wrap items-center gap-2">
         <SignalBadge signal={STATE_SIGNAL[state]}>{s.state[state]}</SignalBadge>
-        <PanelLink
-          to={{ kind: "request", id: view.request_id }}
-          className="rounded text-sm text-muted-foreground underline-offset-4 outline-none hover:text-foreground hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
-        >
-          {s.request} <TitledKey type="request" id={view.request_id} />
-        </PanelLink>
+        {view.request_id == null ? (
+          <span className="text-sm text-muted-foreground">{s.noRequest}</span>
+        ) : (
+          <PanelLink
+            to={{ kind: "request", id: view.request_id }}
+            className="rounded text-sm text-muted-foreground underline-offset-4 outline-none hover:text-foreground hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+          >
+            {s.request} <TitledKey type="request" id={view.request_id} />
+          </PanelLink>
+        )}
         {view.parent_story_id != null && (
           <PanelLink
             to={{ kind: "story", id: view.parent_story_id }}

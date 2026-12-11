@@ -289,18 +289,19 @@ OnStep = Callable[[str], Awaitable[None]]  # told the name of each stories-graph
 
 
 class StoryDrafts(Protocol):
-    """The stories graph as `draft_story` reaches it."""
+    """The stories graph as `draft_story` reaches it. A request may hold several stories (ADR-114)."""
 
-    async def waiting_for(self, request_id: int) -> StoryCard | None:
-        """The newest draft of this request still waiting for the PO, if any (no model call)."""
+    async def waiting(self, request_id: int) -> list[StoryCard]:
+        """The request's drafts still waiting for the PO, newest first (no model call)."""
         ...
 
-    async def draft(self, request_id: int, on_step: OnStep) -> StoryCard:
-        """Draft a story (model calls); it waits for the PO's review. `on_step(node)` follows the steps."""
+    async def draft(self, request_id: int, on_step: OnStep, *, another: bool = False) -> StoryCard:
+        """Draft a story (model calls); it waits for the PO's review. `on_step(node)` follows the steps. A
+        waiting draft of the request is handed back instead, unless `another` asks for a new one beside it."""
         ...
 
     async def card(self, story_id: int) -> StoryCard | None:
-        """Where the story stands; None: no such story."""
+        """Where the story stands; None: no such story, or the PO deleted it."""
         ...
 
 

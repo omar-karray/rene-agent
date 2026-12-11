@@ -4,7 +4,8 @@ signatures.
 
 - `MemoryBasisStore`: the requests a test sets, as a draft reads them; `RequestNotFound` otherwise.
 - `MemoryStoriesStore`: story rows with their basis, runs (open until finished, of the graph they were opened
-  for) and push errors; the activity it would stage is kept in `events` (type, story id).
+  for), push errors and soft deletes (a deleted row leaves the lists; `request_gone` stands for its request
+  deleted after it); the activity it would stage is kept in `events` (type, story id).
 - `FakePlane`: work items with Plane's 409 on a taken external id, labels found or created by name, and a
   switch that fails the next creates (`fail_next`), for the retried push (D6).
 - `MemoryExports`: storage keys and bytes.
@@ -105,9 +106,53 @@ class MemoryStoriesStore:
         self.records[story_id] = record.model_copy(update=update)
         if status in ("approved", "pushed", "rejected") and status != record.status:
             self.events.append((f"story.{status}", story_id))
+        if push_error is not None:
+            self.events.append(("story.push_failed", story_id))
+
+    async def edit_story(
+        self,
+        story_id: int,
+        story: UserStory,
+        *,
+        invest: InvestVerdict | None = None,
+        estimate: Estimate | None = None,
+    ) -> None:
+        update: dict[str, Any] = {"story": story}
+        if invest is not None:
+            update["invest"] = invest
+        if estimate is not None:
+            update["estimate"] = estimate
+        self.records[story_id] = self.records[story_id].model_copy(update=update)
+        self.events.append(("story.edited", story_id))
+
+    async def delete_story(self, story_id: int) -> bool:
+        record = self.records.get(story_id)
+        if record is None or record.deleted_at is not None or record.status not in ("draft", "rejected"):
+            return False
+        self.records[story_id] = record.model_copy(update={"deleted_at": NOW})
+        self.events.append(("story.deleted", story_id))
+        return True
+
+    async def restore_story(self, story_id: int) -> bool:
+        record = self.records.get(story_id)
+        if record is None or record.deleted_at is None or record.request_id is None:
+            return False
+        self.records[story_id] = record.model_copy(update={"deleted_at": None})
+        return True
+
+    def request_gone(self, request_id: int) -> None:
+        """Its request deleted (`ON DELETE SET NULL`): only its deleted stories may lose it (the CHECK)."""
+        for story_id, record in self.records.items():
+            if record.request_id == request_id:
+                assert record.deleted_at is not None, "a live story holds its request (`removable`)"
+                self.records[story_id] = record.model_copy(update={"request_id": None})
 
     async def get_story(self, story_id: int) -> StoryRecord | None:
         return self.records.get(story_id)
+
+    def _live(self) -> list[StoryRecord]:
+        live = [r for r in self.records.values() if r.deleted_at is None and r.request_id is not None]
+        return sorted(live, key=lambda r: r.id)
 
     async def list_stories(
         self, status: Status | None = None, request_id: int | None = None
@@ -125,7 +170,8 @@ class MemoryStoriesStore:
                 push_error=r.push_error,
                 batch_run_id=r.batch_run_id,
             )
-            for r in sorted(self.records.values(), key=lambda r: r.id, reverse=True)
+            for r in reversed(self._live())
+            if r.request_id is not None  # a live story has one (`_live`): told to the type checker
         ]
         return [
             row
@@ -135,10 +181,10 @@ class MemoryStoriesStore:
         ]
 
     async def rejected_request_ids(self) -> set[int]:
-        latest: dict[int, StoryRecord] = {}
-        for record in sorted(self.records.values(), key=lambda r: r.id):
+        latest: dict[int | None, StoryRecord] = {}
+        for record in self._live():
             latest[record.request_id] = record
-        return {rid for rid, r in latest.items() if r.status == "rejected"}
+        return {rid for rid, r in latest.items() if r.status == "rejected" and rid is not None}
 
     async def start_run(self, provider: str, model: str, graph: str = GRAPH_NAME) -> int:
         run_id = len(self.runs) + 1

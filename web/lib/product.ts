@@ -408,7 +408,8 @@ export type PlanePreview = {
  */
 export type StoryView = {
   story_id: number;
-  request_id: number;
+  /** Null only on a deleted story whose request was deleted after it: « Sans demande » (rev 2, ADR-114). */
+  request_id: number | null;
   status: StoryStatus;
   waiting: boolean;
   story: UserStory;
@@ -437,6 +438,8 @@ export type StoryView = {
   rank?: number | null;
   /** The run that drafted the current text, with the draft, revise, INVEST and estimate prompts. */
   generated_by?: GeneratedBy | null;
+  /** Set once the PO deleted it (a soft delete, rev 2, ADR-114): it waits for nothing and leaves every list. */
+  deleted_at?: string | null;
 };
 
 /**
@@ -464,7 +467,7 @@ export type StoryOutcome = Pick<
 };
 
 /** The view an outcome stands for, once the request id it was drafted for is known (its TV.1 fields left out). */
-export function outcomeView(outcome: StoryOutcome, requestId: number): StoryView {
+export function outcomeView(outcome: StoryOutcome, requestId: number | null): StoryView {
   return {
     story_id: outcome.story_id,
     request_id: requestId,

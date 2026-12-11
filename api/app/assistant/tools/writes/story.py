@@ -112,7 +112,7 @@ async def draft_story(args: DraftStoryArgs, env: ToolEnv) -> ToolResult:
         )
     if not asked:  # a request she named, with no ask: René offers, code records the offer
         raise NotAsked(f"{NOT_ASKED} ; propose-lui en une phrase {OFFER.format(key=key)}", request_id)
-    existing = await env.drafts.waiting_for(request_id)
+    existing = next(iter(await env.drafts.waiting(request_id)), None)  # the newest waiting draft
     if existing is not None:
         card = existing
     else:

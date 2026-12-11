@@ -939,7 +939,10 @@ export const fr = {
       approved: "Validée",
       pushed: "Envoyée",
       rejected: "Rejetée",
+      deleted: "Supprimée",
     } satisfies Record<StoryState, string>,
+    /** A deleted story whose request was deleted after it (rev 2, ADR-114). */
+    noRequest: "Sans demande",
     one: "Une demande",
     basis: {
       problem: "Problème traité",

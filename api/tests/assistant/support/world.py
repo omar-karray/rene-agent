@@ -513,14 +513,15 @@ class FakeDrafts:
     """`StoryDrafts` in memory: a waiting draft per request, and the drafts started."""
 
     def __init__(self, waiting: dict[int, StoryCard] | None = None) -> None:
-        self.waiting = dict(waiting or {})
+        self.waiting_cards = dict(waiting or {})
         self.started: list[int] = []
-        self.cards: dict[int, StoryCard] = {c.story_id: c for c in self.waiting.values()}
+        self.cards: dict[int, StoryCard] = {c.story_id: c for c in self.waiting_cards.values()}
 
-    async def waiting_for(self, request_id: int) -> StoryCard | None:
-        return self.waiting.get(request_id)
+    async def waiting(self, request_id: int) -> list[StoryCard]:
+        found = self.waiting_cards.get(request_id)
+        return [] if found is None else [found]
 
-    async def draft(self, request_id: int, on_step: OnStep) -> StoryCard:
+    async def draft(self, request_id: int, on_step: OnStep, *, another: bool = False) -> StoryCard:
         self.started.append(request_id)
         await on_step("draft")
         drafted = card(story_id=20 + len(self.started), request_id=request_id)

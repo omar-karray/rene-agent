@@ -14,7 +14,6 @@ import pytest
 from pydantic import ValidationError
 
 from app.analysis.views import NeedView
-from app.assistant.tools import live
 from app.assistant.tools.env import ToolEnv
 from app.assistant.tools.live import StoriesDrafts
 from app.assistant.tools.ports import (
@@ -31,6 +30,8 @@ from app.assistant.tools.writes.story import DraftStoryArgs
 from app.domain.vocabulary import Segment
 from app.retrieval.feedback_search import SearchHit, SqlFeedbackSearch
 from app.screens.requests import RequestDetail
+from app.stories.graphs.runner import delete_story
+from app.stories.inflight import IN_FLIGHT
 from tests.assistant.support.world import HITS, NEEDS, FakeData, FakeDrafts, call, card, env
 from tests.stories.support.graph import World, passing
 from tests.support.fakes import DownEmbedder
@@ -699,7 +700,7 @@ def test_a_draft_runs_as_its_own_root_graph_and_survives_a_stopped_turn() -> Non
     card_ = asyncio.run(drafts.card(1))
     assert card_ is not None and card_.waiting  # paused at the review, at its own root thread
     assert steps[:2] == ["load_request", "draft"] and "review" in steps
-    assert asyncio.run(drafts.waiting_for(7)) == card_
+    assert asyncio.run(drafts.waiting(7)) == [card_]
 
     # A stopped turn: the caller is cancelled mid-draft, the draft goes on to the review.
     world2 = World(*passing())
@@ -711,7 +712,7 @@ def test_a_draft_runs_as_its_own_root_graph_and_survives_a_stopped_turn() -> Non
         caller.cancel()
         with pytest.raises(asyncio.CancelledError):
             await caller
-        await asyncio.gather(*live._drafting.values())  # the draft itself was not cancelled
+        await asyncio.gather(*IN_FLIGHT._tasks.values())  # the draft itself was not cancelled
 
     asyncio.run(stopped())
     assert world2.store.records[1].status == "draft"
@@ -734,9 +735,28 @@ def test_asking_again_while_a_stopped_draft_runs_joins_it_rather_than_drafting_t
             await first
         # A new turn, a new adapter (one per request), the draft still in flight: no waiting story yet.
         again = StoriesDrafts(world.context())
-        assert await again.waiting_for(7) is None
+        assert await again.waiting(7) == []
         return await again.draft(7, on_step)
 
     joined = asyncio.run(stop_then_ask_again())
     assert (joined.story_id, joined.waiting) == (1, True)
     assert list(world.store.records) == [1]  # the stop and the re-ask made one story, not two
+
+
+def test_rene_sees_every_waiting_draft_of_a_request_and_none_deleted() -> None:
+    """Several stories per request (ADR-114): `waiting` lists them, newest first; `another` drafts one more;
+    a story the PO deleted is gone for René (no card)."""
+    world = World(*passing(), *passing(title="Exporter le planning Gantt en A3"))
+    drafts = StoriesDrafts(world.context())
+
+    async def no_step(node: str) -> None:
+        return None
+
+    first = asyncio.run(drafts.draft(7, no_step))
+    assert asyncio.run(drafts.draft(7, no_step)) == first  # asked again: the waiting draft
+    second = asyncio.run(drafts.draft(7, no_step, another=True))
+
+    assert [c.story_id for c in asyncio.run(drafts.waiting(7))] == [second.story_id, first.story_id]
+    asyncio.run(delete_story(world.context(), first.story_id))
+    assert asyncio.run(drafts.card(first.story_id)) is None
+    assert [c.story_id for c in asyncio.run(drafts.waiting(7))] == [second.story_id]
