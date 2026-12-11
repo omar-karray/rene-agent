@@ -8,6 +8,7 @@ import {
   askLine,
   askOpen,
   canStart,
+  startedLines,
   isCurrent,
   movedLine,
   notesShown,
@@ -167,7 +168,7 @@ test("René's question about the card (a typed « non ») shows no second card: 
   assert.equal(askOpen(entry, view({ status: "paused", pause: { reason: "po", detail: null } })), false);
 });
 
-test("the bare « analyse » asks new or partial, with code's counts and the partial ones listed", () => {
+test("the bare « analyse » asks new or partial, with code's counts and the first five listed", () => {
   const asked: GuidedAsked = {
     kind: "ask_scope",
     new: Array.from({ length: 12 }, (_, i) => 100 + i),
@@ -178,18 +179,18 @@ test("the bare « analyse » asks new or partial, with code's counts and the par
   };
   assert.equal(
     askLine(asked, FR),
-    "12 nouveaux retours et 4 retours partiels attendent (FB-2, FB-3, FB-5…). Je commence par les nouveaux, ou je reprends d'abord les partiels ?",
+    "12 nouveaux retours et 4 retours partiels attendent (FB-100, FB-101, FB-102, FB-103, FB-104…). Je commence par les nouveaux, ou je reprends d'abord les partiels ?",
   );
   assert.equal(
     askLine({ ...asked, new: [1], partial: [2] }, FR),
-    "1 nouveau retour et 1 retour partiel attendent (FB-2). Je commence par les nouveaux, ou je reprends d'abord les partiels ?",
+    "1 nouveau retour et 1 retour partiel attendent (FB-1, FB-2). Je commence par les nouveaux, ou je reprends d'abord les partiels ?",
   );
-  // Two choices with code's counts; the words sent are those code hears.
+  // Two choices with code's counts, each a typed button: « Ouvrir » on its scope.
   assert.deepEqual(
     askChoices(asked, FR).map((c) => [c.label, c.said, c.button]),
     [
-      ["Les 12 nouveaux", "Les nouveaux", null],
-      ["Les 4 partiels", "Les partiels", null],
+      ["Les 12 nouveaux", "Les nouveaux", { action: "open", scope: "new" }],
+      ["Les 4 partiels", "Les partiels", { action: "open", scope: "partial" }],
     ],
   );
   const idle = { status: "idle" as const, progress: null, feedback_id: null, proposal_id: null, step: 0, steps: 0 };
@@ -197,6 +198,8 @@ test("the bare « analyse » asks new or partial, with code's counts and the par
   assert.equal(askOpen(entry, view(idle)), true);
   assert.equal(askOpen(entry, view({})), false); // the session started since: the question is answered
   assert.equal(askOpen({ ...entry, view: null }, undefined), true);
+  // A later message answered it, or moved on: the question no longer waits.
+  assert.equal(askOpen(entry, view(idle), false), false);
 });
 
 test("« je le réanalyse ? »: the feedback already analysed, or the need the PO validated, answered Oui / Non", () => {
@@ -210,13 +213,22 @@ test("« je le réanalyse ? »: the feedback already analysed, or the need the P
     askLine({ ...asked, need: "Exporter le planning en CSV" }, FR),
     "Vous aviez validé le besoin « Exporter le planning en CSV » de FB-7. Souhaitez-vous que je le relise quand même ? Rien ne changera sans votre accord.",
   );
+  // « Oui » reads them again (`open`, named, `again`); « Non » closes the question.
   assert.deepEqual(
-    askChoices(asked, FR).map((c) => [c.label, c.said, c.button]),
+    askChoices({ ...asked, feedback_ids: [7, 9] }, FR).map((c) => [c.label, c.said, c.button]),
     [
-      ["Oui", "Oui", null],
-      ["Non", "Non", null],
+      ["Oui", "Oui", { action: "open", named: [7, 9], again: true }],
+      ["Non", "Non", { action: "dismiss" }],
     ],
   );
+});
+
+test("« Non » to René's question moves nothing, and says so alone", () => {
+  const idle = { status: "idle" as const, progress: null, feedback_id: null, proposal_id: null, step: 0, steps: 0 };
+  const dismissed = told({}, { move: "dismiss" }, idle);
+  assert.equal(movedLine(dismissed, FR), "Entendu : je n'y touche pas.");
+  assert.equal(movedLine(dismissed, EN), "Understood: I leave it as it is.");
+  assert.deepEqual(said(dismissed), []);
 });
 
 // ── Rev 2 layer 4a: the refusals about named feedback (§3.10 A, G) ─────────────────────────────────
@@ -402,8 +414,17 @@ test("a crashed step, a wait for the model, a reread that failed", () => {
     "Le modèle termine l'analyse d'un autre utilisateur : je commence dès qu'il est libre.",
   ]);
   assert.deepEqual(stateLines(told({}, {}, { status: "running" }), FR), []);
-  assert.deepEqual(stateLines(told({}, { move: "reread", detail: "le modèle ne répond pas" }, { reread_failed: true }), FR), [
-    "La relecture de FB-4 n'a pas abouti : le modèle ne répond pas. Rien n'est perdu, la proposition précédente reste en attente.",
+  const failed = told({ rereading: 4, reread_failed: { feedback_id: 4, reason: "read_invalid" } }, { move: "reread" }, { reread_failed: true });
+  assert.deepEqual(stateLines(failed, FR), [
+    "La relecture de FB-4 n'a pas abouti : la lecture n'était pas valide, même après un second essai. Rien n'est perdu, la proposition précédente reste en attente.",
+  ]);
+  assert.deepEqual(said(failed), ["Je relis FB-4…"]);
+  // An entry written before the story said why: the view's flag alone.
+  assert.deepEqual(stateLines(told({}, { move: "reread" }, { reread_failed: true }), FR), [
+    "La relecture de FB-4 n'a pas abouti. Rien n'est perdu, la proposition précédente reste en attente.",
+  ]);
+  assert.deepEqual(stateLines(told({}, {}, { status: "crashed", feedback_id: null }), FR), [
+    "L'analyse de ce retour s'est interrompue, mais rien n'est perdu : « Reprendre » la relance.",
   ]);
 });
 
@@ -444,6 +465,89 @@ test("every line has its English twin, with the same keys and counts", () => {
   const asked: GuidedAsked = { kind: "ask_scope", new: [1, 2], partial: [3], feedback_ids: [], need: null, proposal_id: null };
   assert.equal(
     askLine(asked, EN),
-    "2 new and 1 partial feedback are waiting (FB-3). Shall I start with the new ones, or take up the partial ones first?",
+    "2 new and 1 partial feedback are waiting (FB-1, FB-2, FB-3). Shall I start with the new ones, or take up the partial ones first?",
   );
+});
+
+// ── Rev 2 layer 4a, step 2: A's fields wired (the API's `guided.lines.payload`) ──────────────────────
+
+test("a start says the named feedback left out as analysed, the order of several, and the scope it took", () => {
+  const started = (entry: Partial<GuidedStep>, at: Partial<GuidedView> = {}) => startedLines(told({}, entry, at), FR);
+  assert.deepEqual(started({ feedback_ids: [9], analysed: [7] }), ["FB-7 est déjà analysé : je m'occupe donc de FB-9."]);
+  assert.deepEqual(started({ feedback_ids: [9, 12], analysed: [7, 8] }), [
+    "FB-7 et FB-8 sont déjà analysés : je m'occupe donc de FB-9 et FB-12.",
+  ]);
+  assert.deepEqual(started({ feedback_ids: [9, 12, 3] }), ["J'analyse FB-9, FB-12 et FB-3, dans cet ordre."]);
+  assert.deepEqual(started({ feedback_ids: [9] }), []);
+  assert.deepEqual(started({ scope: "new" }), ["J'analyse les 4 nouveaux retours."]);
+  assert.deepEqual(started({ scope: "new" }, { progress: { total: 1, taken: 1, left: 0 } }), ["J'analyse le 1 nouveau retour."]);
+  assert.deepEqual(started({ scope: "partial" }, { progress: { total: 2, taken: 1, left: 1 } }), ["Je reprends les 2 retours partiels."]);
+  assert.deepEqual(started({ scope: "partial" }, { progress: { total: 1, taken: 1, left: 0 } }), ["Je reprends le 1 retour partiel."]);
+  // Not at a decision, nor when René asked or code refused.
+  assert.deepEqual(started({ move: "apply", scope: "new" }), []);
+  assert.deepEqual(started({ scope: "new", refused: "busy" }), []);
+  // The story opens with them.
+  assert.deepEqual(said(told({ took: [took({ feedback_id: 9 })] }, { feedback_ids: [9], analysed: [7] })), [
+    "FB-7 est déjà analysé : je m'occupe donc de FB-9.",
+    "J'ai analysé FB-9 : j'y trouve 1 besoin.",
+  ]);
+  assert.deepEqual(startedLines(told({}, { scope: "new" }), EN), ["I analyse the 4 new feedback."]);
+});
+
+test("the answer says another person decided first, a bug placed and where to find it, the needs « Passer » kept", () => {
+  const base = { operation: null, need: null, request: null, title: null };
+  const answered = (over: Record<string, unknown>) =>
+    said(told({ answered: { ...base, ...over } as GuidedStory["answered"] }, { move: "apply" }));
+  assert.deepEqual(answered({ outcome: "stale", by_other: true }), [
+    "Un autre utilisateur vient de décider ce besoin : rien n'a été appliqué.",
+  ]);
+  assert.deepEqual(answered({ outcome: "applied", operation: "place", need: "L'export plante", request: "REQ-31", kind: "bug" }), [
+    "C'est fait : le bug « L'export plante » rejoint REQ-31 ; vous le retrouverez trié par gravité dans Priorisation › Bugs.",
+  ]);
+  assert.deepEqual(answered({ outcome: "applied", operation: "place", need: "Exporter", request: "REQ-31", kind: "feature" }), [
+    "C'est fait : le besoin « Exporter » rejoint REQ-31.",
+  ]);
+  assert.deepEqual(answered({ outcome: "skipped", aside: 1 }), ["Retour passé : son besoin restant est gardé pour plus tard."]);
+  assert.deepEqual(answered({ outcome: "skipped", aside: 3 }), ["Retour passé : ses 3 besoins restants sont gardés pour plus tard."]);
+  assert.deepEqual(answered({ outcome: "skipped", aside: 0 }), ["Retour passé : ses besoins restants sont gardés pour plus tard."]);
+});
+
+test("« Réanalyser » says the feedback read again from `rereading`, before any decision", () => {
+  const answered = { outcome: "reread" as const, operation: null, need: null, request: null, title: null };
+  assert.deepEqual(said(told({ rereading: 6, answered }, { move: "reread" })), ["Je relis FB-6…"]);
+  assert.deepEqual(said(told({ rereading: 6 }, { move: "reread" }), EN), ["I am reading FB-6 again…"]);
+});
+
+test("the feedback passed over are this step's own (`story.claimed`), at a decision too", () => {
+  const claimed = [{ feedback_id: 11, by: "guided-analysis:bob" }];
+  assert.deepEqual(said(told({ claimed, took: [took({ feedback_id: 12 })] }, { move: "apply" })), [
+    "FB-11 est en cours d'analyse par un autre utilisateur : je passe au suivant.",
+    "J'ai analysé FB-12 : j'y trouve 1 besoin.",
+  ]);
+  // The session's older ones are not this step's: said once, when they were passed over.
+  const earlier = { claimed: [{ feedback_id: 9, by: "guided-analysis:bob" }] };
+  assert.deepEqual(said(told({ claimed: [] }, {}, earlier)), []);
+});
+
+test("the end's aside line counts the needs found (`found.later`, `found.excluded`), not the session's tally", () => {
+  const done = { status: "done" as const, proposal_id: null, step: 0, tally: { later: 5, excluded: 5 } };
+  const found = { feedback: 2, needs: 3, joins: 3, creates: 0, later: 1, excluded: 0 };
+  assert.deepEqual(said(told({ found }, {}, done))[1], "Parmi eux : 1 gardé pour plus tard.");
+  assert.equal(said(told({ found: { ...found, later: 0 } }, {}, done)).length, 1);
+});
+
+test("a refused need edit says so; a named refusal with no key says « ce retour »", () => {
+  assert.equal(
+    refusalLine(refused("statement", [], "need 3 is not on this card"), FR),
+    "Cette reformulation n'a pas pu être retenue : rien n'a été appliqué.",
+  );
+  assert.equal(
+    refusalLine(refused("claimed"), FR),
+    "Ce retour est en cours d'analyse par un autre utilisateur : réessayez quand il sera libéré.",
+  );
+  assert.equal(refusalLine(refused("statement"), EN), "This rewording could not be kept: nothing was applied.");
+});
+
+test("an edited need of a new request names which need (`need`)", () => {
+  assert.equal(saidOf({ action: "edit_need", statement: "Exporter", need: 42 }, FR), "Modifier le besoin : « Exporter »");
 });

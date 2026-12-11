@@ -5,7 +5,7 @@
  * walked by `lib/guided.test.ts`. Its imports name their files whole (`.ts`): `node --test` reads it as it is.
  */
 
-import type { GuidedFound, GuidedWords } from "../guided";
+import type { GuidedFound, GuidedWords, RereadFailure } from "../guided";
 import { keyList } from "../heard.ts"; // with its extension: `node --test` loads it
 
 const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;
@@ -59,6 +59,7 @@ export const GUIDED_FR = {
     busy: "Une étape de l'analyse est déjà en cours (ici, dans le panneau de Flux ou ailleurs). Réessayez dans un instant, quand elle sera terminée.",
     title: "Ce titre n'a pas pu être retenu : rien n'a été appliqué.",
     unavailable: "L'analyse guidée n'est pas disponible ici.",
+    statement: "Cette reformulation n'a pas pu être retenue : rien n'a été appliqué.",
   },
   refusedAbout: {
     claimed: (keys: string, n: number) =>
@@ -80,6 +81,8 @@ export const GUIDED_FR = {
   } as Record<string, string>,
   answered: {
     placed: (need: string, request: string) => `C'est fait : le besoin « ${need} » rejoint ${request}.`,
+    bug: (need: string, request: string) =>
+      `C'est fait : le bug « ${need} » rejoint ${request} ; vous le retrouverez trié par gravité dans Priorisation › Bugs.`,
     created: (title: string, edited: boolean) =>
       `C'est fait : la demande « ${title} » est créée${edited ? " avec votre titre" : ""}.`,
     applied: "Proposition appliquée.",
@@ -95,7 +98,19 @@ export const GUIDED_FR = {
     later: "C'est noté, je le garde pour plus tard : il reviendra avec les besoins en attente.",
     excluded: "Entendu, ce besoin est classé sans suite : je ne vous le proposerai plus.",
     replaced: "Je remplace cette proposition par la mienne :",
+    byOther: "Un autre utilisateur vient de décider ce besoin : rien n'a été appliqué.",
   },
+  started: {
+    analysed: (done: string, n: number, taken: string) =>
+      `${done} ${n > 1 ? "sont déjà analysés" : "est déjà analysé"} : je m'occupe donc de ${taken}.`,
+    order: (keys: string) => `J'analyse ${keys}, dans cet ordre.`,
+    scope: {
+      new: (n: number) => `J'analyse ${n > 1 ? "les" : "le"} ${plural(n, "nouveau retour", "nouveaux retours")}.`,
+      partial: (n: number) => `Je reprends ${n > 1 ? "les" : "le"} ${plural(n, "retour partiel", "retours partiels")}.`,
+    },
+  },
+  dismissed: "Entendu : je n'y touche pas.",
+  thisFeedback: "ce retour",
   queued: (waiting: string, named: string) =>
     `Une proposition sur ${waiting} attend encore votre décision : ${named} sera analysé juste après.`,
   following: "Retour suivant.",
@@ -135,10 +150,10 @@ export const GUIDED_FR = {
   },
   remaining: (left: number) => `Il reste ${plural(left, "retour", "retours")} dans la file.`,
   crashed: (key: string | null) =>
-    `L'analyse${key ? ` de ${key}` : ""} s'est interrompue, mais rien n'est perdu : « Reprendre » la relance.`,
+    `L'analyse de ${key ?? "ce retour"} s'est interrompue, mais rien n'est perdu : « Reprendre » la relance.`,
   waitingModel: "Le modèle termine l'analyse d'un autre utilisateur : je commence dès qu'il est libre.",
-  rereadFailed: (key: string, reason: string | null) =>
-    `La relecture de ${key} n'a pas abouti${reason ? ` : ${reason}` : ""}. Rien n'est perdu, la proposition précédente reste en attente.`,
+  rereadFailed: (key: string, reason: RereadFailure | null) =>
+    `La relecture de ${key} n'a pas abouti${reason === "read_invalid" ? " : la lecture n'était pas valide, même après un second essai" : ""}. Rien n'est perdu, la proposition précédente reste en attente.`,
   ask: {
     scope: (n: number, p: number, keys: string) =>
       `${plural(n, "nouveau retour", "nouveaux retours")} et ${plural(p, "retour partiel", "retours partiels")} attendent (${keys}). Je commence par les nouveaux, ou je reprends d'abord les partiels ?`,
@@ -163,5 +178,10 @@ export const GUIDED_FR = {
     replaced: (n: number) => plural(n, "remplacée", "remplacées"),
   },
   tallyLabel: "Vos décisions",
+  card: {
+    replacedBy: (what: string) => `Remplacée par la proposition suivante : ${what}. Rien n'a été appliqué ici.`,
+    refusedChoice: "Ce choix ne s'applique pas à cette proposition : rien n'a été appliqué.",
+    refusedNeed: "Cette reformulation n'a pas pu être retenue : rien n'a été appliqué.",
+  },
   keys: (keys: string[]) => keyList(keys, "et"),
 } satisfies GuidedWords;

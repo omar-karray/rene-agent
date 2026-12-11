@@ -31,8 +31,8 @@ import { KeyedText, RefChip } from "./refs";
 
 /**
  * Sends the PO's answer as their message (`said`, what the thread shows) with the button code reads
- * (`Message.guided`): the step runs on the session, never through the model. No button: René's question is answered
- * by the words themselves (« Oui », « Les nouveaux »), which code hears as the answer it waits for.
+ * (`Message.guided`): the step runs on the session, never through the model. No button: the words themselves, which
+ * code hears as the answer it waits for (a typed « oui », « les nouveaux »).
  */
 export type OnGuided = (button: GuidedButton | null, said: string) => Promise<void>;
 
@@ -48,10 +48,11 @@ const ASIDE_ICONS = { skip: SkipForward, stop: Pause, resume: Play } as const;
  * suite · Réanalyser) and « Passer » / « Arrêter ». All of it is code's (conversation map §3.10): neutral ink, no model
  * chip; the card keeps René's words violet, as everywhere.
  *
- * Only an entry that still shows where the session stands offers its answers (`stepButtons`, `askOpen`); an older one
- * is the thread's memory, its card without buttons.
+ * Only an entry that still shows where the session stands offers its answers (`stepButtons`, `askOpen`: a question,
+ * only while it is the thread's latest entry); an older one is the thread's memory, its card without buttons. « Non »
+ * to a question (`dismiss`) moved nothing: its entry says so, and nothing else.
  */
-export function GuidedStep({ step, onGuided }: { step: Step; onGuided?: OnGuided }) {
+export function GuidedStep({ step, onGuided, latest = true }: { step: Step; onGuided?: OnGuided; latest?: boolean }) {
   const t = useT();
   const w = t.chat.guided;
   const live = useQuery({ queryKey: GUIDED_KEY, queryFn: api.guided, enabled: onGuided !== undefined });
@@ -59,7 +60,8 @@ export function GuidedStep({ step, onGuided }: { step: Step; onGuided?: OnGuided
   const view = step.view;
   const proposalId = view?.proposal_id ?? null;
   const asked = step.asked ?? null;
-  const choices = asked && onGuided && askOpen(step, live.data) ? askChoices(asked, w) : [];
+  const choices = asked && onGuided && askOpen(step, live.data, latest) ? askChoices(asked, w) : [];
+  const dismissed = step.move === "dismiss" && step.refused === null;
 
   const press = (action: Aside) =>
     void onGuided?.({ action, ...(proposalId !== null && action !== "resume" ? { proposal_id: proposalId } : {}) }, w.said[action]);
@@ -76,7 +78,11 @@ export function GuidedStep({ step, onGuided }: { step: Step; onGuided?: OnGuided
   return (
     <div className="flex flex-col gap-2 text-sm">
       {told && (
-        <p role={step.refused ? "status" : undefined} className={step.refused ? "text-xs text-warn" : "text-xs text-muted-foreground"}>
+        <p
+          role={step.refused ? "status" : undefined}
+          // « Non »: René's whole answer, said as his lines are; an older entry's move, a quiet note.
+          className={step.refused ? "text-xs text-warn" : dismissed ? undefined : "text-xs text-muted-foreground"}
+        >
           {told}
         </p>
       )}
@@ -114,11 +120,12 @@ export function GuidedStep({ step, onGuided }: { step: Step; onGuided?: OnGuided
           )}
         </div>
       )}
-      {view && <Where step={step} lines={state} />}
-      {showsCard && asked?.kind !== "ask_aside" && (
+      {/* René asked, or the PO said « Non »: the question is the step, no place in the queue (as the API's text). */}
+      {view && !asked && !dismissed && <Where step={step} lines={state} />}
+      {showsCard && !asked && !dismissed && (
         <ProposalCard proposalId={proposalId} onDecide={onGuided ? decide : undefined} decidable={buttons.decide} />
       )}
-      {buttons.aside.length > 0 && (
+      {buttons.aside.length > 0 && !dismissed && (
         <div className="flex flex-wrap gap-2">
           {buttons.aside.map((action) => {
             const Icon = ASIDE_ICONS[action];

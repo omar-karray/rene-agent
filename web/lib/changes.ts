@@ -102,7 +102,8 @@ export type Decision = { action: DecisionAction; title?: string; choice?: NeedAs
 /** A request or a theme as a change names it then: its key and its title. */
 export type Named = { key: string; title: string };
 /** A need a change moved: its id, the feedback it was read in (FB-382), René's words. */
-export type NeedNamed = { id: number; feedback_key: string; statement: string };
+/** A need as a change names it; `kind` (rev 2 layer 4a): a feature or a bug, absent from an entry logged before it was kept. */
+export type NeedNamed = { id: number; feedback_key: string; statement: string; kind?: NeedKind | null };
 
 /** One change as a line shows it; the UI words it per operation. A rename: `before` / `after` are the titles. */
 export type ChangeDetail = {
@@ -211,6 +212,8 @@ export type ProposalView = {
   thread_id: string | null;
   created_at: string;
   decided_at: string | null;
+  /** A card closed « remplacée » (rev 2 layer 4a): René's card that replaced it; null otherwise, or not found. */
+  replaced_by?: number | null;
 };
 
 /**

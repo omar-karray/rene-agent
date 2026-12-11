@@ -13,7 +13,7 @@ import type {
   TargetType,
 } from "./changes";
 import { parseAccount, type Account } from "./account";
-import type { CardAnswer, GuidedView } from "./guided";
+import type { CardAnswer, GuidedStart, GuidedView } from "./guided";
 import { formatKey } from "./keys";
 import { parseHealth, type HealthReport, type LlmHealth, type StorageBackend, type StorageHealth } from "./health";
 import type { PlanView, PreviewRequest, PreviewView, RationaleView } from "./plan";
@@ -202,15 +202,20 @@ export const api = {
   /** « Analyser avec René » (P7): the session as the Flux panel shows it; no model call. */
   guided: () => request<GuidedView>("/analysis/guided"),
   /**
-   * A new session over the unread feedback, run to its first proposal (synchronous: a few model calls); `first`, a
-   * feedback id, is read before the others. A session that waits is answered as it is. 409 while another analysis runs
-   * or a step is running.
+   * A new session, run to its first proposal (synchronous: a few model calls): over the new feedback (`scope` `new`, the
+   * default) or the partial ones (`partial`), or over the `named` feedback only, in that order (`again`: read again,
+   * though analysed already); `first`, a feedback id, is read before the others. A session that waits is answered as it
+   * is. 409 while another analysis runs or a step is running.
    */
-  startGuided: (first?: number) =>
-    request<GuidedView>("/analysis/guided/start", first === undefined ? { method: "POST" } : jsonBody("POST", { first })),
+  startGuided: (start: GuidedStart = {}) =>
+    request<GuidedView>(
+      "/analysis/guided/start",
+      Object.keys(start).length === 0 ? { method: "POST" } : jsonBody("POST", start),
+    ),
   /**
-   * The PO's answer to the proposal on screen (`title` with `edit` only; `statement` / `kind` with `edit_need` only),
-   * then on to the next. An answer to another proposal moves nothing. 422: the title is refused; 409: a step is running.
+   * The PO's answer to the proposal on screen (`title` with `edit` only; `statement` / `kind` / `need` with `edit_need`
+   * only), then on to the next. An answer to another proposal moves nothing. 422: the title (`{problem}: …`), the need's
+   * words (`need: …`) or a choice (`choice: …`) refused; 409: a step is running.
    */
   decideGuided: (proposalId: number, answer: CardAnswer | { action: "skip" | "stop" }) =>
     request<GuidedView>("/analysis/guided/decision", jsonBody("POST", { proposal_id: proposalId, ...answer })),

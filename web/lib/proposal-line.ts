@@ -9,7 +9,7 @@ import type { CardAnswer } from "./guided";
 export type CardPress =
   | { button: "apply" | "later" | "excluded" | "reread" | "reject" }
   | { button: "edit"; title: string }
-  | { button: "edit_need"; statement?: string; kind?: NeedKind };
+  | { button: "edit_need"; statement?: string; kind?: NeedKind; need?: number };
 
 /**
  * The decision a press sends on the proposal's own route (`POST /proposals/{id}/decision`): « Plus tard » and « Sans
@@ -38,7 +38,12 @@ export function answerOf(press: CardPress): CardAnswer | null {
     case "edit":
       return { action: "edit", title: press.title };
     case "edit_need":
-      return { action: "edit_need", ...(press.statement ? { statement: press.statement } : {}), ...(press.kind ? { kind: press.kind } : {}) };
+      return {
+        action: "edit_need",
+        ...(press.statement ? { statement: press.statement } : {}),
+        ...(press.kind ? { kind: press.kind } : {}),
+        ...(press.need !== undefined ? { need: press.need } : {}),
+      };
     default:
       return { action: press.button };
   }
@@ -58,6 +63,19 @@ export function cardButtons(operation: ChangeOperation, guided: boolean): CardBu
   if (guided) return ["apply", "edit", "later", "excluded", "reread"];
   if (operation === "release") return ["later", "excluded", "reject"];
   return operation === "rename" || operation === "create" ? ["apply", "edit", "reject"] : ["apply", "reject"];
+}
+
+/**
+ * A decision the API refused (422) that the card says calmly, by the detail's prefix: `choice` (« Plus tard » / « Sans
+ * suite » where none is taken, or none where one is needed, `choice:`), `need` (« Modifier le besoin »'s words or need
+ * refused, `need:`). Null for any other error: the card shows it as one.
+ */
+export type CardRefusal = "choice" | "need";
+export function cardRefusal(status: number, detail: string): CardRefusal | null {
+  if (status !== 422) return null;
+  if (detail.startsWith("choice:")) return "choice";
+  if (detail.startsWith("need:")) return "need";
+  return null;
 }
 
 /** A need's sentence, as the API bounds it (`analysis/reading/schema.py`, STATEMENT_MIN / STATEMENT_MAX). */
@@ -157,6 +175,21 @@ export function proposalLine(operation: ChangeOperation, detail: ChangeDetail, w
     default:
       return null;
   }
+}
+
+/**
+ * What a card that replaced another does, to name it on the « remplacée » one: its line by key, or its title (a new
+ * request: « Nouvelle demande « … » »), or the operation's name.
+ */
+export function replacementLine(
+  view: { operation: ChangeOperation; detail: ChangeDetail },
+  lines: ProposalLineWords,
+  titles: Partial<Record<ChangeOperation, string>>,
+): string {
+  const line = proposalLine(view.operation, view.detail, lines);
+  if (line) return line;
+  const title = titles[view.operation] ?? view.operation;
+  return view.detail.subject ? `${title} « ${view.detail.subject.title} »` : title;
 }
 
 /** The operations whose card also shows the value that changes (`before` → `after`): a need's sentence or kind, a

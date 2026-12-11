@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { api } from "@/lib/api";
+import { ApiError, api } from "@/lib/api";
 import type { PreviewView } from "@/lib/assistant";
 import {
   MAX_TITLE,
@@ -30,10 +30,12 @@ import {
   STATEMENT,
   answerOf,
   cardButtons,
+  cardRefusal,
   decisionOf,
   needEdit,
   proposalLine,
   proposalValues,
+  replacementLine,
   type CardButton,
   type CardPress,
 } from "@/lib/proposal-line";
@@ -135,6 +137,8 @@ export function ProposalCard({
       ? ["title"]
       : [];
   const buttons = cardButtons(view.operation, guided).filter((b) => b !== "edit" || edits.length > 0);
+  // A refusal the card says calmly (422: a choice or a need's words not taken); any other error as one.
+  const refusal = decide.error instanceof ApiError ? cardRefusal(decide.error.status, decide.error.message) : null;
   const pending = decide.isPending ? decide.variables.button : null;
   // A new request exists once applied: until then its key names nothing to open. A need (BES-n) has no panel yet.
   const exists = (view.operation !== "create" || view.status === "applied") && target.type !== "need";
@@ -219,10 +223,10 @@ export function ProposalCard({
             />
           ) : (
             <NeedForm
-              statement={need ?? ""}
+              statement={need?.statement ?? ""}
               pending={decide.isPending}
               onCancel={() => setEditing(null)}
-              onSubmit={(edit) => decide.mutate({ button: "edit_need", ...edit })}
+              onSubmit={(edit) => decide.mutate({ button: "edit_need", ...edit, ...(need ? { need: need.id } : {}) })}
             />
           )}
         </div>
@@ -232,17 +236,48 @@ export function ProposalCard({
       {view.status === "rejected" && <p className="text-xs text-muted-foreground">{p.rejected}</p>}
       {view.status === "stale" && <p className="text-xs text-warn">{rename ? p.stale : p.staleChange}</p>}
       {view.status === "done" && <p className="text-xs text-muted-foreground">{p.done}</p>}
-      {view.status === "replaced" && <p className="text-xs text-muted-foreground">{p.replaced}</p>}
-      {decide.isError && <ErrorNote error={decide.error} byStatus={{ 409: p.conflict }} />}
+      {view.status === "replaced" &&
+        (view.replaced_by != null ? (
+          <ReplacedBy proposalId={view.replaced_by} />
+        ) : (
+          <p className="text-xs text-muted-foreground">{p.replaced}</p>
+        ))}
+      {refusal ? (
+        <p role="status" className="text-xs text-warn">
+          {refusal === "choice" ? t.chat.guided.card.refusedChoice : t.chat.guided.card.refusedNeed}
+        </p>
+      ) : (
+        decide.isError && <ErrorNote error={decide.error} byStatus={{ 409: p.conflict }} />
+      )}
     </article>
   );
 }
 
-/** The need a card shows: a placement's, or the one need a new request of the guided analysis would hold. */
-function needOf(view: ProposalView): string | null {
-  if (view.operation === "place" || view.operation === "release") return view.detail.need?.statement ?? null;
+/**
+ * The need a card shows, for « Modifier le besoin » (sent with its id, the API's `need`): a placement's, or the one need
+ * a new request of the guided analysis would hold.
+ */
+function needOf(view: ProposalView): { id: number; statement: string } | null {
+  if (view.operation === "place" || view.operation === "release") return view.detail.need ?? null;
   const needs = createAnnex(view)?.needs ?? [];
-  return needs.length === 1 ? needs[0].statement : null;
+  return needs.length === 1 ? needs[0] : null;
+}
+
+/**
+ * A card closed « remplacée » names the card that replaced it (René's own, for the same need, below in the thread): what
+ * it does, by key. Nothing was applied by this one.
+ */
+function ReplacedBy({ proposalId }: { proposalId: number }) {
+  const t = useT();
+  const p = t.changes.proposal;
+  const replacement = useProposal(proposalId);
+  if (!replacement.data) return <p className="text-xs text-muted-foreground">{p.replaced}</p>;
+  const what = replacementLine(replacement.data, p.lines, p.titles);
+  return (
+    <p className="text-xs text-muted-foreground">
+      <KeyedText text={t.chat.guided.card.replacedBy(what)} bare />
+    </p>
+  );
 }
 
 /** Valider first; « Plus tard » leads a « take it out » card; Ignorer stays quiet. */

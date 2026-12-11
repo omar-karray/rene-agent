@@ -201,6 +201,7 @@ export function ChatThread({
                 entry={segment.entry}
                 onRetry={send}
                 onGuided={readOnly ? undefined : answerGuided}
+                latest={i === laid.length - 1 && !live}
               />
             ),
           )

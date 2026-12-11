@@ -3,7 +3,7 @@
  * there.
  */
 
-import type { GuidedFound, GuidedWords } from "../guided";
+import type { GuidedFound, GuidedWords, RereadFailure } from "../guided";
 import { keyList } from "../heard.ts"; // with its extension: `node --test` loads it
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -53,6 +53,7 @@ export const GUIDED_EN = {
     busy: "A step of the analysis is already running (here, in the Flux panel or elsewhere). Try again in a moment, once it is done.",
     title: "This title could not be kept: nothing was applied.",
     unavailable: "The guided analysis is not available here.",
+    statement: "This rewording could not be kept: nothing was applied.",
   },
   refusedAbout: {
     claimed: (keys: string, n: number) =>
@@ -69,6 +70,8 @@ export const GUIDED_EN = {
   } as Record<string, string>,
   answered: {
     placed: (need: string, request: string) => `Done: the need « ${need} » joins ${request}.`,
+    bug: (need: string, request: string) =>
+      `Done: the bug « ${need} » joins ${request}; you will find it sorted by severity in Prioritization › Bugs.`,
     created: (title: string, edited: boolean) => `Done: the request « ${title} » is created${edited ? " with your title" : ""}.`,
     applied: "Proposal applied.",
     edited: "Proposal applied with your title.",
@@ -83,7 +86,19 @@ export const GUIDED_EN = {
     later: "Noted, I keep it for later: it will come back with the waiting needs.",
     excluded: "Understood, this need has no follow-up: I will not propose it again.",
     replaced: "I replace this proposal with mine:",
+    byOther: "Another user just decided this need: nothing was applied.",
   },
+  started: {
+    analysed: (done: string, n: number, taken: string) =>
+      `${done} ${n > 1 ? "are" : "is"} already analysed: so I take care of ${taken}.`,
+    order: (keys: string) => `I analyse ${keys}, in that order.`,
+    scope: {
+      new: (n: number) => `I analyse the ${n} new feedback.`,
+      partial: (n: number) => `I take up the ${n} partial feedback.`,
+    },
+  },
+  dismissed: "Understood: I leave it as it is.",
+  thisFeedback: "this feedback",
   queued: (waiting: string, named: string) =>
     `A proposal on ${waiting} still waits for your decision: ${named} will be analysed right after.`,
   following: "Next feedback.",
@@ -121,10 +136,10 @@ export const GUIDED_EN = {
   },
   remaining: (left: number) => `${count(left, "feedback is", "feedback are")} left in the queue.`,
   crashed: (key: string | null) =>
-    `The analysis${key ? ` of ${key}` : ""} stopped midway, but nothing is lost: « Resume » runs it again.`,
+    `The analysis of ${key ?? "this feedback"} stopped midway, but nothing is lost: « Resume » runs it again.`,
   waitingModel: "The model is finishing another user's analysis: I start as soon as it is free.",
-  rereadFailed: (key: string, reason: string | null) =>
-    `Reading ${key} again did not work${reason ? `: ${reason}` : ""}. Nothing is lost, the previous proposal still waits.`,
+  rereadFailed: (key: string, reason: RereadFailure | null) =>
+    `Reading ${key} again did not work${reason === "read_invalid" ? ": the reading was not valid, even after a second try" : ""}. Nothing is lost, the previous proposal still waits.`,
   ask: {
     scope: (n: number, p: number, keys: string) =>
       `${n} new and ${p} partial feedback are waiting (${keys}). Shall I start with the new ones, or take up the partial ones first?`,
@@ -147,5 +162,10 @@ export const GUIDED_EN = {
     replaced: (n: number) => `${n} replaced`,
   },
   tallyLabel: "Your decisions",
+  card: {
+    replacedBy: (what: string) => `Replaced by the next proposal: ${what}. Nothing was applied here.`,
+    refusedChoice: "This choice does not apply to this proposal: nothing was applied.",
+    refusedNeed: "This rewording could not be kept: nothing was applied.",
+  },
   keys: (keys: string[]) => keyList(keys, "and"),
 } satisfies GuidedWords;

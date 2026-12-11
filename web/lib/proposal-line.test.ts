@@ -8,10 +8,12 @@ import {
   STATEMENT,
   answerOf,
   cardButtons,
+  cardRefusal,
   decisionOf,
   needEdit,
   proposalLine,
   proposalValues,
+  replacementLine,
   type ProposalLineWords,
 } from "./proposal-line.ts";
 
@@ -133,4 +135,31 @@ test("a « take it out » card proposed with no choice yet names no choice", () 
     choice: null,
   };
   assert.equal(proposalLine("release", detail, W), "release FB-9 REQ-2 « Export » null");
+});
+
+test("« Modifier le besoin » on a new request names which of its needs (`need`)", () => {
+  assert.deepEqual(answerOf({ button: "edit_need", statement: "Exporter le Gantt", need: 42 }), {
+    action: "edit_need",
+    statement: "Exporter le Gantt",
+    need: 42,
+  });
+});
+
+test("a decision refused for its choice or its need's words is told apart from any other error", () => {
+  // `POST /proposals/{id}/decision` sends the bare message; the other routes prefix it.
+  assert.equal(cardRefusal(422, "choice: place takes no « plus tard » / « sans suite » choice"), "choice");
+  assert.equal(cardRefusal(422, "place takes no « plus tard » / « sans suite » choice"), null); // the prefix, never the words
+  assert.equal(cardRefusal(422, "choice: release takes a choice"), "choice");
+  assert.equal(cardRefusal(422, "need: need 3 is not on this card"), "need");
+  assert.equal(cardRefusal(422, "too_long: the title is too long"), null);
+  assert.equal(cardRefusal(409, "choice: busy"), null);
+});
+
+test("a « remplacée » card names its replacement by its line, else by its title", () => {
+  const titles = { place: "Ranger un besoin", create: "Nouvelle demande" };
+  const place = { operation: "place" as const, detail: { ...EMPTY, need: NEED, destination: REQ_12 } };
+  assert.equal(replacementLine(place, W, titles), "place FB-102 null REQ-12 « SSO SAML »");
+  const create = { operation: "create" as const, detail: { ...EMPTY, subject: REQ_11 } };
+  assert.equal(replacementLine(create, W, titles), "Nouvelle demande « Export Gantt PDF »");
+  assert.equal(replacementLine({ operation: "create" as const, detail: EMPTY }, W, titles), "Nouvelle demande");
 });

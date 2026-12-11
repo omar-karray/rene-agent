@@ -84,6 +84,10 @@ export type GuidedView = {
   run_id: number | null;
   /** `running`, and waiting for the model another person's step holds (rev 2 layer 4a; absent from older entries). */
   waiting_model?: boolean;
+  /** The needs the last answer set aside (« Plus tard », « Sans suite », « Passer »; rev 2 layer 4a). */
+  aside?: number;
+  /** The last decision was another person's: nothing was applied by this one (rev 2 layer 4a). */
+  by_other?: boolean;
 };
 
 export const OUTCOMES: readonly GuidedOutcome[] = [
@@ -131,12 +135,20 @@ export const GUIDED_KEY = ["analysis-guided"] as const;
 /** The status a guided step runs under (`status{phase: tool}`, `graph.guide.GUIDED_TOOL`): no tool row, code's step. */
 export const GUIDED_TOOL = "guided_analysis";
 
-/** What a guided turn did: `open` is the command `/analyser`; the others are the PO's answers, typed or pressed. */
-export type GuidedMove = "open" | GuidedAction | "resume";
+/**
+ * What a guided turn did: `open` is the command `/analyser` (or an answer to René's question at a start); `dismiss`,
+ * « Non » to that question (nothing moves); the others are the PO's answers, typed or pressed.
+ */
+export type GuidedMove = "open" | GuidedAction | "resume" | "dismiss";
+/** What a start walks: the new feedback, or the partial ones (a need « plus tard », the others decided). */
+export type GuidedScope = "new" | "partial";
+/** What `POST /analysis/guided/start` walks (all optional: the new feedback); the chat's `open` button says the same. */
+export type GuidedStart = { first?: number; scope?: GuidedScope; named?: number[]; again?: boolean };
 /**
  * Why code refused the step (`guided.drive.Refusal`): nothing moved, the session is as the entry shows it. Rev 2 layer
  * 4a, about the feedback the PO named (`GuidedStep.feedback_ids`): `claimed` (another person analyses it), `not_found`,
- * `hors_analyse` (the PO took it out of the analysis).
+ * `hors_analyse` (the PO took it out of the analysis); `statement`: « Modifier le besoin » refused (`detail`: the API's
+ * reason, technical).
  */
 export type GuidedRefusal =
   | "not_on_screen"
@@ -147,34 +159,51 @@ export type GuidedRefusal =
   | "unavailable"
   | "claimed"
   | "not_found"
-  | "hors_analyse";
+  | "hors_analyse"
+  | "statement";
 /** The refusals about named feedback: their line names them. */
 export type NamedRefusal = Extract<GuidedRefusal, "claimed" | "not_found" | "hors_analyse">;
 const NAMED_REFUSALS: readonly GuidedRefusal[] = ["claimed", "not_found", "hors_analyse"];
 
 /**
- * A button of a guided entry, sent with the PO's message (`Message.guided`): code runs that step, not the model.
- * `title` with `edit` only; `statement` and / or `kind` with `edit_need` only (« Modifier le besoin », LN.4).
+ * A button of a guided entry, sent with the PO's message (`Message.guided`, `guided.moves.GuidedButton`): code runs that
+ * step, not the model. A card's answers name its `proposal_id`; « Reprendre », `open` and `dismiss` name none. `title`
+ * with `edit` only; `statement` and / or `kind` with `edit_need` only (« Modifier le besoin », LN.4), and `need`, which
+ * of a new request's needs. `open` answers René's question at a start: a `scope`, or `named` feedback read `again`
+ * (« Oui » to « je le réanalyse ? »); `dismiss` is « Non » (nothing moves).
  */
 export type GuidedButton = {
-  action: GuidedAction | "resume";
+  action: GuidedAction | "resume" | "open" | "dismiss";
   proposal_id?: number;
   title?: string;
   statement?: string;
   kind?: NeedKind;
+  need?: number;
+  scope?: GuidedScope;
+  named?: number[];
+  again?: boolean;
 };
 
 /** The answers a guided card gives (the proposal it answers is the entry's). */
 export type CardAnswer =
   | { action: "apply" | "later" | "excluded" | "reread" }
   | { action: "edit"; title: string }
-  | { action: "edit_need"; statement?: string; kind?: NeedKind };
+  | { action: "edit_need"; statement?: string; kind?: NeedKind; need?: number };
 
 /** What a feedback taken held (`queue.Held`): needs, one of them a bug, praise, nothing, or orders aimed at René. */
 export type GuidedHeld = "need" | "bug" | "compliment" | "question" | "flagged";
 
 /** What the session found, counted by code: feedback taken, their open needs, those joining a request, new requests. */
-export type GuidedFound = { feedback: number; needs: number; joins: number; creates: number; flagged?: number[] };
+export type GuidedFound = {
+  feedback: number;
+  needs: number;
+  joins: number;
+  creates: number;
+  flagged?: number[];
+  /** Of the needs found, those kept for later and those classed « sans suite » (rev 2 layer 4a). */
+  later?: number;
+  excluded?: number;
+};
 /** A feedback the step read, and what René found in it (`again`: read again after « Réanalyser »). */
 export type GuidedTook = {
   feedback_id: number;
@@ -197,13 +226,26 @@ export type GuidedAnswered = {
   need: string | null;
   request: string | null;
   title: string | null;
+  /** The need's kind: a bug placed is said as one (rev 2 layer 4a; absent from older entries). */
+  kind?: NeedKind | null;
+  /** The needs the answer set aside: « Passer » says how many it keeps for later. */
+  aside?: number;
+  /** Another person decided the card first: nothing was applied. */
+  by_other?: boolean;
 };
+/** Why « Réanalyser » wrote nothing: the new reading was invalid, twice. */
+export type RereadFailure = "read_invalid";
 /** The step as René tells it (`guided.lines.story`): code's counts, the chat's words. */
 export type GuidedStory = {
   answered: GuidedAnswered | null;
   /** A feedback the PO named while a card waited: analysed right after it. */
   queued: number | null;
+  /** « Réanalyser »: the feedback René reads again (« Je relis FB-n… »), and why it failed if it did (rev 2 layer 4a). */
+  rereading?: number | null;
+  reread_failed?: { feedback_id: number; reason: RereadFailure } | null;
   took: GuidedTook[];
+  /** The feedback this step passed over, another person's session holding them (rev 2 layer 4a). */
+  claimed?: GuidedClaimed[];
   /** The card on screen is a further proposal of a feedback already told about. */
   another: boolean;
   found: GuidedFound | null;
@@ -231,8 +273,12 @@ export type GuidedStep = {
   refused: GuidedRefusal | null;
   /** `title`: the title's problem (`empty`, `too_long`, `unchanged`, `not_editable`); `busy`: the API's reason. */
   detail: string | null;
-  /** The named feedback a refusal is about (rev 2 layer 4a; absent from older entries). */
+  /** The named feedback a refusal is about, or those a named start took, in order (rev 2 layer 4a). */
   feedback_ids?: number[];
+  /** A named start: the feedback left out, analysed already (« FB-x est déjà analysé : je m'occupe donc de FB-y. »). */
+  analysed?: number[];
+  /** A start on a scope: the one the PO chose, or the only kind waiting. */
+  scope?: GuidedScope | null;
   /** Absent from entries written before René told his steps. */
   story?: GuidedStory;
   /** What René asked and waits for (rev 2 layer 4a). */
@@ -309,6 +355,8 @@ export type GuidedWords = {
   titleProblems: Record<string, string>;
   answered: {
     placed: (need: string, request: string) => string;
+    /** A bug placed: where the PO finds it (Priorisation › Bugs). */
+    bug: (need: string, request: string) => string;
     created: (title: string, edited: boolean) => string;
     applied: string;
     edited: string;
@@ -321,7 +369,19 @@ export type GuidedWords = {
     later: string;
     excluded: string;
     replaced: string;
+    /** Another person decided the card first. */
+    byOther: string;
   };
+  /** What a start says before its first feedback: named feedback left out or taken in order, the scope it took. */
+  started: {
+    analysed: (done: string, n: number, taken: string) => string;
+    order: (keys: string) => string;
+    scope: Record<GuidedScope, (n: number) => string>;
+  };
+  /** « Non » to René's question: nothing moves. */
+  dismissed: string;
+  /** A refusal's subject when code named no feedback. */
+  thisFeedback: string;
   queued: (waiting: string, named: string) => string;
   following: string;
   /** « J'ai analysé FB-n : {what} » (`again`: « J'ai relu »). */
@@ -349,7 +409,7 @@ export type GuidedWords = {
   remaining: (left: number) => string;
   crashed: (key: string | null) => string;
   waitingModel: string;
-  rereadFailed: (key: string, reason: string | null) => string;
+  rereadFailed: (key: string, reason: RereadFailure | null) => string;
   ask: {
     scope: (n: number, p: number, keys: string) => string;
     reanalyse: (keys: string, n: number) => string;
@@ -358,12 +418,18 @@ export type GuidedWords = {
   };
   tally: Record<GuidedOutcome, (n: number) => string>;
   tallyLabel: string;
+  /** A card's own lines: the card that replaced it, and a decision the API refused (422), said calmly. */
+  card: {
+    replacedBy: (what: string) => string;
+    refusedChoice: string;
+    refusedNeed: string;
+  };
   /** Keys joined as a sentence says them: « FB-1 et FB-2 », « FB-1, FB-2 et FB-3 ». */
   keys: (keys: string[]) => string;
 };
 
 const fb = (id: number) => formatKey("feedback", id);
-const ASK_LISTED = 3; // the keys an ask lists, then « … »
+const ASK_LISTED = 5; // the keys a scope question lists, new then partial, then « … » (`lines.ASK_LISTED`)
 
 /** What the PO's message shows for a card's answer. */
 export function saidOf(answer: CardAnswer, w: GuidedWords): string {
@@ -383,7 +449,9 @@ export function refusalLine(step: GuidedStep, w: GuidedWords): string | null {
   if (refused === null) return null;
   if (NAMED_REFUSALS.includes(refused)) {
     const ids = step.feedback_ids ?? [];
-    return w.refusedAbout[refused as NamedRefusal](w.keys(ids.map(fb)), ids.length);
+    const keys = ids.length > 0 ? w.keys(ids.map(fb)) : w.thisFeedback;
+    const line = w.refusedAbout[refused as NamedRefusal](keys, Math.max(ids.length, 1));
+    return line.charAt(0).toUpperCase() + line.slice(1); // « Ce retour… » when code named none
   }
   const why = w.refused[refused as Exclude<GuidedRefusal, NamedRefusal>];
   if (refused !== "title" || step.detail === null) return why;
@@ -397,18 +465,25 @@ export type StoryLine = string | PraiseLine;
 
 /** What the PO's answer did, in René's words; null when the step says it otherwise. */
 function answeredLine(step: GuidedStep, w: GuidedWords): string | null {
-  const a = step.story?.answered;
+  const story = step.story;
+  // « Réanalyser »: the feedback read again, said instead of the decision.
+  if (story?.rereading != null) return w.answered.reread(fb(story.rereading));
+  const a = story?.answered;
   if (!a) return null;
+  if (a.by_other) return w.answered.byOther;
   const applied = a.outcome === "applied" || a.outcome === "edited";
-  if (applied && a.operation === "place" && a.need && a.request) return w.answered.placed(a.need, a.request);
+  if (applied && a.operation === "place" && a.need && a.request) {
+    return a.kind === "bug" ? w.answered.bug(a.need, a.request) : w.answered.placed(a.need, a.request);
+  }
   if (applied && a.operation === "create" && a.title) return w.answered.created(a.title, a.outcome === "edited");
   switch (a.outcome) {
     case "reread": {
-      const again = step.story?.took.find((took) => took.again)?.feedback_id ?? step.view?.feedback_id ?? null;
+      // An entry written before `rereading`: the feedback read again, or the one on screen.
+      const again = story?.took.find((took) => took.again)?.feedback_id ?? step.view?.feedback_id ?? null;
       return again === null ? null : w.answered.reread(fb(again));
     }
     case "skipped":
-      return w.answered.skipped(null);
+      return w.answered.skipped(a.aside ? a.aside : null);
     case "rejected":
       // « Modifier le besoin » closes the card unapplied: the reworded need's card that follows says it.
       return step.move === "edit_need" ? null : w.answered.rejected;
@@ -439,14 +514,15 @@ function tookLine(took: GuidedTook, following: boolean, w: GuidedWords): StoryLi
  */
 export function storyLines(step: GuidedStep, w: GuidedWords): StoryLine[] {
   const story = step.story;
-  if (!story || step.refused !== null) return [];
-  const lines: StoryLine[] = [];
+  if (!story || step.refused !== null || step.move === "dismiss") return [];
+  const lines: StoryLine[] = [...startedLines(step, w)];
   const answered = answeredLine(step, w);
   if (answered) lines.push(answered);
   const current = step.view?.feedback_id ?? null;
   if (story.queued !== null && current !== null) lines.push(w.queued(fb(current), fb(story.queued)));
-  // Passed over because another person's session held them: said when the session starts.
-  if (step.move === "open") for (const c of step.view?.claimed ?? []) lines.push(w.claimed(fb(c.feedback_id)));
+  // Passed over because another person's session held them: this step's (an older entry: the session's, at its start).
+  const claimed = story.claimed ?? (step.move === "open" ? (step.view?.claimed ?? []) : []);
+  for (const c of claimed) lines.push(w.claimed(fb(c.feedback_id)));
   story.took.forEach((took, i) => {
     lines.push(tookLine(took, i > 0 || (story.answered !== null && !took.again), w));
   });
@@ -454,9 +530,10 @@ export function storyLines(step: GuidedStep, w: GuidedWords): StoryLine[] {
   const found = story.found;
   if (found && found.feedback > 0) {
     lines.push(w.total(found));
+    // Code's counts of the needs found (an older entry: the session's tally).
     const tally = step.view?.tally ?? {};
-    const later = tally.later ?? 0;
-    const excluded = tally.excluded ?? 0;
+    const later = found.later ?? tally.later ?? 0;
+    const excluded = found.excluded ?? tally.excluded ?? 0;
     if (found.needs > 0 && later + excluded > 0) lines.push(w.aside(later, excluded));
   }
   const flagged = found?.flagged ?? [];
@@ -464,8 +541,28 @@ export function storyLines(step: GuidedStep, w: GuidedWords): StoryLine[] {
   return lines;
 }
 
+/**
+ * What a start says before its first feedback (§3.10 A): the named feedback left out as analysed already and those it
+ * takes, or several named taken in order; then the scope it took, with the queue's count. Nothing when René asked.
+ */
+export function startedLines(step: GuidedStep, w: GuidedWords): string[] {
+  if (step.move !== "open" || step.refused !== null || step.asked) return [];
+  const lines: string[] = [];
+  const named = step.feedback_ids ?? [];
+  const analysed = step.analysed ?? [];
+  if (analysed.length > 0 && named.length > 0) {
+    lines.push(w.started.analysed(w.keys(analysed.map(fb)), analysed.length, w.keys(named.map(fb))));
+  } else if (named.length > 1) {
+    lines.push(w.started.order(w.keys(named.map(fb))));
+  }
+  const total = step.view?.progress?.total ?? 0;
+  if (step.scope && total > 0) lines.push(w.started.scope[step.scope](total));
+  return lines;
+}
+
 /** What the PO's answer did, for an entry written before René told his steps (no story). */
 export function movedLine(step: GuidedStep, w: GuidedWords): string | null {
+  if (step.move === "dismiss" && step.refused === null) return w.dismissed;
   if (step.story || step.refused !== null) return null;
   switch (step.move) {
     case "apply":
@@ -490,7 +587,9 @@ export function stateLines(step: GuidedStep, w: GuidedWords): string[] {
   if (!view) return [];
   const key = view.feedback_id === null ? null : fb(view.feedback_id);
   const lines: string[] = [];
-  if (view.reread_failed && key) lines.push(w.rereadFailed(key, step.move === "reread" ? step.detail : null));
+  const failed = step.story?.reread_failed ?? null;
+  if (failed) lines.push(w.rereadFailed(fb(failed.feedback_id), failed.reason));
+  else if (view.reread_failed && key) lines.push(w.rereadFailed(key, null));
   if (view.status === "paused" && view.pause) {
     lines.push(w.paused[view.pause.reason]);
     if (view.pause.reason === "po" && step.remaining != null) lines.push(w.remaining(step.remaining));
@@ -509,15 +608,16 @@ export function notesShown(step: GuidedStep): GuidedNote[] {
   return view.notes.filter((note) => !(note === "read_failed" && failed));
 }
 
-/** An ask's answer: its label, what the PO's message shows, and the button code reads (none: code hears the words). */
-export type AskChoice = { id: string; label: string; said: string; button: GuidedButton | null };
+/** An ask's answer: its label, what the PO's message shows, and the typed button code reads. */
+export type AskChoice = { id: string; label: string; said: string; button: GuidedButton };
 
 /** René's question (§3.10 A, C, H), with code's counts and lists. */
 export function askLine(asked: GuidedAsked, w: GuidedWords): string {
   switch (asked.kind) {
     case "ask_scope": {
-      const listed = asked.partial.slice(0, ASK_LISTED).map(fb).join(", ");
-      const more = asked.partial.length > ASK_LISTED ? "…" : "";
+      const all = [...asked.new, ...asked.partial];
+      const listed = all.slice(0, ASK_LISTED).map(fb).join(", ");
+      const more = all.length > ASK_LISTED ? "…" : "";
       return w.ask.scope(asked.new.length, asked.partial.length, listed + more);
     }
     case "ask_reanalyse": {
@@ -530,18 +630,27 @@ export function askLine(asked: GuidedAsked, w: GuidedWords): string {
   }
 }
 
-/** The answers René's question offers: two choices each. */
+/**
+ * The answers René's question offers, two each, as typed buttons (`guided.moves.GuidedButton`): the scope to start on
+ * (`open` with `scope`); « Oui » reads the named feedback again (`open`, `named`, `again`), « Non » closes the question
+ * (`dismiss`); « Plus tard » / « Sans suite » decide the card the question is about.
+ */
 export function askChoices(asked: GuidedAsked, w: GuidedWords): AskChoice[] {
   switch (asked.kind) {
     case "ask_scope":
       return [
-        { id: "new", label: w.choices.scopeNew(asked.new.length), said: w.said.scopeNew, button: null },
-        { id: "partial", label: w.choices.scopePartial(asked.partial.length), said: w.said.scopePartial, button: null },
+        { id: "new", label: w.choices.scopeNew(asked.new.length), said: w.said.scopeNew, button: { action: "open", scope: "new" } },
+        {
+          id: "partial",
+          label: w.choices.scopePartial(asked.partial.length),
+          said: w.said.scopePartial,
+          button: { action: "open", scope: "partial" },
+        },
       ];
     case "ask_reanalyse":
       return [
-        { id: "yes", label: w.said.yes, said: w.said.yes, button: null },
-        { id: "no", label: w.said.no, said: w.said.no, button: null },
+        { id: "yes", label: w.said.yes, said: w.said.yes, button: { action: "open", named: asked.feedback_ids, again: true } },
+        { id: "no", label: w.said.no, said: w.said.no, button: { action: "dismiss" } },
       ];
     case "ask_aside": {
       const card = asked.proposal_id === null ? {} : { proposal_id: asked.proposal_id };
@@ -554,12 +663,13 @@ export function askChoices(asked: GuidedAsked, w: GuidedWords): AskChoice[] {
 }
 
 /**
- * Whether René's question still waits: the entry shows where the session stands (an ask with no session here: always),
- * and a question about a card, while that card is still the one on screen.
+ * Whether René's question still waits: the thread's latest entry (any later message answered it, or moved on), showing
+ * where the session stands (an ask with no session here: always), and a question about a card while that card is still
+ * the one on screen.
  */
-export function askOpen(step: GuidedStep, live: GuidedView | undefined): boolean {
+export function askOpen(step: GuidedStep, live: GuidedView | undefined, latest = true): boolean {
   const asked = step.asked;
-  if (!asked || step.refused !== null) return false;
+  if (!asked || step.refused !== null || !latest) return false;
   if (step.view !== null && !isCurrent(step, live)) return false;
   if (asked.kind === "ask_aside") return live?.status === "waiting" && live.proposal_id === asked.proposal_id;
   return true;
