@@ -1135,7 +1135,7 @@ export const en = {
     },
     /** The skill chip under the composer (rev 2 layer 5, plan L6.1): its states, menu and calm line. */
     skillChip: SKILL_CHIP_EN,
-    /** René's switch line, when his code changes the thread's skill (`lib/skill-switch.ts`). */
+    /** The assistant's switch line, when his code changes the thread's skill (`lib/skill-switch.ts`). */
     skillSwitch: SKILL_SWITCH_EN,
     guided: GUIDED_EN,
     moves: {
