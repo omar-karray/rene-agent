@@ -5,11 +5,11 @@
 import type { Answer, AnswerScore, Grade, GradeStats, QuestionView, Session, SessionDetail, SessionRow, Turn } from "./api";
 
 export const SCALE: Grade[] = [
-  { value: 1, emoji: "😞", label: "Wrong" },
-  { value: 2, emoji: "😕", label: "Partial" },
-  { value: 3, emoji: "😐", label: "OK, could do better" },
-  { value: 4, emoji: "🙂", label: "OK" },
-  { value: 5, emoji: "🤩", label: "Excellent" },
+  { value: 1, label: "Wrong" },
+  { value: 2, label: "Partial" },
+  { value: 3, label: "OK, could do better" },
+  { value: 4, label: "OK" },
+  { value: 5, label: "Excellent" },
 ];
 
 export const SET_ID = "qs-20261207-090000-ABCD";

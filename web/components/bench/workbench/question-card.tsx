@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight, Loader2, Play, RotateCcw, RotateCw, type LucideIcon } from "lucide-react";
+import { Check, ChevronRight, Loader2, Play, RotateCw, type LucideIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -19,15 +19,16 @@ import { VerdictChip } from "./verdict-chip";
 const W = BENCH.workbench.question;
 
 /*
- * One question of the workbench (TC.15, TC.17). Folded, one line: its text (truncated, whole on hover), a dot per
- * chat pane (running, done, failed, graded) and two icon buttons, ▶ to launch it where it was not asked yet and ↻ to
- * ask it again. Unfolded, every field: its notes (`notes/`: the text, editable, amber until the PO edits it; the
- * expected answer and the observation), what code expects (the target's test card and the expected facts), and per
- * pane the latest answer's row: its status, code's verdict, the PO's grade and comment (`grading/`), its relaunch, and
- * under it the answer's trace, folded (the target's). A click on the card shows the question's answers in both panes
- * (its thread alone, its turn in a conversation) and unfolds it alone. Beside each pane's dot, a checkbox puts that
- * turn in the relaunch selection (`selection-bar.tsx`). A pane on a recorded conversation (TC.31) is never asked, and
- * code expects nothing of its questions: the PO's grade judges them.
+ * One question of the workbench (TC.15, TC.17; the owner's round 1, 2026-12-11: the fold kept, the A/B controls made
+ * few). Folded, one line: its text (truncated, whole on hover), one chip per chat in use (its letter, its dot: running,
+ * done, failed, graded; code's verdict) and ▶, which asks it in the chats that have not asked it yet. A chip is also the
+ * question's tick for that chat's « Relaunch » (Sessions card): a click ticks or unticks it, pressed while ticked.
+ * Unfolded, every field: its notes (`notes/`: the text, editable, amber until the PO edits it; the expected answer and
+ * the observation), what code expects (the target's test card and the expected facts), and per chat the latest
+ * answer's row: its status, code's verdict, the PO's grade and comment (`grading/`), one button to ask it in that chat
+ * (▶ the first time, ↻ again), and under it the answer's trace, folded (the target's). A click on the card shows the
+ * question's answers in the chats (its thread alone, its turn in a conversation) and unfolds it alone. A chat on a
+ * recorded conversation (TC.31) is never asked, and code expects nothing of its questions: the PO's grade judges them.
  */
 
 /** What the card needs of each pane's session; null: the pane shows none. */
@@ -105,7 +106,9 @@ function IconAction({ icon: Icon, label, hint, disabled, onClick }: { icon: Luci
   );
 }
 
-function StatusDots({
+/** One chip per chat in use: its letter, its dot and code's verdict; a click ticks the question for that chat's
+ * relaunch. */
+function ChatChips({
   question,
   slots,
   ticked,
@@ -117,36 +120,52 @@ function StatusDots({
   onTick: (slot: Slot) => void;
 }) {
   return (
-    <span className="flex shrink-0 items-center gap-1.5">
+    <span className="flex shrink-0 items-center gap-0.5">
       {slots.map((slot) => {
         const chat = question.chats[slot];
         const state = dotState(chat);
-        const words = W.dot(slot, W.dotState[state]);
+        const words = W.chip(question.id, slot, W.dotState[state], ticked[slot]);
         return (
-          <span key={slot} className="flex items-center gap-0.5">
-            <input
-              type="checkbox"
-              checked={ticked[slot]}
-              onChange={() => onTick(slot)}
-              onClick={(e) => e.stopPropagation()}
-              aria-label={W.tick(question.id, slot)}
-              title={W.tick(question.id, slot)}
-              className="size-3 accent-foreground"
-            />
-            <span aria-hidden className="font-mono text-[10px] text-muted-foreground" title={words}>
-              {slot.toUpperCase()}
-            </span>
-            <span aria-hidden className={cn("size-2 rounded-full", DOT[state])} title={words} />
-            <span className="sr-only">{words}</span>
+          <button
+            key={slot}
+            type="button"
+            aria-pressed={ticked[slot]}
+            aria-label={words}
+            title={words}
+            onClick={(e) => {
+              e.stopPropagation();
+              onTick(slot);
+            }}
+            className={cn(
+              "inline-flex h-5 items-center gap-1 rounded-md px-1 font-mono text-[10px] ring-1 ring-inset transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
+              ticked[slot] ? "bg-muted text-foreground ring-foreground/40" : "text-muted-foreground ring-transparent hover:ring-border",
+            )}
+          >
+            {ticked[slot] && <Check aria-hidden className="size-2.5" />}
+            {slot.toUpperCase()}
+            <span aria-hidden className={cn("size-2 rounded-full", DOT[state])} />
             {chat.pending === null && <VerdictChip score={chat.latest?.score} compact />}
-          </span>
+          </button>
         );
       })}
     </span>
   );
 }
 
-function SlotLine({ slot, session, chat, onRelaunch }: { slot: Slot; session: PaneSession; chat: ChatSlot; onRelaunch: () => void }) {
+function SlotLine({
+  slot,
+  session,
+  chat,
+  asked,
+  onAsk,
+}: {
+  slot: Slot;
+  session: PaneSession;
+  chat: ChatSlot;
+  /** Asked in this chat's session already (its conversation, in conversation mode): the button asks again. */
+  asked: boolean;
+  onAsk: () => void;
+}) {
   const latest = chat.latest;
   const running = chat.pending !== null;
   const conversing = session.mode === "conversation";
@@ -154,8 +173,10 @@ function SlotLine({ slot, session, chat, onRelaunch }: { slot: Slot; session: Pa
   const relaunchHint = session.recorded
     ? W.recordedNever(name)
     : conversing
-      ? W.askAgainTurn(name, session.name)
-      : latest
+      ? asked
+        ? W.askAgainTurn(name, session.name)
+        : W.askTurn(name, session.name)
+      : asked
         ? W.relaunchIn(name, session.name)
         : W.launchIn(name, session.name);
   const lead = (
@@ -185,11 +206,11 @@ function SlotLine({ slot, session, chat, onRelaunch }: { slot: Slot; session: Pa
   );
   const trail = (
     <IconAction
-      icon={RotateCcw}
-      label={latest ? W.relaunchLabel(name) : W.launchLabel(name)}
+      icon={asked ? RotateCw : Play}
+      label={asked ? W.relaunchLabel(name) : W.launchLabel(name)}
       hint={relaunchHint}
       disabled={running || session.recorded}
-      onClick={onRelaunch}
+      onClick={onAsk}
     />
   );
   if (latest && !running && latest.status !== "running") {
@@ -246,7 +267,6 @@ export function BenchQuestionCard({
     return session?.mode === "conversation" ? turnIn(question.chats[s].turns, session.conversation) !== null : question.chats[s].attempts > 0;
   };
   const fresh = free.filter((s) => !asked(s));
-  const again = free.filter(asked);
   const names = (slots: readonly Slot[]) => slots.map(W.chat).join(W.and);
   const recordedOnly = shown.length > 0 && askable.length === 0;
   const onlyRecorded = shown.length > 0 && shown.every((s) => sessions[s]?.recorded);
@@ -259,7 +279,6 @@ export function BenchQuestionCard({
         : fresh.length === 0
           ? W.alreadyAsked
           : W.launchHint(names(fresh));
-  const relaunchHint = again.length === 0 ? W.notAskedYet : W.relaunchHint(names(again));
 
   return (
     <li
@@ -321,9 +340,8 @@ export function BenchQuestionCard({
           </>
         )}
         <span className="ml-auto flex shrink-0 items-center gap-1">
-          <StatusDots question={question} slots={shown} ticked={ticked} onTick={onTick} />
+          <ChatChips question={question} slots={shown} ticked={ticked} onTick={onTick} />
           <IconAction icon={Play} label={W.launch(question.id)} hint={launchHint} disabled={fresh.length === 0} onClick={() => onAsk(fresh)} />
-          <IconAction icon={RotateCw} label={W.relaunch(question.id)} hint={relaunchHint} disabled={again.length === 0} onClick={() => onAsk(again)} />
         </span>
       </div>
 
@@ -352,7 +370,7 @@ export function BenchQuestionCard({
                 const latest = chat.latest;
                 return (
                   <div key={s} className="space-y-0.5">
-                    <SlotLine slot={s} session={session} chat={chat} onRelaunch={() => onAsk([s])} />
+                    <SlotLine slot={s} session={session} chat={chat} asked={asked(s)} onAsk={() => onAsk([s])} />
                     {latest && chat.pending === null && latest.status !== "running" && (
                       <AnswerTrace key={latest.id} answerId={latest.id} score={latest.score} className="pl-16" />
                     )}

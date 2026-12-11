@@ -2,6 +2,7 @@
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { benchApi, type Session } from "../api";
 import { BENCH } from "../dictionary";
@@ -9,8 +10,8 @@ import { BENCH } from "../dictionary";
 const W = BENCH.workbench.sessionEdit;
 
 /**
- * A session's name or description edited in place (from its menu's « Rename », « Describe »), as a set's title is:
- * Enter or leaving the field saves it, Esc cancels. The API normalises a name (lowercase, `-` for spaces) and refuses
+ * A session's name or description edited in place (« Edit sessions »: its « ⋯ » menu's « Rename », « Describe »), as a
+ * set's title is: Enter or leaving the field saves it, Esc cancels. The API normalises a name (lowercase, `-` for spaces) and refuses
  * one taken, said under the field; a blank description clears it.
  */
 export function SessionEdit({
@@ -40,7 +41,7 @@ export function SessionEdit({
   };
   return (
     <span className="flex min-w-0 flex-1 flex-col">
-      <input
+      <Input
         autoFocus
         value={value}
         maxLength={field === "name" ? 120 : 500}
@@ -56,11 +57,8 @@ export function SessionEdit({
         aria-label={field === "name" ? W.name : W.description}
         placeholder={field === "name" ? W.namePlaceholder : W.descriptionPlaceholder}
         title={W.hint}
-        className={cn(
-          "h-7 min-w-40 flex-1 rounded-md border bg-background px-1.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
-          field === "name" && "font-mono",
-          save.error && "border-bad",
-        )}
+        aria-invalid={save.isError}
+        className={cn("h-7 min-w-40 flex-1 px-2 text-xs md:text-xs", field === "name" && "font-mono")}
       />
       {save.error && <span className="text-[11px] text-bad">{save.error.message}</span>}
     </span>

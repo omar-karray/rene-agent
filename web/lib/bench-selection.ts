@@ -15,10 +15,6 @@ export type Skip = CellRef & { why: string };
 /** A preset of one session (the API's), and a preset over both panes (its cells per pane). */
 export type SessionPreset = { name: Preset; label: string; questions: string[]; pending: number };
 export type PresetView = { name: Preset; label: string; cells: CellRef[]; pending: number };
-/** How the selection is asked: as a launch asks (alone, or the next turn of the session's conversation), or each
- * question after the ones it follows, in a new conversation; into the pane's session or a new one; the writes opt-in. */
-export type RelaunchOptions = { replay: boolean; newSession: boolean; writes: boolean };
-export const DEFAULT_RELAUNCH: RelaunchOptions = { replay: false, newSession: false, writes: false };
 
 /** « q05:b »: a cell's key, as the syntax writes it. */
 export const cellKey = (c: CellRef): string => `${c.question}:${c.slot}`;
@@ -33,6 +29,11 @@ export function toggled(selected: ReadonlySet<string>, cell: CellRef): Set<strin
   const next = new Set(selected);
   if (!next.delete(cellKey(cell))) next.add(cellKey(cell));
   return next;
+}
+
+/** The selection without one pane's cells (that pane's relaunch went out; the other's stay ticked). */
+export function withoutSlot(selected: ReadonlySet<string>, slot: SelectionSlot): Set<string> {
+  return new Set([...selected].filter((key) => !key.endsWith(`:${slot}`)));
 }
 
 /** The selected cells in the set's order, pane A before pane B (keys of questions no longer in the set dropped). */

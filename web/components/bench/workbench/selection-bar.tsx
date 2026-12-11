@@ -1,8 +1,7 @@
 "use client";
 
-import { useMutation, useQueries, useQueryClient } from "@tanstack/react-query";
-import { ChevronDown, ListFilter, RotateCw, SlidersHorizontal, X } from "lucide-react";
-import { useState } from "react";
+import { useMutation, useQueries } from "@tanstack/react-query";
+import { ChevronDown, ListFilter, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -12,14 +11,10 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { actionTitle } from "@/lib/account";
 import {
-  DEFAULT_RELAUNCH,
   counts,
   keysOf,
   mergePresets,
-  onlyOf,
   orderedCells,
   presetCells,
   presetCount,
@@ -27,35 +22,30 @@ import {
   splitSyntax,
   type CellRef,
   type PresetView,
-  type RelaunchOptions,
   type SelectionSlot,
   type Skip,
 } from "@/lib/bench-selection";
-import { cn } from "@/lib/utils";
-import { READ_ONLY_HOVER, useCanAct } from "@/app/console/_components/can-act";
-import { benchApi, type Relaunched } from "../api";
+import { benchApi } from "../api";
 import { BENCH } from "../dictionary";
 
 const W = BENCH.workbench.selection;
 
 /*
- * Relaunch any selection (TC.34 part 2): one calm bar above the questions. The PO ticks cells (a checkbox per question
- * and pane, on each question's line), or fills them from « Select » (each preset with its counts, per pane or both,
- * read by the API from code's score of each pane's session: not answered, fail, partial, not pass, not asked, all), or
- * types the short syntax in the field (`q01:a q05 q07-q09`, `fail:a`; Enter resolves it, each pane's part by its
- * session, the API saying why when it names nothing). The bar says « 5 turns: 2 in A, 3 in B »; « Relaunch » asks each
- * pane's cells in its session, on its model, with its options: as a launch asks (alone, or the next turn of the
- * session's conversation) or each after the questions it follows in a new conversation; this session or a new one; the
- * questions that write only on the opt-in. Cells queued or running, a question that writes without the opt-in:
- * skipped, said with why.
+ * What to relaunch (TC.34 part 2): one calm bar above the questions that builds the selection; each chat's « Relaunch »
+ * sits in its session's row of the Sessions card, with that session's options (owner, 2026-12-11: the run controls
+ * belong to the session). The PO ticks a question's chip for a chat on its line, or fills the ticks from « Select »
+ * (each preset with its counts, per chat or both, read by the API from code's score of each chat's session: not
+ * answered, fail, partial, not pass, not asked, all), or types the short syntax in the field (`q01:a q05 q07-q09`,
+ * `fail:a`; Enter resolves it, each chat's part by its session, the API saying why when it names nothing). The bar
+ * says « 5 turns: 2 in A, 3 in B ».
  */
 
 /** The bar's state, held by the workbench: the cells ticked (keys « q05:b ») and the field's words. */
 export type BenchSelection = { cells: ReadonlySet<string>; text: string };
 export const NO_SELECTION: BenchSelection = { cells: new Set(), text: "" };
 
-/** A pane the bar may relaunch in: its session, and whether its mode can replay. */
-export type SelectionPane = { slot: SelectionSlot; sessionId: number; conversation: boolean; recorded: boolean };
+/** A chat the bar may select in: its session. */
+export type SelectionPane = { slot: SelectionSlot; sessionId: number };
 
 export function SelectionBar({
   panes,
@@ -63,24 +53,15 @@ export function SelectionBar({
   version,
   selection,
   onSelection,
-  writes,
-  onSession,
 }: {
-  /** The panes showing a session. */
+  /** The chats showing a session. */
   panes: SelectionPane[];
   questionIds: string[];
   /** Moves when an answer moves: the presets are read again. */
   version: string;
   selection: BenchSelection;
   onSelection: (next: BenchSelection) => void;
-  /** The set's questions that write: the opt-in shows only when there are some. */
-  writes: number;
-  /** A relaunch into a new session: the pane opens it. */
-  onSession: (slot: SelectionSlot, id: number) => void;
 }) {
-  const queryClient = useQueryClient();
-  const canAct = useCanAct();
-  const [options, setOptions] = useState<RelaunchOptions>(DEFAULT_RELAUNCH);
   const read = useQueries({
     queries: panes.map((p) => ({
       queryKey: ["bench", "selection", p.sessionId, version],
@@ -107,47 +88,19 @@ export function SelectionBar({
     onSuccess: ({ found }, text) => onSelection({ cells: keysOf(found), text }),
   });
   const cells = orderedCells(selection.cells, questionIds);
-  const relaunch = useMutation({
-    mutationFn: async () => {
-      const done: { slot: SelectionSlot; made: Relaunched }[] = [];
-      for (const p of panes) {
-        const only = onlyOf(cells, p.slot);
-        if (!only) continue;
-        const made = await benchApi.relaunch(p.sessionId, {
-          only,
-          replay: options.replay && p.conversation,
-          new_session: options.newSession,
-          writes: options.writes,
-        });
-        done.push({ slot: p.slot, made });
-      }
-      return done;
-    },
-    onSuccess: (done) => {
-      onSelection(NO_SELECTION);
-      for (const { slot, made } of done) {
-        void queryClient.invalidateQueries({ queryKey: ["bench", "session", made.session.id] });
-        if (panes.find((p) => p.slot === slot)?.sessionId !== made.session.id) onSession(slot, made.session.id);
-      }
-      void queryClient.invalidateQueries({ queryKey: ["bench", "sessions"] });
-    },
-  });
   const pick = (preset: PresetView, slot: SelectionSlot | null) => {
     typed.reset();
     onSelection({ cells: keysOf(presetCells(preset, slot)), text: slot ? `${preset.name}:${slot}` : preset.name });
   };
-  const recordedCells = cells.filter((c) => panes.find((p) => p.slot === c.slot)?.recorded && !options.newSession);
-  const done = relaunch.data;
   const said = typed.data?.skipped.length ? skippedLine(typed.data.skipped) : null;
-  const error = typed.error ?? relaunch.error ?? read.find((r) => r.error)?.error ?? null;
+  const error = typed.error ?? read.find((r) => r.error)?.error ?? null;
   const n = counts(cells);
-  const doneSkipped = done?.flatMap(({ slot, made }) => made.skipped.map((s) => ({ question: s.question, slot, why: s.why }))) ?? [];
   return (
     <div className="space-y-1 border-t px-4 py-1.5 text-xs" aria-label={W.label}>
       <div className="flex min-h-7 flex-wrap items-center gap-x-2 gap-y-1">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button size="xs" variant="outline" disabled={panes.length === 0 || read.some((r) => !r.data)}>
+            <Button size="xs" variant="outline" disabled={panes.length === 0 || read.some((r) => !r.data)} title={W.selectHint}>
               <ListFilter aria-hidden /> {W.select} <ChevronDown aria-hidden />
             </Button>
           </DropdownMenuTrigger>
@@ -180,7 +133,7 @@ export function SelectionBar({
             className="h-6 w-full rounded border bg-background px-1.5 font-mono text-[11px] outline-none focus-visible:ring-2 focus-visible:ring-ring/50 aria-invalid:border-bad"
           />
         </form>
-        <span className="shrink-0 text-muted-foreground tabular-nums" aria-live="polite">
+        <span className="shrink-0 text-muted-foreground tabular-nums" aria-live="polite" title={cells.length ? W.whereHint : undefined}>
           {W.summary(n.total, n.a, n.b)}
         </span>
         {cells.length > 0 && (
@@ -188,34 +141,14 @@ export function SelectionBar({
             <X aria-hidden />
           </Button>
         )}
-        <RelaunchOptionsButton value={options} onChange={setOptions} replayable={panes.some((p) => p.conversation)} writes={writes} />
-        <Button
-          size="xs"
-          variant="outline"
-          disabled={cells.length === 0 || recordedCells.length > 0 || relaunch.isPending || !canAct}
-          className={cn(!canAct && READ_ONLY_HOVER)}
-          title={actionTitle(
-            canAct,
-            cells.length === 0 ? W.nothing : recordedCells.length > 0 ? W.recorded : W.relaunchHint(W.summary(n.total, n.a, n.b)),
-          )}
-          onClick={() => relaunch.mutate()}
-        >
-          <RotateCw aria-hidden /> {W.relaunch}
-        </Button>
       </div>
       {error && <p className="text-bad">{error.message}</p>}
       {said && <p className="text-muted-foreground">{said}</p>}
-      {done && done.length > 0 && (
-        <p className="text-muted-foreground">
-          {done.map(({ slot, made }) => W.queued(slot, made.queued, made.followed.length, made.session.name)).join(" · ")}
-          {skippedLine(doneSkipped) && ` · ${skippedLine(doneSkipped)}`}
-        </p>
-      )}
     </div>
   );
 }
 
-/** A preset of the menu: its words, then its count in both panes and in each, each a choice. */
+/** A preset of the menu: its words, then its count in both chats and in each, each a choice. */
 function PresetRow({
   preset,
   slots,
@@ -247,67 +180,5 @@ function PresetRow({
         );
       })}
     </div>
-  );
-}
-
-function RelaunchOptionsButton({
-  value,
-  onChange,
-  replayable,
-  writes,
-}: {
-  value: RelaunchOptions;
-  onChange: (next: RelaunchOptions) => void;
-  /** A pane's session is in conversation: a replay may ask in a new conversation. */
-  replayable: boolean;
-  writes: number;
-}) {
-  const changed = value.replay || value.newSession || value.writes;
-  const radio = "mt-0.5 accent-foreground";
-  return (
-    <Popover>
-      <PopoverTrigger asChild>
-        <Button size="icon-xs" variant={changed ? "secondary" : "ghost"} aria-label={W.options} title={W.optionsHint}>
-          <SlidersHorizontal aria-hidden />
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent align="end" className="w-80 space-y-2 text-xs">
-        <fieldset className="space-y-1">
-          <legend className="font-medium">{W.how}</legend>
-          <label className="flex items-start gap-2">
-            <input type="radio" name="relaunch-how" className={radio} checked={!value.replay} onChange={() => onChange({ ...value, replay: false })} />
-            <span>{W.asLaunched}</span>
-          </label>
-          <label className="flex items-start gap-2">
-            <input
-              type="radio"
-              name="relaunch-how"
-              className={radio}
-              checked={value.replay}
-              disabled={!replayable}
-              onChange={() => onChange({ ...value, replay: true })}
-            />
-            <span>{replayable ? W.replay : W.replayOff}</span>
-          </label>
-        </fieldset>
-        <fieldset className="space-y-1">
-          <legend className="font-medium">{W.where}</legend>
-          <label className="flex items-start gap-2">
-            <input type="radio" name="relaunch-where" className={radio} checked={!value.newSession} onChange={() => onChange({ ...value, newSession: false })} />
-            <span>{W.thisSession}</span>
-          </label>
-          <label className="flex items-start gap-2">
-            <input type="radio" name="relaunch-where" className={radio} checked={value.newSession} onChange={() => onChange({ ...value, newSession: true })} />
-            <span>{W.newSession}</span>
-          </label>
-        </fieldset>
-        {writes > 0 && (
-          <label className="flex items-start gap-2">
-            <input type="checkbox" className={radio} checked={value.writes} onChange={(e) => onChange({ ...value, writes: e.target.checked })} />
-            <span>{W.writes}</span>
-          </label>
-        )}
-      </PopoverContent>
-    </Popover>
   );
 }

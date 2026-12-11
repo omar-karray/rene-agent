@@ -54,8 +54,9 @@ export type GradeStats = {
   good_share: number | null;
 };
 
-/** One step of the PO's scale (served by the API, declared once in api/app/bench/grade.py). */
-export type Grade = { value: number; emoji: string; label: string };
+/** One step of the PO's scale (served by the API, declared once in api/app/bench/grade.py). The API's emoji per step
+ * is for other clients: the web draws a face per value (`grading/grade-icon.tsx`). */
+export type Grade = { value: number; label: string };
 
 export type SessionRow = Session & { state: SessionState; totals: Tally; grades: GradeStats; questions: number };
 

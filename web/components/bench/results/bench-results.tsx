@@ -32,6 +32,7 @@ import {
 } from "@/lib/bench-results";
 import { cn } from "@/lib/utils";
 import { BENCH } from "../dictionary";
+import { GradeLine } from "../grading/grade-icon";
 import { useTarget } from "../target";
 import { AXIS_TICK, COLOR, Swatch, TD, TH, Tip } from "./chart-kit";
 import { resultsApi, useGradeScale } from "./client";
@@ -46,8 +47,8 @@ import { VersusSection } from "./bench-versus";
  * shaped in lib/bench-results.ts. A session is one model: its name and description say what it ran. A turn that never
  * got its chance is « not answered », out of every rate, said in a banner with its cause. Each chart has a table view;
  * a click opens the session. Colour: one per model (blue, magenta, grey for any further one), in every chart and every
- * popover beside the model's name; verdicts in the signal colours with their labels. The PO's grade (1 to 5, emoji
- * and number, the API's scale) sits beside code's verdict, never merged. « Comparison » (`bench-versus.tsx`): two
+ * popover beside the model's name; verdicts in the signal colours with their labels. The PO's grade (1 to 5, a face
+ * and a number, the API's scale) sits beside code's verdict, never merged. « Comparison » (`bench-versus.tsx`): two
  * sides per area, what changed, the target's figures, and a side panel with each answer and its trace.
  *
  * What is the system under test's own (René: his gates, code's gates, tools) is drawn by its renderer: one figure
@@ -230,7 +231,13 @@ export function Tiles({ r, scale }: { r: Results; scale: readonly GradeStep[] })
             <Stat label={W.tiles.answered} value={t.answered} note={t.notAnswered ? W.tiles.notAnswered(t.notAnswered) : W.tiles.everyTurn} />
             <Stat label={W.tiles.median} value={t.median} note={W.tiles.perAnswer} />
             <Stat label={W.tiles.tokens} value={t.tokens.split(" per ")[0]} note={t.tokens.includes(" per ") ? W.tiles.tokensPer : ""} />
-            <Stat label={W.tiles.grade} value={t.grade} note={t.gradeLine} title={W.tiles.gradeHint} className="col-span-2" />
+            <Stat
+              label={W.tiles.grade}
+              value={t.grade}
+              note={<GradeLine parts={t.grades} none={BENCH.common.notGraded} />}
+              title={W.tiles.gradeHint}
+              className="col-span-2"
+            />
           </dl>
         </li>
       ))}
@@ -238,7 +245,7 @@ export function Tiles({ r, scale }: { r: Results; scale: readonly GradeStep[] })
   );
 }
 
-function Stat({ label, value, note, title, className }: { label: string; value: string; note: string; title?: string; className?: string }) {
+function Stat({ label, value, note, title, className }: { label: string; value: string; note: ReactNode; title?: string; className?: string }) {
   return (
     <div className={className} title={title}>
       <dt className="text-muted-foreground">{label}</dt>
