@@ -118,11 +118,13 @@ async def test_cloud_client_sends_only_redacted_text() -> None:
 
 
 def test_only_llm_module_imports_chat_model_classes() -> None:
+    """Hard rule 3: only the protocol adapters (`core/llm/adapters/`, ADR-121) name a chat-model class."""
     pattern = re.compile(r"\b(ChatOpenAI|ChatMistralAI)\b|langchain_(openai|mistralai)")
+    adapters = APP_DIR / "core" / "llm" / "adapters"
     offenders = [
         str(p.relative_to(APP_DIR))
         for p in APP_DIR.rglob("*.py")
-        if p != APP_DIR / "core" / "llm.py" and pattern.search(p.read_text(encoding="utf-8"))
+        if adapters not in p.parents and pattern.search(p.read_text(encoding="utf-8"))
     ]
     assert offenders == []
 

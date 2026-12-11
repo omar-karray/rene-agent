@@ -585,7 +585,7 @@ class MeteredRouter(LLMRouter):
         schema: type[V],
         messages: Sequence[BaseMessage],
         *,
-        provider: ModelProvider | None = None,
+        provider: str | None = None,
         check: Check[V] | None = None,
     ) -> Structured[V]:
         result = await super().structured(schema, messages, provider=provider, check=check)

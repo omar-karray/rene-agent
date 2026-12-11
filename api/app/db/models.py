@@ -28,6 +28,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from datetime import datetime
+from decimal import Decimal
 from enum import StrEnum
 from typing import Any
 
@@ -44,6 +45,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     MetaData,
+    Numeric,
     SmallInteger,
     String,
     Table,
@@ -231,10 +233,40 @@ class ChangeVia(StrEnum):
 
 
 class AssignedProvider(StrEnum):
-    """Mirrors `core.llm.ModelProvider`: the providers a graph can be assigned (ADR-062)."""
+    """Mirrors `core.llm.ModelProvider`: the environment's providers (ADR-062). Since 0030 (ADR-121) a
+    graph's assignment and an eval run hold any catalog provider id as a string; the bench's rows keep this
+    CHECK until the bench lane's migration lifts it."""
 
     LOCAL = "local"  # the self-hosted model server (the Mac mini today)
     MISTRAL = "mistral"  # the cloud API, always through the PII masking (ADR-058)
+
+
+class ProviderProtocol(StrEnum):
+    """How the API talks to a provider (ADR-121): one adapter per protocol (`core/llm/adapters/`)."""
+
+    OPENAI_COMPATIBLE = "openai_compatible"  # LM Studio, llama.cpp, vLLM, OpenRouter, Google AI Studio
+    MISTRAL = "mistral"  # Mistral's native API
+
+
+class ProviderPrivacy(StrEnum):
+    """Who receives the text (hard rule 12, ADR-121): masking is decided by this class, never by a name."""
+
+    SELF_HOSTED = "self_hosted"  # we run it: the Mac mini, a rented GPU server
+    THIRD_PARTY = "third_party"  # someone else receives it: every call goes through the PII masking
+
+
+class ProviderSource(StrEnum):
+    """Where a provider is defined: `.env` (read-only in the console) or the console itself."""
+
+    ENV = "env"
+    CONSOLE = "console"
+
+
+class ModelScope(StrEnum):
+    """Who a catalog model is for (TC.30): the product's graphs, or the lab's jobs only."""
+
+    PRODUCT = "product"
+    LAB = "lab"
 
 
 class BenchSlot(StrEnum):
@@ -323,6 +355,11 @@ class ActivityType(StrEnum):
     STORY_EDITED = "story.edited"  # through the story graph's `edit` action
     STORY_DELETED = "story.deleted"  # soft (`story.deleted_at`)
     STORY_PUSH_FAILED = "story.push_failed"  # the send to Plane failed (`story.push_error`)
+    # The provider platform (0030, ADR-121): the console's provider and model writes; never a key's value
+    PROVIDER_ADDED = "provider.added"
+    PROVIDER_KEY_SET = "provider.key_set"  # who set or replaced a provider's key, never the key
+    MODEL_VERIFIED = "model.verified"  # the probe's outcome on one catalog model
+    MODEL_ASSIGNED = "model.assigned"  # a graph's model chosen in the console (was `settings.changed`)
 
 
 class ActivityActor(StrEnum):
@@ -882,7 +919,7 @@ class ModelAssignment(Base):
     __tablename__ = "model_assignment"
 
     graph: Mapped[str] = mapped_column(String(32), primary_key=True)  # a graph of `console.graphs.GRAPHS`
-    provider: Mapped[AssignedProvider] = mapped_column(choice(AssignedProvider, "provider"))
+    provider: Mapped[str] = mapped_column(String(16))  # a catalog provider id (`provider.id`, 0030)
     # The provider's model (TC.14: `mistral-small-…` beside the default `mistral-medium-…`); NULL: the model
     # the environment configures for that provider. One of the provider's allowed models, checked by the API.
     model: Mapped[str | None] = mapped_column(String(100))
@@ -974,7 +1011,7 @@ class EvalRun(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     kind: Mapped[str] = mapped_column(String(40))  # a kind of `app/evalruns/kinds.py`
-    provider: Mapped[AssignedProvider | None] = mapped_column(choice(AssignedProvider, "provider"))
+    provider: Mapped[str | None] = mapped_column(String(16))  # a catalog provider id (0030)
     model: Mapped[str | None] = mapped_column(String(100))  # None: no chat model (0 calls)
     prompts: Mapped[list[str]] = mapped_column(JSONB, server_default="[]")  # « assess_impact v3 »
     params: Mapped[dict[str, Any]] = mapped_column(server_default="{}")  # repeat, limit…
@@ -1012,3 +1049,68 @@ class ActivityEvent(Base):
     thread_id: Mapped[str | None] = mapped_column(String(64))  # kept as text: the event outlives a thread
     refs: Mapped[list[str]] = mapped_column(JSONB, server_default="[]")
     data: Mapped[dict[str, Any]] = mapped_column(server_default="{}")
+
+
+class Provider(Base):
+    """A model provider of the catalog (ADR-121): a protocol, a base URL and a privacy class. The
+    environment's (`local`, `mistral`) are imported once from `.env` and stay editable there only
+    (`source = env`); a console-added one lives here, `third_party` unless an admin marks it self-hosted. Its
+    key is `provider_secret` (encrypted, write-only) or the `.env` variable `key_env` names."""
+
+    __tablename__ = "provider"
+
+    id: Mapped[str] = mapped_column(String(16), primary_key=True)  # a slug: `google-ai-studio`
+    label: Mapped[str] = mapped_column(String(80))
+    protocol: Mapped[ProviderProtocol] = mapped_column(choice(ProviderProtocol, "protocol"))
+    base_url: Mapped[str] = mapped_column(String(300))
+    privacy: Mapped[ProviderPrivacy] = mapped_column(
+        choice(ProviderPrivacy, "privacy"), server_default=ProviderPrivacy.THIRD_PARTY.value
+    )
+    concurrency: Mapped[int] = mapped_column(SmallInteger, server_default="1")
+    source: Mapped[ProviderSource] = mapped_column(choice(ProviderSource, "source"))
+    enabled: Mapped[bool] = mapped_column(server_default="true")
+    key_env: Mapped[str | None] = mapped_column(String(64))  # the `.env` name of its key, never a value
+    created_by: Mapped[str] = mapped_column(String(64), server_default="local")
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class ProviderSecret(Base):
+    """A provider's key, encrypted at rest (AES-GCM, `kit/llm/secrets.py`) with the master key `SECRETS_KEY`;
+    `key_version` names the master key that sealed it, so `make secrets-rotate` can re-seal every row. Never
+    read back by the console: it shows who set it and when."""
+
+    __tablename__ = "provider_secret"
+
+    provider_id: Mapped[str] = mapped_column(ForeignKey("provider.id", ondelete="CASCADE"), primary_key=True)
+    ciphertext: Mapped[bytes]
+    nonce: Mapped[bytes]
+    key_version: Mapped[int] = mapped_column(SmallInteger)
+    set_by: Mapped[str] = mapped_column(String(64))
+    set_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class CatalogModel(Base):
+    """A model of the catalog (ADR-121): `provider/served_id`, what it can do, its default parameters and
+    quirks, its price per million tokens, its scope, and the probe's last verification (`verification`,
+    `verified_at`). A graph is assigned a model whose verification passed that graph's needs."""
+
+    __tablename__ = "model"
+    __table_args__ = (UniqueConstraint("provider_id", "served_id"),)
+
+    id: Mapped[str] = mapped_column(String(200), primary_key=True)  # `provider/served_id`
+    provider_id: Mapped[str] = mapped_column(ForeignKey("provider.id", ondelete="CASCADE"))
+    served_id: Mapped[str] = mapped_column(String(180))  # the id the provider's `/models` lists
+    label: Mapped[str] = mapped_column(String(120), server_default="")
+    context: Mapped[int | None]  # the context window, in tokens
+    max_output: Mapped[int | None]
+    capabilities: Mapped[list[str]] = mapped_column(JSONB, server_default="[]")  # tools, json_schema…
+    params: Mapped[dict[str, Any]] = mapped_column(server_default="{}")  # default parameters (temperature)
+    quirks: Mapped[list[str]] = mapped_column(JSONB, server_default="[]")  # `strip_thought`
+    price_in: Mapped[Decimal | None] = mapped_column(Numeric(10, 4))  # per million input tokens
+    price_out: Mapped[Decimal | None] = mapped_column(Numeric(10, 4))
+    currency: Mapped[str] = mapped_column(String(3), server_default="USD")
+    scope: Mapped[ModelScope] = mapped_column(choice(ModelScope, "scope"), server_default="product")
+    enabled: Mapped[bool] = mapped_column(server_default="true")
+    verified_at: Mapped[datetime | None]
+    verification: Mapped[dict[str, Any] | None]  # the probe's steps, replies and outcome

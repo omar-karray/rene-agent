@@ -591,6 +591,23 @@ def _settings_line(event: Event) -> str:
     return f"réglage : modèle {SETTING_GRAPHS.get(graph, f'de {graph}')} changé"
 
 
+# The provider platform's writes (ADR-121), by type: what the console changed, named by code identifiers (a
+# provider's id, a catalog model's id), never a key's value.
+PLATFORM_TYPES: tuple[ActivityType, ...] = ("provider.added", "provider.key_set", "model.verified")
+
+
+def _platform_line(event: Event) -> str:
+    """« fournisseur de modèles ajouté : google-ai-studio », « clé du fournisseur google-ai-studio changée »,
+    « modèle google-ai-studio/gemma-x vérifié : réussi »."""
+    provider, model = str(event.data.get("provider", "")), str(event.data.get("model", ""))
+    if event.type == "provider.added":
+        return f"fournisseur de modèles ajouté : {provider}"
+    if event.type == "provider.key_set":
+        return f"clé du fournisseur {provider} changée"
+    outcome = "réussi" if event.data.get("passed") else "échoué"
+    return f"modèle {model} vérifié : {outcome}"
+
+
 def _reset_line(event: Event) -> tuple[str, tuple[str, ...]]:
     scope = SCOPE_LABELS.get(str(event.data.get("scope", "")))
     counts = event.data.get("cleared")
@@ -608,8 +625,10 @@ def _group(event: Event) -> tuple[str, ...]:
     setting by its name (its latest value is told); the rest one by one."""
     if event.type == "ranking.updated":
         return ("ranking.po",) if _overrides(event) else (event.type, str(event.id))
-    if event.type == "settings.changed":
-        return (event.type, str(event.data.get("setting", "")), str(event.data.get("graph", "")))
+    if event.type in ("settings.changed", "model.assigned"):
+        return ("settings.changed", str(event.data.get("setting", "model")), str(event.data.get("graph", "")))
+    if event.type in PLATFORM_TYPES:
+        return (event.type, str(event.data.get("provider", "")), str(event.data.get("model", "")))
     if event.type == "analysis.reset":
         return (event.type, str(event.id))
     return (event.type,)
@@ -642,6 +661,8 @@ def _event_fact(kind: str, events: Sequence[Event], person: str | None) -> Fact:
         results = (plural(written, "retour déposé", "retours déposés") + _by_channel(_channels(events)),)
     elif kind == "settings.changed":
         head = _settings_line(first)
+    elif kind in PLATFORM_TYPES:
+        head = _platform_line(first)
     else:  # analysis.reset: every type is covered (`test_every_type_makes_one_fact`)
         head, results = _reset_line(first)
     return Fact(newest=first.id, at=first.at, head=head, results=results, person=person, kind=kind)
@@ -749,7 +770,8 @@ def summary(found: Sequence[Fact], events: Sequence[Event]) -> str:
         summed = {key: sum(_count(e.data, key) for e in backlog) for key, _, _ in BACKLOG_COUNTS}
         changed = _counted(summed, BACKLOG_COUNTS)
         parts.append("backlog Plane modifié" + (f" ({', '.join(changed)})" if changed else ""))
-    if settings := of.get("settings.changed"):
+    settings = [e for t in ("settings.changed", "model.assigned", *PLATFORM_TYPES) for e in of.get(t, [])]
+    if settings:
         parts.append(plural(len(settings), "réglage modifié", "réglages modifiés"))
     return f"{' ; '.join(parts)}." if parts else "rien sur la période."
 
@@ -827,7 +849,7 @@ LATEST: dict[LatestKind, Kind] = {
     "lot": Kind(Noun("lot généré", False), types=("batch.loaded",)),
     "changement": Kind(Noun("changement", False), types=("change.applied", "change.undone")),
     "backlog": Kind(Noun("changement du backlog", False), types=("backlog.changed",)),
-    "reglage": Kind(Noun("réglage", False), types=("settings.changed",)),
+    "reglage": Kind(Noun("réglage", False), types=("settings.changed", "model.assigned", *PLATFORM_TYPES)),
 }
 LATEST_DEFAULT: tuple[LatestKind, ...] = ("analyse", "priorisation", "ingestion")  # the pipeline's runs
 

@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { actionTitle } from "@/lib/account";
 import { shortModel } from "@/lib/health";
+import { blockedReason } from "@/lib/llm-catalog";
 import { cn } from "@/lib/utils";
 import { useCanAct } from "./can-act";
 import {
@@ -32,30 +33,32 @@ import {
  * a provider's « default model » follows its .env), and under it the latest kept eval score of that graph per
  * provider and model, to choose on numbers. A provider that cannot run (Mistral without its key) is shown, disabled,
  * with the API's reason. Read-only numbers: the evals compute them, this only reads. The same chip sits on Runs →
- * Graphs, in the runner and on Settings → Models: one API, so they always agree.
+ * Graphs, in the runner and on Settings → Assignments: one API, so they always agree.
  */
 
-/** A provider's name until the API says where it runs (an API older than TC.21). */
+/** A provider's name until the API says where it runs (an API older than TC.21); a console provider: its id. */
 const FALLBACK_LABEL: Record<ModelProvider, string> = { local: "Self-hosted", mistral: "Mistral" };
+const fallbackLabel = (provider: string) => FALLBACK_LABEL[provider as ModelProvider] ?? provider;
 
 /** Where a provider runs, as the API names it (« Mac mini »: `LOCAL_LLM_LABEL`, TC.21), never written here. */
-export function providerLabel(view: ModelsView, provider: ModelProvider): string {
-  return view.providers.find((p) => p.provider === provider)?.label || FALLBACK_LABEL[provider];
+export function providerLabel(view: ModelsView, provider: string): string {
+  return view.providers.find((p) => p.provider === provider)?.label || fallbackLabel(provider);
 }
 const DEFAULT = "default"; // the dropdown's value for « no choice here: the environment default »
 
-/** `GET /console/models`, shared by the graph cards, the runner and Settings → Models (one cache entry). */
+/** `GET /console/models`, shared by the graph cards, the runner and Settings → Assignments (one cache entry). */
 export function useModels() {
   return useQuery({ queryKey: ["console", "models"], queryFn: api.models, refetchInterval: 30_000 });
 }
 
 /** A dropdown value: `mistral:` for a provider's default model, `mistral:mistral-small-2603` for another one. */
-const valueOf = (provider: ModelProvider, model: string | null) => `${provider}:${model ?? ""}`;
+const valueOf = (provider: string, model: string | null) => `${provider}:${model ?? ""}`;
 
+/** A provider id never holds a colon (1 to 16 lowercase letters, digits, dashes): the first one splits. */
 function choiceOf(value: string): ModelChoice | null {
   if (value === DEFAULT) return null;
   const cut = value.indexOf(":");
-  return { provider: value.slice(0, cut) as ModelProvider, model: value.slice(cut + 1) || null };
+  return { provider: value.slice(0, cut), model: value.slice(cut + 1) || null };
 }
 
 /** The model a graph's next run calls: the one chosen here, else its provider's default. */
@@ -87,7 +90,7 @@ export function ScoreLines({ graph, view }: { graph: GraphModel; view: ModelsVie
             const named = p.models.length > 1 || scores.length > 1;
             return (
               <span key={p.provider} className="inline-flex flex-wrap gap-x-1.5">
-                · {p.label || FALLBACK_LABEL[p.provider]}
+                · {p.label || fallbackLabel(p.provider)}
                 {scores.length === 0
                   ? " not measured"
                   : scores.map((s) => (
@@ -106,30 +109,38 @@ export function ScoreLines({ graph, view }: { graph: GraphModel; view: ModelsVie
 }
 
 /** `mistral-small-2603` → `small-2603` beside « Mistral »: the provider's name is already written. */
-function modelShort(model: string, provider: ModelProvider): string {
+function modelShort(model: string, provider: string): string {
   const short = shortModel(model);
   return provider === "mistral" ? short.replace(/^mistral-/, "") : short;
 }
 
-function ProviderItems({ provider }: { provider: ProviderChoice }) {
+/**
+ * A provider's models. Every option is listed; one the graph cannot take (`GraphModel.blocked`: never verified,
+ * failed its needs, disabled, ADR-121) is greyed, cannot be chosen, and says why under it (a disabled item takes no
+ * hover, so the reason is written, and kept as its title too).
+ */
+function ProviderItems({ provider, blocked }: { provider: ProviderChoice; blocked: GraphModel["blocked"] }) {
   const models = provider.models.length > 0 ? provider.models : [provider.model].filter(Boolean);
   return (
     <>
       <DropdownMenuLabel className="pb-0 text-xs text-muted-foreground">
-        {provider.label || FALLBACK_LABEL[provider.provider]}
+        {provider.label || fallbackLabel(provider.provider)}
         {provider.refusal && <span className="block font-normal">{provider.refusal}</span>}
       </DropdownMenuLabel>
       {models.map((model) => {
         const isDefault = model === provider.model;
+        const why = blockedReason(blocked, provider.provider, model);
         return (
           <DropdownMenuRadioItem
             key={model}
             value={valueOf(provider.provider, isDefault ? null : model)}
-            disabled={provider.refusal !== null}
+            disabled={provider.refusal !== null || why !== null}
+            title={why ?? undefined}
           >
             <span className="flex min-w-0 flex-col gap-0.5">
               <span className="truncate font-mono text-xs">{model}</span>
               {isDefault && <span className="text-[11px] text-muted-foreground">default model (.env)</span>}
+              {why && <span className="text-[11px] text-muted-foreground">{why}</span>}
             </span>
           </DropdownMenuRadioItem>
         );
@@ -194,7 +205,7 @@ export function ModelPicker({ graph, view, className }: { graph: GraphModel; vie
               {providers.map((p, i) => (
                 <Fragment key={p.provider}>
                   {(i > 0 || !only) && <DropdownMenuSeparator />}
-                  <ProviderItems provider={p} />
+                  <ProviderItems provider={p} blocked={graph.blocked} />
                 </Fragment>
               ))}
             </DropdownMenuRadioGroup>

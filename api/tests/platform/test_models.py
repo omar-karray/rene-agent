@@ -272,7 +272,9 @@ def test_the_console_refuses_an_unknown_graph_a_fixed_one_and_mistral_without_it
     keyless = client.put("/console/models/analyze", json={"provider": "mistral"})
     bad = client.put("/console/models/analyze", json={"provider": "claude"})
 
-    assert [r.status_code for r in (unknown, fixed, keyless, bad)] == [409, 409, 409, 422]
+    # a provider is any catalog id since ADR-121: one the router does not know is refused by name
+    assert [r.status_code for r in (unknown, fixed, keyless, bad)] == [409, 409, 409, 409]
+    assert "unknown provider 'claude'" in bad.json()["detail"]
     assert "unknown graph 'billing'" in unknown.json()["detail"]
     assert "ingest makes no model call" in fixed.json()["detail"]
     assert (

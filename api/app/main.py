@@ -30,6 +30,7 @@ from app.backlog.webhooks import router as webhooks_router
 from app.bench.routes import router as bench_router
 from app.bench.set_routes import router as bench_sets_router
 from app.changes.routes import router as changes_router
+from app.console.catalog import plug_console
 from app.console.checks import router as console_checks_router
 from app.console.graphs import router as console_graphs_router
 from app.console.knowledge import router as console_knowledge_router
@@ -47,6 +48,7 @@ from app.db.checkpointer import close_shared_checkpointer
 from app.db.session import dispose_engine, get_sessionmaker
 from app.evalruns.routes import router as evalruns_router
 from app.ingest.routes import router as ingest_router
+from app.kit.console.routes import router as kit_console_router
 from app.platform.health import router as health_router
 from app.platform.llm import router as llm_router
 from app.platform.storage import router as storage_router
@@ -144,6 +146,10 @@ CONSOLE = [Depends(require_admin_to_write)]
 app.include_router(console_graphs_router, dependencies=CONSOLE)
 app.include_router(console_models_router, dependencies=CONSOLE)  # one model per graph (ADR-062)
 app.include_router(console_providers_router)  # each provider's .env keys, read-only, and a test (ADR-078)
+app.include_router(
+    kit_console_router, dependencies=CONSOLE
+)  # providers, keys, models, the model file (ADR-121)
+plug_console()  # the kit's routes on René's catalog store, router and gate; René's graphs' needs
 app.include_router(console_prompts_router, dependencies=CONSOLE)
 app.include_router(console_seed_router, dependencies=CONSOLE)
 app.include_router(console_reset_router, dependencies=CONSOLE)

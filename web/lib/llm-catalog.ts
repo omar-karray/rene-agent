@@ -1,0 +1,123 @@
+/**
+ * The console's model catalog in plain functions (ADR-121, lane P): a catalog id and its address, a price per
+ * million tokens, a verification in words, the provider id rule, the Google AI Studio preset, and whether a graph
+ * may take a model. Computed here, never in a component, so `node --test` covers them (no DOM, no network).
+ */
+
+/** The API's provider id rule (`kit/llm/catalog.py` `PROVIDER_ID`): 1 to 16 lowercase letters, digits, inner dashes. */
+const PROVIDER_ID = /^[a-z0-9](?:[a-z0-9-]{0,14}[a-z0-9])?$/;
+export const PROVIDER_ID_MAX = 16;
+
+/** Why `id` cannot name a provider, or null. The API checks it again; this only spares the round trip. */
+export function providerIdRefusal(id: string): string | null {
+  if (id === "") return "an id is required";
+  if (id.length > PROVIDER_ID_MAX) return `at most ${PROVIDER_ID_MAX} characters`;
+  if (!PROVIDER_ID.test(id)) return "lowercase letters, digits and inner dashes only (google-ai-studio)";
+  return null;
+}
+
+/** The `.env` name rule of `key_env` (the API's pattern). */
+const ENV_NAME = /^[A-Z][A-Z0-9_]{0,63}$/;
+export function envNameRefusal(name: string): string | null {
+  return name === "" || ENV_NAME.test(name) ? null : "an upper-case .env name (GOOGLE_AI_STUDIO_KEY)";
+}
+
+/** A catalog model's id: its provider's id, a slash, the id the provider serves it under. */
+export function catalogId(provider: string, served: string): string {
+  return `${provider}/${served}`;
+}
+
+/** A catalog id as path segments, each encoded: served ids may hold slashes too (`google/gemma-3`). */
+export function idPath(id: string): string {
+  return id.split("/").map(encodeURIComponent).join("/");
+}
+
+/** The model's page in the console: `/console/settings/models/local/gemma-test`. */
+export function modelHref(id: string): string {
+  return `/console/settings/models/${idPath(id)}`;
+}
+
+/** The catch-all route's segments back to the catalog id (Next hands them encoded or decoded: both read the same). */
+export function idFromSegments(segments: readonly string[]): string {
+  return segments.map((s) => safeDecode(s)).join("/");
+}
+
+function safeDecode(segment: string): string {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return segment;
+  }
+}
+
+/** A price per million tokens as the API sends it (a decimal string or a number); « — » when unknown. */
+export function formatPrice(value: string | number | null, currency: string): string {
+  if (value === null || value === "") return "—";
+  const n = typeof value === "number" ? value : Number(value);
+  if (!Number.isFinite(n)) return "—";
+  if (n === 0) return "free";
+  const digits = n < 1 ? 3 : 2;
+  return `${n.toFixed(digits).replace(/0+$/, "").replace(/\.$/, "")} ${currency}`;
+}
+
+export type Verification = "passed" | "failed" | "never";
+
+/** « passed 2026-12-11 », « failed 2026-12-10 », « never verified ». */
+export function verificationLabel(status: Verification, at: string | null): string {
+  if (status === "never" || at === null) return "never verified";
+  return `${status} ${at.slice(0, 10)}`;
+}
+
+/** Why a graph cannot take `model` of `provider` (`GraphModel.blocked`, keyed by catalog id), or null. */
+export function blockedReason(
+  blocked: Readonly<Record<string, string>> | undefined,
+  provider: string,
+  model: string,
+): string | null {
+  if (!blocked || model === "") return null;
+  return blocked[catalogId(provider, model)] ?? null;
+}
+
+/** Items grouped by their provider, in the order each provider first appears. */
+export function groupByProvider<T extends { provider_id: string }>(items: readonly T[]): [string, T[]][] {
+  const groups = new Map<string, T[]>();
+  for (const item of items) {
+    const group = groups.get(item.provider_id);
+    if (group) group.push(item);
+    else groups.set(item.provider_id, [item]);
+  }
+  return [...groups];
+}
+
+/** The « Add a provider » form's values (no key here: a key never sits in shared state longer than its field). */
+export type ProviderDraft = {
+  id: string;
+  label: string;
+  protocol: "openai_compatible" | "mistral";
+  base_url: string;
+  privacy: "third_party" | "self_hosted";
+};
+
+export const EMPTY_PROVIDER: ProviderDraft = {
+  id: "",
+  label: "",
+  protocol: "openai_compatible",
+  base_url: "",
+  privacy: "third_party",
+};
+
+/** Google AI Studio's OpenAI-compatible endpoint: a third-party provider, its calls masked. */
+export const GOOGLE_AI_STUDIO: ProviderDraft = {
+  id: "google-ai-studio",
+  label: "Google AI Studio",
+  protocol: "openai_compatible",
+  base_url: "https://generativelanguage.googleapis.com/v1beta/openai",
+  privacy: "third_party",
+};
+
+/** A whole number from a form field, null when empty; NaN when it is not one (the form says so). */
+export function parseCount(text: string): number | null {
+  const trimmed = text.trim();
+  if (trimmed === "") return null;
+  return /^\d+$/.test(trimmed) ? Number(trimmed) : Number.NaN;
+}
