@@ -53,10 +53,16 @@ test("the comparison's tools: each side's calls, routes and refusals", () => {
   const v = { ...versus(), target: { a: reneFigures(), b: null } };
   const { VersusTools } = RENE_RESULTS;
   assert.ok(VersusTools);
-  const html = draw(<VersusTools versus={v} sideName={(k) => <span>side {k}</span>} />);
+  const html = draw(<VersusTools versus={v} keys={["a", "b"]} sideName={(k) => <span>side {k}</span>} />);
   assert.match(html, /get_themes/);
   assert.match(html, /side a/);
+  // four sessions: a column per side, in slot order
+  const four = draw(<VersusTools versus={{ ...v, target: { a: reneFigures(), b: null, c: reneFigures(), d: null } }} keys={["a", "b", "c", "d"]} sideName={(k) => <span>side {k}</span>} />);
+  assert.match(four, /side a[^]*side b[^]*side c[^]*side d/);
   assert.match(html, /code&#x27;s simulation 2 · the agent loop 8|simulation/);
+  // the tools and the figures in one table: each side's column lines up from one to the other
+  assert.equal((four.match(/<table/g) ?? []).length, 1);
+  assert.match(four, /get_themes[^]*<th scope="row"[^>]*>routes the intent took<\/th>(<td[^>]*>[^<]*<\/td>){4}<\/tr>/);
 });
 
 test("René's answer trace says it is reading until the trace comes", () => {

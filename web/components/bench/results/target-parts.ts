@@ -14,6 +14,7 @@ export type ResultsParts = {
   Gates?: ComponentType<{ results: Results }>;
   /** After « Why it missed »: what code did on the answers' way, one column per model and one row per area. */
   CodeGates?: ComponentType<{ results: Results; onOpen: (session: number, question: string | null) => void }>;
-  /** In the comparison, under « What changed »: what each side's answers did (René: tools, routes, refusals). */
-  VersusTools?: ComponentType<{ versus: Versus; sideName: (side: SideKey) => ReactNode }>;
+  /** In the comparison, under « What changed »: what each side's answers did (René: tools, routes, refusals), one
+   * column per side (`keys`: two to four, in slot order). */
+  VersusTools?: ComponentType<{ versus: Versus; keys: readonly SideKey[]; sideName: (side: SideKey) => ReactNode }>;
 };

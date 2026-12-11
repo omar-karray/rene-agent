@@ -1,34 +1,42 @@
 "use client";
 
 import { skipToken, useQueries, useQuery } from "@tanstack/react-query";
-import { ExternalLink } from "lucide-react";
+import { ExternalLink, ListChecks, X } from "lucide-react";
 import { Fragment, useState, type ReactNode } from "react";
-import { Bar, BarChart, CartesianGrid, LabelList, Tooltip, XAxis, YAxis, type TooltipContentProps } from "recharts";
-import type { NameType, ValueType } from "recharts/types/component/DefaultTooltipContent";
 import { QueryError } from "@/app/console/_components/status";
+import { ChartLegend, ChartTable, ChartTableFrame, ChartTooltip, ViewToggle, type ChartView } from "@/components/kit/console/chart/chart-parts";
+import { ColumnChart, type Category } from "@/components/kit/console/chart/column-chart";
+import { StackedColumns } from "@/components/kit/console/chart/stacked-columns";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
-import { gradeParts, type GradeStep, type ModelColor, type OpenAt } from "@/lib/bench-results";
+import { gradeParts, type GradeStep, type OpenAt } from "@/lib/bench-results";
+import type { PickedSession } from "@/lib/bench-pickers";
 import {
-  SIDE_KEYS,
+  againstA,
+  againstBase,
+  answeredKeys,
+  askedKeys,
   changedIn,
   chartRows,
-  diffLine,
-  groupDiff,
-  parseSide,
+  colorsOf,
+  filled,
   rate,
+  rekey,
+  removeFromSlots,
   sessionsOf,
-  sideColors,
   sideVerdicts,
+  slotColors,
+  tableRows,
   tallyLine,
   verdictsLine,
   versusArgs,
   type Cell,
-  type ChartRow,
   type Group,
+  type SideColor,
   type SideKey,
+  type Sided,
+  type Slots,
   type Versus,
   type VersusMode,
   type VersusQuestion,
@@ -38,41 +46,37 @@ import { benchApi, type Turn, type Turns } from "../api";
 import { BENCH } from "../dictionary";
 import { GradeIcon, GradeLine } from "../grading/grade-icon";
 import { useTarget } from "../target";
-import { AXIS_TICK, COLOR, Swatch, TD, TH, VERDICT_TONE } from "./chart-kit";
+import { COLOR, Swatch, VERDICT_KINDS, VERDICT_TONE } from "./chart-kit";
 import { resultsApi } from "./client";
-import { SidePicker } from "./session-picker";
+import { SessionsModal } from "./sessions-modal";
 import type { ResultsParts } from "./target-parts";
 import { ActionHint } from "../action-hint";
 
 /*
  * « Results », the comparison (TC.34 part 8; owner: « pro, a pleasure to compare the two and see everything… do not
- * overcomplicate »). Three blocks, then the side panel:
+ * overcomplicate »; round 10: the charts, and « up to 4 sessions in comparison »; FigCraft « Results / Comparison
+ * block »):
  *
  * 1. **What to compare**: model against model over the selection at the top of Results (one selection drives the whole
- *    tab, no picker here); or two sessions, each of any set, picked by its name, model or description (ADR-120: a
- *    session is one model, so a side is one session: before and after a prompt, another model, another tool set).
- * 2. **One line**: each side's pass, partial, fail, the PO's grades, and the difference (« +5 pass, −3 fail »).
- * 3. **One chart**: per area (per layer within one set), two thin bars, each side's pass rate, in the two models'
- *    tokens (`--model-1`, `--model-2`, by provider as everywhere in Results), one axis, a recessive grid, the rate at
- *    each bar's end in text ink; its table view lists the same numbers. Hover: the area, each side's tally, the
- *    difference, the questions whose verdicts differ. A click on a bar or a row opens the side panel.
- * 4. **What changed, with the target's figures**: the questions whose verdicts differ (drops first), each a neutral
- *    chip « q02 · A partial / B pass » opening the side panel on it (two sides, not a before and an after: no arrow);
- *    per side, what the system under test reports (René: each tool and how it ran, the intent's routes, what code
- *    refused on the way), drawn by its renderer.
- * 5. **The side panel**, to debug: each question of the area, the two sides side by side: code's verdict and its
- *    reasons, the PO's grade beside it (never merged), the answer (short, unfolds), the trace (the target's own,
- *    unfolded); one click opens the answer in its session.
+ *    tab, no picker here); or two to four sessions, each of any set, picked in the « Pick sessions » modal. A session
+ *    sits in a slot, A (the baseline) to D, and keeps its letter and colour when another is removed.
+ * 2. **One line**: each side's pass, partial, fail, the PO's grades, and each side against the baseline.
+ * 3. **The charts, or their table**: the verdict mix, one stacked column per side (status colours, each part named
+ *    beside it); per area (per layer within one set), grouped columns of each side's pass rate, turning to bars when
+ *    the names have no room; an en dash where a side has no answer. Hover: the area, each side's tally, each side
+ *    against the baseline, the questions whose verdicts differ. A click on a column or a row opens the side panel.
+ * 4. **What moved, with the target's figures**: the questions whose verdicts differ (drops against the baseline
+ *    first), each a neutral chip « q02 · A partial / B pass »; per side, what the system under test reports.
+ * 5. **The side panel**, to debug: each question of the area, the sides side by side: code's verdict and its reasons,
+ *    the PO's grade beside it (never merged), the answer, the trace; one click opens the answer in its session.
  *
- * Text wears text inks, never a series colour; verdicts keep the signal colours on their word only, never on the chip
- * or row that holds them.
+ * Text wears text inks, never a series colour; verdicts keep the status colours on their word and their marks only.
+ * Three and four sessions wait for the API's next route (`compare?sides=`): until then the block says so.
  */
 
 const W = BENCH.results.versus;
-const ROW_PX = 34;
 
-type Sides = { a: number; b: number } | null;
-type Colors = Record<SideKey, ModelColor>;
+type Colors = Sided<SideColor>;
 
 /** `given`: the selection at the top of Results (null: the latest golden pass), what model against model reads. */
 export function VersusSection({
@@ -84,42 +88,59 @@ export function VersusSection({
 }: {
   given: number[] | null;
   /** Two sessions to open on (a link's `?a=7&b=9`). */
-  sides?: Sides;
+  sides?: { a: number; b: number } | null;
   scale: readonly GradeStep[];
   parts?: ResultsParts;
   onOpen: (at: OpenAt) => void;
 }) {
   const [mode, setMode] = useState<VersusMode>(initial ? "runs" : "models");
-  const [sides, setSides] = useState<Sides>(initial);
-  const args = versusArgs(mode, given, sides);
+  const [slots, setSlots] = useState<Slots>(initial ? { a: initial.a, b: initial.b } : {});
+  const [known, setKnown] = useState<Map<number, PickedSession>>(new Map());
+  const [picking, setPicking] = useState(false);
+  const asked = versusArgs(mode, given, slots);
   const versus = useQuery({
-    queryKey: ["bench", "versus", args],
-    queryFn: args ? () => resultsApi.compare(args) : skipToken, // two sessions, not compared yet: nothing to ask
+    queryKey: ["bench", "versus", asked],
+    queryFn: asked ? () => resultsApi.compare(asked) : skipToken,
     placeholderData: (previous) => previous,
+    // the answer's packed a, b, c, d back to the slots picked (A, C, D when B was removed)
+    select: (v: Versus) => (asked && "keys" in asked ? rekey(v, asked.keys) : v),
   });
   const [panel, setPanel] = useState<{ group: string; focus: string | null } | null>(null);
-  const v = args ? versus.data : undefined; // never the other mode's answer, kept as placeholder
-  const open = (group: string, focus: string | null = null) => setPanel({ group, focus });
-  const colors = v ? sideColors(v.sides) : null;
+  const v = asked ? versus.data : undefined; // never the other mode's answer, kept as placeholder
   return (
     <section aria-label={W.title} className="space-y-3 rounded-xl border bg-background px-4 py-3">
       <header className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <h2 className="text-sm font-medium">{W.title}</h2>
         <p className="min-w-0 flex-1 text-xs text-muted-foreground">{W.hint}</p>
       </header>
-      <Picker mode={mode} onMode={setMode} sides={sides} onSides={setSides} />
-      {args && versus.error && <QueryError error={versus.error} />}
-      {args && !v && versus.isPending && <Skeleton className="h-48" />}
-      {!args && <p className="text-xs text-muted-foreground">{W.pickSides}</p>}
-      {v && colors && <Compared v={v} colors={colors} scale={scale} parts={parts} panel={panel} onPanel={open} onClose={() => setPanel(null)} onOpen={onOpen} />}
+      <Picker mode={mode} onMode={setMode} slots={slots} known={known} onRemove={(k) => setSlots(removeFromSlots(slots, k))} onPick={() => setPicking(true)} />
+      {asked && versus.error && <QueryError error={versus.error} />}
+      {asked && !v && versus.isPending && <Skeleton className="h-48" />}
+      {mode === "runs" && !asked && <p className="text-xs text-muted-foreground">{W.pickSides}</p>}
+      {v && (
+        <div className={cn("space-y-3 transition-opacity", versus.isPlaceholderData && "opacity-60")}>
+          <Compared v={v} scale={scale} parts={parts} panel={panel} onPanel={(group, focus = null) => setPanel({ group, focus })} onClose={() => setPanel(null)} onOpen={onOpen} />
+        </div>
+      )}
+      <SessionsModal
+        open={picking}
+        onOpenChange={setPicking}
+        kind="compare"
+        slots={slots}
+        known={known}
+        onCompare={(next, names) => {
+          setSlots(next);
+          setKnown(names);
+          setMode("runs");
+        }}
+      />
     </section>
   );
 }
 
-/** What two sides compared show: the line, the chart, what changed, the target's figures, the side panel. */
+/** What compared sides show: the line, the charts, what moved, the target's figures, the side panel. */
 export function Compared({
   v,
-  colors,
   scale,
   parts,
   panel,
@@ -128,7 +149,6 @@ export function Compared({
   onOpen,
 }: {
   v: Versus;
-  colors: Colors;
   scale: readonly GradeStep[];
   parts: ResultsParts;
   panel: { group: string; focus: string | null } | null;
@@ -137,45 +157,44 @@ export function Compared({
   onOpen: (at: OpenAt) => void;
 }) {
   const { VersusTools } = parts;
+  const keys = answeredKeys(v);
+  const colors = colorsOf(v);
   return (
     <>
-      <SummaryLine v={v} colors={colors} scale={scale} />
-      {v.groups.length === 0 ? <p className="text-xs text-muted-foreground">{W.nothing}</p> : <ChartOrTable v={v} colors={colors} onGroup={(g) => onPanel(g)} />}
-      <Changed colors={colors} v={v} onPick={(q) => onPanel(q.group, q.key)} />
-      {VersusTools ? <VersusTools versus={v} sideName={(k) => <SideName v={v} side={k} colors={colors} />} /> : <SideFigures v={v} colors={colors} />}
-      <DebugPanel v={v} colors={colors} scale={scale} panel={panel} onClose={onClose} onOpen={onOpen} />
+      <SummaryLine v={v} keys={keys} colors={colors} scale={scale} />
+      {keys.length < 2 && <p className="text-xs text-muted-foreground">{W.oneSide}</p>}
+      {v.groups.length === 0 ? <p className="text-xs text-muted-foreground">{W.nothing}</p> : <ChartsOrTable v={v} keys={keys} colors={colors} onGroup={(g) => onPanel(g)} />}
+      {keys.length >= 2 && <Changed v={v} keys={keys} colors={colors} onPick={(q) => onPanel(q.group, q.key)} />}
+      {VersusTools ? (
+        <VersusTools versus={v} keys={keys} sideName={(k) => <SideName v={v} side={k} colors={colors} />} />
+      ) : (
+        <SideFigures v={v} keys={keys} colors={colors} />
+      )}
+      <DebugPanel v={v} keys={keys} colors={colors} scale={scale} panel={panel} onClose={onClose} onOpen={onOpen} />
     </>
   );
 }
 
 // ── 1. What to compare ─────────────────────────────────────────────────────────────────────────────────────────
 
-function Picker({
+/** The mode tabs and, comparing sessions, one chip per filled slot (A–D), each with its ×. */
+export function Picker({
   mode,
   onMode,
-  sides,
-  onSides,
+  slots,
+  known,
+  onRemove,
+  onPick,
 }: {
   mode: VersusMode;
   onMode: (next: VersusMode) => void;
-  sides: Sides;
-  onSides: (next: Sides) => void;
+  slots: Slots;
+  known: ReadonlyMap<number, PickedSession>;
+  onRemove: (key: SideKey) => void;
+  onPick: () => void;
 }) {
-  const [a, setA] = useState(sides ? String(sides.a) : "");
-  const [b, setB] = useState(sides ? String(sides.b) : "");
-  const pa = parseSide(a);
-  const pb = parseSide(b);
-  const refused = (a.trim() !== "" && pa === null) || (b.trim() !== "" && pb === null);
-  // Each side: typed, or picked (set, session), the picker writing the same id into the field.
-  const field = (id: string, value: string, set: (s: string) => void, side: "A" | "B") => (
-    <span className="flex items-center gap-1.5">
-      <label className="flex items-center gap-1.5" htmlFor={id}>
-        <span className="text-muted-foreground">{W.side(side)}</span>
-        <Input id={id} className="h-7 w-28 font-mono text-xs" placeholder={W.sidePlaceholder} value={value} onChange={(e) => set(e.target.value)} />
-      </label>
-      <SidePicker side={side} onPick={set} />
-    </span>
-  );
+  const keys = filled(slots);
+  const colors = slotColors(keys);
   const tab = (to: VersusMode, label: string) => (
     <Button size="sm" variant="outline" aria-pressed={mode === to} className={cn(mode === to && "bg-muted")} onClick={() => onMode(to)}>
       {label}
@@ -187,20 +206,28 @@ function Picker({
       {tab("runs", W.sessions)}
       {mode === "runs" && (
         <>
-          <form
-            className="flex flex-wrap items-center gap-2"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (pa !== null && pb !== null) onSides({ a: pa, b: pb });
-            }}
-          >
-            {field("versus-a", a, setA, "A")}
-            {field("versus-b", b, setB, "B")}
-            <Button size="sm" variant="outline" type="submit" disabled={pa === null || pb === null}>
-              {W.compare}
-            </Button>
-          </form>
-          <span className={cn("text-muted-foreground", refused && "text-bad")}>{W.sideHint}</span>
+          {keys.length > 0 && (
+            <ul className="flex flex-wrap items-center gap-1.5" aria-label={W.sides}>
+              {keys.map((k) => {
+                const id = slots[k] as number;
+                const name = known.get(id)?.name;
+                return (
+                  <li key={k} className="inline-flex max-w-full items-center gap-1 rounded-md border py-0.5 pr-0.5 pl-1.5">
+                    <Swatch color={colors[k] ?? "slot-a"} />
+                    <span className="font-medium">{k.toUpperCase()}</span>
+                    <span className="font-mono">#{id}</span>
+                    {name && !name.startsWith("#") && <span className="max-w-40 truncate text-muted-foreground">{name}</span>}
+                    <Button size="icon-xs" variant="ghost" aria-label={BENCH.results.picker.remove(id)} onClick={() => onRemove(k)}>
+                      <X aria-hidden />
+                    </Button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          <Button size="sm" variant="outline" onClick={onPick}>
+            <ListChecks aria-hidden /> {keys.length ? W.change : BENCH.results.picker.pick}
+          </Button>
         </>
       )}
     </div>
@@ -215,7 +242,7 @@ function SideName({ v, side, colors }: { v: Versus; side: SideKey; colors: Color
   const title = [s?.models.join(", "), s?.description, s?.variants.length ? BENCH.results.variants(s.variants) : null].filter(Boolean).join(" · ");
   return (
     <span className="inline-flex min-w-0 items-center gap-1.5">
-      <Swatch color={colors[side]} />
+      <Swatch color={colors[side] ?? "model-other"} />
       <span className="truncate font-mono" title={title}>
         {s?.label ?? side.toUpperCase()}
       </span>
@@ -223,17 +250,17 @@ function SideName({ v, side, colors }: { v: Versus; side: SideKey; colors: Color
   );
 }
 
-/** A question's two verdicts, « A partial / B pass »: each side's dot and letter, each verdict word in its signal
- * colour; the container stays neutral. Two sides are not a before and an after: never an arrow. */
-function Verdicts({ q, colors }: { q: VersusQuestion; colors: Colors }) {
+/** A question's verdicts, « A partial / B pass »: each side's mark and letter, each verdict word in its status
+ * colour; the container stays neutral. Sides are not a before and an after: never an arrow. */
+function Verdicts({ q, keys, colors }: { q: VersusQuestion; keys: readonly SideKey[]; colors: Colors }) {
   return (
-    <ActionHint hint={verdictsLine(q)}>
+    <ActionHint hint={verdictsLine(q, askedKeys(q, keys))}>
       <span className="inline-flex items-center gap-1 font-mono">
-        {sideVerdicts(q).map(({ side, verdict }, i) => (
+        {sideVerdicts(q, askedKeys(q, keys)).map(({ side, verdict }, i) => (
           <Fragment key={side}>
             {i > 0 && <span className="text-muted-foreground">/</span>}
             <span className="inline-flex items-center gap-1">
-              <Swatch color={colors[side]} />
+              <Swatch color={colors[side] ?? "model-other"} />
               {side.toUpperCase()}
               <span className={verdict ? VERDICT_TONE[verdict] : "text-muted-foreground"}>{verdict ?? "—"}</span>
             </span>
@@ -244,25 +271,36 @@ function Verdicts({ q, colors }: { q: VersusQuestion; colors: Colors }) {
   );
 }
 
-function SummaryLine({ v, colors, scale }: { v: Versus; colors: Colors; scale: readonly GradeStep[] }) {
+function SummaryLine({ v, keys, colors, scale }: { v: Versus; keys: readonly SideKey[]; colors: Colors; scale: readonly GradeStep[] }) {
+  const base = keys[0]?.toUpperCase() ?? "A";
   return (
     <div className="space-y-0.5 text-xs">
       <p className="flex flex-wrap items-center gap-x-4 gap-y-1 tabular-nums" aria-label={W.line}>
-        {SIDE_KEYS.map((k) => (
-          <span key={k} className="flex items-center gap-1.5">
-            <span className="text-muted-foreground">{k.toUpperCase()}</span>
-            <SideName v={v} side={k} colors={colors} />
-            <span>{tallyLine(v.totals[k])}</span>
-            <span className="text-muted-foreground">({rate(v.totals[k])})</span>
-          </span>
-        ))}
-        <span className="font-medium">{W.against(diffLine(v.diff))}</span>
+        {keys.map((k) => {
+          const t = v.totals[k];
+          return (
+            <span key={k} className="flex items-center gap-1.5">
+              <span className="text-muted-foreground">{k.toUpperCase()}</span>
+              <SideName v={v} side={k} colors={colors} />
+              {t && <span>{tallyLine(t)}</span>}
+              <span className="text-muted-foreground">({rate(t)})</span>
+            </span>
+          );
+        })}
+        {/* the API's own counts (diffs), the sides drawn only */}
+        {againstA(v)
+          .filter(({ side }) => keys.includes(side))
+          .map(({ side, line }) => (
+            <span key={side} className="font-medium">
+              {W.againstBase(side.toUpperCase(), base, line)}
+            </span>
+          ))}
       </p>
       <p className="flex flex-wrap gap-x-4 gap-y-1 tabular-nums" aria-label={W.grades}>
-        {SIDE_KEYS.map((k) => (
+        {keys.map((k) => (
           <span key={k} className="flex items-center gap-1.5">
             <span className="text-muted-foreground">{k.toUpperCase()}</span>
-            <GradeLine parts={gradeParts(v.totals[k].grades, scale)} none={BENCH.common.notGraded} />
+            <GradeLine parts={gradeParts(v.totals[k]?.grades, scale)} none={BENCH.common.notGraded} />
           </span>
         ))}
       </p>
@@ -271,187 +309,170 @@ function SummaryLine({ v, colors, scale }: { v: Versus; colors: Colors; scale: r
   );
 }
 
-// ── 3. The chart, or its table ─────────────────────────────────────────────────────────────────────────────────
+// ── 3. The charts, or their table ──────────────────────────────────────────────────────────────────────────────
 
-function ChartOrTable({ v, colors, onGroup }: { v: Versus; colors: Colors; onGroup: (group: string) => void }) {
-  const [view, setView] = useState<"chart" | "table">("chart");
+function ChartsOrTable({ v, keys, colors, onGroup }: { v: Versus; keys: readonly SideKey[]; colors: Colors; onGroup: (group: string) => void }) {
+  const [view, setView] = useState<ChartView>("chart");
   return (
     <figure className="space-y-2">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
-        <ul className="flex flex-wrap gap-x-4 gap-y-1" aria-label={W.sides}>
-          {SIDE_KEYS.map((k) => (
-            <li key={k}>
-              <SideName v={v} side={k} colors={colors} />
-            </li>
-          ))}
-        </ul>
-        <span className="flex-1 text-muted-foreground">{W.rateOf(v.group_by)}</span>
-        <div role="group" aria-label={BENCH.results.viewOf(W.title)} className="flex gap-1">
-          {(["chart", "table"] as const).map((x) => (
-            <Button key={x} size="xs" variant="ghost" aria-pressed={view === x} className={cn(view === x && "bg-muted")} onClick={() => setView(x)}>
-              {BENCH.results.view[x]}
-            </Button>
-          ))}
-        </div>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+        {/* one series needs no legend: the name under its column says it */}
+        {keys.length > 1 ? (
+          <ChartLegend
+            label={W.sides}
+            className="flex-1"
+            items={keys.map((k) => ({ key: k, label: `${k.toUpperCase()} ${v.sides.find((s) => s.key === k)?.label ?? ""}`, color: COLOR[colors[k] ?? "model-other"] }))}
+          />
+        ) : (
+          <span className="flex-1" />
+        )}
+        <ViewToggle title={W.title} view={view} onView={setView} />
       </div>
-      {view === "chart" ? <VersusChart v={v} colors={colors} onGroup={onGroup} /> : <VersusTable v={v} onGroup={onGroup} />}
+      {view === "chart" ? (
+        <div className="flex flex-wrap items-start gap-6">
+          <VerdictMix v={v} keys={keys} colors={colors} />
+          <div className="min-w-[18rem] flex-1">
+            <PerGroup v={v} keys={keys} colors={colors} onGroup={onGroup} />
+          </div>
+        </div>
+      ) : (
+        <VersusTable v={v} keys={keys} onGroup={onGroup} />
+      )}
     </figure>
   );
 }
 
-function VersusChart({ v, colors, onGroup }: { v: Versus; colors: Colors; onGroup: (group: string) => void }) {
-  const rows = chartRows(v);
-  const pick = (entry: unknown) => onGroup((entry as { payload: ChartRow }).payload.name);
+/** Each side's verdicts over the comparison: one stacked column per side (FigCraft « Results / Verdict mix »). */
+export function VerdictMix({ v, keys, colors }: { v: Versus; keys: readonly SideKey[]; colors: Colors }) {
+  const label = (s: SideKey) => v.sides.find((x) => x.key === s)?.label ?? s.toUpperCase();
   return (
-    <div role="img" aria-label={W.chart(v.group_by, rows.length)}>
-      <BarChart
-        responsive
-        layout="vertical"
-        data={rows}
-        style={{ width: "100%", height: rows.length * ROW_PX + 36 }}
-        margin={{ top: 4, right: 48, bottom: 4, left: 8 }}
-        barGap={2}
-        barCategoryGap={8}
-      >
-        <CartesianGrid horizontal={false} strokeDasharray="2 4" className="stroke-border" />
-        <XAxis type="number" domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} unit="%" tick={AXIS_TICK} axisLine={false} tickLine={false} />
-        <YAxis
-          type="category"
-          dataKey="name"
-          width={170}
-          axisLine={false}
-          tickLine={false}
-          interval={0}
-          tick={(props: { x: number | string; y: number | string; payload: { value: unknown } }) => (
-            <text x={Number(props.x) - 6} y={Number(props.y)} dy={4} textAnchor="end" className="fill-foreground text-xs" lang="fr">
-              {String(props.payload.value).length > 26 ? `${String(props.payload.value).slice(0, 25)}…` : String(props.payload.value)}
-            </text>
-          )}
-        />
-        <Tooltip cursor={{ className: "fill-muted/60" }} content={(props) => <VersusTip {...props} v={v} colors={colors} />} />
-        {SIDE_KEYS.map((k) => (
-          <Bar
-            key={k}
-            dataKey={k}
-            name={v.sides.find((s) => s.key === k)?.label ?? k}
-            fill={COLOR[colors[k]]}
-            radius={[0, 4, 4, 0]}
-            maxBarSize={10}
-            isAnimationActive={false}
-            className="cursor-pointer"
-            onClick={pick}
-          >
-            <LabelList
-              dataKey={k}
-              content={(props) =>
-                props.value === null || props.value === undefined ? null : (
-                  <text
-                    x={Number(props.x) + Number(props.width) + 6}
-                    y={Number(props.y) + Number(props.height) / 2}
-                    dy={4}
-                    className="fill-muted-foreground font-mono text-[11px]"
-                  >
-                    {Math.round(Number(props.value))}%
-                  </text>
-                )
+    <div className="space-y-1">
+      <p className="text-xs font-medium">{W.mix}</p>
+      <StackedColumns
+        label={W.mixChart(keys.length)}
+        kinds={VERDICT_KINDS}
+        partLabel={(kind, n) => W.mixPart(kind, n)}
+        wholes={keys.map((k) => {
+          const t = v.totals[k];
+          return {
+            key: k,
+            name: `${k.toUpperCase()} ${label(k)}`,
+            color: COLOR[colors[k] ?? "model-other"],
+            sub: BENCH.results.judged(t?.judged ?? 0),
+            values: { pass: t?.passed ?? 0, partial: t?.partial ?? 0, fail: t?.failed ?? 0 },
+          };
+        })}
+        tooltip={(w) => {
+          const t = v.totals[w.key as SideKey];
+          return (
+            <ChartTooltip
+              title={w.name}
+              rows={[
+                ...VERDICT_KINDS.map((k) => ({ key: k.key, color: k.color, value: String(w.values[k.key] ?? 0), label: k.key })),
+                ...(t?.not_answered ? [{ key: "na", value: String(t.not_answered), label: W.notAnsweredOut(t.not_answered).replace(/^\d+ /, "") }] : []),
+              ]}
+              footer={W.rateOfSide(rate(t))}
+            />
+          );
+        }}
+      />
+    </div>
+  );
+}
+
+/** Each side's pass rate per area (per layer within one set): grouped columns, bars when the names have no room. */
+function PerGroup({ v, keys, colors, onGroup }: { v: Versus; keys: readonly SideKey[]; colors: Colors; onGroup: (group: string) => void }) {
+  const rows = chartRows(v);
+  const series = keys.map((k) => ({ key: k, label: `${k.toUpperCase()} ${v.sides.find((s) => s.key === k)?.label ?? ""}`, color: COLOR[colors[k] ?? "model-other"] }));
+  const categories: Category[] = rows.map((r) => ({ key: r.name, label: r.name, values: r.values }));
+  const base = keys[0];
+  return (
+    <div className="space-y-1">
+      <p className="text-xs font-medium">{W.perGroup(v.group_by)}</p>
+      <ColumnChart
+        label={W.chart(v.group_by, rows.length)}
+        categories={categories}
+        series={series}
+        domain={[0, 100]}
+        format={(n) => `${Math.round(n)}%`}
+        tick={(n) => `${n}%`}
+        lang="fr"
+        onPick={(c) => onGroup(c.key)}
+        tooltip={(c) => {
+          const g = rows.find((r) => r.name === c.key)?.group;
+          if (!g) return null;
+          const against = new Map(againstBase(g, keys).map((x) => [x.side, x.line]));
+          const changed = changedIn(g);
+          return (
+            <ChartTooltip
+              title={g.name}
+              lang="fr"
+              rows={keys.map((k) => {
+                const t = g[k];
+                return {
+                  key: k,
+                  color: COLOR[colors[k] ?? "model-other"],
+                  value: t && t.judged ? rate(t) : "—",
+                  label: t && t.judged ? `${k.toUpperCase()} · ${tallyLine(t)}` : `${k.toUpperCase()} · ${W.absent}`,
+                  note: k !== base && against.get(k) && against.get(k) !== "—" ? `· ${against.get(k)}` : undefined,
+                };
+              })}
+              footer={
+                <>
+                  {changed.length > 0 ? `${W.differ}${changed.slice(0, 6).map((q) => q.label).join(", ")}${changed.length > 6 ? W.more(changed.length - 6) : ""}` : W.unchanged}
+                  <br />
+                  {W.clickFor}
+                </>
               }
             />
-          </Bar>
-        ))}
-      </BarChart>
+          );
+        }}
+      />
     </div>
   );
 }
 
-function VersusTip({ active, payload, v, colors }: Pick<TooltipContentProps<ValueType, NameType>, "active" | "payload"> & { v: Versus; colors: Colors }) {
-  const row = active ? (payload?.[0]?.payload as ChartRow | undefined) : undefined;
-  if (!row) return null;
-  const changed = changedIn(row.group);
+export function VersusTable({ v, keys, onGroup }: { v: Versus; keys: readonly SideKey[]; onGroup: (group: string) => void }) {
+  const letters = keys.map((k) => k.toUpperCase());
   return (
-    <div className="max-w-96 space-y-1 rounded-md border bg-popover px-3 py-2 text-xs shadow-sm">
-      <p className="font-medium" lang="fr">
-        {row.name}
-      </p>
-      {SIDE_KEYS.map((k) => (
-        <p key={k} className="flex items-center gap-1.5 tabular-nums">
-          <SideName v={v} side={k} colors={colors} />
-          <span>
-            {tallyLine(row.group[k])} · {rate(row.group[k])}
-          </span>
-        </p>
-      ))}
-      <p className="font-medium">{W.against(groupDiff(row.group))}</p>
-      {changed.length > 0 ? (
-        <p className="font-mono">
-          <span className="font-sans text-muted-foreground">{W.differ}</span>
-          {changed.slice(0, 8).map((q, i) => (
-            <Fragment key={q.key}>
-              {i > 0 && " · "}
-              {q.label} <Verdicts q={q} colors={colors} />
-            </Fragment>
-          ))}
-          {changed.length > 8 && W.more(changed.length - 8)}
-        </p>
-      ) : (
-        <p className="text-muted-foreground">{W.unchanged}</p>
-      )}
-      <p className="text-muted-foreground">{W.clickFor}</p>
-    </div>
+    <ChartTableFrame>
+      <ChartTable
+        head={W.head(v.group_by, letters)}
+        rows={tableRows(v).map((row) => ({
+          key: row.name,
+          onOpen: () => onGroup(row.name),
+          label: row.name,
+          cells: [
+            <span key="n" lang="fr" className="text-foreground underline-offset-2 hover:underline">
+              {row.name}
+            </span>,
+            ...row.cells.filter((c) => keys.includes(c.side)).flatMap((c, i) => (i === 0 ? [c.tally, c.rate] : [c.tally, c.rate, c.against ?? "—"])),
+            row.changed,
+          ],
+        }))}
+      />
+    </ChartTableFrame>
   );
 }
 
-function VersusTable({ v, onGroup }: { v: Versus; onGroup: (group: string) => void }) {
-  return (
-    <div className="max-h-[60dvh] overflow-auto">
-      <table className="w-full text-xs">
-        <thead>
-          <tr>
-            {W.head(v.group_by).map((h) => (
-              <th key={h} className={TH}>
-                {h}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {v.groups.map((g) => (
-            <tr key={g.name} className="cursor-pointer border-t hover:bg-muted/40" onClick={() => onGroup(g.name)}>
-              <td className="py-1 pr-3" lang="fr">
-                <Button size="xs" variant="link" className="h-auto p-0">
-                  {g.name}
-                </Button>
-              </td>
-              <td className={TD}>{tallyLine(g.a)}</td>
-              <td className={TD}>{rate(g.a)}</td>
-              <td className={TD}>{tallyLine(g.b)}</td>
-              <td className={TD}>{rate(g.b)}</td>
-              <td className={TD}>{groupDiff(g)}</td>
-              <td className={TD}>{g.changed.length}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
+// ── 4. What moved, with the target's figures ───────────────────────────────────────────────────────────────────
 
-// ── 4. What changed, with the target's figures ─────────────────────────────────────────────────────────────────
-
-function Changed({ v, colors, onPick }: { v: Versus; colors: Colors; onPick: (q: VersusQuestion) => void }) {
+function Changed({ v, keys, colors, onPick }: { v: Versus; keys: readonly SideKey[]; colors: Colors; onPick: (q: VersusQuestion) => void }) {
+  const list = v.changed; // the API's rule for any number of sides: drops against A first
   return (
     <div className="space-y-1 border-t pt-2 text-xs">
       <h3 className="font-medium">{W.changed}</h3>
-      {v.changed.length === 0 ? (
+      {list.length === 0 ? (
         <p className="text-muted-foreground">{W.noChange}</p>
       ) : (
         <ul className="flex flex-wrap gap-1.5" aria-label={W.changedList}>
-          {v.changed.map((q) => (
+          {list.map((q) => (
             <li key={q.key}>
               <ActionHint hint={q.text}>
                 <Button size="xs" variant="outline" className="font-mono" onClick={() => onPick(q)}>
                   {q.label}
                   <span className="text-muted-foreground">·</span>
-                  <Verdicts q={q} colors={colors} />
+                  <Verdicts q={q} keys={keys} colors={colors} />
                   <span lang="fr" className="font-sans text-muted-foreground">
                     {q.group}
                   </span>
@@ -466,13 +487,13 @@ function Changed({ v, colors, onPick }: { v: Versus; colors: Colors; onPick: (q:
 }
 
 /** Each side's target figures through its renderer's `Summary`, when the page passes no table of its own. */
-function SideFigures({ v, colors }: { v: Versus; colors: Colors }) {
+function SideFigures({ v, keys, colors }: { v: Versus; keys: readonly SideKey[]; colors: Colors }) {
   const { Summary } = useTarget();
   return (
     <div className="space-y-2 border-t pt-2 text-xs">
       <h3 className="font-medium">{W.figures}</h3>
-      <div className="grid gap-4 md:grid-cols-2">
-        {SIDE_KEYS.map((k) => (
+      <div className="grid gap-4" style={{ gridTemplateColumns: `repeat(auto-fit, minmax(16rem, 1fr))` }}>
+        {keys.map((k) => (
           <div key={k} className="min-w-0 space-y-1">
             <SideName v={v} side={k} colors={colors} />
             <Summary figures={v.target[k] ?? null} />
@@ -487,6 +508,7 @@ function SideFigures({ v, colors }: { v: Versus; colors: Colors }) {
 
 function DebugPanel({
   v,
+  keys,
   colors,
   scale,
   panel,
@@ -494,6 +516,7 @@ function DebugPanel({
   onOpen,
 }: {
   v: Versus;
+  keys: readonly SideKey[];
   colors: Colors;
   scale: readonly GradeStep[];
   panel: { group: string; focus: string | null } | null;
@@ -504,7 +527,7 @@ function DebugPanel({
   return (
     <Sheet open={group !== null} onOpenChange={(o) => !o && onClose()}>
       <SheetContent side="right" className="overflow-y-auto data-[side=right]:w-full data-[side=right]:sm:max-w-5xl">
-        {group && <PanelBody v={v} colors={colors} scale={scale} group={group} focus={panel?.focus ?? null} onOpen={onOpen} />}
+        {group && <PanelBody v={v} keys={keys} colors={colors} scale={scale} group={group} focus={panel?.focus ?? null} onOpen={onOpen} />}
       </SheetContent>
     </Sheet>
   );
@@ -512,6 +535,7 @@ function DebugPanel({
 
 function PanelBody({
   v,
+  keys,
   colors,
   scale,
   group,
@@ -519,6 +543,7 @@ function PanelBody({
   onOpen,
 }: {
   v: Versus;
+  keys: readonly SideKey[];
   colors: Colors;
   scale: readonly GradeStep[];
   group: Group;
@@ -531,17 +556,21 @@ function PanelBody({
   const turnOf = (c: Cell): Turn | null => (turns[ids.indexOf(c.session_id)]?.data as Turns | undefined)?.turns.find((t) => t.id === c.answer_id) ?? null;
   const loading = turns.some((t) => t.isPending);
   const questions = focus ? [...group.questions].sort((x, y) => Number(y.key === focus) - Number(x.key === focus)) : group.questions;
+  const against = new Map(againstBase(group, keys).map((x) => [x.side, x.line]));
   return (
     <div className="space-y-3 px-4 pb-6">
       <SheetHeader className="px-0">
         <SheetTitle lang="fr">{group.name}</SheetTitle>
         <SheetDescription className="flex flex-wrap gap-x-4 gap-y-1 text-xs tabular-nums">
-          {SIDE_KEYS.map((k) => (
-            <span key={k} className="flex items-center gap-1.5">
-              <SideName v={v} side={k} colors={colors} /> {tallyLine(group[k])}
-            </span>
-          ))}
-          <span className="font-medium">{W.against(groupDiff(group))}</span>
+          {keys.map((k) => {
+            const t = group[k];
+            return (
+              <span key={k} className="flex items-center gap-1.5">
+                <SideName v={v} side={k} colors={colors} /> {t ? tallyLine(t) : "—"}
+                {against.get(k) && <span className="font-medium">({W.againstBase(k.toUpperCase(), keys[0].toUpperCase(), against.get(k) as string)})</span>}
+              </span>
+            );
+          })}
         </SheetDescription>
       </SheetHeader>
       {loading && <Skeleton className="h-24" />}
@@ -550,14 +579,14 @@ function PanelBody({
           <li key={q.key} className={cn("space-y-2 rounded-lg border p-2", q.key === focus && "ring-1 ring-ring/40")}>
             <p className="flex flex-wrap items-baseline gap-x-2 text-xs">
               <span className="font-mono font-medium">{q.label}</span>
-              {q.change && <Verdicts q={q} colors={colors} />}
+              {group.changed.includes(q.key) && <Verdicts q={q} keys={keys} colors={colors} />}
               <span lang="fr" className="min-w-0 flex-1 text-muted-foreground">
                 {q.text}
               </span>
             </p>
-            <div className="grid gap-3 md:grid-cols-2">
-              {SIDE_KEYS.map((k) => {
-                const cell = q[k];
+            <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(auto-fit, minmax(16rem, 1fr))` }}>
+              {keys.map((k) => {
+                const cell = q[k] ?? null;
                 return (
                   <SideAnswer
                     key={k}
