@@ -22,6 +22,8 @@ export type BenchLayout = {
   chatFolded: "a" | "b" | null;
   /** Both chats shown, A above B; off, one chat at a time. */
   both: boolean;
+  /** The question's side panel's share of the width, when it is open (owner, 2026-12-11: it pushes the view). */
+  panel: number;
 };
 
 /** A divider's shares: where it may go, and where Enter or a double-click puts it back. */
@@ -30,12 +32,16 @@ export type Limits = { readonly min: number; readonly max: number; readonly init
 export const LAYOUT_KEY = "po-copilot.console.bench-layout.v3";
 export const SPLIT: Limits = { min: 0.25, max: 0.75, initial: 0.55 };
 export const STACK: Limits = { min: 0.15, max: 0.85, initial: 0.5 };
+export const PANEL: Limits = { min: 0.22, max: 0.5, initial: 0.32 };
+/** The panel's divider sets what stays left of it: the panel's limits, read from the left. */
+export const WORK: Limits = { min: 1 - PANEL.max, max: 1 - PANEL.min, initial: 1 - PANEL.initial };
 export const DEFAULT_LAYOUT: BenchLayout = {
   split: SPLIT.initial,
   stack: STACK.initial,
   questionsFolded: false,
   chatFolded: null,
   both: false,
+  panel: PANEL.initial,
 };
 
 export const clamp = (limits: Limits, value: number) => Math.min(limits.max, Math.max(limits.min, value));
@@ -49,13 +55,14 @@ export function parseLayout(raw: string | null): BenchLayout {
   try {
     const value: unknown = JSON.parse(raw);
     if (typeof value !== "object" || value === null || Array.isArray(value)) return DEFAULT_LAYOUT;
-    const { split, stack, questionsFolded, chatFolded, both } = value as Record<string, unknown>;
+    const { split, stack, questionsFolded, chatFolded, both, panel } = value as Record<string, unknown>;
     return {
       split: share(SPLIT, split),
       stack: share(STACK, stack),
       questionsFolded: questionsFolded === true,
       chatFolded: chatFolded === "a" || chatFolded === "b" ? chatFolded : null,
       both: both === true,
+      panel: share(PANEL, panel),
     };
   } catch {
     return DEFAULT_LAYOUT;
