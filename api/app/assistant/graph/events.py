@@ -2,6 +2,11 @@
 
 Events go out through `AssistantContext.emit`, sequenced by the API's hub; they carry names and ids only,
 except the answer's own text. A chip is a tool call as the PO sees it; its data stays with the model.
+
+An answer code wrote (a guided step, a question code asks, a fallback: no model) is kept in the model's
+transcript marked as code's (`CODE_AUTHOR`), so the history gives it to the model as a note under the PO's
+message, never as words René said (rev 2 rule 3, ADR-112): a model reading « C'est fait : la demande … est
+créée » as its own line imitates it with no tool call (thread 99da089d).
 """
 
 from typing import Any
@@ -10,6 +15,7 @@ from uuid import uuid4
 from langchain_core.messages import AIMessage, ToolMessage
 
 from app.assistant.graph.state import AssistantContext, AssistantState
+from app.assistant.memory.history import CODE_AUTHOR
 from app.assistant.tools.result import ToolResult, labels_of
 from app.assistant.tools.tool import render_result, without_seed_keys
 
@@ -18,16 +24,23 @@ PREFETCH_PREFIX = (
 )
 
 
+def by_code(shown: dict[str, Any]) -> bool:
+    """Whether an answer is code's: no model wrote it (the chat draws it without the model's chip)."""
+    return shown.get("model") is None
+
+
 async def say(
     ctx: AssistantContext, turn: int, shown: dict[str, Any], usage: dict[str, Any] | None
 ) -> AssistantState:
-    """The turn's answer, sent to the PO and kept for the thread's reload."""
+    """The turn's answer, sent to the PO and kept for the thread's reload; in the model's transcript, marked
+    as code's when no model wrote it."""
     at = ctx.clock().isoformat(timespec="seconds")
     await ctx.emit({"type": "answer", "at": at, **shown})
     if usage is not None:
         await ctx.emit({"type": "usage", **usage})
     entry = {"kind": "answer", "turn": turn, "at": at, **shown, "usage": usage}
-    return {"messages": [AIMessage(shown["text"])], "entries": [entry]}
+    said = AIMessage(shown["text"], name=CODE_AUTHOR) if by_code(shown) else AIMessage(shown["text"])
+    return {"messages": [said], "entries": [entry]}
 
 
 def tool_chip(call_id: str, name: str, result: ToolResult, ms: int, error: str | None) -> dict[str, Any]:

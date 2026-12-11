@@ -3,9 +3,10 @@ a cloud one masks PII.
 
 Every call the product makes is structured (hard rule 2): `with_structured_output(method="json_schema")`, one
 retry that feeds the validation error back, then `LLMOutputError`. The caller's optional `check` (code
-validation against its inputs) shares that retry. A transport failure raises `LLMUnavailable` at once: no
-hidden client retries, the caller or the PO switches provider. The one exception to structured output is
-`stream`: free text read by a person, parsed by no code.
+validation against its inputs) shares that retry, and so does a schema miss the provider's SDK raises from
+its own parse (a pydantic `ValidationError`, before LangChain's `include_raw` could catch it). A transport
+failure raises `LLMUnavailable` at once: no hidden client retries, the caller or the PO switches provider.
+The one exception to structured output is `stream`: free text read by a person, parsed by no code.
 
 The chat assistant (T8.1, ADR-045) adds two calls, both behind the same gate and redaction:
 - `tool_turn`: the model picks one of the assistant's tools (native tool calling, `bind_tools`). Its text, if
@@ -33,6 +34,7 @@ from typing import Any
 from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage
 from langchain_core.utils.json import parse_partial_json
+from pydantic import ValidationError
 
 from app.core.llm.adapters import chat_model
 from app.core.llm.calls import (
@@ -188,6 +190,8 @@ class LLMClient:
             for attempt in (1, 2):
                 try:
                     out: Any = await bound.ainvoke(history, attempt_config(attempt))
+                except ValidationError as e:  # the OpenAI SDK parses the schema itself: an invalid output
+                    out = {"parsed": None, "parsing_error": e}
                 except Exception as e:  # network, timeout, HTTP status: provider-specific types, one meaning
                     raise self._unavailable(e)  # noqa: B904 (chained or not by `_unavailable`)
                 parsed = out.get("parsed") if isinstance(out, dict) else None

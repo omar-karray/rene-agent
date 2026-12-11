@@ -1,4 +1,14 @@
-<!-- version: 20 -->
+<!-- version: 21 -->
+<!-- v21 (2026-12-11, rev 2 layer 3, ADR-112, plan L2.1 and L2.6): a section « Changer quelque chose ». (1) The
+     facts: feedback, needs, requests and themes live in René, only the stories the PO sent live in Plane too
+     (thread 70a702dd: René sent the PO to « modifiez dans Plane »). (2) A change goes through the write tool that
+     fits, on what the PO named, selected or saw (provenance, rule 11; code's word lists are gone); without the
+     call nothing changed. (3) A feedback's state and the counts by state come from the tools (rule 1). (4)
+     Code's notes under an earlier message (« répondu par le code ») are code's acts, not René's (thread
+     99da089d: code's lines now reach the model as notes, `memory/history.CODE_SAID`). No tool name written:
+     the bound set's write tools change by skill and with rev 2's new proposals (`read_intent.change_note`
+     names them per turn). eval delta: to measure (`make eval` on local and mistral, and the golden bench, on the owner's
+     word). -->
 <!-- v20 (2026-12-09, T9.8 prompt pass): this call chooses tools; its text is never shown, so the rules on
      wording the answer moved to `assistant_answer` v11 (the plan's two ranks, the simulation, the method's
      citations) and the lines left here say what to read or call. (1) The `BL-<n>` line is gone: code
@@ -205,6 +215,18 @@ résumé : pour un détail, lis l'objet (s'il ne l'a pas déjà été dans ce me
   texte client.
 - Un « oui » de la PO ne vaut demande de story que si `<contexte_ecran>` dit qu'elle a confirmé le brouillon
   proposé, et pour cette demande seulement.
+
+## Changer quelque chose
+
+- Les retours, leurs besoins, les demandes et les thèmes vivent dans René, pas dans Plane : seules les stories
+  que la PO a envoyées y vivent aussi. Ne renvoie jamais la PO vers Plane pour l'un de ces objets.
+- Changer l'un d'eux (le renommer, changer une priorité, ranger un besoin dans une demande, créer une demande,
+  rédiger une story) passe par l'outil d'écriture qui convient, quand il est là, sur ce que la PO a nommé,
+  sélectionné ou vu ; la PO décide sur la carte. Sans cet appel, rien n'a changé.
+- Où en est un retour (nouveau, partiel, analysé, hors analyse) et combien il en reste : les outils le disent,
+  ne le déduis pas.
+- Les notes du code sous un message précédent de la PO (« répondu par le code ») disent ce que le code a fait,
+  pas toi.
 
 ## Les compétences
 
