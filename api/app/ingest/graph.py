@@ -24,6 +24,8 @@ Every step is named verb + object in the product's words, the node and its funct
   failure never loses a row (`Storage.put_best_effort`).
 - Per channel, `fetched = new + skipped + failed`; `skipped` holds what was stored already, Plane comments
   written by the team (`ingest.normalize`), and duplicates.
+- René's own work items (his `external_source`: a story, or a bug he sent, LB.7) are not read for comments:
+  what is said under them is the team's work on his item, never a customer's new feedback.
 
 Dependencies come in the run's context (`IngestContext`), so tests run the same graph on in-memory fakes.
 `run_ingest` wraps a run in a `run` row: started, then finished with the stats, or with the error if the run
@@ -74,6 +76,7 @@ from app.ingest.normalize import (
 from app.ingest.store import IngestStore, Relayed, SqlIngestStore
 from app.runtime.recorder import StepRecorder
 from app.runtime.trace import TraceHandler, TraceHub
+from app.stories.delivery.plane import EXTERNAL_SOURCE as RENE_SOURCE
 
 log = logging.getLogger(__name__)
 
@@ -229,11 +232,12 @@ async def fetch_plane_intake(state: IngestState, runtime: Context) -> IngestStat
 
 
 async def fetch_plane_comments(state: IngestState, runtime: Context) -> IngestState:
-    """Every comment under the project's work items (`normalize_messages` keeps the relayed ones)."""
+    """Every comment under the project's work items but René's own (`normalize_messages` keeps the relayed
+    ones)."""
     plane = runtime.context.plane
     try:
         project_id = await _project_id(plane, runtime.context.plane_project)
-        items = await plane.work_items(project_id)
+        items = [i for i in await plane.work_items(project_id) if i.external_source != RENE_SOURCE]
         comments = [c for item in items for c in await plane.comments(project_id, item.id)]
     except PlaneError as e:
         return _source_down("comment", e)

@@ -117,7 +117,7 @@ def test_the_preview_says_what_a_kept_decision_means_for_the_next_analysis() -> 
     counts = {"feedback": 316, "frozen readings": 16}
     kept = preview(plan("reading"), counts, plane_error=None)
     assert "300" in kept.next_analysis and "PO shaped" in kept.next_analysis
-    assert [line.what for line in kept.keeps][:4] == list(PO_DECISIONS)
+    assert [line.what for line in kept.keeps][: len(PO_DECISIONS)] == list(PO_DECISIONS)
     forgotten = preview(plan("reading", forget_po=True), counts, plane_error=None)
     assert forgotten.forget_po and "316" in forgotten.next_analysis
     assert "PO shaped" not in forgotten.next_analysis

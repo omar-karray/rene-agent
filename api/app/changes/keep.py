@@ -1,12 +1,16 @@
 """What « Reset analysis » keeps of what the PO shaped (ADR-065), and what the reading leaves alone.
 
-The PO's changes write four facts, one timestamp each, and nothing else does (`tests/changes/test_guard.py`):
-`theme.po_kept_at`, `request.po_kept_at` (she renamed, merged into, moved or placed into it),
-`feedback_need.excluded_at` (« Pas une demande ») and `feedback.reading_frozen_at` (the reading is hers).
+The PO's changes write six facts, one timestamp each, and nothing else does (`tests/changes/test_guard.py`):
+`theme.po_kept_at`, `request.po_kept_at` (the PO renamed, merged into, moved or placed into it),
+`feedback_need.excluded_at` (« Sans suite »), `feedback_need.later_at` (« Plus tard », rev 2),
+`feedback.reading_frozen_at` (the reading is the PO's: every need operation sets it, so a need the PO worded,
+split, merged or added survives) and `feedback.excluded_at` (« hors analyse », rev 2: the row is never
+deleted by a reset, so only the reset that forgets the PO's decisions clears it).
 
 One cascade, derived here rather than stored, so it always reads the rows as they are now:
 - a kept theme keeps its requests;
-- a kept request keeps its needs, and a need set aside is kept too (so it stays set aside);
+- a kept request keeps its needs, and a need set aside, « sans suite » or « plus tard », is kept too (so it
+  stays aside);
 - a kept need freezes its feedback's reading: otherwise a reset of the readings would empty a kept request.
 
 `kept` is the cascade in Python (the in-memory fakes and the tests read it); `kept_themes`, `kept_requests`,
@@ -35,12 +39,14 @@ from app.db.models import (
     feedback_theme,
 )
 
-# The four facts, by the name the reset dialog shows (`domain/reset.PO_DECISIONS`).
+# The six facts, by the name the reset dialog shows (`domain/reset.PO_DECISIONS`).
 MARKS: dict[str, InstrumentedAttribute[object]] = {
     "PO-kept themes": Theme.po_kept_at,
     "PO-kept requests": CustomerRequest.po_kept_at,
     "not-a-request needs": FeedbackNeed.excluded_at,
+    "later needs": FeedbackNeed.later_at,
     "frozen readings": Feedback.reading_frozen_at,
+    "out-of-analysis feedback": Feedback.excluded_at,
 }
 
 
@@ -60,6 +66,7 @@ class NeedFacts:
     feedback_id: int
     request_id: int | None
     excluded: bool
+    later: bool = False  # « plus tard » (rev 2)
 
 
 def kept(
@@ -77,7 +84,7 @@ def kept(
     kept_needs = frozenset(
         i
         for i, n in needs.items()
-        if n.excluded or (n.request_id is not None and n.request_id in kept_requests)
+        if n.excluded or n.later or (n.request_id is not None and n.request_id in kept_requests)
     )
     feedback = frozenset(frozen) | {needs[i].feedback_id for i in kept_needs}
     return Kept(themes, kept_requests, kept_needs, feedback)
@@ -99,7 +106,11 @@ def kept_requests() -> Select[int]:
 
 
 def kept_need() -> ColumnElement[bool]:
-    return or_(FeedbackNeed.excluded_at.is_not(None), FeedbackNeed.request_id.in_(kept_requests()))
+    return or_(
+        FeedbackNeed.excluded_at.is_not(None),
+        FeedbackNeed.later_at.is_not(None),
+        FeedbackNeed.request_id.in_(kept_requests()),
+    )
 
 
 def frozen_feedback() -> ColumnElement[bool]:
@@ -142,7 +153,7 @@ def detached() -> ColumnElement[bool]:
 
 
 async def forget(session: AsyncSession) -> dict[str, int]:
-    """Clears the four facts; returns how many rows held each."""
+    """Clears the six facts; returns how many rows held each."""
     cleared: dict[str, int] = {}
     for name, column in MARKS.items():
         result = await session.execute(
@@ -158,5 +169,7 @@ def counted(name: str) -> ColumnElement[bool]:
         "PO-kept themes": Theme.po_kept_at.is_not(None),
         "PO-kept requests": CustomerRequest.id.in_(kept_requests()),
         "not-a-request needs": FeedbackNeed.excluded_at.is_not(None),
+        "later needs": FeedbackNeed.later_at.is_not(None),
         "frozen readings": frozen_feedback(),
+        "out-of-analysis feedback": Feedback.excluded_at.is_not(None),
     }[name]

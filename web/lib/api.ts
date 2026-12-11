@@ -14,6 +14,7 @@ import type {
 } from "./changes";
 import { parseAccount, type Account } from "./account";
 import type { GuidedAction, GuidedView } from "./guided";
+import { formatKey } from "./keys";
 import { parseHealth, type HealthReport, type LlmHealth, type StorageBackend, type StorageHealth } from "./health";
 import type { PlanView, PreviewRequest, PreviewView, RationaleView } from "./plan";
 import type { SampleView } from "./sample";
@@ -171,9 +172,13 @@ export const api = {
   /** The latest batch's report; 404 while there has been none. */
   latestBatch: () => request<BatchReport>("/stories/batch"),
 
-  /** The PO's own title for a request or a theme (ADR-063): applied at once, logged, undoable. 422: title refused. */
+  /** The PO's own title for a request or a theme (ADR-063): the `rename` operation through `POST /changes`, like
+   *  every change; applied at once, logged, undoable. 422: title refused. */
   rename: (type: TargetType, id: number, title: string) =>
-    request<ChangeView>(`/${type === "request" ? "requests" : "themes"}/${id}/rename`, jsonBody("POST", { title })),
+    request<ChangeView>(
+      "/changes",
+      jsonBody("POST", { operation: "rename", target: formatKey(type, id), title } satisfies OperationArgs),
+    ),
   /** A target's change log (`REQ-34`, `TH-12`), newest first. */
   changes: (target: string) => request<ChangeView[]>(`/changes?${new URLSearchParams({ target })}`),
   /** What a merge, a move, « Pas une demande » or a placement would do now, or why it cannot; nothing is written. */

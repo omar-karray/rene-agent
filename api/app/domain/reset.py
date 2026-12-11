@@ -55,7 +55,14 @@ READING = ("needs", "readings", "embeddings")
 KEPT_ALWAYS = ("feedback", "accounts", "runs", "model calls", "chat threads")
 # What the PO shaped (ADR-065): kept by default, its rows with it; cleared (the facts first) when the reset
 # forgets her decisions.
-PO_DECISIONS = ("PO-kept themes", "PO-kept requests", "not-a-request needs", "frozen readings")
+PO_DECISIONS = (
+    "PO-kept themes",
+    "PO-kept requests",
+    "not-a-request needs",
+    "later needs",
+    "frozen readings",
+    "out-of-analysis feedback",
+)
 
 
 @dataclass(frozen=True)

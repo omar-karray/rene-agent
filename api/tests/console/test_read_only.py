@@ -61,8 +61,6 @@ OPEN: dict[tuple[str, str], str] = {
     ("POST", "/changes/preview"): "product: a change previewed, nothing written",
     ("POST", "/changes/{entry_id}/undo"): "product: a PO's undo",
     ("POST", "/proposals/{proposal_id}/decision"): "product: a PO's decision on René's proposal",
-    ("POST", "/requests/{request_id}/rename"): "product: a PO's rename",
-    ("POST", "/themes/{theme_id}/rename"): "product: a PO's rename",
     ("POST", "/prioritize/run"): "product: Priorisation's re-run (also on the console, greyed there)",
     ("POST", "/prioritize/preview"): "product: the what-if, nothing written",
     ("POST", "/prioritize/explain/{request_id}"): "product: « Expliquer »",

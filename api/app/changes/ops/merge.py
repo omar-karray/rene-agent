@@ -6,13 +6,15 @@ request is deleted. Pure.
 - Writes: the absorbed request's needs into the kept one, the absorbed row deleted (its evidence and the
   agent's scores go with it), the keep mark on the kept request. Its centroid and evidence follow its needs.
 - The log keeps the absorbed row whole and its need ids (`before`), so an undo puts it back with the same id
-  and its needs return to it. Redirects read the latest merge not undone (`changes.service.Changes.fate`).
+  and its needs return to it; its soft-deleted stories, which lost it, are linked to it again (rev 2,
+  ADR-114). Redirects read the latest merge not undone (`changes.service.Changes.fate`).
 - Inverse: while the kept request exists and still holds every need that moved.
 """
 
 from typing import Any, ClassVar, Literal
 
 from app.changes.ops.base import Defaults, OperationArgs
+from app.changes.ops.delete import stories_back
 from app.domain.changes import (
     ChangeDetail,
     ChangeDraft,
@@ -61,7 +63,11 @@ class Merge(Defaults):
                 Expect(absorbed.key, exists=False),
                 *(Expect(need_ref(n), True, {"request": into.row.id}) for n in moved),
             ),
-            (InsertRequest(absorbed.row), SetNeeds(moved, absorbed.row.id)),
+            (
+                InsertRequest(absorbed.row),
+                SetNeeds(moved, absorbed.row.id),
+                *stories_back(absorbed.deleted_stories, absorbed.row.id),
+            ),
             refresh=(absorbed.row.id, into.row.id),
         )
         return ChangeDraft(

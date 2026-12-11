@@ -40,6 +40,12 @@ def run(coroutine: Any) -> Any:
     return asyncio.run(coroutine)
 
 
+def rename(target: str, title: str) -> dict[str, str]:
+    """The page's rename: `POST /changes` like every operation (the alias routes are gone, owner
+    2026-12-10)."""
+    return {"operation": "rename", "target": target, "title": title}
+
+
 @pytest.fixture
 def world() -> Iterator[World]:
     w = World()
@@ -121,7 +127,7 @@ def test_a_rejected_proposal_writes_nothing(world: World) -> None:
 def test_a_stale_proposal_is_not_applied(world: World) -> None:
     proposal_id = run(world.propose())
     client = TestClient(app)
-    assert client.post("/requests/34/rename", json={"title": "Renommée sur la page"}).status_code == 201
+    assert client.post("/changes", json=rename("REQ-34", "Renommée sur la page")).status_code == 201
     body = client.post(f"/proposals/{proposal_id}/decision", json={"action": "apply"}).json()
     assert body["status"] == "stale"
     assert world.store.naming(REQ).own == "Renommée sur la page"
@@ -139,7 +145,7 @@ def test_a_waiting_proposal_with_no_paused_graph_is_a_conflict(world: World) -> 
 
 def test_rename_undo_and_history_through_the_api(world: World) -> None:
     client = TestClient(app)
-    renamed = client.post("/themes/12/rename", json={"title": "  Exports  "})
+    renamed = client.post("/changes", json=rename("TH-12", "  Exports  "))
     assert renamed.status_code == 201
     entry = renamed.json()
     assert (entry["actor"], entry["via"], entry["before"], entry["after"]) == (
@@ -148,9 +154,9 @@ def test_rename_undo_and_history_through_the_api(world: World) -> None:
         "Exports et impressions",
         "Exports",
     )
-    assert client.post("/themes/12/rename", json={"title": "Exports"}).status_code == 422
-    assert client.post("/themes/99/rename", json={"title": "x"}).status_code == 404
-    assert client.post("/requests/34/rename", json={"title": "x" * 301}).status_code == 422
+    assert client.post("/changes", json=rename("TH-12", "Exports")).status_code == 422
+    assert client.post("/changes", json=rename("TH-99", "x")).status_code == 404
+    assert client.post("/changes", json=rename("REQ-34", "x" * 301)).status_code == 422
     history = client.get("/changes", params={"target": "TH-12"}).json()
     assert [h["id"] for h in history] == [entry["id"]] and history[0]["undo"]["possible"]
     undone = client.post(f"/changes/{entry['id']}/undo", json={"via": "chat"})

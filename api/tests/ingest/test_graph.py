@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 from sqlalchemy.dialects import postgresql
 
-from app.connectors.plane import PlaneError, Project
+from app.connectors.plane import NewWorkItem, PlaneError, Project
 from app.connectors.relay import Sender, relayed_html
 from app.core.settings import Settings
 from app.core.storage import LocalBackend, Storage, StorageError
@@ -18,6 +18,7 @@ from app.ingest.graph import FETCHES, GRAPH, IngestReport
 from app.ingest.store import insert_feedback
 from app.seed import load
 from app.seed.scenario import FeedbackItem, default_seed_dir
+from app.stories.delivery.plane import EXTERNAL_SOURCE as RENE_SOURCE
 from tests.ingest.support.graph import DATASET, NOW, PARIS, TOTAL, Sources, _sources
 from tests.support.fakes import FakePlane
 
@@ -254,6 +255,20 @@ async def test_a_comment_the_team_wrote_in_plane_is_skipped(sources: Sources) ->
 
     assert (report.channels["comment"].fetched, report.channels["comment"].skipped) == (COMMENTS + 1, 1)
     assert report.channels["comment"].new == COMMENTS
+
+
+async def test_a_comment_under_an_item_rene_sent_is_never_read_as_feedback(sources: Sources) -> None:
+    """LB.7: a bug (or a story) René sent carries his reference; what is said under it is never a feedback,
+    even in a customer's words."""
+    sent = await sources.plane.create_work_item(
+        "p",
+        NewWorkItem(name="Le PDF coupe le Gantt", external_source=RENE_SOURCE, external_id="bug-36"),
+    )
+    await sources.plane.create_comment("p", sent.id, "<p>Toujours coupé chez nous depuis la mise à jour.</p>")
+
+    report = await sources.ingest()
+
+    assert (report.channels["comment"].fetched, report.channels["comment"].new) == (COMMENTS, COMMENTS)
 
 
 async def test_a_mail_relayed_into_plane_is_stored_once_as_the_mail(

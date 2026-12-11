@@ -4,8 +4,8 @@ what the three builders after it read and write through, before any new operatio
 - Writes: every one, rev 2's included, reads back from its JSON; an entry logged before rev 2 reads the same.
 - States: a need « plus tard », the PO's sentence; a theme's requests; a feedback named `FB-n` in an entry.
 - `removable`: a soft-deleted story no longer holds its request; a live one still does, with its reason.
-- The service: it loads a feedback an entry names, writes « plus tard » with the placement, and refuses a
-  rev 2 write the store cannot execute yet rather than skipping it.
+- The service: it loads a feedback an entry names, writes « plus tard » with the placement, and hands every
+  rev 2 write to its own store method.
 """
 
 import asyncio
@@ -21,6 +21,7 @@ from app.domain.changes import (
     DeleteTheme,
     Expect,
     FeedbackState,
+    FreezeReading,
     InsertNeed,
     InsertRequest,
     InsertTheme,
@@ -99,6 +100,7 @@ REV2: list[Write] = [
     SetSeverity(34, "S1", "Bloque la paie"),
     SetSeverity(34, None),
     LinkStories((5, 9), 34),
+    FreezeReading(885),
 ]
 
 
@@ -237,24 +239,42 @@ def test_a_need_waits_later_and_placing_it_clears_that() -> None:
     assert not run(place(SetNeeds((5,), 35))).later
 
 
+class Recorder:
+    """A transaction that records which store method each write reaches."""
+
+    def __init__(self) -> None:
+        self.calls: list[str] = []
+
+    def __getattr__(self, name: str) -> Any:
+        async def record(*args: Any) -> None:
+            self.calls.append(name)
+
+        return record
+
+
+WRITER: dict[type, str] = {
+    SetFeedbackOut: "set_feedback_out",
+    InsertTheme: "insert_theme",
+    DeleteTheme: "delete_theme",
+    InsertNeed: "insert_need",
+    DeleteNeed: "delete_need",
+    SetNeedStatement: "set_need_statement",
+    SetNeedKind: "set_need_kind",
+    SetNeedQuotes: "set_need_quotes",
+    FreezeReading: "freeze_reading",
+    SetRequestKind: "set_request_kind",
+    SetBugStatus: "set_bug_status",
+    SetSeverity: "set_severity",
+    LinkStories: "link_stories",
+}
+
+
 @pytest.mark.parametrize("write", REV2, ids=lambda w: type(w).__name__)
-def test_a_rev2_write_with_no_executor_is_refused_not_skipped(write: Write) -> None:
-    memory = store()
-
-    async def execute() -> None:
-        async with memory.transaction() as tx:
-            await _execute(tx, [SetNeeds((5,), 35), write], ())
-
-    with pytest.raises(NotImplementedError, match=type(write).__name__):
-        run(execute())
-    assert run(memory_need(memory, 5)).request_id is None  # the transaction rolled back the write before it
-
-
-async def memory_need(memory: Any, need_id: int) -> NeedState:
-    async with memory.transaction() as tx:
-        found = await tx.need(need_id)
-        assert found is not None
-        return found
+def test_every_rev2_write_reaches_its_own_store_method(write: Write) -> None:
+    """Every write of the closed vocabulary is executed by the store, none skipped."""
+    tx = Recorder()
+    run(_execute(tx, [write], ()))  # type: ignore[arg-type]
+    assert tx.calls == [WRITER[type(write)], "refresh"]
 
 
 def test_the_ops_world_still_builds() -> None:

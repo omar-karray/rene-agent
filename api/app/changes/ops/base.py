@@ -8,6 +8,9 @@ An operation is one module of `app/changes/ops/` holding one `Operation` object:
 - `change(args, world)`: the checks, the writes, what the log keeps and the inverse (`domain.changes.
   ChangeDraft`); raises `TargetNotFound`, `OperationRefused` or `TitleRefused`;
 - `detail(before, after, undo)`: what a history line or a card shows of an entry;
+- `reserves`: the fields of `Args` that name a row the operation creates (`create`'s request, `add_need`'s
+  need…), each with its table: a body that leaves one out (None) gets an id reserved by the service before the
+  operation runs, so a page, René's card and the log name the row before it exists;
 - `args_of`, `proposal`, `is_current`, `edited`, `edit_naming`, `undo_log`: a stored proposal's arguments,
   René's proposal and its staleness, the PO's « Modifier » and the texts it replaces, and what an undo logs;
   the defaults below fit every operation but rename, which keeps P3's shapes, and create (P7), whose title the
@@ -16,11 +19,12 @@ An operation is one module of `app/changes/ops/` holding one `Operation` object:
 Adding an operation is one module and one line in `ops/__init__.py`.
 """
 
+from collections.abc import Mapping
 from typing import Any, ClassVar, Protocol
 
 from pydantic import BaseModel, ConfigDict
 
-from app.domain.changes import ChangeDetail, ChangeDraft, Naming, ProposalDraft, World
+from app.domain.changes import ChangeDetail, ChangeDraft, Naming, ProposalDraft, Reserved, World
 from app.domain.vocabulary import ChangeOperation
 
 
@@ -40,6 +44,9 @@ class Operation(Protocol):
 
     @property
     def Args(self) -> type[OperationArgs]: ...  # a class, named as one
+
+    @property
+    def reserves(self) -> Mapping[str, Reserved]: ...
 
     def args_of(self, payload: dict[str, Any], targets: list[str]) -> Any:
         """A stored proposal's arguments."""
@@ -67,6 +74,17 @@ class Operation(Protocol):
     ) -> tuple[dict[str, Any], dict[str, Any]]: ...
 
 
+class Unreserved(ValueError):
+    """A row's id left to reserve reached the operation: the service reserves it first (`reserves`)."""
+
+
+def reserved(ident: int | None, what: str) -> int:
+    """The id the service reserved for the row the operation creates."""
+    if ident is None:
+        raise Unreserved(f"{what}: no id reserved")
+    return ident
+
+
 def facts_of(world: World) -> dict[str, Any]:
     """Every row a change read, by name, as its facts: what a proposal saw."""
     seen: dict[str, Any] = {}
@@ -85,6 +103,7 @@ class Defaults:
 
     name: ClassVar[ChangeOperation]
     Args: ClassVar[type[OperationArgs]]
+    reserves: ClassVar[Mapping[str, Reserved]] = {}  # an operation that creates no row reserves nothing
 
     def args_of(self, payload: dict[str, Any], targets: list[str]) -> Any:
         return self.Args.model_validate(payload)

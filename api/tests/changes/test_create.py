@@ -13,7 +13,9 @@ from app.changes.ops.place import PlaceArgs
 from app.changes.service import Changes, Decision, NewRequest, UndoRefused
 from app.domain.changes import OperationRefused, Target, TitleRefused
 from tests.analysis.support.fakes import MemoryRequestStore, MemoryThemeStore, StoredRequest
+from tests.changes.support.apply import apply, need, request, undo
 from tests.changes.support.fakes import MemoryChangeStore, open_need
+from tests.changes.test_ops_service import store as ops_world
 
 NEW = NewRequest(
     kind="feature",
@@ -107,11 +109,12 @@ def test_a_need_placed_since_makes_the_proposal_stale() -> None:
     assert [r.id for r in memory.tables.requests.rows] == [34]
 
 
-def test_needs_that_are_not_open_cannot_be_proposed() -> None:
+def test_taking_a_requests_last_needs_is_refused() -> None:
+    """A need held elsewhere may be taken (L2.3), but never the last ones of a request: that is a merge."""
     memory = store()
     with pytest.raises(OperationRefused) as refused:
         run(Changes(memory).propose_new_request(NEW.model_copy(update={"needs": (1, 2)}), thread_id=None))
-    assert refused.value.reason == "not_open"
+    assert refused.value.reason == "last_need"
     with pytest.raises(ValueError):  # at least one need, by the schema
         CreateArgs(request=40, kind="feature", title="Vide", description="Aucun besoin.", needs=())
 
@@ -135,3 +138,19 @@ def test_undo_deletes_it_and_opens_its_needs_unless_a_story_rests_on_it() -> Non
     assert [n.id for n in run(memory.tables.requests.open_needs())] == [2, 3]
     history = run(changes.history(Target("request", 35)))
     assert [(h.operation, h.undoes_id is not None) for h in history] == [("create", True), ("create", False)]
+
+
+def test_a_need_held_in_another_request_may_be_taken_and_undo_puts_it_back() -> None:
+    """L2.3: the PO makes a request of a need René placed elsewhere (REQ-34's need 2) and an open one."""
+    memory = ops_world()
+    args = CreateArgs(kind="feature", title="Impression A3", description="Imprimer le Gantt.", needs=(2, 5))
+    entry = apply(memory, args)
+    made = int(entry.target.key.removeprefix("REQ-"))
+    left, new = request(memory, 34), request(memory, made)
+    assert left is not None and left.need_ids == (1,)  # like `place`: the request it left is not marked
+    assert new is not None and new.need_ids == (2, 5)
+    assert entry.detail.source is not None and entry.detail.source.key == "REQ-34"
+    undo(memory, entry)
+    back, opened = need(memory, 2), need(memory, 5)
+    assert back is not None and back.request_id == 34 and opened is not None and opened.request_id is None
+    assert request(memory, made) is None
