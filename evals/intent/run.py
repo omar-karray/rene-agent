@@ -56,7 +56,7 @@ from typing import Any, cast
 
 import yaml
 
-from app.assistant.graph.binding import bound_tools
+from app.assistant.graph.binding import UNSURE, bound_tools
 from app.assistant.graph.read_intent import screen_of
 from app.assistant.graph.state import PageContext
 from app.assistant.intent import (
@@ -84,7 +84,7 @@ PHRASING = CASES.with_name("phrasing.yaml")
 PROVIDERS: tuple[ModelProvider, ...] = ("local", "mistral")
 EXPECTED_ROUTE: Mapping[str, Route] = {"what_if": "simulation", "docs": "docs"}  # anything else: the agent
 KEYS = re.compile(r"\b(?:REQ|TH|FB|US)-\d+\b")
-BOUND = tuple(bound_tools(V2, False, None))  # v2's tools, writes off: the product's default
+BOUND = tuple(bound_tools(V2, False, None, UNSURE))  # v2's tools, writes off: the product's default
 
 
 # ── The cases ───────────────────────────────────────────────────────────────────────────────────────

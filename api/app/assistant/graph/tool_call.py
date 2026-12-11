@@ -22,7 +22,7 @@ from typing import Any, cast
 from langchain_core.messages import AIMessage, ToolMessage
 from pydantic import BaseModel, ValidationError
 
-from app.assistant.graph.binding import active_skill, bound_tools
+from app.assistant.graph.binding import active_skill, bound_tools, turn_scope
 from app.assistant.graph.events import result_message, tool_chip
 from app.assistant.graph.state import WRITABLE_TYPES, AssistantState, Context
 from app.assistant.memory.budget import Level
@@ -42,7 +42,7 @@ async def tool_call(state: AssistantState, runtime: Context) -> AssistantState:
     call = state["pending"]
     assert call is not None  # `agent` sends only a validated call here
     skill = active_skill(state, ctx.toolset)
-    tool = bound_tools(ctx.toolset, ctx.writes, skill)[call["name"]]
+    tool = bound_tools(ctx.toolset, ctx.writes, skill, turn_scope(state))[call["name"]]
     args = tool.spec.args.model_validate(call["args"])
     shown_args = args.model_dump(mode="json", exclude_none=True)
     by_code = bool(call.get("by_code"))  # `read_intent` chose it, not the model (TC.36)

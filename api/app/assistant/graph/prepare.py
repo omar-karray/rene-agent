@@ -30,7 +30,7 @@ from typing import Any, cast
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMessage
 
 from app.assistant.answers.answer import wire
-from app.assistant.graph.binding import SKILL_SETS, active_skill, bound_tools
+from app.assistant.graph.binding import SKILL_SETS, UNSURE, active_skill, bound_tools
 from app.assistant.graph.guide import guided_step, session_notes
 from app.assistant.graph.hints import turn_hints
 from app.assistant.graph.prefetch import prefetch
@@ -310,7 +310,7 @@ async def prepare(state: AssistantState, runtime: Context) -> AssistantState:
     if confirmed is not None:
         notes.append(f"la PO a confirmé le brouillon de story proposé pour {ObjectRef('request', confirmed)}")
     # What her own words ask that a small model misroutes (ADR-099): a what-if, a computation, René's docs.
-    bound = bound_tools(ctx.toolset, ctx.writes, skill)
+    bound = bound_tools(ctx.toolset, ctx.writes, skill, UNSURE)  # not read yet: every tool
     notes += turn_hints(question, bound, ctx.toolset.prompt_slots.get("recherche_docs", "search_docs"))
     on_screen = cast(dict[str, list[int]], seen)
     in_focus_before: dict[str, list[int]] = {
@@ -423,6 +423,7 @@ def _turn_start(
         "customer_read": False,
         "nudged": False,
         "steered": None,
+        "bound": None,  # set by the agent node, when the turn reaches it
         "intent": None,  # read by `read_intent` (TC.36), when the turn reaches it
         "refused_calls": [],
         "prefetched": False,

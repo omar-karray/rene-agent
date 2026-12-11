@@ -105,6 +105,9 @@ class AssistantState(TypedDict, total=False):
     customer_read: bool  # a tool of this turn returned customer words: later ids do not join `writable`
     nudged: bool  # the turn's first tool turn called no tool: reminded once to (`views.NUDGE`)
     steered: str | None  # the tool offered alone in a first round (a what-if: `simulate_ranking`), or None
+    # The tools this turn's agent calls bound (`binding.bound_tools`, by the router's read): their scope
+    # (`reads` or `reads+writes`) and names; None when no agent call ran (a code path, a question code asked)
+    bound: dict[str, Any] | None
     # This turn's intent as `read_intent` read it (TC.36, ADR-106, `intent.intent_record`): kind, who read it,
     # confidence, the path taken and why a code path fell back; None when not read (router off, a skill, v1)
     intent: dict[str, Any] | None

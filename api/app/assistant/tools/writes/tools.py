@@ -5,6 +5,8 @@ operation of `changes/ops/`, written through the one proposal path (`writes/prop
 - `WRITE_TOOLS`, the base proposals: bound outside a skill **and in every skill** (plan rule 4: a skill adds
   tools and a method, it never takes the base actions away): a rename, a priority, a need placed or set
   aside, a new request from a need.
+- Both on a turn the router reads as a change, or does not read surely; a question binds neither
+  (`graph/binding.py`, ADR-112 amended).
 - `SKILL_TOOLS`, the proposals a skill adds (its `tools` list, `skills/*/SKILL.md`), never bound outside one:
   merge, move and delete (requests and themes), a new theme, a need corrected, a bug's status, severity or
   kind (« Organiser les demandes »); a need corrected, a feedback taken out of the analysis or brought back

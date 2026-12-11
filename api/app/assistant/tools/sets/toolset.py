@@ -9,7 +9,9 @@ added to a set without its line fails to build. The proposal tools (`writes/tool
 `ASSISTANT_WRITES` is on (D7): the base ones (`WRITE_TOOLS`: rename, priority, place, create) everywhere.
 Inside a skill the PO started (`skills/`), a turn binds the skill's own list (the set's tools it chose and the
 proposals only a skill carries, `SKILL_TOOLS`), then the base proposals: a skill adds tools, it never takes
-the base actions away (ADR-112). What the tools' schemas weigh is the budget's `tools` block (ADR-061).
+the base actions away (ADR-112). `bound` composes a binding; whether a turn's holds the proposals is the
+router's read (`graph/binding.py`, its table). What the tools' schemas weigh is the budget's `tools` block
+(ADR-061).
 """
 
 import json
