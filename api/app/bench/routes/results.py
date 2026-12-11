@@ -5,9 +5,12 @@
   each area read on its latest session of each model; grouped by the model that answered, per area and
   layer, why it missed, speed and cost, the PO's grades, the target's figures, completeness, and the trend
   over the pass's versions. 404 for an unknown session, 422 for a list that is not ids.
-- `GET /console/bench/results/compare[?sessions=<id,id,…> | ?a=<id>&b=<id>]`: two sides (`versus.py`): model
-  against model, the first two models over the selection `results` reads; or two runs, `a` and `b` each a
-  session (plain ids: `138:a` is refused, 422). 422 for one side alone, or `sessions` with a side.
+- `GET /console/bench/results/compare[?sessions=<id,id,…> | ?sides=<id,id,…> | ?a=<id>&b=<id>]`: two to
+  four sides in slots A to D, A the baseline (`versus.py`): model against model, the first four models over
+  the selection `results` reads (one model alone keeps an empty B); or runs, `sides` two to four sessions in
+  slot order, of any sets (plain ids: `138:a` is refused), `a` and `b` its two-side form. 422 for fewer than
+  two sides or more than four, a session given twice, an id that is not one, `sides` with `a`/`b`, or
+  `sessions` with either; 404 for an unknown session, before anything is read.
 - `POST /console/bench/thread-sets/{set}/session` → 201: a saved conversation set's recorded session (the
   thread's own model, its answers kept, no run; the target's `recordings`), when the PO asks for it: a
   conversation is first a draft (`/console/question-sets/drafts/conversation`), never a session by itself.
@@ -28,7 +31,7 @@ from app.bench.routes.deps import Runner, SetsDir, Store, Target, session_or_404
 from app.bench.routes.reading import Reader
 from app.bench.sets import SetSummary, folder_of, summary
 from app.bench.store import SessionFilter
-from app.bench.versus import EMPTY, Versus, model_sides, session_side, versus
+from app.bench.versus import MAX_SIDES, MIN_SIDES, Versus, against_line, compare, pass_sides, session_side
 from app.db.models import BenchMode
 
 router = APIRouter(prefix="/console/bench", tags=["console"])
@@ -164,6 +167,48 @@ def _side_id(raw: str) -> int:
         raise HTTPException(status_code=422, detail=f"a side is a session id (138), got {raw!r}") from e
 
 
+def _side_ids(ids: list[int]) -> list[int]:
+    """Two to four sessions, each in one slot."""
+    if not MIN_SIDES <= len(ids) <= MAX_SIDES:
+        raise HTTPException(
+            status_code=422,
+            detail=f"compare two to four sessions, got {len(ids)} side{'s' * (len(ids) != 1)}",
+        )
+    if (twice := next((i for i in ids if ids.count(i) > 1), None)) is not None:
+        raise HTTPException(status_code=422, detail=f"a session sits in one slot: {twice} given twice")
+    return ids
+
+
+def _compared_sessions(
+    sides: str | None, a: str | None, b: str | None, selection: str | None
+) -> list[int] | None:
+    """The sessions compared, in slot order: `sides`, or its two-side form `a` and `b`; None: model against
+    model over `selection` (the `sessions` query). 422 for a mix of the forms or sides that are not two to
+    four distinct session ids."""
+    selected = selection is not None and bool(selection.strip())
+    if sides is not None:
+        if a is not None or b is not None:
+            raise HTTPException(
+                status_code=422, detail="sides lists every side; a and b are its two-side form: not both"
+            )
+        if selected:
+            raise HTTPException(
+                status_code=422,
+                detail="sessions reads a selection model against model; sides compares sessions: not both",
+            )
+        return _side_ids([_side_id(part) for part in sides.split(",")])
+    if a is None and b is None:
+        return None
+    if selected:
+        raise HTTPException(
+            status_code=422,
+            detail="sessions reads a selection model against model; a and b compare two sessions: not both",
+        )
+    if a is None or b is None:
+        raise HTTPException(status_code=422, detail="give both sides, a and b, or neither (the default pass)")
+    return _side_ids([_side_id(a), _side_id(b)])
+
+
 @router.get("/results/compare")
 async def results_compare(
     store: Store,
@@ -171,25 +216,19 @@ async def results_compare(
     target: Target,
     directory: SetsDir,
     sessions: Annotated[str | None, Query(max_length=2000)] = None,
+    sides: Annotated[str | None, Query(max_length=100)] = None,
     a: Annotated[str | None, Query(max_length=20)] = None,
     b: Annotated[str | None, Query(max_length=20)] = None,
 ) -> Versus:
     reader = Reader(store, target, directory, runner)
-    if a is None and b is None:
+    ids = _compared_sessions(sides, a, b, sessions)
+    if ids is None:
         items, selection = await _selected(reader, session_ids(sessions))
-        first, second = [*model_sides(items), EMPTY, EMPTY][:2]
-        return versus("pass", f"{selection.line} · model against model", first, second, target.summarise)
-    if sessions is not None and sessions.strip():
-        raise HTTPException(
-            status_code=422,
-            detail="sessions reads a selection model against model; a and b compare two sessions: not both",
-        )
-    if a is None or b is None:
-        raise HTTPException(status_code=422, detail="give both sides, a and b, or neither (the default pass)")
-    ids = [_side_id(a), _side_id(b)]
+        line = f"{selection.line} · model against model"
+        return compare("pass", line, pass_sides(items), target.summarise)
     found = [await session_or_404(store, i) for i in ids]  # 404 for an unknown one, before anything is read
-    left, right = [session_side(await reader.input(s)) for s in found]
-    return versus("sessions", f"{left.label} against {right.label}", left, right, target.summarise)
+    picked = [session_side(await reader.input(s)) for s in found]
+    return compare("sessions", against_line(picked), picked, target.summarise)
 
 
 # ── A saved conversation set's recorded session (TC.31) ───────────────────────────────────────────────

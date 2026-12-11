@@ -1,35 +1,41 @@
-"""« Results », the comparison (TC.34 part 8, ADR-120): two sides side by side. Pure: no I/O.
+"""« Results », the comparison (TC.34 part 8, ADR-120): two to four sides side by side. Pure: no I/O.
 
 A side is a set of answers read together: one model over a selection (model against model: the selection's
-first two models, the self-hosted first), or one session (two runs: a side is a session, nothing else), so two
-sessions of any sets compare the same way. What the console draws, every number counted here by code:
+first four models, the self-hosted first), or one session (runs: a side is a session, nothing else), so
+sessions of any sets compare the same way. Each side sits in a slot, A to D, in the order given (owner,
+2026-12-11: « up to 4 sessions in comparison »); A is the baseline the others are read against. What the
+console draws, every number counted here by code:
 
-- **the totals** per side (pass, partial, fail, not answered), the PO's grades, and the difference, side B
-  minus side A;
-- **per group**, the two sides' tallies, pass rates and grades: a group is an area (a session's set) when the
+- **the totals** per side (pass, partial, fail, not answered), the PO's grades, and each other side's
+  difference against A (`diffs`; `diff`, side B minus side A, kept for the two-side readers);
+- **per group**, each side's tally, pass rate and grades: a group is an area (a session's set) when the
   sides span more than one, else a layer of the one set (two sessions of one set would make one row);
 - **the questions**, met across the sides by their source: a source's question id (`angle`, so two versions of
-  a source meet) else the set's question id, each with the two sides' verdicts, grades, reasons and where to
-  open them; those whose verdict differs between the sides (« A pass / B fail »: two sides, not a before and
-  an after) listed apart, drops first;
+  a source meet) else the set's question id, each with every side's verdict, grade, reason and where to open
+  it (null for a side that was not asked it: a session of another set); those whose verdicts differ among the
+  sides that judged them (« A pass / B fail / C pass »: sides, not a before and an after) listed apart, those
+  where a side drops below A first;
 - **the target's figures** per side (`BenchTarget.summarise`: René's tool calls, routes and code's gates).
 
-Not answered (ADR-096) is out of every rate, as everywhere in Results.
+A slot no side sits in is no key of the response (`MISSING`), never null. Not answered (ADR-096) is out of
+every rate, as everywhere in Results.
 """
 
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal
 
-from pydantic import BaseModel
+from pydantic import MISSING, BaseModel
 
 from app.bench.grade import GradeStats, grade_stats
 from app.bench.results import Pair, SessionInput, Summarise, area_of, pairs_of, summarised
 from app.bench.score import RANK, NotAnswered
 from app.bench.target import Verdict
 
-SideKey = Literal["a", "b"]
+SideKey = Literal["a", "b", "c", "d"]
+SLOTS: tuple[SideKey, ...] = ("a", "b", "c", "d")  # A, the baseline, first
+MIN_SIDES, MAX_SIDES = 2, len(SLOTS)
 Located = tuple[SessionInput, Pair]
 
 
@@ -82,29 +88,41 @@ class Cell(BaseModel):
 
 
 class Question(BaseModel):
+    """A question met across the sides: per side present its cell, null when that side was not asked it."""
+
     key: str  # how the sides meet: `<source>:<angle>`, else `<set>:<question>`
-    label: str  # its id, as side A's set names it (else side B's)
+    label: str  # its id, as the first side that was asked it names it
     text: str  # as asked
     group: str
     a: Cell | None
     b: Cell | None
-    change: str | None  # « A pass / B fail » when both were judged and the verdicts differ
+    c: Cell | MISSING | None = MISSING  # a slot no side sits in: no key
+    d: Cell | MISSING | None = MISSING
+    change: str | None  # « A pass / B fail » when the sides that judged it differ
+
+    def cells(self) -> dict[SideKey, Cell | None]:
+        """Each side's cell, in slot order: the sides present only."""
+        return _present({"a": self.a, "b": self.b, "c": self.c, "d": self.d})
 
     @property
     def dropped(self) -> bool:
-        return self.a is not None and self.b is not None and _rank(self.b) < _rank(self.a)
+        """A side ranks below A on it: such a change is listed first."""
+        base, *others = self.cells().values()
+        return base is not None and any(c is not None and _rank(c) < _rank(base) for c in others)
 
 
 class Group(BaseModel):
     name: str
     a: SideTally
     b: SideTally
+    c: SideTally | MISSING = MISSING  # a slot no side sits in: no key
+    d: SideTally | MISSING = MISSING
     questions: list[Question]
     changed: list[str]  # the keys of its questions whose verdict moved
 
 
 class Diff(BaseModel):
-    """Side B minus side A."""
+    """One side minus side A."""
 
     passed: int
     partial: int
@@ -115,16 +133,21 @@ class Diff(BaseModel):
 class Versus(BaseModel):
     mode: Literal["pass", "sessions"]
     line: str  # what is compared, and how it was chosen
-    sides: list[Side]  # A, then B
+    sides: list[Side]  # in slot order, A first
     group_by: Literal["area", "layer"]
     totals: dict[SideKey, SideTally]
-    diff: Diff
+    diff: Diff  # side B against A, for the two-side readers
+    diffs: dict[SideKey, Diff]  # each side but A against A
     groups: list[Group]
-    changed: list[Question]  # drops first, then gains, in the groups' order
+    changed: list[Question]  # drops against A first, then the rest, in the groups' order
     target: dict[SideKey, dict[str, Any] | None]  # the target's figures per side
 
 
 # ── Counting ────────────────────────────────────────────────────────────────────────────────────────
+
+
+def _present[T](slots: Mapping[SideKey, T | MISSING]) -> dict[SideKey, T]:
+    return {key: value for key, value in slots.items() if value is not MISSING}
 
 
 def _rank(cell: Cell) -> int:
@@ -144,6 +167,25 @@ def _tally(cells: Sequence[Cell]) -> SideTally:
         judged=judged,
         pass_rate=None if judged == 0 else passed / judged,
         grades=grade_stats(c.grade for c in cells if c.not_answered is None and c.verdict is not None),
+    )
+
+
+def _tallies(questions: Sequence[Question], keys: Sequence[SideKey]) -> dict[SideKey, SideTally]:
+    """Each side's tally over the questions it was asked."""
+    per_side: dict[SideKey, list[Cell]] = {key: [] for key in keys}
+    for q in questions:
+        for key, cell in q.cells().items():
+            if cell is not None:
+                per_side[key].append(cell)
+    return {key: _tally(cells) for key, cells in per_side.items()}
+
+
+def _difference(side: SideTally, base: SideTally) -> Diff:
+    return Diff(
+        passed=side.passed - base.passed,
+        partial=side.partial - base.partial,
+        failed=side.failed - base.failed,
+        not_answered=side.not_answered - base.not_answered,
     )
 
 
@@ -170,6 +212,42 @@ def _cell(item: SessionInput, pair: Pair) -> Cell:
     )
 
 
+def _change(cells: Mapping[SideKey, Cell | None]) -> str | None:
+    """« A pass / B fail / C pass » when the sides that judged the question differ; None when they agree, or
+    when one side alone judged it (not answered, or not asked)."""
+    judged = {key: c.verdict for key, c in cells.items() if c is not None and c.verdict is not None}
+    if len(set(judged.values())) < 2:
+        return None
+    return " / ".join(f"{key.upper()} {verdict}" for key, verdict in judged.items())
+
+
+def _question(key: str, label: str, text: str, group: str, cells: Mapping[SideKey, Cell | None]) -> Question:
+    return Question(
+        key=key,
+        label=label,
+        text=text,
+        group=group,
+        a=cells["a"],
+        b=cells["b"],
+        c=cells.get("c", MISSING),
+        d=cells.get("d", MISSING),
+        change=_change(cells),
+    )
+
+
+def _group(name: str, questions: list[Question], keys: Sequence[SideKey]) -> Group:
+    tallies = _tallies(questions, keys)
+    return Group(
+        name=name,
+        a=tallies["a"],
+        b=tallies["b"],
+        c=tallies.get("c", MISSING),
+        d=tallies.get("d", MISSING),
+        questions=questions,
+        changed=[q.key for q in questions if q.change],
+    )
+
+
 def _side(key: SideKey, side: SideInput) -> Side:
     models = Counter(f"{a.provider}:{a.model}" for _, (_, a) in side.located)
     ordered = [m for m, _ in models.most_common()]
@@ -185,6 +263,47 @@ def _side(key: SideKey, side: SideInput) -> Side:
     )
 
 
+def compare(
+    mode: Literal["pass", "sessions"],
+    line: str,
+    sides: Sequence[SideInput],
+    summarise: Summarise | None = None,
+) -> Versus:
+    """Two to four sides compared, in slot order, A the baseline (see the module's docstring)."""
+    if not MIN_SIDES <= len(sides) <= MAX_SIDES:
+        raise ValueError(f"a comparison takes {MIN_SIDES} to {MAX_SIDES} sides, got {len(sides)}")
+    slotted: dict[SideKey, SideInput] = dict(zip(SLOTS, sides, strict=False))
+    keys = list(slotted)
+    found: dict[str, dict[SideKey, Located]] = {}  # per question, its answer on each side that was asked it
+    for name, side in slotted.items():
+        for item, pair in side.located:
+            found.setdefault(_key(item, pair[0].question_id), {})[name] = (item, pair)
+    areas = {area_of(item.title, item.set_id) for side in sides for item, _ in side.located}
+    group_by: Literal["area", "layer"] = "area" if len(areas) > 1 else "layer"
+    groups: dict[str, list[Question]] = {}
+    for key, met in found.items():
+        item, (score, answer) = next(iter(met.values()))  # the first side, in slot order, that was asked it
+        group = area_of(item.title, item.set_id) if group_by == "area" else score.layer
+        cells = {name: _cell(*met[name]) if name in met else None for name in keys}
+        groups.setdefault(group, []).append(_question(key, score.question_id, answer.question, group, cells))
+    rows = [_group(name, qs, keys) for name, qs in groups.items()]
+    totals = _tallies([q for g in rows for q in g.questions], keys)
+    diffs = {name: _difference(totals[name], totals["a"]) for name in keys[1:]}
+    changed = [q for g in rows for q in g.questions if q.change]
+    return Versus(
+        mode=mode,
+        line=line,
+        sides=[_side(name, side) for name, side in slotted.items()],
+        group_by=group_by,
+        totals=totals,
+        diff=diffs["b"],
+        diffs=diffs,
+        groups=rows,
+        changed=sorted(changed, key=lambda q: not q.dropped),
+        target={name: summarised(summarise, side.located) for name, side in slotted.items()},
+    )
+
+
 def versus(
     mode: Literal["pass", "sessions"],
     line: str,
@@ -192,64 +311,8 @@ def versus(
     b: SideInput,
     summarise: Summarise | None = None,
 ) -> Versus:
-    """Two sides compared (see the module's docstring)."""
-    found: dict[str, dict[SideKey, Located]] = {}
-    both: list[tuple[SideKey, SideInput]] = [("a", a), ("b", b)]
-    for name, side in both:
-        for item, pair in side.located:
-            found.setdefault(_key(item, pair[0].question_id), {})[name] = (item, pair)
-    areas = {area_of(item.title, item.set_id) for side in (a, b) for item, _ in side.located}
-    group_by: Literal["area", "layer"] = "area" if len(areas) > 1 else "layer"
-    groups: dict[str, list[Question]] = {}
-    for key, sides in found.items():
-        item, (score, answer) = sides.get("a") or sides["b"]
-        group = area_of(item.title, item.set_id) if group_by == "area" else score.layer
-        cells = {k: _cell(*v) for k, v in sides.items()}
-        ca, cb = cells.get("a"), cells.get("b")
-        moved = ca and cb and ca.verdict is not None and cb.verdict is not None and ca.verdict != cb.verdict
-        groups.setdefault(group, []).append(
-            Question(
-                key=key,
-                label=score.question_id,
-                text=answer.question,
-                group=group,
-                a=ca,
-                b=cb,
-                change=f"A {ca.verdict} / B {cb.verdict}" if moved and ca and cb else None,
-            )
-        )
-    rows = [
-        Group(
-            name=name,
-            a=_tally([q.a for q in qs if q.a is not None]),
-            b=_tally([q.b for q in qs if q.b is not None]),
-            questions=qs,
-            changed=[q.key for q in qs if q.change],
-        )
-        for name, qs in groups.items()
-    ]
-    every = [q for g in rows for q in g.questions]
-    totals: dict[SideKey, SideTally] = {
-        "a": _tally([q.a for q in every if q.a is not None]),
-        "b": _tally([q.b for q in every if q.b is not None]),
-    }
-    changed = [q for q in every if q.change]
-    return Versus(
-        mode=mode,
-        line=line,
-        sides=[_side("a", a), _side("b", b)],
-        group_by=group_by,
-        totals=totals,
-        diff=Diff(
-            passed=totals["b"].passed - totals["a"].passed,
-            partial=totals["b"].partial - totals["a"].partial,
-            failed=totals["b"].failed - totals["a"].failed,
-            not_answered=totals["b"].not_answered - totals["a"].not_answered,
-        ),
-        groups=rows,
-        changed=sorted(changed, key=lambda q: not q.dropped),
-        target={"a": summarised(summarise, a.located), "b": summarised(summarise, b.located)},
-    )
+    """Two sides compared: `compare` on A and B."""
+    return compare(mode, line, [a, b], summarise)
 
 
 # ── The sides ───────────────────────────────────────────────────────────────────────────────────────
@@ -285,3 +348,17 @@ def session_side(item: SessionInput) -> SideInput:
 
 
 EMPTY = SideInput(label="no second model", located=[], sessions=[])  # a selection one model answered alone
+
+
+def pass_sides(items: Sequence[SessionInput]) -> list[SideInput]:
+    """Model against model: the selection's first four models in `model_sides`' order; a selection one model
+    answered alone (or none) still gets its empty second side, which the console relies on."""
+    found = model_sides(items)[:MAX_SIDES]
+    return found + [EMPTY] * (MIN_SIDES - len(found))
+
+
+def against_line(sides: Sequence[SideInput]) -> str:
+    """« A against B », « A against B, C and D »: sessions compared, the baseline first."""
+    base, *rest = [side.label for side in sides]
+    others = rest[-1] if len(rest) == 1 else f"{', '.join(rest[:-1])} and {rest[-1]}"
+    return f"{base} against {others}"
