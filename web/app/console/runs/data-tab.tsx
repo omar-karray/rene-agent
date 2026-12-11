@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { Badge } from "@/components/ui/badge";
+import { InfoChip } from "@/components/kit/info-chip";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api, type DataView } from "../_lib/api";
@@ -26,9 +26,9 @@ function Breakdown({ title, counts }: { title: string; counts: Record<string, nu
       <div className="flex flex-wrap gap-1.5">
         {rows.length === 0 && <span className="text-muted-foreground">nothing yet</span>}
         {rows.map(([key, n]) => (
-          <Badge key={key} variant="secondary" className="font-mono text-[11px]">
+          <InfoChip key={key} className="font-mono text-[11px]">
             {key} {n}
-          </Badge>
+          </InfoChip>
         ))}
       </div>
     </div>

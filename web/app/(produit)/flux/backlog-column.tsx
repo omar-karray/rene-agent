@@ -15,6 +15,7 @@ import { PanelLink } from "../_components/feedback-sheet";
 import { Num } from "../_components/text";
 import type { ScrollRequest } from "./flux-screen";
 import { Pane } from "@/components/workspace/pane";
+import { InfoChip } from "@/components/kit/info-chip";
 
 const BACKLOG_KEY = ["backlog"] as const;
 
@@ -78,9 +79,7 @@ export function BacklogColumn({ id, activeId, highlighted, scroll, onSelect, col
         <>
           {backlog.data && <Num className="text-xs text-muted-foreground/70">{backlog.data.project}</Num>}
           {linked && (
-            <span className="inline-flex h-5 items-center rounded-full bg-foreground px-2 text-[11px] font-medium whitespace-nowrap text-background">
-              {linked}
-            </span>
+            <InfoChip className="text-[11px]">{linked}</InfoChip>
           )}
         </>
       }

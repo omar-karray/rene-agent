@@ -5,6 +5,7 @@ import { Database, LoaderCircle } from "lucide-react";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
+import { InfoChip } from "@/components/kit/info-chip";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -408,11 +409,11 @@ function FollowedRun({ run }: { run: PipelineRun & { runId: number } }) {
         <span className="font-mono font-medium">
           {isPipelineAction(graph) ? PIPELINE_BY_ID[graph].label : graph} {formatKey("run", runId)}
         </span>
-        {following && <Badge className="animate-pulse text-[11px]">running</Badge>}
+        {following && <InfoChip className="animate-pulse text-[11px]">running</InfoChip>}
         {summary.end?.type === "done" && (
-          <Badge variant="secondary" className="text-[11px]">
+          <InfoChip className="text-[11px]">
             done
-          </Badge>
+          </InfoChip>
         )}
         {summary.end?.type === "error" && (
           <Badge variant="destructive" className="text-[11px]">

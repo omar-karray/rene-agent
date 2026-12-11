@@ -156,7 +156,7 @@ export function SubjectBar({
   const screenWords = screen ? [t.chat.refTitles[screen.type](screen.id), screenTitle].filter(Boolean).join(" — ") : "";
 
   return (
-    <div className="mb-2 flex min-w-0 items-center gap-1.5 text-xs" role="group" aria-label={t.chat.subject.label}>
+    <div className="mb-3 flex min-w-0 items-center gap-1.5 text-xs" role="group" aria-label={t.chat.subject.label}>
       <span className="shrink-0 text-muted-foreground" title={t.chat.subject.hint}>
         {t.chat.subject.label}
       </span>
@@ -169,7 +169,7 @@ export function SubjectBar({
         {item && (
           // The card opens on the chip's hover and when its × takes the focus (focus events bubble to the chip).
           <Hover value={subjectRef} hint={t.chat.subject.hint}>
-            <span className="inline-flex h-6 max-w-64 min-w-0 shrink-0 items-baseline gap-1 rounded-md border border-foreground/25 bg-muted pl-1.5 leading-6 whitespace-nowrap">
+            <span className="inline-flex h-6 max-w-64 min-w-0 shrink-0 items-baseline gap-1 rounded-md border border-foreground/25 bg-muted pl-1.5 leading-[22px] whitespace-nowrap">
               <SubjectFace item={item} title={subjectTitle} mark={subjectFace.mark} t={t} />
               <Button
                 type="button"
@@ -198,7 +198,7 @@ export function SubjectBar({
                 disabled={subject.busy}
                 onClick={() => subject.choose(screen)}
                 aria-label={t.chat.subject.choose(screenWords)}
-                className="inline-flex h-full min-w-0 items-baseline gap-1 rounded-md pl-1.5 leading-6 whitespace-nowrap outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed"
+                className="inline-flex h-full min-w-0 items-baseline gap-1 rounded-md pl-1.5 leading-[22px] whitespace-nowrap outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed"
               >
                 <span className="shrink-0">{t.chat.subject.screen}</span>
                 <KeyTitle value={screen} title={screenTitle} mark={screenFace.mark} />
