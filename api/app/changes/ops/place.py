@@ -59,6 +59,8 @@ class Place(Defaults):
                 "statement": need.statement,
                 "request": left,
                 "excluded": need.excluded,
+                "later": need.later,
+                "kind": need.kind,
             },
             request.key: {"title": request.naming.shown},
         }
@@ -71,7 +73,9 @@ class Place(Defaults):
             before[source.key] = {"title": source.naming.shown}
             targets.append(source.key)
         refresh = tuple(sorted({request.row.id} | ({left} if left is not None else set())))
-        inverse = Inverse("place", tuple(expect), (SetNeeds((need.id,), left, need.excluded),), refresh)
+        # Undo puts the need back as it was: in its request, or open, « plus tard » or « sans suite » again.
+        back = SetNeeds((need.id,), left, need.excluded, need.later)
+        inverse = Inverse("place", tuple(expect), (back,), refresh)
         return ChangeDraft(
             targets=targets,
             before=before,
@@ -93,6 +97,7 @@ class Place(Defaults):
                 id=need["id"],
                 feedback_key=format_key("feedback", need["feedback_id"]),
                 statement=need["statement"],
+                kind=need.get("kind"),
             ),
             source=None if left is None else named(request_key(left), before.get(request_key(left))),
             destination=named(request_key(went), before.get(request_key(went))),

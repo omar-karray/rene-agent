@@ -2,7 +2,7 @@
 
 import asyncio
 import re
-from collections.abc import Collection
+from collections.abc import Callable, Collection
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 from typing import Any
@@ -17,11 +17,12 @@ from app.analysis.guided import session
 from app.analysis.guided.claims import held_by
 from app.analysis.guided.graph import Action, GuidedContext, GuidedDecision
 from app.analysis.guided.session import GuidedView, session_of
-from app.analysis.guided.states import FeedbackFacts, NeedFacts
+from app.analysis.guided.states import FeedbackFacts, NeedFacts, feedback_status
+from app.analysis.reading.embed import Texts
 from app.analysis.requests.model import OpenNeed, RequestPlan
 from app.changes.service import Changes
 from app.core.llm import LLMUnavailable
-from app.domain.vocabulary import REQUESTABLE
+from app.domain.vocabulary import REQUESTABLE, NeedKind
 from tests.analysis.support.fakes import (
     MemoryReadingStore,
     MemoryRequestStore,
@@ -32,7 +33,7 @@ from tests.analysis.support.fakes import (
     need,
     reading,
 )
-from tests.changes.support.fakes import MemoryChangeStore
+from tests.changes.support.fakes import MemoryChangeStore, Tables
 
 SMS = "Bonjour, je voudrais recevoir les alertes par SMS quand une tâche est en retard."
 
@@ -90,13 +91,41 @@ class GuidedModel(ReadingModel):
 
 
 @dataclass
+class GuidedReadings(MemoryReadingStore):
+    """The reading store as the guided analysis sees it: a need the PO reworded (« Modifier le besoin »)
+    loses its vector, as `changes.store` sets it NULL (`reworded`: the change store's `unembedded` set), until
+    the next embedding pass computes it again."""
+
+    reworded: Callable[[], set[int]] = field(default=lambda: set())
+
+    def __deepcopy__(self, memo: dict[int, Any]) -> "GuidedReadings":
+        """The reading tables are not the change store's: its rollback (a deep copy of the request store
+        that points here) leaves them as they are, one store shared by everyone."""
+        return self
+
+    def drop_reworded(self) -> None:
+        pending = self.reworded()
+        for n in self.needs:
+            if n.id in pending:
+                n.vector = None
+        pending.clear()
+
+    async def unembedded(self) -> Texts:
+        self.drop_reworded()
+        return await super().unembedded()
+
+
+@dataclass
 class ReadRequests(MemoryRequestStore):
     """The request store over what the reading saved: each need read becomes an `OpenNeed`, requestable once
-    grounded so (the SQL store reads the same rows through one table)."""
+    grounded so (the SQL store reads the same rows through one table); a need with no vector is not one (the
+    SQL store's `open_needs` reads only embedded needs)."""
 
     readings: MemoryReadingStore = field(default_factory=MemoryReadingStore)
 
     def _sync(self) -> None:
+        if isinstance(self.readings, GuidedReadings):
+            self.readings.drop_reworded()
         known = {n.id for n in self.needs}
         for stored in self.readings.needs:
             if stored.vector is None:
@@ -125,7 +154,8 @@ class ReadRequests(MemoryRequestStore):
 
     async def open_needs(self, ids: Any = (), *, feedback_ids: Any = ()) -> list[OpenNeed]:
         self._sync()
-        return await super().open_needs(ids, feedback_ids=feedback_ids)
+        unembedded = {n.id for n in self.readings.needs if n.vector is None}
+        return [n for n in await super().open_needs(ids, feedback_ids=feedback_ids) if n.id not in unembedded]
 
 
 @dataclass
@@ -138,25 +168,31 @@ class MemoryFacts:
     requests: ReadRequests
     later: set[int] = field(default_factory=set)  # need ids « plus tard »
     out: set[int] = field(default_factory=set)  # feedback ids « hors analyse »
+    # The change store's rows, read at each call (a rollback replaces its sets): « plus tard » and « hors
+    # analyse » as its operations wrote them (ADR-117).
+    tables: Tables | None = None
 
     async def facts(self, ids: Collection[int] = ()) -> list[FeedbackFacts]:
         self.requests._sync()
         placed = {n.id: n.request_id for n in self.requests.needs}
+        later = self.later | (self.tables.later if self.tables is not None else set())
+        out = self.out | (self.tables.out if self.tables is not None else set())
         return [
             FeedbackFacts(
                 id=i,
                 read=row.read,
-                excluded=i in self.out,
+                excluded=i in out,
                 frozen=i in self.readings.frozen,
                 needs=tuple(
                     NeedFacts(
                         placed.get(n.id),
-                        n.id in self.later,
+                        n.id in later,
                         n.id in self.requests.excluded,
                         n.values.get("resolution"),
                     )
                     for n in self.readings.needs_of(i)
                 ),
+                praise=row.columns.get("kind") == "praise",
             )
             for i, row in sorted(self.readings.rows.items())
             if not ids or i in set(ids)
@@ -194,12 +230,16 @@ class World:
     sessions on one checkpointer, the same data, the same claims."""
 
     def __init__(self, *texts: str) -> None:
-        self.readings = MemoryReadingStore.of(*(texts or (SMS, SMS, PRAISE, FLAGGED, TWO)))
+        readings = GuidedReadings.of(*(texts or (SMS, SMS, PRAISE, FLAGGED, TWO)))
+        assert isinstance(readings, GuidedReadings)
+        self.readings = readings
         self.requests = ReadRequests(readings=self.readings)
         self.changes_store = MemoryChangeStore(requests=self.requests, themes=MemoryThemeStore(self.requests))
+        tables = self.changes_store.tables
+        self.readings.reworded = lambda: tables.unembedded
         self.model = GuidedModel()
         self.runs = MemoryRunStore()
-        self.facts = MemoryFacts(self.readings, self.requests)
+        self.facts = MemoryFacts(self.readings, self.requests, tables=tables)
         self.claims = MemoryClaims()
         analysis = analysis_context(self.readings, self.model, requests=self.requests, runs=self.runs)
         self.ctx = GuidedContext(
@@ -224,11 +264,28 @@ class World:
         proposal_id: int | None = None,
         title: str | None = None,
         next: int | None = None,
+        *,
+        statement: str | None = None,
+        kind: NeedKind | None = None,
+        need: int | None = None,
     ) -> GuidedView:
         current = self.view().proposal_id if proposal_id is None else proposal_id
         assert current is not None
-        decision = GuidedDecision(proposal_id=current, action=action, title=title, next=next)
+        decision = GuidedDecision(
+            proposal_id=current,
+            action=action,
+            title=title,
+            next=next,
+            statement=statement,
+            kind=kind,
+            need=need,
+        )
         return run(session.decide(self.ctx, decision))
+
+    def state(self, feedback_id: int) -> str:
+        """The feedback's state as the Flux feed shows it (`states.py`)."""
+        facts = run(self.facts.facts([feedback_id]))
+        return feedback_status(facts[0])
 
     def resume(self) -> GuidedView:
         return run(session.resume(self.ctx))

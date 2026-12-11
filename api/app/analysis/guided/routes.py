@@ -12,11 +12,13 @@ Every route reads the signed-in person's own session (ADR-116, `session.session_
   `first`, a feedback id, is read before the others: Flux's « Recevoir un retour client » starts the session
   on the feedback that just arrived (`app/seedgen/sample.py`). A session that waits is answered as it is; one
   that crashed is run on.
-- `POST /analysis/guided/decision {proposal_id, action, title?}`: Appliquer (`apply`), Modifier (`edit`, a
-  new request's title), Ignorer (`reject`), Passer (`skip`: the rest of this feedback), Arrêter (`stop`). The
-  answer to a proposal that is not the one on screen resumes nothing (a double click applies once). 404 for an
-  unknown proposal, 422 for an edit refused (an operation with no title, a title empty, too long or
-  unchanged).
+- `POST /analysis/guided/decision {proposal_id, action, title?, statement?, kind?, need?}`: Valider (`apply`),
+  Modifier (`edit`, a new request's title), Plus tard (`later`), Sans suite (`excluded`), Modifier le besoin
+  (`edit_need`: `statement` and / or `kind`; `need`, which of a new request's needs), Réanalyser (`reread`),
+  Passer (`skip`: this card's and the rest of this feedback's needs kept « plus tard »), Arrêter (`stop`);
+  Ignorer (`reject`) from a card parked before rev 2. The answer to a proposal that is not the one on screen
+  resumes nothing (a double click applies once). 404 for an unknown proposal, 422 for an edit refused (an
+  operation with no title, a title empty, too long or unchanged; a need not on the card, or words refused).
 - `POST /analysis/guided/resume`: « Reprendre » a paused session where it stopped, or a crashed one.
 
 409 while a step of the person's session runs, and while another run that uses the model or rewrites the
@@ -29,6 +31,7 @@ session under one rule.
 """
 
 from collections.abc import Callable, Coroutine
+from contextlib import suppress
 from dataclasses import replace
 from typing import Annotated, Any
 
@@ -39,12 +42,14 @@ from app.activity.scope import acting_user
 from app.analysis.context import AnalysisContext, SqlRunStore, live_context
 from app.analysis.guided import session
 from app.analysis.guided.claims import SqlClaimStore
+from app.analysis.guided.decisions import NeedEditRefused
 from app.analysis.guided.facts import SqlFactsReader
 from app.analysis.guided.graph import GRAPH_NAME, GuidedContext, GuidedDecision
 from app.analysis.guided.queue import Scope
 from app.analysis.guided.session import Busy, GuidedView, session_of
-from app.changes.ops.base import EditRefused
-from app.changes.service import Changes, ProposalNotFound
+from app.changes.graph import After
+from app.changes.ops.base import ChoiceRefused, EditRefused
+from app.changes.service import Changes, ProposalNotFound, ProposalView
 from app.changes.store import SqlChangeStore
 from app.core.settings import Settings, get_settings
 from app.db.checkpointer import shared_checkpointer
@@ -97,6 +102,24 @@ async def get_guided_context(
 
 
 Guided = Annotated[GuidedContext, Depends(get_guided_context)]
+
+
+def get_guided_follow(
+    llm: Router, make: Annotated[Callable[..., AnalysisContext], Depends(get_analysis_factory)]
+) -> After:
+    """What the proposals' review tells once the PO decided a card (`changes.graph.ChangesContext.after`,
+    registered by `main.py` over `changes.routes.get_changes_after`): when it was René's card that replaced
+    the one the PO's guided session waits on, the session goes on (`session.go_on`, rev 2 layer 4a). Not while
+    another run holds the model, nor while a step of the session runs: the session then finds his card decided
+    on its next answer."""
+
+    async def follow(decided: ProposalView) -> None:
+        if decided.status == "waiting" or busy_now() is not None:
+            return
+        with suppress(Busy):
+            await session.go_on(await get_guided_context(llm, make))
+
+    return follow
 
 
 def busy_reason(
@@ -152,13 +175,15 @@ class GuidedStart(BaseModel):
     first: int | None = Field(default=None, ge=1)
     scope: Scope = "new"
     named: list[Annotated[int, Field(ge=1)]] = Field(default_factory=list, max_length=NAMED_MAX)
+    again: bool = False  # the named feedback read again, though already read (« je le réanalyse ? » « oui »)
 
 
 @router.post("/analysis/guided/start", dependencies=[Free])
 async def guided_start(ctx: Guided, body: Annotated[GuidedStart | None, Body()] = None) -> GuidedView:
     """The first proposal, or the session that already waits."""
     given = body or GuidedStart()
-    return await _stepped(session.start(ctx, given.first, scope=given.scope, named=given.named))
+    started = session.start(ctx, given.first, scope=given.scope, named=given.named, again=given.again)
+    return await _stepped(started)
 
 
 @router.post("/analysis/guided/decision", dependencies=[Free])
@@ -169,6 +194,10 @@ async def guided_decision(decision: GuidedDecision, ctx: Guided) -> GuidedView:
         raise HTTPException(status_code=404, detail=str(e)) from e
     except EditRefused as e:
         raise HTTPException(status_code=422, detail=f"not_editable: {e}") from e
+    except NeedEditRefused as e:
+        raise HTTPException(status_code=422, detail=f"need: {e}") from e
+    except ChoiceRefused as e:
+        raise HTTPException(status_code=422, detail=f"choice: {e}") from e
     except TitleRefused as e:
         raise HTTPException(status_code=422, detail=f"{e.problem}: {e}") from e
 

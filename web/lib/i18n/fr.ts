@@ -56,11 +56,11 @@ import type {
   StaleFact,
 } from "../plan";
 import type { MatchRelation, StateGroup, Via } from "../flux";
-import type { GuidedNote, GuidedOutcome, GuidedRefusal, PauseReason } from "../guided";
 import type { ThemeChoice } from "../theme";
 import type { Locale } from "./locale";
 import type { NoticeGraph, NoticeOutcome } from "../activity";
 import { formatKey } from "../keys";
+import { GUIDED_FR } from "./guided-fr";
 import { HEARD_FR } from "./heard-fr";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;
@@ -1317,44 +1317,10 @@ export const fr = {
       leaveFailed: "La compétence n'a pas pu être quittée : réessayez une fois la réponse terminée.",
     },
     /**
-     * « Analyser les retours » in the chat (TC.37): the steps code runs on the guided analysis, drawn from their data
-     * (no model: neutral ink, no chip). The session is the Flux panel's, so its words (`flux.guided`) say the progress,
-     * the notes, the pauses and the tally; these are the chat's own.
+     * « Analyser les retours » in the chat (TC.37, rev 2 layer 4a): every line code says of a guided step, drawn from
+     * its data (no model: neutral ink, no chip), verbatim from the conversation map §3.10 (`guided-fr.ts`).
      */
-    guided: {
-      /** What the PO's message shows when she presses a button (code reads the button, not these words). */
-      said: {
-        apply: "Valider",
-        edit: (title: string) => `Modifier : « ${title} »`,
-        reject: "Ignorer",
-        reread: "Réanalyser",
-        skip: "Passer",
-        stop: "Arrêter",
-        resume: "Reprendre",
-      },
-      moved: {
-        apply: "Proposition appliquée.",
-        edit: "Proposition appliquée avec votre titre.",
-        reject: "Proposition ignorée.",
-        skip: "Retour passé : ses besoins restent ouverts.",
-      },
-      refused: {
-        not_on_screen:
-          "Cette proposition n'est plus celle à l'écran : la session a avancé (depuis Flux ou un autre message). Voici où elle en est.",
-        nothing_waiting: "Aucune proposition n'attend votre décision.",
-        not_paused: "La session n'est pas en pause : rien à reprendre.",
-        busy: "Une analyse est déjà en cours : réessayez quand elle sera terminée.",
-        title: "Titre refusé, rien n'a changé :",
-        unavailable: "L'analyse guidée n'est pas disponible ici.",
-      } satisfies Record<GuidedRefusal, string>,
-      titleProblems: {
-        empty: "le titre est vide.",
-        too_long: "le titre est trop long.",
-        unchanged: "le titre est celui proposé.",
-        not_editable: "cette proposition n'a pas de titre à modifier.",
-      } as Record<string, string>,
-      nothing: "Aucun retour à analyser : tous sont déjà lus.",
-    },
+    guided: GUIDED_FR,
     /**
      * What a priority change does to the plan, computed by code (`ranking.preview`): beside a priority proposal, or
      * alone after « Simuler le classement » (nothing changed). Positions are code's numbers: neutral ink.
@@ -1794,7 +1760,7 @@ export const fr = {
         place: (need: string, from: string | null, to: string) =>
           from ? `Ranger le besoin de ${need} dans ${to} (il quitte ${from})` : `Ranger le besoin de ${need} dans ${to}`,
         release: (need: string, from: string | null, choice: NeedAside | null) =>
-          `Sortir le besoin de ${need} de ${from ?? "sa demande"} : ${choice === "later" ? "il reviendra plus tard" : "sans suite"}`,
+          `Sortir le besoin de ${need} de ${from ?? "sa demande"}${choice === null ? "" : choice === "later" ? " : il reviendra plus tard" : " : sans suite"}`,
         merge: (absorbed: string, into: string, needs: number) =>
           `Fusionner ${absorbed} dans ${into} : ${plural(needs, "besoin déplacé", "besoins déplacés")}`,
         move: (request: string, from: string | null, to: string) =>
@@ -1841,6 +1807,7 @@ export const fr = {
         rejected: "ignorée",
         stale: "périmée",
         done: "déjà fait par vous",
+        replaced: "remplacée",
       } satisfies Record<ProposalStatus, string>,
       before: "Avant",
       after: "Après",
@@ -1852,13 +1819,36 @@ export const fr = {
       applying: "Application…",
       edit: "Modifier",
       editLabel: "Titre à appliquer",
+      /* The guided card's « Plus tard » / « Sans suite » (rev 2, ADR-113): the need set aside, the PO's choice. */
+      later: "Plus tard",
+      excluded: "Sans suite",
+      /* « Modifier » on a guided card (LN.4): the need's own words, before its placement is proposed again. */
+      editTitle: "Le titre",
+      editNeed: "Le besoin",
+      needLabel: "Le besoin, dans vos mots",
+      kindLabel: "Type",
+      kindSame: "inchangé",
+      needProblems: {
+        short: (min: number) => `${min} caractères au moins.`,
+        too_long: (max: number) => `${max} caractères au plus.`,
+        unchanged: "Rien n'a changé : modifiez le texte ou le type.",
+      },
       confirm: "Valider",
       cancel: "Annuler",
       reject: "Ignorer",
+      /** « Ignorer » on a need taken out of its request: said as its result, the need stays where it is. */
+      keepIn: (request: string) => `Laisser dans ${request}`,
       applied: (title: string) => `Appliqué : « ${title} ».`,
       rejected: "Ignorée : rien n'a changé.",
       stale: `Périmée : le titre a changé depuis la proposition, rien n'a été appliqué. Demandez à ${BRAND.name} de proposer à nouveau.`,
       done: "Déjà fait par vous sur une page : cette proposition est close, rien de plus à appliquer.",
+      replaced: `Remplacée par la proposition de ${BRAND.name} pour ce besoin : rien n'a été appliqué.`,
+      /* A need taken out of its request, applied (§3.10 H): what became of it, the PO's choice. */
+      released: {
+        later: (need: string, from: string) =>
+          `C'est fait : le besoin « ${need} » quitte ${from}. Je le garde pour plus tard : il reviendra avec les besoins en attente.`,
+        excluded: (need: string, from: string) => `C'est fait : le besoin « ${need} » quitte ${from} et il est classé sans suite.`,
+      } satisfies Record<NeedAside, (need: string, from: string) => string>,
       undo: "Annuler le renommage",
       undone: "Renommage annulé.",
       open: (key: string) => `Ouvrir ${key}`,
@@ -1869,7 +1859,7 @@ export const fr = {
       newTitle: "Titre",
       newDescription: "Description",
       newNeeds: (n: number) => (n > 1 ? `Les ${n} besoins qu'elle rangera` : "Le besoin qu'elle rangera"),
-      recovered: "Complétée par le code : le modèle n'a pas répondu deux fois.",
+      recovered: "Le modèle n'a pas répondu après deux essais : le code a complété cette demande.",
     },
     /* The PO's operations on a page (ADR-065): propose → confirm → apply, each one logged and undoable. */
     edit: {
@@ -2099,60 +2089,6 @@ export const fr = {
       working: `${BRAND.name} lit le retour et prépare sa proposition…`,
       reading: (key: string) => `${BRAND.name} lit ${key}…`,
       readingHint: `${BRAND.name} lit ce retour dans le chat : sa lecture s'affiche ici dès qu'elle est prête.`,
-      story: {
-        placed: (need: string, request: string) => `C'est fait : le besoin « ${need} » rejoint ${request}.`,
-        created: (title: string, edited: boolean) =>
-          `C'est fait : la demande « ${title} » est créée${edited ? " avec votre titre" : ""}.`,
-        reread: "Proposition écartée : je relis ce retour.",
-        queued: (waiting: string, named: string) =>
-          `Une proposition sur ${waiting} attend encore votre décision : ${named} sera analysé juste après.`,
-        following: "Retour suivant.",
-        took: (key: string, again: boolean) => `${again ? "J'ai relu" : "J'ai analysé"} ${key}`,
-        nothing: "rien à vous proposer.",
-        praise: "c'est un compliment 🙂",
-        flaggedNow: "Attention : ce retour contient des consignes qui me sont adressées. Je les ignore.",
-        flaggedEnd: (keys: string, n: number) =>
-          `${keys} ${n > 1 ? "contenaient" : "contenait"} des consignes qui m'étaient adressées : je les ai ignorées, rien n'est rédigé à partir de ses mots.`,
-        happy: "est content :",
-        found: (needs: number) => `j'y trouve ${plural(needs, "besoin", "besoins")}.`,
-        first: "Je commence par le premier.",
-        another: "Ce retour porte une autre proposition :",
-        total: (f: { feedback: number; needs: number; joins: number; creates: number }) => {
-          const parts = [
-            f.joins ? `${f.joins} ${f.joins > 1 ? "rejoignent" : "rejoint"} des demandes existantes` : "",
-            f.creates ? plural(f.creates, "nouvelle demande", "nouvelles demandes") : "",
-          ].filter(Boolean);
-          const detail = parts.length ? ` (${parts.join(", ")})` : "";
-          if (f.needs === 0) return `J'ai analysé ${plural(f.feedback, "retour", "retours")} : rien à ranger.`;
-          return `J'ai analysé ${plural(f.feedback, "retour", "retours")} et trouvé ${plural(f.needs, "besoin", "besoins")}${detail}.`;
-        },
-      },
-      progress: (taken: number, total: number) => `Retour ${taken} sur ${total}`,
-      step: (step: number, steps: number) => `Proposition ${step} sur ${steps}`,
-      paused: {
-        po: "Session arrêtée. « Reprendre » revient où vous en étiez.",
-        provider: "Le serveur du modèle ne répond plus. « Reprendre » relit le même retour quand il répond.",
-        quiet: `${BRAND.name} a passé quelques retours sans rien à proposer. « Reprendre » continue la file.`,
-      } satisfies Record<PauseReason, string>,
-      done: "La file est terminée : chaque retour a été lu.",
-      tally: {
-        applied: (n: number) => plural(n, "appliquée", "appliquées"),
-        edited: (n: number) => plural(n, "modifiée", "modifiées"),
-        rejected: (n: number) => plural(n, "ignorée", "ignorées"),
-        skipped: (n: number) => plural(n, "passée", "passées"),
-        stale: (n: number) => plural(n, "périmée", "périmées"),
-        reread: (n: number) => plural(n, "réanalysée", "réanalysées"),
-        done: (n: number) => `${n} déjà ${n > 1 ? "faites" : "faite"} par vous`,
-      } satisfies Record<GuidedOutcome, (n: number) => string>,
-      tallyLabel: "Vos décisions",
-      notes: {
-        read_failed: "Lecture invalide deux fois : ce retour reste non lu.",
-        kept: "Ce retour porte un besoin que vous avez déjà validé : sa lecture est la vôtre, il n'est pas relu. Ses besoins encore ouverts sont reproposés.",
-        nothing_to_place: "Rien à ranger : ce retour n'exprime aucune demande.",
-        flagged: `Retour signalé (consigne suspecte) : ${BRAND.name} ne rédige rien à partir de ses mots.`,
-        flagged_only: "Ses besoins ne rejoignent aucune demande existante : ils restent ouverts.",
-        recovered: `Une demande complétée par le code : le modèle n'a pas répondu deux fois.`,
-      } satisfies Record<GuidedNote, string>,
     },
   },
 };

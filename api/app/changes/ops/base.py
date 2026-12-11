@@ -11,10 +11,11 @@ An operation is one module of `app/changes/ops/` holding one `Operation` object:
 - `reserves`: the fields of `Args` that name a row the operation creates (`create`'s request, `add_need`'s
   need…), each with its table: a body that leaves one out (None) gets an id reserved by the service before the
   operation runs, so a page, René's card and the log name the row before it exists;
-- `args_of`, `proposal`, `is_current`, `edited`, `edit_naming`, `undo_log`: a stored proposal's arguments,
-  René's proposal and its staleness, the PO's « Modifier » and the texts it replaces, and what an undo logs;
-  the defaults below fit every operation but rename, which keeps P3's shapes, and create (P7), whose title the
-  PO may edit too.
+- `args_of`, `proposal`, `is_current`, `edited`, `edit_naming`, `chosen`, `undo_log`: a stored proposal's
+  arguments, René's proposal and its staleness, the PO's « Modifier » and the texts it replaces, the PO's
+  « Plus tard » / « Sans suite » at the click (rev 2, the owner's decision 4: `release` only), and what an
+  undo logs; the defaults below fit every operation but rename, which keeps P3's shapes, create (P7), whose
+  title the PO may edit too, and release, whose choice is the PO's.
 
 Adding an operation is one module and one line in `ops/__init__.py`.
 """
@@ -25,7 +26,7 @@ from typing import Any, ClassVar, Protocol
 from pydantic import BaseModel, ConfigDict
 
 from app.domain.changes import ChangeDetail, ChangeDraft, Naming, ProposalDraft, Reserved, World
-from app.domain.vocabulary import ChangeOperation
+from app.domain.vocabulary import ChangeOperation, NeedAside
 
 
 class OperationArgs(BaseModel):
@@ -36,6 +37,11 @@ class OperationArgs(BaseModel):
 
 class EditRefused(ValueError):
     """« Modifier » applies to a rename only: the other operations have no text of the PO's."""
+
+
+class ChoiceRefused(ValueError):
+    """« Plus tard » / « Sans suite » at the click: given to an operation that has no such choice, or missing
+    from one that needs it (a need taken out of its request, `release`)."""
 
 
 class Operation(Protocol):
@@ -67,6 +73,11 @@ class Operation(Protocol):
     def edit_naming(self, args: Any, expected: dict[str, Any]) -> Naming:
         """The texts « Modifier » replaces, as the card showed them: the PO's title is checked against
         them (`domain.changes.clean_title`)."""
+        ...
+
+    def chosen(self, args: Any, choice: NeedAside | None) -> Any:
+        """The arguments with the PO's choice at the click; `ChoiceRefused` when the operation takes none
+        and one is given, or needs one and none is (given now or proposed)."""
         ...
 
     def undo_log(
@@ -131,6 +142,11 @@ class Defaults:
 
     def edit_naming(self, args: Any, expected: dict[str, Any]) -> Naming:
         raise EditRefused(f"{self.name} has no title to edit")
+
+    def chosen(self, args: Any, choice: NeedAside | None) -> Any:
+        if choice is not None:
+            raise ChoiceRefused(f"{self.name} takes no « plus tard » / « sans suite » choice")
+        return args
 
     def undo_log(
         self, before: dict[str, Any], after: dict[str, Any], world: World

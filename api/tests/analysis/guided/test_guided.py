@@ -58,6 +58,7 @@ def test_the_graph_reads_grounds_places_and_waits_for_the_po_feedback_after_feed
         ("apply_decision", "propose_placement"),
         ("apply_decision", "read_feedback"),  # « Réanalyser »
         ("apply_decision", "pause_session"),
+        ("apply_decision", "place_needs"),  # « Modifier le besoin »: the edited need placed again
         ("pause_session", "await_decision"),
         ("pause_session", "read_feedback"),
         ("pause_session", "pick_feedback"),
@@ -134,15 +135,18 @@ def test_reject_writes_nothing_and_the_next_feedback_gets_its_own_proposal() -> 
     assert [n.id for n in run(world.requests.open_needs())] == world.need_of(1) + world.need_of(2)
 
 
-def test_skip_passes_over_the_rest_of_the_feedback_and_leaves_its_needs_open() -> None:
+def test_skip_keeps_the_rest_of_the_feedback_for_later_and_it_comes_back_partial() -> None:
     world = World(TWO, SMS)
     view = world.start()
     assert (view.feedback_id, view.step, view.steps) == (1, 1, 2)  # two needs far apart: two requests
 
     view = world.decide("skip")
     assert (view.feedback_id, view.tally["skipped"]) == (2, 1)
-    assert world.requests.rows == [] and world.changes_store.entries == []
+    assert world.requests.rows == []
+    assert [e.operation for e in world.changes_store.entries] == ["release", "release"]  # each need, logged
+    assert world.changes_store.tables.later == set(world.need_of(1))  # both kept « plus tard »
     assert [n.id for n in run(world.requests.open_needs(feedback_ids=[1]))] == world.need_of(1)
+    assert world.state(1) == "partial"
     statuses = [p.status for p in world.changes_store.tables.proposals.values()]
     assert statuses == ["rejected", "waiting"]  # the second of #1 was never proposed; #2's waits
 
@@ -270,6 +274,7 @@ def test_what_rene_found_in_each_feedback_is_counted_for_him_to_say_it() -> None
         "needs": 2,
         "joins": 0,
         "creates": 2,
+        "kind": "need",  # a feature and a bug: a need
     }
     world.decide("apply")
     done = world.decide("apply")
