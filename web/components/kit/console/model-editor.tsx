@@ -15,7 +15,7 @@ import {
   type Scope,
 } from "./api";
 import { parseCount } from "./catalog";
-import { CheckRow, Field, FieldSet, INPUT, SELECT, TEXTAREA } from "./fields";
+import { CheckRow, Field, FieldSet, INPUT, Select, TEXTAREA } from "./fields";
 import { ModalFrame, ModalShell } from "./modal";
 import { useRefreshCatalog } from "./parts";
 import { COMMON, DEFAULT_HOST_WORDS, MARKS, MODEL_EDITOR as W, MODELS, PROVIDER_FORM, type HostWords } from "./words";
@@ -194,10 +194,10 @@ function ModelEditor({ model: m, words, onDone }: { model: CatalogModel; words: 
       </div>
       <Field label={W.scope}>
         {(control) => (
-          <select {...control} className={SELECT} value={scope} onChange={(e) => setScope(e.target.value as Scope)}>
+          <Select {...control} value={scope} onChange={(e) => setScope(e.target.value as Scope)}>
             <option value="product">{words.scopes.product}</option>
             <option value="lab">{words.scopes.lab}</option>
-          </select>
+          </Select>
         )}
       </Field>
       <Field label={W.params} hint={W.paramsHint} error={why.params}>

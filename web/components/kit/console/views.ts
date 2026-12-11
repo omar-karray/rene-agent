@@ -13,6 +13,7 @@ import {
   EMPTY_PROVIDER,
   envNameRefusal,
   formatTokens,
+  idFromName,
   providerIdRefusal,
   type ProviderDraft,
   type ProviderPreset,
@@ -125,7 +126,7 @@ export type NewProviderCheck = {
  */
 export function checkNewProvider(form: NewProvider, keyTyped: boolean): NewProviderCheck {
   const { draft } = form;
-  const id = draft.id === "" ? null : providerIdRefusal(draft.id);
+  const id = draft.id === "" ? null : providerIdRefusal(draft.id, idFromName(draft.label));
   const baseUrl = draft.base_url.trim() === "" ? null : baseUrlRefusal(draft.base_url);
   const keyEnv = form.keyMode === "env" ? envNameRefusal(form.keyEnv) : null;
   const wanted: [MissingField, boolean][] = [

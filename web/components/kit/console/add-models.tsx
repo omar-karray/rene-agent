@@ -8,7 +8,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import { llmApi, type CatalogProvider, type Scope, type ServedId } from "./api";
-import { CheckRow, Field, SearchField, SELECT, TEXTAREA } from "./fields";
+import { CheckRow, Field, SearchField, Select, TEXTAREA } from "./fields";
 import { ModalFrame, ModalShell } from "./modal";
 import { ModelFile } from "./model-file";
 import { Chip, connectionQuery, LLM_KEYS, StateMark, useConnections, useRefreshCatalog } from "./parts";
@@ -165,10 +165,10 @@ export function AddModelsFrame({ state: s, words, onClose }: { state: AddState; 
             </TabsList>
             <label className="ml-auto flex items-center gap-2 pb-2 text-xs text-muted-foreground">
               {W.scope}
-              <select className={cn(SELECT, "h-7 max-w-64 text-xs md:text-xs")} value={s.scope} onChange={(e) => s.setScope(e.target.value as Scope)}>
+              <Select size="compact" className="max-w-64" value={s.scope} onChange={(e) => s.setScope(e.target.value as Scope)}>
                 <option value="product">{words.scopes.product}</option>
                 <option value="lab">{words.scopes.lab}</option>
-              </select>
+              </Select>
             </label>
           </div>
           <TabsContent value="provider" className="min-h-0 overflow-y-auto px-4 py-3">

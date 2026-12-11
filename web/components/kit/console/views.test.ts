@@ -3,7 +3,7 @@
 // and the assignment picker's rows. No DOM, no network.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { DEFAULT_PRESETS, EMPTY_PROVIDER, GOOGLE_AI_STUDIO } from "./catalog";
+import { DEFAULT_PRESETS, EMPTY_PROVIDER, GOOGLE_AI_STUDIO, idFromName } from "./catalog";
 import { GATEWAY, LOCAL, MODELS, SERVED } from "./fixtures";
 import {
   addTab,
@@ -119,6 +119,22 @@ test("checkNewProvider: empty fields hold « Add » back in order; a typed field
   const own = pickPreset({ ...NEW_PROVIDER, draft: { ...EMPTY_PROVIDER, label: "Lab", id: "lab" } }, OWN_SERVER, DEFAULT_PRESETS);
   assert.deepEqual(checkNewProvider(own, false).missing, ["baseUrl", "key", "confirm"]);
   assert.deepEqual(checkNewProvider({ ...own, confirmed: true }, false).missing, ["baseUrl", "key"]);
+});
+
+test("checkNewProvider: a wrong id's refusal suggests the id the name gives; the fixed example only without a name", () => {
+  const own = pickPreset({ ...NEW_PROVIDER, draft: { ...EMPTY_PROVIDER, label: "Gateway lab", id: "gateway_lab" } }, OWN_SERVER, DEFAULT_PRESETS);
+  assert.match(checkNewProvider(own, true).id ?? "", /inner dashes only \(gateway-lab\)$/);
+  const unnamed = { ...own, draft: { ...own.draft, label: "  " } };
+  assert.match(checkNewProvider(unnamed, true).id ?? "", /inner dashes only \(google-ai-studio\)$/);
+});
+
+test("idFromName: lowercase, other runs as one dash, accents dropped, at most 16 characters, no dash at the ends", () => {
+  assert.equal(idFromName("Gateway lab"), "gateway-lab");
+  assert.equal(idFromName("  Mon Serveur Été! "), "mon-serveur-ete");
+  assert.equal(idFromName("A very long provider name"), "a-very-long-prov");
+  assert.equal(idFromName("Lab 2 — GPU box"), "lab-2-gpu-box");
+  assert.equal(idFromName("abcdefghijklmno-pq"), "abcdefghijklmno");
+  assert.equal(idFromName("!!!"), "");
 });
 
 test("filterModels: one provider (all when empty), and a query in the id, label or provider, any case", () => {

@@ -1,6 +1,6 @@
 "use client";
 
-import { Search } from "lucide-react";
+import { ChevronDown, Search } from "lucide-react";
 import { useId, type ComponentProps, type ReactNode } from "react";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -15,8 +15,40 @@ import { cn } from "@/lib/utils";
 export const INPUT =
   "h-8 rounded-lg border border-input bg-background px-2.5 text-sm shadow-none transition-[border-color,box-shadow] outline-none md:text-sm hover:border-ring/50 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25 aria-invalid:border-bad/50 aria-invalid:ring-0 aria-invalid:focus-visible:ring-2 aria-invalid:focus-visible:ring-bad/15 disabled:opacity-50 dark:bg-input/20 dark:aria-invalid:border-bad/60 dark:aria-invalid:ring-0";
 
-/** A native select in the same style. */
-export const SELECT = cn(INPUT, "cursor-pointer pr-1.5");
+/**
+ * A select in the field style: a native `<select>` (the keyboard, the screen reader and the phone's own list stay
+ * native) drawn without the browser's arrow, the kit's chevron at its right instead. `compact` is the toolbars' size
+ * (h-7, text-xs). `className` sizes the box (a width, a max width); the select fills it.
+ */
+export function Select({
+  size = "default",
+  className,
+  children,
+  ...props
+}: Omit<ComponentProps<"select">, "size"> & { size?: "default" | "compact" }) {
+  const compact = size === "compact";
+  return (
+    <span className={cn("relative inline-flex min-w-0", className)} data-select={size}>
+      <select
+        {...props}
+        className={cn(
+          INPUT,
+          "peer w-full cursor-pointer appearance-none",
+          compact ? "h-7 pr-7 pl-2.5 text-xs md:text-xs" : "pr-8 pl-3",
+        )}
+      >
+        {children}
+      </select>
+      <ChevronDown
+        aria-hidden
+        className={cn(
+          "pointer-events-none absolute top-1/2 right-1.5 -translate-y-1/2 text-foreground peer-disabled:opacity-50",
+          compact ? "size-3.5" : "size-4",
+        )}
+      />
+    </span>
+  );
+}
 
 /** A textarea in the same style (its height grows with its text). */
 export const TEXTAREA = cn(INPUT, "h-auto min-h-20 py-2 font-mono text-xs md:text-xs");
