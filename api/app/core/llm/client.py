@@ -56,7 +56,7 @@ from app.core.llm.calls import (
     tokens_of,
     total_tokens,
 )
-from app.core.llm.config import ProviderConfig
+from app.core.llm.config import DEFAULT_SAMPLING, ProviderConfig, Sampling
 from app.core.llm.errors import CloudRedactionRequired, LLMOutputError, LLMUnavailable, scrubbed
 from app.core.redaction import NO_MASKING, Masking, StreamRestorer, restore_value
 
@@ -105,10 +105,12 @@ class LLMClient:
         redactor: Redactor | None = None,
         masker: Masker | None = None,
         gate: asyncio.Semaphore | None = None,
+        sampling: Sampling = DEFAULT_SAMPLING,
     ) -> None:
         """`masker`: René's PII pseudonymisation (two-way). `redactor`: a one-way gate on each message (the
         generator's canon guard). A cloud provider needs one of them (hard rule 12). `gate`: the provider's
-        concurrency gate, shared by its clients of other models (the router's); default: this client's own."""
+        concurrency gate, shared by its clients of other models (the router's); default: this client's own.
+        `sampling`: the model's temperature and output cap, when built here (a given model keeps its own)."""
         if needs_redactor(config, redactor, masker):
             raise CloudRedactionRequired(f"{config.name}: cloud calls need PII redaction (hard rule 12)")
         self.config = config
@@ -116,11 +118,14 @@ class LLMClient:
         self._redactor = redactor
         self._masker = masker
         self._gate = asyncio.Semaphore(config.concurrency) if gate is None else gate
+        self._sampling = sampling
 
     @property
     def model(self) -> BaseChatModel:
         if self._model is None:
-            self._model = chat_model(self.config)
+            self._model = chat_model(
+                self.config, temperature=self._sampling.temperature, max_tokens=self._sampling.max_tokens
+            )
         return self._model
 
     @property

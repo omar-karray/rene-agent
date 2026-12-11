@@ -13,8 +13,8 @@ copies the owner edits. Beside the generator's routes, under the same `/console/
   and expected facts.
 - `POST /console/question-sets/sets/{set}/questions {text, layer?, tools?, expected?, follows?}` → 201: a
   question added.
-- `DELETE /console/question-sets/sets/{set}/questions/{question}` → 204: a question removed (422 while
-  another follows it, or for the last one).
+
+A question is removed, and a set saved whole, by the core's routes (`app/bench/routes/sets.py`).
 
 Every edit answers 409 on a read-only set (golden, or resolved from a lead file) with why, and 422 for an edit
 the set refuses (`editing.EditRefused`). A copy's sessions are scored on the copy as it is now.
@@ -26,7 +26,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 from app.bench.routes.deps import get_sets_dir
@@ -36,10 +36,12 @@ from app.bench.sets import (
     SetQuestion,
     SetSummary,
     Shortfall,
+    folder_of,
     list_sets,
     new_set_id,
     read_set,
     refusal,
+    set_ids,
     summary,
     write_set,
 )
@@ -50,7 +52,6 @@ from app.bench.targets.rene.editing import (
     add_question,
     duplicate,
     edit_question,
-    remove_question,
 )
 from app.bench.targets.rene.generator import FactsReader
 from app.bench.targets.rene.resolve import lineages, resolve_sources
@@ -82,10 +83,6 @@ def _editable(directory: Path, set_id: str) -> QuestionSet:
     if (why := refusal(qs)) is not None:
         raise HTTPException(status_code=409, detail=why)
     return qs
-
-
-def _taken(directory: Path) -> list[str]:
-    return [p.stem for p in directory.glob("qs-*.yaml")] if directory.is_dir() else []
 
 
 # ── The lead's sources ──────────────────────────────────────────────────────────────────────────────
@@ -190,10 +187,11 @@ async def duplicate_set(set_id: str, directory: DirDep) -> SetSummary:
     original = _read(directory, set_id)
     created_at = datetime.now(UTC)
     copy = duplicate(
-        original, new_set_id(created_at, zlib.crc32(set_id.encode()), _taken(directory)), created_at
+        original, new_set_id(created_at, zlib.crc32(set_id.encode()), set_ids(directory)), created_at
     )
-    write_set(directory, copy)
-    return summary(copy)
+    folder = folder_of(directory, set_id)  # beside the original (the lead's sit in none)
+    write_set(directory, copy, folder)
+    return summary(copy, folder=folder)
 
 
 Change = Callable[[QuestionSet], QuestionSet]
@@ -220,9 +218,3 @@ async def edit_content(set_id: str, question_id: str, body: QuestionEdit, direct
 async def add(set_id: str, body: NewQuestion, directory: DirDep) -> SetQuestion:
     out = _edited(directory, _editable(directory, set_id), lambda qs: add_question(qs, body)[0])
     return out.questions[-1]
-
-
-@router.delete("/sets/{set_id}/questions/{question_id}", status_code=204)
-async def remove(set_id: str, question_id: str, directory: DirDep) -> Response:
-    _edited(directory, _editable(directory, set_id), lambda qs: remove_question(qs, question_id))
-    return Response(status_code=204)

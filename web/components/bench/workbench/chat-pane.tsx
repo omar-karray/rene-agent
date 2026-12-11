@@ -10,6 +10,7 @@ import type { Slot } from "@/lib/bench-workbench";
 import type { Session, SessionRow } from "../api";
 import { BENCH } from "../dictionary";
 import { useTarget, type ChatView } from "../target";
+import { ActionHint } from "../action-hint";
 
 const W = BENCH.workbench.chat;
 const NONE = "none";
@@ -31,24 +32,28 @@ export type Folding = { collapsible: boolean; collapsed: boolean; onToggle: () =
 function RecordedLabel({ session, thread }: { session: Session; thread: string | null }) {
   const words = W.recordedWords(thread, session.model);
   return (
-    <span className="flex min-w-0 items-center gap-1.5" title={words}>
-      <Sparkles className="size-3 shrink-0 text-ai" aria-hidden />
-      <span className="shrink-0 rounded border px-1.5 py-0.5 font-mono text-[10px] leading-none text-muted-foreground">{BENCH.common.recorded}</span>
-      <span className="min-w-0 truncate font-mono text-[11px]">{session.model}</span>
-      <span className="sr-only">{words}</span>
-    </span>
+    <ActionHint hint={words}>
+      <span className="flex min-w-0 items-center gap-1.5">
+        <Sparkles className="size-3 shrink-0 text-ai" aria-hidden />
+        <span className="shrink-0 rounded border px-1.5 py-0.5 font-mono text-[10px] leading-none text-muted-foreground">{BENCH.common.recorded}</span>
+        <span className="min-w-0 truncate font-mono text-[11px]">{session.model}</span>
+        <span className="sr-only">{words}</span>
+      </span>
+    </ActionHint>
   );
 }
 
 /** The session's model, named as the session holds it: fixed at its creation. */
 function ModelLabel({ session }: { session: Session }) {
   return (
-    <span className="flex min-w-0 items-center gap-1.5" title={W.modelFixed(session.provider, session.model)}>
-      <Sparkles className="size-3 shrink-0 text-ai" aria-hidden />
-      <span className="min-w-0 truncate font-mono text-[11px]">
-        {session.provider} · {session.model}
+    <ActionHint hint={W.modelFixed(session.provider, session.model)}>
+      <span className="flex min-w-0 items-center gap-1.5">
+        <Sparkles className="size-3 shrink-0 text-ai" aria-hidden />
+        <span className="min-w-0 truncate font-mono text-[11px]">
+          {session.provider} · {session.model}
+        </span>
       </span>
-    </span>
+    </ActionHint>
   );
 }
 
@@ -101,9 +106,11 @@ export function ChatPane({
             onValueChange={(v) => onPick(v === NONE ? null : Number(v))}
             disabled={!sessions?.length}
           >
-            <SelectTrigger size="sm" aria-label={W.picker(slot)} title={session?.description ?? session?.name} className="h-7 max-w-64 min-w-0 font-mono text-[11px]">
-              <SelectValue placeholder={W.noSession}>{session?.name}</SelectValue>
-            </SelectTrigger>
+            <ActionHint hint={session?.description ?? session?.name}>
+              <SelectTrigger size="sm" aria-label={W.picker(slot)} className="h-7 max-w-64 min-w-0 font-mono text-[11px]">
+                <SelectValue placeholder={W.noSession}>{session?.name}</SelectValue>
+              </SelectTrigger>
+            </ActionHint>
             <SelectContent>
               <SelectItem value={NONE} className="text-xs text-muted-foreground">
                 {W.noSession}
@@ -145,9 +152,11 @@ export function ChatPane({
       ) : (
         <div className="flex flex-1 flex-col items-center justify-center gap-3 p-4 text-center text-xs text-muted-foreground">
           <p>{sessions?.length ? W.pickOrNew(slot) : W.noneYet}</p>
-          <Button size="sm" variant="outline" disabled={!canAct} title={canAct ? W.newHint(slot) : READ_ONLY_TITLE} onClick={onNew}>
-            <Plus aria-hidden /> {W.newSession}
-          </Button>
+          <ActionHint hint={canAct ? W.newHint(slot) : READ_ONLY_TITLE} wrap>
+            <Button size="sm" variant="outline" disabled={!canAct} onClick={onNew}>
+              <Plus aria-hidden /> {W.newSession}
+            </Button>
+          </ActionHint>
         </div>
       )}
     </Pane>

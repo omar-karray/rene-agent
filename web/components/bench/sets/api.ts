@@ -1,12 +1,13 @@
 /**
- * Typed client for the question sets as the bench reads them (`/console/question-sets/*`): the list, one set, a
- * rename, an import, a copy and its questions edited, and a real conversation taken as a set with its recorded session
- * (`POST /console/bench/thread-sets`, ADR-120). Only the fields every set holds are typed here; what the system under
+ * Typed client for the question sets as the bench reads them (`/console/question-sets/*`): the list, one set, the
+ * folders, a set saved whole (« Edit set ») or moved, an import, a copy, the generator's frame (its models and
+ * parameters, the prompt previewed, a set started, its job), and a real conversation previewed then taken as a set
+ * with its recorded session (`POST /console/bench/thread-sets`, ADR-120). Only the fields every set holds are typed here; what the system under
  * test writes in its sets (René's generator settings, the state a set was written on) is its renderer's
  * (`app/console/bench/rene/sets/api.ts`).
  */
 import { jsonBody, request } from "@/lib/api";
-import { removeNoContent, type Expected, type Session, type ThreadSource } from "../api";
+import { removeNoContent, type Expected, type ModelOption, type Session, type ThreadSource } from "../api";
 
 const BASE = "/console/question-sets";
 
@@ -41,9 +42,12 @@ export type SetSummary = {
   /** Questions that write: asked only on the opt-in. */
   writes?: number;
   copy_of?: string | null;
+  /** The folder it sits in (null: none). */
+  folder?: string | null;
 };
 
-/** A question of a set, the fields the Sets page edits and shows. */
+/** A question of a set: the fields the bench reads, then every other field of the set file's format, kept as served
+ * so « Edit set » sends the question back whole. */
 export type SetQuestion = {
   id: string;
   layer: string;
@@ -51,6 +55,8 @@ export type SetQuestion = {
   expected: Expected;
   follows: string | null;
   writes?: boolean;
+  conversation?: boolean;
+  [field: string]: unknown;
 };
 
 export type ImportedFrom = { set?: string | null; provider?: string | null; created_at?: string | null };
@@ -72,11 +78,57 @@ export type QuestionSet = {
 };
 
 export type Imported = { set: SetSummary; imported_from: ImportedFrom; notes: string[] };
+/** A folder of the sets directory, one level, with its sets. */
+export type Folder = { name: string; sets: number };
+/** « Edit set », saved once: the title, every question in its order, the folder. */
+export type SetEdit = { title: string | null; questions: SetQuestion[]; folder: string | null };
+/** The set a conversation makes, read and not written, with what was changed on the way. */
+export type ThreadPreview = { set: QuestionSet; notes: string[] };
+
+/** A parameter of the writer's model the generator lets the PO set (api/app/bench/sets/generate.py `ParamSpec`). */
+export type ParamSpec = { name: string; label: string; help: string; min: number; max: number; step: number; default: number; integer: boolean };
+export type WriterChoice = { provider: string; model: string; params: Record<string, number> };
+/** What the generator's dialog offers around the target's own inputs. */
+export type GeneratorView = {
+  models: ModelOption[];
+  provider: string;
+  model: string;
+  params: ParamSpec[];
+  prompts: Record<string, string>;
+  running: boolean;
+};
+export type GenerateRequest = { settings: Record<string, unknown>; writer: WriterChoice | null; folder: string | null };
+export type SentMessage = { role: string; content: string };
+/** One call as it will be sent: a question's (its index, angle, layer) or the title's (index null). */
+export type PreviewCall = {
+  index: number | null;
+  angle: string | null;
+  layer: string | null;
+  follows: number | null;
+  schema_name: string;
+  messages: SentMessage[];
+};
+export type PromptPreview = {
+  questions: PreviewCall[];
+  title: PreviewCall | null;
+  shortfall: { layer: string; asked: number; got: number }[];
+  prompts: Record<string, string>;
+};
+/** The set being written (one at a time), as the page polls it; `settings` are the target's. */
+export type JobView = {
+  running: boolean;
+  set: string | null;
+  settings: Record<string, unknown> | null;
+  provider?: string | null;
+  model?: string | null;
+  params?: Record<string, number>;
+  folder?: string | null;
+  started_at: string | null;
+  seconds: number | null;
+  error: string | null;
+};
 /** A conversation taken as a set, and its recorded session (the thread's own answers, on its model). */
 export type ThreadSetMade = { set: SetSummary; source: ThreadSource; notes: string[]; session: Session };
-
-export type QuestionEdit = { text: string; expected?: Expected | null };
-export type NewQuestion = { text: string; follows?: string | null };
 
 /** A chat thread id as René's header shows it (api/app/questiongen/store.py `THREAD_ID`). */
 export const THREAD_ID = /^chat-[0-9a-f]{32}$/;
@@ -88,16 +140,25 @@ export const TITLE_CHARS = 80;
 /** A set as a list names it: its title, else its id. */
 export const setName = (s: Pick<SetSummary, "set" | "title">) => s.title ?? s.set;
 
+const folderPath = (name: string) => `${BASE}/folders/${encodeURIComponent(name)}`;
+
 export const setsApi = {
   sets: () => request<SetSummary[]>(`${BASE}/sets`),
   set: (id: string) => request<QuestionSet>(setPath(id)),
-  rename: (id: string, title: string | null) => request<SetSummary>(`${setPath(id)}/title`, jsonBody("PUT", { title })),
-  importSet: (text: string) => request<Imported>(`${BASE}/sets/import`, jsonBody("POST", { text })),
+  save: (id: string, edit: SetEdit) => request<SetSummary>(setPath(id), jsonBody("PUT", edit)),
+  move: (id: string, folder: string | null) => request<SetSummary>(`${setPath(id)}/folder`, jsonBody("PUT", { folder })),
+  importSet: (text: string, folder: string | null = null) => request<Imported>(`${BASE}/sets/import`, jsonBody("POST", { text, folder })),
+  folders: () => request<Folder[]>(`${BASE}/folders`),
+  newFolder: (name: string) => request<Folder>(`${BASE}/folders`, jsonBody("POST", { name })),
+  renameFolder: (name: string, to: string) => request<Folder>(folderPath(name), jsonBody("PUT", { name: to })),
+  removeFolder: (name: string) => removeNoContent(folderPath(name)),
+  generator: () => request<GeneratorView>(`${BASE}/generator`),
+  preview: (body: GenerateRequest) => request<PromptPreview>(`${BASE}/preview`, jsonBody("POST", body)),
+  generate: (body: GenerateRequest) => request<{ set: string }>(BASE, jsonBody("POST", body)),
+  job: () => request<JobView>(`${BASE}/job`),
   duplicate: (id: string) => request<SetSummary>(`${setPath(id)}/duplicate`, { method: "POST" }),
-  editQuestion: (id: string, question: string, edit: QuestionEdit) =>
-    request<SetQuestion>(`${setPath(id)}/questions/${encodeURIComponent(question)}/content`, jsonBody("PUT", edit)),
-  addQuestion: (id: string, question: NewQuestion) => request<SetQuestion>(`${setPath(id)}/questions`, jsonBody("POST", question)),
-  removeQuestion: (id: string, question: string) => removeNoContent(`${setPath(id)}/questions/${encodeURIComponent(question)}`),
-  fromThread: (threadId: string) =>
-    request<ThreadSetMade>("/console/bench/thread-sets", jsonBody("POST", { thread_id: threadId })),
+  previewThread: (threadId: string) =>
+    request<ThreadPreview>("/console/bench/thread-sets/preview", jsonBody("POST", { thread_id: threadId })),
+  fromThread: (threadId: string, title: string | null = null, folder: string | null = null) =>
+    request<ThreadSetMade>("/console/bench/thread-sets", jsonBody("POST", { thread_id: threadId, title, folder })),
 };

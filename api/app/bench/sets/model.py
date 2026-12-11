@@ -215,6 +215,8 @@ class QuestionSet(_Model):
     settings: dict[str, Any] = Field(default_factory=dict)  # how the generator was aimed, the target's shape
     provider: str
     model: str
+    # The writer's parameters the PO set on a generated set (temperature, max tokens…: the target's).
+    params: dict[str, float] = Field(default_factory=dict)
     prompts: dict[str, str]  # prompt name → version
     usage: Usage
     seconds: float
@@ -268,9 +270,10 @@ class SetSummary(BaseModel):
     superseded: bool = False  # a newer version of its source exists (the list says so, `lineages`)
     writes: int = 0  # questions asked only on an opt-in, writes on
     copy_of: str | None = None  # a copy (TC.32): the set it was duplicated from
+    folder: str | None = None  # the folder it sits in (None: none)
 
 
-def summary(qs: QuestionSet, superseded: bool = False) -> SetSummary:
+def summary(qs: QuestionSet, superseded: bool = False, folder: str | None = None) -> SetSummary:
     layers: dict[str, int] = {}
     for q in qs.questions:
         layers[q.layer] = layers.get(q.layer, 0) + 1
@@ -294,6 +297,7 @@ def summary(qs: QuestionSet, superseded: bool = False) -> SetSummary:
         superseded=superseded,
         writes=qs.writes,
         copy_of=qs.copy_of,
+        folder=folder,
     )
 
 

@@ -93,8 +93,6 @@ export const workbench = {
     title: "Questions",
     toGo: (n: number) => `${n} to go`,
     copy: "Copy every question, one per line",
-    foldAll: "Fold all the questions",
-    unfoldAll: "Unfold all the questions",
     pickSession: "Pick a session in chat A, or start one with « New session ».",
   },
   dividers: {
@@ -270,8 +268,6 @@ export const workbench = {
     recordedOnly: "A recorded conversation is never asked again: start a new session to replay it",
     alreadyAsked: "Asked in every chat's session: open its panel to ask a chat again (↻)",
     launchHint: (names: string) => `Ask in ${names}`,
-    fold: (q: string) => `Fold ${q}`,
-    unfold: (q: string) => `Unfold ${q}`,
     show: (q: string) => `Show ${q}'s answers in the chats`,
     angle: "the angle code picked",
     followUp: (follows: string | null) => `A follow-up: asked right after ${follows ?? "the question before"}, in a conversation`,
@@ -282,7 +278,7 @@ export const workbench = {
   panel: {
     label: (id: string) => `Question ${id}: its detail, answers and evaluation`,
     close: "Close the question's panel",
-    closeHint: "Close (Esc)",
+    closeHint: "Close the question's panel",
     answers: "Answers",
     width: "Resize the question's panel",
     widthHint: "Drag, or use the arrow keys, to share the width with the question's panel",

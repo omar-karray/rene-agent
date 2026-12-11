@@ -34,11 +34,13 @@ from langchain_core.messages import BaseMessage
 from app.core.llm.calls import Check, Masker, StreamEvent, Structured, T, ToolSpec, ToolTurn
 from app.core.llm.client import LLMClient, needs_redactor
 from app.core.llm.config import (
+    DEFAULT_SAMPLING,
     LAB_MODELS_KEY,
     MODELS_KEY,
     PROVIDERS,
     ModelProvider,
     ProviderConfig,
+    Sampling,
     Scope,
 )
 from app.core.llm.errors import CloudRedactionRequired, LLMUnavailable
@@ -129,7 +131,7 @@ class LLMRouter:
         self._transport = transport
         # Shared by every view (`copy.copy` keeps the dicts): one gate per provider, one client per model.
         self._gates: dict[str, asyncio.Semaphore] = {}
-        self._clients: dict[tuple[str, str], LLMClient] = {}
+        self._clients: dict[tuple[str, str, Sampling], LLMClient] = {}
         self._assignments = assignments
         self._pinned: str | None = None  # set on a graph's view only
         self._pinned_model: str | None = None  # the view's model of `_pinned`
@@ -320,23 +322,23 @@ class LLMRouter:
             self._gates[name] = asyncio.Semaphore(self.configs[name].concurrency)
         return self._gates[name]
 
-    def client(self, name: str, model: str | None = None) -> LLMClient:
-        """The client of `name` calling `model` (default: this router's model of it, `model_of`). One per
-        provider and model, each at the provider's gate, each cloud one masked (rule 12). A model outside the
+    def client(self, name: str, model: str | None = None, sampling: Sampling = DEFAULT_SAMPLING) -> LLMClient:
+        """The client of `name` calling `model` (default: this router's model of it, `model_of`), with
+        `sampling`. One per provider, model and sampling, each at the provider's gate, each cloud one masked (rule 12). A model outside the
         provider's allowed list gets no client: `LLMUnavailable`, so the run records why."""
         if name not in self.configs:
             raise LLMUnavailable(f"unknown provider {name!r}: not in the catalog")
         chosen = model or self.model_of(name)
         if (why := self.model_refusal(name, chosen)) is not None:
             raise LLMUnavailable(why)
-        if (name, chosen) not in self._clients:
+        if (name, chosen, sampling) not in self._clients:
             base = self.configs[name]
             config = replace(base, model=chosen, quirks=tuple(base.model_quirks.get(chosen, ())))
             masker = self._cloud_masker() if config.cloud else None
-            self._clients[name, chosen] = LLMClient(
-                config, self._models.get(name), masker=masker, gate=self._gate(name)
+            self._clients[name, chosen, sampling] = LLMClient(
+                config, self._models.get(name), masker=masker, gate=self._gate(name), sampling=sampling
             )
-        return self._clients[name, chosen]
+        return self._clients[name, chosen, sampling]
 
     def locked(self, name: str) -> bool:
         """True while the app refuses this provider (a cloud one without a masker). Since TT.1 the router

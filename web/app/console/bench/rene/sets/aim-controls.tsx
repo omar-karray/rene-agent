@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import type { Category, CategoryOption, GroupOption, Layer, LayerOption, ToolOption } from "./api";
 import { countOf, dealCounts, noCounts, sameCounts, SLIDER_MAX, toggled } from "./aim";
 import { RENE_SETS } from "./words";
+import { ActionHint } from "@/components/bench/action-hint";
 
 /*
  * The four ways René's generator aims a set; they intersect. Categories: the golden sets' areas as chips (« All » by
@@ -117,33 +118,34 @@ export function LayerSliders({
             const preset = { ...none, ...dealCounts(auto, n) };
             const on = sameCounts(counts, preset);
             return (
-              <button
-                key={n}
-                type="button"
-                aria-pressed={on}
-                title={open.map((l) => `${l.label} ${preset[l.id]}`).join(" · ")}
-                onClick={() => onCounts(preset)}
-                className={cn(PRESET, on ? "bg-muted font-medium text-foreground" : "hover:bg-muted/60")}
-              >
-                {n === full ? W.layers.full(served !== null, n) : n}
-              </button>
+              <ActionHint key={n} hint={open.map((l) => `${l.label} ${preset[l.id]}`).join(" · ")}>
+                <button
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => onCounts(preset)}
+                  className={cn(PRESET, on ? "bg-muted font-medium text-foreground" : "hover:bg-muted/60")}
+                >
+                  {n === full ? W.layers.full(served !== null, n) : n}
+                </button>
+              </ActionHint>
             );
           })}
           <span aria-hidden className="text-muted-foreground/60">
             ·
           </span>
-          <button
-            type="button"
-            aria-pressed={empty}
-            title={W.layers.noneHint}
-            onClick={() => {
-              onCounts(none);
-              onFollowUps(0);
-            }}
-            className={cn(PRESET, empty ? "bg-muted font-medium text-foreground" : "hover:bg-muted/60")}
-          >
-            {W.layers.none}
-          </button>
+          <ActionHint hint={W.layers.noneHint}>
+            <button
+              type="button"
+              aria-pressed={empty}
+              onClick={() => {
+                onCounts(none);
+                onFollowUps(0);
+              }}
+              className={cn(PRESET, empty ? "bg-muted font-medium text-foreground" : "hover:bg-muted/60")}
+            >
+              {W.layers.none}
+            </button>
+          </ActionHint>
         </span>
       </legend>
       <div className="space-y-2">
@@ -205,19 +207,19 @@ export function CategoryFilter({
           {W.categories.allChip}
         </button>
         {categories.map((c) => (
-          <button
-            key={c.id}
-            type="button"
-            aria-pressed={picked.has(c.id)}
-            disabled={!c.available}
-            title={[c.help, c.available ? null : W.categories.unavailable(c.why), c.golden_only ? W.categories.goldenOnly(c.golden_only) : null]
+          <ActionHint key={c.id} hint={[c.help, c.available ? null : W.categories.unavailable(c.why), c.golden_only ? W.categories.goldenOnly(c.golden_only) : null]
               .filter(Boolean)
-              .join(" ")}
-            onClick={() => onChange(toggled(value, c.id, order))}
-            className={CHIP}
-          >
-            {c.label}
-          </button>
+              .join(" ")} wrap>
+            <button
+              type="button"
+              aria-pressed={picked.has(c.id)}
+              disabled={!c.available}
+              onClick={() => onChange(toggled(value, c.id, order))}
+              className={CHIP}
+            >
+              {c.label}
+            </button>
+          </ActionHint>
         ))}
       </div>
       <p className="text-[11px] text-muted-foreground">{W.categories.help}</p>
@@ -250,24 +252,26 @@ export function ToolFilter({
       <ul className="space-y-1.5">
         {groups.map((g) => (
           <li key={g.id} className="grid grid-cols-[8rem_minmax(0,1fr)] gap-x-3">
-            <span className="text-xs font-medium" title={g.help}>
-              {g.label}
-            </span>
+            <ActionHint hint={g.help}>
+              <span className="text-xs font-medium">
+                {g.label}
+              </span>
+            </ActionHint>
             <span className="flex flex-wrap gap-1">
               {tools
                 .filter((t) => t.group === g.id)
                 .map((t) => (
-                  <button
-                    key={t.name}
-                    type="button"
-                    aria-pressed={ticked.has(t.name)}
-                    title={`${t.name}: ${W.tools.setTitle(t.sets)}${t.opt_in ? W.tools.optIn : ""}`}
-                    onClick={() => onChange(toggled(value, t.name, order))}
-                    className={cn(CHIP, "inline-flex items-center gap-1 font-mono")}
-                  >
-                    {t.name}
-                    <span className="font-sans text-[10px] text-muted-foreground/80">{W.tools.setBadge(t.sets)}</span>
-                  </button>
+                  <ActionHint key={t.name} hint={`${t.name}: ${W.tools.setTitle(t.sets)}${t.opt_in ? W.tools.optIn : ""}`}>
+                    <button
+                      type="button"
+                      aria-pressed={ticked.has(t.name)}
+                      onClick={() => onChange(toggled(value, t.name, order))}
+                      className={cn(CHIP, "inline-flex items-center gap-1 font-mono")}
+                    >
+                      {t.name}
+                      <span className="font-sans text-[10px] text-muted-foreground/80">{W.tools.setBadge(t.sets)}</span>
+                    </button>
+                  </ActionHint>
                 ))}
             </span>
           </li>

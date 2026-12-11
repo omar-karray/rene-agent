@@ -60,16 +60,16 @@ test("the Sessions card: its set, « New session », « Edit sessions », and ch
   assert.match(card, /aria-label="Run options of gemma-4-26b-a4b-3f9a"/);
   assert.match(card, /aria-label="Follow the run in Chat A"/);
   // Each control off says why: nothing ticked to relaunch, nothing running to stop.
-  assert.match(card, /title="Tick questions for Chat A first/);
-  assert.match(card, /title="Nothing runs in this session"/);
+  assert.match(card, /data-hint="Tick questions for Chat A first/);
+  assert.match(card, /data-hint="Nothing runs in this session"/);
 });
 
 test("one chat at a time: the switch shows A, offers « + Chat B », « Both » off until B shows a session; no show/hide", () => {
   const html = render(bench());
   assert.match(html, /aria-label="Chat shown"/);
-  assert.match(html, /aria-pressed="true"[^>]*title="Show Chat A \(gemma-4-26b-a4b-3f9a\)"/);
-  assert.match(html, /title="Add chat B: a second session of this set/);
-  assert.match(html, /aria-pressed="false"[^>]*disabled=""[^>]*title="Pick a session in chat B first"/);
+  assert.match(html, /aria-pressed="true"[^>]*data-hint="Show Chat A \(gemma-4-26b-a4b-3f9a\)"/);
+  assert.match(html, /data-hint="Add chat B: a second session of this set/);
+  assert.match(html, /data-hint="Pick a session in chat B first"><button[^>]*aria-pressed="false"[^>]*disabled=""/);
   assert.doesNotMatch(html, /Show chat B|Hide chat B/);
   assert.match(html, /id="bench-chat-a"/);
   assert.doesNotMatch(html, /id="bench-chat-b"/);
@@ -102,11 +102,12 @@ test("the questions rail: each question with one chip per chat in use, a tick fo
   assert.doesNotMatch(html, /aria-label="Relaunch q01"/);
 });
 
-test("a question is a compact row: no notes, no grading, no trace, no per-chat ask in the list", () => {
+test("a question is a one-line row: no fold, no notes, no grading, no trace, no per-chat ask in the list", () => {
   const html = render(bench());
   const list = html.slice(html.indexOf('<ol class="space-y-1 p-2" aria-label="Questions"'), html.indexOf("</ol>"));
   assert.match(list, /id="bench-q-row-q01"/);
-  assert.match(list, /aria-expanded="false" aria-label="Unfold q01"/);
+  // One line, never unfolded: no chevron; the whole text lives in the side panel.
+  assert.doesNotMatch(list, /Unfold q01| aria-expanded="/);
   for (const gone of [/Expected answer/, /Observation/, /Code expects/, /aria-label="Grade"/, /Comment/, /Ask again in Chat A/]) {
     assert.doesNotMatch(list, gone);
   }
@@ -123,7 +124,7 @@ test("a selected question opens its side panel beside the chats, pushing them: t
   assert.match(html, /aria-label="Resize the question&#x27;s panel"/);
   const panel = html.slice(at);
   assert.match(panel, /<aside aria-label="Question q01: its detail, answers and evaluation"/);
-  assert.match(panel, /aria-label="Close the question&#x27;s panel" title="Close \(Esc\)"/);
+  assert.match(panel, /aria-label="Close the question&#x27;s panel" aria-keyshortcuts="Escape"[^>]*data-hint="Close the question&#x27;s panel"/);
   assert.match(panel, /Combien de retours au thème 72 \?/);
   for (const part of ["Code expects", "Your notes", "Answers"]) assert.match(panel, new RegExp(`>${part}<`));
   assert.match(panel, /aria-label="Expected answer for q01"/);
@@ -163,7 +164,7 @@ test("grading from the panel: five faces from the API's scale (no emoji), useGra
   assert.doesNotMatch(panel, EMOJI);
   assert.match(panel, /aria-pressed="true" aria-label="4 · OK \(click again to clear\)"[^]*?lucide-smile[^"]*text-ok/);
   assert.match(panel, /value="juste"/);
-  assert.match(panel, /Keys 1 to 5 grade the focused answer/);
+  assert.match(panel, /data-hint="5 · Excellent"/);
 });
 
 const graded = (more: Partial<Parameters<typeof GradedSection>[0]> = {}) => (
@@ -201,9 +202,9 @@ test("« Edit sessions »: a session with its model, mode, results and mean, ope
   assert.match(html, /1\/2/); // graded of answered
   assert.match(html, /lucide-smile[^]*4\.0/); // the mean, with its face
   assert.match(html, />in A</);
-  assert.match(html, /disabled=""[^>]*title="Already shown in Chat A"[^>]*>Open in A</);
+  assert.match(html, /data-hint="Already shown in Chat A"[^>]*>(<button[^>]*disabled=""[^>]*>)?Open in A</);
   // One session, one chat: open in A, it cannot open in B too.
-  assert.match(html, /disabled=""[^>]*title="Already open in A: a session shows in one chat at a time"[^>]*>Open in B</);
+  assert.match(html, /data-hint="Already open in A: a session shows in one chat at a time"[^>]*>(<button[^>]*disabled=""[^>]*>)?Open in B</);
   assert.match(html, /aria-label="More for gemma-4-26b-a4b-3f9a"/);
   assert.doesNotMatch(html, EMOJI);
 });

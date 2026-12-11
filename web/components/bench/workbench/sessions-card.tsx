@@ -16,6 +16,7 @@ import { ActivityDot } from "../activity";
 import { benchApi, type Session } from "../api";
 import { BENCH } from "../dictionary";
 import { RunOptionsButton } from "./run-options";
+import { ActionHint } from "../action-hint";
 
 const W = BENCH.workbench.sessionsCard;
 
@@ -86,19 +87,22 @@ export function SessionsCard({
         </h2>
         {count !== null && <span className="font-mono text-xs text-muted-foreground tabular-nums">{W.count(count)}</span>}
         <span className="ml-auto" />
-        <Button size="sm" variant="outline" disabled={count === null || count === 0} title={count === 0 ? W.editNone : W.editHint} className={READ_ONLY_HOVER} onClick={onEdit}>
-          <Settings2 aria-hidden /> {W.edit}
-        </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={!canAct}
-          title={canAct ? W.newHint : READ_ONLY_TITLE}
-          className={cn(!canAct && READ_ONLY_HOVER)}
-          onClick={onNew}
-        >
-          <Plus aria-hidden /> {W.newSession}
-        </Button>
+        <ActionHint hint={count === 0 ? W.editNone : W.editHint}>
+          <Button size="sm" variant="outline" disabled={count === null || count === 0} className={READ_ONLY_HOVER} onClick={onEdit}>
+            <Settings2 aria-hidden /> {W.edit}
+          </Button>
+        </ActionHint>
+        <ActionHint hint={canAct ? W.newHint : READ_ONLY_TITLE}>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={!canAct}
+            className={cn(!canAct && READ_ONLY_HOVER)}
+            onClick={onNew}
+          >
+            <Plus aria-hidden /> {W.newSession}
+          </Button>
+        </ActionHint>
       </header>
       {runs.length > 0 ? (
         <ul className="divide-y border-t">
@@ -220,15 +224,19 @@ function SessionRunRow({
   return (
     <li className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-2 text-xs" aria-label={W.row(slot, session.name)}>
       <span className="flex min-w-0 flex-1 items-center gap-2">
-        <span className="shrink-0 rounded border px-1.5 py-0.5 font-mono text-[10px] leading-none text-muted-foreground" title={W.chatOf(slot)}>
-          {slot.toUpperCase()}
-        </span>
+        <ActionHint hint={W.chatOf(slot)}>
+          <span className="shrink-0 rounded border px-1.5 py-0.5 font-mono text-[10px] leading-none text-muted-foreground">
+            {slot.toUpperCase()}
+          </span>
+        </ActionHint>
         <span className="min-w-0 truncate font-mono" title={session.description ?? session.name}>
           {session.name}
         </span>
-        <span className="hidden min-w-0 truncate font-mono text-[11px] text-muted-foreground sm:inline" title={W.modelFixed}>
-          {session.provider} · {session.model}
-        </span>
+        <ActionHint hint={W.modelFixed}>
+          <span className="hidden min-w-0 truncate font-mono text-[11px] text-muted-foreground sm:inline">
+            {session.provider} · {session.model}
+          </span>
+        </ActionHint>
         {mode && <span className="shrink-0 text-muted-foreground">{mode}</span>}
         <span className="flex shrink-0 items-center gap-1.5 text-muted-foreground tabular-nums" aria-live="polite">
           <ActivityDot activity={run.live} />
@@ -236,52 +244,56 @@ function SessionRunRow({
         </span>
       </span>
       <span className="flex shrink-0 items-center gap-1">
-        <Button
-          size="icon-sm"
-          variant={follow ? "secondary" : "ghost"}
-          aria-pressed={follow}
-          aria-label={W.follow(slot)}
-          title={follow ? W.followOn : W.followOff}
-          disabled={session.recorded}
-          onClick={() => onFollow(!follow)}
-        >
-          <LocateFixed aria-hidden />
-        </Button>
+        <ActionHint hint={follow ? W.followOn : W.followOff} wrap>
+          <Button
+            size="icon-sm"
+            variant={follow ? "secondary" : "ghost"}
+            aria-pressed={follow}
+            aria-label={W.follow(slot)}
+            disabled={session.recorded}
+            onClick={() => onFollow(!follow)}
+          >
+            <LocateFixed aria-hidden />
+          </Button>
+        </ActionHint>
         <RunOptionsButton value={options} onChange={setOptions} name={session.name} questions={questions} writes={writes} conversation={conversation} />
-        <Button
-          size="sm"
-          className={cn(GEN_ACTION, READ_ONLY_HOVER)}
-          disabled={!canAct || session.recorded || launch.isPending}
-          title={launchWhy}
-          onClick={() => launch.mutate()}
-        >
-          {launch.isPending ? <LoaderCircle className="animate-spin" aria-hidden /> : <Play aria-hidden />}
-          {W.launch}
-          {options.limit !== null && ` · ${options.limit}`}
-          {options.repeat > 1 && ` ×${options.repeat}`}
-        </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          className={READ_ONLY_HOVER}
-          disabled={!canAct || cells.length === 0 || (session.recorded && !options.newSession) || relaunch.isPending}
-          title={relaunchWhy}
-          onClick={() => relaunch.mutate()}
-        >
-          {relaunch.isPending ? <LoaderCircle className="animate-spin" aria-hidden /> : <ListRestart aria-hidden />}
-          {W.relaunch}
-          {cells.length > 0 && <span className="font-mono tabular-nums">{cells.length}</span>}
-        </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          className={READ_ONLY_HOVER}
-          disabled={!canAct || !busy || stop.isPending}
-          title={stopWhy}
-          onClick={() => stop.mutate()}
-        >
-          <Square className="fill-current" aria-hidden /> {W.stop}
-        </Button>
+        <ActionHint hint={launchWhy}>
+          <Button
+            size="sm"
+            className={cn(GEN_ACTION, READ_ONLY_HOVER)}
+            disabled={!canAct || session.recorded || launch.isPending}
+            onClick={() => launch.mutate()}
+          >
+            {launch.isPending ? <LoaderCircle className="animate-spin" aria-hidden /> : <Play aria-hidden />}
+            {W.launch}
+            {options.limit !== null && ` · ${options.limit}`}
+            {options.repeat > 1 && ` ×${options.repeat}`}
+          </Button>
+        </ActionHint>
+        <ActionHint hint={relaunchWhy}>
+          <Button
+            size="sm"
+            variant="outline"
+            className={READ_ONLY_HOVER}
+            disabled={!canAct || cells.length === 0 || (session.recorded && !options.newSession) || relaunch.isPending}
+            onClick={() => relaunch.mutate()}
+          >
+            {relaunch.isPending ? <LoaderCircle className="animate-spin" aria-hidden /> : <ListRestart aria-hidden />}
+            {W.relaunch}
+            {cells.length > 0 && <span className="font-mono tabular-nums">{cells.length}</span>}
+          </Button>
+        </ActionHint>
+        <ActionHint hint={stopWhy}>
+          <Button
+            size="sm"
+            variant="outline"
+            className={READ_ONLY_HOVER}
+            disabled={!canAct || !busy || stop.isPending}
+            onClick={() => stop.mutate()}
+          >
+            <Square className="fill-current" aria-hidden /> {W.stop}
+          </Button>
+        </ActionHint>
       </span>
       {error && (
         <p className="flex w-full items-center gap-2 text-bad" role="alert">

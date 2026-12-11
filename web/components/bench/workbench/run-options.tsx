@@ -8,6 +8,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { MAX_REPEAT, optionsChanged, type RunOptions } from "@/lib/bench-sessions";
 import { BENCH } from "../dictionary";
+import { ActionHint } from "../action-hint";
 
 const W = BENCH.workbench.runOptions;
 
@@ -55,9 +56,11 @@ export function RunOptionsButton({
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button size="icon-sm" variant={changed ? "secondary" : "ghost"} aria-label={W.label(name)} title={changed ? W.changed : W.title}>
-          <SlidersHorizontal aria-hidden />
-        </Button>
+        <ActionHint hint={changed ? W.changed : W.title}>
+          <Button size="icon-sm" variant={changed ? "secondary" : "ghost"} aria-label={W.label(name)}>
+            <SlidersHorizontal aria-hidden />
+          </Button>
+        </ActionHint>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-80 space-y-3 text-xs">
         <fieldset className="space-y-1.5">

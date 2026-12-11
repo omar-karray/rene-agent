@@ -8,27 +8,40 @@
 - `GET /console/bench/results/compare[?sessions=<id,id,…> | ?a=<id>&b=<id>]`: two sides (`versus.py`): model
   against model, the first two models over the selection `results` reads; or two runs, `a` and `b` each a
   session (plain ids: `138:a` is refused, 422). 422 for one side alone, or `sessions` with a side.
-- `POST /console/bench/thread-sets {thread_id}` → 201: one of the target's threads as a question set, then
-  its recorded session: the thread's own model, its answers kept, no run (the target's `recordings`). 404
-  for an unknown thread, 409 while a turn of it runs, 422 for a thread with nothing to ask or an id that is
-  not a thread's; 404 when the target records nothing.
+- `POST /console/bench/thread-sets/preview {thread_id}`: the set one of the target's threads makes, read
+  by code and not written (« From a conversation » shows its questions before the PO creates it).
+- `POST /console/bench/thread-sets {thread_id, title?, folder?}` → 201: that set written (named by the PO,
+  else by the thread's title; in the folder picked), then its recorded session: the thread's own model, its
+  answers kept, no run (the target's `recordings`). Both: 404 for an unknown thread, 409 while a turn of it
+  runs, 422 for a thread with nothing to ask or an id that is not a thread's; 404 when the target records
+  nothing; 422 or 404 for a title or a folder refused.
 """
 
 from collections import Counter
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from app.bench.model import NewSession, SessionView
 from app.bench.naming import new_name
 from app.bench.results import Results, Selection, SessionInput, SessionRef, area_of, results, trend
 from app.bench.routes.deps import Runner, SetsDir, Store, Target, session_or_404
 from app.bench.routes.reading import Reader
-from app.bench.sets import SetSummary, ThreadSource, summary
+from app.bench.sets import (
+    TITLE_CHARS,
+    FolderRefused,
+    QuestionSet,
+    SetSummary,
+    ThreadSource,
+    clean_title,
+    summary,
+    write_set,
+)
 from app.bench.store import SessionFilter
-from app.bench.target import RecordingRefused
+from app.bench.target import BenchTarget, RecordingRefused
 from app.bench.versus import EMPTY, Versus, model_sides, session_side, versus
 from app.db.models import BenchMode
 
@@ -196,10 +209,45 @@ async def results_compare(
 # ── A real conversation as a set, and its recorded session (TC.31) ──────────────────────────────────
 
 
-class NewThreadSet(BaseModel):
+class ThreadAsk(BaseModel):
     thread_id: str = Field(
         max_length=100, description="A thread of the system under test, as its chat shows it"
     )
+
+
+class NewThreadSet(ThreadAsk):
+    title: str | None = Field(default=None, description="The set's title; null: the thread's")
+    folder: str | None = Field(default=None, description="The folder it lands in; null: none")
+
+    @field_validator("title")
+    @classmethod
+    def _title(cls, value: str | None) -> str | None:
+        value = clean_title(value)
+        if value is not None and len(value) > TITLE_CHARS:
+            raise ValueError(f"a set's title holds at most {TITLE_CHARS} characters")
+        return value
+
+
+class ThreadSetPreview(BaseModel):
+    set: QuestionSet  # not written
+    notes: list[str]
+
+
+async def _thread_set(target: BenchTarget, thread_id: str, directory: Path) -> tuple[QuestionSet, list[str]]:
+    recordings = target.recordings()
+    if recordings is None:
+        raise HTTPException(status_code=404, detail=f"{target.name} records no conversation")
+    try:
+        return await recordings.thread_set(thread_id, directory, datetime.now(UTC))
+    except RecordingRefused as e:
+        raise HTTPException(status_code=e.status, detail=e.detail) from e
+
+
+@router.post("/thread-sets/preview")
+async def preview_thread_set(body: ThreadAsk, target: Target, directory: SetsDir) -> ThreadSetPreview:
+    """The set the thread makes, read by code (no model call), nothing written."""
+    qs, notes = await _thread_set(target, body.thread_id, directory)
+    return ThreadSetPreview(set=qs, notes=notes)
 
 
 class ThreadSetMade(BaseModel):
@@ -215,16 +263,18 @@ async def make_thread_set(
 ) -> ThreadSetMade:
     """The thread read by code and written as a set (no model call), then its recorded session: its rows
     are the thread's turns, never asked again."""
+    qs, notes = await _thread_set(target, body.thread_id, directory)
     recordings = target.recordings()
-    if recordings is None:
-        raise HTTPException(status_code=404, detail=f"{target.name} records no conversation")
-    try:
-        qs, notes = await recordings.thread_set(body.thread_id, directory, datetime.now(UTC))
-    except RecordingRefused as e:
-        raise HTTPException(status_code=e.status, detail=e.detail) from e
+    assert recordings is not None  # `_thread_set` refused otherwise
     models = Counter((k.provider, k.model) for k in recordings.kept(qs, 0))
     if not models:
         raise HTTPException(status_code=422, detail=f"{body.thread_id} holds no answer to keep")
+    if body.title is not None:
+        qs.title, qs.title_edited = body.title, True
+    try:
+        write_set(directory, qs, body.folder)
+    except FolderRefused as e:
+        raise HTTPException(status_code=e.status, detail=e.detail) from e
     (provider, model), _ = models.most_common(1)[0]  # the model that answered most of the thread
     taken = {s.name for s in await store.sessions(SessionFilter())}
     title = qs.from_thread.title if qs.from_thread is not None else None
@@ -241,7 +291,7 @@ async def make_thread_set(
     )
     await store.keep_answers(recordings.kept(qs, session.id))
     return ThreadSetMade(
-        set=summary(qs),
+        set=summary(qs, folder=body.folder),
         source=qs.from_thread or ThreadSource(thread_id=body.thread_id.strip()),
         notes=notes,
         session=await session_or_404(store, session.id),

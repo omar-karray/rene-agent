@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Check, ChevronDown, Copy, History, LoaderCircle, Pencil, Settings2, type LucideIcon } from "lucide-react";
+import { Check, ChevronDown, Copy, History, LoaderCircle, Settings2, type LucideIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -16,13 +16,13 @@ import { useCanAct } from "@/app/console/_components/can-act";
 import { actionTitle } from "@/lib/account";
 import { BENCH } from "../dictionary";
 import { SETS_KEY, setsApi, type SetSummary } from "./api";
+import { ActionHint } from "../action-hint";
 
 /*
  * The set in use's actions, in one menu beside its title (owner, 2026-12-09: « this part is messy for copying ids…
- * what needs to go under one button's dropdown »): copy its id or title, Duplicate, Edit questions, the system under
- * test's own actions (René: « Resolve on today's state »), and the older versions in the picker. The bar keeps only
- * the picker, the title and « New set ▾ »; the id is read here, in mono, rather than squeezed beside the title. A copy
- * or a running action says so on the trigger.
+ * what needs to go under one button's dropdown »): copy its id or title, Duplicate, the system under test's own
+ * actions (René: « Resolve on today's state »), and the older versions in the list. Editing a set is its row's
+ * « Edit set » (round 4). The id is read here, in mono. A copy or a running action says so on the trigger.
  */
 
 const W = BENCH.sets.menu;
@@ -56,8 +56,6 @@ export function useDuplicate(setId: string, onDuplicated: (copy: SetSummary) => 
 export function SetMenu({
   setId,
   title,
-  editable,
-  onEdit,
   onDuplicated,
   actions = [],
   superseded,
@@ -66,13 +64,10 @@ export function SetMenu({
 }: {
   setId: string;
   title: string | null;
-  /** The set takes « Edit questions »: not the lead's, not taken from a conversation. */
-  editable: boolean;
-  onEdit: () => void;
   onDuplicated: (copy: SetSummary) => void;
-  /** The system under test's own actions, after Edit questions. */
+  /** The system under test's own actions, after Duplicate. */
   actions?: SetMenuAction[];
-  /** How many older versions of the lead's sets the picker hides; 0: no such entry. */
+  /** How many older versions of the lead's sets the list hides; 0: no such entry. */
   superseded: number;
   older: boolean;
   onOlder: (next: boolean) => void;
@@ -114,26 +109,27 @@ export function SetMenu({
             </DropdownMenuItem>
           )}
           <DropdownMenuSeparator />
-          <DropdownMenuItem disabled={busy || !canAct} title={actionTitle(canAct, W.duplicateHint)} onSelect={() => duplicate.mutate()}>
-            <Copy aria-hidden /> {W.duplicate}
-          </DropdownMenuItem>
-          {editable && (
-            <DropdownMenuItem disabled={!canAct} title={actionTitle(canAct)} onSelect={onEdit}>
-              <Pencil aria-hidden /> {W.edit}
+          <ActionHint hint={actionTitle(canAct, W.duplicateHint)} wrap>
+            <DropdownMenuItem disabled={busy || !canAct} onSelect={() => duplicate.mutate()}>
+              <Copy aria-hidden /> {W.duplicate}
             </DropdownMenuItem>
-          )}
+          </ActionHint>
           {actions.map((a) => (
-            <DropdownMenuItem key={a.key} disabled={busy || !canAct} title={actionTitle(canAct, a.hint)} onSelect={a.onSelect}>
-              <a.icon aria-hidden /> {a.label}
-            </DropdownMenuItem>
+            <ActionHint key={a.key} hint={actionTitle(canAct, a.hint)} wrap>
+              <DropdownMenuItem disabled={busy || !canAct} onSelect={a.onSelect}>
+                <a.icon aria-hidden /> {a.label}
+              </DropdownMenuItem>
+            </ActionHint>
           ))}
           {superseded > 0 && (
             <>
               <DropdownMenuSeparator />
-              <DropdownMenuItem title={W.olderHint} onSelect={() => onOlder(!older)}>
-                {older ? <Check aria-hidden /> : <History aria-hidden />}
-                {older ? W.olderShown(superseded) : W.showOlder(superseded)}
-              </DropdownMenuItem>
+              <ActionHint hint={W.olderHint}>
+                <DropdownMenuItem onSelect={() => onOlder(!older)}>
+                  {older ? <Check aria-hidden /> : <History aria-hidden />}
+                  {older ? W.olderShown(superseded) : W.showOlder(superseded)}
+                </DropdownMenuItem>
+              </ActionHint>
             </>
           )}
         </DropdownMenuContent>

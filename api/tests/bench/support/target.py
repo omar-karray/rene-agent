@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from app.bench.model import AnswerView, KeptAnswer
-from app.bench.sets import QuestionSet, SetQuestion, ThreadSource, write_set
+from app.bench.sets import QuestionSet, SetQuestion, ThreadSource
 from app.bench.target import (
     AskInput,
     Checked,
@@ -126,7 +126,6 @@ class FakeRecordings:
             from_thread=ThreadSource(thread_id=thread_id, title="A real talk"),
             provider="thread",
         )
-        write_set(directory, qs)
         return qs, ["t01: 1 e-mail address(es) masked"]
 
     def kept(self, qs: QuestionSet, session_id: int) -> list[KeptAnswer]:

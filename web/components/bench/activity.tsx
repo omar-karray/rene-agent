@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { activityText, dotState, type Activity } from "@/lib/bench-activity";
 import { cn } from "@/lib/utils";
+import { ActionHint } from "./action-hint";
 import { benchApi } from "./api";
 
 /*
@@ -31,15 +32,16 @@ export function ActivityDot({ activity, className }: { activity: Activity; class
   const text = activityText(activity);
   if (state === null || text === null) return null;
   return (
-    <span
-      role="img"
-      aria-label={text}
-      title={text}
-      className={cn(
-        "inline-block size-2 shrink-0 rounded-full",
-        state === "running" ? "animate-pulse bg-ok-dot motion-reduce:animate-none" : "bg-warn-dot",
-        className,
-      )}
-    />
+    <ActionHint hint={text}>
+      <span
+        role="img"
+        aria-label={text}
+        className={cn(
+          "inline-block size-2 shrink-0 rounded-full",
+          state === "running" ? "animate-pulse bg-ok-dot motion-reduce:animate-none" : "bg-warn-dot",
+          className,
+        )}
+      />
+    </ActionHint>
   );
 }

@@ -13,6 +13,7 @@ import { answersLine, asPicked, matches, newestFirst, pickedIds, toggled, withou
 import { benchApi, type SessionRow } from "../api";
 import { BENCH } from "../dictionary";
 import { SETS_KEY, setName, setsApi } from "../sets/api";
+import { ActionHint } from "../action-hint";
 
 /*
  * The bench's session pickers (owner, 2026-12-09: « in the bench results I do not have a dropdown to select sets and
@@ -150,13 +151,15 @@ export function SessionsPicker({
           {picked.length > 0 && (
             <ul className="flex flex-wrap gap-1" aria-label={W.chosenList}>
               {picked.map((p) => (
-                <li key={p.id} className="inline-flex max-w-full items-center gap-1 rounded-md border py-0.5 pr-0.5 pl-1.5" title={`${p.name} · ${p.set_id}`}>
-                  <span className="font-mono">#{p.id}</span>
-                  <span className="max-w-40 truncate text-muted-foreground">{p.name}</span>
-                  <Button size="icon-xs" variant="ghost" aria-label={W.remove(p.id)} onClick={() => setPicked((list) => without(list, p.id))}>
-                    <X aria-hidden />
-                  </Button>
-                </li>
+                <ActionHint key={p.id} hint={`${p.name} · ${p.set_id}`}>
+                  <li className="inline-flex max-w-full items-center gap-1 rounded-md border py-0.5 pr-0.5 pl-1.5">
+                    <span className="font-mono">#{p.id}</span>
+                    <span className="max-w-40 truncate text-muted-foreground">{p.name}</span>
+                    <Button size="icon-xs" variant="ghost" aria-label={W.remove(p.id)} onClick={() => setPicked((list) => without(list, p.id))}>
+                      <X aria-hidden />
+                    </Button>
+                  </li>
+                </ActionHint>
               ))}
             </ul>
           )}

@@ -1,12 +1,16 @@
-"""Where sets live and how they are read and written: one YAML file per set, `<sets>/<set>.yaml`.
+"""Where sets live and how they are read and written: one YAML file per set, `<sets>/<set>.yaml`, or in a
+folder, `<sets>/<folder>/<set>.yaml` (owner, 2026-12-11: the sets card groups them by folder).
 
-The folder is the repository's `evals/assistant/sets/` (`SETS`, under the repository root), shared by the
-console and the eval runner. A set's id reads `qs-<date>-<time>-<tag>` (`SET_ID`): never a path a file could
-choose. Writes are atomic (a temporary file, then a rename). Multi-line texts are written as `|` blocks so a
-set file reads like the lead's own.
+The directory is the repository's `evals/assistant/sets/` (`SETS`, under the repository root), shared by the
+console and the eval runner. A set's id reads `qs-<date>-<time>-<tag>` (`SET_ID`) and is unique across the
+folders: a set is found by its id wherever it sits, so nothing that reads a set needs its folder. A folder is
+one level deep, named by the PO in a few plain characters (`FOLDER`): never a path a request could choose.
+Writes are atomic (a temporary file, then a rename); a set rewritten stays where it is; a move is a rename.
+Multi-line texts are written as `|` blocks so a set file reads like the lead's own.
 """
 
 import hashlib
+import os
 import re
 from collections.abc import Sequence
 from datetime import datetime
@@ -20,6 +24,19 @@ from app.core.yaml_io import safe_load
 
 SET_ID = re.compile(r"^qs-\d{8}-\d{6}-[0-9A-F]{4}$")
 SETS = Path("evals") / "assistant" / "sets"  # under the repository root
+FOLDER_CHARS = 40
+# Letters, digits, spaces, `_` and `-`, starting with a letter or a digit: no dot, no slash, no path.
+FOLDER = re.compile(rf"^[A-Za-z0-9][A-Za-z0-9 _-]{{0,{FOLDER_CHARS - 1}}}$")
+
+
+class FolderRefused(ValueError):
+    """A folder action refused, with the HTTP status that says why (422 a bad name, 404 none, 409 taken or
+    not empty)."""
+
+    def __init__(self, status: int, detail: str) -> None:
+        super().__init__(detail)
+        self.status = status
+        self.detail = detail
 
 
 class _Dumper(yaml.SafeDumper):
@@ -39,39 +56,164 @@ def dump(qs: QuestionSet) -> str:
     return yaml.dump(data, Dumper=_Dumper, allow_unicode=True, sort_keys=False, width=120)
 
 
-def path_of(directory: Path, set_id: str) -> Path:
+# ── Folders ─────────────────────────────────────────────────────────────────────────────────────────
+
+
+def folder_name(value: str) -> str:
+    """A folder's name, its spaces folded; `FolderRefused` (422) when it is not one."""
+    name = " ".join(value.split())
+    if not FOLDER.match(name):
+        raise FolderRefused(
+            422,
+            f"a folder's name holds 1 to {FOLDER_CHARS} letters, digits, spaces, _ or -, starting with"
+            " a letter or a digit",
+        )
+    return name
+
+
+def list_folders(directory: Path) -> list[str]:
+    """The folders, by name."""
+    if not directory.is_dir():
+        return []
+    return sorted((p.name for p in directory.iterdir() if p.is_dir() and FOLDER.match(p.name)), key=str.lower)
+
+
+def _folder_dir(directory: Path, folder: str | None, *, exists: bool = True) -> Path:
+    if folder is None:
+        return directory
+    name = folder_name(folder)
+    path = directory / name
+    if exists and not path.is_dir():
+        raise FolderRefused(404, f"no folder {name!r}")
+    return path
+
+
+def make_folder(directory: Path, folder: str) -> str:
+    name = folder_name(folder)
+    if any(f.lower() == name.lower() for f in list_folders(directory)):
+        raise FolderRefused(409, f"a folder {name!r} exists already")
+    (directory / name).mkdir(parents=True)
+    return name
+
+
+def rename_folder(directory: Path, folder: str, new: str) -> str:
+    """The folder renamed, its sets with it."""
+    old = _folder_dir(directory, folder)
+    name = folder_name(new)
+    if name != old.name and any(f.lower() == name.lower() and f != old.name for f in list_folders(directory)):
+        raise FolderRefused(409, f"a folder {name!r} exists already")
+    old.rename(directory / name)
+    return name
+
+
+def remove_folder(directory: Path, folder: str) -> None:
+    """An empty folder removed; refused while it holds anything."""
+    path = _folder_dir(directory, folder)
+    if held := [p.name for p in path.iterdir()]:
+        sets = sum(name.endswith(".yaml") for name in held)
+        raise FolderRefused(409, f"{path.name} holds {sets} set(s): move them out first")
+    path.rmdir()
+
+
+# ── Sets ────────────────────────────────────────────────────────────────────────────────────────────
+
+
+def _checked_id(set_id: str) -> str:
     if not SET_ID.match(set_id):
         raise ValueError(f"not a question set id: {set_id!r}")
-    return directory / f"{set_id}.yaml"
+    return set_id
 
 
-def write_set(directory: Path, qs: QuestionSet) -> Path:
-    directory.mkdir(parents=True, exist_ok=True)
-    path = path_of(directory, qs.set)
+def _found(directory: Path, set_id: str) -> Path | None:
+    """The set's file, in the directory or one of its folders; None: no such set."""
+    name = f"{_checked_id(set_id)}.yaml"
+    for place in [directory, *(directory / f for f in list_folders(directory))]:
+        if (place / name).is_file():
+            return place / name
+    return None
+
+
+def path_of(directory: Path, set_id: str) -> Path:
+    """The set's file where it is, else where a new set lands (the directory itself)."""
+    return _found(directory, set_id) or directory / f"{_checked_id(set_id)}.yaml"
+
+
+def folder_of(directory: Path, set_id: str) -> str | None:
+    found = _found(directory, set_id)
+    return None if found is None or found.parent == directory else found.parent.name
+
+
+def _write(path: Path, qs: QuestionSet) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".tmp")
     tmp.write_text(dump(qs), encoding="utf-8")
     tmp.replace(path)
     return path
 
 
+def write_set(directory: Path, qs: QuestionSet, folder: str | None = None) -> Path:
+    """The set written where it is; a new one in `folder` (None: the directory itself)."""
+    found = _found(directory, qs.set)
+    if found is not None:
+        return _write(found, qs)
+    return _write(_folder_dir(directory, folder) / f"{qs.set}.yaml", qs)
+
+
+def move_set(directory: Path, set_id: str, folder: str | None) -> Path:
+    """The set's file moved to `folder` (None: out of any), in one rename."""
+    found = _found(directory, set_id)
+    if found is None:
+        raise FileNotFoundError(set_id)
+    target = _folder_dir(directory, folder) / found.name
+    if target != found:
+        os.replace(found, target)
+    return target
+
+
+def save_set(directory: Path, qs: QuestionSet, folder: str | None) -> Path:
+    """The set rewritten and moved to `folder` in one step: written in place, then renamed (both atomic)."""
+    target = _folder_dir(directory, folder) / f"{_checked_id(qs.set)}.yaml"
+    found = _found(directory, qs.set)
+    _write(found or target, qs)
+    if found is not None and found != target:
+        os.replace(found, target)
+    return target
+
+
 def read_set(directory: Path, set_id: str) -> QuestionSet:
-    path = path_of(directory, set_id)
-    return QuestionSet.model_validate(safe_load(path.read_text(encoding="utf-8")))
+    found = _found(directory, set_id)
+    if found is None:
+        raise FileNotFoundError(set_id)
+    return QuestionSet.model_validate(safe_load(found.read_text(encoding="utf-8")))
+
+
+def _files(directory: Path) -> list[Path]:
+    if not directory.is_dir():
+        return []
+    places = [directory, *(directory / f for f in list_folders(directory))]
+    return [p for place in places for p in place.glob("qs-*.yaml") if SET_ID.match(p.stem)]
+
+
+def located_sets(directory: Path) -> list[tuple[QuestionSet, str | None]]:
+    """Every set file with its folder (None: none), newest first."""
+    found = [
+        (
+            QuestionSet.model_validate(safe_load(p.read_text(encoding="utf-8"))),
+            None if p.parent == directory else p.parent.name,
+        )
+        for p in _files(directory)
+    ]
+    return sorted(found, key=lambda s: s[0].created_at, reverse=True)
 
 
 def list_sets(directory: Path) -> list[QuestionSet]:
-    """Every set file, newest first."""
-    sets = [
-        QuestionSet.model_validate(safe_load(p.read_text(encoding="utf-8")))
-        for p in directory.glob("qs-*.yaml")
-        if SET_ID.match(p.stem)
-    ]
-    return sorted(sets, key=lambda s: s.created_at, reverse=True)
+    """Every set file, newest first, whatever its folder."""
+    return [qs for qs, _ in located_sets(directory)]
 
 
 def set_ids(directory: Path) -> list[str]:
-    """The ids taken in the folder (none when it does not exist yet)."""
-    return [p.stem for p in directory.glob("qs-*.yaml")] if directory.is_dir() else []
+    """The ids taken, in every folder (none when the directory does not exist yet)."""
+    return [p.stem for p in _files(directory)]
 
 
 def new_set_id(created_at: datetime, seed: int, taken: Sequence[str]) -> str:

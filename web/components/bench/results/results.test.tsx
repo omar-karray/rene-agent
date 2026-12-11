@@ -6,6 +6,7 @@ import { test } from "node:test";
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { modelColors } from "@/lib/bench-results";
 import { sideColors } from "@/lib/bench-versus";
 import { answer, score } from "../fixtures";
@@ -27,7 +28,9 @@ function draw(node: ReactNode, renderer: TargetRenderer = PLAIN): string {
   const client = new QueryClient();
   return renderToStaticMarkup(
     <QueryClientProvider client={client}>
-      <TargetProvider renderer={renderer}>{node}</TargetProvider>
+      <TargetProvider renderer={renderer}>
+        <TooltipProvider>{node}</TooltipProvider>
+      </TargetProvider>
     </QueryClientProvider>,
   );
 }
@@ -126,7 +129,7 @@ test("the side panel's answer: code's verdict, the PO's grade and comment beside
   const turn = { ...answer(c.answer_id, "q02", "Le thème 72 compte 16 retours."), score: score(c.answer_id, "q02", "fail") };
   const html = draw(<SideAnswer head={<b>A</b>} cell={c} turn={turn} scale={SCALE} read onOpen={noop} />, FAKE);
   assert.match(html, /text-bad[^>]*>fail/);
-  assert.match(html, /aria-label="PO&#x27;s grade 4"><svg[^>]*lucide-smile[^]*?<\/svg> 4</);
+  assert.match(html, /aria-label="PO&#x27;s grade 4"[^>]*><svg[^>]*lucide-smile[^]*?<\/svg> 4</);
   assert.match(html, /juste mais court/);
   assert.match(html, /figures: 16 missing/);
   assert.match(html, /Le thème 72 compte 16 retours/);

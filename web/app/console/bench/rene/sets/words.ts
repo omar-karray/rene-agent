@@ -32,9 +32,8 @@ export const RENE_SETS = {
   layer: LAYER,
   generator: {
     title: "New question set",
-    heading: "New set",
+    heading: "René's inputs",
     intro: "Code picks the objects from the live data and computes what a right answer states; the model only words each question.",
-    writesWith: "writes with",
     categories: {
       legend: "Categories",
       all: "all, as the golden sets group them",
@@ -93,8 +92,8 @@ export const RENE_SETS = {
       "comme en préparation d'un comité produit",
       "avec le vocabulaire d'une PO qui débute",
     ],
-    submit: (n: number) => `Write ${plural(n, "question")}`,
-    writes: "Reads René's data (read-only); writes evals/assistant/sets/<set>.yaml.",
+    total: (n: number) => plural(n, "question"),
+    writes: "Reads René's data (read-only); the set is a file of evals/assistant/sets/.",
     blocked: {
       empty: "Move at least one layer above 0.",
       followUps: "Conversation asks follow-ups: move the follow-ups slider above 0.",

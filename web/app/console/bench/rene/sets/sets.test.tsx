@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { countOf, dealCounts, jobSummary, needsFollowUps, servedLayers, toggled, withinServed } from "./aim";
-import { blockedReason, SetForm } from "./set-form";
+import { blockedReason, JobProgress, SetForm } from "./set-form";
 import { JOB, OPTIONS, RESOLVED, reneSet } from "./fixtures";
 import { ResolvedReport } from "./lead-sets";
 import { SetDetails } from "./set-details";
@@ -68,16 +68,20 @@ test("the form says why it cannot send", () => {
   assert.match(blockedReason(OPTIONS, { ...base, running: true }) ?? "", /being written/);
 });
 
-test("the generator's form: its heading, the categories, the layers, the tools, the submit and the live job", () => {
-  const html = render(<SetForm options={OPTIONS} job={JOB} starting={false} error={null} onStart={() => {}} />);
-  assert.match(html, /<h2[^>]*>New set<\/h2>/);
+test("René's inputs in the generator modal: heading, categories, layers, tools, the total; no submit of their own", () => {
+  const html = render(<SetForm options={OPTIONS} running={false} onChange={() => {}} />);
+  assert.match(html, /<h3[^>]*>René&#x27;s inputs<\/h3>/);
   assert.match(html, />Categories/);
-  assert.match(html, /disabled=""[^>]*title="asks about actions Unavailable: draft_story is not ticked\."/);
+  assert.match(html, /data-hint="asks about actions Unavailable: draft_story is not ticked\."><button[^>]*disabled=""/);
   assert.match(html, /aria-label="Objects"/);
   assert.match(html, />draft_story</);
-  assert.match(html, /Write 10 questions/);
+  assert.match(html, />10 questions</);
+  assert.doesNotMatch(html, /type="submit"/);
+});
+
+test("the job's progress, for the modal: its set and its steps", () => {
+  const html = render(<JobProgress job={JOB} />);
   assert.match(html, /qs-20261210-101500-WXYZ/);
-  assert.match(html, /A set is being written\./);
 });
 
 test("how a set was made: its writer and cost, the state it read, its aim, what was dropped", () => {

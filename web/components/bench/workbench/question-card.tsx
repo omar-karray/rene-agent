@@ -1,10 +1,10 @@
 "use client";
 
-import { Check, ChevronRight, Play } from "lucide-react";
+import { Check, Play } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import type { ChatSlot, Slot, WorkQuestion } from "@/lib/bench-workbench";
 import { cn } from "@/lib/utils";
+import { ActionHint } from "../action-hint";
 import { BENCH } from "../dictionary";
 import { askedIn, IconAction, type PaneSession } from "./question-parts";
 import { VerdictChip } from "./verdict-chip";
@@ -15,8 +15,8 @@ const W = BENCH.workbench.question;
  * One question of the workbench's list, a compact row (TC.15, TC.17; the owner's rounds of 2026-12-11): its id, its
  * layer, its text on one line, one chip per chat in use (its letter, its dot: running, done, failed, graded; code's
  * verdict) and ▶, which asks it in the chats that have not asked it yet. A chip is also the question's tick for that
- * chat's « Relaunch » (Sessions card): a click ticks or unticks it, pressed while ticked. The chevron unfolds the row
- * to the question's whole text, nothing more: a click on the row selects it, which opens its side panel
+ * chat's « Relaunch » (Sessions card): a click ticks or unticks it, pressed while ticked. A row is one line, never
+ * unfolded (owner, 2026-12-11): a click on it selects it, which opens its side panel, where its whole text lives
  * (`question-panel.tsx`: the notes, what code expects, each chat's answer, its evaluation, its relaunch) and makes the
  * chats show it. ↑ and ↓ move the selection (the list's keys, `workbench.tsx`). A chat on a recorded conversation
  * (TC.31) is never asked.
@@ -68,12 +68,11 @@ function ChatChips({
         const state = dotState(chat);
         const words = W.chip(question.id, slot, W.dotState[state], ticked[slot]);
         return (
+          <ActionHint key={slot} hint={words}>
           <button
-            key={slot}
             type="button"
             aria-pressed={ticked[slot]}
             aria-label={words}
-            title={words}
             onClick={(e) => {
               e.stopPropagation();
               onTick(slot);
@@ -88,6 +87,7 @@ function ChatChips({
             <span aria-hidden className={cn("size-2 rounded-full", DOT[state])} />
             {chat.pending === null && <VerdictChip score={chat.latest?.score} compact />}
           </button>
+          </ActionHint>
         );
       })}
     </span>
@@ -101,8 +101,6 @@ export function BenchQuestionCard({
   onSelect,
   ticked,
   onTick,
-  unfolded,
-  onFold,
   onAsk,
 }: {
   question: WorkQuestion;
@@ -113,9 +111,6 @@ export function BenchQuestionCard({
   onSelect: () => void;
   ticked: Record<Slot, boolean>;
   onTick: (slot: Slot) => void;
-  /** Its whole text shown. */
-  unfolded: boolean;
-  onFold: () => void;
   onAsk: (slots: Slot[]) => void;
 }) {
   const shown = (["a", "b"] as const).filter((s) => sessions[s] !== null);
@@ -142,44 +137,33 @@ export function BenchQuestionCard({
         selected ? "border-gen/60 ring-1 ring-gen/30" : "hover:border-foreground/20",
       )}
     >
-      <div className={cn("flex min-h-9 min-w-0 gap-1.5 py-1 pr-1.5 pl-1", unfolded ? "items-start" : "items-center")}>
-        <Button
-          type="button"
-          size="icon-xs"
-          variant="ghost"
-          aria-expanded={unfolded}
-          aria-label={unfolded ? W.fold(question.id) : W.unfold(question.id)}
-          onClick={(e) => {
-            e.stopPropagation();
-            onFold();
-          }}
-          className="text-muted-foreground"
-        >
-          <ChevronRight aria-hidden className={cn("transition-transform motion-reduce:transition-none", unfolded && "rotate-90")} />
-        </Button>
-        <button
-          type="button"
-          id={`bench-q-row-${question.id}`}
-          aria-pressed={selected}
-          aria-label={W.show(question.id)}
-          title={W.show(question.id)}
-          onClick={(e) => {
-            e.stopPropagation();
-            onSelect();
-          }}
-          className="shrink-0 rounded font-mono text-xs leading-6 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/50"
-        >
-          {question.id}
-        </button>
-        <Badge variant="outline" className="mt-0.5 shrink-0 text-[10px]">
+      <div className="flex h-9 min-w-0 items-center gap-1.5 pr-1.5 pl-2">
+        <ActionHint hint={W.show(question.id)}>
+          <button
+            type="button"
+            id={`bench-q-row-${question.id}`}
+            aria-pressed={selected}
+            aria-label={W.show(question.id)}
+            onClick={(e) => {
+              e.stopPropagation();
+              onSelect();
+            }}
+            className="shrink-0 rounded font-mono text-xs leading-6 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/50"
+          >
+            {question.id}
+          </button>
+        </ActionHint>
+        <Badge variant="outline" className="shrink-0 text-[10px]">
           {question.layer}
         </Badge>
         {question.conversation && (
-          <span className="shrink-0 font-mono text-[10px] leading-6 text-muted-foreground" title={W.followUp(question.follows)}>
-            ↳ {question.follows}
-          </span>
+          <ActionHint hint={W.followUp(question.follows)}>
+            <span className="shrink-0 font-mono text-[10px] leading-6 text-muted-foreground">
+              ↳ {question.follows}
+            </span>
+          </ActionHint>
         )}
-        <p lang="fr" className={cn("min-w-0 flex-1 text-xs leading-6", !unfolded && "truncate")} title={unfolded ? undefined : question.text}>
+        <p lang="fr" className="min-w-0 flex-1 truncate text-xs leading-6">
           {question.text}
         </p>
         <span className="ml-auto flex shrink-0 items-center gap-1">

@@ -16,7 +16,7 @@ from typing import Any
 
 from app.assistant.tools.sets.names import stored_toolset
 from app.bench.model import AnswerView, KeptAnswer
-from app.bench.sets.files import new_set_id, set_ids, write_set
+from app.bench.sets.files import new_set_id, set_ids
 from app.bench.sets.model import QuestionSet
 from app.bench.target import AskInput, Checked, Lineages, ModelOption, RecordingRefused, RunningTurn
 from app.bench.targets.rene.checks import ReneChecker
@@ -45,8 +45,8 @@ class ReneRecordings:
     async def thread_set(
         self, thread_id: str, directory: Path, now: datetime
     ) -> tuple[QuestionSet, list[str]]:
-        """The thread written as a set in `directory`; nothing written but the set file. Refused before the
-        state is read: a refusal costs nothing."""
+        """The thread as a set, its id new in `directory`; nothing written (the core writes the set). Refused
+        before the state is read: a refusal costs nothing."""
         try:
             thread_id = valid_thread_id(thread_id)
         except ValueError as e:
@@ -56,9 +56,7 @@ class ReneRecordings:
             raise refused
         state = state_read(await self.facts())
         seed = int(thread_id.removeprefix("chat-")[:8], 16)
-        qs, notes = thread_set(read, new_set_id(now, seed, set_ids(directory)), now, state)
-        write_set(directory, qs)
-        return qs, notes
+        return thread_set(read, new_set_id(now, seed, set_ids(directory)), now, state)
 
     def kept(self, qs: QuestionSet, session_id: int) -> list[KeptAnswer]:
         return kept_answers(qs, session_id)

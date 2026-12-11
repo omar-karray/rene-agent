@@ -185,3 +185,15 @@ class ProviderConfig:
             and "<" not in self.base_url
             and bool(self.model and self.api_key)
         )
+
+
+@dataclass(frozen=True)
+class Sampling:
+    """A client's sampling, when its caller sets it (the bench's question generator, ADR-120): the model's
+    temperature and its output cap. The default is the app's: 0, `MAX_OUTPUT_TOKENS`."""
+
+    temperature: float = 0.0
+    max_tokens: int = MAX_OUTPUT_TOKENS
+
+
+DEFAULT_SAMPLING = Sampling()

@@ -4,6 +4,7 @@ import { MessageSquareDashed } from "lucide-react";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { useLocale } from "@/components/locale";
 import type { ChatView, Jump } from "@/components/bench/target";
+import { useTurnInView } from "@/components/bench/turn-in-view";
 import { AiBlock } from "@/app/(produit)/_components/ai";
 import { ChatThread } from "@/app/(produit)/_components/chat/chat-thread";
 import { FeedbackSheetProvider } from "@/app/(produit)/_components/feedback-sheet";
@@ -22,7 +23,6 @@ import { THREAD } from "./thread-words";
  */
 
 const MARK_MS = 1600;
-const LINE_GAP_PX = 8;
 const noDraft = () => undefined;
 
 /** René's thread for `view`, read back whenever its version moves (a turn of it started or ended on the API). */
@@ -49,16 +49,15 @@ function useShownThread(view: ChatView) {
 }
 
 /**
- * Scrolls the thread to the jump's turn and marks its first line for a moment, once the thread holds it. René's thread
- * (`ChatThread`, shared with the app) draws one element per line, in order, in its `role="log"`: `segments`, the same
- * function it lays its entries out with (a turn's tool calls grouped), gives the turn's line index, its element's.
- * Returns what the pane says about it: « q03: turn 2 » for screen readers, or that the question was not asked in this
- * conversation yet.
+ * Brings the jump's turn into view and marks its first line for a moment, once the thread holds it, with the bench's
+ * one helper for both chats (`useTurnInView`: just under the pane's header, smooth, kept there while the pane resizes
+ * or the thread reloads). René's thread (`ChatThread`, shared with the app) draws one element per line, in order, in
+ * its `role="log"`, its scroll container: `segments`, the same function it lays its entries out with (a turn's tool
+ * calls grouped), gives the turn's line index, its element's. Returns what the pane says about it: « q03: turn 2 » for
+ * screen readers, or that the question was not asked in this conversation yet.
  */
 function useJumpToTurn(frame: RefObject<HTMLDivElement | null>, assistant: Assistant, jump: Jump | null): string | null {
-  const tick = jump?.tick ?? null;
   const index = jump?.turn == null ? null : lineOfTurn(segments(assistant.chat.entries), jump.turn);
-  const done = useRef<number | null>(null); // the tick already scrolled to
   const marked = useRef<{ line: HTMLElement; timer: number } | null>(null);
 
   // The mark outlives the renders the polling brings; only a new mark or the pane's end takes it off early.
@@ -70,20 +69,21 @@ function useJumpToTurn(frame: RefObject<HTMLDivElement | null>, assistant: Assis
   };
   useEffect(() => unmark, []);
 
-  useEffect(() => {
-    if (tick === null || index === null || done.current === tick) return;
-    const log = frame.current?.querySelector('[role="log"]');
-    const line = log?.children.item(index);
-    if (!log || !(line instanceof HTMLElement)) return;
-    done.current = tick;
-    unmark();
-    // The log scrolls, not the page: the turn's first line at the top of the pane.
-    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const top = log.scrollTop + line.getBoundingClientRect().top - log.getBoundingClientRect().top - LINE_GAP_PX;
-    log.scrollTo({ top, behavior: still ? "auto" : "smooth" });
-    line.dataset.benchMark = "true";
-    marked.current = { line, timer: window.setTimeout(unmark, MARK_MS) };
-  }, [frame, tick, index]);
+  useTurnInView(
+    frame,
+    jump?.tick ?? null,
+    index !== null,
+    (root) => {
+      const log = root.querySelector<HTMLElement>('[role="log"]');
+      const line = index === null ? null : log?.children.item(index);
+      return log && line instanceof HTMLElement ? { container: log, turn: line } : null;
+    },
+    (line) => {
+      unmark();
+      line.dataset.benchMark = "true";
+      marked.current = { line, timer: window.setTimeout(unmark, MARK_MS) };
+    },
+  );
 
   if (jump === null) return null;
   if (jump.turn === null) return THREAD.notAsked(jump.question);

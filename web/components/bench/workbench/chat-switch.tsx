@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { SLOTS, type Slot } from "@/lib/bench-workbench";
 import { cn } from "@/lib/utils";
 import { READ_ONLY_HOVER } from "@/app/console/_components/can-act";
+import { ActionHint } from "../action-hint";
 import type { Session } from "../api";
 import { BENCH } from "../dictionary";
 
@@ -43,11 +44,10 @@ export function ChatSwitch({
           const active = both || shown === slot;
           const empty = session === null && slot === "b";
           return (
+            <ActionHint key={slot} hint={empty ? W.addHint : both ? W.aloneHint(slot) : W.showHint(slot, session?.name ?? null)}>
             <button
-              key={slot}
               type="button"
               aria-pressed={active}
-              title={empty ? W.addHint : both ? W.aloneHint(slot) : W.showHint(slot, session?.name ?? null)}
               onClick={() => onShow(slot)}
               className={cn(
                 "inline-flex h-full min-w-0 items-center gap-1.5 rounded-md px-2 text-xs font-medium whitespace-nowrap transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50",
@@ -65,21 +65,16 @@ export function ChatSwitch({
                 </>
               )}
             </button>
+            </ActionHint>
           );
         })}
       </div>
       <span className="ml-auto" />
-      <Button
-        size="sm"
-        variant={both ? "secondary" : "ghost"}
-        aria-pressed={both}
-        disabled={!canBoth}
-        title={!canBoth ? W.bothOff : both ? W.bothOn : W.bothHint}
-        className={READ_ONLY_HOVER}
-        onClick={onBoth}
-      >
-        <Rows2 aria-hidden /> {W.both}
-      </Button>
+      <ActionHint hint={both ? W.bothOn : W.bothHint} why={canBoth ? null : W.bothOff} wrap>
+        <Button size="sm" variant={both ? "secondary" : "ghost"} aria-pressed={both} disabled={!canBoth} className={READ_ONLY_HOVER} onClick={onBoth}>
+          <Rows2 aria-hidden /> {W.both}
+        </Button>
+      </ActionHint>
     </div>
   );
 }

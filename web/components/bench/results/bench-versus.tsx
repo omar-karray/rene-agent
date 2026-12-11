@@ -42,6 +42,7 @@ import { AXIS_TICK, COLOR, Swatch, TD, TH, VERDICT_TONE } from "./chart-kit";
 import { resultsApi } from "./client";
 import { SidePicker } from "./session-picker";
 import type { ResultsParts } from "./target-parts";
+import { ActionHint } from "../action-hint";
 
 /*
  * « Results », the comparison (TC.34 part 8; owner: « pro, a pleasure to compare the two and see everything… do not
@@ -226,18 +227,20 @@ function SideName({ v, side, colors }: { v: Versus; side: SideKey; colors: Color
  * colour; the container stays neutral. Two sides are not a before and an after: never an arrow. */
 function Verdicts({ q, colors }: { q: VersusQuestion; colors: Colors }) {
   return (
-    <span className="inline-flex items-center gap-1 font-mono" title={verdictsLine(q)}>
-      {sideVerdicts(q).map(({ side, verdict }, i) => (
-        <Fragment key={side}>
-          {i > 0 && <span className="text-muted-foreground">/</span>}
-          <span className="inline-flex items-center gap-1">
-            <Swatch color={colors[side]} />
-            {side.toUpperCase()}
-            <span className={verdict ? VERDICT_TONE[verdict] : "text-muted-foreground"}>{verdict ?? "—"}</span>
-          </span>
-        </Fragment>
-      ))}
-    </span>
+    <ActionHint hint={verdictsLine(q)}>
+      <span className="inline-flex items-center gap-1 font-mono">
+        {sideVerdicts(q).map(({ side, verdict }, i) => (
+          <Fragment key={side}>
+            {i > 0 && <span className="text-muted-foreground">/</span>}
+            <span className="inline-flex items-center gap-1">
+              <Swatch color={colors[side]} />
+              {side.toUpperCase()}
+              <span className={verdict ? VERDICT_TONE[verdict] : "text-muted-foreground"}>{verdict ?? "—"}</span>
+            </span>
+          </Fragment>
+        ))}
+      </span>
+    </ActionHint>
   );
 }
 
@@ -444,14 +447,16 @@ function Changed({ v, colors, onPick }: { v: Versus; colors: Colors; onPick: (q:
         <ul className="flex flex-wrap gap-1.5" aria-label={W.changedList}>
           {v.changed.map((q) => (
             <li key={q.key}>
-              <Button size="xs" variant="outline" className="font-mono" onClick={() => onPick(q)} title={q.text}>
-                {q.label}
-                <span className="text-muted-foreground">·</span>
-                <Verdicts q={q} colors={colors} />
-                <span lang="fr" className="font-sans text-muted-foreground">
-                  {q.group}
-                </span>
-              </Button>
+              <ActionHint hint={q.text}>
+                <Button size="xs" variant="outline" className="font-mono" onClick={() => onPick(q)}>
+                  {q.label}
+                  <span className="text-muted-foreground">·</span>
+                  <Verdicts q={q} colors={colors} />
+                  <span lang="fr" className="font-sans text-muted-foreground">
+                    {q.group}
+                  </span>
+                </Button>
+              </ActionHint>
             </li>
           ))}
         </ul>
@@ -580,13 +585,14 @@ export function GradeMark({ grade, scale }: { grade: number | null | undefined; 
   if (grade === null || grade === undefined) return null;
   const step = scale.find((g) => g.value === grade);
   return (
-    <span
-      className="inline-flex items-center gap-0.5 font-mono tabular-nums"
-      title={step ? `${W.grade}: ${step.label}` : W.grade}
-      aria-label={`${W.grade} ${grade}`}
-    >
-      <GradeIcon value={grade} toned className="size-3" /> {grade}
-    </span>
+    <ActionHint hint={step ? `${W.grade}: ${step.label}` : W.grade}>
+      <span
+        className="inline-flex items-center gap-0.5 font-mono tabular-nums"
+        aria-label={`${W.grade} ${grade}`}
+      >
+        <GradeIcon value={grade} toned className="size-3" /> {grade}
+      </span>
+    </ActionHint>
   );
 }
 
@@ -624,9 +630,11 @@ export function SideAnswer({
         {head}
         <span className={cn("font-medium", cell.verdict ? VERDICT_TONE[cell.verdict] : "text-muted-foreground")}>{verdict}</span>
         <GradeMark grade={cell.grade ?? turn?.grade} scale={scale} />
-        <Button size="xs" variant="ghost" className="ml-auto h-auto px-1" onClick={() => onOpen(cell)} title={W.openInBench}>
-          #{cell.session_id} {cell.question_id} <ExternalLink aria-hidden />
-        </Button>
+        <ActionHint hint={W.openInBench}>
+          <Button size="xs" variant="ghost" className="ml-auto h-auto px-1" onClick={() => onOpen(cell)}>
+            #{cell.session_id} {cell.question_id} <ExternalLink aria-hidden />
+          </Button>
+        </ActionHint>
       </p>
       {comment && (
         <p lang="fr" className="text-muted-foreground italic">

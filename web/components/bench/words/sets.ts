@@ -1,58 +1,67 @@
 /**
- * The question sets' card's words (the card on top of the workbench, `components/bench/sets/`): the set picker, its
- * title, « Set ▾ » and « New set ▾ », the import, a conversation taken as a set, the questions' editor, and the lines
- * that say what the last import or conversation made. English, the console's (ADR-025); what the system under test
- * writes in a set stays as written.
+ * The question sets' card's words (the card on top of the workbench, `components/bench/sets/`): the list by folder,
+ * « Set ▾ » and « New set ▾ », the folders, and the modals (Edit set, the generator, the import, a conversation taken
+ * as a set), and the lines that say what the last import or conversation made. English, the console's (ADR-025); what
+ * the system under test writes in a set stays as written.
  */
 const DATE = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short" });
+const DAY = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
 
 export const sets = {
   label: "Question sets",
   close: "Close",
   cancel: "Cancel",
   date: (iso: string) => DATE.format(new Date(iso)),
-  /** The card's header. */
+  /** The card: the sets listed by folder. */
   card: {
-    fold: "Fold the generator",
-    unfold: "Unfold the generator: write a new set, see how this one was made",
-    foldTitle: "Fold the generator",
-    unfoldTitle: "Write a new set, see how this one was made",
-    picker: "Question set",
-    option: (
-      name: string,
-      questions: number,
-      marks: { imported?: boolean; thread?: boolean; source?: string | null; version?: number | null; superseded?: boolean; copy?: boolean },
-    ) =>
-      [
-        `${name} · ${questions} questions`,
-        marks.imported ? "imported" : null,
-        marks.thread ? "conversation" : null,
-        marks.source ? `${marks.source} v${marks.version}` : null,
-        marks.superseded ? "superseded" : null,
-        marks.copy ? "copy" : null,
-      ]
-        .filter(Boolean)
-        .join(" · "),
+    title: "Question sets",
+    count: (n: number) => `${n} ${n === 1 ? "set" : "sets"}`,
+    list: "Question sets, by folder",
+    day: (iso: string) => DAY.format(new Date(iso)),
+    questions: (n: number) => `${n} q`,
+    questionsHint: (n: number) => `${n} questions`,
+    pick: (name: string) => `Open ${name} in the workbench`,
+    inUse: "in the workbench",
+    edit: (name: string) => `Edit ${name}`,
+    view: (name: string) => `View ${name} (the lead's: read-only)`,
     imported: "imported",
     importedHint: (from: string | null) => `Imported${from ? ` from ${from}` : ""}: its expected facts are the file's, as written`,
     conversation: "conversation",
     conversationHint: (thread: string) => `Taken from the conversation ${thread}: its recorded session holds the answers given there`,
+    copy: "copy",
+    copyHint: (of: string) => `A copy of ${of}, yours to edit`,
+    version: (source: string, version: number | null | undefined) => `${source} v${version ?? "?"}`,
+    superseded: "superseded",
+    locked: "The lead's set: read-only here so its sessions stay comparable; « Duplicate » makes a copy you can edit",
     empty: "No question set yet: generate or import one.",
     newSet: "New set",
-    generate: "Generate set",
-    importSet: "Import set",
-    fromThread: "From a conversation",
+    generate: "Generate set…",
+    importSet: "Import set…",
+    fromThread: "From a conversation…",
+    newFolder: "New folder…",
   },
-  /** The set's title, edited in place. */
-  title: {
-    generated: "written by the generator",
-    locked: "the lead's set: read-only",
-    placeholder: "No title: its id names it",
-    label: "Question set title",
-    readOnly: "The lead's set: read-only here so its sessions stay comparable; « Duplicate » makes a copy you can edit",
-    hint: "Edit the title; Enter or leaving the field saves it",
+  /** The list's groups. */
+  folders: {
+    lead: "The lead's sets",
+    leadHint: "Golden and resolved sets, shipped with each release: read-only, they keep their place",
+    none: "No folder",
+    unfold: (name: string) => `Show the sets of ${name}`,
+    fold: (name: string) => `Hide the sets of ${name}`,
+    menu: (name: string) => `Folder ${name}: actions`,
+    rename: "Rename folder…",
+    remove: "Delete folder",
+    removeHint: "Delete this empty folder",
+    notEmpty: (n: number) => `Holds ${n} ${n === 1 ? "set" : "sets"}: move them out first (Edit set → Folder)`,
+    newTitle: "New folder",
+    renameTitle: (name: string) => `Rename ${name}`,
+    description: "Letters, digits, spaces, _ or -, at most 40 characters. A set moves into a folder from Edit set.",
+    name: "Folder name",
+    create: "Create folder",
+    save: "Rename",
+    pick: "Folder",
+    noFolder: "No folder",
   },
-  /** « Set ▾ ». */
+  /** « Set ▾ », the set in use's menu. */
   menu: {
     trigger: "Set",
     copied: (what: string) => `${what} copied`,
@@ -63,7 +72,6 @@ export const sets = {
     titleWhat: "Title",
     duplicate: "Duplicate",
     duplicateHint: "A copy of this set, yours to edit: reword a question, correct what it expects, add or remove questions",
-    edit: "Edit questions",
     olderHint: "Earlier versions of the lead's sets, kept with their sessions",
     olderShown: (n: number) => `Older versions shown (${n})`,
     showOlder: (n: number) => `Show older versions (${n})`,
@@ -84,19 +92,36 @@ export const sets = {
   thread: {
     title: "A set from a conversation",
     description: (name: string) =>
-      `Paste the id of one of ${name}'s threads, as the chat's header shows it. Its messages, in order, become the set's questions, each with the screen it was sent from; ${name}'s answers there are kept as the set's recorded session, on the thread's model, never asked again. A new session in conversation mode replays the questions in one conversation. Code reads the thread: no model is called.`,
+      `Paste the id of one of ${name}'s threads, as the chat's header shows it, and preview it. Its messages, in order, become the set's questions, each with the screen it was sent from; ${name}'s answers there are kept as the set's recorded session, on the thread's model, never asked again. Code reads the thread: no model is called.`,
     label: "Chat thread id",
     placeholder: "chat-30bd8410804d4e71a76ea42210b81965",
     shape: "A thread id reads chat- then 32 hex digits.",
+    preview: "Preview",
+    previewing: "Reading the thread…",
     refused: (error: string) => `Not taken: ${error}`,
-    submit: "Make set",
+    questions: (n: number) => `${n} ${n === 1 ? "question" : "questions"}, as the set will hold them`,
+    answered: "answered",
+    notAnswered: (status: string) => `no answer (${status})`,
+    name: "Set name",
+    namePlaceholder: "The thread's title",
+    submit: "Create set",
   },
   edit: {
-    title: (name: string) => `Edit the questions of ${name}`,
+    title: (name: string) => `Edit ${name}`,
+    viewTitle: (name: string) => `${name} (read-only)`,
     description:
-      "A question's words become literal once edited. Expected figures one per line as label = value, cites as type ids | label (a module by its name alone). A question with no tool named is scored on its figures and cites only. Its sessions are scored on the set as it is now.",
+      "Change anything, then Save once: the set is checked whole (the format, then the system under test's words) and written in one step. A question's words become literal once edited. Expected figures one per line as label = value, cites as type ids | label.",
+    readOnly: "The lead's set: read-only so its sessions stay comparable. Duplicate it to edit a copy.",
+    conversation: "A set from a conversation keeps its questions (its messages): rename or move it only.",
+    duplicate: "Duplicate to edit",
+    name: "Set name",
+    namePlaceholder: "No title: its id names it",
+    folder: "Folder",
+    questions: (n: number) => `${n} ${n === 1 ? "question" : "questions"}`,
+    layer: (id: string) => `${id}: layer`,
     follows: (id: string) => `follows ${id}`,
-    save: "Save",
+    up: (id: string) => `Move ${id} up`,
+    down: (id: string) => `Move ${id} down`,
     remove: (id: string) => `Remove ${id}`,
     question: (id: string) => `${id}: the question`,
     figures: (id: string) => `${id}: expected figures`,
@@ -107,6 +132,46 @@ export const sets = {
     followsLabel: "follows",
     alone: "nothing: asked alone",
     add: "Add question",
+    made: "How it was made",
+    save: "Save set",
+    saving: "Saving…",
+    unchanged: "Nothing changed",
+    refused: "Not saved:",
+  },
+  /** The generator's dialog: the system under test's inputs, then the model, the prompt, the folder. */
+  generator: {
+    title: "Generate a question set",
+    description: (name: string) =>
+      `Aim the set with ${name}'s inputs, pick the model that writes and its parameters, read the prompt exactly as it will be sent, then generate. Code picks the subjects and computes what a right answer holds; the model only words the questions.`,
+    inputs: "What the set asks about",
+    model: "Model",
+    modelLabel: "The model that writes the questions",
+    modelOption: (provider: string, model: string) => `${provider} · ${model}`,
+    defaultModel: "default",
+    refusedModel: (why: string) => `Cannot write now: ${why}`,
+    params: "Parameters",
+    folder: "Lands in",
+    prompt: "The prompt",
+    promptHint:
+      "Rendered on today's data with these inputs, as it will be sent, no model called. To a cloud model, personal data is masked on the way out (hard rule 12).",
+    show: "Show the prompt",
+    refresh: "Show it again",
+    stale: "The inputs changed since: show it again",
+    reading: "Reading the state…",
+    call: "Call",
+    callQuestion: (index: number, angle: string | null, layer: string | null, follows: number | null) =>
+      `Question ${index} · ${angle ?? "?"} · ${layer ?? "?"}${follows !== null ? ` · after ${follows}` : ""}`,
+    callTitle: "The set's title (the questions go where it says)",
+    calls: (n: number) => `${n} ${n === 1 ? "call" : "calls"} for the questions, then one for the title`,
+    shortfall: (layer: string, asked: number, got: number) => `${layer}: ${got} of ${asked} (the data holds no more)`,
+    schema: (name: string) => `answers as ${name}`,
+    role: { system: "System", user: "User", assistant: "Assistant" } as Record<string, string>,
+    submit: "Generate",
+    starting: "Starting…",
+    running: "A set is being written: wait for it",
+    written: "Written: it opens in the workbench",
+    failed: "Failed",
+    refused: "Not started:",
   },
   /** What the last import or conversation made, said above the workbench while its set is in use. */
   status: {

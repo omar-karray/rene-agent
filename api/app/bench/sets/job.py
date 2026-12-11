@@ -23,6 +23,10 @@ class JobView(BaseModel):
     running: bool
     set: str | None  # the set this run writes (or wrote)
     settings: dict[str, Any] | None  # as the target's settings dump
+    provider: str | None = None  # the model that writes it, and its parameters
+    model: str | None = None
+    params: dict[str, float] = {}
+    folder: str | None = None  # where it lands
     started_at: datetime | None
     seconds: float | None
     steps: list[StepView]
@@ -36,6 +40,9 @@ class SetJob:
         self.task: asyncio.Task[Any] | None = None
         self.set: str | None = None
         self.settings: GenSettings | None = None
+        self.writer: tuple[str, str] | None = None
+        self.params: dict[str, float] = {}
+        self.folder: str | None = None
         self.started_at: datetime | None = None
         self.error: str | None = None
         self.steps: dict[Step, StepView] = {}
@@ -47,8 +54,16 @@ class SetJob:
     def busy(self) -> bool:
         return self.task is not None and not self.task.done()
 
-    def begin(self, set_id: str, settings: GenSettings) -> None:
+    def begin(
+        self,
+        set_id: str,
+        settings: GenSettings,
+        writer: tuple[str, str] | None = None,
+        params: dict[str, float] | None = None,
+        folder: str | None = None,
+    ) -> None:
         self.set, self.settings, self.error = set_id, settings, None
+        self.writer, self.params, self.folder = writer, dict(params or {}), folder
         self.started_at = datetime.now(UTC)
         self._t0, self._t1 = time.perf_counter(), None
         self.steps = {s: StepView(node=s, status="waiting") for s in STEPS}
@@ -71,6 +86,10 @@ class SetJob:
             running=self.busy,
             set=self.set,
             settings=None if self.settings is None else self.settings.model_dump(mode="json"),
+            provider=self.writer[0] if self.writer else None,
+            model=self.writer[1] if self.writer else None,
+            params=self.params,
+            folder=self.folder,
             started_at=self.started_at,
             seconds=seconds,
             steps=list(self.steps.values()) or [StepView(node=s, status="waiting") for s in STEPS],

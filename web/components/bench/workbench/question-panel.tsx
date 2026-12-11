@@ -13,6 +13,7 @@ import { QuestionNotes } from "../notes/question-notes";
 import { useTarget } from "../target";
 import { askedIn, costOf, IconAction, notAnswered, STATUS_TONE, type PaneSession } from "./question-parts";
 import { VerdictChip } from "./verdict-chip";
+import { ActionHint } from "../action-hint";
 
 const W = BENCH.workbench.panel;
 const Q = BENCH.workbench.question;
@@ -79,12 +80,13 @@ function ChatSection({
             {chat.pending}
           </span>
         ) : latest ? (
-          <span
-            className={cn("tabular-nums", STATUS_TONE[latest.status])}
-            title={latest.error ?? [latest.provider, latest.model, latest.variant].filter(Boolean).join(" · ")}
-          >
-            {costOf(latest, conversing)}
-          </span>
+          <ActionHint hint={latest.error ?? [latest.provider, latest.model, latest.variant].filter(Boolean).join(" · ")}>
+            <span
+              className={cn("tabular-nums", STATUS_TONE[latest.status])}
+            >
+              {costOf(latest, conversing)}
+            </span>
+          </ActionHint>
         ) : (
           <span className="text-muted-foreground">{Q.notAsked}</span>
         )}
@@ -129,17 +131,23 @@ export function QuestionPanel({
         <Badge variant="outline" className="text-[10px]">
           {question.layer}
         </Badge>
-        <span className="min-w-0 truncate font-mono text-[11px] text-muted-foreground" title={Q.angle}>
-          {question.angle}
-        </span>
-        {question.conversation && (
-          <span className="shrink-0 font-mono text-[10px] text-muted-foreground" title={Q.followUp(question.follows)}>
-            ↳ {question.follows}
+        <ActionHint hint={Q.angle}>
+          <span className="min-w-0 truncate font-mono text-[11px] text-muted-foreground">
+            {question.angle}
           </span>
+        </ActionHint>
+        {question.conversation && (
+          <ActionHint hint={Q.followUp(question.follows)}>
+            <span className="shrink-0 font-mono text-[10px] text-muted-foreground">
+              ↳ {question.follows}
+            </span>
+          </ActionHint>
         )}
-        <Button size="icon-sm" variant="ghost" className="ml-auto text-muted-foreground" aria-label={W.close} title={W.closeHint} onClick={onClose}>
-          <X aria-hidden />
-        </Button>
+        <ActionHint hint={W.closeHint} keys="Esc">
+          <Button size="icon-sm" variant="ghost" className="ml-auto text-muted-foreground" aria-label={W.close} aria-keyshortcuts="Escape" onClick={onClose}>
+            <X aria-hidden />
+          </Button>
+        </ActionHint>
       </header>
       <div className="scroll-thin min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
         <QuestionNotes
