@@ -14,11 +14,10 @@ import {
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { actionTitle, READ_ONLY_TITLE } from "@/lib/account";
 import { ofSession, type SessionActivity } from "@/lib/bench-activity";
-import { sessionFigures } from "@/lib/bench-sessions";
+import { canOpenIn, otherChat, sessionFigures } from "@/lib/bench-sessions";
 import { SLOTS, type Slot } from "@/lib/bench-workbench";
 import { cn } from "@/lib/utils";
 import { READ_ONLY_HOVER, useCanAct } from "@/app/console/_components/can-act";
-import { ActivityDot } from "../activity";
 import { benchApi, type SessionRow } from "../api";
 import { BENCH } from "../dictionary";
 import { GradeIcon } from "../grading/grade-icon";
@@ -32,7 +31,7 @@ const WHEN = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: 
  * « Edit sessions » (the owner's round 1, 2026-12-11): every session of the set, in a side sheet, newest worked on first
  * (the API's order). Each says its name and description, its model and mode, when it was made, where it runs, and its
  * results as the API counts them (answered of the set, not answered, code's verdicts, the PO's grades and their mean).
- * Each opens in chat A or chat B, and from its « ⋯ » is renamed and described in place, copied, exported, or deleted
+ * Each opens in chat A or chat B (never in both: the other chat's session is offered disabled), and from its « ⋯ » is renamed and described in place, copied, exported, or deleted
  * after a confirmation in its own row (a running session is stopped first). The figures move as the list is read again.
  */
 
@@ -119,7 +118,6 @@ export function SessionItem({
   return (
     <li className="space-y-1.5 rounded-lg border p-3 text-xs" aria-label={row.name}>
       <div className="flex min-w-0 items-center gap-2">
-        <ActivityDot activity={live} />
         {editing === "name" ? (
           <SessionEdit session={row} field="name" onDone={() => setEditing(null)} />
         ) : (
@@ -139,8 +137,8 @@ export function SessionItem({
               key={slot}
               size="xs"
               variant="outline"
-              disabled={inChat[slot] === row.id}
-              title={inChat[slot] === row.id ? W.alreadyIn(slot) : W.openInHint(slot)}
+              disabled={inChat[slot] === row.id || !canOpenIn(slot, row.id, inChat)}
+              title={inChat[slot] === row.id ? W.alreadyIn(slot) : !canOpenIn(slot, row.id, inChat) ? W.inOther(otherChat(slot)) : W.openInHint(slot)}
               className={READ_ONLY_HOVER}
               onClick={() => onOpenIn(slot, row.id)}
             >
