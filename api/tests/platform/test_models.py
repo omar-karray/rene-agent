@@ -23,6 +23,7 @@ from fastapi.testclient import TestClient
 
 from app.analysis.graphs import pipeline
 from app.analysis.graphs.runner import run_analysis
+from app.assistant.memory.budget import ContextBudget
 from app.assistant.turn import run_turn
 from app.console.eval_scores import latest_scores
 from app.console.graphs import GRAPHS
@@ -39,7 +40,7 @@ from tests.analysis.support.fakes import (
     reading,
 )
 from tests.assistant.support.api import connect
-from tests.assistant.support.chat import STOP, Chat
+from tests.assistant.support.chat import STOP, WIDE_WINDOW, Chat
 from tests.platform.support.models import (
     KEYED_ENV,
     LOCAL_ENV,
@@ -174,7 +175,8 @@ def test_a_chat_turn_runs_on_the_pos_choice_else_the_console_default() -> None:
     ) -> tuple[Chat, ScriptedToolModel]:
         chat = Chat(STOP, answer_json(ANSWER))
         other = ScriptedToolModel(script=[STOP, answer_json(ANSWER)])
-        context = replace(chat.context(), router=listed(rows, local=chat.model, mistral=other))
+        router = listed(rows, local=chat.model, mistral=other)  # its models declare no window: the settings'
+        context = replace(chat.context(), router=router, budget=ContextBudget(window=WIDE_WINDOW))
 
         question = "Où en est la demande 999 ?"
         asyncio.run(run_turn(context, "chat-test", question, chosen=chosen, chosen_model=model))

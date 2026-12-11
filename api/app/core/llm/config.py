@@ -95,6 +95,21 @@ Quirk = Literal["strip_thought", "recover_tool_calls"]
 
 
 @dataclass(frozen=True)
+class ModelLimits:
+    """What one model holds, as the console's catalog declares it (ADR-121): its context window and its
+    maximum output, in tokens; None when the catalog does not say (an `.env` model never imported, a test)."""
+
+    context: int | None = None
+    max_output: int | None = None
+
+    @property
+    def output_cap(self) -> int:
+        """The most a call to this model may write: the cap every client sends (`MAX_OUTPUT_TOKENS`), lower
+        when the model itself writes less. What a call keeps free of its window for the answer (ADR-061)."""
+        return min(self.max_output or MAX_OUTPUT_TOKENS, MAX_OUTPUT_TOKENS)
+
+
+@dataclass(frozen=True)
 class ProviderConfig:
     """One provider as a client needs it. `name` is its id: `local` and `mistral` from the environment, any
     catalog id (`google-ai-studio`) for one added in the console (ADR-121).
@@ -120,6 +135,9 @@ class ProviderConfig:
     quirks: tuple[Quirk, ...] = ()  # the current model's (`model`): set per client by the router
     # each catalog model's quirks, read by the router when it builds that model's client
     model_quirks: Mapping[str, tuple[Quirk, ...]] = field(default_factory=dict, hash=False)
+    limits: ModelLimits = ModelLimits()  # the current model's (`model`): set per client by the router
+    # each catalog model's window and output cap, read by the router like the quirks (`LLMRouter.limits`)
+    model_limits: Mapping[str, ModelLimits] = field(default_factory=dict, hash=False)
 
     @property
     def privacy(self) -> Privacy:

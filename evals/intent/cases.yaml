@@ -4,8 +4,10 @@
 # Each case: `id`, `why` (what it tests, and why this label), `message` (her words), `kind` (what_if, docs,
 # change, question) and, for a what-if, `simulation`: `simulate_ranking`'s arguments exactly as the read must
 # give them (a request by its key; only the levers she says). Optional: `before` (her message before, for a
-# follow-up), `selection` (the key on her screen) and `designated` (the keys code resolved; default: the keys
-# written in her message). The keys are only keys here: the router never reads the data (rule 11).
+# follow-up), `selection` (the key on her screen), `designated` (the keys code resolved; default: the keys
+# written in her message) and, for a question, `about` (`ranking` or `bug_triage`: the list code reads first;
+# absent: null, which every other case expects). The keys are only keys here: the router never reads the data
+# (rule 11).
 #
 # Written by the builder for the lead's first run; the lead confirms or corrects the labels (the bench's rule:
 # a label is the lead's).
@@ -236,6 +238,91 @@ cases:
   - id: q-methode-hausse
     why: "René's method (when a theme is rising), not his docs: a threshold of his own rules (golden method q02)."
     message: "Qu'est-ce qui fait qu'un thème compte comme en hausse, chez toi ?"
+    kind: question
+  # ── about: a question whose answer is the ranking itself or the bugs' triage (read_intent v5, rev 2 layer 3).
+  # Code reads that list first on this word, so a look-alike read as one costs a prefetch nobody needed:
+  # the look-alikes below, and every case above without `about`, expect null. Held out from the prompt's
+  # examples (none repeats one with a word swapped). Written by the builder; the labels are the lead's to
+  # confirm.
+  - id: ab-rank-top
+    why: "The head of the ranking, asked plainly (golden g-rank-top3's kind): the list itself is the answer."
+    message: "Quelles sont les cinq demandes les mieux placées en ce moment ?"
+    kind: question
+    about: ranking
+  - id: ab-rank-commencer
+    why: "« By what should we start »: what comes first in the plan, no request named."
+    message: "Par quoi l'équipe devrait-elle commencer ce trimestre ?"
+    kind: question
+    about: ranking
+  - id: ab-rank-coupe
+    why: "The cut line of the next sprint: a fact of the ranking as a whole (golden g-rank-cut-line's kind)."
+    message: "Jusqu'où va la ligne de coupe du prochain sprint ?"
+    kind: question
+    about: ranking
+  - id: ab-rank-sous-ligne
+    why: "The first request left out: Gemma answered it with no tool at all (golden g-rank-first-out, 2026-12-11)."
+    message: "Quelle est la première demande qui reste sous la ligne ?"
+    kind: question
+    about: ranking
+  - id: ab-rank-derriere
+    why: "A follow-up on a rank (golden g-rank-next's kind): « the one just behind » is the next row of the ranking, not the request named before."
+    message: "Et celle qui vient juste derrière ?"
+    before: "Pourquoi REQ-240 est-elle troisième ?"
+    designated: [REQ-240]
+    kind: question
+    about: ranking
+  - id: ab-rank-livre
+    why: "What the next sprint delivers, by the plan: Gemma read two objects instead of the ranking (golden g-rank-cut-line, 2026-12-11)."
+    message: "Qu'est-ce qu'on livre au prochain sprint, d'après le plan ?"
+    kind: question
+    about: ranking
+  - id: ab-bug-corriger
+    why: "Which bugs first: the triage's order (golden g-rank-bugs-worst's kind, answered with no tool on 2026-12-11)."
+    message: "Quels bugs faut-il corriger en premier ?"
+    kind: question
+    about: bug_triage
+  - id: ab-bug-s1
+    why: "The worst severity asked for: the triage lists the S1 first."
+    message: "Y a-t-il des bugs S1 en ce moment ?"
+    kind: question
+    about: bug_triage
+  - id: ab-bug-ordre
+    why: "The order of the open bugs, in words of the PO's own."
+    message: "Dans quel ordre traiter les bugs ouverts ?"
+    kind: question
+    about: bug_triage
+  - id: ab-bug-critique
+    why: "The single worst bug: still the head of the triage, typed casually."
+    message: "C'est quoi le bug le plus critique aujourd'hui ?"
+    kind: question
+    about: bug_triage
+  - id: ab-not-tendance
+    why: "Look-alike: « prendre de l'ampleur » is a theme's trend, not the ranking of requests."
+    message: "Quels thèmes prennent de l'ampleur depuis deux semaines ?"
+    kind: question
+  - id: ab-not-score
+    why: "Look-alike: one request's own RICE score, which its own read gives; no list to read first."
+    message: "Quel score RICE a REQ-133 ?"
+    kind: question
+  - id: ab-not-place
+    why: "Look-alike: one named request's place; its own read says its position and the cut line."
+    message: "À quelle place est REQ-127 dans le plan ?"
+    kind: question
+  - id: ab-not-methode-ordre
+    why: "Look-alike: how René orders the requests is his method (get_method), not the ranking."
+    message: "Comment tu ordonnes les demandes entre elles ?"
+    kind: question
+  - id: ab-not-methode-bugs
+    why: "Look-alike: how the bugs' order is decided is his method, not the triage list."
+    message: "Explique-moi comment se décide l'ordre des bugs."
+    kind: question
+  - id: ab-not-compte-bugs
+    why: "Look-alike: a count of bugs to sort is count_items' (status new, owner 2026-12-08); the triage list would show every bug and invite a wrong total."
+    message: "Combien de bugs restent à trier ?"
+    kind: question
+  - id: ab-not-un-bug
+    why: "Look-alike: the customers' words on one named bug: that bug's read, not the triage."
+    message: "Que disent les clients du bug REQ-152 ?"
     kind: question
   - id: docs-ou-regler
     why: "Where a setting lives in René's console: his docs, the counterpart of the method cases above."

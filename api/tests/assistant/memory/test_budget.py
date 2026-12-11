@@ -1,5 +1,5 @@
-"""René's context budget (René v2 P1, ADR-061): tokens estimated by a written rule, the newest kept, every
-block reported. Pure: no model ever counts."""
+"""René's context budget (René v2 P1, ADR-061): tokens estimated by a written rule, each call's window read
+per model and its room enforced, every block reported. Pure: no model ever counts."""
 
 from typing import Any
 
@@ -8,12 +8,16 @@ import pytest
 from app.assistant.memory.budget import (
     BLOCKS,
     CHARS_PER_TOKEN,
+    DEFAULT_WINDOW,
     ContextBudget,
+    ContextOverflow,
+    Window,
     abridge,
+    check_room,
     estimate_tokens,
     fit_levels,
-    fit_newest,
     measure,
+    resolve_window,
 )
 
 # A request as `get_object` renders it (`readers.objects.fetch_request`), cut to what the tests need.
@@ -65,20 +69,46 @@ def test_the_budget_of_the_plan() -> None:
         4000,
         8000,
     )
-    assert budget.window is None
+    assert budget.window is None and budget.fit is None
 
 
-def test_the_newest_items_that_fit_are_kept_in_order_the_rest_counted_as_cut() -> None:
-    kept, cut = fit_newest(["a" * 40, "b" * 40, "c" * 40], estimate_tokens, limit=20)
-    assert (kept, cut) == (["b" * 40, "c" * 40], 1)
+# ── The window: the model's, the settings', the default; the room it leaves (ADR-061) ───────────────
 
 
-def test_the_newest_item_is_kept_even_alone_over_the_limit() -> None:
-    """Cutting the newest exchange or result would leave the model without what it is asked about: it stays,
-    and the report says the block is over."""
-    kept, cut = fit_newest(["a" * 40, "b" * 400], estimate_tokens, limit=20)
-    assert (kept, cut) == (["b" * 400], 1)
-    assert fit_newest([], estimate_tokens, limit=20) == ([], 0)
+def test_the_window_is_the_model_s_then_the_settings_then_the_default() -> None:
+    """One stack runs several models: the chosen model's own window wins (its catalog entry), then
+    `CONTEXT_WINDOW`, then LM Studio's default loaded context."""
+    assert resolve_window(32_768, 16_384, 2000) == Window(32_768, "model", 2000)
+    assert resolve_window(None, 16_384, 2000) == Window(16_384, "settings", 2000)
+    assert resolve_window(None, None, 2000) == Window(DEFAULT_WINDOW, "default", 2000)
+    assert DEFAULT_WINDOW == 8192
+
+
+def test_the_room_is_the_window_less_the_output_and_a_quarter_of_the_rest() -> None:
+    """chars/4 runs about 18 % under Gemma's count (3.28 characters a token, measured): an estimate within a
+    room of three quarters of what the output leaves stays within the window down to 3 characters a token."""
+    window = Window(8192, "default", 2000)
+    assert (window.margin, window.room) == (1548, 4644)
+    assert Window(32_768, "model", 2000).room == 23_076
+    assert Window(1000, "model", 2000).room == 0  # an output cap over the window leaves no room, never < 0
+
+
+def test_a_budget_for_its_model_keeps_the_settings_window_as_its_fallback() -> None:
+    budget = ContextBudget(window=16_384)
+    assert budget.for_model(None, 2000).fit == Window(16_384, "settings", 2000)
+    assert budget.for_model(65_536, 1000).fit == Window(65_536, "model", 1000)
+
+
+def test_a_call_over_its_room_raises_and_says_whether_a_fresh_thread_would_fit() -> None:
+    budget = ContextBudget().for_model(8192, 2000)  # room 4,644
+    check_room("agent", 4644, 3000, budget)  # exactly the room: it fits
+    with pytest.raises(ContextOverflow) as long:
+        check_room("agent", 4645, 3000, budget)
+    assert not long.value.fresh and long.value.window.room == 4644
+    with pytest.raises(ContextOverflow) as small:
+        check_room("agent", 5000, 4700, budget)
+    assert small.value.fresh  # its instructions, tools and question alone are over
+    check_room("agent", 99_999, 99_999, ContextBudget())  # no model resolved: nothing enforced
 
 
 def test_a_call_s_report_holds_every_block_its_total_and_what_is_over() -> None:
@@ -96,15 +126,16 @@ def test_a_call_s_report_holds_every_block_its_total_and_what_is_over() -> None:
     assert report["total"] == 6650
     assert report["over"] == ["instructions", "results"]  # instructions and tools share their 1,500
     assert report["cut"] == {"results": 1}
-    assert report["window"] is None and report["window_warning"] is False
+    assert report["window"] is None and report["room"] is None and report["window_warning"] is False
 
 
-def test_the_window_warns_before_the_server_would_cut() -> None:
-    budget = ContextBudget(window=8192)
-    assert measure("answer", {"results": 6000}, cut={}, budget=budget)["window_warning"] is False
-    report = measure("answer", {"results": 6600}, cut={}, budget=budget)
-    assert report["window_warning"] is True and report["window"] == 8192
-    assert report["over"] == ["results"]  # 6,600 is over the results' 4,000, not over the total's 8,000
+def test_a_report_says_the_window_its_source_the_room_and_warns_near_it() -> None:
+    budget = ContextBudget().for_model(None, 2000)  # the default 8,192: room 4,644, warned from 3,715
+    assert measure("answer", {"results": 3700}, cut={}, budget=budget)["window_warning"] is False
+    report = measure("answer", {"results": 3800}, cut={}, budget=budget, kept={"history": 0})
+    assert report["window_warning"] is True
+    assert (report["window"], report["window_source"], report["output"]) == (8192, "default", 2000)
+    assert (report["margin"], report["room"], report["kept"]) == (1548, 4644, {"history": 0})
 
 
 def test_a_total_over_the_budget_is_reported() -> None:

@@ -1,4 +1,4 @@
-<!-- version: 4 -->
+<!-- version: 5 -->
 <!-- v1 (TC.36, ADR-106, 2026-12-09): the router's read, one structured call at the turn's entry when code's own
      rules (`hints.code_intent`) do not read the message. Four intents, a closed list (what_if, docs, change,
      question), a confidence (high, medium, low) and, for a what-if, `simulate_ranking`'s own arguments. Why:
@@ -42,6 +42,16 @@
      seed/, evals/ and docs/). The read now also runs inside a skill when writes are on
      (`graph/read_intent.py`). eval delta: to measure (`make eval-intent` and the phrasing set, both
      providers, on the owner's word). -->
+<!-- v5 (2026-12-11, rev 2 layer 3, « L3 context fit »): a `question` also says what it is `about`: `ranking`
+     (the ranking itself: the order of the requests, what comes first, the next sprint, the cut line, the rank
+     next to another) or `bug_triage` (which bugs first, the most severe), else null. Code reads that list
+     first, as a prefetch (`intent.about_call`, `graph/read_intent.py`): the golden ranking set on Gemma 4
+     (2026-12-11) answered « quelle demande est juste sous la ligne de coupe ? » and « quels bugs traiter en
+     priorité ? » with no tool, and « qu'est-ce qui rentre dans le prochain sprint ? » with one object read. A
+     short rubric with its look-alikes (a theme's trend, one request's own score or place, a count of bugs, his
+     method) and eight invented examples (REQ-958, grep-checked absent from seed/, evals/ and docs/). The kinds
+     and their rules are unchanged. eval delta: to measure (`make eval-intent`: 16 new `about` cases, the
+     runner scores `about`; the golden ranking set), on the lead's run. -->
 <!-- system -->
 Tu lis le message de la Product Owner (la PO) de Cadenza avant que René, son copilote, y réponde, et tu dis
 ce qu'elle veut, selon le schéma JSON imposé. Tu ne réponds pas à sa question : selon ta lecture, le code
@@ -106,6 +116,21 @@ n'est écrite ni désignée (elle la nomme par son titre) : `simulation` à null
 `simulation` est null. N'invente jamais une clé : un `REQ-<n>` vient de son message, des objets désignés ou de
 la sélection.
 
+## Le sujet d'une question (`about`, seulement pour `question`)
+
+Quand la réponse à sa question est une liste que le code classe, dis laquelle ; le code la lit avant René.
+
+- `ranking` : la question porte sur **le classement lui-même** : l'ordre des demandes, celles qui viennent
+  en premier, le haut du classement, ce qui entre dans le prochain sprint, la ligne de coupe, la demande juste
+  avant ou juste après une autre dans le classement.
+- `bug_triage` : la question porte sur **le tri des bugs** : quels bugs traiter d'abord, les plus graves,
+  l'ordre des bugs ouverts.
+- null : tout le reste, même avec un mot qui ressemble : la tendance d'un thème (« ce qui monte »), le score
+  RICE, la catégorie ou la place d'**une** demande nommée (sa propre fiche le dit), un bug précis, les bugs
+  d'un module, un nombre de bugs, sa méthode (« comment tu classes… », « comment tu tries les bugs ? »).
+
+Pour les trois autres intentions, `about` est null.
+
 ## La confiance (`confidence`)
 
 - `high` : le message dit clairement une intention.
@@ -132,6 +157,14 @@ la sélection.
 - « Comment tu décides qu'une demande passe en Could ? » → `question`, `high` (sa méthode).
 - « Quelle part de la capacité tu gardes pour les bugs ? » → `question`, `high` (sa méthode).
 - « REQ-938 en Must ? » → `question`, `low` : lire sa catégorie ou supposer un changement, les deux se valent.
+- « Quelles demandes ouvrent la marche du classement ? » → `question`, `high`, `about` : `ranking`.
+- « Qu'est-ce qui suit REQ-958 dans le classement ? » → `question`, `high`, `about` : `ranking`.
+- « Qui reste dehors, juste après la ligne de coupe ? » → `question`, `high`, `about` : `ranking`.
+- « Quels bugs passent avant les autres ? » → `question`, `high`, `about` : `bug_triage`.
+- « Quel est le score RICE de REQ-958 ? » → `question`, `high`, `about` : null (une seule demande).
+- « Quels thèmes gagnent du terrain ? » → `question`, `high`, `about` : null (une tendance).
+- « Combien de bugs ont été signalés ce mois-ci ? » → `question`, `high`, `about` : null (un nombre).
+- « Comment tu tries les bugs ? » → `question`, `high`, `about` : null (sa méthode).
 
 Rends uniquement l'objet JSON demandé.
 <!-- user -->

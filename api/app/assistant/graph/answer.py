@@ -37,7 +37,8 @@ from app.domain.keys import linked_names
 
 def turn_usage(spent: Sequence[Tokens | None], window: int | None = None) -> dict[str, int | None]:
     """The turn's token usage, from what each of its model calls reported: sums and a maximum, by code;
-    `window`: the model's context length from the settings (null: unknown)."""
+    `window`: the context window the turn's calls were fitted in (the model's, the settings' or the default,
+    ADR-061; null: none resolved)."""
     total = total_tokens(spent)
     known = None if total is None else [t["input_tokens"] for t in spent if t is not None]
     return {
@@ -45,7 +46,7 @@ def turn_usage(spent: Sequence[Tokens | None], window: int | None = None) -> dic
         "output_tokens": None if total is None else total["output_tokens"],
         "calls": len(spent),
         "context_tokens": max(known) if known else None,  # the largest prompt: how full the context got
-        "context_window": window,  # `Settings.context_window`: no provider tells it cheaply
+        "context_window": window,  # the window the calls were fitted in: no provider tells it cheaply
     }
 
 
@@ -114,10 +115,11 @@ async def answer(state: AssistantState, runtime: Context) -> AssistantState:
     ctx = runtime.context
     seen = citable(state)
     sections = section_names(state)
-    allowed = allowed_figures(state, ctx.demo_now, ctx.budget)
+    built = answer_view(state, ctx.demo_now, ctx.budget, skill=active_skill(state, ctx.toolset))
+    view, report = built.messages, built.report
+    allowed = allowed_figures(state, ctx.demo_now, built.fitted)
     await status(ctx, "answering")
     spent = list(state.get("spent", []))
-    view, report = answer_view(state, ctx.demo_now, ctx.budget, skill=active_skill(state, ctx.toolset))
     log_budget(report, ctx.run_id)
     # A drafted story's card is the story: the answer only introduces it. What it announces, the turn's
     # tools made (rev 2 rule 3).
@@ -152,7 +154,8 @@ async def answer(state: AssistantState, runtime: Context) -> AssistantState:
         **(fallback_details(state) if result is None else {}),
     }
     # A fallback is code's: no model answer to count.
-    usage = None if result is None else turn_usage(spent, ctx.budget.window)
+    window = None if ctx.budget.fit is None else ctx.budget.fit.size
+    usage = None if result is None else turn_usage(spent, window)
     said = await say(ctx, state["turn"], shown, usage)
     out: AssistantState = {**said, "budget_log": [*state.get("budget_log", []), report]}
     return {**out, "offered_draft": offered} if offered is not None else out

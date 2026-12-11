@@ -380,12 +380,14 @@ def test_the_oldest_exchanges_are_left_out_over_the_history_budget() -> None:
     assert "Premier" not in repr(chat.model.seen[-1]) and "Deuxième" in repr(chat.model.seen[-1])
 
 
-def test_the_window_from_the_settings_warns_and_reaches_the_usage(caplog: pytest.LogCaptureFixture) -> None:
-    chat = FocusChat(STOP, STOP, answer_json("Bonjour."), budget=ContextBudget(window=1000))
-    with caplog.at_level("WARNING"):
-        outcome = chat.ask("Bonjour")
+def test_the_window_from_the_settings_applies_when_the_model_declares_none() -> None:
+    """ADR-061: the chosen model's own window first; a model the catalog says nothing of runs in
+    `CONTEXT_WINDOW`'s, reported per call and in the turn's usage."""
+    chat = FocusChat(STOP, STOP, answer_json("Bonjour."), budget=ContextBudget(window=48_000), window=None)
+    outcome = chat.ask("Bonjour")
 
-    assert all(c["window_warning"] for c in chat.stats(outcome.run_id)["context"][:1])
-    assert "of the model's 1000-token window" in caplog.text
+    calls = chat.stats(outcome.run_id)["context"]
+    assert {(c["window"], c["window_source"]) for c in calls} == {(48_000, "settings")}
+    assert all(c["total"] <= c["room"] for c in calls)
     usage = next(e for e in chat.events if e["type"] == "usage")
-    assert usage["context_window"] == 1000
+    assert usage["context_window"] == 48_000

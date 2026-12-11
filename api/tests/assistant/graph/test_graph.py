@@ -29,6 +29,7 @@ from tests.assistant.support.chat import (
     DEMO_NOW,
     STOP,
     THREAD,
+    WIDE_WINDOW,
     Blocking,
     Chat,
     Collide,
@@ -333,7 +334,7 @@ def test_the_usage_sums_every_model_call_of_the_turn_including_a_refused_attempt
         "output_tokens": 3 + 20 + 2 + 30 + 25,
         "calls": 5,
         "context_tokens": 1750,  # the largest prompt of one call, not a sum
-        "context_window": None,  # no provider tells it cheaply
+        "context_window": WIDE_WINDOW,  # no provider tells it cheaply
     }
     assert chat.kinds()[-2:] == ["answer", "usage"]  # the turn's last event
     thread = asyncio.run(read_thread(chat.context(), THREAD))

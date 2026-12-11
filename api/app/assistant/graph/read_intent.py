@@ -2,6 +2,8 @@
 
     prepare ─ read_intent ─┬─ tools ─ answer     a what-if: code runs `simulate_ranking` with the arguments
                            │                     read; René's docs: code runs his docs search with her message
+                           ├─ tools ─ agent …    a question about the ranking or the bugs' triage: code reads
+                           │                     that list first (a prefetch), then the agent loop
                            └─ agent ⇄ tools …    a change to propose, a question, or a read that does not hold
 
 A router step, not a second agent: one read (`app/assistant/intent.py`: code's rules first, else one
@@ -9,7 +11,11 @@ structured call on the turn's own provider and model), then code decides. On a c
 tool: its call is code's (`pending` marked `by_code`), the `tools` node runs it like any call (chip, refs,
 focus) and sends the turn to `answer`, whose check holds as on every turn; a call that fails there goes back
 to the agent loop. A change keeps the agent loop with a trusted note in `<contexte_ecran>` naming the write
-tools bound (writes on); a question is the loop as it was.
+tools bound (writes on); a question is the loop as it was, but a question the read says is `about` the ranking
+or the bugs' triage gets that list read by code first (`intent.about_call`, marked `prefetch`: its id `pre-…`,
+its chip `auto`, no round of the model's), then the loop: Gemma answered such questions with no tool or with
+one object read (golden ranking set, 2026-12-11). Not inside a skill: the skill leads its tools. The read's
+model call is fitted in its window like every call (`views.intent_report`, ADR-061).
 
 **The reading is what the write tools go by** (rev 2 rule 1, ADR-112): code no longer reads the PO's wording
 to allow a proposal or a story; whether the PO asks for a change is this read of their own words
@@ -37,7 +43,9 @@ from app.assistant.intent import (
     Asked,
     Reading,
     Route,
+    about_call,
     code_call_args,
+    intent_messages,
     intent_record,
     read_by_code,
     read_by_model,
@@ -47,6 +55,7 @@ from app.assistant.memory.focus import focus_of, ref_of
 from app.assistant.refs import TYPE_LABEL, ObjectRef
 from app.assistant.tools.sets.toolset import ToolSet
 from app.assistant.tools.tool import Tool
+from app.assistant.views import intent_report, log_budget
 
 INTENT_SETS = frozenset({"v2"})  # the tool sets the router serves: its paths call v2's tools
 
@@ -140,7 +149,11 @@ async def read_intent(state: AssistantState, runtime: Context) -> AssistantState
     bound = bound_tools(ctx.toolset, ctx.writes, skill)
     asked, allowed = asked_of(state)
     reading = read_by_code(asked)
+    reports: list[dict[str, Any]] = []
     if reading is None:
+        # the read is a model call: fitted in its window like the others (ADR-061), reported with them
+        reports.append(intent_report(intent_messages(asked), ctx.budget))
+        log_budget(reports[-1], ctx.run_id)
         await status(ctx, "thinking")  # the read takes a model call: the PO sees René at work
         reading = await read_by_model(ctx.router, asked)
     route, fallback = route_of(reading, allowed, bound)
@@ -157,14 +170,20 @@ async def read_intent(state: AssistantState, runtime: Context) -> AssistantState
         "notes": _notes(reading, route, state.get("notes", []), change_note(ctx.toolset, bound)),
         # the read's tokens count in the turn's usage (a code read made no call)
         **({"spent": [*state.get("spent", []), reading.tokens]} if reading.source == "model" else {}),
+        **({"budget_log": [*state.get("budget_log", []), *reports]} if reports else {}),
     }
-    if route == "agent":
+    if route != "agent":  # code's call: `tools` runs it, then the answer is written
+        return {**out, **_code_call(*code_call_args(route, reading, state["question"]))}
+    listed = about_call(reading, bound) if skill is None else None
+    if listed is None:
         return {**out, "next": "agent"}
-    name, args = code_call_args(route, reading, state["question"])
+    # a question about the ranking or the bugs' triage: code reads that list first, then the agent loop
+    return {**out, **_code_call(*listed, prefetch=True)}
+
+
+def _code_call(name: str, args: dict[str, Any], *, prefetch: bool = False) -> AssistantState:
+    """Code's own call for the `tools` node (`by_code`, id `pre-…`); `prefetch`: the turn goes on to the agent
+    loop after it, not to the answer."""
     call: dict[str, Any] = {"name": name, "args": args, "id": code_call_id()}
-    return {
-        **out,
-        "messages": [AIMessage("", tool_calls=[call])],
-        "pending": {**call, "by_code": True},  # code's call: `tools` runs it, then the answer is written
-        "next": "tools",
-    }
+    pending = {**call, "by_code": True, **({"prefetch": True} if prefetch else {})}
+    return {"messages": [AIMessage("", tool_calls=[call])], "pending": pending, "next": "tools"}

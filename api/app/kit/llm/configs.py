@@ -2,9 +2,9 @@
 
 - **An environment provider** (`local`, `mistral`) keeps its URL, key, default model, label and concurrency
   from `.env`, read at each start as before; the catalog adds what the console decided: whether it is enabled,
-  the models added to it (`Add from provider`), the ones disabled, and each model's quirks. A model `.env`
-  lists stays allowed unless the catalog disables it, so a beta whose catalog holds only the imported models
-  runs exactly as before.
+  the models added to it (`Add from provider`), the ones disabled, and each model's quirks, context window and
+  maximum output. A model `.env` lists stays allowed unless the catalog disables it, so a beta whose catalog
+  holds only the imported models runs exactly as before.
 - **A console provider** is wholly the catalog's: its URL, protocol and concurrency, its key opened from
   `provider_secret` (or read from the `.env` name it gives), its enabled models (the first product one is its
   default), and its privacy class, which decides the masking (hard rule 12): `third_party` is masked whatever
@@ -19,7 +19,14 @@ import logging
 from collections.abc import Callable, Mapping
 from dataclasses import replace
 
-from app.core.llm.config import DEFAULT_LOCAL_API_KEY, PROVIDERS, ModelProvider, ProviderConfig, Quirk
+from app.core.llm.config import (
+    DEFAULT_LOCAL_API_KEY,
+    PROVIDERS,
+    ModelLimits,
+    ModelProvider,
+    ProviderConfig,
+    Quirk,
+)
 from app.kit.llm.catalog import Catalog, ModelEntry, ProviderEntry
 from app.kit.llm.environment import environment_models, environment_providers
 from app.kit.llm.secrets import Sealed, SecretBox, SecretsUnavailable
@@ -36,6 +43,16 @@ def _quirks(models: tuple[ModelEntry, ...]) -> dict[str, tuple[Quirk, ...]]:
     return {m.served_id: m.quirks for m in models if m.quirks}
 
 
+def _limits(models: tuple[ModelEntry, ...]) -> dict[str, ModelLimits]:
+    """Each model's window and output cap the catalog declares (ADR-061: René fits each call in its model's
+    window); a model that declares neither is left out (unknown)."""
+    return {
+        m.served_id: ModelLimits(context=m.context, max_output=m.max_output)
+        for m in models
+        if m.context is not None or m.max_output is not None
+    }
+
+
 def environment_config(name: ModelProvider, env: Mapping[str, str], catalog: Catalog) -> ProviderConfig:
     """An environment provider: `.env`'s configuration, the catalog's additions and refusals."""
     base = ProviderConfig.from_env(name, env)
@@ -50,6 +67,7 @@ def environment_config(name: ModelProvider, env: Mapping[str, str], catalog: Cat
         lab_models=lab,
         enabled=True if entry is None else entry.enabled,
         model_quirks=_quirks(models),
+        model_limits=_limits(models),
     )
 
 
@@ -72,6 +90,7 @@ def console_config(entry: ProviderEntry, catalog: Catalog, key: str) -> Provider
         enabled=entry.enabled,
         listed_in="catalog",
         model_quirks=_quirks(models),
+        model_limits=_limits(models),
     )
 
 

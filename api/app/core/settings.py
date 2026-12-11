@@ -89,8 +89,9 @@ class Settings(BaseSettings):
     # the gate's sign-in portal as a browser opens it (Authelia, production only): the account menu's sign-out
     # link (`GET /me`, app/activity/me.py); empty = no gate, no sign-out
     auth_public_url: str = ""
-    # the chat model's context length in tokens (ADR-061, `app/assistant/memory/budget.py`): René warns in the
-    # logs before a call nears it, and the turn's usage reports it; empty = unknown, nothing is compared
+    # the chat models' context length in tokens when their catalog entry declares none (ADR-061,
+    # `app/assistant/memory/budget.py`): every call of a chat turn is fitted in it, older history and results
+    # cut first; empty = a model with no `context` in the catalog gets 8192 (LM Studio's default load)
     context_window: int | None = None
 
     @field_validator("context_window", mode="before")

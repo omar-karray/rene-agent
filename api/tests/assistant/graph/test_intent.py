@@ -15,9 +15,10 @@ from typing import Any, cast
 
 import pytest
 from langchain_core.language_models.chat_models import BaseChatModel
-from langchain_core.messages import AIMessage, BaseMessage, HumanMessage
+from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMessage
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.graph import END, START, StateGraph
+from pydantic import ValidationError
 
 import app.assistant.turn as turn_module
 from app.assistant.graph.agent import agent
@@ -34,6 +35,7 @@ from app.assistant.graph.tool_call import tool_call as tools_node
 from app.assistant.intent import (
     PROMPT,
     Asked,
+    IntentAnswer,
     Reading,
     pruned,
     read_by_code,
@@ -45,6 +47,7 @@ from app.assistant.refs import ObjectRef, RecordType
 from app.assistant.skills.registry import SKILLS
 from app.assistant.tools.readers.simulate import SimulateRankingArgs
 from app.assistant.tools.sets.v2 import V2
+from app.assistant.views import NUDGE
 from app.core.llm import LLMRouter
 from app.core.redaction import PLACEHOLDER, Names, Pseudonymizer, StaticNames
 from app.screens.feedback import FeedbackRow
@@ -60,9 +63,12 @@ SAID = "Oui : [SSO SAML](REQ-12) entrerait dans le prochain sprint."
 MUST_12 = {"changes": [{"request": "REQ-12", "moscow": "must"}]}
 
 
-def intent_json(kind: str, confidence: str = "high", simulation: dict[str, Any] | None = None) -> AIMessage:
+def intent_json(
+    kind: str, confidence: str = "high", simulation: dict[str, Any] | None = None, about: str | None = None
+) -> AIMessage:
     """The router's structured answer, as the provider's json_schema output sends it."""
-    return AIMessage(json.dumps({"kind": kind, "confidence": confidence, "simulation": simulation}))
+    read = {"kind": kind, "confidence": confidence, "simulation": simulation, "about": about}
+    return AIMessage(json.dumps(read))
 
 
 class IntentChat(Chat):
@@ -460,6 +466,64 @@ def test_the_screen_gives_her_page_and_selection_keys_and_the_selection_may_be_s
     screen = str(read[-1].content)
     assert "sélection à l'écran : demande REQ-12" in screen and "SSO SAML" not in screen  # a key, no title
     assert chat.intent()["route"] == "simulation"
+
+
+# ── A question about the ranking or the bugs' triage: code reads that list first (rev 2 layer 3) ─────────
+
+RANKED = "Quelles demandes ouvrent la marche du classement ?"
+TRIAGED = "Quels bugs passent avant les autres ?"
+
+
+@pytest.mark.parametrize(
+    ("about", "message", "args"),
+    [
+        ("ranking", RANKED, {"type": "request", "sort": "rank"}),
+        ("bug_triage", TRIAGED, {"type": "request", "kind": "bug", "sort": "severity"}),
+    ],
+)
+def test_a_question_about_a_ranked_list_gets_that_list_by_code_then_the_agent_loop(
+    about: str, message: str, args: dict[str, Any]
+) -> None:
+    chat = IntentChat(intent_json("question", about=about), STOP, answer_json("Voici l'ordre."))
+    outcome = chat.ask(message)
+
+    (call,) = chat.calls()
+    assert (call["name"], call.get("auto")) == ("list_items", True)
+    assert call["args"].items() >= args.items()  # the chip shows the defaults too (`limit`)
+    assert call["id"].startswith("pre-")  # code's call, told from the model's by the eval
+    (result,) = [m for m in chat.model.seen[1] if isinstance(m, ToolMessage)]  # the agent's round reads it
+    assert result.tool_call_id == call["id"]
+    assert offered(chat)[0] == list(V2.reads)  # then the loop, every tool, as for any question
+    intent = chat.stats(outcome.run_id)["intent"]
+    assert (intent["kind"], intent["about"], intent["route"]) == ("question", about, "agent")
+    assert chat.stats(outcome.run_id)["rounds"] == 0  # the prefetch is no round of the model's
+    assert NUDGE.name not in chat.stats(outcome.run_id)["prompts"]  # the data is there: no reminder
+
+
+def test_a_question_about_anything_else_gets_no_list_by_code() -> None:
+    chat = IntentChat(intent_json("question"), STOP, answer_json("[SSO SAML](REQ-12) est 2e."))
+    chat.ask(QUESTION)
+    assert chat.calls() == [] and chat.intent()["about"] is None
+
+
+def test_inside_a_skill_the_question_s_list_is_left_to_the_skill() -> None:
+    chat = IntentChat(
+        intent_json("question", about="ranking"),
+        STOP,
+        STOP,  # no tool read yet: the reminder's round
+        answer_json("Je reste sur l'organisation."),
+        writes=True,
+    )
+    chat.ask(f"/organiser {RANKED}")
+    assert not [c for c in chat.calls() if c.get("auto")]
+
+
+def test_about_is_kept_for_a_question_only_and_from_a_closed_list() -> None:
+    chat = IntentChat(intent_json("change", about="ranking"), STOP, answer_json("Je ne peux pas proposer."))
+    chat.ask("Passe REQ-12 en tête du classement.")
+    assert chat.intent()["about"] is None and chat.calls() == []
+    with pytest.raises(ValidationError):
+        IntentAnswer.model_validate({"kind": "question", "confidence": "high", "about": "theme_trend"})
 
 
 # ── An old thread: written before the router, resumed after it ─────────────────────────────────────────

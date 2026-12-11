@@ -1,7 +1,9 @@
 """Builds the conversation the model sees: earlier exchanges as question and answer, this turn in full.
 
-Both transcripts stay whole in the checkpoint; this module computes the model's view per call. The last
-`HISTORY_EXCHANGES` exchanges are sent within the history budget, each question followed by one line per tool
+Both transcripts stay whole in the checkpoint; this module computes the model's view per call. The newest
+of the last `HISTORY_EXCHANGES` exchanges are sent within the history budget and the room the call's window
+leaves them (`fit_history`); the older ones are one line written by code, never by a model (`omitted_line`:
+how many, and the keys they named or cited, ADR-061). Each question sent is followed by one line per tool
 result of its turn (its keys, written by code under `TOOLS_USED`, never in the answer, which the model would
 imitate). René's own answer follows as his message. An answer code wrote (a guided step, a question code
 asked, a fallback: marked `CODE_AUTHOR` by `graph/events.say`) is never given as his: it goes under the PO's
@@ -10,6 +12,7 @@ message as a delimited note (`CODE_SAID`), and that exchange is that one message
 
 import json
 from collections.abc import Sequence
+from dataclasses import dataclass
 
 from langchain_core.messages import (
     AIMessage,
@@ -18,11 +21,13 @@ from langchain_core.messages import (
     ToolMessage,
 )
 
-from app.assistant.memory.budget import estimate_tokens, fit_newest
+from app.assistant.memory.budget import estimate_tokens
 from app.assistant.tools.text import defuse
 from app.assistant.tools.tool import summary_line
+from app.domain.keys import find_keys
 
 HISTORY_EXCHANGES = 6  # earlier exchanges the model sees, as question and answer
+MAX_OMITTED_KEYS = 8  # the keys the line for the left-out exchanges lists, the newest
 CODE_AUTHOR = "code"  # the `name` of a transcript message code wrote: never René's own words
 
 
@@ -95,12 +100,64 @@ def _as_seen(exchange: Sequence[BaseMessage]) -> list[BaseMessage]:
     return [HumanMessage(asked), AIMessage(INTERRUPTED if answer is None else str(answer.content))]
 
 
-def earlier(messages: Sequence[BaseMessage], limit: int) -> tuple[list[BaseMessage], int]:
-    """The earlier exchanges in the window (`_as_seen`): the newest that fit `limit` tokens (the history
-    budget), and how many were left out."""
-    window = [_as_seen(exchange) for exchange in exchanges(messages)[:-1][-(HISTORY_EXCHANGES - 1) :]]
-    kept, cut = fit_newest(window, lambda seen: sum(message_tokens(m) for m in seen), limit)
-    return [m for seen in kept for m in seen], cut
+def omitted_line(left_out: Sequence[Sequence[BaseMessage]]) -> str:
+    """The one line, written by code, that stands for the earlier exchanges the call leaves out (ADR-061): how
+    many, and the keys they named or cited (the PO's messages, the answers), the newest `MAX_OMITTED_KEYS`
+    in the conversation's order. « (6 échanges plus anciens omis ; ils portaient sur REQ-12, FB-40) »."""
+    written = [text for exchange in left_out for text in _written(exchange)]
+    keys = list(dict.fromkeys(str(key) for text in written for _, _, key in find_keys(text)))
+    keys = keys[-MAX_OMITTED_KEYS:]
+    n = len(left_out)
+    said = f"{n} échange plus ancien omis" if n == 1 else f"{n} échanges plus anciens omis"
+    if keys:
+        said += f" ; {'il portait' if n == 1 else 'ils portaient'} sur {', '.join(keys)}"
+    return f"({said})"
+
+
+def _written(exchange: Sequence[BaseMessage]) -> list[str]:
+    """What the PO and the answer wrote in an exchange (not the tools' data): its first message, its
+    answer."""
+    answer = _answer_of(exchange)
+    return [str(exchange[0].content), *([str(answer.content)] if answer is not None else [])]
+
+
+@dataclass(frozen=True)
+class History:
+    """The earlier exchanges a call sends: the newest that fit, as the model sees them (`_as_seen`), and the
+    line code wrote for the older ones (None when none was left out)."""
+
+    messages: list[BaseMessage]
+    line: str | None
+    kept: int  # the exchanges sent
+    omitted: int  # the exchanges the line stands for
+
+    @property
+    def tokens(self) -> int:
+        """Its estimate: the exchanges sent and the line."""
+        line = estimate_tokens(self.line) if self.line else 0
+        return sum(message_tokens(m) for m in self.messages) + line
+
+
+def fit_history(messages: Sequence[BaseMessage], limit: int, room: int | None = None) -> History:
+    """The earlier exchanges of the transcript (all but this turn's), at most `HISTORY_EXCHANGES` - 1 of them,
+    the newest that fit `limit` tokens (the history budget) with the line for the older ones. The newest
+    exchange stays even over `limit`, as long as it fits `room` (what the call's window leaves the history,
+    None: no window): the window, not the budget, is what drops it."""
+    earlier = exchanges(messages)[:-1]
+    seen = [_as_seen(exchange) for exchange in earlier]
+
+    def history(k: int) -> History:
+        kept = seen[len(seen) - k :] if k else []
+        left_out = earlier[: len(earlier) - k]
+        line = omitted_line(left_out) if left_out else None
+        return History([m for s in kept for m in s], line, k, len(left_out))
+
+    candidates = [history(k) for k in range(min(len(seen), HISTORY_EXCHANGES - 1), -1, -1)]
+    cap = limit if room is None else min(limit, room)
+    fitting = next((h for h in candidates if h.tokens <= cap), candidates[-1])
+    if fitting.kept == 0 and len(candidates) > 1 and (room is None or candidates[-2].tokens <= room):
+        return candidates[-2]  # the newest exchange, over the budget but within the window
+    return fitting
 
 
 def current(messages: Sequence[BaseMessage]) -> list[BaseMessage]:

@@ -11,12 +11,13 @@ René's own titles, so what it shows may be written to, unless customer text was
 
 A call `read_intent` chose (`by_code`: a what-if's simulation, René's docs search) is code's, as a prefetch
 is: its chip is marked `auto`, it takes none of the model's rounds, and the turn goes on to `answer`; when it
-fails, back to the agent loop, the read's record saying why (ADR-106).
+fails, back to the agent loop, the read's record saying why (ADR-106). The list a question is about (the
+ranking, the bugs' triage: `prefetch` too) goes back to the agent loop either way, its data in the turn.
 """
 
 import time
 from collections.abc import Mapping, Sequence
-from typing import cast
+from typing import Any, cast
 
 from langchain_core.messages import AIMessage, ToolMessage
 from pydantic import BaseModel, ValidationError
@@ -70,7 +71,7 @@ async def tool_call(state: AssistantState, runtime: Context) -> AssistantState:
     offered: int | None = None  # René's draft offer, recorded by code (owner rule C)
     # The same read again in this turn: a short note, not a second copy (ADR-072), since a model may re-read
     # the same objects several times at a high token cost. Its data is still in the view, whole or abridged.
-    repeated = read_before(state, tool, args, ctx.toolset, ctx.budget.results)
+    repeated = read_before(state, tool, args, ctx.toolset, results_limit(state, ctx.budget.results))
     try:
         result = repeated if repeated is not None else await tool.run(args, env)
     except ToolError as e:
@@ -92,7 +93,7 @@ async def tool_call(state: AssistantState, runtime: Context) -> AssistantState:
     await ctx.emit({"type": "tool_result", **chip})
     answer = result_message(call["id"], tool.name, result, seed_keys=writes_external(state["question"]))
     return {
-        **(_after_code(state, tool.name, error) if by_code else {"next": "agent"}),
+        **(_after_code(state, call, error) if by_code else {"next": "agent"}),
         "messages": [answer],
         "entries": [{"kind": "tool", "turn": state["turn"], "args": shown_args, **chip}],
         "seen": cast(dict[str, list[int]], result.refs),
@@ -115,14 +116,26 @@ def intent_kind(state: AssistantState) -> str | None:
     return kind if isinstance(kind, str) else None
 
 
-def _after_code(state: AssistantState, name: str, error: str | None) -> AssistantState:
-    """Where the turn goes after code's own call: the answer, written from its result; when the tool refused
-    (a request not in the plan, a bug, a change that changes nothing), the agent loop, the read's record
-    saying why."""
+def _after_code(state: AssistantState, call: Mapping[str, Any], error: str | None) -> AssistantState:
+    """Where the turn goes after code's own call. A prefetch (the list a question is about): the agent loop,
+    with the data there (no no-tool reminder) when it was read. Otherwise the answer, written from its result;
+    when the tool refused (a request not in the plan, a bug, a change that changes nothing), the agent loop,
+    the read's record saying why."""
+    if call.get("prefetch"):
+        return {"next": "agent", "prefetched": state.get("prefetched", False) or error is None}
     if error is None:
         return {"next": "answer"}
-    intent = {**(state.get("intent") or {}), "route": "agent", "fallback": f"{name} refused: {error}"[:300]}
+    refused = f"{call['name']} refused: {error}"[:300]
+    intent = {**(state.get("intent") or {}), "route": "agent", "fallback": refused}
     return {"next": "agent", "intent": intent}
+
+
+def results_limit(state: AssistantState, budget: int) -> int:
+    """The tokens this turn's results were held to in the agent's last view (its window may leave less than
+    the results `budget`): what `read_before` reads the forms with. The budget before any agent call."""
+    views = [r for r in state.get("budget_log", []) if r.get("call") == "agent"]
+    limit = views[-1].get("kept", {}).get("results_limit") if views else None
+    return limit if isinstance(limit, int) else budget
 
 
 ALREADY_READ = (

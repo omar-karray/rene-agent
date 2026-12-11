@@ -1,13 +1,16 @@
 """Reads what the PO wants before René answers (TC.36, ADR-106): the router's read and the path it opens.
 
-Four intents, a closed list (`IntentKind`), each with its path:
+Four intents, a closed list (`IntentKind`), each with its path (for a question, what it is `about`):
 
 - `what_if`: she supposes a change to the plan; code runs `simulate_ranking` with the arguments read here, and
   the answer is written from its result (rule 1: every figure is the simulation's);
 - `docs`: she asks how René himself works (his app, his console, his docs); code runs his docs search with her
   message;
 - `change`: she asks to change something for real; the agent loop, with its proposal tools when writes are on;
-- `question`: anything else; the agent loop, as before.
+- `question`: anything else; the agent loop, as before. A question whose answer is the ranking itself or the
+  bugs' triage says so (`about`): code reads that list first (`about_call`, a prefetch), then the loop. A
+  small model otherwise answered « quelle demande est juste sous la ligne de coupe ? » with no tool, or with
+  one object read (golden ranking set, Gemma 4, 2026-12-11).
 
 **Code reads first** (`read_by_code`): when one of `hints.py`'s rules reads the message alone, no model is
 called (for a what-if, only when code also reads its one change). **Else the model** (`read_by_model`): one
@@ -48,10 +51,19 @@ INTENT_KINDS: tuple[IntentKind, ...] = get_args(IntentKind)
 Confidence = Literal["high", "medium", "low"]
 Source = Literal["code", "model"]  # who read the intent
 Route = Literal["simulation", "docs", "agent"]  # the path: code's call, or the agent loop
+# What a question is about when its answer is a list code ranks (rev 2 layer 3): the ranking itself, or the
+# bugs' triage. Code reads that list first, as a prefetch (`about_call`); any other question: None.
+About = Literal["ranking", "bug_triage"]
 
 WHAT_IF_TOOL = "simulate_ranking"
 DOCS_TOOL = "search"  # v2's search, `scope=docs` (the router serves the v2 set only)
 DOCS_QUERY_CHARS = 200  # `search`'s `query` cap
+# The list code reads first for a question about it: v2's `list_items`, as the set's gists name the ranking
+# (v1's `get_ranking`) and the bugs' triage (v1's `get_bug_triage`).
+ABOUT_CALLS: dict[About, tuple[str, dict[str, Any]]] = {
+    "ranking": ("list_items", {"type": "request", "sort": "rank"}),
+    "bug_triage": ("list_items", {"type": "request", "kind": "bug", "sort": "severity"}),
+}
 
 NONE = "(aucun)"
 
@@ -65,6 +77,11 @@ class IntentAnswer(BaseModel):
     confidence: Confidence
     simulation: SimulateRankingArgs | None = Field(
         default=None, description="seulement pour what_if : les arguments de la simulation, sinon null"
+    )
+    about: About | None = Field(
+        default=None,
+        description="seulement pour question : ranking (le classement lui-même), bug_triage (le tri des "
+        "bugs), sinon null",
     )
 
 
@@ -90,6 +107,7 @@ class Reading:
     source: Source
     confidence: Confidence | None = None  # the model's; None when code read it
     simulation: SimulateRankingArgs | None = None  # a what-if's arguments
+    about: About | None = None  # a question about the ranking or the bugs' triage (the model's read only)
     seconds: float | None = None  # the model's call, its retry included
     attempts: int | None = None
     tokens: Tokens | None = None  # the answering attempt's, as the provider reported them
@@ -146,6 +164,7 @@ async def read_by_model(router: LLMRouter, asked: Asked) -> Reading:
         "model",
         confidence=value.confidence,
         simulation=pruned(value.simulation) if value.kind == "what_if" else None,
+        about=value.about if value.kind == "question" else None,
         seconds=round(result.seconds, 2),
         attempts=result.attempts,
         tokens=result.tokens,
@@ -216,6 +235,15 @@ def code_call_args(route: Route, reading: Reading, message: str) -> tuple[str, d
     return DOCS_TOOL, {"query": message.strip()[:DOCS_QUERY_CHARS], "scope": "docs"}
 
 
+def about_call(reading: Reading, bound: Collection[str]) -> tuple[str, dict[str, Any]] | None:
+    """The list code reads before the agent loop for a question about the ranking or the bugs' triage
+    (`about`), when its tool is bound; None for any other read."""
+    if reading.about is None:
+        return None
+    name, args = ABOUT_CALLS[reading.about]
+    return (name, dict(args)) if name in bound else None
+
+
 def intent_record(reading: Reading, route: Route, fallback: str | None) -> dict[str, Any]:
     """The read as the turn keeps it (state, run stats, live event, the bench's trace)."""
     return {
@@ -225,6 +253,7 @@ def intent_record(reading: Reading, route: Route, fallback: str | None) -> dict[
         "route": route,
         "fallback": fallback,
         "simulation": None if reading.simulation is None else simulation_args(reading.simulation),
+        "about": reading.about,
         "seconds": reading.seconds,
         "attempts": reading.attempts,
     }

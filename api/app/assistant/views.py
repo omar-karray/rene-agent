@@ -5,10 +5,15 @@ server reuses its prompt cache, then this turn's question with the screen, the f
 tool calls and results, and the no-tool reminder when it applies. `answer_view` builds the answer call's
 messages: the same history, then the question with every tool result of the turn, delimited (rule 11). The
 prompts are the files of `app/prompts/` (rule 6).
+
+Each view is fitted in its call's room before it is sent (`memory/fit.py`): the older exchanges become code's
+one line, this turn's results are abridged, and a call that does not fit even so raises `ContextOverflow`;
+its report says what was cut and kept, and the window it was fitted in (`budget.measure`).
 """
 
 import logging
 from collections.abc import Sequence
+from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
@@ -17,10 +22,10 @@ from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
 from app.assistant.graph.binding import SKILL_SETS, active_skill
 from app.assistant.graph.state import AssistantState
 from app.assistant.intent import PROMPT as INTENT
-from app.assistant.memory.budget import ContextBudget, estimate_tokens, measure
+from app.assistant.memory.budget import ContextBudget, check_room, estimate_tokens, measure
+from app.assistant.memory.fit import Fitted, fit_call, with_line
 from app.assistant.memory.focus import EMPTY
-from app.assistant.memory.history import current, earlier, message_tokens
-from app.assistant.memory.results import fit_results, turn_data
+from app.assistant.memory.history import current, message_tokens
 from app.assistant.skills.model import Skill
 from app.assistant.skills.registry import NONE, active_text, catalogue
 from app.assistant.tools.sets.toolset import ToolSet
@@ -87,59 +92,101 @@ def tool_view(
     messages = state.get("messages", [])
     system = system_text(demo_now, toolset, skill)
     bound = toolset.bound(writes, None if skill is None else skill.tools)
-    history, history_cut = earlier(messages, budget.history)
     this_turn = current(messages)
     question = str(this_turn[0].content) if this_turn else state["question"]
-    turn, results_cut = fit_results(this_turn[1:], budget.results)
     screen, focus, activity = _volatile(state)
     asked = HumanMessage(
         SYSTEM.render_user(question=question, contexte=screen, focus=focus, activite=activity)
     )
     reminded = state.get("nudged") and state.get("rounds", 0) == 0  # until a tool has run this turn
     nudge = [HumanMessage(NUDGE.render_user(lecteurs=toolset.readers(bound)))] if reminded else []
-    sizes = {
+    fixed = {
         "instructions": estimate_tokens(system) + sum(message_tokens(m) for m in nudge),
         "tools": toolset.tokens(writes, None if skill is None else skill.tools),
-        "history": sum(message_tokens(m) for m in history),
-        "question": estimate_tokens(question),
-        "results": sum(message_tokens(m) for m in turn),
-        "screen": estimate_tokens(screen),
-        "focus": estimate_tokens(focus),
-        "activity": estimate_tokens(activity),
+        **_asked_sizes(message_tokens(asked), screen, focus, activity),
     }
-    cut = {"history": history_cut, "results": results_cut, "focus": state.get("focus_cut", 0)}
-    report = measure("agent", sizes, cut=cut, budget=budget)
-    return [SystemMessage(system), *history, asked, *turn, *nudge], report
+    fitted = fit_call(messages, sum(fixed.values()), budget)
+    sizes = {**fixed, "history": fitted.history.tokens, "results": fitted.results.tokens}
+    report = _report("agent", sizes, fixed, fitted, state, budget)
+    view = [SystemMessage(system), *fitted.history.messages, asked, *fitted.results.messages, *nudge]
+    return with_line(fitted.history.line, view), report
+
+
+@dataclass(frozen=True)
+class AnswerView:
+    """The answer call's messages, its budget report, and what it sends of the conversation (`fitted`): the
+    answer's checks read the figures of what was sent, not of the whole transcript."""
+
+    messages: list[BaseMessage]
+    report: Report
+    fitted: Fitted
 
 
 def answer_view(
     state: AssistantState, demo_now: datetime, budget: ContextBudget, *, skill: Skill | None = None
-) -> tuple[list[BaseMessage], Report]:
+) -> AnswerView:
     """The answer's view and its budget report: the instructions (with the method of the skill the PO
     started, if any: how its answer is written, ADR-099), the earlier exchanges as question and answer, then
     this turn's question with every tool result it got (delimited), the screen and the focus. No tool-call
     messages: this call binds no tool."""
     messages = state.get("messages", [])
-    results, results_cut = turn_data(messages, budget)
-    data = "\n\n".join(str(m.content) for m in results) or NO_TOOL
     system = ANSWER.render_system(demo_now=date_text(demo_now), competence_active=active_text(skill))
-    history, history_cut = earlier(messages, budget.history)
     screen, focus, activity = _volatile(state)
-    user = ANSWER.render_user(
-        question=state["question"], donnees=data, contexte=screen, focus=focus, activite=activity
-    )
-    sizes = {
+
+    def user(data: str) -> str:
+        return ANSWER.render_user(
+            question=state["question"], donnees=data, contexte=screen, focus=focus, activite=activity
+        )
+
+    fixed = {
         "instructions": estimate_tokens(system),
-        "history": sum(message_tokens(m) for m in history),
-        "question": estimate_tokens(state["question"]),
-        "results": estimate_tokens(data),
+        **_asked_sizes(estimate_tokens(user("")), screen, focus, activity),
+    }
+    fitted = fit_call(messages, sum(fixed.values()), budget, results_only=True)
+    data = "\n\n".join(str(m.content) for m in fitted.results.tool_results) or NO_TOOL
+    sizes = {**fixed, "history": fitted.history.tokens, "results": estimate_tokens(data)}
+    report = _report("answer", sizes, fixed, fitted, state, budget)
+    view = [SystemMessage(system), *fitted.history.messages, HumanMessage(user(data))]
+    return AnswerView(with_line(fitted.history.line, view), report, fitted)
+
+
+def intent_report(messages: Sequence[BaseMessage], budget: ContextBudget) -> Report:
+    """The intent reader's call (`read_intent`, TC.36) as the budget sees it: its instructions and the PO's
+    message with code's lines; nothing to cut (no history, no tool result). Raises `ContextOverflow` when it
+    does not fit even so."""
+    system = sum(message_tokens(m) for m in messages if isinstance(m, SystemMessage))
+    question = sum(message_tokens(m) for m in messages if not isinstance(m, SystemMessage))
+    sizes = {"instructions": system, "question": question}
+    report = measure("read_intent", sizes, cut={}, budget=budget)
+    check_room("read_intent", report["total"], report["total"], budget)
+    return report
+
+
+def _asked_sizes(message: int, screen: str, focus: str, activity: str) -> dict[str, int]:
+    """The PO's message as one call renders it, by block: the screen, the focus and the activity; the
+    question is the rest (her words and the template around the blocks)."""
+    blocks = {
         "screen": estimate_tokens(screen),
         "focus": estimate_tokens(focus),
         "activity": estimate_tokens(activity),
     }
-    cut = {"history": history_cut, "results": results_cut, "focus": state.get("focus_cut", 0)}
-    report = measure("answer", sizes, cut=cut, budget=budget)
-    return [SystemMessage(system), *history, HumanMessage(user)], report
+    return {"question": max(message - sum(blocks.values()), 0), **blocks}
+
+
+def _report(
+    call: str,
+    sizes: dict[str, int],
+    fixed: dict[str, int],
+    fitted: Fitted,
+    state: AssistantState,
+    budget: ContextBudget,
+) -> Report:
+    """One call's report (`budget.measure`), checked against its room: what code cut and kept, the focus's
+    cut lines with them. Raises `ContextOverflow` when the call is over its room with everything cut."""
+    cut = {**fitted.cut(), "focus": state.get("focus_cut", 0)}
+    report = measure(call, sizes, cut=cut, budget=budget, kept=fitted.kept())
+    check_room(call, report["total"], sum(fixed.values()), budget)
+    return report
 
 
 def prompts_sent(state: AssistantState) -> dict[str, str]:
@@ -168,16 +215,17 @@ def skill_sent(state: AssistantState, toolset: ToolSet) -> str | None:
 
 
 def log_budget(report: Report, run_id: int) -> None:
-    """Says in the API's log what the budget cut, and warns when a call nears the model's window (before the
-    server would cut the prompt itself)."""
+    """Says in the API's log what the budget cut, and warns when a call fills most of its room (the model's
+    window less its output and the margin, ADR-061)."""
     if report["window_warning"]:
-        share = round(100 * report["total"] / report["window"])
+        share = round(100 * report["total"] / max(report["room"], 1))
         log.warning(
-            "assistant %s call (run %d): about %d tokens, %d%% of the model's %d-token window",
+            "assistant %s call (run %d): about %d tokens, %d%% of its %d-token room (a %d-token window)",
             report["call"],
             run_id,
             report["total"],
             share,
+            report["room"],
             report["window"],
         )
     if report["cut"]:

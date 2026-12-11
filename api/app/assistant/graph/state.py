@@ -109,9 +109,13 @@ class AssistantState(TypedDict, total=False):
     # confidence, the path taken and why a code path fell back; None when not read (router off, a skill, v1)
     intent: dict[str, Any] | None
     refused_calls: list[dict[str, Any]]  # this turn's tool calls code refused: name, args, why (ADR-100)
-    prefetched: bool  # code read what the PO named (not context only, `CONTEXT_TYPES`): no no-tool reminder
+    # code read what the PO named (not context only, `CONTEXT_TYPES`), or the list her question is about: no
+    # no-tool reminder
+    prefetched: bool
     spent: list[Tokens | None]  # each model call of this turn, in order: its tokens (None: not reported)
-    pending: dict[str, Any] | None  # the validated tool call `tools` runs; `by_code`: code chose it (TC.36)
+    # The validated tool call `tools` runs; `by_code`: code chose it (TC.36); `prefetch`: the list a question
+    # is about (the ranking, the bugs' triage), read by code before the agent loop
+    pending: dict[str, Any] | None
     clarify: dict[str, Any] | None  # a bare number names several objects: the question code asks (ADR-060)
     guided: dict[str, Any] | None  # this turn's step of the guided analysis (`guided.moves.Step`), code's
     # The proposal the thread's last guided step showed (TC.37), kept across turns: a typed « oui » answers it
@@ -186,7 +190,8 @@ class AssistantContext:
     emit: Emit = _ignore
     clock: Callable[[], datetime] = _utc_now  # when a message was written, shown to the PO (real time)
     run_id: int = 0
-    # Tokens per call and block (ADR-061); the API sets the window from the settings.
+    # Tokens per call and block (ADR-061); the API sets the settings' window, and each turn fits its calls in
+    # the window of the model that answers it (`ContextBudget.for_model`, in `run_turn`).
     budget: ContextBudget = field(default_factory=ContextBudget)
 
 

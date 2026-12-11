@@ -77,7 +77,7 @@ from tests.activity.support.fakes import FakeActivityLog
 from tests.activity.support.window import EVENTS, RUNS
 from tests.assistant.support.backlog import WORLD as BACKLOG
 from tests.assistant.support.canon import ACTIVITY, CUSTOMERS
-from tests.assistant.support.chat import DEMO_NOW, ENV, STOP, MemoryRuns
+from tests.assistant.support.chat import DEMO_NOW, ENV, STOP, WIDE_WINDOW, MemoryRuns
 from tests.assistant.support.knowledge import section_id
 from tests.assistant.support.proposing import change_world
 from tests.assistant.support.world import FakeData, FakeDrafts, card
@@ -591,7 +591,7 @@ class Conversation:
         self.activity = FakeActivityLog(events=list(EVENTS[:20]), reports=dict(RUNS))
         self.saver = InMemorySaver()
         self.runs = MemoryRuns()
-        self.budget = budget or ContextBudget()
+        self.budget = budget or ContextBudget(window=WIDE_WINDOW)  # the window code fits each call in
         self.events: list[dict[str, Any]] = []
         self.turns: list[dict[str, Any]] = []
 
@@ -721,7 +721,8 @@ def main_thread(name: ToolSetName, knowledge: Knowledge) -> list[dict[str, Any]]
 
 
 def budget_thread(name: ToolSetName, knowledge: Knowledge) -> list[dict[str, Any]]:
-    c = Conversation(name, knowledge, budget=ContextBudget(focus=60, history=120, results=500, window=4000))
+    budget = ContextBudget(focus=60, history=120, results=500, window=WIDE_WINDOW)
+    c = Conversation(name, knowledge, budget=budget)
     c.ask("Bonjour", STOP, STOP, answer_json("Bonjour !"))
     c.ask(
         "Compare REQ-11, REQ-12 et TH-1",

@@ -111,6 +111,7 @@ async def get_assistant_context(
         writes=writes,
         toolset=TOOLSETS[settings.assistant_tools],  # ADR-068
         intent=settings.assistant_intent,  # René reads the PO's intent first (TC.36, ADR-106)
+        # the settings' window: the fallback when the turn's model declares none (ADR-061, `run_turn`)
         budget=ContextBudget(window=settings.context_window),
         guided=live_guided(llm),  # « Analyser les retours » (TC.37): the Flux panel's session
     )

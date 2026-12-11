@@ -37,6 +37,7 @@ from app.core.llm.config import (
     LAB_MODELS_KEY,
     MODELS_KEY,
     PROVIDERS,
+    ModelLimits,
     ModelProvider,
     ProviderConfig,
     Scope,
@@ -197,6 +198,14 @@ class LLMRouter:
         config = self.configs.get(name)
         return "" if config is None else config.model
 
+    @property
+    def limits(self) -> ModelLimits:
+        """The context window and output cap of the model this router's calls use (`active`, `model_name`), as
+        the catalog declares them (ADR-121); unknown fields are None. Read without building a client: a
+        refused model refuses on its first call, not here."""
+        config = self.configs.get(self.active)
+        return ModelLimits() if config is None else config.model_limits.get(self.model_name, ModelLimits())
+
     async def assigned(self, graph: str) -> ModelChoice | None:
         """The console's choice for `graph`, or None (no row, or no assignments on this router)."""
         return None if self._assignments is None else await self._assignments.choice_of(graph)
@@ -331,7 +340,12 @@ class LLMRouter:
             raise LLMUnavailable(why)
         if (name, chosen) not in self._clients:
             base = self.configs[name]
-            config = replace(base, model=chosen, quirks=tuple(base.model_quirks.get(chosen, ())))
+            config = replace(
+                base,
+                model=chosen,
+                quirks=tuple(base.model_quirks.get(chosen, ())),
+                limits=base.model_limits.get(chosen, ModelLimits()),
+            )
             masker = self._cloud_masker() if config.cloud else None
             self._clients[name, chosen] = LLMClient(
                 config, self._models.get(name), masker=masker, gate=self._gate(name)
