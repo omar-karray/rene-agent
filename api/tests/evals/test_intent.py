@@ -42,7 +42,7 @@ def cases(run: ModuleType) -> dict[str, Any]:
 
 def test_the_set_covers_each_intent_with_the_brief_s_cases(cases: dict[str, Any]) -> None:
     assert len(cases) == 47
-    assert Counter(c.kind for c in cases.values()) == {"what_if": 17, "docs": 7, "change": 8, "question": 15}
+    assert Counter(c.kind for c in cases.values()) == {"what_if": 17, "docs": 7, "change": 9, "question": 14}
     messages = {c.message: c for c in cases.values()}
     q12 = messages["Si l'effort de REQ-240 tombait à 2 points, passerait-elle dans le prochain sprint ?"]
     assert q12.simulation == {"changes": [{"request": "REQ-240", "effort_points": 2.0}]}

@@ -197,10 +197,10 @@ cases:
     why: "A question on the feedback: the agent loop with every reader."
     message: "Quels retours parlent de l'export du Gantt ?"
     kind: question
-  - id: q-story
-    why: "Drafting a story is not a change of the plan: the agent loop drafts it, the PO approves it later."
+  - id: ch-story
+    why: "Drafting a story is a real action (read_intent v4, rev 2 layer 3): the draft tool runs on the change reading; the PO approves the draft later."
     message: "Rédige la story de REQ-240."
-    kind: question
+    kind: change
   - id: q-bonjour
     why: "A greeting: a question, nothing to read."
     message: "Bonjour René !"
