@@ -581,6 +581,34 @@ html.pane-resizing-rows * {
   }
 }
 
+/* A streamed answer's chip before its refs are checked (chat/refs.tsx `LoadingChip`): its title's place, at its width,
+   under a light that sweeps across. Still, without the sweep, when the PO asked for less motion. */
+@keyframes chip-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+.chip-shimmer {
+  background-color: color-mix(in oklab, var(--color-muted-foreground) 16%, transparent);
+  background-image: linear-gradient(
+    90deg,
+    transparent 30%,
+    color-mix(in oklab, var(--color-foreground) 14%, transparent) 50%,
+    transparent 70%
+  );
+  background-size: 200% 100%;
+  animation: chip-shimmer 1.4s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .chip-shimmer {
+    animation: none;
+    background-image: none;
+  }
+}
+
 /* The console's assistant bench: an event row lights up as it arrives, then fades to the list's own background. */
 @keyframes event-arrive {
   from {

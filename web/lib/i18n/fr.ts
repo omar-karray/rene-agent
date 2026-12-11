@@ -1519,9 +1519,8 @@ export const fr = {
     fallbackQuestion: `${BRAND.name} n'a pas pu vérifier sa réponse : il vous demande plutôt ce que vous cherchez.`,
     fallbackTools: (n: number) => (n === 1 ? "Ce que l'outil a rendu" : `Ce que les ${n} outils ont rendu`),
     droppedLinks: (n: number) => (n === 1 ? "1 lien retiré (objet non lu)" : `${n} liens retirés (objets non lus)`),
-    /** The answer as it streams: a draft until code has checked it (its figures, its references). */
+    /** The answer as it streams: a draft code refused is corrected (its figures, its references). */
     draft: {
-      checking: "Vérification…",
       retried: `La première version n'a pas passé la vérification : ${BRAND.name} la corrige.`,
     },
     stopped: "Réponse interrompue.",

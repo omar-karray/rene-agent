@@ -33,9 +33,20 @@ const CHIP_CURRENT = "border-foreground/30 bg-muted align-baseline";
 
 /**
  * A chip's face: its key in its type's ink (a work item's Plane reference when the snapshot has it; a section's « Wiki
- * » / « Doc » tag, it has no key), then its title. `mark`: René's mark before the title.
+ * » / « Doc » tag, it has no key), then its title. `mark`: René's mark before the title. `loading`: the title and the
+ * mark keep their place under a shimmer (a streamed answer's chip, before its refs are checked: chat/refs.tsx).
  */
-export function KeyTitle({ value, title, mark = false }: { value: Ref; title: string | null; mark?: boolean }) {
+export function KeyTitle({
+  value,
+  title,
+  mark = false,
+  loading = false,
+}: {
+  value: Ref;
+  title: string | null;
+  mark?: boolean;
+  loading?: boolean;
+}) {
   const t = useT();
   const item = useBacklogItem(value);
   const keyType = keyTypeOf(value.type);
@@ -49,9 +60,16 @@ export function KeyTitle({ value, title, mark = false }: { value: Ref; title: st
       ) : (
         keyType !== null && <ObjectKey type={keyType} id={value.id} className="shrink-0 text-[11px]" />
       )}
-      {words && mark && <AiMark className="size-2.5 self-center" />}
+      {words && mark && <AiMark className={cn("size-2.5 self-center", loading && "invisible")} />}
       {words && (
-        <span className="min-w-0 truncate font-sans font-medium text-foreground" lang="fr">
+        <span
+          className={cn(
+            "min-w-0 truncate font-sans font-medium text-foreground",
+            loading && "chip-shimmer self-center rounded-sm leading-[14px] text-transparent",
+          )}
+          lang="fr"
+          aria-hidden={loading || undefined}
+        >
           {words}
         </span>
       )}

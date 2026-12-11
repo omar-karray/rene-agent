@@ -1310,7 +1310,6 @@ export const en = {
     fallbackTools: (n: number) => (n === 1 ? "What the tool returned" : `What the ${n} tools returned`),
     droppedLinks: (n: number) => (n === 1 ? "1 link removed (object not read)" : `${n} links removed (objects not read)`),
     draft: {
-      checking: "Checking…",
       retried: `The first version failed the check: ${BRAND.name} is correcting it.`,
     },
     stopped: "Answer stopped.",

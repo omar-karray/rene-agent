@@ -40,6 +40,7 @@ import { refLabel, type ChatEntry, type Ref, type RefType, type ToolSummary } fr
 import { toolLabel, type OtherEntry, type ToolEntry } from "@/lib/chat-view";
 import type { Dictionary } from "@/lib/i18n/fr";
 import { DICTIONARIES, formatDateTime, formatLatency, formatTime, type Locale } from "@/lib/i18n/locale";
+import { renderable } from "@/lib/reveal";
 import { cn } from "@/lib/utils";
 import { AiBlock, AiChip } from "../ai";
 import { AfterLine } from "./after-lines";
@@ -48,6 +49,10 @@ import { AnswerMarkdown, RefChips, useRefWords } from "./refs";
 import { MovesList } from "./moves-list";
 import { ProposalCard } from "./proposal-card";
 import { StoryCard } from "./story-card";
+import type { RevealView } from "./use-reveal";
+
+/** An answer being let out (use-reveal.ts), and what the turn does meanwhile, in its footer's place. */
+export type Streaming = RevealView & { status: string | null };
 
 const TOOL_ICONS: Record<string, LucideIcon> = {
   get_items: FileSearch, // tool set v2 (ADR-068)
@@ -121,6 +126,7 @@ export function Entry({
   onGuided,
   latest,
   skillLine,
+  streaming,
 }: {
   entry: OtherEntry;
   onRetry: (question: string) => void;
@@ -129,6 +135,8 @@ export function Entry({
   latest?: boolean;
   /** A skill change's line in the PO's locale (`switchLines`); none: the PO's own change, nothing to say. */
   skillLine?: string | null;
+  /** The answer is still being let out: drawn as it will stay, its footer once it is whole. */
+  streaming?: Streaming;
 }) {
   const locale = useLocale();
   const t = DICTIONARIES[locale];
@@ -136,13 +144,14 @@ export function Entry({
     case "user":
       return <UserMessage entry={entry} locale={locale} />;
     case "answer":
-      return <Answer entry={entry} locale={locale} onGuided={onGuided} latest={latest} />;
+      return <Answer entry={entry} locale={locale} onGuided={onGuided} latest={latest} streaming={streaming} />;
     case "stopped":
+      // What the stream had brought, as it was drawn (its open marks closed), its keys unchecked: plain text.
       return (
         <div className="space-y-1">
           {entry.partial && (
-            <AiBlock className="border-ai/20 text-muted-foreground">
-              <AnswerMarkdown text={entry.partial} allowed={null} />
+            <AiBlock>
+              <AnswerMarkdown text={renderable(entry.partial, entry.partial.length, false).text} allowed={null} />
             </AiBlock>
           )}
           <p className="text-xs text-muted-foreground italic">{t.chat.stopped}</p>
@@ -391,11 +400,13 @@ function Answer({
   locale,
   onGuided,
   latest,
+  streaming,
 }: {
   entry: Extract<ChatEntry, { kind: "answer" }>;
   locale: Locale;
   onGuided?: OnGuided;
   latest?: boolean;
+  streaming?: Streaming;
 }) {
   const t = DICTIONARIES[locale];
   const [copied, setCopied] = useState(false);
@@ -429,10 +440,59 @@ function Answer({
       {entry.guided ? (
         <GuidedStep step={entry.guided} onGuided={onGuided} latest={latest} />
       ) : (
-        <Body lang="fr">
-          <AnswerMarkdown text={entry.text} allowed={entry.refs} />
+        // One look from the first token to the last word: the same Markdown, its keys loading chips until the refs
+        // are checked; a draft code refused is faded until its correction starts.
+        <Body lang="fr" className={cn("transition-opacity", streaming?.held && "opacity-50")}>
+          <AnswerMarkdown
+            text={streaming ? streaming.text : entry.text}
+            allowed={streaming && !streaming.checked ? null : entry.refs}
+            pending={streaming !== undefined && !streaming.checked}
+          />
         </Body>
       )}
+      {streaming ? <StreamFooter status={streaming.status} /> : <AnswerFooter entry={entry} by={by} took={took} copied={copied} copy={copy} locale={locale} t={t} />}
+    </div>
+  );
+}
+
+/**
+ * The footer's row while the answer is let out: what the turn does (« Vérification… »), at the height of the footer
+ * that replaces it, so nothing below moves when the answer is whole.
+ */
+function StreamFooter({ status }: { status: string | null }) {
+  return (
+    <p className="flex min-h-6 items-center gap-2 text-[11px] text-muted-foreground">
+      {status && (
+        <>
+          <Loader2 className="size-3 shrink-0 animate-spin motion-reduce:animate-none" aria-hidden />
+          <span className="truncate" title={status}>
+            {status}
+          </span>
+        </>
+      )}
+    </p>
+  );
+}
+
+function AnswerFooter({
+  entry,
+  by,
+  took,
+  copied,
+  copy,
+  locale,
+  t,
+}: {
+  entry: Extract<ChatEntry, { kind: "answer" }>;
+  by: Parameters<typeof AiChip>[0]["by"] | null;
+  took: string | undefined;
+  copied: boolean;
+  copy: () => Promise<void>;
+  locale: Locale;
+  t: Dictionary;
+}) {
+  return (
+    <>
       {entry.tools !== undefined && entry.tools.length > 0 && (
         <details className="text-xs text-muted-foreground">
           <summary className="cursor-pointer select-none">{t.chat.fallbackTools(entry.tools.length)}</summary>
@@ -445,7 +505,7 @@ function Answer({
       )}
       {/* A guided step shows its feedback's key and its card: its refs are those, no list under it. */}
       {!entry.guided && <Sources refs={entry.refs} candidates={entry.clarify === true} t={t} />}
-      <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
+      <div className="flex min-h-6 items-center gap-2 text-[11px] text-muted-foreground">
         {by && <AiChip by={by} />}
         {/* René v2.3: code removed links to objects the turn never read; the words stayed, the PO is told */}
         {entry.dropped_links && entry.dropped_links.length > 0 && (
@@ -465,6 +525,6 @@ function Answer({
           {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
         </Button>
       </div>
-    </div>
+    </>
   );
 }
