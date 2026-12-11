@@ -5,6 +5,7 @@ import type { NoticeGraph, NoticeOutcome } from "../activity";
 import type { MoveWords } from "../plan";
 import type { Dictionary } from "./fr";
 import { formatKey } from "../keys";
+import { HEARD_EN } from "./heard-en";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -1053,6 +1054,7 @@ export const en = {
         return `${what} ${ref} was interrupted: what happened?`;
       },
     },
+    heard: HEARD_EN,
     history: {
       open: "Past conversations",
       title: "Conversations",
@@ -1563,7 +1565,7 @@ export const en = {
       undoneChange: "Change undone.",
       staleChange: `Stale: the analysis changed since the proposal, nothing was applied. Ask ${BRAND.name} to propose again.`,
       types: { request: "Request", theme: "Theme", need: "Need", feedback: "Feedback" },
-      statuses: { waiting: "waiting", applied: "applied", rejected: "ignored", stale: "stale" },
+      statuses: { waiting: "waiting", applied: "applied", rejected: "ignored", stale: "stale", done: "done by you" },
       before: "Before",
       after: "After",
       waiting: "Nothing changes without your decision.",
@@ -1580,6 +1582,7 @@ export const en = {
       applied: (title: string) => `Applied: « ${title} ».`,
       rejected: "Ignored: nothing changed.",
       stale: `Stale: the title changed since the proposal, nothing was applied. Ask ${BRAND.name} to propose again.`,
+      done: "Already done by you on a page: this proposal is closed, nothing more to apply.",
       undo: "Undo the rename",
       undone: "Rename undone.",
       open: (key: string) => `Open ${key}`,
@@ -1849,6 +1852,7 @@ export const en = {
         skipped: (n: number) => `${n} skipped`,
         stale: (n: number) => `${n} stale`,
         reread: (n: number) => `${n} reanalysed`,
+        done: (n: number) => `${n} done by you`,
       },
       tallyLabel: "Your decisions",
       notes: {

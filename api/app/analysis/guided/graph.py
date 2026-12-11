@@ -196,6 +196,9 @@ class GuidedContext:
     session: str = SESSION
     # Told the feedback about to be read (René's chat streams it: « René lit FB-412 »); None: no one listens.
     on_reading: Callable[[int], Awaitable[None]] | None = None
+    # The conversation that drives the step (René's chat, rev 2 layer 2): its proposals are that thread's;
+    # None: the Flux panel.
+    thread_id: str | None = None
 
 
 Context = Runtime[GuidedContext]
@@ -425,11 +428,13 @@ async def place_needs(state: GuidedState, runtime: Context) -> GuidedState:
 # ── One proposal at a time ──────────────────────────────────────────────────────────────────────────
 
 
-async def _propose(changes: Changes, draft: Draft) -> ProposalView:
+async def _propose(changes: Changes, draft: Draft, thread_id: str | None) -> ProposalView:
+    """The draft as a proposal, in the conversation that drives the step (rev 2 layer 2, L7.1: its card and
+    its decision are that conversation's); a step from the Flux panel has none."""
     if draft.place is not None:
-        return await changes.propose(draft.place, thread_id=None)
+        return await changes.propose(draft.place, thread_id=thread_id)
     assert draft.new is not None
-    return await changes.propose_new_request(draft.new, thread_id=None, annex=draft.annex)
+    return await changes.propose_new_request(draft.new, thread_id=thread_id, annex=draft.annex)
 
 
 async def propose_placement(state: GuidedState, runtime: Context) -> GuidedState:
@@ -439,7 +444,7 @@ async def propose_placement(state: GuidedState, runtime: Context) -> GuidedState
     while drafts:
         draft, drafts = drafts[0], drafts[1:]
         try:
-            view = await _propose(runtime.context.changes, draft)
+            view = await _propose(runtime.context.changes, draft, runtime.context.thread_id)
         except (TargetNotFound, OperationRefused):
             tally = counted(tally, "stale")
             continue
@@ -470,8 +475,8 @@ async def await_decision(state: GuidedState) -> GuidedState:
 def outcome_of(decision: GuidedDecision, view: ProposalView) -> Outcome:
     if view.status == "applied":
         return "edited" if decision.action == "edit" else "applied"
-    if view.status == "stale":
-        return "stale"
+    if view.status in ("stale", "done"):
+        return view.status
     if decision.action in ("skip", "reread"):
         return "skipped" if decision.action == "skip" else "reread"
     return "rejected"

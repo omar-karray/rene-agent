@@ -32,8 +32,9 @@ Scope = Literal["new", "partial"]
 
 # What became of one proposal: applied as proposed, applied with the PO's own title, ignored, stale (the
 # analysis changed under it, nothing applied), passed over with the rest of its feedback, or set aside for
-# René to read its feedback again (« Réanalyser »).
-Outcome = Literal["applied", "edited", "rejected", "stale", "skipped", "reread"]
+# René to read its feedback again (« Réanalyser »); or done (rev 2 layer 2): the PO made that change on a page
+# meanwhile, « déjà fait par vous ». Added last: a tally checkpointed before keeps its keys.
+Outcome = Literal["applied", "edited", "rejected", "stale", "skipped", "reread", "done"]
 OUTCOMES: tuple[Outcome, ...] = get_args(Outcome)
 
 # `kept`: « Réanalyser » on a feedback that holds a need the PO kept: it is not read again (its reading is

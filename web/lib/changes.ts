@@ -87,7 +87,8 @@ export type NeedKind = "feature" | "bug";
 export type BugStatus = "to_triage" | "to_fix" | "wont_fix";
 export type Severity = "S1" | "S2" | "S3";
 type NeedPart = { statement: string; quotes: string[] };
-export type ProposalStatus = "waiting" | "applied" | "rejected" | "stale";
+/** `done` (rev 2, ADR-117 (5)): the PO made that very change on a page meanwhile, « déjà fait par vous ». */
+export type ProposalStatus = "waiting" | "applied" | "rejected" | "stale" | "done";
 export type DecisionAction = "apply" | "edit" | "reject";
 
 /** A request or a theme as a change names it then: its key and its title. */

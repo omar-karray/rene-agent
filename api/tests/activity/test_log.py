@@ -18,8 +18,10 @@ from app.activity.scope import (
     acting_user,
     clean_username,
     current_run,
+    current_thread,
     current_user,
     enter_run,
+    enter_thread,
     leave_run,
 )
 from app.db.models import ActivityEvent
@@ -69,6 +71,22 @@ def test_an_event_reads_who_and_which_run_from_its_task_unless_it_says() -> None
     assert (told["username"], told["run_id"], told["data"]) == (LOCAL, 7, {"ranked": 3})
     assert (said["username"], said["run_id"]) == ("system", 2)
     assert after is None
+
+
+def test_an_event_written_in_a_chat_turn_is_that_conversation_s_unless_it_says() -> None:
+    """L7 (layer 2): a story drafted in a turn is the turn's conversation's, so its own digest and live lines
+    leave it out; a card's event names the conversation that shows the card; outside a turn, none."""
+
+    async def go() -> tuple[dict[str, Any], dict[str, Any]]:
+        enter_thread("chat-1")
+        drafted = event_values(NewEvent("story.drafted", "rene", refs=("US-7",)))
+        card = event_values(NewEvent("proposal.decided", "po", thread_id="chat-2"))
+        return drafted, card
+
+    drafted, card = asyncio.run(go())
+    assert (drafted["thread_id"], card["thread_id"]) == ("chat-1", "chat-2")
+    assert event_values(NewEvent("story.pushed", "po"))["thread_id"] is None  # a page, outside a turn
+    assert current_thread() is None  # the turn's task kept it to itself
 
 
 class Recorder:

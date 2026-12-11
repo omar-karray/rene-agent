@@ -19,6 +19,7 @@ from uuid import uuid4
 from langchain_core.callbacks import BaseCallbackHandler
 from pydantic import BaseModel
 
+from app.activity.scope import enter_thread
 from app.assistant.failure import TurnFailure, describe_failure
 from app.assistant.graph.build import CompiledAssistant, compiled, thread_config
 from app.assistant.graph.guide import guided_stats
@@ -77,6 +78,7 @@ async def run_turn(
     provider's allowed models; without it, the console's model when its provider is `chosen`, else
     the provider's default. `run.model` records the one that answered. `button`: the guided entry's button
     the PO pressed with this message (TC.37): code runs that step of the guided analysis."""
+    enter_thread(thread_id)  # what the turn records is this conversation's (its digest leaves it out)
     llm = await context.router.for_graph("assistant", chosen=chosen, chosen_model=chosen_model)
     run_id = await context.runs.start_run(llm.provider, llm.model_name, thread_id)
     if on_started is not None:

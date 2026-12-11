@@ -82,6 +82,8 @@ export function ProposalCard({
       await onDecide(action, title); // the session refreshes what its decision touched
       return null;
     },
+    // Refused (409): the card closed meanwhile (« déjà fait par vous »): show it as it stands now.
+    onError: () => void queryClient.invalidateQueries({ queryKey: ["proposal", proposalId] }),
     onSuccess: (view: ProposalView | null) => {
       setEditing(false);
       if (view === null) return;
@@ -169,6 +171,7 @@ export function ProposalCard({
       {view.status === "applied" && <Applied view={view} />}
       {view.status === "rejected" && <p className="text-xs text-muted-foreground">{p.rejected}</p>}
       {view.status === "stale" && <p className="text-xs text-warn">{rename ? p.stale : p.staleChange}</p>}
+      {view.status === "done" && <p className="text-xs text-muted-foreground">{p.done}</p>}
       {decide.isError && <ErrorNote error={decide.error} byStatus={{ 409: p.conflict }} />}
     </article>
   );

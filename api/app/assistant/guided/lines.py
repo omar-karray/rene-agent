@@ -49,6 +49,7 @@ DECIDED: dict[Outcome, str] = {
     "skipped": "Retour passé : ses besoins restent ouverts.",
     "stale": "La proposition était périmée (l'analyse a changé entre-temps) : rien n'a été appliqué.",
     "reread": "Proposition écartée : je relis ce retour.",
+    "done": "Déjà fait par vous : rien de plus à appliquer.",
 }
 PAUSED: dict[PauseReason, str] = {
     "po": "Session arrêtée : « Reprendre » revient où vous en étiez.",
@@ -73,6 +74,7 @@ TALLY_WORDS: dict[Outcome, tuple[str, str]] = {
     "skipped": ("passée", "passées"),
     "stale": ("périmée", "périmées"),
     "reread": ("réanalysée", "réanalysées"),
+    "done": ("déjà faite par vous", "déjà faites par vous"),
 }
 DONE = "La file est terminée : chaque retour a été lu."
 NOTHING_UNREAD = "Aucun retour à analyser : tous sont déjà lus."

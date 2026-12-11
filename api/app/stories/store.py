@@ -13,8 +13,8 @@ fake (`tests/stories/support/fakes.py`). What a draft reads of the request is `b
   (`live_has_request`). A deleted story leaves every list here (`list_stories`, `rejected_request_ids`);
   `get_story` still reads it by id, marked, so the runner can refuse it and a screen can say it is gone.
 - Activity (ADR-064): `story.drafted` (actor `rene`, or `pipeline` in a batch), `story.approved`,
-  `story.rejected`, `story.edited` and `story.deleted` (actor `po`), `story.pushed` and `story.push_failed`,
-  each staged in the write's transaction. A restore has no kind of its own (the vocabulary has none yet).
+  `story.rejected`, `story.edited`, `story.deleted` and `story.restored` (actor `po`), `story.pushed` and
+  `story.push_failed`, each staged in the write's transaction.
 - `rejected_request_ids`: the requests whose latest live story the PO rejected (the batch skips them, S3/S5).
 - Runs: a story's invocation is a run of graph `stories`; a batch is a run of graph `draft_stories` (S3),
   opened with `start_run(…, graph=)`. `open_runs` names the runs going on among some graphs (a batch waits
@@ -125,6 +125,7 @@ class StoriesStore(Protocol):
         drafted_run_id: int | None = None,
         status: Status | None = None,
         plane_issue_id: str | None = None,
+        plane_ref: str | None = None,
         push_error: str | None = None,
         clear_push_error: bool = False,
         invest: InvestVerdict | StepFailure | None = None,
@@ -133,7 +134,8 @@ class StoriesStore(Protocol):
         clear_assessment: bool = False,
     ) -> None:
         """None leaves a field as it is. `clear_assessment` sets `invest`, `estimate` and `points` to NULL (a
-        new draft is not the story they were about); values given in the same call are then saved."""
+        new draft is not the story they were about); values given in the same call are then saved.
+        `plane_ref`: the work item's key (« CAD-12 »), told by `story.pushed` (René's line), not stored."""
         ...
 
     async def edit_story(
@@ -154,7 +156,8 @@ class StoriesStore(Protocol):
         ...
 
     async def restore_story(self, story_id: int) -> bool:
-        """Clears a deleted story's mark while it still has its request; False when none was restored."""
+        """Clears a deleted story's mark while it still has its request, with `story.restored` staged; False
+        when none was restored."""
         ...
 
     async def get_story(self, story_id: int) -> StoryRecord | None:
@@ -196,7 +199,7 @@ def invest_passed(invest: dict[str, Any] | None) -> bool | None:
     return bool(invest["passed"])
 
 
-Told = Status | Literal["drafted", "edited", "deleted", "push_failed"]  # what a story event tells
+Told = Status | Literal["drafted", "edited", "deleted", "restored", "push_failed"]  # a story event's
 EVENT_OF: dict[str, ActivityType] = {
     "drafted": "story.drafted",
     "approved": "story.approved",
@@ -204,6 +207,7 @@ EVENT_OF: dict[str, ActivityType] = {
     "pushed": "story.pushed",
     "edited": "story.edited",
     "deleted": "story.deleted",
+    "restored": "story.restored",
     "push_failed": "story.push_failed",
 }
 TOLD_STATUSES = frozenset({"approved", "pushed", "rejected"})  # the status changes an event tells
@@ -215,14 +219,18 @@ def story_event(
     request_id: int | None,
     plane_issue_id: str | None = None,
     actor: ActivityActor = "po",
+    plane_ref: str | None = None,
 ) -> NewEvent:
     """`story.<told>`: the story and its request by key (only a story deleted with its request has none); a
-    push keeps Plane's item id. The PO approves, rejects, edits and deletes; the push follows the PO's
-    approval, and a failed one is told too; René drafts (`pipeline` when a batch started the draft)."""
+    push keeps Plane's item id and key (« CAD-12 », a key, never text). The PO approves, rejects, edits and
+    deletes; the push follows the PO's approval, and a failed one is told too; René drafts (`pipeline` when a
+    batch started the draft)."""
     refs: tuple[str, ...] = (format_key("story", story_id),)
     if request_id is not None:
         refs += (format_key("request", request_id),)
     data = {"plane_issue_id": plane_issue_id} if plane_issue_id else {}
+    if plane_ref:
+        data["plane_ref"] = plane_ref
     return NewEvent(EVENT_OF[told], actor, refs=refs, data=data)
 
 
@@ -271,6 +279,7 @@ class SqlStoriesStore:
         drafted_run_id: int | None = None,
         status: Status | None = None,
         plane_issue_id: str | None = None,
+        plane_ref: str | None = None,
         push_error: str | None = None,
         clear_push_error: bool = False,
         invest: InvestVerdict | StepFailure | None = None,
@@ -303,7 +312,8 @@ class SqlStoriesStore:
             if found is None:
                 return
             if status in TOLD_STATUSES:  # the graph sets each status once
-                await stage(session, story_event(status, story_id, found.request_id, plane_issue_id))
+                told = story_event(status, story_id, found.request_id, plane_issue_id, plane_ref=plane_ref)
+                await stage(session, told)
             if push_error is not None:
                 await stage(session, story_event("push_failed", story_id, found.request_id))
 
@@ -345,11 +355,14 @@ class SqlStoriesStore:
             update(Story)
             .where(Story.id == story_id, Story.deleted_at.is_not(None), Story.request_id.is_not(None))
             .values(deleted_at=None)
-            .returning(Story.id)
+            .returning(Story.request_id)
         )
         async with self._sessions() as session, session.begin():
-            # TODO(rev 2 layer 2): stage `story.restored` here once the activity vocabulary has it.
-            return (await session.execute(cleared)).one_or_none() is not None
+            found = (await session.execute(cleared)).one_or_none()
+            if found is None:
+                return False
+            await stage(session, story_event("restored", story_id, found.request_id))
+            return True
 
     async def get_story(self, story_id: int) -> StoryRecord | None:
         async with self._sessions() as session:

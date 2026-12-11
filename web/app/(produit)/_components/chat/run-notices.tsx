@@ -1,10 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { CircleAlert, CircleCheck, CirclePause, X } from "lucide-react";
 import { ObjectKey } from "@/components/object-key";
 import { Button } from "@/components/ui/button";
 import { ACTIVITY_STREAM_URL, parseNotice, type NoticeOutcome, type RunNotice } from "@/lib/activity";
+import { parseHeard, type Heard } from "@/lib/heard";
 import type { Dictionary } from "@/lib/i18n/fr";
 import { cn } from "@/lib/utils";
 
@@ -15,17 +17,23 @@ import { cn } from "@/lib/utils";
  */
 
 export const MAX_NOTICES = 3;
+export const MAX_HEARD = 5; // René's « after » lines kept below the thread, newest last
 
 /**
- * The stream, open while there is a conversation (`active`); the last `MAX_NOTICES` notices, newest last. A new
- * conversation starts with none. `onNotice` hears each one as it comes (the pill's unread dot). EventSource
- * reconnects by itself and resumes after its last event (`Last-Event-ID`); an API without the stream closes it.
+ * The stream, open while there is a conversation, for that conversation (`?thread=`: its own events are not told
+ * again): the last `MAX_NOTICES` notices and, rev 2 layer 2 (L7.2), the last `MAX_HEARD` « after » events, what the PO
+ * did elsewhere (a page, the Flux panel, the Stories page), each newest last. A new conversation starts with none.
+ * Each after event also refreshes the proposal cards: one may have closed « déjà fait par vous ». `onNotice` hears
+ * each notice or line as it comes (the pill's unread dot). EventSource reconnects by itself and resumes after its last
+ * event (`Last-Event-ID`); an API without the stream closes it.
  */
-export function useRunNotices(threadId: string | null, onNotice?: (notice: RunNotice) => void) {
+export function useRunNotices(threadId: string | null, onNotice?: () => void) {
+  const queryClient = useQueryClient();
   const [notices, setNotices] = useState<RunNotice[]>([]);
-  const heard = useRef(onNotice);
+  const [heard, setHeard] = useState<Heard[]>([]);
+  const listener = useRef(onNotice);
   useEffect(() => {
-    heard.current = onNotice;
+    listener.current = onNotice;
   }, [onNotice]);
 
   // Another conversation, other notices. Adjusted while rendering, not in an effect: no frame shows the old ones.
@@ -33,30 +41,43 @@ export function useRunNotices(threadId: string | null, onNotice?: (notice: RunNo
   if (noticesOf !== threadId) {
     setNoticesOf(threadId);
     setNotices([]);
+    setHeard([]);
   }
 
-  const active = threadId !== null;
   useEffect(() => {
-    if (!active) return;
-    const source = new EventSource(ACTIVITY_STREAM_URL);
+    if (threadId === null) return;
+    const source = new EventSource(`${ACTIVITY_STREAM_URL}?${new URLSearchParams({ thread: threadId })}`);
+    const data = (message: Event) =>
+      message instanceof MessageEvent && typeof message.data === "string" ? message.data : null;
     const receive = (message: Event) => {
-      if (!(message instanceof MessageEvent) || typeof message.data !== "string") return;
-      const notice = parseNotice(message.data);
+      const raw = data(message);
+      const notice = raw === null ? null : parseNotice(raw);
       if (!notice) return;
       setNotices((current) =>
         current.some((n) => n.id === notice.id) ? current : [...current, notice].slice(-MAX_NOTICES),
       );
-      heard.current?.(notice);
+      listener.current?.();
+    };
+    const hear = (message: Event) => {
+      const raw = data(message);
+      const after = raw === null ? null : parseHeard(raw);
+      if (!after) return;
+      setHeard((current) => (current.some((h) => h.id === after.id) ? current : [...current, after].slice(-MAX_HEARD)));
+      void queryClient.invalidateQueries({ queryKey: ["proposal"] });
+      listener.current?.();
     };
     source.addEventListener("notice", receive);
+    source.addEventListener("after", hear);
     return () => {
       source.removeEventListener("notice", receive);
+      source.removeEventListener("after", hear);
       source.close();
     };
-  }, [active]);
+  }, [threadId, queryClient]);
 
   const dismiss = useCallback((id: number) => setNotices((current) => current.filter((n) => n.id !== id)), []);
-  return { notices, dismiss };
+  const dismissHeard = useCallback((id: number) => setHeard((current) => current.filter((h) => h.id !== id)), []);
+  return { notices, dismiss, heard, dismissHeard };
 }
 
 const ICONS: Record<NoticeOutcome, typeof CircleCheck> = {

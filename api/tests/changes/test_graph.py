@@ -125,12 +125,45 @@ def test_a_rejected_proposal_writes_nothing(world: World) -> None:
 
 
 def test_a_stale_proposal_is_not_applied(world: World) -> None:
+    """The target changed by another card René wrote: « périmée », never applied."""
+    proposal_id = run(world.propose())
+    other = run(world.propose("Exports du Gantt"))
+    client = TestClient(app)
+    assert client.post(f"/proposals/{other}/decision", json={"action": "apply"}).json()["status"] == "applied"
+    body = client.post(f"/proposals/{proposal_id}/decision", json={"action": "apply"}).json()
+    assert body["status"] == "stale"
+    assert world.store.naming(REQ).own == "Exports du Gantt"
+
+
+def test_a_card_the_po_did_on_a_page_closes_done_and_refuses_a_decision(world: World) -> None:
+    """ADR-117 (5): the page renames the card's request (her own title): the card closes « déjà fait par
+    vous », not « périmée », in the page's transaction, and can no longer be applied."""
     proposal_id = run(world.propose())
     client = TestClient(app)
     assert client.post("/changes", json=rename("REQ-34", "Renommée sur la page")).status_code == 201
-    body = client.post(f"/proposals/{proposal_id}/decision", json={"action": "apply"}).json()
-    assert body["status"] == "stale"
+    assert client.get(f"/proposals/{proposal_id}").json()["status"] == "done"
+    refused = client.post(f"/proposals/{proposal_id}/decision", json={"action": "apply"})
+    assert refused.status_code == 409 and refused.json()["detail"]["reason"] == "done"
     assert world.store.naming(REQ).own == "Renommée sur la page"
+    assert len(world.store.entries) == 1  # the page's own change, nothing from the card
+    (decided,) = [e for e in world.store.events if e.type == "proposal.decided"]
+    assert decided.data["status"] == "done" and decided.data["via"] == "screen" and decided.actor == "po"
+    assert decided.thread_id is None  # a page: every conversation of the PO's hears it
+
+
+def test_a_decision_on_the_card_is_heard_in_its_conversation(world: World) -> None:
+    """L7.1: `proposal.decided` and `change.applied` name the conversation whose card the PO pressed."""
+    proposal_id = run(world.propose())
+    TestClient(app).post(f"/proposals/{proposal_id}/decision", json={"action": "apply"})
+    heard = {e.type: e for e in world.store.events}
+    assert heard["change.applied"].thread_id == heard["proposal.decided"].thread_id == THREAD
+    assert heard["proposal.decided"].data == {
+        "status": "applied",
+        "operation": "rename",
+        "proposal_id": proposal_id,
+        "via": "chat",
+        "entry_id": world.store.entries[0].id,
+    }
 
 
 def test_a_waiting_proposal_with_no_paused_graph_is_a_conflict(world: World) -> None:

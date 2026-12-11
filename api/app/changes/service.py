@@ -22,7 +22,13 @@ Each method is one transaction (`ChangeStore.transaction`):
   locked, and `change_log.proposal_id` is unique). Rows that changed since the proposal make it `stale`;
 - `undo` applies an entry's inverse with no model call, once, while its rows are as it left them; it writes an
   entry of its own (`undoes_id`). Refused otherwise, with the reason (`UndoRefused`);
-- each entry records its activity event (`change.applied`, `change.undone`) in the same transaction (ADR-064);
+- each entry records its activity event (`change.applied`, `change.undone`) in the same transaction (ADR-064),
+  and so does each proposal that closes (`proposal.decided`: applied, ignored, stale or done, who decided and
+  from where; rev 2 layer 2, ADR-117 (4)). An event names the conversation the PO acted in (the task's, a
+  card's); a page names none, so every conversation of the PO's hears it;
+- **René follows the PO** (ADR-117 (5)): when a page applies the very change a waiting card proposes (the
+  same operation on the same rows, `same_change`), the card closes `done`, « déjà fait par vous », never
+  « périmée », in the page's transaction; a done card can no longer be applied (`ProposalClosed`);
 - `withdraw_thread` takes back what a workbench thread wrote (ADR-100): its changes undone, its waiting
   proposals closed, the keep marks it alone set lifted: the next scenario reads the data the first one read.
 
@@ -92,6 +98,7 @@ from app.domain.changes import (
 )
 from app.domain.changes import TargetNotFound as TargetNotFound  # René's tool reads it from here
 from app.domain.vocabulary import (
+    ActivityActor,
     ActivityType,
     ChangeActor,
     ChangeOperation,
@@ -107,6 +114,14 @@ FATE_HOPS = 10  # merges followed at most, from a request to the one that holds 
 
 class ProposalNotFound(LookupError):
     pass
+
+
+class ProposalClosed(RuntimeError):
+    """The card's change was made on a page meanwhile (`done`): it can no longer be decided."""
+
+    def __init__(self, view: "ProposalView") -> None:
+        super().__init__(f"proposal {view.id} was done by the PO on a page")
+        self.view = view
 
 
 class EntryNotFound(LookupError):
@@ -308,16 +323,54 @@ def change_view(entry: EntryRow, undone_by: int | None, refused: UndoRefusal | N
     )
 
 
-def change_event(entry: EntryRow) -> NewEvent:
+def change_event(entry: EntryRow, thread_id: str | None = None) -> NewEvent:
     """The activity event of a change-log entry (ADR-064): applied or undone, by whom (`rene` for a proposal
-    the PO accepted), the keys it touched. The titles stay in the log: the feed points at the entry."""
+    the PO accepted), the keys it touched. The titles stay in the log: the feed points at the entry.
+    `thread_id`: the conversation the PO acted in (None: the task's, if any), not the proposal's: a card René
+    wrote in a conversation may be decided on the Flux panel, which that conversation has not seen."""
     data: dict[str, object] = {"operation": entry.operation, "via": entry.via, "entry_id": entry.id}
     if entry.proposal_id is not None:
         data["proposal_id"] = entry.proposal_id
     if entry.undoes_id is not None:
         data["undoes_id"] = entry.undoes_id
     kind: ActivityType = "change.undone" if entry.undoes_id is not None else "change.applied"
-    return NewEvent(kind, entry.actor, refs=tuple(entry.targets), data=data, thread_id=entry.thread_id)
+    return NewEvent(kind, entry.actor, refs=tuple(entry.targets), data=data, thread_id=thread_id)
+
+
+def decided_event(
+    row: ProposalRow,
+    *,
+    actor: ActivityActor,
+    via: ChangeVia,
+    entry: EntryRow | None = None,
+    thread_id: str | None = None,
+) -> NewEvent:
+    """`proposal.decided` (ADR-117 (4)): a card closed, its outcome, who decided (the PO; `pipeline` for the
+    bench's tidy-up) and from where (`via`, and the conversation as `change_event`'s), the keys it named."""
+    data: dict[str, object] = {"status": row.status, "operation": row.operation, "proposal_id": row.id}
+    data["via"] = via
+    if entry is not None:
+        data["entry_id"] = entry.id
+    return NewEvent("proposal.decided", actor, refs=tuple(row.targets), data=data, thread_id=thread_id)
+
+
+# What a change's arguments say beside what it changes: the PO's or René's words, the run that read it. Two
+# changes that differ only there are the same change (`same_change`).
+WORDING = frozenset({"title", "own", "description", "run"})
+
+
+def what_it_changes(op: Operation, args: OperationArgs) -> dict[str, Any]:
+    """The arguments that say which rows change and how: neither the ids reserved for new rows, which differ
+    between a card and a page, nor the wording."""
+    return args.model_dump(mode="json", exclude=set(op.reserves) | WORDING)
+
+
+def same_change(op: Operation, row: ProposalRow, args: OperationArgs) -> bool:
+    """Whether a waiting card proposes the change a page just made: the same operation on the same rows (a
+    rename of the same request, whatever its title; the same need into the same request)."""
+    return row.operation == op.name and what_it_changes(op, op.args_of(row.payload, row.targets)) == (
+        what_it_changes(op, args)
+    )
 
 
 # ── Reading and writing, inside one transaction ─────────────────────────────────────────────────────
@@ -440,11 +493,40 @@ async def _propose(
     return proposal_view(row, None)
 
 
-async def _log(tx: ChangeTx, new: NewEntry) -> EntryRow:
+async def _log(tx: ChangeTx, new: NewEntry, thread_id: str | None = None) -> EntryRow:
     """The entry, and its activity event in the same transaction."""
     entry = await tx.add_entry(new)
-    await tx.record(change_event(entry))
+    await tx.record(change_event(entry, thread_id))
     return entry
+
+
+async def _close(
+    tx: ChangeTx,
+    row: ProposalRow,
+    status: ProposalStatus,
+    *,
+    actor: ActivityActor = "po",
+    via: ChangeVia,
+    entry: EntryRow | None = None,
+    thread_id: str | None = None,
+) -> ProposalRow:
+    """The proposal closed, and its `proposal.decided` event in the same transaction."""
+    closed = await tx.close_proposal(row.id, status)
+    await tx.record(decided_event(closed, actor=actor, via=via, entry=entry, thread_id=thread_id))
+    return closed
+
+
+async def _follow(tx: ChangeTx, op: Operation, args: OperationArgs) -> list[int]:
+    """Closes `done` each waiting card that proposed the change the page just made; their ids."""
+    done: list[int] = []
+    for found in await tx.waiting_proposals(op.name):
+        if not same_change(op, found, args):
+            continue
+        row = await tx.proposal(found.id, lock=True)  # decided meanwhile: what was decided stands
+        if row is not None and row.status == "waiting":
+            await _close(tx, row, "done", via="screen")
+            done.append(row.id)
+    return done
 
 
 async def _release(tx: ChangeTx, keys: Iterable[str]) -> list[str]:
@@ -487,8 +569,9 @@ class Changes:
         return Preview(operation=op.name, detail=op.detail(change.before, change.after, undo=False))
 
     async def apply_now(self, args: OperationArgs) -> ChangeView:
-        """The PO applies an operation on a page: at once, logged (actor `po`, via `screen`), undoable.
-        Raises `NotBuilt`, `TargetNotFound`, `OperationRefused`, `TitleRefused`."""
+        """The PO applies an operation on a page: at once, logged (actor `po`, via `screen`), undoable. A
+        waiting card that proposed this very change closes « déjà fait par vous » (`done`). Raises `NotBuilt`,
+        `TargetNotFound`, `OperationRefused`, `TitleRefused`."""
         op = on_page(args.operation)
         async with self._store.transaction() as tx:
             args = await _reserve(tx, op, args)
@@ -507,6 +590,7 @@ class Changes:
                     inverse=change.inverse,
                 ),
             )
+            await _follow(tx, op, args)
             return change_view(entry, None, None)
 
     async def rename_now(self, target: Target, title: str) -> ChangeView:
@@ -553,9 +637,23 @@ class Changes:
             clean_title(decision.title, _target(row.targets), op.edit_naming(args, row.expected))
 
     async def decide(
-        self, proposal_id: int, decision: Decision, *, actor: ChangeActor = "rene", via: ChangeVia = "chat"
+        self,
+        proposal_id: int,
+        decision: Decision,
+        *,
+        actor: ChangeActor = "rene",
+        via: ChangeVia = "chat",
+        thread_id: str | None = None,
     ) -> ProposalView:
-        """Applies or rejects a waiting proposal, in one transaction; a decided one is returned as it was."""
+        """Applies or rejects a waiting proposal, in one transaction; a decided one is returned as it was.
+        `thread_id`: the conversation the PO decided in, for the events (None: the task's, if any; a page
+        has none)."""
+
+        async def close(
+            row: ProposalRow, status: ProposalStatus, entry: EntryRow | None = None
+        ) -> ProposalRow:
+            return await _close(tx, row, status, via=via, entry=entry, thread_id=thread_id)
+
         try:
             async with self._store.transaction() as tx:
                 row = await tx.proposal(proposal_id, lock=True)
@@ -564,7 +662,7 @@ class Changes:
                 if row.status != "waiting":
                     return proposal_view(row, await tx.entry_of(row.id))
                 if decision.action == "reject":
-                    return proposal_view(await tx.close_proposal(row.id, "rejected"), None)
+                    return proposal_view(await close(row, "rejected"), None)
                 op = operation(row.operation)
                 args = op.args_of(row.payload, row.targets)
                 if decision.title is not None:  # the PO's edit, checked against the card she saw
@@ -572,11 +670,11 @@ class Changes:
                     args = op.edited(args, clean_title(decision.title, _target(row.targets), seen))
                 world = await _load(tx, op.reads(args), lock=True)
                 if not op.is_current(row.expected, world):
-                    return proposal_view(await tx.close_proposal(row.id, "stale"), None)
+                    return proposal_view(await close(row, "stale"), None)
                 try:
                     change = op.change(args, world)
                 except (OperationRefused, TargetNotFound):  # a rule that held when proposed no longer does
-                    return proposal_view(await tx.close_proposal(row.id, "stale"), None)
+                    return proposal_view(await close(row, "stale"), None)
                 await _execute(tx, change.writes, change.refresh)
                 entry = await _log(
                     tx,
@@ -591,8 +689,9 @@ class Changes:
                         proposal_id=row.id,
                         thread_id=row.thread_id,
                     ),
+                    thread_id,
                 )
-                return proposal_view(await tx.close_proposal(row.id, "applied"), entry)
+                return proposal_view(await close(row, "applied", entry), entry)
         except AlreadyLogged:  # decided by another process meanwhile: what it did stands
             found = await self.proposal(proposal_id)
             assert found is not None
@@ -667,13 +766,11 @@ class Changes:
             except UndoRefused as e:
                 refused[entry.id] = e.reason
         async with self._store.transaction() as tx:
-            waiting = [
-                p.id for p in await tx.proposals_in(thread_id, THREAD_PROPOSALS) if p.status == "waiting"
-            ]
-            for proposal_id in waiting:
-                await tx.close_proposal(proposal_id, "rejected")
+            waiting = [p for p in await tx.proposals_in(thread_id, THREAD_PROPOSALS) if p.status == "waiting"]
+            for row in waiting:
+                await _close(tx, row, "rejected", actor="pipeline", via="run", thread_id=thread_id)
             released = await _release(tx, {key for e in entries if e.id not in refused for key in e.targets})
-        return Withdrawn(undone=undone, refused=refused, closed=waiting, released=released)
+        return Withdrawn(undone=undone, refused=refused, closed=[p.id for p in waiting], released=released)
 
     async def _refusals(self, tx: ChangeTx, entries: list[EntryRow]) -> dict[int, UndoRefusal | None]:
         undone = await tx.undoers([e.id for e in entries])

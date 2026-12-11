@@ -174,6 +174,7 @@ function storyLines(story: GuidedStory, current: number | null, t: Dictionary): 
     else if (a.outcome === "rejected") lines.push(moved.reject);
     else if (a.outcome === "skipped") lines.push(moved.skip);
     else if (a.outcome === "stale") lines.push(t.changes.proposal.staleChange);
+    else if (a.outcome === "done") lines.push(t.changes.proposal.done);
     else lines.push(a.outcome === "edited" ? moved.edit : moved.apply);
   }
   if (story.queued !== null && current !== null) lines.push(s.queued(fb(current), fb(story.queued)));

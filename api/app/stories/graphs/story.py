@@ -330,8 +330,10 @@ async def push_to_plane(state: StoryState, runtime: Context) -> StoryState:
     except PlaneError as e:
         await ctx.store.update_story(story_id, push_error=failure_reason(e))
         raise
-    await ctx.store.update_story(story_id, status="pushed", plane_issue_id=created.id, clear_push_error=True)
     ref = f"{ctx.project}-{created.sequence_id}"
+    await ctx.store.update_story(
+        story_id, status="pushed", plane_issue_id=created.id, plane_ref=ref, clear_push_error=True
+    )
     return {"status": "pushed", "plane_issue_id": created.id, "plane_ref": ref, "push_error": None}
 
 

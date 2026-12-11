@@ -1,0 +1,68 @@
+/**
+ * René's « after » lines in English: the twin of `heard-fr.ts` (rev 2 layer 2, L7.2). Imports as there.
+ */
+
+import type { ChangeOperation } from "../changes";
+import { keyList, type Heard, type HeardWords } from "../heard.ts"; // with its extension: `node --test` loads it
+
+const OPERATIONS: Record<ChangeOperation, string> = {
+  rename: "rename",
+  merge: "merge",
+  move: "move",
+  delete: "delete",
+  place: "need placed",
+  reanalyse: "reread",
+  reprioritize: "priority change",
+  create: "request created",
+  release: "need set aside",
+  exclude: "taken out of the analysis",
+  include: "back in the analysis",
+  create_theme: "theme created",
+  merge_theme: "themes merged",
+  delete_theme: "theme deleted",
+  edit_need: "need reworded",
+  split_need: "need split",
+  merge_needs: "needs merged",
+  add_need: "need added",
+  delete_need: "need deleted",
+  bug_status: "bug status",
+  bug_severity: "bug severity",
+  reclassify: "kind changed",
+};
+
+const keys = (h: Heard) => keyList(h.refs, "and");
+const change = (h: Heard) => (h.operation ? OPERATIONS[h.operation] : "change");
+
+function line(h: Heard): string {
+  const story = h.refs[0] ?? "";
+  switch (h.type) {
+    case "change.applied":
+      return `Done: ${change(h)} (${keys(h)})${h.proposed ? ", as I proposed" : ""}.`;
+    case "change.undone":
+      return `Undone: ${change(h)} (${keys(h)}).`;
+    case "proposal.decided":
+      return h.status === "stale"
+        ? `Proposal stale: ${keys(h)} changed meanwhile, nothing was applied.`
+        : `Proposal ignored: nothing changed (${keys(h)}).`;
+    case "story.drafted":
+      return `Story ${story} is ready: it awaits your approval.`;
+    case "story.rejected":
+      return `Story ${story} rejected: nothing was sent to Plane.`;
+    case "story.pushed":
+      return `Sent: story ${story} is in Plane${h.planeRef ? `, ${h.planeRef}` : ""}.`;
+    case "story.push_failed":
+      return `Sending ${story} to Plane did not go through, but nothing is lost: you can try again with « Retry sending ».`;
+    case "story.edited":
+      return `Noted: story ${story} is edited, it awaits your approval.`;
+    case "story.deleted":
+      return `Done: story ${story} is deleted. You can bring it back with « Undo ».`;
+    case "story.restored":
+      return `Done: story ${story} is back.`;
+  }
+}
+
+export const HEARD_EN: HeardWords = {
+  region: "What you did elsewhere",
+  dismiss: "Hide this line",
+  line,
+};

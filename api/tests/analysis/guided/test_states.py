@@ -20,6 +20,7 @@ LATER = NeedFacts(request_id=None, later=True, excluded=False, resolution="new")
 DROPPED = NeedFacts(request_id=None, later=False, excluded=True, resolution="new")
 ANSWERED = NeedFacts(request_id=None, later=False, excluded=False, resolution="exists")
 UNGROUNDED = NeedFacts(request_id=None, later=False, excluded=False)
+FLAGGED = NeedFacts(request_id=None, later=False, excluded=False, resolution="new", flagged=True)
 
 
 def test_a_need_s_status_is_its_request_then_its_aside_fact() -> None:
@@ -47,6 +48,10 @@ def test_a_need_s_status_is_its_request_then_its_aside_fact() -> None:
         (FeedbackFacts(1, read=True), "analysed"),  # a compliment: nothing to decide
         (FeedbackFacts(1, read=True, needs=(ANSWERED,)), "analysed"),  # the documentation answers it
         (FeedbackFacts(1, read=True, frozen=True, needs=(PLACED,)), "analysed"),  # the PO's reading
+        # a flagged need (rule 11: code left it open, no model writes from it) asks for no decision
+        (FeedbackFacts(1, read=True, needs=(FLAGGED,)), "analysed"),
+        (FeedbackFacts(1, read=True, needs=(PLACED, FLAGGED)), "analysed"),
+        (FeedbackFacts(1, read=True, needs=(LATER, FLAGGED)), "partial"),
     ],
 )
 def test_a_feedback_s_state_follows_the_table(facts: FeedbackFacts, expected: FeedbackStatus) -> None:
@@ -55,6 +60,12 @@ def test_a_feedback_s_state_follows_the_table(facts: FeedbackFacts, expected: Fe
 
 def test_waiting_needs_count_the_later_ones_only() -> None:
     assert waiting_needs(FeedbackFacts(1, read=True, needs=(LATER, LATER, PLACED, OPEN))) == 2
+
+
+def test_a_flagged_need_set_aside_later_is_not_waited_for() -> None:
+    flagged_later = NeedFacts(request_id=None, later=True, excluded=False, resolution="new", flagged=True)
+    assert waiting_needs(FeedbackFacts(1, read=True, needs=(flagged_later,))) == 0
+    assert feedback_status(FeedbackFacts(1, read=True, needs=(flagged_later,))) == "analysed"
 
 
 def test_the_counts_name_every_state_even_empty() -> None:

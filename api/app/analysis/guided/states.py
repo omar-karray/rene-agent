@@ -19,7 +19,10 @@ facts at most (`one_aside`, `aside_open`).
 | suite » included), or nothing to decide (a compliment, a question)      |            |
 
 A need the documentation answers (`exists`, `shipped`: `domain.needs.is_open` false) asks for no decision: a
-feedback holding only such needs is `analysed`. « Hors analyse » is the feedback's own fact, distinct from
+feedback holding only such needs is `analysed`. Neither does a **flagged need** (its feedback holds an
+instruction aimed at the AI, `suspicious_instruction`, rule 11): no model writes from its words, so code
+leaves it open when it joins no saved request, and it would keep its feedback `new` for good; the PO still
+sees and may place it. « Hors analyse » is the feedback's own fact, distinct from
 `reading_frozen_at` (a reading the PO shaped): it wins over every other row.
 
 Not in the plan's table, decided here: a feedback with one need « plus tard » and another still undecided is
@@ -42,6 +45,7 @@ class NeedFacts:
     later: bool  # `later_at` set: « Plus tard »
     excluded: bool  # `excluded_at` set: « Sans suite »
     resolution: Resolution | None = None  # None: not grounded yet (still asks for a decision)
+    flagged: bool = False  # its feedback is flagged (`suspicious_instruction`): it asks for no decision
 
 
 @dataclass(frozen=True)
@@ -73,8 +77,8 @@ def need_status(need: NeedFacts) -> NeedStatus:
 
 
 def asks_for_decision(need: NeedFacts) -> bool:
-    """Whether the need waits on the PO: not decided, and not answered by the documentation."""
-    return need_status(need) in ("open", "later") and is_open(need.resolution)
+    """Whether the need waits on the PO: not decided, not answered by the documentation, not flagged."""
+    return need_status(need) in ("open", "later") and is_open(need.resolution) and not need.flagged
 
 
 def feedback_status(feedback: FeedbackFacts) -> FeedbackStatus:

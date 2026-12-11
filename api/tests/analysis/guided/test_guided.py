@@ -27,6 +27,7 @@ from app.analysis.guided.session import Found
 from app.analysis.guided.states import FeedbackFacts
 from app.analysis.reading.select import UnreadFeedback
 from app.changes.ops.base import EditRefused
+from app.changes.ops.create import CreateArgs
 from app.main import app
 from tests.analysis.support.fakes import (
     FeedbackRow,
@@ -332,6 +333,37 @@ def test_the_reading_is_said_before_it_starts() -> None:
     world.ctx = replace(world.ctx, on_reading=listen)
     world.start()
     assert told == [1, 2]  # the praise read, nothing to propose, then FB-2
+
+
+def test_a_step_driven_from_the_chat_gives_its_cards_that_conversation() -> None:
+    """L7.1: a guided card belongs to the conversation that drove the step; from the Flux panel, to none."""
+    chat = World(SMS)
+    chat.changes_store.tables.threads.add("chat-guided")
+    chat.ctx = replace(chat.ctx, thread_id="chat-guided")
+    chat.start()
+    assert chat.card().thread_id == "chat-guided"
+
+    panel = World(SMS)
+    panel.start()
+    assert panel.card().thread_id is None
+
+
+def test_a_card_the_po_made_on_a_page_is_counted_done_never_stale() -> None:
+    """ADR-117 (5): the PO makes on a page the request the card proposes (her own title): the card closes
+    « déjà fait par vous » and the session counts it `done`."""
+    world = World(SMS)
+    view = world.start()
+    assert view.proposal_id is not None
+    proposed = world.changes_store.tables.proposals[view.proposal_id].payload
+    page = CreateArgs(
+        kind=proposed["kind"], title="Alertes SMS", description="Sur la page.", needs=proposed["needs"]
+    )
+    run(world.ctx.changes.apply_now(page))
+    assert world.card().status == "done"
+
+    after = world.decide("apply", proposal_id=view.proposal_id)
+
+    assert after.tally["done"] == 1 and after.tally["applied"] == 0
 
 
 # ── Rev 2 layer 0: the beta's failures, expected to fail until their layer (strict: unmark them then) ────

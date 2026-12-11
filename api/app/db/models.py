@@ -218,6 +218,7 @@ class ProposalStatus(StrEnum):
     APPLIED = "applied"
     REJECTED = "rejected"
     STALE = "stale"  # a target changed after it was proposed: never applied, René proposes again
+    DONE = "done"  # the PO made that change on a page meanwhile (0030): « déjà fait par vous », never applied
 
 
 class ChangeActor(StrEnum):
@@ -360,6 +361,7 @@ class ActivityType(StrEnum):
     PROVIDER_KEY_SET = "provider.key_set"  # who set or replaced a provider's key, never the key
     MODEL_VERIFIED = "model.verified"  # the probe's outcome on one catalog model
     MODEL_ASSIGNED = "model.assigned"  # a graph's model chosen in the console (was `settings.changed`)
+    STORY_RESTORED = "story.restored"  # a deleted story put back (0030)
 
 
 class ActivityActor(StrEnum):

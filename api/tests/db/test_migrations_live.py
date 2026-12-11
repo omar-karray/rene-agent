@@ -1,5 +1,5 @@
-"""Rev 2 layer 1's migration chain (0027 to 0029) on a real Postgres: up, down and up, the backfill, and the
-constraints refusing bad rows (ADR-113, ADR-114, ADR-116 to ADR-119).
+"""Rev 2's migration chain (layer 1's 0027 to 0029, layer 2's 0030) on a real Postgres: up, down and up,
+the backfill, and the constraints refusing bad rows (ADR-113, ADR-114, ADR-116 to ADR-119).
 
 Skipped by `make test`, which stays offline: it runs only when `MIGRATION_TEST_DATABASE_URL` names a
 throwaway database (its name must contain `test`: the chain is taken down and up again, and rows are written).
@@ -31,7 +31,7 @@ URL = os.environ.get("MIGRATION_TEST_DATABASE_URL", "")
 pytestmark = pytest.mark.skipif(not URL, reason="needs MIGRATION_TEST_DATABASE_URL (a throwaway database)")
 
 BASE = "0026"
-HEAD = "0029"
+HEAD = "0031"
 N = 9_000_000  # the test's ids start here, far above any real row's
 RUN, FEEDBACK, OTHER_FEEDBACK, FEATURE, BUG, NEED, OPEN_NEED, STORY = (N + i for i in range(8))
 THREADS = {"attributed": "chat-rev2-test-a", "orphan": "chat-rev2-test-b", "local_only": "chat-rev2-test-c"}
@@ -73,6 +73,7 @@ def migrate(engine: Engine, target: str) -> None:
 def cleanup(c: Connection) -> None:
     """The test's rows, in an order the foreign keys accept; whatever revision the database is at."""
     c.execute(text("DELETE FROM change_log WHERE id >= :n"), {"n": N})
+    c.execute(text("DELETE FROM change_proposal WHERE id >= :n"), {"n": N})
     c.execute(text("DELETE FROM activity_event WHERE id >= :n"), {"n": N})
     c.execute(text("DELETE FROM chat_thread WHERE id LIKE 'chat-rev2-test-%'"))
     c.execute(text("DELETE FROM story WHERE id >= :n"), {"n": N})
@@ -248,6 +249,14 @@ def check_constraints(engine: Engine) -> None:
         event = "INSERT INTO activity_event (id, type, actor) VALUES (:id, :type, 'po')"
         assert not refused(c, event, id=N + 10, type="story.push_failed")
         assert refused(c, event, id=N + 11, type="story.vanished")
+        # L7 (0030): a story put back, a card the PO did on a page (« déjà fait par vous »)
+        assert not refused(c, event, id=N + 12, type="story.restored")
+        card = (
+            "INSERT INTO change_proposal (id, operation, targets, payload, expected, diff, status) "
+            "VALUES (:id, 'rename', '[]', '{}', '{}', '{}', :status)"
+        )
+        assert not refused(c, card, id=N + 20, status="done")
+        assert refused(c, card, id=N + 21, status="forgotten")
         # LU (ADR-116): one claim per feedback, its times in order, gone with its feedback
         claim = "INSERT INTO feedback_claim (feedback_id, username, claimed_at, active_at) VALUES "
         later = AT + timedelta(minutes=5)

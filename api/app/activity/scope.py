@@ -24,6 +24,10 @@ graph passing a name and an id down. Outside a request (`make analysis`, the sta
 - `gate_header`: one gate header, refused when ambiguous (also read by `GET /me`, `app/activity/me.py`).
 - `acting_user`, `current_run`: what an event reads when it is written.
 - `enter_run`, `leave_run`: set by `app/db/runs.py` when a run opens and closes.
+- `enter_thread`, `current_thread` (rev 2 layer 2, L7): the conversation a chat turn runs for, set by
+  `assistant.turn.run_turn`. What the turn does (a story drafted, a guided step, a typed « oui ») is recorded
+  in that conversation, so its own digest and its live lines leave it out: it said it already. Outside a turn
+  (a page, a card's button, a run) there is none, unless the event names one.
 """
 
 from contextvars import ContextVar
@@ -40,6 +44,7 @@ USERNAME_CHARS = 64  # `activity_event.username`
 
 _acting: ContextVar[str] = ContextVar("acting_user", default=LOCAL)
 _run: ContextVar[int | None] = ContextVar("current_run", default=None)
+_thread: ContextVar[str | None] = ContextVar("current_thread", default=None)
 
 
 def clean_username(raw: str | None) -> str:
@@ -97,3 +102,12 @@ def leave_run(run_id: int) -> None:
     """The run is closed: later events of this task belong to no run (unless another one opened since)."""
     if _run.get() == run_id:
         _run.set(None)
+
+
+def current_thread() -> str | None:
+    return _thread.get()
+
+
+def enter_thread(thread_id: str) -> None:
+    """The conversation this task now works for (a chat turn's task): the events written in it carry it."""
+    _thread.set(thread_id)
