@@ -371,7 +371,7 @@ test("the generator: three numbered steps, labels above their controls, the prom
   assert.deepEqual(rowLabels(html), ["Layers", "Temperature", "Max tokens"]);
   assert.match(html, /<label[^>]*>The model that writes the questions<\/label>/);
   // The draft's folder sits in step 1's head, its hint on hover; the range keeps the kit's round ring, no box at rest.
-  assert.match(html, /data-section="1"[\s\S]*?data-hint="The draft&#x27;s folder[^"]*">Lands in<select aria-label="Lands in"/);
+  assert.match(html, /data-section="1"[\s\S]*?data-hint="The draft&#x27;s folder[^"]*">Lands in<span[^>]*data-select="compact"><select aria-label="Lands in"/);
   assert.match(html, /type="range"[^>]*class="[^"]*rounded-full[^"]*outline-none[^"]*focus-visible:ring-2/);
   assert.match(html, /refused|Cannot write now: no key in .env/);
   assert.match(html, /type="range"[^>]*step="0.05"/);

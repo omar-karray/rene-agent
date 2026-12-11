@@ -16,8 +16,8 @@ import { READ_ONLY_TITLE } from "@/lib/account";
 import { cn } from "@/lib/utils";
 import { llmApi, type CatalogModel, type Connection } from "./api";
 import { ActionHint } from "./hint";
-import { failedSteps, readStatus, toggled, type CardTone, type ReadStatus, type Served } from "./views";
-import { COMMON, MARKS, MODELS } from "./words";
+import { failedSteps, readStatus, toggled, type CardTone, type ReadStatus, type Served, type TestReading } from "./views";
+import { COMMON, MARKS, MODELS, TEST_LINE } from "./words";
 
 /*
  * The pieces the kit's pages share (ADR-121): the query keys a write refreshes and « Test »'s query; a page's section;
@@ -155,34 +155,28 @@ export function Chip({ tone = "neutral", className, ...props }: ComponentProps<"
   );
 }
 
-/** Verified with its date, failed (what it did not pass, on hover), or never verified. */
-export function VerificationChip({ model: m }: { model: Pick<CatalogModel, "status" | "verified_at" | "passed"> }) {
+/**
+ * A model's verification as a dot and its words (verified and its date, failed and its date, not verified), what it
+ * means on hover; a failure says what it missed on a second line. The dot reads the status signals, never a chip.
+ */
+export function VerificationMark({ model: m }: { model: Pick<CatalogModel, "status" | "verified_at" | "passed"> }) {
   const date = m.verified_at?.slice(0, 10) ?? "";
-  if (m.status === "passed") {
-    return (
-      <ActionHint hint={MARKS.passedHint(date)}>
-        <Chip tone="ok" tabIndex={0}>
-          {MARKS.verified(date)}
-        </Chip>
-      </ActionHint>
-    );
-  }
-  if (m.status === "failed") {
-    const steps = failedSteps(m).map((s) => MARKS.step[s]).join(", ");
-    return (
-      <ActionHint hint={MARKS.failedHint(steps, date)}>
-        <Chip tone="bad" tabIndex={0}>
-          {MARKS.failed} {date}
-        </Chip>
-      </ActionHint>
-    );
-  }
+  const missed = failedSteps(m).map((s) => MARKS.step[s]).join(", ");
+  const [tone, words, hint]: [CardTone, string, string] =
+    m.status === "passed"
+      ? ["ok", MARKS.verified(date), MARKS.passedHint(date)]
+      : m.status === "failed"
+        ? ["down", `${MARKS.failed} ${date}`, MARKS.failedHint(missed, date)]
+        : ["degraded", MODELS.notVerified, MARKS.neverHint];
   return (
-    <ActionHint hint={MARKS.neverHint}>
-      <Chip tone="warn" tabIndex={0}>
-        {MARKS.never}
-      </Chip>
-    </ActionHint>
+    <>
+      <ActionHint hint={hint}>
+        <span tabIndex={0} className="rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/25" data-verification={m.status}>
+          <StateMark tone={tone} words={[words]} />
+        </span>
+      </ActionHint>
+      {m.status === "failed" && <span className="mt-0.5 block text-xs text-muted-foreground">{MODELS.missed(missed)}</span>}
+    </>
   );
 }
 
@@ -201,6 +195,56 @@ export function StateMark({ tone, words, className }: { tone: CardTone; words: r
       <span className={cn("size-1.5 shrink-0 rounded-full", DOT[tone])} aria-hidden />
       {words.join(" · ")}
     </span>
+  );
+}
+
+/** The test line's dot and words for a reading; `note` follows the idle words (what the test does, or what it needs). */
+export function testLineMark(reading: TestReading, note?: string): { tone: CardTone; words: string[] } {
+  switch (reading.kind) {
+    case "idle":
+      return { tone: "idle", words: [TEST_LINE.idle, note ?? TEST_LINE.reads] };
+    case "testing":
+      return { tone: "idle", words: [TEST_LINE.testing] };
+    case "ok":
+    case "slow":
+      return {
+        tone: reading.kind === "ok" ? "ok" : "degraded",
+        words: [reading.kind === "ok" ? TEST_LINE.answers : TEST_LINE.slowly, TEST_LINE.served(reading.served), TEST_LINE.ms(reading.ms)],
+      };
+    case "not_openai":
+      return { tone: "degraded", words: TEST_LINE.not_openai };
+    default:
+      return { tone: "down", words: TEST_LINE[reading.kind] };
+  }
+}
+
+/**
+ * A connection test in one calm line (a dot and its words, no coloured block) and its button: « Test » before the
+ * first run, « Test again » after; no button without `onTest`, and a disabled one while it cannot run or runs.
+ */
+export function TestLine({
+  reading,
+  note,
+  onTest,
+  canTest = true,
+  className,
+}: {
+  reading: TestReading;
+  note?: string;
+  onTest?: () => void;
+  canTest?: boolean;
+  className?: string;
+}) {
+  const { tone, words } = testLineMark(reading, note);
+  return (
+    <div className={cn("flex min-h-11 items-center gap-3 rounded-lg bg-muted px-3 py-2.5", className)} data-test-line={reading.kind}>
+      <StateMark tone={tone} words={words} className="min-w-0 flex-1" />
+      {onTest && (
+        <Button type="button" variant="outline" size="xs" disabled={!canTest || reading.kind === "testing"} onClick={onTest}>
+          {reading.kind === "idle" ? TEST_LINE.test : TEST_LINE.again}
+        </Button>
+      )}
+    </div>
   );
 }
 

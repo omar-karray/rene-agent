@@ -24,10 +24,10 @@ import { GATEWAY, LOCAL, MODELS, SERVED } from "./fixtures";
 import { ModalFrame } from "./modal";
 import { ModelEditor } from "./model-editor";
 import { ModelsPage, ModelTable } from "./models";
-import { LLM_KEYS } from "./parts";
+import { LLM_KEYS, TestLine } from "./parts";
 import { AddProviderForm } from "./provider-form";
 import { ProviderCard, ProvidersPage } from "./providers";
-import { NEW_PROVIDER, pickPreset, servedState, type NewProvider, type ProviderOption } from "./views";
+import { NEW_PROVIDER, OWN_SERVER, pickPreset, servedState, type NewProvider, type ProviderOption } from "./views";
 import { DEFAULT_HOST_WORDS } from "./words";
 
 const noop = () => {};
@@ -226,34 +226,83 @@ test("the Models page: filtered on the URL's provider, Inference then a read-onl
   assert.match(all, /Add models</);
 });
 
-test("the Models page's rows: id, provider chip, key parameters, used by, served now, Edit and Remove", () => {
+test("the Models page's rows: id and its parameters, provider and served now, scope, capabilities, verification, used by, actions", () => {
   const models = [{ ...MODELS[0], context: 32768, params: { temperature: 0.2 } }, ...MODELS.slice(1)];
   const html = render(
     <ModelTable
       models={models}
       usedBy={(id) => (id === "gx/beta-7b" ? ["Chat", "Stories"] : [])}
-      served={(m) => servedState(m.served_id, SERVED)}
+      served={(m) => (m.provider_id === "local" ? null : servedState(m.served_id, SERVED))}
       onEdit={noop}
       onRemove={noop}
     />,
   );
+  const heads = [...html.matchAll(/<th class="[^"]*">([^<]*)</g)].map((m) => m[1]);
+  assert.deepEqual(heads.slice(0, 6), ["Model", "Provider", "Scope", "Capabilities", "Verification", "Used by"]);
   const beta = slice(html, "model", "gx/beta-7b");
   assert.match(beta, />beta-7b</);
-  assert.match(beta, /data-provider-chip[^>]*>Gateway X</);
-  assert.match(beta, /data-params="true">temp 0\.2 · ctx 32k<span[^>]*> · tools · JSON</);
-  assert.match(beta, /verified 2026-12-11/);
+  assert.match(beta, /data-params="true">temp 0\.2 · ctx 32k</);
+  assert.match(beta, /data-provider="true">Gateway X<[\s\S]*data-served="served"[\s\S]*serves it now/);
+  assert.match(beta, /data-scope="true">product</);
+  assert.match(beta, /data-capabilities="true">tools · JSON</);
+  assert.match(beta, /data-verification="passed"[\s\S]*verified 2026-12-11/);
   assert.match(beta, /data-used-by[^>]*>Chat, Stories</);
-  assert.match(beta, /data-served="served"/);
-  assert.match(beta, />Edit</);
-  assert.match(beta, />Remove</);
-  assert.doesNotMatch(beta, />Verify</); // passed: verified again from its page
+  assert.doesNotMatch(beta, /data-chip/); // no chip on a healthy row: dots and words
+  assert.doesNotMatch(beta, /data-verify/); // passed: verified again from its page
+  // Edit and Remove sit in the row's hidden group, shown on hover and focus
+  assert.match(beta, /data-row-actions="true">[\s\S]*>Edit<[\s\S]*>Remove</);
+  assert.match(beta, /opacity-0[^"]*group-hover\/row:opacity-100[^"]*group-focus-within\/row:opacity-100[^"]*" data-row-actions/);
   const gamma = slice(html, "model", "gx/gamma-2b");
   assert.match(gamma, /not assigned/);
-  assert.match(gamma, /data-params="true"><span[^>]*title="Nothing set on this model[^>]*>defaults</); // nothing of its own set
-  assert.match(gamma, /data-served="not_served"/);
+  assert.match(gamma, /data-params="true"><span title="Nothing set on this model[^>]*>provider defaults</);
+  assert.match(gamma, /data-served="not_served"[\s\S]*does not serve it/);
+  assert.match(gamma, /data-capabilities="true">none declared</);
   assert.match(gamma, /data-hint="Did not pass a tool call, the tool loop on 2026-12-10"/);
-  assert.match(gamma, />Verify</);
-  assert.match(slice(html, "model", "gx/delta-1b"), />disabled</);
+  assert.match(gamma, /failed 2026-12-10[\s\S]*missed a tool call, the tool loop/);
+  assert.match(gamma, /data-verify="true"[^>]*>Verify</); // the next step, visible at rest
+  const delta = slice(html, "model", "gx/delta-1b");
+  assert.match(delta, />disabled</);
+  assert.match(delta, /data-verification="never"[\s\S]*not verified/);
+  const alpha = slice(html, "model", "local/alpha-local");
+  assert.match(alpha, /data-served="unknown"[^>]*>[\s\S]*not read/); // Box was not read
+  assert.match(alpha, /data-params="true"><span[^>]*>Alpha · </);
+});
+
+test("the Models page's table: a filter that keeps none says so, with « Clear filters »; the toolbar's « Clear » only when filtered", () => {
+  const none = render(<ModelTable models={[]} usedBy={() => []} served={() => null} onEdit={noop} onRemove={noop} onClear={noop} />);
+  assert.match(none, /data-no-match[\s\S]*No model matches these filters\.[\s\S]*>Clear filters</);
+  assert.doesNotMatch(none, /data-model=/);
+  assert.doesNotMatch(modelsPage(""), /data-clear/);
+  const filtered = modelsPage("provider=gx");
+  assert.match(filtered, /data-clear="true"[^>]*>Clear</);
+  assert.match(filtered, /<select aria-label="Verification state"[\s\S]*>All states<[\s\S]*>Verified<[\s\S]*>Not verified<[\s\S]*>Failed</);
+});
+
+test("the Models page, empty and loading: an empty catalog keeps « Add models » only; a loading one shows the head and quiet rows", () => {
+  const router = { push: noop, replace: noop, refresh: noop, back: noop, forward: noop, prefetch: noop } as never;
+  const page = (seed: [readonly unknown[], unknown][]) =>
+    render(
+      <AppRouterContext.Provider value={router}>
+        <PathnameContext.Provider value="/console/settings/models">
+          <SearchParamsContext.Provider value={new URLSearchParams("") as never}>
+            <ModelsPage />
+          </SearchParamsContext.Provider>
+        </PathnameContext.Provider>
+      </AppRouterContext.Provider>,
+      true,
+      seed as never,
+    );
+  const empty = page([
+    [LLM_KEYS.models, []],
+    [LLM_KEYS.providers, [LOCAL, GATEWAY]],
+  ]);
+  assert.match(empty, /data-empty[\s\S]*No model in the catalog yet\.[\s\S]*« Add models » lists what a provider serves, or takes the ids you type\./);
+  assert.match(empty, /Add models</);
+  assert.doesNotMatch(empty, /Search models|<select/);
+  const loading = page([[LLM_KEYS.providers, [LOCAL, GATEWAY]]]);
+  assert.equal(loading.match(/data-loading/g)?.length, 3);
+  assert.match(loading, />Capabilities</);
+  assert.match(loading, /Search models/); // the filters stay while it loads
 });
 
 // ── « Add models » ──────────────────────────────────────────────────────────────────────────────────
@@ -402,42 +451,76 @@ function addDialog(form: NewProvider, key = ""): string {
   );
 }
 
-test("add a provider: the presets as tiles then « Custom »; « Add provider » waits, saying what is still to fill", () => {
+test("add a provider: radio cards, none chosen; name and id; « Add provider » waits, saying what is still to fill", () => {
   const html = addDialog(NEW_PROVIDER);
   assert.match(html, /Add a provider/);
-  assert.match(html, /data-preset="Google AI Studio"[^>]*>.*Google AI Studio.*OpenAI-compatible · cloud/);
-  assert.match(html, /aria-pressed="true"[^>]*data-preset="custom"/);
-  assert.ok(html.indexOf('data-preset="Google AI Studio"') < html.indexOf('data-preset="custom"'));
-  for (const group of ["Identity", "Connection", "Privacy"]) assert.match(html, new RegExp(`<legend[^>]*>${group}</legend>`));
-  assert.match(html, /<label[^>]*>Label<\/label>/); // labels above their field
+  assert.match(html, /Pick a starting point, then check that it answers\./);
+  assert.match(html, /role="radiogroup" aria-label="Start from"/);
+  assert.match(html, /role="radio" aria-checked="false"[^>]*data-preset="Google AI Studio"[^>]*>.*Google AI Studio.*OpenAI-compatible · cloud/);
+  assert.match(html, /role="radio" aria-checked="false"[^>]*data-preset="own"[^>]*>.*Your own server.*Any OpenAI-compatible server/);
+  assert.ok(html.indexOf('data-preset="Google AI Studio"') < html.indexOf('data-preset="own"'));
+  for (const section of ["Connection", "Privacy"]) assert.match(html, new RegExp(`<h3[^>]*>${section}</h3>`));
+  assert.match(html, /<label[^>]*>Name<\/label>/); // labels above their field
+  assert.match(html, /Lowercase, up to 16 characters\./);
   assert.match(html, /type="password"/);
+  assert.match(html, /placeholder="Paste the key"/);
   assert.match(html, /aria-label="Show the key"/);
+  assert.match(html, /aria-label="How the key is given"/);
+  assert.match(html, /data-test-line="idle".*Not tested yet · once added, « Test » on its card reads \/models/);
+  assert.match(html, /Cloud: every call is pseudonymised on the way out\./);
+  assert.doesNotMatch(html, /This server is ours/);
   assert.equal(primaries(html).length, 1);
   assert.match(primary(html), /Add provider/);
   assert.match(primaryTag(html), /disabled=""/);
-  assert.match(html, /data-blocked="true">To fill: label, id, base URL, key</);
+  assert.match(html, /data-blocked="true">To fill: name, id, base URL, key</);
 });
 
-test("add a provider: a preset picked fills the fields; « Add provider » goes once the key is given", () => {
+test("add a provider: a preset fills the fields; « Add provider » goes once the key is given; a wrong id says so", () => {
   const google = pickPreset(NEW_PROVIDER, "Google AI Studio", DEFAULT_PRESETS);
   const html = addDialog(google);
-  assert.match(html, /aria-pressed="true"[^>]*data-preset="Google AI Studio"/);
+  assert.match(html, /role="radio" aria-checked="true"[^>]*data-preset="Google AI Studio"/);
   assert.match(html, /name="label" value="Google AI Studio"/);
   assert.match(html, /name="id" value="google-ai-studio"/);
+  assert.match(html, /Prefixes its models: google-ai-studio\/…/);
   assert.match(html, /name="base_url" value="https:\/\/generativelanguage\.googleapis\.com\/v1beta\/openai"/);
-  assert.match(html, /A third party runs it: every call is pseudonymised/);
   assert.match(html, /data-blocked="true">To fill: key</);
   assert.doesNotMatch(primaryTag(addDialog(google, "typed-key")), /disabled=""/);
-  // a typed field that is wrong says so under it
-  const bad = addDialog({ ...google, draft: { ...google.draft, id: "Bad_Id" } }, "typed-key");
+  const bad = addDialog({ ...google, draft: { ...google.draft, id: "bad_id" } }, "typed-key");
   assert.match(bad, /aria-invalid="true"/);
   assert.match(bad, /class="text-xs text-bad">lowercase letters/);
-  // self-hosted asks the confirmation, and « Add provider » waits for it
-  const selfHosted = { ...google, keyMode: "none" as const, draft: { ...google.draft, privacy: "self_hosted" as const } };
-  const asks = addDialog(selfHosted);
-  assert.match(asks, /I confirm this server is ours/);
-  assert.match(asks, /data-blocked="true">To fill: the self-hosted confirmation</);
-  assert.doesNotMatch(primaryTag(addDialog({ ...selfHosted, confirmed: true })), /disabled=""/);
+  assert.doesNotMatch(bad, /Prefixes its models/);
+  assert.match(bad, /data-blocked="true">Fix the fields marked in red</);
+});
+
+test("add a provider: « Your own server » is self-hosted and asks one tick; the key's mode changes its field", () => {
+  const own = pickPreset({ ...NEW_PROVIDER, draft: { ...NEW_PROVIDER.draft, label: "Gateway lab", id: "gateway-lab" } }, OWN_SERVER, DEFAULT_PRESETS);
+  const asks = addDialog(own);
+  assert.match(asks, /role="radio" aria-checked="true"[^>]*data-preset="own"/);
+  assert.match(asks, /Self-hosted: the text stays on your server, so calls are not masked\./);
+  assert.match(asks, /data-confirm="true"[^>]*>.*This server is ours\./);
+  assert.match(asks, /data-blocked="true">To fill: base URL, key, the self-hosted confirmation</);
+  const filled = { ...own, keyMode: "none" as const, confirmed: true, draft: { ...own.draft, base_url: "http://model-server.local:1234/v1" } };
+  const ready = addDialog(filled);
+  assert.match(ready, /A server that asks for no key\./);
+  assert.doesNotMatch(ready, /type="password"/);
+  assert.doesNotMatch(ready, /data-blocked/);
+  assert.doesNotMatch(primaryTag(ready), /disabled=""/);
+  const env = addDialog({ ...filled, keyMode: "env" });
+  assert.match(env, /name="key_env"/);
+  assert.match(env, /data-blocked="true">To fill: .env name</);
+});
+
+test("test line: a dot and its words per reading; « Test » before a run, « Test again » after, held while it runs", () => {
+  const line = (node: ReactNode) => render(node);
+  assert.match(line(<TestLine reading={{ kind: "idle" }} onTest={noop} />), /Not tested yet · reads \/models, sends no text.*>Test</);
+  assert.match(line(<TestLine reading={{ kind: "ok", served: 9, ms: 42 }} onTest={noop} />), /data-state="ok".*Answers · 9 models served · 42 ms.*>Test again</);
+  assert.match(line(<TestLine reading={{ kind: "slow", served: 1, ms: 2100 }} />), /data-state="degraded".*Answers slowly · 1 model served · 2\.1 s/);
+  assert.match(line(<TestLine reading={{ kind: "refused" }} />), /data-state="down".*Refused · check the key/);
+  assert.match(line(<TestLine reading={{ kind: "unreachable" }} />), /data-state="down".*Unreachable · check the base URL/);
+  assert.match(line(<TestLine reading={{ kind: "not_openai" }} />), /data-state="degraded".*Not OpenAI-compatible · check the base URL/);
+  assert.match(line(<TestLine reading={{ kind: "testing" }} onTest={noop} />), /Testing….*<button[^>]*disabled=""/);
+  assert.match(line(<TestLine reading={{ kind: "idle" }} onTest={noop} canTest={false} />), /<button[^>]*disabled=""/);
+  assert.doesNotMatch(line(<TestLine reading={{ kind: "ok", served: 9, ms: 42 }} />), /<button/);
 });
 
 // ── a model's window and quirks ──────────────────────────────────────────────────────────────────────

@@ -1,6 +1,6 @@
 "use client";
 
-import { Search } from "lucide-react";
+import { ChevronDown, Search } from "lucide-react";
 import { useId, type ComponentProps, type ReactNode } from "react";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -15,8 +15,40 @@ import { cn } from "@/lib/utils";
 export const INPUT =
   "h-8 rounded-lg border border-input bg-background px-2.5 text-sm shadow-none transition-[border-color,box-shadow] outline-none md:text-sm hover:border-ring/50 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25 aria-invalid:border-bad/50 aria-invalid:ring-0 aria-invalid:focus-visible:ring-2 aria-invalid:focus-visible:ring-bad/15 disabled:opacity-50 dark:bg-input/20 dark:aria-invalid:border-bad/60 dark:aria-invalid:ring-0";
 
-/** A native select in the same style. */
-export const SELECT = cn(INPUT, "cursor-pointer pr-1.5");
+/**
+ * A select in the field style: a native `<select>` (the keyboard, the screen reader and the phone's own list stay
+ * native) drawn without the browser's arrow, the kit's chevron at its right instead. `compact` is the toolbars' size
+ * (h-7, text-xs). `className` sizes the box (a width, a max width); the select fills it.
+ */
+export function Select({
+  size = "default",
+  className,
+  children,
+  ...props
+}: Omit<ComponentProps<"select">, "size"> & { size?: "default" | "compact" }) {
+  const compact = size === "compact";
+  return (
+    <span className={cn("relative inline-flex min-w-0", className)} data-select={size}>
+      <select
+        {...props}
+        className={cn(
+          INPUT,
+          "peer w-full cursor-pointer appearance-none",
+          compact ? "h-7 pr-7 pl-2.5 text-xs md:text-xs" : "pr-8 pl-3",
+        )}
+      >
+        {children}
+      </select>
+      <ChevronDown
+        aria-hidden
+        className={cn(
+          "pointer-events-none absolute top-1/2 right-1.5 -translate-y-1/2 text-foreground peer-disabled:opacity-50",
+          compact ? "size-3.5" : "size-4",
+        )}
+      />
+    </span>
+  );
+}
 
 /** A textarea in the same style (its height grows with its text). */
 export const TEXTAREA = cn(INPUT, "h-auto min-h-20 py-2 font-mono text-xs md:text-xs");
@@ -24,15 +56,18 @@ export const TEXTAREA = cn(INPUT, "h-auto min-h-20 py-2 font-mono text-xs md:tex
 /** What a field hands its control: its id, the note that describes it, whether it is wrong. */
 export type FieldControl = { id: string; "aria-describedby"?: string; "aria-invalid"?: boolean };
 
-/** A labelled field: the label above, the control, then its error (red) or its hint (muted). */
+/** A labelled field: the label above (a control may sit at its right), the control, then its error (red) or hint (muted). */
 export function Field({
   label,
+  aside,
   hint,
   error,
   className,
   children,
 }: {
   label: string;
+  /** A control on the label's row, at its right (the key's mode beside « Key »). */
+  aside?: ReactNode;
   hint?: ReactNode;
   /** What is wrong with what was typed; shown instead of the hint. */
   error?: string | null;
@@ -44,9 +79,18 @@ export function Field({
   const note = error || hint;
   return (
     <div className={cn("flex min-w-0 flex-col gap-1.5", className)} data-field>
-      <label htmlFor={id} className="text-xs font-medium text-foreground">
-        {label}
-      </label>
+      {aside ? (
+        <div className="flex items-center justify-between gap-3">
+          <label htmlFor={id} className="text-xs font-medium text-foreground">
+            {label}
+          </label>
+          {aside}
+        </div>
+      ) : (
+        <label htmlFor={id} className="text-xs font-medium text-foreground">
+          {label}
+        </label>
+      )}
       {children({ id, "aria-describedby": note ? noteId : undefined, "aria-invalid": error ? true : undefined })}
       {error ? (
         <p id={noteId} className="text-xs text-bad">
@@ -139,6 +183,120 @@ export function RadioRow({
         aria-hidden
       />
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">{children}</span>
+    </button>
+  );
+}
+
+/** A form's section: its title as an overline, a control at its right if any, then its fields. */
+export function FormSection({
+  title,
+  aside,
+  className,
+  children,
+}: {
+  title: string;
+  aside?: ReactNode;
+  className?: string;
+  children: ReactNode;
+}) {
+  const id = useId();
+  return (
+    <section aria-labelledby={id} className={cn("space-y-3.5", className)}>
+      <div className="flex items-center justify-between gap-3">
+        <h3 id={id} className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
+          {title}
+        </h3>
+        {aside}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+/** A few options side by side, one chosen (a key's mode, a privacy). */
+export function Segmented<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: T;
+  options: readonly { value: T; label: string }[];
+  onChange: (value: T) => void;
+}) {
+  return (
+    <div className="inline-flex w-fit shrink-0 rounded-lg border p-0.5" role="radiogroup" aria-label={label}>
+      {options.map((o) => (
+        <button
+          key={o.value}
+          type="button"
+          role="radio"
+          aria-checked={o.value === value}
+          onClick={() => onChange(o.value)}
+          className={cn(
+            "h-7 rounded-md px-3 text-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/25",
+            o.value === value ? "bg-muted font-medium text-foreground" : "text-muted-foreground hover:text-foreground",
+          )}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Radio cards side by side (two per row from `sm`): one choice among a few, each with its name and one line. */
+export function RadioCards({ label, className, children }: { label: string; className?: string; children: ReactNode }) {
+  return (
+    <div role="radiogroup" aria-label={label} className={cn("grid gap-2 sm:grid-cols-2", className)}>
+      {children}
+    </div>
+  );
+}
+
+/** A radio card: the whole card is the button; a dot (filled when chosen), its name, one muted line under it. */
+export function RadioCard({
+  selected,
+  disabled = false,
+  onSelect,
+  name,
+  line,
+  className,
+  ...props
+}: Omit<ComponentProps<"button">, "onSelect" | "name"> & {
+  selected: boolean;
+  disabled?: boolean;
+  onSelect: () => void;
+  name: string;
+  line: string;
+}) {
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={selected}
+      disabled={disabled}
+      onClick={onSelect}
+      className={cn(
+        "flex items-start gap-2.5 rounded-lg border px-3 py-2 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/25",
+        selected ? "border-foreground/50 bg-muted" : !disabled && "hover:border-ring/50 hover:bg-muted/50",
+        disabled && "cursor-not-allowed opacity-50",
+        className,
+      )}
+      {...props}
+    >
+      <span
+        className={cn(
+          "mt-[3px] size-3.5 shrink-0 rounded-full border",
+          selected ? "border-[4px] border-foreground" : "border-muted-foreground/50",
+        )}
+        aria-hidden
+      />
+      <span className="flex min-w-0 flex-col gap-0.5">
+        <span className="text-sm font-medium">{name}</span>
+        <span className="text-xs text-muted-foreground">{line}</span>
+      </span>
     </button>
   );
 }

@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { GenModelChip } from "@/components/generated";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Field, INPUT, SELECT, type FieldControl } from "@/components/kit/console/fields";
+import { Field, INPUT, Select, type FieldControl } from "@/components/kit/console/fields";
 import { ActionHint } from "../action-hint";
 import { ModalFrame, type ModalSecondary } from "@/components/kit/console/modal";
 import { cn } from "@/lib/utils";
@@ -59,13 +59,13 @@ export function PromptView({ preview }: { preview: PromptPreview }) {
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
         <span>{W.calls(preview.questions.length)}</span>
-        <select aria-label={W.call} value={String(at)} onChange={(e) => setAt(Number(e.target.value))} className={cn(SELECT, "ml-auto h-7 max-w-96 text-xs md:text-xs")}>
+        <Select size="compact" aria-label={W.call} value={String(at)} onChange={(e) => setAt(Number(e.target.value))} className="ml-auto max-w-96">
           {calls.map((c, i) => (
             <option key={i} value={String(i)}>
               {label(c)}
             </option>
           ))}
-        </select>
+        </Select>
       </div>
       {preview.shortfall.map((s) => (
         <p key={s.layer} className="text-xs text-warn">
@@ -110,7 +110,7 @@ function ParamField({ spec, value, onChange }: { spec: ParamSpec; value: number;
 
 function WriterSelect({ control, view, value, onChange }: { control: FieldControl; view: GeneratorView; value: string; onChange: (key: string) => void }) {
   return (
-    <select {...control} value={value} onChange={(e) => onChange(e.target.value)} className={cn(SELECT, "w-full font-mono text-xs md:text-xs")}>
+    <Select {...control} value={value} onChange={(e) => onChange(e.target.value)} className="w-full font-mono">
       {view.models.map((m) => (
         <option key={optionKey(m.provider, m.model)} value={optionKey(m.provider, m.model)} disabled={Boolean(m.refused)}>
           {W.modelOption(m.provider, m.model)}
@@ -118,7 +118,7 @@ function WriterSelect({ control, view, value, onChange }: { control: FieldContro
           {m.refused ? ` · ${W.refusedModel(m.refused)}` : ""}
         </option>
       ))}
-    </select>
+    </Select>
   );
 }
 
@@ -219,7 +219,7 @@ export function GeneratorPanel({
             <ActionHint hint={W.folderHint}>
               <label className="flex items-center gap-2 text-muted-foreground">
                 {W.folder}
-                <FolderSelect folders={folders} value={folder} onChange={setFolder} label={W.folder} className="h-7 w-48 text-xs md:text-xs" />
+                <FolderSelect folders={folders} value={folder} onChange={setFolder} label={W.folder} size="compact" className="w-48" />
               </label>
             </ActionHint>
           }

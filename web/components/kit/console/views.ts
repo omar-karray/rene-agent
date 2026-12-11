@@ -13,6 +13,7 @@ import {
   EMPTY_PROVIDER,
   envNameRefusal,
   formatTokens,
+  idFromName,
   providerIdRefusal,
   type ProviderDraft,
   type ProviderPreset,
@@ -78,17 +79,33 @@ export function cardState(
 // ── « Add a provider » ───────────────────────────────────────────────────────────────────────────────
 
 export type KeyMode = "key" | "env" | "none";
-/** The « Custom » tile: no preset, the form empty. */
-export const CUSTOM = "";
 
-/** The modal's values but the key itself (a key never sits in shared state longer than its field). */
-export type NewProvider = { pick: string; draft: ProviderDraft; keyMode: KeyMode; keyEnv: string; confirmed: boolean };
-export const NEW_PROVIDER: NewProvider = { pick: CUSTOM, draft: EMPTY_PROVIDER, keyMode: "key", keyEnv: "", confirmed: false };
+/** « Your own server »'s card: any OpenAI-compatible server the admin runs (self-hosted). */
+export const OWN_SERVER = "";
 
-/** A tile picked: its preset fills the form (« Custom » empties it); the key's mode is kept, the confirmation asked again. */
+/** The modal's values but the key itself (a key never sits in shared state longer than its field). `pick`: the card
+ * chosen, a preset's name or `OWN_SERVER`; null until one is. */
+export type NewProvider = { pick: string | null; draft: ProviderDraft; keyMode: KeyMode; keyEnv: string; confirmed: boolean };
+export const NEW_PROVIDER: NewProvider = { pick: null, draft: EMPTY_PROVIDER, keyMode: "key", keyEnv: "", confirmed: false };
+
+/**
+ * A card picked. A preset fills the form. « Your own server » makes it self-hosted and keeps what was typed, unless
+ * a preset had filled it (its values go). The key's mode is kept; the confirmation is asked again.
+ */
 export function pickPreset(form: NewProvider, pick: string, presets: readonly ProviderPreset[]): NewProvider {
   const preset = presets.find((p) => p.name === pick);
-  return { ...form, pick: preset ? pick : CUSTOM, draft: preset?.draft ?? EMPTY_PROVIDER, confirmed: false };
+  if (preset) return { ...form, pick, draft: preset.draft, confirmed: false };
+  const fromPreset = form.pick !== null && form.pick !== OWN_SERVER;
+  const draft = fromPreset ? EMPTY_PROVIDER : form.draft;
+  return { ...form, pick: OWN_SERVER, draft: { ...draft, privacy: "self_hosted" }, confirmed: false };
+}
+
+/** What the id's note says: its rule while empty, the prefix it gives its models once valid, else its refusal. */
+export type IdNote = { kind: "rule" } | { kind: "prefix"; id: string } | { kind: "refusal"; why: string };
+
+export function idNote(id: string, refusal: string | null): IdNote {
+  if (id === "") return { kind: "rule" };
+  return refusal ? { kind: "refusal", why: refusal } : { kind: "prefix", id };
 }
 
 /** A required field still empty, named in « Add provider »'s hint line. */
@@ -109,7 +126,7 @@ export type NewProviderCheck = {
  */
 export function checkNewProvider(form: NewProvider, keyTyped: boolean): NewProviderCheck {
   const { draft } = form;
-  const id = draft.id === "" ? null : providerIdRefusal(draft.id);
+  const id = draft.id === "" ? null : providerIdRefusal(draft.id, idFromName(draft.label));
   const baseUrl = draft.base_url.trim() === "" ? null : baseUrlRefusal(draft.base_url);
   const keyEnv = form.keyMode === "env" ? envNameRefusal(form.keyEnv) : null;
   const wanted: [MissingField, boolean][] = [
@@ -124,18 +141,56 @@ export function checkNewProvider(form: NewProvider, keyTyped: boolean): NewProvi
   return { id, baseUrl, keyEnv, missing, ready: missing.length === 0 && !id && !baseUrl && !keyEnv };
 }
 
+/** Over this, a server that answered ok is « slow » on the test line. */
+export const SLOW_MS = 1000;
+
+/** The test line's reading of a connection test: not run, running, or what the server answered. */
+export type TestReading =
+  | { kind: "idle" }
+  | { kind: "testing" }
+  | { kind: "ok" | "slow"; served: number; ms: number }
+  | { kind: "refused" | "unreachable" | "not_openai" };
+
+/**
+ * A connection test's query read for the test line: running while it fetches, else its answer (ok turns slow past
+ * `SLOW_MS`), `unreachable` when the read itself failed, idle when it never ran.
+ */
+export function testReading(q: { data?: Connection; error: unknown; isFetching: boolean }): TestReading {
+  if (q.isFetching) return { kind: "testing" };
+  if (q.data) {
+    const { status, latency_ms, served } = q.data;
+    if (status !== "ok") return { kind: status };
+    const ms = latency_ms ?? 0;
+    return { kind: ms > SLOW_MS ? "slow" : "ok", served: served.length, ms };
+  }
+  return q.error ? { kind: "unreachable" } : { kind: "idle" };
+}
+
 // ── the catalog ──────────────────────────────────────────────────────────────────────────────────────
 
-/** The Models page's filter: a query, and one provider ("": all), which a provider card's link sets in the URL. */
-export type CatalogFilter = { query: string; provider: string };
-export const NO_FILTER: CatalogFilter = { query: "", provider: "" };
+/** A verification state the Models page filters on ("": any). */
+export type StateFilter = "" | CatalogModel["status"];
 
-/** The models the filter keeps: its provider, and the query in the id, label or provider (any case). */
+/**
+ * The Models page's filter: a query, one provider ("": all), which a provider card's link sets in the URL, and one
+ * verification state ("": any; `state` may be left out).
+ */
+export type CatalogFilter = { query: string; provider: string; state?: StateFilter };
+export const NO_FILTER: CatalogFilter = { query: "", provider: "", state: "" };
+
+/** Whether a filter keeps everything (no query, provider or state): the page offers « Clear » otherwise. */
+export function isFiltered(filter: CatalogFilter): boolean {
+  return filter.query.trim() !== "" || filter.provider !== "" || (filter.state ?? "") !== "";
+}
+
+/** The models the filter keeps: its provider, its state, and the query in the id, label or provider (any case). */
 export function filterModels(models: readonly CatalogModel[], filter: CatalogFilter): CatalogModel[] {
   const query = filter.query.trim().toLowerCase();
+  const state = filter.state ?? "";
   return models.filter(
     (m) =>
       (filter.provider === "" || m.provider_id === filter.provider) &&
+      (state === "" || m.status === state) &&
       (query === "" || [m.id, m.label, m.provider_label].some((text) => text.toLowerCase().includes(query))),
   );
 }

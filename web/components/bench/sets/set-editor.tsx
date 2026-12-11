@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCanAct } from "@/app/console/_components/can-act";
-import { Field, INPUT, SELECT, TEXTAREA } from "@/components/kit/console/fields";
+import { Field, INPUT, Select, TEXTAREA } from "@/components/kit/console/fields";
 import { ModalFrame, type ModalSecondary } from "@/components/kit/console/modal";
 import { cn } from "@/lib/utils";
 import { BENCH } from "../dictionary";
@@ -44,13 +44,13 @@ export type LayerOption = { id: string; label: string };
 function LayerSelect({ id, value, layers, onChange, disabled }: { id: string; value: string; layers: LayerOption[]; onChange: (v: string) => void; disabled: boolean }) {
   const options = layers.some((l) => l.id === value) ? layers : [{ id: value, label: value }, ...layers];
   return (
-    <select aria-label={W.layer(id)} value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)} className={cn(SELECT, SMALL, "w-auto min-w-28")}>
+    <Select size="compact" aria-label={W.layer(id)} value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)} className="w-auto min-w-28">
       {options.map((l) => (
         <option key={l.id} value={l.id}>
           {l.label}
         </option>
       ))}
-    </select>
+    </Select>
   );
 }
 
@@ -176,14 +176,14 @@ function NewQuestion({ draft, layers, onAdd }: { draft: SetDraft; layers: LayerO
         <LayerSelect id={W.newQuestion} value={layer} layers={layers} disabled={false} onChange={setLayer} />
         <label className="flex items-center gap-1.5">
           {W.followsLabel}
-          <select className={cn(SELECT, SMALL, "w-auto font-mono")} value={follows} onChange={(e) => setFollows(e.target.value)}>
+          <Select size="compact" className="w-auto font-mono" value={follows} onChange={(e) => setFollows(e.target.value)}>
             <option value="">{W.alone}</option>
             {draft.questions.map((q) => (
               <option key={q.question.id} value={q.question.id}>
                 {q.question.id}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
         <Button type="button" size="sm" variant="outline" className="ml-auto" disabled={!text.trim()} onClick={add}>
           <Plus aria-hidden /> {W.add}
