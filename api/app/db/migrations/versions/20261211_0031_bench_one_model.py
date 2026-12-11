@@ -79,16 +79,12 @@ def upgrade() -> None:
     op.create_index(op.f(NEW_INDEX), "bench_answer", ["session_id", "question_id", "asked_at"])
     # the answer's provider is a catalog provider id too (0030 left it closed: the bench had not merged yet)
     op.drop_constraint(op.f("ck_bench_answer_provider"), "bench_answer", type_="check")
-    op.alter_column(
-        "bench_answer", "provider", existing_type=sa.String(length=7), type_=sa.String(length=16)
-    )
+    op.alter_column("bench_answer", "provider", existing_type=sa.String(length=7), type_=sa.String(length=16))
 
 
 def downgrade() -> None:
     _delete_rows()
-    op.alter_column(
-        "bench_answer", "provider", existing_type=sa.String(length=16), type_=sa.String(length=7)
-    )
+    op.alter_column("bench_answer", "provider", existing_type=sa.String(length=16), type_=sa.String(length=7))
     op.create_check_constraint(
         op.f("ck_bench_answer_provider"), "bench_answer", sa.column("provider").in_(PROVIDERS)
     )

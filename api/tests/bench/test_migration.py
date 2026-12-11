@@ -1,4 +1,5 @@
-"""Migration 0027 (ADR-120): a session is one model, the verdict a grade; the old A/B rows are deleted.
+"""Migration 0031 (ADR-120, after the provider catalog's 0030): a session is one model, the verdict a
+grade; the old A/B rows are deleted.
 
 Offline, as `tests/db/test_migrations.py` reads the history: the SQL `alembic upgrade --sql` would run, no
 database. The live schema against the models is `make db-check`'s (`alembic check`).
@@ -14,7 +15,7 @@ from app.db.migrate import alembic_config
 
 
 def _sql(monkeypatch: pytest.MonkeyPatch, down: bool = False) -> str:
-    """The SQL of 0026 → 0027 (or back, `down`): no connection is made in offline mode."""
+    """The SQL of 0030 → 0031 (or back, `down`): no connection is made in offline mode."""
     monkeypatch.setenv("DATABASE_URL", "postgresql+psycopg://user@db.invalid/copilot")
     get_settings.cache_clear()
     try:
@@ -22,9 +23,9 @@ def _sql(monkeypatch: pytest.MonkeyPatch, down: bool = False) -> str:
         config = alembic_config()
         config.output_buffer = buffer
         if down:
-            command.downgrade(config, "0027:0026", sql=True)
+            command.downgrade(config, "0031:0030", sql=True)
         else:
-            command.upgrade(config, "0026:0027", sql=True)
+            command.upgrade(config, "0030:0031", sql=True)
         return buffer.getvalue()
     finally:
         get_settings.cache_clear()
@@ -45,14 +46,16 @@ def test_the_session_holds_its_model_mode_and_a_unique_name(monkeypatch: pytest.
     for column in (
         "name VARCHAR(60) NOT NULL",
         "description TEXT",
-        "provider VARCHAR(7) NOT NULL",
+        "provider VARCHAR(16) NOT NULL",
         "model VARCHAR(100) NOT NULL",
         "mode VARCHAR(12) DEFAULT 'alone' NOT NULL",
         "recorded BOOLEAN DEFAULT false NOT NULL",
     ):
         assert f"ALTER TABLE bench_session ADD COLUMN {column}" in sql
     assert "ADD CONSTRAINT uq_bench_session_name UNIQUE (name)" in sql
-    assert "CONSTRAINT ck_bench_session_provider CHECK (provider IN ('local', 'mistral'))" in sql
+    assert "ck_bench_session_provider" not in sql  # a catalog provider id (0030), open
+    assert "ALTER TABLE bench_answer DROP CONSTRAINT ck_bench_answer_provider" in sql
+    assert "ALTER TABLE bench_answer ALTER COLUMN provider TYPE VARCHAR(16)" in sql
 
 
 def test_an_answer_loses_its_slot_and_mode_and_gets_a_grade_from_1_to_5(
