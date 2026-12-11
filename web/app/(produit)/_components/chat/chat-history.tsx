@@ -9,7 +9,10 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { assistantApi, TITLE_MAX, type Assistant, type AssistantEvent, type ThreadSummary } from "@/lib/assistant";
 import type { Dictionary } from "@/lib/i18n/fr";
 import { calendarDaysBetween, DICTIONARIES, formatAgo, formatDateTime, type Locale } from "@/lib/i18n/locale";
+import { headerTitle } from "@/lib/skill-switch";
 import { cn } from "@/lib/utils";
+import { useSkills } from "./skill-bar";
+import { focusKey } from "./subject-bar";
 
 /*
  * René's conversations (owner, 2026-12-04), as in the Claude Code extension: a clock button beside « Nouvelle
@@ -37,10 +40,22 @@ export function useThreadHistory(q: string, enabled = true) {
   return useQuery({ queryKey: [...KEY, q], queryFn: () => assistantApi.threads(q), enabled, staleTime: 10_000 });
 }
 
-/** The current conversation's title, for the frame's header; null before its first question. */
+/**
+ * The current conversation's title, for the frame's header; null before its first question. A conversation named by a
+ * skill's command (« /analyser ») follows the active skill (`headerTitle`): never the command of a skill René left.
+ */
 export function useThreadTitle(threadId: string | null): string | null {
-  const list = useThreadHistory("", threadId !== null);
-  return list.data?.find((t) => t.id === threadId)?.title ?? null;
+  const on = threadId !== null;
+  const list = useThreadHistory("", on);
+  const skills = useSkills(on).data ?? [];
+  const focus = useQuery({
+    queryKey: focusKey(threadId ?? ""),
+    queryFn: () => assistantApi.focus(threadId ?? ""),
+    enabled: on,
+    retry: false,
+  });
+  const title = list.data?.find((t) => t.id === threadId)?.title ?? null;
+  return headerTitle(title, skills, focus.data?.skill ?? null);
 }
 
 /** For a frame's `onEvent`: the history moves when a question is recorded (its title) and when a turn ends. */

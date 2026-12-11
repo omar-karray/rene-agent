@@ -8,6 +8,9 @@ import type { Dictionary } from "./fr";
 import { formatKey } from "../keys";
 import { GUIDED_EN } from "./guided-en";
 import { HEARD_EN } from "./heard-en";
+import { MODEL_MENU_EN } from "./model-menu-en";
+import { SKILL_CHIP_EN } from "./skill-chip-en";
+import { SKILL_SWITCH_EN } from "./skill-switch-en";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -1129,13 +1132,11 @@ export const en = {
       keys: "↑ ↓ to choose · Enter or Tab to insert · Esc to close",
       none: "No skill matches.",
       failed: "The skill list does not answer.",
-      active: "Skill in progress",
-      activeHint: `${BRAND.name} follows this skill's method, with its tools only, until you leave it.`,
-      leave: "Leave",
-      leaveLabel: (title: string) => `Leave the skill « ${title} »`,
-      leaving: "…",
-      leaveFailed: "The skill could not be left: try again once the answer is done.",
     },
+    /** The skill chip under the composer (rev 2 layer 5, plan L6.1): its states, menu and calm line. */
+    skillChip: SKILL_CHIP_EN,
+    /** René's switch line, when his code changes the thread's skill (`lib/skill-switch.ts`). */
+    skillSwitch: SKILL_SWITCH_EN,
     guided: GUIDED_EN,
     moves: {
       label: "Effect on the ranking",
@@ -1289,14 +1290,9 @@ export const en = {
     },
     sectionTag: { wiki: "Wiki", doc: "Docs" },
     themeSheet: (id: number) => `Feedback of theme ${formatKey("theme", id)}`,
+    /** The model chip's menu, the skill menu's sibling (`lib/model-menu.ts`). */
+    modelMenu: MODEL_MENU_EN,
     bar: {
-      model: (name: string) => `Model: ${name}. Change model`,
-      menuTitle: "Chat model",
-      scope: `This choice applies only to your conversations with ${BRAND.name}, in this browser. Analysis, prioritization and stories each follow the model chosen for them in the console.`,
-      byDefault: (provider: string) => `Default (${provider})`,
-      byDefaultHint: "Chosen in the console",
-      locked: "Locked until the data is pseudonymized",
-      noKey: "No API key on the server",
       tokens: (n: string) => `${n} tokens`,
       tokensLabel: (n: string) => `${n} tokens for the last answer: see the detail`,
       last: "Last answer",

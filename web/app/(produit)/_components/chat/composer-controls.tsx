@@ -6,6 +6,7 @@ import { useLocale } from "@/components/locale";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
@@ -15,22 +16,11 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { api } from "@/lib/api";
 import { tokenUsage, type ChatEntry } from "@/lib/assistant";
-import { choiceValue, parseChoiceValue } from "@/lib/chat-choice";
+import { parseChoiceValue } from "@/lib/chat-choice";
 import { setChatModel, useChatModel } from "@/lib/chat-model";
-import {
-  allowedModels,
-  chatModel,
-  chatProvider,
-  hostName,
-  modelFamily,
-  modelName,
-  usableChoice,
-  type ChatModel,
-  type LlmHealth,
-  type ProviderHealth,
-} from "@/lib/health";
 import type { Dictionary } from "@/lib/i18n/fr";
 import { DICTIONARIES, formatNumber, formatPercent, formatTokens, type Locale } from "@/lib/i18n/locale";
+import { DEFAULT_VALUE, modelMenu, type ModelMenuView } from "@/lib/model-menu";
 
 /*
  * The controls in the bottom row of René's composer, as in Claude Code: on the left, the model that answers (violet:
@@ -39,19 +29,9 @@ import { DICTIONARIES, formatNumber, formatPercent, formatTokens, type Locale } 
  * answer, nor after a fallback (code wrote it), nor when the provider reported no usage: never an estimate.
  */
 
-const PROVIDERS: readonly ChatModel[] = ["local", "mistral"];
-const DEFAULT = "default"; // the menu's value for « the console's choice » (no choice kept by this browser)
-
 /** The providers' health, shared with the header badge and Réglages (one cache entry, refreshed every 30 s). */
 export function useLlmHealth() {
   return useQuery({ queryKey: ["health", "llm"], queryFn: api.llmHealth, refetchInterval: 30_000 });
-}
-
-/** The model chip and its menu; nothing until the health is known. */
-export function ModelControl() {
-  const t = DICTIONARIES[useLocale()];
-  const llm = useLlmHealth();
-  return llm.data ? <ModelMenu llm={llm.data} t={t} /> : null;
 }
 
 /** The last answer's tokens; nothing when there are none to show. */
@@ -60,96 +40,98 @@ export function TokenControl({ entries }: { entries: readonly ChatEntry[] }) {
   return <TokenMeter entries={entries} locale={locale} t={DICTIONARIES[locale]} />;
 }
 
-/** Why the chat cannot use a provider, or null: a cloud one without its key or PII masker (ADR-058). */
-function refusal(health: ProviderHealth | undefined, t: Dictionary): string | null {
-  if (!health) return null;
-  if (health.locked) return t.chat.bar.locked;
-  return health.refusal === null ? null : t.chat.bar.noKey;
-}
+export type ModelChipModel = { view: ModelMenuView; choose: (value: string) => void };
 
-/** « Mac mini », « Mistral · small »: where a model runs, and which one when its provider lists several (TC.14). */
-function modelLabel(llm: LlmHealth, provider: ChatModel, model: string, t: Dictionary): string {
-  const health = llm.providers.find((p) => p.provider === provider);
-  const several = health !== undefined && allowedModels(health).length > 1;
-  const host = hostName(llm, provider, t);
-  return several ? `${host} · ${modelName(model, t)}` : host;
+/**
+ * The model chip's state: the providers' health and the PO's choice for this browser (`chat-model.ts`, ADR-062, TC.14);
+ * the rules are `lib/model-menu.ts`. Null until the health is first known. While a turn runs the choices wait, as the
+ * skill chip's do. A choice changes nothing else: the batches follow the console, as the menu says.
+ */
+export function useModelChip(running: boolean, t: Dictionary): ModelChipModel | null {
+  const llm = useLlmHealth();
+  const choice = useChatModel();
+  const view = modelMenu(
+    { health: llm.data ?? (llm.isError ? "failed" : "loading"), choice, running },
+    t.chat.modelMenu,
+    { hosts: t.ai.hosts, chips: t.badge.providers, problems: t.badge.problems },
+  );
+  if (view === null) return null;
+  return {
+    view,
+    choose: (next) => {
+      if (view.locked === null && next !== view.value) setChatModel(parseChoiceValue(next));
+    },
+  };
 }
 
 /**
- * « gemma-4 · Local »: the model the chat answers on (`chatProvider`, `chatModel`), and a menu to choose it for this
- * browser: the console's choice (« Par défaut »), the self-hosted server, or one of Mistral's allowed models (`chat-model.ts`,
- * ADR-062, TC.14). It never changes the batches, as the menu says.
+ * « gemma-4 · Local ▾ »: the model that answers, violet (it writes). Its menu is the skill menu's sibling: same anchor
+ * above the chip, surface, type and spacing; « Par défaut » (the console's choice), then the models grouped by where
+ * they run, each with its name, its id and its host; a provider that cannot answer is closed with its reason; the hint.
  */
-function ModelMenu({ llm, t }: { llm: LlmHealth; t: Dictionary }) {
-  const b = t.chat.bar;
-  const choice = useChatModel();
-  const active = chatProvider(llm, choice);
-  const model = chatModel(llm, choice);
-  const name = t.badge.providers[active];
-  const label = model ? `${modelFamily(model)} · ${name}` : name;
-  const usable = usableChoice(llm, choice);
-  // The item of the model that answers: a choice without a model is shown on the model it resolves to.
-  const value = usable && model ? choiceValue(usable.provider, model) : DEFAULT;
-  const byDefault = llm.chat_default_model
-    ? modelLabel(llm, llm.chat_default, llm.chat_default_model, t)
-    : t.badge.providers[llm.chat_default];
+export function ModelChip({ chip, t }: { chip: ModelChipModel; t: Dictionary }) {
+  const w = t.chat.modelMenu;
+  const { view } = chip;
+  const closed = view.locked !== null;
   return (
-    <div className="flex min-w-0 items-center gap-2">
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <button
-            type="button"
-            aria-label={b.model(label)}
-            title={model ?? undefined}
-            className="inline-flex h-5 min-w-0 items-center gap-1 rounded-full bg-ai-muted pr-1 pl-1.5 text-[11px] leading-none font-medium text-ai ring-1 ring-ai/15 transition-colors outline-none ring-inset hover:bg-ai/10 focus-visible:ring-2 focus-visible:ring-ai/60 data-[state=open]:bg-ai/10"
-          >
-            <Sparkles className="size-3 shrink-0" aria-hidden />
-            <span className="truncate">{label}</span>
-            <ChevronDown className="size-3 shrink-0 opacity-70" aria-hidden />
-          </button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" side="top" className="w-72">
-          <DropdownMenuLabel>{b.menuTitle}</DropdownMenuLabel>
-          <DropdownMenuRadioGroup
-            value={value}
-            onValueChange={(next) => setChatModel(parseChoiceValue(next))}
-          >
-            <DropdownMenuRadioItem value={DEFAULT} className="items-start">
-              <span className="flex min-w-0 flex-col gap-0.5">
-                <span>{b.byDefault(byDefault)}</span>
-                <span className="text-[11px] text-muted-foreground">{b.byDefaultHint}</span>
-              </span>
-            </DropdownMenuRadioItem>
-            {PROVIDERS.flatMap((id) => {
-              const health = llm.providers.find((p) => p.provider === id);
-              if (!health) return [];
-              const why = refusal(health, t);
-              const problem = health.status !== "ok" && why === null ? t.badge.problems[health.status] : null;
-              return allowedModels(health).map((option) => (
-                <DropdownMenuRadioItem
-                  key={choiceValue(id, option)}
-                  value={choiceValue(id, option)}
-                  disabled={why !== null}
-                  className="items-start"
-                >
-                  <span className="flex min-w-0 flex-col gap-0.5">
-                    <span>{modelLabel(llm, id, option, t)}</span>
-                    <span className="truncate font-mono text-[11px] text-muted-foreground">{option}</span>
-                    {(why ?? problem) && (
-                      <span className={problem ? "text-[11px] text-warn" : "text-[11px] text-muted-foreground"}>
-                        {why ?? problem}
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          aria-label={view.ariaLabel}
+          title={view.title ?? undefined}
+          className="inline-flex h-5 min-w-0 items-center gap-1 rounded-full bg-ai-muted pr-1 pl-1.5 text-[11px] leading-none font-medium text-ai ring-1 ring-ai/15 transition-colors outline-none ring-inset hover:bg-ai/10 focus-visible:ring-2 focus-visible:ring-ai/60 data-[state=open]:bg-ai/10"
+        >
+          <Sparkles className="size-3 shrink-0" aria-hidden />
+          <span className="truncate">{view.label}</span>
+          <ChevronDown className="size-3 shrink-0 opacity-70" aria-hidden />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" side="top" className="w-80">
+        <DropdownMenuLabel>{w.menuTitle}</DropdownMenuLabel>
+        {closed && (
+          <p role="status" className="px-2 pb-1.5 text-[11px] leading-snug text-muted-foreground">
+            {view.locked}
+          </p>
+        )}
+        {view.listLine ? (
+          <p role="status" className="px-2 py-1.5 text-xs text-muted-foreground">
+            {view.listLine}
+          </p>
+        ) : (
+          <DropdownMenuRadioGroup value={view.value} onValueChange={chip.choose}>
+            {view.byDefault && (
+              <DropdownMenuRadioItem value={DEFAULT_VALUE} disabled={view.byDefault.disabled} className="items-start">
+                <span className="flex min-w-0 flex-col gap-0.5">
+                  <span className="font-medium">{w.byDefault}</span>
+                  <span className="text-[11px] leading-snug text-muted-foreground">{view.byDefault.line}</span>
+                </span>
+              </DropdownMenuRadioItem>
+            )}
+            {view.groups.map((group) => (
+              <DropdownMenuGroup key={group.place} aria-label={group.heading}>
+                <DropdownMenuLabel className="pt-2 pb-0.5 text-[11px] font-normal" aria-hidden>
+                  {group.heading}
+                </DropdownMenuLabel>
+                {group.options.map((o) => (
+                  <DropdownMenuRadioItem key={o.value} value={o.value} disabled={o.disabled} className="items-start">
+                    <span className="flex min-w-0 flex-col gap-0.5">
+                      <span className="flex min-w-0 items-baseline gap-2">
+                        <span className="shrink-0 font-medium">{o.name}</span>
+                        <span className="truncate font-mono text-[11px] text-muted-foreground">{o.id}</span>
                       </span>
-                    )}
-                  </span>
-                </DropdownMenuRadioItem>
-              ));
-            })}
+                      <span className="text-[11px] leading-snug text-muted-foreground">{o.line}</span>
+                    </span>
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuGroup>
+            ))}
           </DropdownMenuRadioGroup>
-          <DropdownMenuSeparator />
-          <p className="px-2 py-1.5 text-[11px] leading-snug text-muted-foreground">{b.scope}</p>
-        </DropdownMenuContent>
-      </DropdownMenu>
-    </div>
+        )}
+        <DropdownMenuSeparator />
+        <p className="px-2 py-1.5 text-[11px] leading-snug text-muted-foreground">{view.hint}</p>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 

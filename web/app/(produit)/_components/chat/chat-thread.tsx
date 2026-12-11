@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, type FormEvent, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, type FormEvent, type RefObject } from "react";
 import { ArrowUp, Loader2, Square } from "lucide-react";
 import { useLocale } from "@/components/locale";
 import { Button } from "@/components/ui/button";
@@ -21,14 +21,16 @@ import { usableChoice } from "@/lib/health";
 import type { Dictionary } from "@/lib/i18n/fr";
 import { DICTIONARIES } from "@/lib/i18n/locale";
 import { formatKey, parseKey } from "@/lib/keys";
+import { switchLines } from "@/lib/skill-switch";
 import { AiBlock } from "../ai";
 import { Entry, ToolGroup } from "./chat-entry";
-import { ModelControl, TokenControl, useLlmHealth } from "./composer-controls";
+import { ModelChip, TokenControl, useLlmHealth, useModelChip } from "./composer-controls";
 import { MentionList, useMentionPicker } from "./mention-picker";
 import { AnswerMarkdown, RefLinks } from "./refs";
 import { AfterLines } from "./after-lines";
 import { RunNotices } from "./run-notices";
-import { SkillBanner, SlashList, useCommandSkill, useSlashPicker } from "./skill-bar";
+import { SlashList, useCommandSkill, useSkills, useSlashPicker } from "./skill-bar";
+import { ChipErrorLine, SkillChip, useSkillChip } from "./skill-chip";
 import { SubjectBar, useSubject } from "./subject-bar";
 
 const STICK_PX = 48; // within this of the bottom, new lines keep the view at the bottom
@@ -111,6 +113,10 @@ export function ChatThread({
   const selection = context?.selection ?? null;
   const subject = useSubject(assistant);
   const laid = segments(entries);
+  // René's switch lines, in the PO's locale; a skill change is not « the latest entry » René's question waits under.
+  const skills = useSkills(true).data;
+  const switchSaid = useMemo(() => switchLines(entries, skills ?? [], t.chat.skillSwitch), [entries, skills, t]);
+  const lastSaid = laid.findLastIndex((s) => !(s.kind === "entry" && s.entry.kind === "skill"));
   const atWork = running && live !== null && toolsAtWork(live);
 
   // Keep to the bottom while the PO has not scrolled up to read.
@@ -123,6 +129,8 @@ export function ChatThread({
   const choice = useChatModel();
 
   const commandSkill = useCommandSkill(assistant.threadId);
+  const skillChip = useSkillChip(assistant, t);
+  const modelChip = useModelChip(running, t);
 
   /** Sends `text` as the PO's message; false when nothing was sent (empty, or a turn still running). */
   function send(text: string): boolean {
@@ -201,7 +209,8 @@ export function ChatThread({
                 entry={segment.entry}
                 onRetry={send}
                 onGuided={readOnly ? undefined : answerGuided}
-                latest={i === laid.length - 1 && !live}
+                latest={i === lastSaid && !live}
+                skillLine={switchSaid.get(segment.entry)}
               />
             ),
           )
@@ -218,7 +227,6 @@ export function ChatThread({
       </p>
 
       <form onSubmit={submit} className="border-t p-3" hidden={readOnly}>
-        <SkillBanner assistant={assistant} t={t} />
         <SubjectBar subject={subject} selection={selection} onDismissScreen={onClearSelection} t={t} />
         {/* Violet: this is where the PO talks to the model. Focused, a 2 px violet line (6:1 on white) and a light halo. */}
         <div className="rounded-xl border bg-background transition-[border-color,box-shadow] focus-within:border-ai focus-within:shadow-[0_0_0_1px_var(--ai),0_0_0_4px_var(--ai-muted)]">
@@ -239,10 +247,16 @@ export function ChatThread({
             }}
             t={t}
           />
-          {/* One row inside the frame, as in Claude Code: the model on the left; the tokens, then send or stop. */}
+          {/* One row inside the frame, as in Claude Code: the model and the skill on the left; the tokens, then send or stop. */}
           <div className="flex items-center gap-2 px-2 pb-2">
-            <div className="flex min-w-0 flex-1 items-center">
-              <ModelControl />
+            <div className="flex min-w-0 flex-1 items-center gap-1.5">
+              {/* The model keeps its words; the skill's title is the one cut when the window is narrow. */}
+              {modelChip && (
+                <div className="flex shrink-0">
+                  <ModelChip chip={modelChip} t={t} />
+                </div>
+              )}
+              <SkillChip chip={skillChip} t={t} />
             </div>
             <TokenControl entries={entries} />
             {running ? (
@@ -263,6 +277,8 @@ export function ChatThread({
             )}
           </div>
         </div>
+        <ChipErrorLine line={modelChip?.view.errorLine ?? null} />
+        <ChipErrorLine line={skillChip.view.errorLine} />
         {/* The keys, below the frame: one quiet line, cut when narrow (whole in its title), only read out on a phone. */}
         <p id={HINT_ID} title={keys} className="mt-1.5 truncate px-1 text-[11px] text-muted-foreground max-sm:sr-only">
           {keys}
