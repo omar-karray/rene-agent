@@ -2,8 +2,8 @@
  * The question workbench's model (TC.15, TC.17, ADR-120): pure functions only (type imports, no runtime import), so
  * `node --test` runs lib/bench-workbench.test.ts without a browser.
  *
- * The workbench shows one set's questions and up to two chat panes, A above and B below, each showing one session of
- * that set (a session is one model). Per pane, the API gives the session (`GET …/sessions/{id}`: each question's
+ * The workbench shows one set's questions and up to four chats, A to D (round 9; `lib/bench-chats.ts`), each showing one
+ * session of that set (a session is one model). Per pane, the API gives the session (`GET …/sessions/{id}`: each question's
  * latest answer in short, its attempts, whether it waits or runs, the current conversation) and its turns (`GET
  * …/sessions/{id}/turns`: every answer as it ran, with code's verdict). Here they meet, per question and pane, as the
  * old workbench drew them: the latest answer whole, the attempts, the pending state, and every turn it was asked as in
@@ -15,7 +15,7 @@
  */
 import type { BenchMode, Pending, QuestionView, SessionDetail, Turn } from "../components/bench/api";
 
-export const SLOTS = ["a", "b"] as const;
+export const SLOTS = ["a", "b", "c", "d"] as const;
 export type Slot = (typeof SLOTS)[number];
 
 /** Where a question was asked in a conversation, oldest first. */
@@ -45,12 +45,12 @@ export function chatSlot(view: QuestionView | undefined, turns: readonly Turn[] 
   };
 }
 
-/** The set's questions, each with both panes' sessions merged in; the set read from the first pane that has one. */
+/** The set's questions, each with every chat's session merged in; the set read from the first chat that has one. */
 export function workQuestions(
   details: Partial<Record<Slot, SessionDetail>>,
   turns: Partial<Record<Slot, readonly Turn[]>>,
 ): WorkQuestion[] {
-  const base = details.a ?? details.b;
+  const base = SLOTS.map((slot) => details[slot]).find((d) => d !== undefined);
   if (!base) return [];
   return base.questions.map((q) => {
     const chats = {} as Record<Slot, ChatSlot>;
@@ -118,6 +118,8 @@ export type PaneView = {
   threadId: string | null;
   kept: Turn | null;
   caption: string | null;
+  /** The caption says the chat follows a run (shown a shade stronger). */
+  following?: boolean;
   version: string;
   empty: string;
   jump: Jump | null;
@@ -149,6 +151,24 @@ export function chatView({
   words: ViewWords;
 }): PaneView {
   if (mode === "conversation") {
+    // Following a run (round 9): the question running now, at its turn of the conversation, whatever was picked. Its
+    // tick is its answer's id (negative: never a pick's), so each new running question scrolls the thread again; its
+    // turn not read yet, no jump (and no « not asked here ») until the turns hold it.
+    const running = following ? questions.find((q) => q.chats[slot].pending === "running") : undefined;
+    const runningTurn = running?.chats[slot].latest;
+    if (running && conversation !== null) {
+      const kept = latestIn(questions, slot, conversation);
+      const turn = runningTurn?.status === "running" ? turnIn(running.chats[slot].turns, conversation) : null;
+      return {
+        threadId: conversation,
+        kept,
+        caption: words.following(running.id),
+        following: true,
+        version: `${conversation}:${held}:${kept?.id}:${kept?.status}`,
+        empty: words.emptyConversation,
+        jump: turn !== null && runningTurn ? { question: running.id, turn, tick: -runningTurn.id } : null,
+      };
+    }
     // The picked question (before a pick, the first, while the conversation is empty) asked outside this conversation:
     // its answer shows anyway, as the alone view shows it.
     const shownId = pick?.id ?? (held ? null : current);
@@ -179,7 +199,8 @@ export function chatView({
   return {
     threadId: answer?.thread_id ?? null,
     kept: answer,
-    caption: answer ? (following && answer.question_id !== current ? words.following(answer.question_id) : answer.question_id) : null,
+    caption: answer ? (following && answer.status === "running" ? words.following(answer.question_id) : answer.question_id) : null,
+    following: answer !== null && following && answer.status === "running",
     version: `${answer?.id}:${answer?.status}`,
     empty: words.emptyAlone,
     jump: null,
@@ -208,4 +229,14 @@ export function escClosesPanel(k: KeyTarget): boolean {
 export function listStep(k: KeyTarget): 1 | -1 | null {
   if (k.defaultPrevented || k.editable) return null;
   return k.key === "ArrowDown" ? 1 : k.key === "ArrowUp" ? -1 : null;
+}
+
+/** The quiet line under a chat's header (round 9): what the chat shows now (its view's caption) on the left, the
+ * session's answers counted on the right. One line that never wraps: the caption gives way (truncated), the count
+ * stays whole, and the whole line is the hover title. */
+export type ChatLine = { now: string | null; count: string; title: string };
+
+export function chatLine(caption: string | null, answers: string, recorded: string | null = null): ChatLine {
+  const now = [recorded, caption].filter((p): p is string => Boolean(p)).join(" · ") || null;
+  return { now, count: answers, title: [now, answers].filter(Boolean).join(" · ") };
 }

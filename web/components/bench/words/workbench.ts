@@ -1,6 +1,6 @@
 /** The workbench's words (the Sessions card, the questions, the chats, the sheet and the dialogs): English, the
  * console's (ADR-025). */
-type Slot = "a" | "b";
+type Slot = "a" | "b" | "c" | "d";
 const chat = (slot: Slot) => `Chat ${slot.toUpperCase()}`;
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -39,7 +39,7 @@ export const workbench = {
     newSession: "New session",
     newHint: "A session on this set: one model, fixed for its life",
     noneYet: "No session on this set yet: « New session » starts one on a model.",
-    noneShown: "No session in the chats: pick one in a chat's header or from « Edit sessions ».",
+    noneShown: "No chat open: « + Chat » opens a session of this set in one.",
     row: (slot: Slot, name: string) => `${chat(slot)}: ${name}`,
     chatOf: (slot: Slot) => `Shown in ${chat(slot)}`,
     modelFixed: "The session's model, fixed when it was made",
@@ -50,8 +50,10 @@ export const workbench = {
     nothingYet: "nothing asked yet",
     follow: (slot: Slot) => `Follow the run in ${chat(slot)}`,
     followShort: "Follow",
-    followOn: "Following: while it runs, the chat shows the question running (click to stay on your question)",
-    followOff: "Not following: the chat stays on the question you picked (click to follow the run)",
+    followingShort: "Following",
+    followOn:
+      "Following: while it runs, the question running is selected and the chat shows it. Picking another question stops following; click to stop now",
+    followOff: "Not following: the selection stays on the question you picked. Click to follow the run",
     launch: "Launch all",
     launchHint: (limit: number | null, repeat: number) =>
       `${limit === null ? "Every question" : `The first ${limit} questions`} of the set, on this session's model${
@@ -95,25 +97,38 @@ export const workbench = {
     title: "Questions",
     toGo: (n: number) => `${n} to go`,
     copy: "Copy every question, one per line",
-    pickSession: "Pick a session in chat A, or start one with « New session ».",
+    pickSession: "Open a chat with « + Chat », or start a session with « New session ».",
   },
   dividers: {
     width: "Questions' width",
     widthHint: "Drag to set the width, double-click to restore it (arrow keys from the keyboard).",
-    height: "Chat A's height",
-    heightHint: "Drag to share the height between chat A and chat B, double-click to restore it (arrow keys from the keyboard).",
   },
-  chatSwitch: {
-    label: "Chat shown",
-    addB: "Chat B",
-    addHint: "Add chat B: a second session of this set, to compare with chat A",
-    showHint: (slot: Slot, name: string | null) => `Show ${chat(slot)}${name ? ` (${name})` : ""}`,
-    aloneHint: (slot: Slot) => `Show ${chat(slot)} alone`,
-    noSession: "no session",
-    both: "Both",
-    bothHint: "Show both chats, A above B, to compare them",
-    bothOn: "Both chats shown: click to show one at a time",
-    bothOff: "Pick a session in chat B first",
+  chats: {
+    label: "Chats",
+    add: "Chat",
+    addLabel: (slot: Slot) => `Add ${chat(slot)}`,
+    addHint: (slot: Slot) => `Open another session of this set in ${chat(slot)}, beside the others`,
+    full: "Four chats open: close one first",
+    close: (slot: Slot) => `Close ${chat(slot)}`,
+    closeHint: "Close this chat: its session stays in « Edit sessions »",
+    focus: (slot: Slot) => `Bring ${chat(slot)} to the front`,
+    none: "No chat open.",
+    noneHint: "« + Chat » opens a session of this set; « New session » starts one on a model.",
+  },
+  chatModal: {
+    addTitle: (slot: Slot) => `Open a session in ${chat(slot)}`,
+    changeTitle: (slot: Slot) => `${chat(slot)}'s session`,
+    lead: "A session of this set: one model, its answers so far. A session shows in one chat at a time.",
+    sessions: "Sessions of this set",
+    openIn: (slot: Slot) => `Open in ${chat(slot)}`,
+    change: "Show this session",
+    shownIn: (slot: Slot) => `in ${chat(slot)}`,
+    current: "shown here",
+    unchanged: "Pick another session first.",
+    none: "Pick a session first.",
+    newInstead: "New session…",
+    newHint: (slot: Slot) => `Start a session on a model, shown in ${chat(slot)}`,
+    noneYet: "No session on this set yet: start one on a model.",
   },
   chat: {
     name: chat,
@@ -122,29 +137,24 @@ export const workbench = {
       expand: () => `Unfold ${chat(slot)}`,
     }),
     answers: (n: number) => plural(n, "answer", "answers"),
-    picker: (slot: Slot) => `${chat(slot)}'s session`,
-    noSession: "no session",
-    noSessionShort: "no session",
-    openElsewhere: (slot: Slot) => `already open in ${slot.toUpperCase()}`,
-    option: (id: number, name: string, model: string, answers: number, recorded: boolean) =>
-      `#${id} · ${name} · ${model}${recorded ? " · recorded" : ""} · ${plural(answers, "answer", "answers")}`,
-    pickOrNew: (slot: Slot) => `Pick a session of this set for ${chat(slot)} in its header, or start a new one.`,
-    noneYet: "No session on this set yet: start one on a model.",
-    newSession: "New session",
-    newHint: (slot: Slot) => `A session on this set, one model, shown in ${chat(slot)}`,
+    session: (slot: Slot) => `${chat(slot)}'s session: hover for its model, click to show another`,
     modelFixed: (provider: string, model: string) => `${provider} · ${model}: the session's model, fixed when it was made`,
-    recordedWords: (thread: string | null, model: string) =>
-      `Recorded${thread ? ` in ${thread}` : ""} on ${model}: a real conversation's answers, never asked again`,
+    tipModel: "Model",
+    tipRecorded: "Recorded in",
+    tipRecordedHere: "a real conversation",
+    tipDescription: "Description",
+    tipFixed: "One model, fixed when the session was made: another model is another session.",
+    tipRecordedBody: "A real conversation's answers, never asked again.",
   },
   sessionsSheet: {
     title: "Edit sessions",
     lead: (set: string, n: number) => `${plural(n, "session", "sessions")} of ${set}, the latest worked on first. Each is one model.`,
     none: "No session on this set yet.",
     shownIn: (slot: Slot) => `in ${slot.toUpperCase()}`,
-    openIn: (slot: Slot) => `Open in ${slot.toUpperCase()}`,
-    openInHint: (slot: Slot) => `Show this session in ${chat(slot)}`,
+    openIn: "Open in a chat",
+    openInHint: (slot: Slot) => `Show this session in ${chat(slot)}, beside the chats open`,
     alreadyIn: (slot: Slot) => `Already shown in ${chat(slot)}`,
-    inOther: (other: Slot) => `Already open in ${other.toUpperCase()}: a session shows in one chat at a time`,
+    full: "Four chats open: close one first",
     menu: (name: string) => `More for ${name}`,
     copied: (what: string) => `${what} copied`,
     idWord: "Session id",
@@ -209,21 +219,24 @@ export const workbench = {
     label: "Selection",
     select: "Select",
     selectHint: "Tick questions by code's score of their latest answers",
-    presetsHead: "By code's score of the latest answers: both chats, or one",
+    presetsHead: "By code's score of the latest answers: every chat, or one",
     clear: "Clear the selection",
     placeholder: "q01:a q05 q07-q09 · fail:a · Enter",
     field: "Selection: presets or questions, Enter to apply",
     fieldHint:
-      "A preset (not_answered, fail, partial, not_pass, not_asked, all) or questions (q05, q07-q09), each with :a or :b for one chat; Enter applies it",
-    summary: (total: number, a: number, b: number) => {
-      const said = [a ? `${a} in A` : null, b ? `${b} in B` : null].filter(Boolean).join(", ");
+      "A preset (not_answered, fail, partial, not_pass, not_asked, all) or questions (q05, q07-q09), each with :a … :d for one chat; Enter applies it",
+    summary: (total: number, per: Readonly<Record<Slot, number>>) => {
+      const said = (Object.keys(per) as Slot[])
+        .filter((slot) => per[slot] > 0)
+        .map((slot) => `${per[slot]} in ${slot.toUpperCase()}`)
+        .join(", ");
       return `${plural(total, "turn", "turns")}${said ? `: ${said}` : ""}`;
     },
     whereHint: "« Relaunch » in each session's row of the Sessions card asks them again",
     busy: (n: number) => `${n} busy`,
     busyHint: (n: number) => `${n} more queued or running: skipped`,
-    presetChoice: (label: string, slot: Slot | null, n: number) => `${label}, ${slot ? chat(slot) : "both chats"}: ${n}`,
-    both: "both",
+    presetChoice: (label: string, slot: Slot | null, n: number) => `${label}, ${slot ? chat(slot) : "every chat"}: ${n}`,
+    both: "all",
   },
   verdict: {
     code: "code",
@@ -286,14 +299,25 @@ export const workbench = {
     widthHint: "Drag, or use the arrow keys, to share the width with the question's panel",
   },
   notes: {
-    hint: "Saved as you pause, on leaving the field or Cmd/Ctrl+Enter; Esc goes back to the saved text",
     question: (id: string) => `Question ${id}`,
-    backToSet: "edited · back to the set's text",
+    edited: "edited: the chats ask your words",
+    backToSet: "back to the set's text",
+    edit: "Edit notes",
+    editLabel: (id: string) => `Edit the notes of ${id}`,
+    editHint: "Edit the question's words, your expected answer and your observation",
+    none: "none",
+    modalTitle: (id: string) => `Notes on ${id}`,
+    modalLead: "Saved to every session the chats show: a launch from either asks the same words.",
+    questionField: "Question",
+    questionHint: "The set's words until you change them; the chats ask what is here.",
+    expectedPlaceholder: "what a right answer says",
+    observationPlaceholder: "what you noticed in the answers",
+    save: "Save notes",
+    saving: "Saving…",
+    unchanged: "Nothing changed yet.",
     codeExpects: "Code expects",
     yourNotes: "Your notes",
     expected: "Expected answer",
-    expectedFor: (id: string) => `Expected answer for ${id}`,
     observation: "Observation",
-    observationOn: (id: string) => `Observation on ${id}`,
   },
 } as const;

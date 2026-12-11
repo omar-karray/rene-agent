@@ -148,7 +148,7 @@ export function NewSessionDialog({
 
           <fieldset className="space-y-1.5">
             <legend className="mb-1.5 text-xs font-medium">{W.openIn}</legend>
-            <RadioGroup value={into} onValueChange={(v) => setInto(v === "b" ? "b" : "a")} className="flex gap-4">
+            <RadioGroup value={into} onValueChange={(v) => setInto(SLOTS.find((slot) => slot === v) ?? "a")} className="flex flex-wrap gap-x-4 gap-y-1">
               {SLOTS.map((slot) => (
                 <label key={slot} className="flex items-center gap-2 text-xs">
                   <RadioGroupItem value={slot} />

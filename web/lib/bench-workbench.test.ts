@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { QuestionView, SessionDetail, Turn } from "../components/bench/api";
 import {
+  chatLine,
   chatView,
   conversationTurns,
   escClosesPanel,
@@ -141,6 +142,31 @@ test("alone a pane shows the selected question's thread, or the running one whil
   assert.deepEqual([chatView({ ...base, following: true }).threadId, chatView({ ...base, following: true }).caption], ["t-2", "q02 · following"]);
 });
 
+test("in conversation, following a run shows the question running at its turn, each new one in turn (round 9: Follow)", () => {
+  // q03 answered at turn 3, q04 runs now at turn 4: the chat goes to q04's turn, whatever the PO picked before.
+  const at = (running: string, turnsHeld: Turn[]) => {
+    const b = detail(2, "conversation", [
+      view("q03", { latest: latest(31), pending: running === "q03" ? "running" : null }),
+      view("q04", { latest: running === "q03" ? null : latest(41), pending: running === "q04" ? "running" : null }),
+    ], "t-b");
+    return workQuestions({ b }, { b: turnsHeld });
+  };
+  const base = { slot: "b" as const, mode: "conversation" as const, conversation: "t-b", recorded: false, current: "q01", following: true, words: WORDS };
+  const t3 = turn(31, "q03", "t-b", 3, { status: "running" });
+  const first = chatView({ ...base, conversationTurns: 3, questions: at("q03", [t3]), pick: { id: "q01", tick: 2 } });
+  assert.deepEqual([first.caption, first.jump?.question, first.jump?.turn], ["q03 · following", "q03", 3]);
+  const t4 = turn(41, "q04", "t-b", 4, { status: "running" });
+  const next = chatView({ ...base, conversationTurns: 4, questions: at("q04", [{ ...t3, status: "done" }, t4]), pick: { id: "q01", tick: 2 } });
+  assert.deepEqual([next.caption, next.jump?.question, next.jump?.turn], ["q04 · following", "q04", 4]);
+  assert.notEqual(next.jump?.tick, first.jump?.tick, "a new running question scrolls again");
+  // Its turn not read yet: no jump (and no « not asked here »), until the turns hold it.
+  const early = chatView({ ...base, conversationTurns: 3, questions: at("q04", [{ ...t3, status: "done" }]), pick: { id: "q01", tick: 2 } });
+  assert.equal(early.jump, null);
+  // Not following: the PO's pick, as before.
+  const mine = chatView({ ...base, following: false, conversationTurns: 4, questions: at("q04", [{ ...t3, status: "done" }, t4]), pick: { id: "q03", tick: 5 } });
+  assert.deepEqual([mine.caption, mine.jump], ["conversation · 4 turns", { question: "q03", turn: 3, tick: 5 }]);
+});
+
 test("a question's turn in a thread is its latest there; a conversation counts its turns", () => {
   assert.equal(turnIn([{ thread_id: "t", turn: 1 }, { thread_id: "t", turn: 4 }, { thread_id: "u", turn: 2 }], "t"), 4);
   assert.equal(turnIn([{ thread_id: "u", turn: 2 }], "t"), null);
@@ -171,4 +197,18 @@ test("Esc closes the panel unless a field or an overlay takes it; ↑ and ↓ st
   assert.equal(listStep(k("ArrowUp")), -1);
   assert.equal(listStep(k("ArrowUp", { editable: true })), null);
   assert.equal(listStep(k("j")), null);
+});
+
+test("the line under a chat's header: what it shows now, then its answers in words; the whole line on hover", () => {
+  assert.deepEqual(chatLine("q22 · another conversation", "36 answers"), {
+    now: "q22 · another conversation",
+    count: "36 answers",
+    title: "q22 · another conversation · 36 answers",
+  });
+  assert.deepEqual(chatLine(null, "0 answers"), { now: null, count: "0 answers", title: "0 answers" });
+  assert.deepEqual(chatLine("conversation · 20 turns", "20 answers", "recorded"), {
+    now: "recorded · conversation · 20 turns",
+    count: "20 answers",
+    title: "recorded · conversation · 20 turns · 20 answers",
+  });
 });
