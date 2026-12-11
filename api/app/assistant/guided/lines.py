@@ -18,8 +18,8 @@ capped and defused (`proposals.what_it_does`): René's words come from customer 
 from collections.abc import Mapping
 from typing import Any
 
-from app.analysis.guided.graph import PauseReason
-from app.analysis.guided.queue import OUTCOMES, Note, Outcome
+from app.analysis.guided.graph import PauseReason, Seen
+from app.analysis.guided.queue import OUTCOMES, Held, Note, Outcome
 from app.analysis.guided.session import SEEN_SHOWN, Found, GuidedView
 from app.assistant.graph.proposals import what_it_does
 from app.assistant.guided.drive import DECISIONS, Driven, Refusal
@@ -50,6 +50,9 @@ DECIDED: dict[Outcome, str] = {
     "stale": "La proposition était périmée (l'analyse a changé entre-temps) : rien n'a été appliqué.",
     "reread": "Proposition écartée : je relis ce retour.",
     "done": "Déjà fait par vous : rien de plus à appliquer.",
+    "later": "C'est noté, je le garde pour plus tard : il reviendra avec les besoins en attente.",
+    "excluded": "Entendu, ce besoin est classé sans suite : je ne vous le proposerai plus.",
+    "replaced": "Je remplace cette proposition par la mienne :",
 }
 PAUSED: dict[PauseReason, str] = {
     "po": "Session arrêtée : « Reprendre » revient où vous en étiez.",
@@ -75,6 +78,9 @@ TALLY_WORDS: dict[Outcome, tuple[str, str]] = {
     "stale": ("périmée", "périmées"),
     "reread": ("réanalysée", "réanalysées"),
     "done": ("déjà faite par vous", "déjà faites par vous"),
+    "later": ("gardé pour plus tard", "gardés pour plus tard"),
+    "excluded": ("sans suite", "sans suite"),
+    "replaced": ("remplacée", "remplacées"),
 }
 DONE = "La file est terminée : chaque retour a été lu."
 NOTHING_UNREAD = "Aucun retour à analyser : tous sont déjà lus."
@@ -220,15 +226,35 @@ def took_of(driven: Driven) -> list[dict[str, Any]]:
     return [
         {
             "feedback_id": seen["feedback_id"],
+            "kind": held_of(seen),
             "needs": seen.get("needs", 0),
             "proposals": seen["proposals"],
             "joins": seen.get("joins", 0),
             "creates": seen.get("creates", 0),
             "flagged": "flagged" in seen["notes"],
+            "read_failed": "read_failed" in seen["notes"],
             "again": driven.move == "reread" and i == len(taken) - 1,
         }
         for i, seen in enumerate(taken)
     ][::-1]
+
+
+def held_of(seen: Seen) -> Held:
+    """What a feedback taken held: as the session recorded it, else (a session checkpointed before rev 2
+    layer 4a) from its notes and counts, where a bug and a compliment read as a need and a question."""
+    if (kind := seen.get("kind")) is not None:
+        return kind
+    if "flagged" in seen["notes"]:
+        return "flagged"
+    return "need" if seen.get("needs", 0) > 0 else "question"
+
+
+def remaining(view: GuidedView | None) -> int | None:
+    """The feedback of the queue not done yet, the one on screen included (« Il reste {r} retours dans la
+    file. »); None with no session, or once it is done."""
+    if view is None or view.progress is None or view.status == "done":
+        return None
+    return view.progress.left + (1 if view.feedback_id is not None else 0)
 
 
 def story(driven: Driven, answered: ProposalView | None) -> dict[str, Any]:
@@ -326,13 +352,17 @@ def story_lines(told: Mapping[str, Any], before: GuidedView | None) -> list[str]
 
 
 def payload(driven: Driven, answered: ProposalView | None = None) -> dict[str, Any]:
-    """The step as the chat draws it: the move, a refusal and its detail, the story René tells, and the
+    """The step as the chat draws it: the move, a refusal, its detail and the named feedback it is about, the
+    story René tells, what he asked and waits for, the feedback left in the queue (code's count), and the
     session's view after it (without its list of feedback seen: the panel's, not the thread's)."""
     view = None if driven.view is None else driven.view.model_dump(mode="json", exclude={"seen"})
     return {
         "move": driven.move,
         "refused": driven.refused,
         "detail": driven.detail,
+        "feedback_ids": driven.feedback_ids,
         "story": story(driven, answered),
+        "asked": None if driven.asked is None else driven.asked.model_dump(mode="json"),
+        "remaining": remaining(driven.view),
         "view": view,
     }

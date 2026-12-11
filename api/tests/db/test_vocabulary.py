@@ -4,8 +4,10 @@ from enum import StrEnum
 
 import pytest
 
+from app.assistant.graph.proposals import PROPOSAL_STATUS
 from app.db import models
 from app.domain import vocabulary
+from app.domain.activity import PROPOSAL_DONE
 
 
 @pytest.mark.parametrize(
@@ -111,7 +113,21 @@ def test_rev2_adds_the_activity_kinds_rene_hears() -> None:
 
 def test_layer_2_adds_the_card_the_po_did_on_a_page() -> None:
     """ADR-117 (5): a card closes « déjà fait par vous » (`done`), distinct from « périmée » (`stale`)."""
-    assert vocabulary.PROPOSAL_STATUSES == ("waiting", "applied", "rejected", "stale", "done")
+    assert vocabulary.PROPOSAL_STATUSES[:5] == ("waiting", "applied", "rejected", "stale", "done")
+
+
+def test_layer_4a_adds_the_guided_card_rene_replaced() -> None:
+    """ADR-113 (the owner's decision 4): René's own card closes the guided analysis's « remplacée », not
+    « ignorée »; appended, so every older status keeps its place."""
+    assert vocabulary.PROPOSAL_STATUSES == ("waiting", "applied", "rejected", "stale", "done", "replaced")
+
+
+def test_every_proposal_status_has_its_words_for_rene_and_the_feed() -> None:
+    """A card's status is said to the model (`PROPOSAL_STATUS`) and in the activity digest (`PROPOSAL_DONE`,
+    every decided one): a status added without its words would fail a turn or a digest."""
+    decided = set(vocabulary.PROPOSAL_STATUSES) - {"waiting"}
+    assert set(PROPOSAL_STATUS) == set(vocabulary.PROPOSAL_STATUSES)
+    assert set(PROPOSAL_DONE) == decided
 
 
 @pytest.mark.parametrize(

@@ -371,11 +371,13 @@ def test_rene_says_what_he_found_then_another_need_then_what_the_session_found()
     assert story["took"] == [
         {
             "feedback_id": 1,
+            "kind": "need",
             "needs": 2,
             "proposals": 2,
             "joins": 0,
             "creates": 2,
             "flagged": False,
+            "read_failed": False,
             "again": False,
         }
     ]

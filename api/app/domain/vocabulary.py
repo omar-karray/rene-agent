@@ -60,8 +60,10 @@ ChangeOperation = Literal[
 ]
 # A proposal waits for the PO, then is applied, rejected, or stale (its target changed since it was proposed);
 # or done (rev 2, layer 2, ADR-117 (5)): the PO made that very change on a page meanwhile, so the card closes
-# « déjà fait par vous », never « périmée », and can no longer be applied.
-ProposalStatus = Literal["waiting", "applied", "rejected", "stale", "done"]
+# « déjà fait par vous », never « périmée », and can no longer be applied; or replaced (rev 2, layer 4a,
+# ADR-113): the PO disagreed with the guided analysis's card and René proposed his own for that need, which
+# closed it « remplacée » (never applied, no longer decidable).
+ProposalStatus = Literal["waiting", "applied", "rejected", "stale", "done", "replaced"]
 # Who made a change, and through what: the PO (on a screen, or by accepting René's proposal in the chat), René
 # (never alone: always a proposal the PO accepted), or the automated pipeline (a run).
 ChangeActor = Literal["po", "rene", "pipeline"]

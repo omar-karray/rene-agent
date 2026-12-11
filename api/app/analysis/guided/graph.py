@@ -68,6 +68,7 @@ from app.analysis.guided.drafts import Draft, drafts_of
 from app.analysis.guided.facts import FactsReader
 from app.analysis.guided.queue import (
     OUTCOMES,
+    Held,
     Note,
     Outcome,
     Scope,
@@ -82,6 +83,7 @@ from app.analysis.reading.select import Selection
 from app.analysis.requests.place import place
 from app.changes.service import Changes, Decision, ProposalView
 from app.domain.changes import OperationRefused, TargetNotFound
+from app.domain.vocabulary import NeedKind
 from app.screens.provenance import GeneratedBy
 
 GRAPH_NAME = "guided_analysis"  # the `run` rows of its steps, and the console's name for it
@@ -96,39 +98,53 @@ WRITE_PROMPT = "write_requests"  # the prompt that writes a new request (its car
 READ = reading.build_graph().compile(checkpointer=False, name="read_feedback")
 GROUND = grounding.build_graph().compile(checkpointer=False, name="ground_needs")
 
-Action = Literal["apply", "edit", "reject", "skip", "reread", "stop"]
+# The PO's answers to the card on screen (rev 2 layer 4a, the owner's decision 1: Valider · Modifier · Plus
+# tard · Sans suite · Réanalyser, « Passer » on the feedback, « Arrêter » on the session): `later` and
+# `excluded` set the card's need aside (« Plus tard », « Sans suite »), `edit_need` rewords it (LN.4,
+# « Modifier le besoin ») before its placement is proposed again. `reject` (« Ignorer ») is gone from the
+# card but stays: a card parked before rev 2 resumes with it. Added, never renamed.
+Action = Literal["apply", "edit", "reject", "skip", "reread", "stop", "later", "excluded", "edit_need"]
 PauseReason = Literal["po", "provider", "quiet"]
 ResumeAt = Literal["await_decision", "read_feedback", "pick_feedback"]
 
 
 class GuidedDecision(BaseModel):
-    """The PO's answer to the proposal on screen: Valider, Modifier (with her title), Ignorer, Passer (this
-    feedback), Réanalyser (this feedback, read again), Arrêter (the session, until « Reprendre »).
-    `proposal_id`: the card she answered, so a second click on a card already decided resumes nothing. `next`:
-    a feedback she named while the card waited (`/analyser FB-412`), taken next."""
+    """The PO's answer to the proposal on screen: Valider, Modifier (a new request's title: `title`), Plus
+    tard, Sans suite (its need set aside), Modifier le besoin (`statement` and / or `kind`, LN.4), Réanalyser
+    (this feedback, read again), Passer (this feedback), Arrêter (the session, until « Reprendre »); Ignorer
+    from a card parked before rev 2. `proposal_id`: the card the PO answered, so a second click on a card
+    already decided resumes nothing. `next`: a feedback named while the card waited (`/analyser FB-412`),
+    taken next."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     proposal_id: int
     action: Action
-    title: str | None = None
+    title: str | None = None  # `edit` only
+    statement: str | None = None  # `edit_need` only: her sentence for the need
+    kind: NeedKind | None = None  # `edit_need` only: the need's kind, when she changes it
     next: int | None = None
 
     @model_validator(mode="after")
-    def _title_with_edit(self) -> "GuidedDecision":
+    def _words_with_their_action(self) -> "GuidedDecision":
         if (self.title is not None) != (self.action == "edit"):
             raise ValueError("a title comes with `edit`, and only with it")
+        need_words = self.statement is not None or self.kind is not None
+        if need_words != (self.action == "edit_need"):
+            raise ValueError("a statement or a kind comes with `edit_need`, and `edit_need` with one of them")
         return self
 
     def change_decision(self) -> Decision:
-        """The change service's decision: « Passer » ignores the proposal on screen (« Arrêter » decides
-        nothing: `apply_decision` pauses before)."""
+        """The change service's decision on the card itself: « Passer », « Plus tard », « Sans suite » and
+        « Modifier le besoin » close it unapplied (the need is set aside, or reworded and proposed again, by
+        the operation of its own the session applies); « Arrêter » decides nothing (`apply_decision` pauses
+        before)."""
         match self.action:
             case "apply" | "reject":
                 return Decision(action=self.action)
             case "edit":
                 return Decision(action="edit", title=self.title)
-            case "skip" | "reread" | "stop":
+            case "skip" | "reread" | "stop" | "later" | "excluded" | "edit_need":
                 return Decision(action="reject")
 
 
@@ -139,6 +155,7 @@ class Seen(TypedDict):
     feedback_id: int
     proposals: int
     notes: list[Note]
+    kind: NotRequired[Held]  # what it held (absent from a session checkpointed before rev 2 layer 4a)
     needs: NotRequired[int]  # its open needs, placed
     joins: NotRequired[int]  # of them, those that join a saved request (one proposal each)
     creates: NotRequired[int]  # the new requests René wrote for the others (one proposal each)
@@ -475,11 +492,15 @@ async def await_decision(state: GuidedState) -> GuidedState:
 def outcome_of(decision: GuidedDecision, view: ProposalView) -> Outcome:
     if view.status == "applied":
         return "edited" if decision.action == "edit" else "applied"
-    if view.status in ("stale", "done"):
+    if view.status in ("stale", "done", "replaced"):
         return view.status
-    if decision.action in ("skip", "reread"):
-        return "skipped" if decision.action == "skip" else "reread"
-    return "rejected"
+    match decision.action:
+        case "skip":
+            return "skipped"
+        case "reread" | "later" | "excluded":
+            return decision.action
+        case _:
+            return "rejected"
 
 
 def _next(state: GuidedState, feedback_id: int | None) -> GuidedState:

@@ -13,7 +13,10 @@ nothing. The chat adds what its words need, said back to the PO rather than igno
   the change service before anything runs (`title`, with its problem), **no session here** (`unavailable`);
 - **a feedback named while a card waits** (`/analyser FB-412`, what Flux's « Recevoir un retour client »
   sends): the card stays on screen, nothing waits behind a new session; the feedback is `queued`, and the
-  thread passes it with the PO's next answer (`named`), which takes it next (`GuidedDecision.next`).
+  thread passes it with the PO's next answer (`named`), which takes it next (`GuidedDecision.next`);
+- **a named feedback that cannot be taken** (`claimed`, `not_found`, `hors_analyse`, with its ids), and
+  **René's question** instead of a move (`asked`: which scope, read again, « plus tard » or « sans suite »),
+  kept by the thread for the PO's next answer (rev 2 layer 4a).
 
 A pause for breath (`quiet`: a step passed a few feedback with nothing to propose) is resumed at once, as the
 panel does, a few times at most per message: one message of the PO's never waits on a long queue.
@@ -32,15 +35,54 @@ from app.changes.service import ProposalNotFound
 from app.domain.changes import TitleRefused
 
 QUIET_RESUMES = 5  # quiet pauses resumed within one message before the PO's « Reprendre » is asked for
-DECISIONS: frozenset[Move] = frozenset({"apply", "edit", "reject", "skip", "reread", "stop"})
+DECISIONS: frozenset[Move] = frozenset(
+    {"apply", "edit", "reject", "skip", "reread", "stop", "later", "excluded", "edit_need"}
+)
 
-Refusal = Literal["not_on_screen", "nothing_waiting", "not_paused", "busy", "title", "unavailable"]
+# Why a step moved nothing. Rev 2 layer 4a (§3.10 A), on the feedback the PO named (`Driven.feedback_ids`):
+# `claimed`, another person's session analyses it (« réessayez quand il sera libéré »); `not_found`, no such
+# feedback (« pouvez-vous vérifier le numéro ? »); `hors_analyse`, the PO took it out of the analysis.
+Refusal = Literal[
+    "not_on_screen",
+    "nothing_waiting",
+    "not_paused",
+    "busy",
+    "title",
+    "unavailable",
+    "claimed",
+    "not_found",
+    "hors_analyse",
+]
+# What René asked and waits for, the PO's next answer taking it (rev 2 layer 4a): `ask_scope`, a bare
+# `/analyser` with new and partial feedback both waiting (« Je commence par les nouveaux, ou je reprends
+# d'abord les partiels ? »); `ask_reanalyse`, feedback already analysed, named, or « Réanalyser » on a need
+# the PO validated (« Souhaitez-vous que je le réanalyse ? »); `ask_aside`, a typed « non » on a card
+# (« Souhaitez-vous le garder pour plus tard, ou le classer sans suite ? »).
+Ask = Literal["ask_scope", "ask_reanalyse", "ask_aside"]
+
+
+class Asked(BaseModel):
+    """René's question, with code's facts for its words and for the answer that takes it: `new` and
+    `partial`, the feedback of each scope, oldest first (`ask_scope`: the counts are the lists' lengths);
+    `feedback_ids`, the feedback he would read again (`ask_reanalyse`); `need`, the statement of the need the
+    PO validated (`ask_reanalyse` from « Réanalyser »); `proposal_id`, the card a « non » answered
+    (`ask_aside`)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    kind: Ask
+    new: list[int] = []
+    partial: list[int] = []
+    feedback_ids: list[int] = []
+    need: str | None = None
+    proposal_id: int | None = None
 
 
 class Driven(BaseModel):
     """A step as it went: its move, the session before and after it (None: no session here), and why it
-    moved nothing, if it did not (`detail`: a title's problem, or what runs). `queued`: the feedback the PO
-    named while a card waited, taken after it (the thread keeps it for her next answer)."""
+    moved nothing, if it did not (`detail`: a title's problem, or what runs; `feedback_ids`: the named
+    feedback a refusal is about). `queued`: the feedback the PO named while a card waited, taken after it (the
+    thread keeps it for her next answer). `asked`: what René asked instead of moving, kept for her answer."""
 
     model_config = ConfigDict(frozen=True)
 
@@ -49,7 +91,9 @@ class Driven(BaseModel):
     view: GuidedView | None = None
     refused: Refusal | None = None
     detail: str | None = None
+    feedback_ids: list[int] = []
     queued: int | None = None
+    asked: Asked | None = None
 
 
 async def drive(
@@ -96,7 +140,14 @@ async def _moved(
     answered = shown if step.proposal_id is None else step.proposal_id
     if answered != before.proposal_id:
         return before, "not_on_screen"
-    decision = GuidedDecision(proposal_id=answered, action=step.move, title=step.title, next=named)
+    decision = GuidedDecision(
+        proposal_id=answered,
+        action=step.move,
+        title=step.title,
+        statement=step.statement,
+        kind=step.kind,
+        next=named,
+    )
     return await port.decide(decision), None
 
 

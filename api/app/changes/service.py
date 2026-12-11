@@ -103,6 +103,7 @@ from app.domain.vocabulary import (
     ChangeActor,
     ChangeOperation,
     ChangeVia,
+    NeedAside,
     NeedKind,
     ProposalStatus,
 )
@@ -150,17 +151,23 @@ class NewRequest(BaseModel):
 
 
 class Decision(BaseModel):
-    """Appliquer (as proposed), Modifier (a rename, with her own title), Ignorer."""
+    """Appliquer (as proposed), Modifier (a rename, with her own title), Ignorer. `choice`: what becomes of a
+    need the change sets aside, « Plus tard » (`later`) or « Sans suite » (`excluded`), the PO's at the click
+    and never the model's (the owner's decision 4, ADR-113): with `apply` only, validated by the operation
+    (a need taken out of its request, `release`)."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     action: Literal["apply", "edit", "reject"]
     title: str | None = None  # with `edit` only
+    choice: NeedAside | None = None  # with `apply` only
 
     @model_validator(mode="after")
-    def _title_with_edit(self) -> "Decision":
+    def _words_with_their_action(self) -> "Decision":
         if (self.title is not None) != (self.action == "edit"):
             raise ValueError("a title comes with `edit`, and only with it")
+        if self.choice is not None and self.action != "apply":
+            raise ValueError("a choice comes with `apply` only")
         return self
 
 

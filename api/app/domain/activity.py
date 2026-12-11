@@ -563,12 +563,14 @@ STORY_DONE: dict[str, tuple[str, str]] = {
     "story.restored": ("remise", "par la PO"),  # rev 2 layer 2: « Annuler » on its delete
 }
 # A proposal decided (rev 2, ADR-117 (5)), by its outcome (`data.status`, `ProposalStatus` but `waiting`):
-# `done`, the PO made that change on a page and the card closed by itself.
+# `done`, the PO made that change on a page and the card closed by itself; `replaced`, René's own card for
+# that need closed the guided analysis's (rev 2 layer 4a).
 PROPOSAL_DONE = {
     "applied": "appliquée",
     "rejected": "ignorée",
     "stale": "périmée",
     "done": "déjà faite par la PO",
+    "replaced": "remplacée",
 }
 
 

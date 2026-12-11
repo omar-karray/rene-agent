@@ -29,7 +29,8 @@ the change service applies a proposal once whatever happens (`Changes.decide`). 
 session that is neither paused nor crashed.
 
 **The view** says what the page shows: the status (`idle`: never started; `waiting`: a proposal on screen;
-`paused`: stopped, with why; `running`: a step runs now; `crashed`: a step died, « Reprendre » runs it on;
+`paused`: stopped, with why; `running`: a step runs now (`waiting_model`: it waits for the model another
+person's step holds); `crashed`: a step died, « Reprendre » runs it on;
 `done`: the queue went through), the progress through the queue, the current feedback and its proposal's place
 among its proposals, what the PO was told of each feedback taken, the tally of her decisions, the feedback
 passed over because another person held them, and how many feedback a new session would take: the new ones
@@ -94,6 +95,7 @@ class _Gates:
 
     model: asyncio.Lock = field(default_factory=asyncio.Lock)
     steps: defaultdict[str, asyncio.Lock] = field(default_factory=lambda: defaultdict(asyncio.Lock))
+    holder: str | None = None  # the session whose step holds the model now
 
 
 _gates: WeakKeyDictionary[asyncio.AbstractEventLoop, _Gates] = WeakKeyDictionary()
@@ -106,6 +108,13 @@ def _gates_here() -> _Gates:
 def is_running(session: str) -> bool:
     """Whether a step of this session runs now, in this process."""
     return _gates_here().steps[session].locked()
+
+
+def waits_for_model(session: str) -> bool:
+    """Whether a step of this session waits for the model, which another person's step holds (« Le modèle
+    termine l'analyse d'un autre utilisateur »)."""
+    gates = _gates_here()
+    return is_running(session) and gates.model.locked() and gates.holder != session
 
 
 class PauseView(BaseModel):
@@ -152,6 +161,8 @@ class GuidedView(BaseModel):
     claimed: list[Claimed] = []  # passed over: another person's session held them
     pause: PauseView | None = None
     run_id: int | None = None  # the last step's run (its call log, in the console)
+    # `running`, and waiting for the model another person's step holds: it starts as soon as the model is free
+    waiting_model: bool = False
 
 
 # ── Reading the session ─────────────────────────────────────────────────────────────────────────────
@@ -193,8 +204,10 @@ def view_of(
     *,
     partial: int = 0,
     running: bool = False,
+    waiting_model: bool = False,
 ) -> GuidedView:
     status = status_of(snapshot, running)
+    waiting_model = waiting_model and status == "running"
     if status == "idle":
         return GuidedView(status=status, unread=unread, partial=partial, run_id=run_id)
     values = cast(GuidedState, snapshot.values)
@@ -224,6 +237,7 @@ def view_of(
         claimed=values.get("claimed", []),
         pause=pause,
         run_id=run_id,
+        waiting_model=waiting_model,
     )
 
 
@@ -239,6 +253,7 @@ async def session_view(
         run_id,
         partial=status_counts(facts)["partial"],
         running=not stepping and is_running(ctx.session),
+        waiting_model=not stepping and waits_for_model(ctx.session),
     )
 
 
@@ -290,7 +305,11 @@ async def _exclusive(ctx: GuidedContext, given: Given) -> GuidedView:
     async def held() -> GuidedView:
         try:
             async with gates.model:
-                return await _step_once(ctx, given)
+                gates.holder = ctx.session
+                try:
+                    return await _step_once(ctx, given)
+                finally:
+                    gates.holder = None
         finally:
             lock.release()
 
