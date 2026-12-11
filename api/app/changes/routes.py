@@ -142,8 +142,10 @@ async def decide(proposal_id: int, decision: Decision, graph: Graph) -> Proposal
         raise HTTPException(status_code=404, detail=str(e)) from e
     except TitleRefused as e:
         raise HTTPException(status_code=422, detail=f"{e.problem}: {e}") from e
-    except (EditRefused, ChoiceRefused) as e:
-        raise HTTPException(status_code=422, detail=str(e)) from e
+    except EditRefused as e:
+        raise HTTPException(status_code=422, detail=f"not_editable: {e}") from e
+    except ChoiceRefused as e:
+        raise HTTPException(status_code=422, detail=f"choice: {e}") from e
     except ProposalClosed as e:  # « déjà fait par vous »: the card cannot be applied twice
         raise HTTPException(status_code=409, detail={"reason": "done", "detail": str(e)}) from e
     except NotWaiting as e:
