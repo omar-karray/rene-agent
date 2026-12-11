@@ -32,18 +32,21 @@ def test_a_feedback_with_one_need_needs_no_number_and_several_are_listed() -> No
     assert "pas de besoin 3" in refusal("propose_place", third, tool_env)
 
 
-@pytest.mark.parametrize(("word", "choice"), [("plus_tard", "later"), ("sans suite", "excluded")])
-def test_a_need_leaves_its_request_for_later_or_for_good(word: str, choice: str) -> None:
-    assert ProposePlaceArgs.model_validate({"feedback": "FB-101", "into": word}).into == choice
+@pytest.mark.parametrize("word", ["sortir", "plus_tard", "sans suite"])
+def test_a_need_leaves_its_request_and_the_po_chooses_at_the_click(word: str) -> None:
+    """Rev 2 layer 4a: the model proposes « out of REQ-m »; « Plus tard » or « Sans suite » is the PO's
+    choice on the card (`Decision.choice`). An older prompt's words still read as `sortir`, their choice
+    dropped."""
+    assert ProposePlaceArgs.model_validate({"feedback": "FB-101", "into": word}).into == "sortir"
     tool_env, memory = proposing_env()
     result = run("propose_place", {"feedback": "FB-102", "besoin": 1, "into": word}, tool_env)
     assert result.data["operation"] == "sortir le besoin de sa demande"
     (proposal,) = memory.tables.proposals.values()
-    assert proposal.operation == "release"
+    assert proposal.operation == "release" and proposal.payload.get("choice") is None
 
 
-def test_the_destination_is_a_request_or_one_of_two_words() -> None:
-    with pytest.raises(ValueError, match="REQ-<n> \\(une demande\\), plus_tard ou sans_suite"):
+def test_the_destination_is_a_request_or_out() -> None:
+    with pytest.raises(ValueError, match="REQ-<n> \\(une demande\\) ou sortir"):
         ProposePlaceArgs.model_validate({"feedback": "FB-101", "into": "TH-2"})
     assert ProposePlaceArgs.model_json_schema()["properties"]["into"]["type"] == "string"
 

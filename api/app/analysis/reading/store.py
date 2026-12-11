@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Protocol
 
-from sqlalchemy import delete, distinct, insert, not_, select, update
+from sqlalchemy import delete, distinct, func, insert, not_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.analysis.reading.check import Reading
@@ -133,9 +133,8 @@ class SqlReadingStore:
             ]
 
     async def unembedded(self) -> Texts:
-        needs = select(
-            FeedbackNeed.feedback_id, FeedbackNeed.position, FeedbackNeed.statement, FeedbackNeed.quotes
-        )
+        shown = func.coalesce(FeedbackNeed.po_statement, FeedbackNeed.statement)  # the PO's words, if theirs
+        needs = select(FeedbackNeed.feedback_id, FeedbackNeed.position, shown, FeedbackNeed.quotes)
         feedback = select(Feedback.id, Feedback.raw_text).where(
             Feedback.processed_at.is_not(None), Feedback.embedding.is_(None)
         )

@@ -953,6 +953,9 @@ class NeedNamed(_Frozen):
     id: int
     feedback_key: str  # FB-382: where the need was read
     statement: str  # René's words
+    # Rev 2 layer 4a: a feature or a bug (« C'est fait : le bug « … » rejoint REQ-m »); None in an entry
+    # logged before it was kept.
+    kind: NeedKind | None = None
 
 
 class ChangeDetail(_Frozen):

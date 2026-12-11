@@ -1,7 +1,8 @@
 """Runs `propose_feedback_change`: René proposes to take a feedback out of the analysis, or to bring it back,
 the PO decides on its card, code applies (ADR-113, plan L4.3, §3c).
 
-- `exclude`: « hors analyse »: no analysis reads it any more, its needs leave their requests (`exclude`);
+- `exclude`: « hors analyse »: no analysis reads it any more; its needs already placed stay where they are
+  (`exclude`: the feedback is not to be analysed, what was read in it is not wrong);
 - `include`: it comes back, to be analysed again (`include`).
 
 A feedback itself is never edited nor deleted: it is the customer's fixed input (plan §3c, the boundary).

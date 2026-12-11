@@ -29,6 +29,7 @@ def kept_need(need: NeedState) -> dict[str, Any]:
         "request": need.request_id,
         "excluded": need.excluded,
         "later": need.later,
+        "kind": need.kind,
     }
 
 
@@ -38,6 +39,7 @@ def need_named(kept: dict[str, Any]) -> NeedNamed:
         id=int(kept["id"]),
         feedback_key=format_key("feedback", int(kept["feedback_id"])),
         statement=str(kept["statement"]),
+        kind=kept.get("kind"),
     )
 
 

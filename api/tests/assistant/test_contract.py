@@ -467,7 +467,7 @@ def calls(knowledge: Knowledge) -> dict[ToolSetName, list[tuple[str, dict[str, A
             ),
             ("propose_priority", {"request": "REQ-14", "moscow": "must", "note": "Bloque les comptes"}),
             ("propose_place", {"feedback": "FB-102", "besoin": 2, "into": "REQ-12"}),
-            ("propose_place", {"feedback": "FB-208", "into": "plus_tard"}),
+            ("propose_place", {"feedback": "FB-208", "into": "sortir"}),
             ("propose_place", {"feedback": "FB-102", "into": "REQ-12"}),
             (
                 "propose_create",

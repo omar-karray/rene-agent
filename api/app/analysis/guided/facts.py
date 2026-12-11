@@ -7,7 +7,7 @@ from collections import defaultdict
 from collections.abc import Collection
 from typing import Protocol
 
-from sqlalchemy import Select, select
+from sqlalchemy import Select, false, func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.analysis.guided.states import FeedbackFacts, NeedFacts
@@ -23,12 +23,13 @@ class FactsReader(Protocol):
         ...
 
 
-def feedback_facts_query(ids: Collection[int]) -> Select[int, bool, bool, bool]:
+def feedback_facts_query(ids: Collection[int]) -> Select[int, bool, bool, bool, bool]:
     query = select(
         Feedback.id,
         Feedback.processed_at.is_not(None),
         Feedback.excluded_at.is_not(None),
         frozen_feedback(),
+        func.coalesce(Feedback.kind == "praise", false()),
     ).order_by(Feedback.id)
     return query.where(Feedback.id.in_(sorted(ids))) if ids else query
 
@@ -62,8 +63,10 @@ async def facts_in(session: AsyncSession, ids: Collection[int] = ()) -> list[Fee
         needs[feedback_id].append(NeedFacts(request_id, later, excluded, grounded, bool(flagged)))
     rows = (await session.execute(feedback_facts_query(ids))).tuples().all()
     return [
-        FeedbackFacts(id=i, read=read, excluded=excluded, frozen=frozen, needs=tuple(needs[i]))
-        for i, read, excluded, frozen in rows
+        FeedbackFacts(
+            id=i, read=read, excluded=excluded, frozen=frozen, needs=tuple(needs[i]), praise=bool(praise)
+        )
+        for i, read, excluded, frozen, praise in rows
     ]
 
 

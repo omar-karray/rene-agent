@@ -5,8 +5,11 @@ decides on its card, code applies.
 where it goes:
 - `REQ-<m>`, a saved request: `place` (`changes/ops/place.py`): an open need is placed, a placed one moves
   (« Ranger le besoin de FB-<n> dans REQ-<m> »);
-- `plus_tard` or `sans_suite`: `release` (`changes/ops/release.py`): the need leaves its request, to come back
-  later or for good (L4.6, ADR-113); refused for a request's last need, the merge proposed instead.
+- `sortir`: `release` (`changes/ops/release.py`): the need leaves its request (« sortir le besoin de
+  REQ-<m> »); the PO chooses on the card whether it comes back later or never (« Plus tard », « Sans suite »:
+  rev 2 layer 4a, the choice is theirs at the click, not the model's). Refused for a request's last need (the
+  merge is proposed instead) and for a need in no request. `plus_tard` and `sans_suite`, an older prompt's
+  words, still read as `sortir`: the choice they named is dropped.
 
 A base proposal: bound outside a skill and in every skill when writes are on. The feedback and the request
 are ones the PO named, had on screen, or the conversation showed before customer words were read (rule 11).
@@ -25,37 +28,39 @@ from app.assistant.tools.writes.proposal import propose
 from app.assistant.tools.writes.which_need import need_of, number_field
 from app.changes.ops.place import PlaceArgs
 from app.changes.ops.release import ReleaseArgs
-from app.domain.vocabulary import NeedAside
 
-# Where a need may go besides a request, in the PO's words (`NeedAside`).
-ASIDE_WORDS: dict[str, NeedAside] = {"plus_tard": "later", "sans_suite": "excluded"}
+# Out of its request, the PO choosing at the click (« Plus tard », « Sans suite »); the two older words too.
+OUT = "sortir"
+OUT_WORDS = frozenset({OUT, "plus_tard", "sans_suite"})
 REQUEST: tuple[ObjectType, ...] = ("request",)
 
 
 def _destination(value: object) -> object:
-    """`REQ-<m>` → the request's id; `plus_tard` / `sans_suite` → the PO's choice; anything else raises a
-    `ValueError` the retry shows."""
+    """`REQ-<m>` → the request's id; `sortir` → out of its request; anything else raises a `ValueError` the
+    retry shows."""
     if isinstance(value, str):
         word = value.strip().lower().replace(" ", "_").replace("-", "_")
-        if word in ASIDE_WORDS:
-            return ASIDE_WORDS[word]
+        if word in OUT_WORDS:
+            return OUT
         try:
             ident = parse_ref(value, REQUEST).id
         except RefError as e:
-            raise ValueError("into : REQ-<n> (une demande), plus_tard ou sans_suite") from e
+            raise ValueError("into : REQ-<n> (une demande) ou sortir") from e
         return ident
     return value
 
 
-Destination = Annotated[int | NeedAside, BeforeValidator(_destination), WithJsonSchema({"type": "string"})]
+Destination = Annotated[
+    int | Literal["sortir"], BeforeValidator(_destination), WithJsonSchema({"type": "string"})
+]
 
 
 class ProposePlaceArgs(CompactArgs):
     feedback: FeedbackKey = Field(description="le retour d'où vient le besoin, FB-<n>")
     besoin: int | None = number_field()
     into: Destination = Field(
-        description="où il va : REQ-<n> (une demande existante), plus_tard (sorti de sa demande, il "
-        "reviendra) ou sans_suite (sorti de sa demande, il ne demande rien)"
+        description="où il va : REQ-<n> (une demande existante) ou sortir (hors de sa demande : la PO "
+        "choisit sur la carte s'il reviendra plus tard ou s'il est sans suite)"
     )
 
 
@@ -66,7 +71,7 @@ OPERATION_WORDS: dict[Literal["place", "release"], str] = {
 
 
 async def propose_place(args: ProposePlaceArgs, env: ToolEnv) -> ToolResult:
-    """A `place` proposal (into a request) or a `release` one (« plus tard », « sans suite »)."""
+    """A `place` proposal (into a request) or a `release` one (out of it, the PO's choice at the click)."""
     need = await need_of(env, args.feedback, args.besoin)
     feedback = ObjectRef("feedback", args.feedback)
     if isinstance(args.into, int):
@@ -80,7 +85,7 @@ async def propose_place(args: ProposePlaceArgs, env: ToolEnv) -> ToolResult:
         )
     return await propose(
         env,
-        ReleaseArgs(need=need.id, choice=args.into),
+        ReleaseArgs(need=need.id),
         named=[feedback],
         operation=OPERATION_WORDS["release"],
         flagged=need.flagged,

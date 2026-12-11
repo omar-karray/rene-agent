@@ -22,6 +22,8 @@ every decision (`ProposalClosed`, the route's 409): its graph stays paused and i
 """
 
 import asyncio
+import logging
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Any, TypedDict, cast
 
@@ -33,6 +35,12 @@ from langgraph.runtime import Runtime
 from langgraph.types import Command, interrupt
 
 from app.changes.service import Changes, Decision, ProposalClosed, ProposalNotFound, ProposalView
+
+log = logging.getLogger(__name__)
+
+# Who is told of a card the PO decided (`ChangesContext.after`). The change service names no listener: the
+# app's assembly registers one (`main.py`: the guided analysis, which sits on top of this service).
+After = Callable[[ProposalView], Awaitable[None]]
 
 THREAD_PREFIX = "proposal-"
 
@@ -52,6 +60,10 @@ class ChangesState(TypedDict, total=False):
 class ChangesContext:
     changes: Changes
     checkpointer: BaseCheckpointSaver[Any]
+    # Told each card the PO decided here: René's card that replaced the guided analysis's (rev 2 layer 4a, the
+    # owner's decision 2) lets that session go on (registered by `main.py`). Best effort: what it raises is
+    # logged, never the PO's decision's error.
+    after: After | None = None
 
 
 Context = Runtime[ChangesContext]
@@ -143,4 +155,10 @@ async def resume_review(context: ChangesContext, proposal_id: int, decision: Dec
             ChangesState,
             await graph.ainvoke(Command(resume=decision.model_dump(mode="json")), config, context=context),
         )
-        return ProposalView.model_validate(state["outcome"])
+        outcome = ProposalView.model_validate(state["outcome"])
+    if context.after is not None:
+        try:
+            await context.after(outcome)
+        except Exception:
+            log.exception("after deciding proposal %s, its follower failed", proposal_id)
+    return outcome

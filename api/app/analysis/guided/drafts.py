@@ -36,6 +36,13 @@ class Draft(BaseModel):
     new: NewRequest | None = None
     annex: dict[str, Any] | None = None  # what the card shows beside the diff (a new request's description)
 
+    @property
+    def need_ids(self) -> list[int]:
+        """The needs this proposal would place (« Passer » keeps them « plus tard »)."""
+        if self.place is not None:
+            return [self.place.need]
+        return list(self.new.needs) if self.new is not None else []
+
 
 def need_line(need: OpenNeed) -> dict[str, Any]:
     """A need as the card lists it: its id, the feedback it was read in (FB-382), René's words."""

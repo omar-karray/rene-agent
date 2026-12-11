@@ -7,14 +7,21 @@ on the one checkpointed thread, so a decision from either moves it, and a step w
 the routes do (`routes.busy_now`).
 """
 
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import replace
-from typing import Protocol
+from typing import Literal, Protocol
 
 from app.analysis.guided import session
 from app.analysis.guided.graph import GuidedContext, GuidedDecision
+from app.analysis.guided.queue import Scope, queue_of
 from app.analysis.guided.session import Busy, GuidedView
+from app.analysis.guided.states import feedback_status
 from app.changes.service import ProposalView
+from app.domain.vocabulary import FeedbackStatus
+
+# Where a feedback the PO named stands (`GuidedSession.named`): its state, or held by another person's
+# session.
+Named = FeedbackStatus | Literal["claimed"]
 
 
 class GuidedSession(Protocol):
@@ -25,8 +32,26 @@ class GuidedSession(Protocol):
         """The session as the panel shows it; no step, no model call."""
         ...
 
-    async def start(self, first: int | None = None) -> GuidedView:
-        """A new session, `first` (a feedback id) read before the others when it is unread."""
+    async def start(
+        self,
+        first: int | None = None,
+        *,
+        scope: Scope = "new",
+        named: Sequence[int] = (),
+        again: bool = False,
+    ) -> GuidedView:
+        """A new session over `scope` (the new feedback, or the partial ones), or over the feedback `named`
+        only, in order (`again`: read again, the PO said « oui » to « je le réanalyse ? »); `first` read
+        before the scope's others."""
+        ...
+
+    async def waiting(self) -> tuple[list[int], list[int]]:
+        """The new feedback and the partial ones a session would take, oldest first (a bare `/analyser`)."""
+        ...
+
+    async def named(self, feedback_ids: Sequence[int]) -> dict[int, Named]:
+        """Where each feedback the PO named stands: its state, or `claimed` (another person's session holds
+        it); an id with no feedback is left out."""
         ...
 
     async def decide(self, decision: GuidedDecision) -> GuidedView: ...
@@ -78,8 +103,27 @@ class SessionPort:
     async def view(self) -> GuidedView:
         return await session.session_view(await self._context())
 
-    async def start(self, first: int | None = None) -> GuidedView:
-        return await session.start(await self._free(), first)
+    async def start(
+        self,
+        first: int | None = None,
+        *,
+        scope: Scope = "new",
+        named: Sequence[int] = (),
+        again: bool = False,
+    ) -> GuidedView:
+        ctx = await self._free()
+        return await session.start(ctx, first, scope=scope, named=list(named), again=again)
+
+    async def waiting(self) -> tuple[list[int], list[int]]:
+        facts = await (await self._context()).facts.facts()
+        return queue_of(facts, scope="new"), queue_of(facts, scope="partial")
+
+    async def named(self, feedback_ids: Sequence[int]) -> dict[int, Named]:
+        ctx = await self._context()
+        facts = await ctx.facts.facts(feedback_ids)
+        holders = await ctx.claims.holders(feedback_ids, ctx.analysis.clock())
+        mine = ctx.username
+        return {f.id: "claimed" if holders.get(f.id, mine) != mine else feedback_status(f) for f in facts}
 
     async def decide(self, decision: GuidedDecision) -> GuidedView:
         return await session.decide(await self._free(), decision)
