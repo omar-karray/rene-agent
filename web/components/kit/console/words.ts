@@ -3,7 +3,7 @@
  * model, key and assignment components, in one place. A host words only what is its own (`HostWords`: whom the
  * product scope serves); the rest is the kit's.
  */
-import type { Capability, ProbeStep, Scope } from "./api";
+import type { Capability, ConnectionStatus, ProbeStep, Scope } from "./api";
 
 /** What only the host can say: whom a model's scope serves (René: « René's graphs and the lab »). */
 export type HostWords = { scopes: Record<Scope, string> };
@@ -73,6 +73,12 @@ export const PROVIDERS = {
   atATime: (n: number) => `${n} at a time`,
   cannotRun: (why: string) => `Cannot run now: ${why}`,
   canRun: "Can run",
+  toggleCard: (label: string) => `Show or hide the details of ${label}`,
+  status: {
+    enabled: "enabled",
+    disabled: "disabled",
+    lastTest: (status: string) => `last test: ${status}`,
+  },
   test: "Test connection",
   testing: "Testing…",
   testHint: "Reads the models it serves (GET /models); no text is sent",
@@ -90,39 +96,69 @@ export const PROVIDERS = {
     `${models === 0 ? "Its key goes with it" : `Its ${plural(models, "model")} and its key go with it`}. A graph assigned one of its models blocks the deletion: reassign it first.`,
 };
 
+/** « Test connection »'s answer, in a card and in « Add from provider ». */
 export const CONNECTION = {
-  served: (n: number, inCatalog: number) => `${n} models served · ${inCatalog} in the catalog`,
-  inCatalog: "in the catalog",
+  status: { ok: "ok", not_openai: "not OpenAI-compatible", refused: "refused", unreachable: "unreachable" } as Record<
+    ConnectionStatus,
+    string
+  >,
+  counts: (served: number, inCatalog: number, added: number) =>
+    `${served} served · ${inCatalog} in the catalog · ${added} new`,
+  addModels: "Add models…",
+  addModelsHint: "Choose which of the new ids join the catalog",
 };
 
+/** « Add a provider » and « Edit »: one dialog, the same fields. */
 export const PROVIDER_FORM = {
   addTitle: "Add a provider",
-  addLead: "A provider of a known protocol is a form, not code. Its key is sealed at once and never shown again.",
+  addLead: "Start from a known provider or describe your own; its key is sealed at once.",
   editTitle: (id: string) => `Edit ${id}`,
   editLead: "Only what you change is sent. Its key is replaced from its card.",
   add: "Add provider",
   adding: "Adding…",
-  presets: "Presets",
-  presetHint: "fills the form; add its key",
+  startFrom: "Start from",
+  custom: "Custom",
+  customLine: "any OpenAI-compatible server",
+  presetLine: (protocol: string, selfHosted: boolean) => `${protocol} · ${selfHosted ? "self-hosted" : "cloud"}`,
+  groups: { identity: "Identity", connection: "Connection", privacy: "Privacy" },
   id: "Id",
   idHint: (max: number) => `lowercase, up to ${max} characters; it names its models (id/model)`,
+  fixed: "set when it was added",
   label: "Label",
   protocol: "Protocol",
   baseUrl: "Base URL",
-  baseUrlHint: "without a key in it: the key goes below",
+  baseUrlHint: "without a key in it: the key has its own field",
   privacy: "Privacy",
-  thirdParty: "Third-party: every call masked",
-  selfHosted: "Self-hosted: a server we run",
+  privacyOptions: { third_party: "Cloud", self_hosted: "Self-hosted" },
+  privacyLine: {
+    third_party: "A third party runs it: every call is pseudonymised on the way out (rule 12).",
+    self_hosted: "A server we run: the text never leaves it, so its calls are not masked.",
+  },
   confirmSelfHosted: "I confirm this server is ours: the text never leaves it, so its calls are not masked (rule 12).",
   key: "Key",
-  keyModes: {
-    key: "Type it here (sealed)",
-    env: "Name it in .env",
-    none: "None (a server without a key)",
+  keyModes: { key: "Type it", env: ".env name", none: "None" },
+  keyModeLabel: "How the key is given",
+  keyLine: {
+    key: "Sealed with SECRETS_KEY at once, never shown again.",
+    env: "The API reads it from .env; restart it after setting the name there.",
+    none: "A server that asks for no key.",
   },
+  showKey: "Show the key",
+  hideKey: "Hide the key",
   concurrency: "Concurrency",
   concurrencyHint: "calls at a time",
   concurrencyRange: "1 to 32",
+  toFill: (fields: string[]) => `To fill: ${fields.join(", ")}`,
+  field: {
+    label: "label",
+    id: "id",
+    baseUrl: "base URL",
+    key: "key",
+    keyEnv: ".env name",
+    confirm: "the self-hosted confirmation",
+    concurrency: "concurrency",
+  },
+  nothingChanged: "Nothing changed yet",
 };
 
 export const KEY_FIELD = {
@@ -178,8 +214,6 @@ export const ADD_FROM_PROVIDER = {
   provider: "Provider",
   servedIds: "Served ids",
   search: "Search served ids",
-  counts: (served: number, inCatalog: number, added: number) =>
-    `${served} served · ${inCatalog} in the catalog · ${added} new`,
   inCatalog: "In the catalog",
   selectAll: (n: number) => `Select all new (${n})`,
   servesNone: "It serves no model it lists.",

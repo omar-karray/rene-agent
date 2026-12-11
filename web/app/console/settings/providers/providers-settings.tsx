@@ -13,6 +13,7 @@ import {
   type ProviderView,
 } from "../../_lib/api";
 import { QueryError, StatusDot } from "../../_components/status";
+import { RENE_HOST_WORDS } from "../rene";
 
 /*
  * Settings → Providers (TC.21, ADR-078; ADR-121): the kit's providers page (`components/kit/console/providers.tsx`)
@@ -28,7 +29,7 @@ export function ProvidersSettings() {
     return view ? { facts: <EnvFacts view={view} />, below: <KeyRows keys={view.keys} /> } : {};
   };
   return (
-    <ProvidersPage extras={(p) => extras(p.id)}>
+    <ProvidersPage extras={(p) => extras(p.id)} words={RENE_HOST_WORDS}>
       {env.error && <QueryError error={env.error} />}
       {env.data && <EmbeddingsCard embeddings={env.data.embeddings} />}
       <Help apply={env.data?.apply} />

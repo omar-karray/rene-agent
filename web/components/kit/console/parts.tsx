@@ -1,7 +1,7 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { Lock, MoreHorizontal, Server } from "lucide-react";
+import { ChevronDown, ChevronRight, Lock, MoreHorizontal, Server } from "lucide-react";
 import { useRef, useState, type ComponentProps, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { StatusDot } from "@/app/console/_components/status";
 import { Button } from "@/components/ui/button";
@@ -17,16 +17,17 @@ import {
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { READ_ONLY_TITLE } from "@/lib/account";
 import { cn } from "@/lib/utils";
-import type { CatalogModel, Capability, Connection, ConnectionStatus } from "./api";
+import { llmApi, type CatalogModel, type Capability, type Connection, type ConnectionStatus } from "./api";
 import { ActionHint } from "./hint";
-import { failedSteps } from "./views";
+import { failedSteps, servedCounts, toggled } from "./views";
 import { COMMON, CONNECTION, MARKS } from "./words";
 
 /*
  * The pieces the kit's pages share (ADR-121): the query keys a write refreshes; the form grid every form sits on (labels
  * aligned, fields the same width); the small marks (privacy, key, verification, capabilities) as chips with their
- * hint; a write button greyed for a reader with why (ADR-107); a row's « ⋯ » menu; a deletion confirmed in a dialog;
- * and the side panel the lists and forms open in (up to half the screen, its left edge dragged).
+ * hint; a section's fold (a provider's card, a catalog group); « Test connection »'s answer; a write button greyed for
+ * a reader with why (ADR-107); a row's « ⋯ » menu; a deletion confirmed in a dialog; and the side panel the lists and
+ * forms open in (up to half the screen, its left edge dragged).
  */
 
 /** The query keys of the catalog: every write refreshes them, and the assignments' greyed options with them. */
@@ -36,6 +37,20 @@ export const LLM_KEYS = {
   model: (id: string) => ["console", "llm", "model", id],
   connection: (provider: string) => ["console", "llm", "connection", provider],
 } as const;
+
+/**
+ * « Test connection » as a query, one per provider: the card's button and « Add from provider » read the same entry,
+ * so the panel opened from a card shows the ids the card just read. A result younger than a minute is reused; a write
+ * to the catalog marks it stale (its « in the catalog » marks move), and an open panel reads it again.
+ */
+export function connectionQuery(provider: string) {
+  return {
+    queryKey: LLM_KEYS.connection(provider),
+    queryFn: () => llmApi.connection(provider),
+    retry: false,
+    staleTime: 60_000,
+  } as const;
+}
 
 /** After a write: the providers, the catalog, one model's page, and the assignments (`GET /console/models`). */
 export function useRefreshCatalog() {
@@ -171,32 +186,68 @@ const CONNECTION_STATUS: Record<ConnectionStatus, "ok" | "degraded" | "down"> = 
   unreachable: "down",
 };
 
-/** « Test connection »'s answer: status, latency, why, and the ids the provider serves. */
-export function ConnectionResult({ result: r }: { result: Connection }) {
+/**
+ * « Test connection »'s answer: status, latency, why, and when it answered, the counts « N served · N in the catalog ·
+ * N new ». No list of ids: the PO picks them in « Add from provider », the one place to choose. `addModels` (the card's
+ * « Add models… ») shows only when the provider serves an id the catalog does not hold.
+ */
+export function ConnectionResult({ result: r, addModels }: { result: Connection; addModels?: ReactNode }) {
+  const counts = servedCounts(r.served);
   return (
-    <div className="w-full space-y-1.5 text-xs" aria-live="polite">
+    <div className="w-full space-y-1.5 text-xs" aria-live="polite" data-connection={r.status}>
       <p className="flex flex-wrap items-center gap-x-2">
         <StatusDot status={CONNECTION_STATUS[r.status]} className="size-2" />
-        <span className="font-medium">{r.status.replace("_", " ")}</span>
+        <span className="font-medium">{CONNECTION.status[r.status]}</span>
         {r.latency_ms !== null && <span className="text-muted-foreground tabular-nums">{r.latency_ms} ms</span>}
         {r.detail && <span className="text-muted-foreground">{r.detail}</span>}
       </p>
-      {r.served.length > 0 && (
-        <details className="text-muted-foreground">
-          <summary className="cursor-pointer">
-            {CONNECTION.served(r.served.length, r.served.filter((s) => s.in_catalog).length)}
-          </summary>
-          <ul className="mt-1 space-y-0.5">
-            {r.served.map((s) => (
-              <li key={s.id} className="flex flex-wrap gap-x-2">
-                <span className="font-mono break-all">{s.id}</span>
-                {s.in_catalog && <span className="text-ok">{CONNECTION.inCatalog}</span>}
-              </li>
-            ))}
-          </ul>
-        </details>
+      {r.status === "ok" && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+          <span className="text-muted-foreground tabular-nums">
+            {CONNECTION.counts(counts.served, counts.inCatalog, counts.added)}
+          </span>
+          {counts.added > 0 && addModels}
+        </div>
       )}
     </div>
+  );
+}
+
+// ── folds ───────────────────────────────────────────────────────────────────────────────────────────
+
+/** Which sections of a page are flipped from their default (open or folded), for the page's life only. */
+export function useToggleSet() {
+  const [ids, setIds] = useState<ReadonlySet<string>>(new Set());
+  return { has: (id: string) => ids.has(id), toggle: (id: string) => setIds((current) => toggled(current, id)) };
+}
+
+/** A section's fold: a chevron and its title, `aria-expanded` saying whether it is open. */
+export function FoldButton({
+  open,
+  label,
+  onToggle,
+  children,
+  className,
+}: {
+  open: boolean;
+  /** What it shows or hides, for a screen reader. */
+  label: string;
+  onToggle: () => void;
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <Button
+      size="xs"
+      variant="ghost"
+      aria-expanded={open}
+      aria-label={label}
+      onClick={onToggle}
+      className={cn("gap-1.5 px-1.5 text-xs font-medium", className)}
+    >
+      {open ? <ChevronDown aria-hidden /> : <ChevronRight aria-hidden />}
+      {children}
+    </Button>
   );
 }
 

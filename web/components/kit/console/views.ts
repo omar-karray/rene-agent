@@ -1,12 +1,111 @@
 /**
- * What the kit's pages show, computed in plain functions (ADR-121): the catalog filtered and grouped by provider, a
- * verification in a word and its reason, a provider's served ids against the catalog, and a graph's model options in
- * the assignment modal. No DOM, no network: `node --test` covers them.
+ * What the kit's pages show, computed in plain functions (ADR-121): a fold's or a tick's toggle, a provider card's
+ * status line, « Add a provider »'s presets and checks, the catalog filtered and grouped by provider, a verification in a word and its reason, a provider's
+ * served ids against the catalog, and a graph's model options in the assignment modal. No DOM, no network: `node
+ * --test` covers them.
  */
-import type { CatalogModel, CatalogProvider, ProbeStep, ServedId } from "./api";
-import { blockedReason, catalogId } from "./catalog";
+import type { CatalogModel, CatalogProvider, ConnectionStatus, ProbeStep, ServedId } from "./api";
+import {
+  baseUrlRefusal,
+  blockedReason,
+  catalogId,
+  EMPTY_PROVIDER,
+  envNameRefusal,
+  providerIdRefusal,
+  type ProviderDraft,
+  type ProviderPreset,
+} from "./catalog";
 
 export const PROBE_STEPS: readonly ProbeStep[] = ["tool_call", "tool_loop", "json_schema"];
+
+/** `set` with `id` flipped: added when absent, removed when present (a folded section, a ticked id). */
+export function toggled(set: ReadonlySet<string>, id: string): Set<string> {
+  const next = new Set(set);
+  if (!next.delete(id)) next.add(id);
+  return next;
+}
+
+// ── a provider's card ────────────────────────────────────────────────────────────────────────────────
+
+/** The dot of a provider's card, folded or not: what the PO reads before unfolding it. */
+export type CardTone = "ok" | "degraded" | "down" | "off";
+
+const CONNECTION_TONE: Record<ConnectionStatus, CardTone> = {
+  ok: "ok",
+  not_openai: "degraded",
+  refused: "down",
+  unreachable: "down",
+};
+
+/** A provider's status line: enabled or not, its key set or not, its last « Test connection » when known. */
+export type CardStatus = { tone: CardTone; enabled: boolean; keySet: boolean; connection: ConnectionStatus | null };
+
+/**
+ * The status line of a provider's card. Its dot: off when disabled; down when the API says it cannot run (its
+ * refusal); else the last connection's tone when one was tested this session; else ok.
+ */
+export function cardStatus(
+  provider: Pick<CatalogProvider, "enabled" | "key" | "refusal">,
+  connection: ConnectionStatus | null = null,
+): CardStatus {
+  const tone: CardTone = !provider.enabled
+    ? "off"
+    : provider.refusal
+      ? "down"
+      : connection
+        ? CONNECTION_TONE[connection]
+        : "ok";
+  return { tone, enabled: provider.enabled, keySet: provider.key.set, connection };
+}
+
+// ── « Add a provider » ───────────────────────────────────────────────────────────────────────────────
+
+export type KeyMode = "key" | "env" | "none";
+/** The « Custom » tile: no preset, the form empty. */
+export const CUSTOM = "";
+
+/** The dialog's values but the key itself (a key never sits in shared state longer than its field). */
+export type NewProvider = { pick: string; draft: ProviderDraft; keyMode: KeyMode; keyEnv: string; confirmed: boolean };
+export const NEW_PROVIDER: NewProvider = { pick: CUSTOM, draft: EMPTY_PROVIDER, keyMode: "key", keyEnv: "", confirmed: false };
+
+/** A tile picked: its preset fills the form (« Custom » empties it); the key's mode is kept, the confirmation asked again. */
+export function pickPreset(form: NewProvider, pick: string, presets: readonly ProviderPreset[]): NewProvider {
+  const preset = presets.find((p) => p.name === pick);
+  return { ...form, pick: preset ? pick : CUSTOM, draft: preset?.draft ?? EMPTY_PROVIDER, confirmed: false };
+}
+
+/** A required field still empty, named in « Add »'s hint. */
+export type MissingField = "label" | "id" | "baseUrl" | "key" | "keyEnv" | "confirm";
+
+/** What « Add » waits for: a typed field's refusal (shown under it), the fields still empty, whether it can go. */
+export type NewProviderCheck = {
+  id: string | null;
+  baseUrl: string | null;
+  keyEnv: string | null;
+  missing: MissingField[];
+  ready: boolean;
+};
+
+/**
+ * The dialog checked as the admin types: a field says what is wrong once something is typed in it; an empty required
+ * field only holds « Add » back. « Type it » needs a key; « None » is the explicit choice of a server without one.
+ */
+export function checkNewProvider(form: NewProvider, keyTyped: boolean): NewProviderCheck {
+  const { draft } = form;
+  const id = draft.id === "" ? null : providerIdRefusal(draft.id);
+  const baseUrl = draft.base_url.trim() === "" ? null : baseUrlRefusal(draft.base_url);
+  const keyEnv = form.keyMode === "env" ? envNameRefusal(form.keyEnv) : null;
+  const wanted: [MissingField, boolean][] = [
+    ["label", draft.label.trim() === ""],
+    ["id", draft.id === ""],
+    ["baseUrl", draft.base_url.trim() === ""],
+    ["key", form.keyMode === "key" && !keyTyped],
+    ["keyEnv", form.keyMode === "env" && form.keyEnv === ""],
+    ["confirm", draft.privacy === "self_hosted" && !form.confirmed],
+  ];
+  const missing = wanted.filter(([, empty]) => empty).map(([field]) => field);
+  return { id, baseUrl, keyEnv, missing, ready: missing.length === 0 && !id && !baseUrl && !keyEnv };
+}
 
 // ── the catalog ──────────────────────────────────────────────────────────────────────────────────────
 

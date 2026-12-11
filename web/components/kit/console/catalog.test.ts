@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  baseUrlRefusal,
   blockedReason,
   catalogId,
   envNameRefusal,
@@ -31,6 +32,17 @@ test("envNameRefusal: empty or an upper-case .env name", () => {
   assert.equal(envNameRefusal("GOOGLE_AI_STUDIO_KEY"), null);
   assert.notEqual(envNameRefusal("google_key"), null);
   assert.notEqual(envNameRefusal("1KEY"), null);
+});
+
+test("baseUrlRefusal: http or https with a host; no credentials, query or fragment", () => {
+  assert.equal(baseUrlRefusal("https://models.example.test/v1"), null);
+  assert.equal(baseUrlRefusal(" http://192.0.2.10:1234/v1 "), null);
+  assert.match(baseUrlRefusal("") ?? "", /required/);
+  assert.notEqual(baseUrlRefusal("models.example.test/v1"), null);
+  assert.notEqual(baseUrlRefusal("ftp://models.example.test"), null);
+  assert.notEqual(baseUrlRefusal("https://"), null);
+  assert.match(baseUrlRefusal("https://user:secret@models.example.test/v1") ?? "", /credentials/);
+  assert.notEqual(baseUrlRefusal("https://models.example.test/v1?key=x"), null);
 });
 
 test("modelHref and idFromSegments: a served id with a slash goes there and back", () => {

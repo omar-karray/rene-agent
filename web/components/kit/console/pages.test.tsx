@@ -1,8 +1,10 @@
 /**
- * The kit's pages on fake data (the providers UI round): the catalog grouped by provider with its marks; the add panel's
- * served ids against the catalog; the assignment modal's models, greyed with the guard's reason or marked « never
- * verified »; a provider's card, read-only from `.env`. No network: the queries are seeded or never run. A closed
- * dialog or panel draws nothing on the server, so their bodies are rendered on their own.
+ * The kit's pages on fake data (the providers UI rounds): the catalog grouped by provider with its marks; the add panel's
+ * served ids against the catalog, and opened from a card on its provider; the assignment modal's models, greyed with
+ * the guard's reason or marked « never verified »; a provider's card, folded to its status line or open, read-only from
+ * `.env`, its connection's counts and « Add models… »; « Add a provider »'s tiles, filled fields and held « Add ». No
+ * network: the queries are seeded or never run. A closed dialog or panel draws nothing on the server, so their bodies
+ * are rendered on their own.
  */
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -11,19 +13,25 @@ import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Dialog } from "@/components/ui/dialog";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { ServedPicker } from "./add-from-provider";
+import { AddFromProviderBody, ServedPicker, useAddFromProvider } from "./add-from-provider";
+import type { Connection } from "./api";
 import { AssignmentChoice, type GraphChoices } from "./assignments";
+import { DEFAULT_PRESETS } from "./catalog";
 import { GATEWAY, LOCAL, MODELS, SERVED } from "./fixtures";
 import { CatalogTable } from "./models";
+import { LLM_KEYS } from "./parts";
+import { AddProviderForm } from "./provider-form";
 import { ProviderCard } from "./providers";
-import { catalogGroups, type ProviderOption } from "./views";
+import { catalogGroups, NEW_PROVIDER, pickPreset, type NewProvider, type ProviderOption } from "./views";
 
 const noop = () => {};
 const resolved = async () => undefined;
 
-function render(node: ReactNode, canAct = true): string {
+/** Server markup of `node`; `seed` fills the query cache first (what « Test connection » would have read). */
+function render(node: ReactNode, canAct = true, seed: [readonly unknown[], unknown][] = []): string {
   const client = new QueryClient();
   client.setQueryData(["me"], { canAct });
+  for (const [key, data] of seed) client.setQueryData(key, data);
   return renderToStaticMarkup(
     <QueryClientProvider client={client}>
       <TooltipProvider>{node}</TooltipProvider>
@@ -67,11 +75,10 @@ test("the catalog's rows: capabilities as chips, the verification in a word with
   assert.match(slice(html, "model", "gx/delta-1b"), />off</);
 });
 
-test("add from provider: what is in the catalog is ticked, greyed, first and says so; « Add » counts the new ones", () => {
+test("add from provider: what is in the catalog is ticked, greyed, first and says so; « Select all » counts the new ones", () => {
   const html = render(
     <ServedPicker served={SERVED.served} query="" picked={new Set(["zeta-9b"])} onQuery={noop} onToggle={noop} onToggleAll={noop} />,
   );
-  assert.match(html, /3 served · 1 in the catalog · 2 new/);
   assert.match(html, /Select all new \(2\)/);
   const rows = [...html.matchAll(/<li data-in-catalog="true"|<li>/g)].map((m) => m[0]);
   assert.equal(rows[0], '<li data-in-catalog="true"');
@@ -125,13 +132,137 @@ test("the assignment modal: an `.env` model never verified that the guard lets t
   assert.match(alpha, /never verified/);
 });
 
+function card(provider = GATEWAY, open = false, seed: [readonly unknown[], unknown][] = []): string {
+  return render(
+    <ProviderCard
+      provider={provider}
+      extras={{}}
+      open={open}
+      onToggle={noop}
+      onEdit={noop}
+      onDelete={noop}
+      onAddModels={noop}
+    />,
+    true,
+    seed,
+  );
+}
+
+const tested = (connection: Connection): [readonly unknown[], unknown][] => [[LLM_KEYS.connection(connection.provider), connection]];
+
 test("a provider's card: an `.env` one is read-only with the reason; a console one has its actions behind « ⋯ »", () => {
-  const env = render(<ProviderCard provider={LOCAL} extras={{}} onEdit={noop} onDelete={noop} />);
+  const env = card(LOCAL, true);
   assert.match(env, /From \.env: edited there, then restart the API/);
   assert.doesNotMatch(env, /Actions of local/);
   assert.match(env, /self-hosted/);
-  const console = render(<ProviderCard provider={GATEWAY} extras={{}} onEdit={noop} onDelete={noop} />);
+  const console = card(GATEWAY, true);
   assert.match(console, /aria-label="Actions of gx"/);
   assert.match(console, /Test connection/);
+  assert.match(console, /Base URL/);
   assert.doesNotMatch(console, /From \.env/);
+});
+
+test("a folded card: one line with its marks and status, « ⋯ » kept, the facts and « Test connection » hidden", () => {
+  const html = card(GATEWAY, false);
+  assert.match(html, /aria-expanded="false"/);
+  assert.match(html, /Gateway X/);
+  assert.match(html, />gx</);
+  assert.match(html, /OpenAI-compatible/);
+  assert.match(html, /masked/);
+  assert.match(html, /data-status="ok"/);
+  assert.match(html, /enabled · key set/);
+  assert.match(html, /aria-label="Actions of gx"/);
+  assert.doesNotMatch(html, /data-facts/);
+  assert.doesNotMatch(html, /Base URL/);
+  assert.doesNotMatch(html, /Test connection/);
+  // a self-hosted one without a key says so; a disabled one is off
+  assert.match(card(LOCAL, false), /enabled · no key/);
+  assert.match(card({ ...GATEWAY, enabled: false }, false), /data-status="off"[^>]*>.*disabled · key set/);
+});
+
+test("a folded card: the last « Test connection » of the session shows in its status line", () => {
+  const html = card(GATEWAY, false, tested({ ...SERVED, status: "unreachable", latency_ms: null, detail: "ConnectError", served: [] }));
+  assert.match(html, /data-status="down"/);
+  assert.match(html, /enabled · key set · last test: unreachable/);
+});
+
+test("a card's connection: status, latency, the three counts and « Add models… », never a list of ids", () => {
+  const html = card(GATEWAY, true, tested(SERVED));
+  assert.match(html, /data-connection="ok"/);
+  assert.match(html, /42 ms/);
+  assert.match(html, /3 served · 1 in the catalog · 2 new/);
+  assert.match(html, /Add models…/);
+  assert.match(html, /data-hint="Choose which of the new ids join the catalog"/);
+  assert.doesNotMatch(html, /zeta-9b|eta-3b|beta-7b/);
+  assert.doesNotMatch(html, /<details/);
+  // nothing new: the counts, no « Add models… »
+  const known = { ...SERVED, served: SERVED.served.map((s) => ({ ...s, in_catalog: true })) };
+  const none = card(GATEWAY, true, tested(known));
+  assert.match(none, /3 served · 3 in the catalog · 0 new/);
+  assert.doesNotMatch(none, /Add models…/);
+});
+
+/** The panel's body as « Add models… » opens it: on `gx`, the card's connection already in the cache. */
+function OpenedOnGateway() {
+  return <AddFromProviderBody state={useAddFromProvider(true, "gx")} />;
+}
+
+test("add from provider opened from a card: that provider chosen, its served ids listed with checkboxes", () => {
+  const html = render(<OpenedOnGateway />, true, [[LLM_KEYS.providers, [LOCAL, GATEWAY]], ...tested(SERVED)]);
+  assert.match(html, /<option value="gx" selected="">/);
+  assert.match(html, /3 served · 1 in the catalog · 2 new/);
+  for (const id of ["zeta-9b", "eta-3b", "beta-7b"]) assert.match(html, new RegExp(`type="checkbox"[^>]*/?>(<!-- -->)?<span[^>]*>${id}</span>`));
+  assert.match(html, /Select all new \(2\)/);
+});
+
+function addDialog(form: NewProvider, key = ""): string {
+  return render(
+    <Dialog open>
+      <AddProviderForm
+        presets={DEFAULT_PRESETS}
+        form={form}
+        onForm={noop}
+        keyValue={key}
+        onKey={noop}
+        pending={false}
+        error={null}
+        onSubmit={noop}
+        onCancel={noop}
+      />
+    </Dialog>,
+  );
+}
+
+const submit = (html: string) => html.match(/<button[^>]*type="submit"[^>]*>/)?.[0] ?? "";
+
+test("add a provider: the presets as tiles then « Custom »; Add waits, saying what is still to fill", () => {
+  const html = addDialog(NEW_PROVIDER);
+  assert.match(html, /Add a provider/);
+  assert.match(html, /data-preset="Google AI Studio"[^>]*>.*Google AI Studio.*OpenAI-compatible · cloud/);
+  assert.match(html, /aria-pressed="true"[^>]*data-preset="custom"/);
+  assert.ok(html.indexOf('data-preset="Google AI Studio"') < html.indexOf('data-preset="custom"'));
+  for (const group of ["Identity", "Connection", "Privacy"]) assert.match(html, new RegExp(`<legend[^>]*>${group}</legend>`));
+  assert.match(html, /type="password"/);
+  assert.match(html, /aria-label="Show the key"/);
+  assert.match(submit(html), /disabled=""/);
+  assert.match(html, /data-hint="To fill: label, id, base URL, key"/);
+});
+
+test("add a provider: a preset picked fills the fields; Add goes once the key is given", () => {
+  const google = pickPreset(NEW_PROVIDER, "Google AI Studio", DEFAULT_PRESETS);
+  const html = addDialog(google);
+  assert.match(html, /aria-pressed="true"[^>]*data-preset="Google AI Studio"/);
+  assert.match(html, /name="label" value="Google AI Studio"/);
+  assert.match(html, /name="id" value="google-ai-studio"/);
+  assert.match(html, /name="base_url" value="https:\/\/generativelanguage\.googleapis\.com\/v1beta\/openai"/);
+  assert.match(html, /A third party runs it: every call is pseudonymised/);
+  assert.match(submit(html), /disabled=""/);
+  assert.match(html, /data-hint="To fill: key"/);
+  assert.doesNotMatch(submit(addDialog(google, "typed-key")), /disabled=""/);
+  // self-hosted asks the confirmation, and Add waits for it
+  const selfHosted = { ...google, keyMode: "none" as const, draft: { ...google.draft, privacy: "self_hosted" as const } };
+  const asks = addDialog(selfHosted);
+  assert.match(asks, /I confirm this server is ours/);
+  assert.match(asks, /data-hint="To fill: the self-hosted confirmation"/);
+  assert.doesNotMatch(submit(addDialog({ ...selfHosted, confirmed: true })), /disabled=""/);
 });

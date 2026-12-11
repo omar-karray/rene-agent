@@ -2,19 +2,74 @@
 // « Select all », and a graph's model options in the assignment modal. No DOM, no network.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { DEFAULT_PRESETS, EMPTY_PROVIDER, GOOGLE_AI_STUDIO } from "./catalog";
 import { GATEWAY, LOCAL, MODELS, SERVED } from "./fixtures";
 import {
+  cardStatus,
   catalogGroups,
   changes,
+  checkNewProvider,
+  CUSTOM,
   failedSteps,
   filterModels,
   modelOptions,
+  NEW_PROVIDER,
   NO_FILTER,
+  pickPreset,
   servedCounts,
   servedRows,
   toggleAll,
+  toggled,
   type ProviderOption,
 } from "./views";
+
+test("toggled: flips one id, the others kept, the set given untouched", () => {
+  const start = new Set(["a"]);
+  assert.deepEqual([...toggled(start, "b")].sort(), ["a", "b"]);
+  assert.deepEqual([...toggled(start, "a")], []);
+  assert.deepEqual([...start], ["a"]);
+});
+
+test("cardStatus: off when disabled, down when it cannot run, else the last test's tone, else ok", () => {
+  assert.deepEqual(cardStatus(GATEWAY), { tone: "ok", enabled: true, keySet: true, connection: null });
+  assert.equal(cardStatus(GATEWAY, "ok").tone, "ok");
+  assert.equal(cardStatus(GATEWAY, "not_openai").tone, "degraded");
+  assert.equal(cardStatus(GATEWAY, "refused").tone, "down");
+  assert.equal(cardStatus(GATEWAY, "unreachable").tone, "down");
+  assert.equal(cardStatus({ ...GATEWAY, refusal: "no key" }, "ok").tone, "down");
+  assert.equal(cardStatus({ ...GATEWAY, enabled: false, refusal: "disabled" }, "ok").tone, "off");
+  assert.equal(cardStatus(LOCAL).keySet, false);
+});
+
+test("pickPreset: a tile fills the form, « Custom » empties it; the key's mode kept, the confirmation asked again", () => {
+  const picked = pickPreset({ ...NEW_PROVIDER, keyMode: "env", confirmed: true }, "Google AI Studio", DEFAULT_PRESETS);
+  assert.deepEqual(picked.draft, GOOGLE_AI_STUDIO);
+  assert.equal(picked.pick, "Google AI Studio");
+  assert.equal(picked.keyMode, "env");
+  assert.equal(picked.confirmed, false);
+  const custom = pickPreset(picked, CUSTOM, DEFAULT_PRESETS);
+  assert.deepEqual([custom.pick, custom.draft], [CUSTOM, EMPTY_PROVIDER]);
+  assert.equal(pickPreset(picked, "unknown", DEFAULT_PRESETS).pick, CUSTOM);
+});
+
+test("checkNewProvider: empty fields hold « Add » back; a typed field says what is wrong; « None » needs no key", () => {
+  const empty = checkNewProvider(NEW_PROVIDER, false);
+  assert.deepEqual(empty.missing, ["label", "id", "baseUrl", "key"]);
+  assert.deepEqual([empty.id, empty.baseUrl, empty.ready], [null, null, false]);
+  const google = pickPreset(NEW_PROVIDER, "Google AI Studio", DEFAULT_PRESETS);
+  assert.deepEqual(checkNewProvider(google, false).missing, ["key"]);
+  assert.equal(checkNewProvider(google, true).ready, true);
+  assert.equal(checkNewProvider({ ...google, keyMode: "none" }, false).ready, true);
+  assert.deepEqual(checkNewProvider({ ...google, keyMode: "env" }, false).missing, ["keyEnv"]);
+  assert.notEqual(checkNewProvider({ ...google, keyMode: "env", keyEnv: "lower" }, false).keyEnv, null);
+  const selfHosted = { ...google, keyMode: "none" as const, draft: { ...google.draft, privacy: "self_hosted" as const } };
+  assert.deepEqual(checkNewProvider(selfHosted, false).missing, ["confirm"]);
+  assert.equal(checkNewProvider({ ...selfHosted, confirmed: true }, false).ready, true);
+  const bad = checkNewProvider({ ...google, draft: { ...google.draft, id: "Bad_Id", base_url: "ftp://host" } }, true);
+  assert.notEqual(bad.id, null);
+  assert.notEqual(bad.baseUrl, null);
+  assert.equal(bad.ready, false);
+});
 
 test("filterModels: a query in the id, label or provider, any case, and a verification state", () => {
   assert.equal(filterModels(MODELS, NO_FILTER).length, 4);

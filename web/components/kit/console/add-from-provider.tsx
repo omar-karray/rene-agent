@@ -10,8 +10,19 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { llmApi, type CatalogProvider, type Scope, type ServedId } from "./api";
-import { Chip, ConnectionResult, ErrorLine, FIELD, LLM_KEYS, SELECT, SidePanel, useRefreshCatalog, WriteButton } from "./parts";
-import { selectable, servedCounts, servedRows, toggleAll } from "./views";
+import {
+  Chip,
+  ConnectionResult,
+  connectionQuery,
+  ErrorLine,
+  FIELD,
+  LLM_KEYS,
+  SELECT,
+  SidePanel,
+  useRefreshCatalog,
+  WriteButton,
+} from "./parts";
+import { selectable, servedRows, toggleAll, toggled } from "./views";
 import { ADD_FROM_PROVIDER as W, COMMON, DEFAULT_HOST_WORDS, type HostWords } from "./words";
 
 /*
@@ -20,6 +31,10 @@ import { ADD_FROM_PROVIDER as W, COMMON, DEFAULT_HOST_WORDS, type HostWords } fr
  * and marked « In the catalog », first in the list, so it cannot be mistaken for a new one; a new id has its checkbox.
  * A search narrows the list, « Select all new » ticks what is shown, a scope applies to the batch, « Add N models »
  * adds them. A model added is never verified: « Verify » on its row runs the probe before any graph may take it.
+ *
+ * Opened from the Models page, no provider is chosen; opened from a provider's card (« Add models… »), that provider is
+ * (`initialProvider`), and the ids its « Test connection » just read show at once: the same query entry. The host keys
+ * the panel by each such opening, so it starts on that provider with nothing ticked.
  */
 
 const MAX_IDS = 50; // the API's bound per request
@@ -27,100 +42,125 @@ const MAX_IDS = 50; // the API's bound per request
 export function AddFromProviderPanel({
   open,
   onOpenChange,
+  initialProvider = "",
   words = DEFAULT_HOST_WORDS,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** The provider chosen when it opens ("" : none). */
+  initialProvider?: string;
   words?: HostWords;
 }) {
-  const canAct = useCanAct();
+  const state = useAddFromProvider(open, initialProvider);
+  return (
+    <SidePanel
+      open={open}
+      onOpenChange={onOpenChange}
+      title={W.title}
+      lead={W.lead}
+      footer={<AddFooter state={state} words={words} onClose={() => onOpenChange(false)} />}
+    >
+      <AddFromProviderBody state={state} />
+    </SidePanel>
+  );
+}
+
+/** The panel's state: the provider chosen, what it serves, the search, the ids ticked, the scope, the add. */
+export function useAddFromProvider(open: boolean, initialProvider = "") {
   const refresh = useRefreshCatalog();
   const providers = useQuery({ queryKey: LLM_KEYS.providers, queryFn: llmApi.providers, enabled: open });
-  const [provider, setProvider] = useState("");
+  const [provider, setProvider] = useState(initialProvider);
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [scope, setScope] = useState<Scope>("product");
-  const connection = useQuery({
-    queryKey: LLM_KEYS.connection(provider),
-    queryFn: () => llmApi.connection(provider),
-    enabled: open && provider !== "",
-    retry: false,
-  });
+  const connection = useQuery({ ...connectionQuery(provider), enabled: open && provider !== "" });
   const add = useMutation({
     mutationFn: () => llmApi.addModels(provider, [...picked], scope),
     onSuccess: () => setPicked(new Set()),
     onSettled: refresh,
   });
-  const toggle = (id: string) =>
-    setPicked((current) => {
-      const next = new Set(current);
-      if (!next.delete(id)) next.add(id);
-      return next;
-    });
+  const choose = (id: string) => {
+    setProvider(id);
+    setPicked(new Set());
+    setQuery("");
+    add.reset();
+  };
+  return {
+    providers,
+    provider,
+    choose,
+    connection,
+    query,
+    setQuery,
+    picked,
+    toggle: (id: string) => setPicked((current) => toggled(current, id)),
+    toggleAll: (rows: ServedId[]) => setPicked((current) => toggleAll(current, rows)),
+    scope,
+    setScope,
+    add,
+  };
+}
 
-  const footer = (
+type AddState = ReturnType<typeof useAddFromProvider>;
+
+/** The panel's body: the provider, its connection's counts, the served ids to tick. Exported for the render test. */
+export function AddFromProviderBody({ state: s }: { state: AddState }) {
+  return (
+    <div className="space-y-4 text-xs">
+      <ProviderSelect providers={s.providers.data ?? []} value={s.provider} onChange={s.choose} />
+      {s.providers.error && <QueryError error={s.providers.error} />}
+      {s.provider !== "" && s.connection.isPending && <Skeleton className="h-40" />}
+      {s.connection.error && <QueryError error={s.connection.error} />}
+      {s.connection.data && (
+        <>
+          <ConnectionResult result={s.connection.data} />
+          <ServedPicker
+            served={s.connection.data.served}
+            query={s.query}
+            picked={s.picked}
+            onQuery={s.setQuery}
+            onToggle={s.toggle}
+            onToggleAll={s.toggleAll}
+          />
+        </>
+      )}
+      <ErrorLine error={s.add.error} />
+      {s.add.data && (
+        <p className="text-muted-foreground" aria-live="polite">
+          {W.added(s.add.data.added.length, s.add.data.already.length)}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** The scope of the batch, « Close », « Add N models ». */
+function AddFooter({ state: s, words, onClose }: { state: AddState; words: HostWords; onClose: () => void }) {
+  const canAct = useCanAct();
+  return (
     <div className="flex flex-wrap items-center gap-2 text-xs">
       <label className="flex items-center gap-1.5 text-muted-foreground">
         {W.scope}
-        <select className={SELECT} value={scope} onChange={(e) => setScope(e.target.value as Scope)}>
+        <select className={SELECT} value={s.scope} onChange={(e) => s.setScope(e.target.value as Scope)}>
           <option value="product">{words.scopes.product}</option>
           <option value="lab">{words.scopes.lab}</option>
         </select>
       </label>
       <div className="ml-auto flex gap-2">
-        <Button size="sm" variant="ghost" onClick={() => onOpenChange(false)}>
+        <Button size="sm" variant="ghost" onClick={onClose}>
           {COMMON.close}
         </Button>
         <WriteButton
           canAct={canAct}
           variant="default"
-          disabled={picked.size === 0 || picked.size > MAX_IDS || add.isPending}
-          title={picked.size > MAX_IDS ? W.atMost(MAX_IDS) : undefined}
-          onClick={() => add.mutate()}
+          disabled={s.picked.size === 0 || s.picked.size > MAX_IDS || s.add.isPending}
+          title={s.picked.size > MAX_IDS ? W.atMost(MAX_IDS) : undefined}
+          onClick={() => s.add.mutate()}
         >
-          {add.isPending ? W.adding : W.add(picked.size)}
+          {s.add.isPending ? W.adding : W.add(s.picked.size)}
         </WriteButton>
       </div>
     </div>
-  );
-
-  return (
-    <SidePanel open={open} onOpenChange={onOpenChange} title={W.title} lead={W.lead} footer={footer}>
-      <div className="space-y-4 text-xs">
-        <ProviderSelect
-          providers={providers.data ?? []}
-          value={provider}
-          onChange={(id) => {
-            setProvider(id);
-            setPicked(new Set());
-            setQuery("");
-            add.reset();
-          }}
-        />
-        {providers.error && <QueryError error={providers.error} />}
-        {provider !== "" && connection.isPending && <Skeleton className="h-40" />}
-        {connection.error && <QueryError error={connection.error} />}
-        {connection.data && (
-          <>
-            <ConnectionResult result={{ ...connection.data, served: [] }} />
-            <ServedPicker
-              served={connection.data.served}
-              query={query}
-              picked={picked}
-              onQuery={setQuery}
-              onToggle={toggle}
-              onToggleAll={(rows) => setPicked(toggleAll(picked, rows))}
-            />
-          </>
-        )}
-        <ErrorLine error={add.error} />
-        {add.data && (
-          <p className="text-muted-foreground" aria-live="polite">
-            {W.added(add.data.added.length, add.data.already.length)}
-          </p>
-        )}
-      </div>
-    </SidePanel>
   );
 }
 
@@ -149,8 +189,9 @@ function ProviderSelect({
 }
 
 /**
- * The served ids against the catalog: the counts, a search, « Select all new », and one row per id. An id in the
- * catalog is ticked, greyed and says so; a new one has its checkbox. Exported for the render test.
+ * The served ids against the catalog: a search, « Select all new », and one row per id. An id in the catalog is
+ * ticked, greyed and says so; a new one has its checkbox. The counts sit above, in the connection's answer. Exported
+ * for the render test.
  */
 export function ServedPicker({
   served,
@@ -168,13 +209,11 @@ export function ServedPicker({
   onToggleAll: (rows: ServedId[]) => void;
 }) {
   if (served.length === 0) return <p className="text-muted-foreground">{W.servesNone}</p>;
-  const counts = servedCounts(served);
   const rows = servedRows(served, query);
   const fresh = selectable(rows);
   const allPicked = fresh.length > 0 && fresh.every((id) => picked.has(id));
   return (
     <div className="space-y-2">
-      <p className="text-muted-foreground tabular-nums">{W.counts(counts.served, counts.inCatalog, counts.added)}</p>
       <div className="flex flex-wrap items-center gap-3">
         <div className="relative min-w-48 flex-1">
           <Search className="pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden />

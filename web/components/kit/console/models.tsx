@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { ChevronDown, ChevronRight, Plus, Search } from "lucide-react";
+import { Plus, Search } from "lucide-react";
 import Link from "next/link";
 import { Fragment, useState } from "react";
 import { useCanAct } from "@/app/console/_components/can-act";
@@ -21,6 +21,7 @@ import {
   ConfirmDialog,
   ErrorLine,
   FIELD,
+  FoldButton,
   KeyChip,
   LLM_KEYS,
   PrivacyChip,
@@ -28,6 +29,7 @@ import {
   SELECT,
   SidePanel,
   useRefreshCatalog,
+  useToggleSet,
   VerificationChip,
   WriteButton,
 } from "./parts";
@@ -200,13 +202,7 @@ export function CatalogTable({
   onEdit: (model: CatalogModel) => void;
   onDelete: (model: CatalogModel) => void;
 }) {
-  const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
-  const fold = (id: string) =>
-    setFolded((current) => {
-      const next = new Set(current);
-      if (!next.delete(id)) next.add(id);
-      return next;
-    });
+  const folded = useToggleSet(); // open by default
   return (
     <div className="overflow-x-auto rounded-xl border bg-background">
       <table className="w-full text-xs">
@@ -231,17 +227,9 @@ export function CatalogTable({
                 <tr className="border-b bg-muted/30" data-group={g.provider}>
                   <th colSpan={COLUMNS} className="px-2 py-1.5 text-left font-normal">
                     <div className="flex flex-wrap items-center gap-2">
-                      <Button
-                        size="xs"
-                        variant="ghost"
-                        aria-expanded={open}
-                        aria-label={W.toggleGroup(g.label)}
-                        onClick={() => fold(g.provider)}
-                        className="gap-1.5 px-1.5 text-xs font-medium"
-                      >
-                        {open ? <ChevronDown aria-hidden /> : <ChevronRight aria-hidden />}
+                      <FoldButton open={open} label={W.toggleGroup(g.label)} onToggle={() => folded.toggle(g.provider)}>
                         {g.label}
-                      </Button>
+                      </FoldButton>
                       <span className="font-mono text-muted-foreground">{g.provider}</span>
                       <PrivacyChip masked={g.masked} />
                       {g.keySet !== null && <KeyChip set={g.keySet} />}
