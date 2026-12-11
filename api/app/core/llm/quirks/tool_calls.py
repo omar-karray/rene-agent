@@ -1,23 +1,14 @@
-"""A model's quirks (ADR-121): what a catalog model does that its protocol does not expect, undone in code.
-
-`strip_thought`: Gemma behind Google AI Studio's OpenAI-compatible endpoint writes its thinking as plain text,
-`<thought>…</thought>`, before the answer (probed 2026-12-10). Left in, it breaks a JSON answer and shows in
-the chat. `ThoughtFilter` removes every such block from a text that arrives whole or in streamed pieces (a tag
-may be cut across two pieces).
-
-`recover_tool_calls`: Gemma 4 behind LM Studio sometimes answers a tool turn with no tool call and, as its
-text, the call in its own syntax, which the server's parser missed (`draft_story{request:<|"|>REQ-263<|"|>}
-<tool_call|>`; measured 2026-12-08 to 12-11: 6 of 116 golden tool turns, 13 of 37 write-heavy ones, reads
-too). The tool never ran, and René said so. `leaked_calls` reads that syntax with a small parser (never a
-regex over nested values): optional `<|tool_call>` and `call:`, then `name{args}`, closed by `<tool_call|>`;
-keys unquoted, strings between `<|"|>` marks (any character inside), numbers, `true`/`false`/`null`, arrays,
-objects. `recover_tool_calls` turns such a message into one with those tool calls when its text is nothing
-but calls to tools bound in that request; anything else (a name not bound, text around a call, a syntax it
-cannot read) leaves the message exactly as it was. The client applies it to a tool turn's whole answer
-(`LLMClient.tool_turn`), so a streamed and a whole answer are recovered alike.
-
-`known_quirks`: the quirks a model is given when it enters the catalog, by its family and its provider's
-privacy class; the console edits them afterwards.
+"""`recover_tool_calls` (ADR-121): Gemma 4 behind LM Studio sometimes answers a tool turn with no tool call
+and, as its text, the call in its own syntax, which the server's parser missed
+(`draft_story{request:<|"|>REQ-263<|"|>}<tool_call|>`; measured 2026-12-08 to 12-11: 6 of 116 golden tool
+turns, 13 of 37 write-heavy ones, reads too). The tool never ran, and René said so. `leaked_calls` reads that
+syntax with a small parser (never a regex over nested values): optional `<|tool_call>` and `call:`, then
+`name{args}`, closed by `<tool_call|>`; keys unquoted, strings between `<|"|>` marks (any character inside),
+numbers, `true`/`false`/`null`, arrays, objects. `recover_tool_calls` turns such a message into one with those
+tool calls when its text is nothing but calls to tools bound in that request; anything else (a name not
+bound, text around a call, a syntax it cannot read) leaves the message exactly as it was. An `answer` quirk
+(`registry.py`): the client applies it to a tool turn's whole answer (`LLMClient.tool_turn`), so a streamed
+and a whole answer are recovered alike.
 """
 
 from __future__ import annotations
@@ -30,74 +21,6 @@ from uuid import uuid4
 
 from langchain_core.messages import AIMessage
 from langchain_core.messages.tool import tool_call
-
-from app.core.llm.config import Privacy, Quirk
-
-OPEN = "<thought>"
-CLOSE = "</thought>"
-
-
-def _held(text: str, tag: str) -> int:
-    """How many characters at the end of `text` could start `tag` (kept back until the next piece)."""
-    for n in range(min(len(tag) - 1, len(text)), 0, -1):
-        if tag.startswith(text[-n:]):
-            return n
-    return 0
-
-
-class ThoughtFilter:
-    """Feed the pieces of one answer in order; each call returns the visible text so far, thoughts removed.
-
-    The whitespace right after a thought is dropped too (the answer starts where the thought ends). An
-    unclosed thought hides the rest of the answer: a truncated thought is still a thought.
-    """
-
-    def __init__(self) -> None:
-        self._inside = False
-        self._pending = ""
-        self._trim = False  # drop whitespace until the first visible character after a thought
-
-    def feed(self, piece: str) -> str:
-        text, out = self._pending + piece, []
-        self._pending = ""
-        while text:
-            if self._inside:
-                end = text.find(CLOSE)
-                if end < 0:
-                    keep = _held(text, CLOSE)
-                    self._pending = text[len(text) - keep :] if keep else ""
-                    break
-                text, self._inside, self._trim = text[end + len(CLOSE) :], False, True
-                continue
-            start = text.find(OPEN)
-            visible = text if start < 0 else text[:start]
-            if start < 0:
-                keep = _held(text, OPEN)
-                visible, self._pending = (
-                    (text[: len(text) - keep], text[len(text) - keep :]) if keep else (text, "")
-                )
-            if self._trim:
-                visible = visible.lstrip()
-                self._trim = not visible
-            out.append(visible)
-            if start < 0:
-                break
-            text, self._inside = text[start + len(OPEN) :], True
-        return "".join(out)
-
-    def flush(self) -> str:
-        """The end of the answer: a held-back piece that never became a tag is text after all."""
-        rest, self._pending = ("" if self._inside else self._pending), ""
-        return rest.lstrip() if self._trim else rest
-
-
-def strip_thought(text: str) -> str:
-    """A whole answer with its thoughts removed."""
-    f = ThoughtFilter()
-    return f.feed(text) + f.flush()
-
-
-# ── recover_tool_calls ──────────────────────────────────────────────────────────────────────────────
 
 CALL_OPEN = "<|tool_call>"
 CALL_PREFIX = "call:"
@@ -257,20 +180,3 @@ def recover_tool_calls(message: AIMessage, bound: Collection[str]) -> AIMessage 
         return None
     recovered = [tool_call(name=c.name, args=c.args, id=f"call-{uuid4().hex[:12]}") for c in calls]
     return message.model_copy(update={"content": "", "tool_calls": recovered})
-
-
-# ── which model has which quirk ─────────────────────────────────────────────────────────────────────
-
-# A family's quirks: the served id's start, the provider's privacy class, the quirks. Given to a model when it
-# enters the catalog (the environment's import, « Add from provider »); the console edits them afterwards.
-KNOWN_QUIRKS: tuple[tuple[str, Privacy, tuple[Quirk, ...]], ...] = (
-    ("google/gemma-4-", "self_hosted", ("recover_tool_calls",)),  # Gemma 4 as LM Studio serves it
-)
-
-
-def known_quirks(served_id: str, privacy: Privacy) -> tuple[Quirk, ...]:
-    """The quirks a model of this family is known to need on this kind of provider; () when none is known."""
-    return next(
-        (quirks for start, where, quirks in KNOWN_QUIRKS if served_id.startswith(start) and where == privacy),
-        (),
-    )

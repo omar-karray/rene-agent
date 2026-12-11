@@ -13,9 +13,11 @@ Providers
 
 Models
 - `GET /models`; `GET /models/{id}` (the verification's steps and replies, the graphs that use it).
-- `POST /models`: add served ids of a provider, each with its family's known quirks (`core/llm/quirks.py`,
-  `known_quirks`). `PATCH /models/{id}`: label, limits, capabilities, parameters, quirks, prices, scope,
-  enabled.
+- `POST /models`: add served ids of a provider, each with its family's known quirks
+  (`core/llm/quirks/registry.py`, `known_quirks`). `PATCH /models/{id}`: label, limits, capabilities,
+  parameters, quirks, prices, scope, enabled.
+- `GET /quirks`: every quirk the registry knows, its stage and its help line, in the registry's order (the
+  model editor's boxes).
 - `POST /models/{id}/verify`: the probe (`kit/llm/probe.py`), on the provider's own client; stored with its
   date.
 - `GET /model-file`, `POST /model-file`: the catalog as YAML, out and in (`kit/llm/model_file.py`).
@@ -37,7 +39,7 @@ from pydantic import BaseModel, ConfigDict, Field, SecretStr
 
 from app.core.llm.config import Privacy, ProviderProtocol, Quirk, Scope
 from app.core.llm.errors import LLMUnavailable
-from app.core.llm.quirks import known_quirks
+from app.core.llm.quirks import REGISTRY, Stage, known_quirks
 from app.core.llm.router import LLMRouter
 from app.kit.console.plug import ConsolePlug, get_plug
 from app.kit.llm import needs
@@ -215,6 +217,12 @@ class GraphNeedsOut(BaseModel):
     graph: str
     tools: bool
     json_schema: bool
+
+
+class QuirkOut(BaseModel):
+    name: Quirk
+    stage: Stage
+    help: str  # English: the console's line beside the quirk's box
 
 
 # ── helpers ─────────────────────────────────────────────────────────────────────────────────────────
@@ -432,6 +440,11 @@ async def add_models(body: AddModels, plug: Plug) -> AddedModels:
         raise _missing(str(e)) from None
     await plug.router().reload()
     return AddedModels(added=added, already=[e.id for e in entries if e.id not in added])
+
+
+@router.get("/quirks")
+async def quirks() -> list[QuirkOut]:
+    return [QuirkOut(name=q.name, stage=q.stage, help=q.help) for q in REGISTRY]
 
 
 @router.get("/models/{model_id:path}")

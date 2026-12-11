@@ -6,6 +6,8 @@ The modules, each with one job:
   rule 3);
 - `calls`: what a call takes and gives back (structured answers, tool turns, stream events, tokens);
 - `client`: one provider's calls, behind its concurrency gate, a cloud one masked (hard rule 12);
+- `quirks/`: what a model does that its protocol does not expect, undone in code: one module per quirk and
+  the registry the adapter and the client ask, by stage (ADR-121);
 - `health`: `GET {base}/models`, no customer text sent;
 - `router`: the process's providers and the provider and model each graph runs on (ADR-062);
 - `check`: `make llm-check` (`python -m app.core.llm`).

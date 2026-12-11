@@ -89,10 +89,9 @@ ProviderProtocol = Literal["openai_compatible", "mistral"]
 PROTOCOLS: tuple[ProviderProtocol, ...] = get_args(ProviderProtocol)
 # Who receives the text (hard rule 12): masking is decided by this class, never by a provider's name.
 Privacy = Literal["self_hosted", "third_party"]
-# What a model needs worked around (ADR-121, `quirks.py`): `strip_thought`, Gemma's `<thought>` written as
-# plain text; `recover_tool_calls`, Gemma's tool call written as text in its own syntax.
+# What a model needs worked around (ADR-121): the names of `quirks/registry.py`, as a type for Pydantic and
+# mypy (a test keeps the two equal). Each quirk's stage, help and code live in the registry.
 Quirk = Literal["strip_thought", "recover_tool_calls"]
-QUIRKS: tuple[Quirk, ...] = get_args(Quirk)
 
 
 @dataclass(frozen=True)

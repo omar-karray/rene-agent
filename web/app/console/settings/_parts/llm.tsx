@@ -19,6 +19,7 @@ import type { Connection, ConnectionStatus, Privacy } from "../../_lib/api";
 export const LLM_KEYS = {
   providers: ["console", "llm", "providers"],
   models: ["console", "llm", "models"],
+  quirks: ["console", "llm", "quirks"],
   model: (id: string) => ["console", "llm", "model", id],
   connection: (provider: string) => ["console", "llm", "connection", provider],
 } as const;

@@ -385,8 +385,10 @@ export type ProviderProtocol = "openai_compatible" | "mistral";
 export type Privacy = "self_hosted" | "third_party";
 export type Capability = "tools" | "json_schema" | "vision" | "reasoning";
 export const CAPABILITIES: readonly Capability[] = ["tools", "json_schema", "vision", "reasoning"];
-export type Quirk = "strip_thought" | "recover_tool_calls";
-export const QUIRKS: readonly Quirk[] = ["strip_thought", "recover_tool_calls"];
+/** A quirk's name, as `GET /console/llm/quirks` serves the list (the API's registry is the one source). */
+export type Quirk = string;
+/** One quirk of the registry: where it acts (`stream`: the raw text; `answer`: a tool turn's answer), its help line. */
+export type QuirkInfo = { name: Quirk; stage: "stream" | "answer"; help: string };
 export type Scope = "product" | "lab";
 export type ProbeStep = "tool_call" | "tool_loop" | "json_schema";
 export type ConnectionStatus = "ok" | "unreachable" | "refused" | "not_openai";
@@ -508,6 +510,8 @@ export const llmApi = {
   setKey: (id: string, key: string) => request<KeyOut>(`${provider(id)}/key`, jsonBody("PUT", { key })),
   connection: (id: string) => request<Connection>(`${provider(id)}/connection`),
   models: () => request<CatalogModel[]>(`${LLM}/models`),
+  /** Every quirk the API knows, in its registry's order: the model editor's boxes. */
+  quirks: () => request<QuirkInfo[]>(`${LLM}/quirks`),
   model: (id: string) => request<CatalogModelDetail>(catalogModel(id)),
   addModels: (providerId: string, servedIds: string[], scope: Scope) =>
     request<AddedModels>(

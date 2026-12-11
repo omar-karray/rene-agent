@@ -20,6 +20,7 @@ from langchain_core.messages import AIMessage
 
 from app.console.catalog import plug_console
 from app.core.llm import LLMRouter
+from app.core.llm.quirks import REGISTRY
 from app.kit.console.plug import ConsolePlug, get_plug, plug
 from app.kit.llm.configs import CatalogProviders
 from app.kit.llm.probe import HARBOUR, HIGH_TIDE
@@ -200,6 +201,19 @@ def test_gemma_4_added_to_a_self_hosted_provider_comes_with_its_tool_call_quirk(
     )
     edited = client.patch(f"/console/llm/models/local/{gemma}", json={"quirks": []})
     assert edited.status_code == 200 and edited.json()["quirks"] == []
+
+
+def test_the_quirks_are_served_from_the_registry_to_every_reader(client: TestClient) -> None:
+    """`GET /console/llm/quirks`: the model editor's boxes and help lines, in the registry's order; a read."""
+    served = client.get("/console/llm/quirks")
+    as_reviewer = client.get("/console/llm/quirks", headers=REVIEWER)
+
+    assert served.status_code == 200 and as_reviewer.json() == served.json()
+    assert served.json() == [{"name": q.name, "stage": q.stage, "help": q.help} for q in REGISTRY]
+    assert [(q["name"], q["stage"]) for q in served.json()] == [
+        ("strip_thought", "stream"),
+        ("recover_tool_calls", "answer"),
+    ]
 
 
 def test_verify_runs_the_probe_and_stores_it_with_its_date(client: TestClient) -> None:

@@ -11,9 +11,10 @@ The one exception to structured output is `stream`: free text read by a person, 
 The chat assistant (T8.1, ADR-045) adds two calls, both behind the same gate and redaction:
 - `tool_turn`: the model picks one of the assistant's tools (native tool calling, `bind_tools`). Its text, if
   any, is never shown: only the tool call is used, and the caller validates its arguments with Pydantic.
-  LM Studio ignores `tool_choice="required"` (chat probe, 2026-12-04), so none is sent. A model with the
-  `recover_tool_calls` quirk (ADR-121) gets the calls it wrote as text back as tool calls (`quirks.py`),
-  counted on the turn (`ToolTurn.recovered`) and logged by tool name, never with their arguments.
+  LM Studio ignores `tool_choice="required"` (chat probe, 2026-12-04), so none is sent. The model's quirks at
+  the `answer` stage (ADR-121, `quirks/registry.py`) repair the whole answer; the tool calls they add (calls
+  the model wrote as text) are counted on the turn (`ToolTurn.recovered`) and logged by tool name, never with
+  their arguments. The client asks the registry for that stage and names no quirk.
 - `stream_structured`: the assistant's answer, a json_schema call like `structured`, streamed: it yields the
   answer parsed so far (`Partial`) as the JSON arrives, `Retry` when an attempt is refused, then `Final`.
 
@@ -61,7 +62,7 @@ from app.core.llm.calls import (
 )
 from app.core.llm.config import ProviderConfig
 from app.core.llm.errors import CloudRedactionRequired, LLMOutputError, LLMUnavailable, scrubbed
-from app.core.llm.quirks import recover_tool_calls
+from app.core.llm.quirks import answer_stage
 from app.core.redaction import NO_MASKING, Masking, StreamRestorer, restore_value
 
 log = logging.getLogger(__name__)
@@ -256,7 +257,7 @@ class LLMClient:
                 raise self._unavailable(e)  # noqa: B904 (chained or not by `_unavailable`)
         if not isinstance(out, AIMessage):
             raise LLMOutputError(f"{self.config.name}: a tool turn answered {type(out).__name__}")
-        message, recovered = self._recovered(out, tools)
+        message, recovered = self._repaired(out, tools)
         return ToolTurn(
             message=_restored_turn(message, masking),
             provider=self.config.name,
@@ -266,22 +267,23 @@ class LLMClient:
             recovered=recovered,
         )
 
-    def _recovered(self, message: AIMessage, tools: Sequence[ToolSpec]) -> tuple[AIMessage, int]:
-        """The `recover_tool_calls` quirk (ADR-121), when the model has it: the calls written as text, as tool
-        calls, and how many. One INFO line per call, by tool name: its arguments may hold customer words."""
-        if "recover_tool_calls" not in self.config.quirks:
+    def _repaired(self, message: AIMessage, tools: Sequence[ToolSpec]) -> tuple[AIMessage, int]:
+        """The answer after the model's `answer` quirks (ADR-121), when it has any, and how many tool calls
+        they added. One INFO line per added call, by tool name: its arguments may hold customer words."""
+        stage = answer_stage(self.config.quirks)
+        repaired = None if stage is None else stage.repair(message, {t.name for t in tools})
+        if repaired is None:
             return message, 0
-        recovered = recover_tool_calls(message, {t.name for t in tools})
-        if recovered is None:
-            return message, 0
-        for call in recovered.tool_calls:
+        had = {call["id"] for call in message.tool_calls}
+        added = [call for call in repaired.tool_calls if call["id"] not in had]
+        for call in added:
             log.info(
                 "%s/%s: a tool call written as text recovered: %s",
                 self.config.name,
                 self.config.model,
                 call["name"],
             )
-        return recovered, len(recovered.tool_calls)
+        return repaired, len(added)
 
     async def stream_structured(
         self, schema: type[T], messages: Sequence[BaseMessage], *, check: Check[T] | None = None

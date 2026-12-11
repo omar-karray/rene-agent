@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,7 +9,6 @@ import { parseCount } from "@/lib/llm-catalog";
 import {
   CAPABILITIES,
   llmApi,
-  QUIRKS,
   type Capability,
   type CatalogModel,
   type EditModel,
@@ -17,20 +16,17 @@ import {
   type Scope,
 } from "../../_lib/api";
 import { useCanAct } from "../../_components/can-act";
-import { ErrorLine, FIELD, SELECT, useRefreshCatalog, WriteButton } from "../_parts/llm";
+import { ErrorLine, FIELD, LLM_KEYS, SELECT, useRefreshCatalog, WriteButton } from "../_parts/llm";
 
 /*
  * A catalog model's settings (`PATCH /console/llm/models/{id}`): its label, limits, capabilities, parameters sent with
  * each call, quirks, prices per million tokens and scope. Code checks the numbers before the API checks them again.
+ * The quirks and their help lines come from the API's registry (`GET /console/llm/quirks`); until they load, the
+ * model's own quirks are shown, so a save never drops one.
  */
 
 const DECIMAL = /^\d+(\.\d+)?$/;
 const CURRENCY = /^[A-Z]{3}$/;
-
-const QUIRK_HELP: Record<Quirk, string> = {
-  strip_thought: "drops a reasoning model's <think> block before reading the answer",
-  recover_tool_calls: "reads a tool call the model wrote as text (Gemma's syntax) as the call it is",
-};
 
 function priceText(value: string | number | null): string {
   return value === null ? "" : String(value);
@@ -39,6 +35,9 @@ function priceText(value: string | number | null): string {
 export function ModelEditor({ model: m, onDone }: { model: CatalogModel; onDone: () => void }) {
   const canAct = useCanAct();
   const refresh = useRefreshCatalog();
+  const known = useQuery({ queryKey: LLM_KEYS.quirks, queryFn: llmApi.quirks, staleTime: Infinity });
+  const allQuirks: readonly Quirk[] = known.data?.map((q) => q.name) ?? m.quirks;
+  const quirkHelp = new Map(known.data?.map((q) => [q.name, q.help]));
   const [label, setLabel] = useState(m.label);
   const [context, setContext] = useState(m.context === null ? "" : String(m.context));
   const [maxOutput, setMaxOutput] = useState(m.max_output === null ? "" : String(m.max_output));
@@ -69,7 +68,7 @@ export function ModelEditor({ model: m, onDone }: { model: CatalogModel; onDone:
         context: ctx,
         max_output: out,
         capabilities: CAPABILITIES.filter((c) => capabilities.has(c)),
-        quirks: QUIRKS.filter((q) => quirks.has(q)),
+        quirks: allQuirks.filter((q) => quirks.has(q)),
         price_in: priceIn.trim() || null,
         price_out: priceOut.trim() || null,
         currency,
@@ -106,7 +105,7 @@ export function ModelEditor({ model: m, onDone }: { model: CatalogModel; onDone:
         <Checks all={CAPABILITIES} picked={capabilities} onChange={setCapabilities} name={(c) => c.replace("_", " ")} />
       </Row>
       <Row label="Quirks">
-        <Checks all={QUIRKS} picked={quirks} onChange={setQuirks} name={(q) => `${q.replaceAll("_", " ")}: ${QUIRK_HELP[q]}`} />
+        <Checks all={allQuirks} picked={quirks} onChange={setQuirks} name={(q) => quirkLine(q, quirkHelp.get(q))} />
       </Row>
       <Row label="Price / M tokens">
         <span className="flex flex-wrap items-center gap-2">
@@ -150,6 +149,12 @@ export function ModelEditor({ model: m, onDone }: { model: CatalogModel; onDone:
       </div>
     </form>
   );
+}
+
+/** A quirk's box: its name in words, then its help line once the registry has loaded. */
+function quirkLine(name: Quirk, help: string | undefined): string {
+  const words = name.replaceAll("_", " ");
+  return help ? `${words}: ${help}` : words;
 }
 
 /** The parameters typed as JSON: an object, `{}` when empty, undefined when it is not one. */
