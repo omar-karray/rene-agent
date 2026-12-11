@@ -78,17 +78,33 @@ export function cardState(
 // ── « Add a provider » ───────────────────────────────────────────────────────────────────────────────
 
 export type KeyMode = "key" | "env" | "none";
-/** The « Custom » tile: no preset, the form empty. */
-export const CUSTOM = "";
 
-/** The modal's values but the key itself (a key never sits in shared state longer than its field). */
-export type NewProvider = { pick: string; draft: ProviderDraft; keyMode: KeyMode; keyEnv: string; confirmed: boolean };
-export const NEW_PROVIDER: NewProvider = { pick: CUSTOM, draft: EMPTY_PROVIDER, keyMode: "key", keyEnv: "", confirmed: false };
+/** « Your own server »'s card: any OpenAI-compatible server the admin runs (self-hosted). */
+export const OWN_SERVER = "";
 
-/** A tile picked: its preset fills the form (« Custom » empties it); the key's mode is kept, the confirmation asked again. */
+/** The modal's values but the key itself (a key never sits in shared state longer than its field). `pick`: the card
+ * chosen, a preset's name or `OWN_SERVER`; null until one is. */
+export type NewProvider = { pick: string | null; draft: ProviderDraft; keyMode: KeyMode; keyEnv: string; confirmed: boolean };
+export const NEW_PROVIDER: NewProvider = { pick: null, draft: EMPTY_PROVIDER, keyMode: "key", keyEnv: "", confirmed: false };
+
+/**
+ * A card picked. A preset fills the form. « Your own server » makes it self-hosted and keeps what was typed, unless
+ * a preset had filled it (its values go). The key's mode is kept; the confirmation is asked again.
+ */
 export function pickPreset(form: NewProvider, pick: string, presets: readonly ProviderPreset[]): NewProvider {
   const preset = presets.find((p) => p.name === pick);
-  return { ...form, pick: preset ? pick : CUSTOM, draft: preset?.draft ?? EMPTY_PROVIDER, confirmed: false };
+  if (preset) return { ...form, pick, draft: preset.draft, confirmed: false };
+  const fromPreset = form.pick !== null && form.pick !== OWN_SERVER;
+  const draft = fromPreset ? EMPTY_PROVIDER : form.draft;
+  return { ...form, pick: OWN_SERVER, draft: { ...draft, privacy: "self_hosted" }, confirmed: false };
+}
+
+/** What the id's note says: its rule while empty, the prefix it gives its models once valid, else its refusal. */
+export type IdNote = { kind: "rule" } | { kind: "prefix"; id: string } | { kind: "refusal"; why: string };
+
+export function idNote(id: string, refusal: string | null): IdNote {
+  if (id === "") return { kind: "rule" };
+  return refusal ? { kind: "refusal", why: refusal } : { kind: "prefix", id };
 }
 
 /** A required field still empty, named in « Add provider »'s hint line. */
@@ -122,6 +138,31 @@ export function checkNewProvider(form: NewProvider, keyTyped: boolean): NewProvi
   ];
   const missing = wanted.filter(([, empty]) => empty).map(([field]) => field);
   return { id, baseUrl, keyEnv, missing, ready: missing.length === 0 && !id && !baseUrl && !keyEnv };
+}
+
+/** Over this, a server that answered ok is « slow » on the test line. */
+export const SLOW_MS = 1000;
+
+/** The test line's reading of a connection test: not run, running, or what the server answered. */
+export type TestReading =
+  | { kind: "idle" }
+  | { kind: "testing" }
+  | { kind: "ok" | "slow"; served: number; ms: number }
+  | { kind: "refused" | "unreachable" | "not_openai" };
+
+/**
+ * A connection test's query read for the test line: running while it fetches, else its answer (ok turns slow past
+ * `SLOW_MS`), `unreachable` when the read itself failed, idle when it never ran.
+ */
+export function testReading(q: { data?: Connection; error: unknown; isFetching: boolean }): TestReading {
+  if (q.isFetching) return { kind: "testing" };
+  if (q.data) {
+    const { status, latency_ms, served } = q.data;
+    if (status !== "ok") return { kind: status };
+    const ms = latency_ms ?? 0;
+    return { kind: ms > SLOW_MS ? "slow" : "ok", served: served.length, ms };
+  }
+  return q.error ? { kind: "unreachable" } : { kind: "idle" };
 }
 
 // ── the catalog ──────────────────────────────────────────────────────────────────────────────────────

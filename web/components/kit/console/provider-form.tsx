@@ -8,22 +8,25 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { llmApi, type AddProvider as AddProviderBody, type CatalogProvider, type EditProvider as EditBody } from "./api";
 import { baseUrlRefusal, DEFAULT_PRESETS, parseCount, PROVIDER_ID_MAX, type ProviderDraft, type ProviderPreset } from "./catalog";
-import { Field, FieldSet, INPUT, SELECT } from "./fields";
+import { CheckRow, Field, FieldSet, FormSection, INPUT, RadioCard, RadioCards, SELECT, Segmented } from "./fields";
 import { ModalFrame, ModalShell } from "./modal";
-import { useRefreshCatalog } from "./parts";
-import { checkNewProvider, CUSTOM, NEW_PROVIDER, pickPreset, type KeyMode, type NewProvider } from "./views";
+import { TestLine, useRefreshCatalog } from "./parts";
+import { checkNewProvider, idNote, NEW_PROVIDER, OWN_SERVER, pickPreset, type KeyMode, type NewProvider } from "./views";
 import { COMMON, KEY_MODAL, PROVIDER_FORM as W, PROVIDERS } from "./words";
 
 /*
  * « Add a provider » and « Edit » (ADR-121), one `md` modal of the console's standard and one family of fields.
  *
- * Add (`POST /console/llm/providers`): first « Start from », a tile per preset (its name, its protocol, cloud or
- * self-hosted) and « Custom »; a tile fills the form. Then three groups: Identity (label, id), Connection (protocol,
- * base URL, key: typed and sealed at once, named in `.env`, or none), Privacy (cloud or self-hosted, its consequence in
- * one line; self-hosted asks the admin to confirm the server is theirs, rule 12). A field says what is wrong under it
- * once something is typed in it; « Add provider » waits, the footer's line naming what is still to fill. The key is a
- * password field with show/hide, cleared the moment the form is sent; the mutation holds no variables, so it never
- * sits in a cache. Concurrency is left to its default (1) and changed in Edit.
+ * Add (`POST /console/llm/providers`, design: « Handoff · Add provider »): first a radio card per preset (its name, its
+ * protocol, cloud or self-hosted) and « Your own server »; nothing is chosen when it opens. A preset fills the form;
+ * « Your own server » makes it self-hosted. Then name and id on one row (the id's note says the prefix it gives its
+ * models), Connection (protocol and base URL on one row; the key typed and sealed at once, named in `.env`, or none,
+ * its mode beside its label; the test line), Privacy (cloud or self-hosted beside its title, its consequence in one
+ * line; self-hosted asks one tick, rule 12). A field says what is wrong under it once something is typed in it;
+ * « Add provider » waits, the footer naming what is still to fill. The key is a password field with show/hide,
+ * cleared the moment the form is sent; the mutation holds no variables, so it never sits in a cache. Concurrency is
+ * left to its default (1) and changed in Edit. The API tests a saved provider only, so the test line says the test
+ * comes from its card once added.
  *
  * Edit (`PATCH …/providers/{id}`): the same groups, the id and protocol fixed, the key replaced from the card's « ⋯ »;
  * label, base URL, concurrency and privacy, and only what changed is sent, so a self-hosted provider renamed is not
@@ -114,6 +117,7 @@ export function AddProviderForm({
   const set = (change: Partial<ProviderDraft>) => onForm({ ...form, draft: { ...draft, ...change } });
   const blocked =
     check.missing.length > 0 ? W.toFill(check.missing.map((f) => W.field[f])) : check.ready ? null : W.fixFields;
+  const note = idNote(draft.id, check.id);
   return (
     <ModalFrame
       title={W.addTitle}
@@ -123,10 +127,14 @@ export function AddProviderForm({
       primary={{ label: W.add, pendingLabel: W.adding, pending, blocked, onSubmit }}
       bodyClassName="space-y-6"
     >
-      <PresetTiles presets={presets} pick={form.pick} onPick={(pick) => onForm(pickPreset(form, pick, presets))} />
-      <Group title={W.groups.identity}>
+      <StartingPoints presets={presets} pick={form.pick} onPick={(pick) => onForm(pickPreset(form, pick, presets))} />
+      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_12.5rem]">
         <LabelField value={draft.label} onChange={(label) => set({ label })} />
-        <Field label={W.id} hint={W.idHint(PROVIDER_ID_MAX)} error={check.id}>
+        <Field
+          label={W.id}
+          hint={note.kind === "prefix" ? W.idPrefix(note.id) : W.idHint(PROVIDER_ID_MAX)}
+          error={note.kind === "refusal" ? note.why : null}
+        >
           {(control) => (
             <Input
               {...control}
@@ -134,28 +142,30 @@ export function AddProviderForm({
               value={draft.id}
               maxLength={PROVIDER_ID_MAX}
               onChange={(e) => set({ id: e.target.value.toLowerCase() })}
-              placeholder="my-provider"
+              placeholder={W.idPlaceholder}
               className={cn(INPUT, "font-mono")}
             />
           )}
         </Field>
-      </Group>
-      <Group title={W.groups.connection}>
-        <Field label={W.protocol}>
-          {(control) => (
-            <select
-              {...control}
-              name="protocol"
-              className={SELECT}
-              value={draft.protocol}
-              onChange={(e) => set({ protocol: e.target.value as ProviderDraft["protocol"] })}
-            >
-              <option value="openai_compatible">{PROVIDERS.protocol.openai_compatible}</option>
-              <option value="mistral">{PROVIDERS.protocol.mistral}</option>
-            </select>
-          )}
-        </Field>
-        <BaseUrlField value={draft.base_url} onChange={(base_url) => set({ base_url })} why={check.baseUrl} />
+      </div>
+      <FormSection title={W.groups.connection}>
+        <div className="grid gap-3 sm:grid-cols-[11rem_minmax(0,1fr)]">
+          <Field label={W.protocol}>
+            {(control) => (
+              <select
+                {...control}
+                name="protocol"
+                className={SELECT}
+                value={draft.protocol}
+                onChange={(e) => set({ protocol: e.target.value as ProviderDraft["protocol"] })}
+              >
+                <option value="openai_compatible">{PROVIDERS.protocol.openai_compatible}</option>
+                <option value="mistral">{PROVIDERS.protocol.mistral}</option>
+              </select>
+            )}
+          </Field>
+          <BaseUrlField value={draft.base_url} onChange={(base_url) => set({ base_url })} why={check.baseUrl} hint={null} />
+        </div>
         <KeyFields
           mode={form.keyMode}
           onMode={(keyMode) => onForm({ ...form, keyMode })}
@@ -165,16 +175,23 @@ export function AddProviderForm({
           onKeyEnv={(keyEnv) => onForm({ ...form, keyEnv })}
           envWhy={check.keyEnv}
         />
-      </Group>
-      <Group title={W.groups.privacy}>
-        <PrivacyFields
-          privacy={draft.privacy}
-          confirmed={form.confirmed}
-          asksConfirmation={draft.privacy === "self_hosted"}
-          onPrivacy={(privacy) => onForm({ ...form, draft: { ...draft, privacy }, confirmed: false })}
-          onConfirmed={(confirmed) => onForm({ ...form, confirmed })}
-        />
-      </Group>
+        <TestLine reading={{ kind: "idle" }} note={W.testAfterAdd} />
+      </FormSection>
+      <FormSection
+        title={W.groups.privacy}
+        className="space-y-2"
+        aside={
+          <PrivacyChoice
+            privacy={draft.privacy}
+            onPrivacy={(privacy) => onForm({ ...form, draft: { ...draft, privacy }, confirmed: false })}
+          />
+        }
+      >
+        <p className="text-xs text-muted-foreground">{W.privacyLine[draft.privacy]}</p>
+        {draft.privacy === "self_hosted" && (
+          <SelfHostedConfirm confirmed={form.confirmed} onConfirmed={(confirmed) => onForm({ ...form, confirmed })} />
+        )}
+      </FormSection>
     </ModalFrame>
   );
 }
@@ -292,82 +309,37 @@ function Fixed({ label, mono = false, children }: { label: string; mono?: boolea
   );
 }
 
-/** « Start from »: a tile per preset (its name; its protocol, cloud or self-hosted), then « Custom ». */
-function PresetTiles({
+/** The starting points: a radio card per preset (its name; its protocol, cloud or self-hosted), then « Your own server ». */
+function StartingPoints({
   presets,
   pick,
   onPick,
 }: {
   presets: readonly ProviderPreset[];
-  pick: string;
+  pick: string | null;
   onPick: (pick: string) => void;
 }) {
-  const tiles = [
+  const cards = [
     ...presets.map((p) => ({
       key: p.name,
       name: p.name,
       line: W.presetLine(PROVIDERS.protocol[p.draft.protocol], p.draft.privacy === "self_hosted"),
     })),
-    { key: CUSTOM, name: W.custom, line: W.customLine },
+    { key: OWN_SERVER, name: W.ownServer, line: W.ownServerLine },
   ];
   return (
-    <div className="space-y-2">
-      <p className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">{W.startFrom}</p>
-      <div className="grid gap-2 sm:grid-cols-3" role="group" aria-label={W.startFrom}>
-        {tiles.map((t) => {
-          const on = t.key === pick;
-          return (
-            <button
-              key={t.key || "custom"}
-              type="button"
-              aria-pressed={on}
-              data-preset={t.key || "custom"}
-              onClick={() => onPick(t.key)}
-              className={cn(
-                "flex flex-col items-start gap-0.5 rounded-lg border px-3 py-2 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/25",
-                on ? "border-foreground/50 bg-muted" : "hover:border-ring/50 hover:bg-muted/50",
-              )}
-            >
-              <span className="text-sm font-medium">{t.name}</span>
-              <span className="text-xs text-muted-foreground">{t.line}</span>
-            </button>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
-/** A few options side by side, one chosen (the key's mode, the privacy). */
-function Segmented<T extends string>({
-  label,
-  value,
-  options,
-  onChange,
-}: {
-  label: string;
-  value: T;
-  options: readonly { value: T; label: string }[];
-  onChange: (value: T) => void;
-}) {
-  return (
-    <div className="inline-flex w-fit rounded-lg border p-0.5" role="radiogroup" aria-label={label}>
-      {options.map((o) => (
-        <button
-          key={o.value}
-          type="button"
-          role="radio"
-          aria-checked={o.value === value}
-          onClick={() => onChange(o.value)}
-          className={cn(
-            "h-7 rounded-md px-3 text-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/25",
-            o.value === value ? "bg-muted font-medium text-foreground" : "text-muted-foreground hover:text-foreground",
-          )}
-        >
-          {o.label}
-        </button>
+    <RadioCards label={W.startFrom}>
+      {cards.map((c) => (
+        <RadioCard
+          key={c.key || "own"}
+          data-preset={c.key || "own"}
+          selected={c.key === pick}
+          onSelect={() => onPick(c.key)}
+          name={c.name}
+          line={c.line}
+        />
       ))}
-    </div>
+    </RadioCards>
   );
 }
 
@@ -381,7 +353,7 @@ function LabelField({ value, onChange }: { value: string; onChange: (value: stri
           value={value}
           maxLength={80}
           onChange={(e) => onChange(e.target.value)}
-          placeholder="My provider"
+          placeholder={W.labelPlaceholder}
           className={INPUT}
         />
       )}
@@ -389,9 +361,20 @@ function LabelField({ value, onChange }: { value: string; onChange: (value: stri
   );
 }
 
-function BaseUrlField({ value, why, onChange }: { value: string; why: string | null; onChange: (value: string) => void }) {
+function BaseUrlField({
+  value,
+  why,
+  onChange,
+  hint = W.baseUrlHint,
+}: {
+  value: string;
+  why: string | null;
+  onChange: (value: string) => void;
+  /** Edit keeps the hint; Add drops it (its placeholder says https://…/v1). */
+  hint?: string | null;
+}) {
   return (
-    <Field label={W.baseUrl} hint={W.baseUrlHint} error={why}>
+    <Field label={W.baseUrl} hint={hint} error={why}>
       {(control) => (
         <Input
           {...control}
@@ -409,7 +392,8 @@ function BaseUrlField({ value, why, onChange }: { value: string; why: string | n
 
 const KEY_MODES: readonly KeyMode[] = ["key", "env", "none"];
 
-/** The key: typed (a password field with show/hide), named in `.env`, or none; one line says what each means. */
+/** The key: pasted (a password field with show/hide), named in `.env`, or none; its mode beside its label, one line
+ * under it saying what the mode means. */
 function KeyFields({
   mode,
   onMode,
@@ -428,65 +412,101 @@ function KeyFields({
   envWhy: string | null;
 }) {
   const [shown, setShown] = useState(false);
+  const modes = (
+    <Segmented
+      label={W.keyModeLabel}
+      value={mode}
+      options={KEY_MODES.map((m) => ({ value: m, label: W.keyModes[m] }))}
+      onChange={onMode}
+    />
+  );
+  if (mode === "none")
+    return (
+      <div className="flex flex-col gap-1.5">
+        <div className="flex items-center justify-between gap-3">
+          <span className="text-xs font-medium">{W.key}</span>
+          {modes}
+        </div>
+        <p className="text-xs text-muted-foreground">{W.keyLine.none}</p>
+      </div>
+    );
+  if (mode === "env")
+    return (
+      <Field label={W.key} aside={modes} hint={W.keyLine.env} error={envWhy}>
+        {(control) => (
+          <Input
+            {...control}
+            name="key_env"
+            value={keyEnv}
+            onChange={(e) => onKeyEnv(e.target.value.toUpperCase())}
+            placeholder="MY_PROVIDER_KEY"
+            className={cn(INPUT, "font-mono")}
+          />
+        )}
+      </Field>
+    );
   return (
-    <FieldSet label={W.key} hint={mode === "none" ? W.keyLine.none : undefined}>
-      <Segmented
-        label={W.keyModeLabel}
-        value={mode}
-        options={KEY_MODES.map((m) => ({ value: m, label: W.keyModes[m] }))}
-        onChange={onMode}
-      />
-      {mode === "key" && (
-        <Field label={W.keyModes.key} hint={W.keyLine.key} className="[&>label]:sr-only">
-          {(control) => (
-            <div className="relative">
-              <Input
-                {...control}
-                name="key"
-                type={shown ? "text" : "password"}
-                autoComplete="off"
-                spellCheck={false}
-                aria-label={W.key}
-                value={keyValue}
-                onChange={(e) => onKey(e.target.value)}
-                className={cn(INPUT, "pr-9 font-mono")}
-              />
-              <Button
-                type="button"
-                size="icon-xs"
-                variant="ghost"
-                aria-label={shown ? KEY_MODAL.hide : KEY_MODAL.show}
-                aria-pressed={shown}
-                onClick={() => setShown((s) => !s)}
-                className="absolute top-1/2 right-1.5 -translate-y-1/2 text-muted-foreground"
-              >
-                {shown ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
-              </Button>
-            </div>
-          )}
-        </Field>
+    <Field label={W.key} aside={modes} hint={W.keyLine.key}>
+      {(control) => (
+        <div className="relative">
+          <Input
+            {...control}
+            name="key"
+            type={shown ? "text" : "password"}
+            autoComplete="off"
+            spellCheck={false}
+            value={keyValue}
+            onChange={(e) => onKey(e.target.value)}
+            placeholder={W.keyPlaceholder}
+            className={cn(INPUT, "pr-9 font-mono placeholder:font-sans")}
+          />
+          <Button
+            type="button"
+            size="icon-xs"
+            variant="ghost"
+            aria-label={shown ? KEY_MODAL.hide : KEY_MODAL.show}
+            aria-pressed={shown}
+            onClick={() => setShown((s) => !s)}
+            className="absolute top-1/2 right-1.5 -translate-y-1/2 text-muted-foreground"
+          >
+            {shown ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
+          </Button>
+        </div>
       )}
-      {mode === "env" && (
-        <Field label={W.keyModes.env} hint={W.keyLine.env} error={envWhy} className="[&>label]:sr-only">
-          {(control) => (
-            <Input
-              {...control}
-              name="key_env"
-              value={keyEnv}
-              onChange={(e) => onKeyEnv(e.target.value.toUpperCase())}
-              placeholder="MY_PROVIDER_KEY"
-              className={cn(INPUT, "font-mono")}
-            />
-          )}
-        </Field>
-      )}
-    </FieldSet>
+    </Field>
   );
 }
 
 const PRIVACIES: readonly ProviderDraft["privacy"][] = ["third_party", "self_hosted"];
 
-/** Cloud or self-hosted, its consequence in one line; self-hosted asks the admin to confirm the server is theirs. */
+/** Cloud or self-hosted, side by side. */
+function PrivacyChoice({
+  privacy,
+  onPrivacy,
+}: {
+  privacy: ProviderDraft["privacy"];
+  onPrivacy: (privacy: ProviderDraft["privacy"]) => void;
+}) {
+  return (
+    <Segmented
+      label={W.privacy}
+      value={privacy}
+      options={PRIVACIES.map((p) => ({ value: p, label: W.privacyOptions[p] }))}
+      onChange={onPrivacy}
+    />
+  );
+}
+
+/** Self-hosted's one tick: the admin confirms the server is theirs (its calls are not masked, rule 12). */
+function SelfHostedConfirm({ confirmed, onConfirmed }: { confirmed: boolean; onConfirmed: (confirmed: boolean) => void }) {
+  return (
+    <CheckRow checked={confirmed} onChange={() => onConfirmed(!confirmed)} data-confirm>
+      {W.confirmSelfHosted}
+    </CheckRow>
+  );
+}
+
+/** Edit's privacy: the choice, its consequence in one line; turning self-hosted asks the same tick as Add. */
 function PrivacyFields({
   privacy,
   confirmed,
@@ -502,24 +522,8 @@ function PrivacyFields({
 }) {
   return (
     <FieldSet label={W.privacy} hint={W.privacyLine[privacy]}>
-      <Segmented
-        label={W.privacy}
-        value={privacy}
-        options={PRIVACIES.map((p) => ({ value: p, label: W.privacyOptions[p] }))}
-        onChange={onPrivacy}
-      />
-      {asksConfirmation && (
-        <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-warn-line bg-warn-subtle px-3 py-2 text-sm transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring/25">
-          <input
-            type="checkbox"
-            name="self_hosted_confirmed"
-            className="mt-0.5 size-3.5 shrink-0 accent-foreground"
-            checked={confirmed}
-            onChange={(e) => onConfirmed(e.target.checked)}
-          />
-          <span>{W.confirmSelfHosted}</span>
-        </label>
-      )}
+      <PrivacyChoice privacy={privacy} onPrivacy={onPrivacy} />
+      {asksConfirmation && <SelfHostedConfirm confirmed={confirmed} onConfirmed={onConfirmed} />}
     </FieldSet>
   );
 }

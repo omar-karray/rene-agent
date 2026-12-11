@@ -22,10 +22,10 @@ import { DEFAULT_PRESETS } from "./catalog";
 import { GATEWAY, LOCAL, MODELS, SERVED } from "./fixtures";
 import { ModalFrame } from "./modal";
 import { ModelsPage, ModelTable } from "./models";
-import { LLM_KEYS } from "./parts";
+import { LLM_KEYS, TestLine } from "./parts";
 import { AddProviderForm } from "./provider-form";
 import { ProviderCard, ProvidersPage } from "./providers";
-import { NEW_PROVIDER, pickPreset, servedState, type NewProvider, type ProviderOption } from "./views";
+import { NEW_PROVIDER, OWN_SERVER, pickPreset, servedState, type NewProvider, type ProviderOption } from "./views";
 import { DEFAULT_HOST_WORDS } from "./words";
 
 const noop = () => {};
@@ -400,40 +400,74 @@ function addDialog(form: NewProvider, key = ""): string {
   );
 }
 
-test("add a provider: the presets as tiles then « Custom »; « Add provider » waits, saying what is still to fill", () => {
+test("add a provider: radio cards, none chosen; name and id; « Add provider » waits, saying what is still to fill", () => {
   const html = addDialog(NEW_PROVIDER);
   assert.match(html, /Add a provider/);
-  assert.match(html, /data-preset="Google AI Studio"[^>]*>.*Google AI Studio.*OpenAI-compatible · cloud/);
-  assert.match(html, /aria-pressed="true"[^>]*data-preset="custom"/);
-  assert.ok(html.indexOf('data-preset="Google AI Studio"') < html.indexOf('data-preset="custom"'));
-  for (const group of ["Identity", "Connection", "Privacy"]) assert.match(html, new RegExp(`<legend[^>]*>${group}</legend>`));
-  assert.match(html, /<label[^>]*>Label<\/label>/); // labels above their field
+  assert.match(html, /Pick a starting point, then check that it answers\./);
+  assert.match(html, /role="radiogroup" aria-label="Start from"/);
+  assert.match(html, /role="radio" aria-checked="false"[^>]*data-preset="Google AI Studio"[^>]*>.*Google AI Studio.*OpenAI-compatible · cloud/);
+  assert.match(html, /role="radio" aria-checked="false"[^>]*data-preset="own"[^>]*>.*Your own server.*Any OpenAI-compatible server/);
+  assert.ok(html.indexOf('data-preset="Google AI Studio"') < html.indexOf('data-preset="own"'));
+  for (const section of ["Connection", "Privacy"]) assert.match(html, new RegExp(`<h3[^>]*>${section}</h3>`));
+  assert.match(html, /<label[^>]*>Name<\/label>/); // labels above their field
+  assert.match(html, /Lowercase, up to 16 characters\./);
   assert.match(html, /type="password"/);
+  assert.match(html, /placeholder="Paste the key"/);
   assert.match(html, /aria-label="Show the key"/);
+  assert.match(html, /aria-label="How the key is given"/);
+  assert.match(html, /data-test-line="idle".*Not tested yet · once added, « Test » on its card reads \/models/);
+  assert.match(html, /Cloud: every call is pseudonymised on the way out\./);
+  assert.doesNotMatch(html, /This server is ours/);
   assert.equal(primaries(html).length, 1);
   assert.match(primary(html), /Add provider/);
   assert.match(primaryTag(html), /disabled=""/);
-  assert.match(html, /data-blocked="true">To fill: label, id, base URL, key</);
+  assert.match(html, /data-blocked="true">To fill: name, id, base URL, key</);
 });
 
-test("add a provider: a preset picked fills the fields; « Add provider » goes once the key is given", () => {
+test("add a provider: a preset fills the fields; « Add provider » goes once the key is given; a wrong id says so", () => {
   const google = pickPreset(NEW_PROVIDER, "Google AI Studio", DEFAULT_PRESETS);
   const html = addDialog(google);
-  assert.match(html, /aria-pressed="true"[^>]*data-preset="Google AI Studio"/);
+  assert.match(html, /role="radio" aria-checked="true"[^>]*data-preset="Google AI Studio"/);
   assert.match(html, /name="label" value="Google AI Studio"/);
   assert.match(html, /name="id" value="google-ai-studio"/);
+  assert.match(html, /Prefixes its models: google-ai-studio\/…/);
   assert.match(html, /name="base_url" value="https:\/\/generativelanguage\.googleapis\.com\/v1beta\/openai"/);
-  assert.match(html, /A third party runs it: every call is pseudonymised/);
   assert.match(html, /data-blocked="true">To fill: key</);
   assert.doesNotMatch(primaryTag(addDialog(google, "typed-key")), /disabled=""/);
-  // a typed field that is wrong says so under it
-  const bad = addDialog({ ...google, draft: { ...google.draft, id: "Bad_Id" } }, "typed-key");
+  const bad = addDialog({ ...google, draft: { ...google.draft, id: "bad_id" } }, "typed-key");
   assert.match(bad, /aria-invalid="true"/);
   assert.match(bad, /class="text-xs text-bad">lowercase letters/);
-  // self-hosted asks the confirmation, and « Add provider » waits for it
-  const selfHosted = { ...google, keyMode: "none" as const, draft: { ...google.draft, privacy: "self_hosted" as const } };
-  const asks = addDialog(selfHosted);
-  assert.match(asks, /I confirm this server is ours/);
-  assert.match(asks, /data-blocked="true">To fill: the self-hosted confirmation</);
-  assert.doesNotMatch(primaryTag(addDialog({ ...selfHosted, confirmed: true })), /disabled=""/);
+  assert.doesNotMatch(bad, /Prefixes its models/);
+  assert.match(bad, /data-blocked="true">Fix the fields marked in red</);
+});
+
+test("add a provider: « Your own server » is self-hosted and asks one tick; the key's mode changes its field", () => {
+  const own = pickPreset({ ...NEW_PROVIDER, draft: { ...NEW_PROVIDER.draft, label: "Gateway lab", id: "gateway-lab" } }, OWN_SERVER, DEFAULT_PRESETS);
+  const asks = addDialog(own);
+  assert.match(asks, /role="radio" aria-checked="true"[^>]*data-preset="own"/);
+  assert.match(asks, /Self-hosted: the text stays on your server, so calls are not masked\./);
+  assert.match(asks, /data-confirm="true"[^>]*>.*This server is ours\./);
+  assert.match(asks, /data-blocked="true">To fill: base URL, key, the self-hosted confirmation</);
+  const filled = { ...own, keyMode: "none" as const, confirmed: true, draft: { ...own.draft, base_url: "http://model-server.local:1234/v1" } };
+  const ready = addDialog(filled);
+  assert.match(ready, /A server that asks for no key\./);
+  assert.doesNotMatch(ready, /type="password"/);
+  assert.doesNotMatch(ready, /data-blocked/);
+  assert.doesNotMatch(primaryTag(ready), /disabled=""/);
+  const env = addDialog({ ...filled, keyMode: "env" });
+  assert.match(env, /name="key_env"/);
+  assert.match(env, /data-blocked="true">To fill: .env name</);
+});
+
+test("test line: a dot and its words per reading; « Test » before a run, « Test again » after, held while it runs", () => {
+  const line = (node: ReactNode) => render(node);
+  assert.match(line(<TestLine reading={{ kind: "idle" }} onTest={noop} />), /Not tested yet · reads \/models, sends no text.*>Test</);
+  assert.match(line(<TestLine reading={{ kind: "ok", served: 9, ms: 42 }} onTest={noop} />), /data-state="ok".*Answers · 9 models served · 42 ms.*>Test again</);
+  assert.match(line(<TestLine reading={{ kind: "slow", served: 1, ms: 2100 }} />), /data-state="degraded".*Answers slowly · 1 model served · 2\.1 s/);
+  assert.match(line(<TestLine reading={{ kind: "refused" }} />), /data-state="down".*Refused · check the key/);
+  assert.match(line(<TestLine reading={{ kind: "unreachable" }} />), /data-state="down".*Unreachable · check the base URL/);
+  assert.match(line(<TestLine reading={{ kind: "not_openai" }} />), /data-state="degraded".*Not OpenAI-compatible · check the base URL/);
+  assert.match(line(<TestLine reading={{ kind: "testing" }} onTest={noop} />), /Testing….*<button[^>]*disabled=""/);
+  assert.match(line(<TestLine reading={{ kind: "idle" }} onTest={noop} canTest={false} />), /<button[^>]*disabled=""/);
+  assert.doesNotMatch(line(<TestLine reading={{ kind: "ok", served: 9, ms: 42 }} />), /<button/);
 });

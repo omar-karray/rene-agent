@@ -125,6 +125,22 @@ export const CONNECTION = {
     `${served} served · ${inCatalog} in the catalog · ${added} new`,
 };
 
+/** The test line: a connection test's reading in a few words, and its button. */
+export const TEST_LINE = {
+  idle: "Not tested yet",
+  reads: "reads /models, sends no text",
+  testing: "Testing…",
+  answers: "Answers",
+  slowly: "Answers slowly",
+  served: (n: number) => `${plural(n, "model")} served`,
+  ms: (ms: number) => (ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} s`),
+  refused: ["Refused", "check the key"],
+  unreachable: ["Unreachable", "check the base URL"],
+  not_openai: ["Not OpenAI-compatible", "check the base URL"],
+  test: "Test",
+  again: "Test again",
+};
+
 /** « Replace key » of a console provider, in a small modal. */
 export const KEY_MODAL = {
   replaceTitle: (label: string) => `Replace the key of ${label}`,
@@ -140,36 +156,40 @@ export const KEY_MODAL = {
 /** « Add a provider » and « Edit »: one modal, the same fields. */
 export const PROVIDER_FORM = {
   addTitle: "Add a provider",
-  addLead: "Start from a known provider or describe your own; its key is sealed at once.",
+  addLead: "Pick a starting point, then check that it answers.",
   editTitle: (id: string) => `Edit ${id}`,
   editLead: "Only what you change is sent. Its key is replaced from its card.",
   add: "Add provider",
   adding: "Adding…",
   save: "Save provider",
   startFrom: "Start from",
-  custom: "Custom",
-  customLine: "any OpenAI-compatible server",
+  ownServer: "Your own server",
+  ownServerLine: "Any OpenAI-compatible server",
   presetLine: (protocol: string, selfHosted: boolean) => `${protocol} · ${selfHosted ? "self-hosted" : "cloud"}`,
   groups: { identity: "Identity", connection: "Connection", privacy: "Privacy" },
   id: "Id",
-  idHint: (max: number) => `Lowercase, up to ${max} characters; it names its models (id/model).`,
+  idHint: (max: number) => `Lowercase, up to ${max} characters.`,
+  idPrefix: (id: string) => `Prefixes its models: ${id}/…`,
   fixed: "Set when it was added.",
-  label: "Label",
+  label: "Name",
+  labelPlaceholder: "My server",
+  idPlaceholder: "my-server",
   protocol: "Protocol",
   baseUrl: "Base URL",
   baseUrlHint: "Without a key in it: the key has its own field.",
   privacy: "Privacy",
   privacyOptions: { third_party: "Cloud", self_hosted: "Self-hosted" },
   privacyLine: {
-    third_party: "A third party runs it: every call is pseudonymised on the way out (rule 12).",
-    self_hosted: "A server we run: the text never leaves it, so its calls are not masked.",
+    third_party: "Cloud: every call is pseudonymised on the way out.",
+    self_hosted: "Self-hosted: the text stays on your server, so calls are not masked.",
   },
-  confirmSelfHosted: "I confirm this server is ours: the text never leaves it, so its calls are not masked (rule 12).",
+  confirmSelfHosted: "This server is ours.",
   key: "Key",
-  keyModes: { key: "Type it", env: ".env name", none: "None" },
+  keyModes: { key: "Paste", env: ".env", none: "None" },
+  keyPlaceholder: "Paste the key",
   keyModeLabel: "How the key is given",
   keyLine: {
-    key: "Sealed with SECRETS_KEY at once, never shown again.",
+    key: "Sealed at once, never shown again.",
     env: "The API reads it from .env; restart it after setting the name there.",
     none: "A server that asks for no key.",
   },
@@ -178,7 +198,7 @@ export const PROVIDER_FORM = {
   concurrencyRange: "1 to 32",
   toFill: (fields: string[]) => `To fill: ${fields.join(", ")}`,
   field: {
-    label: "label",
+    label: "name",
     id: "id",
     baseUrl: "base URL",
     key: "key",
@@ -187,6 +207,8 @@ export const PROVIDER_FORM = {
     concurrency: "concurrency",
   },
   fixFields: "Fix the fields marked in red",
+  /** The test line while « Add a provider » has no draft test (the API tests a saved provider only). */
+  testAfterAdd: "once added, « Test » on its card reads /models",
   nothingChanged: "Nothing changed yet",
 };
 
@@ -269,7 +291,9 @@ export const ADD_MODELS = {
 };
 
 export const MODEL_EDITOR = {
-  label: "Label",
+  label: "Name",
+  labelPlaceholder: "My server",
+  idPlaceholder: "my-server",
   context: "Context",
   maxOutput: "Max output",
   tokensHint: "Tokens; empty when unknown.",
