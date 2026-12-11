@@ -161,3 +161,40 @@ export function versus(): Versus {
     target: { a: { marker: "side-a-figures" }, b: null },
   };
 }
+
+/** Four sessions compared (owner, 2026-12-11: « up to 4 sessions in comparison »), as `?sides=1,2,3,4` answers: sides
+ * a to d, each one's difference against A counted by the API (`diffs`), its `changed` (drops against A first) and each
+ * group's; D was not asked « wiki »'s question (a null cell, its side still present). */
+export function versus4(): Versus {
+  const v = versus();
+  const q = (label: string, group: string, verdicts: Partial<Record<"a" | "b" | "c" | "d", Cell["verdict"]>>, change: string | null): VersusQuestion => ({
+    key: `golden:x:${label}`,
+    label,
+    text: "Combien de retours au thème 72 ?",
+    group,
+    change,
+    ...Object.fromEntries(Object.entries(verdicts).map(([k, verdict], i) => [k, verdict === undefined ? null : cell(i + 1, label, verdict)])),
+  });
+  const q1 = q("q01", "comptages", { a: "pass", b: "pass", c: "pass", d: "pass" }, null);
+  const q2 = q("q02", "comptages", { a: "pass", b: "pass", c: "fail", d: "partial" }, "A pass / B pass / C fail / D partial");
+  const q3 = { ...q("q03", "wiki", { a: "fail", b: "pass", c: "fail" }, "A fail / B pass / C fail"), d: null };
+  const none = { passed: 0, partial: 0, failed: 0, not_answered: 0, judged: 0, pass_rate: null };
+  return {
+    ...v,
+    line: "four sessions",
+    sides: (["a", "b", "c", "d"] as const).map((key, i) => ({ ...v.sides[0], key, label: `gemma-${key}-${i}f0${i}`, description: `prompt v${18 + i}`, sessions: [i + 1] })),
+    totals: { a: tally(2, 0, 1), b: tally(3, 0, 0), c: tally(1, 0, 2), d: tally(1, 1, 0) },
+    diff: { passed: 1, partial: 0, failed: -1, not_answered: 0 },
+    diffs: {
+      b: { passed: 1, partial: 0, failed: -1, not_answered: 0 },
+      c: { passed: -1, partial: 0, failed: 1, not_answered: 0 },
+      d: { passed: -1, partial: 1, failed: -1, not_answered: 0 },
+    },
+    groups: [
+      { name: "comptages", a: tally(2, 0, 0), b: tally(2, 0, 0), c: tally(1, 0, 1), d: tally(1, 1, 0), questions: [q1, q2], changed: [q2.key] },
+      { name: "wiki", a: tally(0, 0, 1), b: tally(1, 0, 0), c: tally(0, 0, 1), d: none, questions: [q3], changed: [q3.key] },
+    ],
+    changed: [q2, q3],
+    target: {},
+  };
+}

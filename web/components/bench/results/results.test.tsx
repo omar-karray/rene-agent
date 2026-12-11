@@ -8,13 +8,12 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { modelColors } from "@/lib/bench-results";
-import { sideColors } from "@/lib/bench-versus";
 import { answer, score } from "../fixtures";
 import { PLAIN, TargetProvider, type TargetRenderer } from "../target";
 import { Banners, Body, LayersAndGates, SpeedTable, Tiles, WhyMissed } from "./bench-results";
-import { Compared, SideAnswer } from "./bench-versus";
+import { Compared, Picker, SideAnswer, VersusTable } from "./bench-versus";
 import { compareQuery } from "./client";
-import { GEMMA, SCALE, cell, results, versus } from "./fixtures";
+import { GEMMA, SCALE, cell, results, versus, versus4 } from "./fixtures";
 
 const FAKE: TargetRenderer = {
   ...PLAIN,
@@ -97,7 +96,7 @@ test("layers, then the target's figures per model through its Summary, or the pa
 test("the comparison: each side by its session's name, the PO's grades, B against A, what changed", () => {
   const v = versus();
   const html = draw(
-    <Compared v={v} colors={sideColors(v.sides)} scale={SCALE} parts={{}} panel={null} onPanel={noop} onClose={noop} onOpen={noop} />,
+    <Compared v={v} scale={SCALE} parts={{}} panel={null} onPanel={noop} onClose={noop} onOpen={noop} />,
     FAKE,
   );
   assert.match(html, /gemma-before-1a2b/);
@@ -110,7 +109,6 @@ test("the comparison: each side by its session's name, the PO's grades, B agains
   const own = draw(
     <Compared
       v={v}
-      colors={sideColors(v.sides)}
       scale={SCALE}
       parts={{ VersusTools: ({ sideName }) => <p>own tools {sideName("a")}</p> }}
       panel={null}
@@ -140,8 +138,62 @@ test("the side panel's answer: code's verdict, the PO's grade and comment beside
 });
 
 test("the comparison asks the API by plain session ids", () => {
-  assert.equal(compareQuery({ a: 7, b: 9 }), "?a=7&b=9");
+  assert.equal(compareQuery({ sides: [7, 9], keys: ["a", "c"] }), "?sides=7%2C9");
+  assert.equal(compareQuery({ sides: [12, 15, 18, 21], keys: ["a", "b", "c", "d"] }), "?sides=12%2C15%2C18%2C21");
   assert.equal(compareQuery({ sessions: [112, 113] }), "?sessions=112%2C113");
   assert.equal(compareQuery({ sessions: null }), "");
   assert.equal(GEMMA, "local:vendor/gemma-test");
+});
+
+test("four sessions: each side by its letter and slot colour, each against A, the verdict mix, what moved", () => {
+  const v = versus4();
+  const html = draw(<Compared v={v} scale={SCALE} parts={{}} panel={null} onPanel={noop} onClose={noop} onOpen={noop} />, FAKE);
+  for (const slot of ["a", "b", "c", "d"]) assert.match(html, new RegExp(`var\\(--slot-${slot}\\)`));
+  assert.match(html, /B against A: \+1 pass, −1 fail/);
+  assert.match(html, /C against A: −1 pass, \+1 fail/);
+  assert.match(html, /D against A: −1 pass, \+1 partial, −1 fail/);
+  assert.match(html, />3 pass</); // the verdict mix: words beside each part
+  assert.match(html, /Pass, partial and fail per side, 4 sides/);
+  assert.match(html, /data-absent/); // D answered nothing on « wiki »: a dash, not a zero
+  assert.match(html, /q02[^]*A[^]*pass[^]*C[^]*fail/); // the drop against A first
+  assert.doesNotMatch(html, /model-other/);
+});
+
+test("four sessions: « C against A » is the API's count (diffs), and what moved is the API's list", () => {
+  const v = versus4();
+  const api = { ...v, diffs: { ...v.diffs, c: { passed: -2, partial: 0, failed: 2, not_answered: 0 } }, changed: [v.changed[1]] };
+  const html = draw(<Compared v={api} scale={SCALE} parts={{}} panel={null} onPanel={noop} onClose={noop} onOpen={noop} />, FAKE);
+  assert.match(html, /C against A: −2 pass, \+2 fail/); // not the totals' subtraction (−1, +1)
+  assert.match(html, /aria-label="Questions whose verdicts differ between the sides"[^]*q03/);
+  assert.doesNotMatch(html, /aria-label="Questions whose verdicts differ between the sides"[^]*>q02</);
+});
+
+test("the table view at four sides: each side's tally and rate, each against A, how many moved", () => {
+  const html = draw(<VersusTable v={versus4()} keys={["a", "b", "c", "d"]} onGroup={noop} />);
+  for (const h of ["Area", "A rate", "B against A", "C against A", "D against A", "Changed"]) assert.match(html, new RegExp(`>${h}<`));
+  assert.match(html, /2 pass · 0 partial · 0 fail<\/td><td[^>]*>100%/);
+  assert.match(html, /wiki[^]*<td[^>]*>—<\/td><td[^>]*>—<\/td><td[^>]*>—<\/td>/); // D met no wiki question: dashes, not « 0 pass »
+  assert.doesNotMatch(html, /0 pass · 0 partial · 0 fail/);
+  assert.equal((html.match(/<tr/g) ?? []).length, 3);
+});
+
+test("one model in the selection: one side drawn, the line says there is nothing to compare", () => {
+  const v = versus();
+  const one = { ...v, mode: "pass" as const, sides: [v.sides[0], { ...v.sides[1], label: "no second model", sessions: [] }] };
+  const html = draw(<Compared v={one} scale={SCALE} parts={{}} panel={null} onPanel={noop} onClose={noop} onOpen={noop} />, FAKE);
+  assert.match(html, /Only one model in this selection/);
+  assert.doesNotMatch(html, /no second model/);
+  assert.doesNotMatch(html, /B against A/);
+  assert.doesNotMatch(html, /aria-label="Sides"/); // one series: no legend
+});
+
+test("four sessions picked: a chip per slot, A to D, each with its ×", () => {
+  const slots = { a: 215, b: 207, c: 226, d: 221 };
+  const html = draw(<Picker mode="runs" onMode={noop} slots={slots} known={new Map()} onRemove={noop} onPick={noop} />);
+  for (const [k, id] of Object.entries(slots)) {
+    assert.match(html, new RegExp(`>${k.toUpperCase()}</span><span[^>]*>#${id}<`));
+    assert.match(html, new RegExp(`aria-label="Remove session ${id}"`));
+    assert.match(html, new RegExp(`var\\(--slot-${k}\\)`));
+  }
+  assert.match(html, / Change sessions</);
 });
