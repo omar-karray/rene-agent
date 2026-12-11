@@ -62,6 +62,7 @@ import type { NoticeGraph, NoticeOutcome } from "../activity";
 import { formatKey } from "../keys";
 import { GUIDED_FR } from "./guided-fr";
 import { HEARD_FR } from "./heard-fr";
+import { SKILL_CHIP_FR } from "./skill-chip-fr";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;
 
@@ -1302,20 +1303,16 @@ export const fr = {
     },
     /**
      * The skills (ADR-091): a method the assistant follows with a narrower set of tools, started by the PO only, with a
-     * command at the start of her message (`/organiser REQ-12`). The banner says which one runs and lets her leave it.
+     * command at the start of her message (`/organiser REQ-12`) or the skill chip (`skillChip`). These are the `/` menu's words.
      */
     skill: {
       menuLabel: "Compétences",
       keys: "↑ ↓ pour choisir · Entrée ou Tab pour insérer · Échap pour fermer",
       none: "Aucune compétence ne correspond.",
       failed: "La liste des compétences ne répond pas.",
-      active: "Compétence en cours",
-      activeHint: `${BRAND.name} suit la méthode de cette compétence, avec ses seuls outils, jusqu'à ce que vous la quittiez.`,
-      leave: "Quitter",
-      leaveLabel: (title: string) => `Quitter la compétence « ${title} »`,
-      leaving: "…",
-      leaveFailed: "La compétence n'a pas pu être quittée : réessayez une fois la réponse terminée.",
     },
+    /** The skill chip under the composer (rev 2 layer 5, plan L6.1): its states, menu and calm line. */
+    skillChip: SKILL_CHIP_FR,
     /**
      * « Analyser les retours » in the chat (TC.37, rev 2 layer 4a): every line code says of a guided step, drawn from
      * its data (no model: neutral ink, no chip), verbatim from the conversation map §3.10 (`guided-fr.ts`).

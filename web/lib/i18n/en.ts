@@ -8,6 +8,7 @@ import type { Dictionary } from "./fr";
 import { formatKey } from "../keys";
 import { GUIDED_EN } from "./guided-en";
 import { HEARD_EN } from "./heard-en";
+import { SKILL_CHIP_EN } from "./skill-chip-en";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -1129,13 +1130,9 @@ export const en = {
       keys: "↑ ↓ to choose · Enter or Tab to insert · Esc to close",
       none: "No skill matches.",
       failed: "The skill list does not answer.",
-      active: "Skill in progress",
-      activeHint: `${BRAND.name} follows this skill's method, with its tools only, until you leave it.`,
-      leave: "Leave",
-      leaveLabel: (title: string) => `Leave the skill « ${title} »`,
-      leaving: "…",
-      leaveFailed: "The skill could not be left: try again once the answer is done.",
     },
+    /** The skill chip under the composer (rev 2 layer 5, plan L6.1): its states, menu and calm line. */
+    skillChip: SKILL_CHIP_EN,
     guided: GUIDED_EN,
     moves: {
       label: "Effect on the ranking",

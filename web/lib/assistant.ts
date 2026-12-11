@@ -214,7 +214,13 @@ export type FocusItem = FocusRef & { ref: string; label: string | null; facts: R
  * the PO's (the object they named in a message, or chose with the chip above the composer); the working set is René's
  * last list, kept for « les autres » and never shown. An edit sends the working set back as it was read.
  */
-export type ThreadFocus = { primary: FocusItem | null; working_set: FocusItem[]; skill: SkillView | null };
+export type ThreadFocus = {
+  primary: FocusItem | null;
+  working_set: FocusItem[];
+  skill: SkillView | null;
+  /** The skill is pinned (plan L6.4): René does not switch from it. Not sent by the API yet: `skill-pin.ts` stubs it. */
+  pinned?: boolean;
+};
 
 /**
  * A skill René can work in (`GET /assistant/skills`, ADR-091): a method and a narrower set of tools that the PO starts

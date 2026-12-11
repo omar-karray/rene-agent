@@ -28,7 +28,8 @@ import { MentionList, useMentionPicker } from "./mention-picker";
 import { AnswerMarkdown, RefLinks } from "./refs";
 import { AfterLines } from "./after-lines";
 import { RunNotices } from "./run-notices";
-import { SkillBanner, SlashList, useCommandSkill, useSlashPicker } from "./skill-bar";
+import { SlashList, useCommandSkill, useSlashPicker } from "./skill-bar";
+import { SkillChip, SkillChipError, useSkillChip } from "./skill-chip";
 import { SubjectBar, useSubject } from "./subject-bar";
 
 const STICK_PX = 48; // within this of the bottom, new lines keep the view at the bottom
@@ -123,6 +124,7 @@ export function ChatThread({
   const choice = useChatModel();
 
   const commandSkill = useCommandSkill(assistant.threadId);
+  const skillChip = useSkillChip(assistant, t);
 
   /** Sends `text` as the PO's message; false when nothing was sent (empty, or a turn still running). */
   function send(text: string): boolean {
@@ -218,7 +220,6 @@ export function ChatThread({
       </p>
 
       <form onSubmit={submit} className="border-t p-3" hidden={readOnly}>
-        <SkillBanner assistant={assistant} t={t} />
         <SubjectBar subject={subject} selection={selection} onDismissScreen={onClearSelection} t={t} />
         {/* Violet: this is where the PO talks to the model. Focused, a 2 px violet line (6:1 on white) and a light halo. */}
         <div className="rounded-xl border bg-background transition-[border-color,box-shadow] focus-within:border-ai focus-within:shadow-[0_0_0_1px_var(--ai),0_0_0_4px_var(--ai-muted)]">
@@ -239,10 +240,14 @@ export function ChatThread({
             }}
             t={t}
           />
-          {/* One row inside the frame, as in Claude Code: the model on the left; the tokens, then send or stop. */}
+          {/* One row inside the frame, as in Claude Code: the model and the skill on the left; the tokens, then send or stop. */}
           <div className="flex items-center gap-2 px-2 pb-2">
-            <div className="flex min-w-0 flex-1 items-center">
-              <ModelControl />
+            <div className="flex min-w-0 flex-1 items-center gap-1.5">
+              {/* The model keeps its words; the skill's title is the one cut when the window is narrow. */}
+              <div className="flex shrink-0">
+                <ModelControl />
+              </div>
+              <SkillChip chip={skillChip} t={t} />
             </div>
             <TokenControl entries={entries} />
             {running ? (
@@ -263,6 +268,7 @@ export function ChatThread({
             )}
           </div>
         </div>
+        <SkillChipError chip={skillChip} />
         {/* The keys, below the frame: one quiet line, cut when narrow (whole in its title), only read out on a phone. */}
         <p id={HINT_ID} title={keys} className="mt-1.5 truncate px-1 text-[11px] text-muted-foreground max-sm:sr-only">
           {keys}
