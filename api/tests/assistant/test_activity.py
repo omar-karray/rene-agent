@@ -8,6 +8,7 @@ from datetime import timedelta
 from zoneinfo import ZoneInfo
 
 import pytest
+from langchain_core.messages import AIMessage, HumanMessage
 
 from app.activity.log import ActivityQuery
 from app.assistant.graph.state import AssistantContext
@@ -370,6 +371,34 @@ def test_the_second_turn_reads_what_happened_since_the_first() -> None:
     assert log.windows[-1].after_id == 1  # « since my last message »: the mark the turn started from
     (_, second) = chat.answers()
     assert second["fallback"] is False and second["text"].startswith("5 retours")
+
+
+def test_et_maintenant_after_a_push_from_the_stories_page_knows_the_push() -> None:
+    """L7.3 (rev 2 layer 3): the PO sent a story to Plane from the Stories page, the chat open. On their next
+    message René's two calls read the push as code's note beside it (`<activite>`), never as words of his,
+    and the answer may cite the story."""
+    log = feed(event(1, "run.finished", run_id=3, graph="analyze"))
+    pushed = "story US-7 envoyée dans Plane (REQ-34)"
+    chat = AwareChat(
+        log,
+        STOP,
+        STOP,
+        answer_json("Bonjour !"),
+        STOP,
+        STOP,
+        answer_json("[US-7](US-7) est partie dans Plane : la story suivante attend sa rédaction."),
+    )
+    chat.ask("Bonjour")
+    log.events.append(event(2, "story.pushed", "po", refs=("US-7", "REQ-34"), plane_ref="CAD-12"))
+
+    chat.ask("et maintenant ?")
+
+    assert pushed in chat.block_seen(3, "activite") and pushed in chat.block_seen(5, "activite")
+    seen = chat.model.seen[3]
+    assert any(pushed in str(m.content) for m in seen if isinstance(m, HumanMessage))
+    assert not any(pushed in str(m.content) for m in seen if isinstance(m, AIMessage))
+    (_, said) = chat.answers()
+    assert said["fallback"] is False and {"type": "story", "id": 7} in said["refs"]
 
 
 def test_the_answer_may_write_the_figures_code_counted() -> None:

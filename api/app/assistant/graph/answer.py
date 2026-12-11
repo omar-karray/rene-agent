@@ -3,7 +3,9 @@
 The answer is a structured call (`Answer`, json_schema, `LLMRouter.stream_structured`): tokens are the growing
 `reponse`, sent as monotonic prefixes only. `AnswerCheck` refuses it with French reasons for one retry (a
 `reset` event), then code asks a short question built from the turn's objects (ADR-091), the tools' lines
-folded under it. Links to objects the turn never read are removed before each check, their words kept.
+folded under it; when the last attempt announced a change or a story the turn's tools did not make, code
+says so instead (« Je n'ai encore rien changé : … », rev 2 rule 3, `answers/promises.py`), and records the
+story it offers. Links to objects the turn never read are removed before each check, their words kept.
 Every model call of the turn keeps the tokens its provider reported; after the model's answer, `usage` sums
 them (null when any call reported none). A fallback is code's: no `usage`.
 """
@@ -16,7 +18,14 @@ from langchain_core.messages import BaseMessage
 from app.assistant.answers.answer import Answer
 from app.assistant.answers.check import AnswerCheck
 from app.assistant.answers.evidence import allowed_figures, citable, key_labels, section_names
-from app.assistant.answers.fallback import clarifying_question, fallback_details, figures_read, turn_objects
+from app.assistant.answers.fallback import (
+    clarifying_question,
+    fallback_details,
+    figures_read,
+    nothing_changed,
+    turn_objects,
+)
+from app.assistant.answers.promises import changes_made
 from app.assistant.graph.binding import active_skill
 from app.assistant.graph.events import say, status
 from app.assistant.graph.hints import asks_to_compute
@@ -86,14 +95,18 @@ async def _bugs(ctx: AssistantContext, state: AssistantState) -> frozenset[int]:
 
 async def _fallback(
     ctx: AssistantContext, state: AssistantState, checker: AnswerCheck, seen: Mapping[str, Sequence[int]]
-) -> Answer:
-    """Code's answer when both attempts were refused: the figures read when the PO asked René to compute and
-    the refusal was a figure no data gave (ADR-099), else the short question of owner rule B."""
+) -> tuple[Answer, int | None]:
+    """Code's answer when both attempts were refused, and the request a story was offered for (None: no
+    offer): what is true when the last one announced what no tool made (rev 2, `nothing_changed`); the
+    figures read when the PO asked René to compute and the refusal was a figure no data gave (ADR-099); else
+    the short question of owner rule B."""
     refused = checker.refused
+    if refused is not None and refused.unbacked:
+        return nothing_changed(state, refused.unbacked, seen)
     computed = refused is not None and bool(refused.invented) and asks_to_compute(state["question"])
     if computed and (read := figures_read(state, seen)) is not None:
-        return read
-    return clarifying_question(state, await _bugs(ctx, state), seen)
+        return read, None
+    return clarifying_question(state, await _bugs(ctx, state), seen), None
 
 
 async def answer(state: AssistantState, runtime: Context) -> AssistantState:
@@ -106,11 +119,17 @@ async def answer(state: AssistantState, runtime: Context) -> AssistantState:
     spent = list(state.get("spent", []))
     view, report = answer_view(state, ctx.demo_now, ctx.budget, skill=active_skill(state, ctx.toolset))
     log_budget(report, ctx.run_id)
-    # A drafted story's card is the story: the answer only introduces it.
-    checker = AnswerCheck(seen, allowed, sections, story_shown=state.get("drafted", False))
+    # A drafted story's card is the story: the answer only introduces it. What it announces, the turn's
+    # tools made (rev 2 rule 3).
+    made = changes_made(state)
+    checker = AnswerCheck(seen, allowed, sections, story_shown=state.get("drafted", False), made=made)
     refused: list[str] = []
     result, sent = await _streamed(ctx, view, checker, spent, refused)
-    final = result.value if result is not None else await _fallback(ctx, state, checker, seen)
+    offered: int | None = None  # a story code's own line offers (`nothing_changed`): their « oui » drafts it
+    if result is not None:
+        final = result.value
+    else:
+        final, offered = await _fallback(ctx, state, checker, seen)
     # « Nom(ACC-05) » made the link it means, by code, once the check passed (a fallback is code's own text)
     if result is not None:
         final = final.model_copy(update={"reponse": linked_names(final.reponse, key_labels(state))})
@@ -135,4 +154,5 @@ async def answer(state: AssistantState, runtime: Context) -> AssistantState:
     # A fallback is code's: no model answer to count.
     usage = None if result is None else turn_usage(spent, ctx.budget.window)
     said = await say(ctx, state["turn"], shown, usage)
-    return {**said, "budget_log": [*state.get("budget_log", []), report]}
+    out: AssistantState = {**said, "budget_log": [*state.get("budget_log", []), report]}
+    return {**out, "offered_draft": offered} if offered is not None else out

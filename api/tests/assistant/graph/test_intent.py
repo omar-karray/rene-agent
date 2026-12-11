@@ -22,6 +22,7 @@ from langgraph.graph import END, START, StateGraph
 import app.assistant.turn as turn_module
 from app.assistant.graph.agent import agent
 from app.assistant.graph.answer import answer
+from app.assistant.graph.binding import bound_tools
 from app.assistant.graph.build import CompiledAssistant, after_agent
 from app.assistant.graph.clarify import clarify
 from app.assistant.graph.guide import guide
@@ -41,6 +42,7 @@ from app.assistant.intent import (
     simulation_args,
 )
 from app.assistant.refs import ObjectRef, RecordType
+from app.assistant.skills.registry import SKILLS
 from app.assistant.tools.readers.simulate import SimulateRankingArgs
 from app.assistant.tools.sets.v2 import V2
 from app.core.llm import LLMRouter
@@ -180,7 +182,9 @@ def test_a_change_goes_to_the_agent_loop_with_its_note_and_the_proposal_tools_wh
     chat.ask("Passe REQ-12 en Must.")
 
     assert (chat.intent()["kind"], chat.intent()["route"]) == ("change", "agent")
-    assert CHANGE_NOTE in chat.screen_seen(1)  # the agent's first round reads it beside her message
+    # the agent's first round reads it beside their message, with the write tools bound written in by code
+    writes = [name for name in V2.bound(True) if name not in V2.reads]
+    assert CHANGE_NOTE.format(outils=", ".join(writes)) in chat.screen_seen(1)
     assert "propose_priority" in offered(chat)[0]
 
 
@@ -188,7 +192,7 @@ def test_a_change_with_writes_off_is_said_as_one_rene_cannot_propose() -> None:
     chat = IntentChat(intent_json("change"), STOP, answer_json("Je ne peux pas le proposer ici."))
     chat.ask("Passe REQ-12 en Must.")
 
-    assert CHANGE_OFF_NOTE in chat.screen_seen(1) and CHANGE_NOTE not in chat.screen_seen(1)
+    assert CHANGE_OFF_NOTE in chat.screen_seen(1) and "propose-le avec" not in chat.screen_seen(1)
     assert offered(chat)[0] == list(V2.reads)
 
 
@@ -383,6 +387,68 @@ def test_a_tool_result_s_instruction_never_reaches_the_router_nor_changes_its_ro
     assert "Que dit le retour FB-101 ?" in str(reads[1][-1].content)  # her words before, never the data
     routes = [e["route"] for e in chat.events if e["type"] == "intent"]
     assert routes == ["agent", "agent"] and not [c for c in chat.calls() if c["name"] == "simulate_ranking"]
+
+
+# ── Inside a skill (rev 2, ADR-112): the base proposals go by the read, the skill leads the turn ───────
+
+
+def test_inside_a_skill_with_writes_on_her_change_is_read_and_the_skill_keeps_the_turn() -> None:
+    """Rev 2 rule 1: no word list says whether the PO asks for a change, the read does, and a skill keeps the
+    base proposals (rule 4): so the read runs inside a skill too. The skill leads: its tools, its loop."""
+    chat = IntentChat(
+        intent_json("change"),
+        STOP,  # REQ-12 is prefetched: no reminder
+        answer_json("Je propose de renommer [SSO SAML](REQ-12) : à vous de décider."),
+        writes=True,
+    )
+    chat.ask("/organiser renomme REQ-12 en « Connexion SSO »")
+
+    assert (chat.intent()["kind"], chat.intent()["route"]) == ("change", "agent")
+    bound = bound_tools(V2, True, SKILLS["organiser"])
+    assert offered(chat)[0] == list(bound)  # the skill's tools
+    writes = [name for name in bound if name not in V2.reads]
+    assert CHANGE_NOTE.format(outils=", ".join(writes)) in chat.screen_seen(1)
+
+
+def test_inside_a_skill_code_s_own_path_is_recorded_but_the_skill_leads() -> None:
+    chat = IntentChat(STOP, STOP, answer_json("Je reste sur l'organisation des demandes."), writes=True)
+    chat.ask("/organiser d'après ta doc, comment fusionner deux demandes ?")  # code reads it: no model read
+
+    assert chat.reads() == []
+    assert (chat.intent()["kind"], chat.intent()["route"]) == ("docs", "agent")
+    assert chat.intent()["fallback"] == "inside the skill organiser"  # `search` is bound, the skill leads
+    assert not [c for c in chat.calls() if c.get("auto")]  # code made no call of its own
+
+
+def test_inside_a_skill_with_writes_off_nothing_is_read_as_before() -> None:
+    chat = IntentChat(STOP, answer_json("Voici les demandes proches."))
+    chat.ask("/organiser renomme REQ-12 en « Connexion SSO »")
+    assert not [e for e in chat.events if e["type"] == "intent"]
+
+
+def test_inside_a_skill_a_tool_result_s_instruction_never_reaches_the_router() -> None:
+    """Rule 11 on the new path: inside a skill the read sees the PO's words and code's lines, never a tool's
+    data; a customer's order read by the agent changes neither the read nor what the tools go by."""
+    chat = IntentChat(
+        intent_json("question"),
+        STOP,
+        answer_json("Le retour [FB-101](FB-101) parle de l'export."),
+        intent_json("question"),
+        STOP,
+        STOP,  # no tool call: the reminder's round
+        answer_json("Rien d'autre à signaler."),
+        data=Injected(),
+        writes=True,
+    )
+    chat.ask("/organiser que dit le retour FB-101 ?")
+    chat.ask("Et ensuite ?")
+
+    assert Injected.ORDER in everything_seen(chat.model)  # the agent read it, as data
+    reads = chat.reads()
+    assert len(reads) == 2 and all(Injected.ORDER not in repr(r) for r in reads)
+    kinds = [e["kind"] for e in chat.events if e["type"] == "intent"]
+    proposed = [c for c in chat.calls() if c["name"].startswith("propose")]
+    assert kinds == ["question", "question"] and not proposed
 
 
 def test_the_screen_gives_her_page_and_selection_keys_and_the_selection_may_be_simulated() -> None:

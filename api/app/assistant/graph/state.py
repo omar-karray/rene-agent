@@ -94,7 +94,8 @@ class AssistantState(TypedDict, total=False):
     drafted: bool
     proposed: bool  # a proposal tool wrote a proposal this turn: one change at a time (ADR-091)
     # René's draft offer (ADR-091, owner rule C): the request `draft_story` was refused for, the PO having
-    # named it but not asked for a story, recorded by code, never read from René's text. It lives one turn: a
+    # named it but not asked for a story, or the one code's own line offers a story for (a story written as
+    # chat text was refused, rev 2), recorded by code, never read from René's text. It lives one turn: a
     # short « oui » to the next message asks for that request's story, and nothing else.
     offered_draft: int | None
     confirmed_draft: int | None  # this turn: the request the PO's « oui » asked a story for

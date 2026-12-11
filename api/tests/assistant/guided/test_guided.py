@@ -14,7 +14,7 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from langchain_core.messages import AIMessage
+from langchain_core.messages import AIMessage, HumanMessage
 
 from app.analysis.guided import session
 from app.analysis.guided.graph import GuidedContext
@@ -24,6 +24,7 @@ from app.assistant.graph.build import GRAPH
 from app.assistant.graph.state import AssistantContext
 from app.assistant.guided.moves import GuidedButton, Step, session_word, step_of
 from app.assistant.guided.port import SessionPort
+from app.assistant.memory.history import CODE_SAID
 from app.assistant.refs import ObjectRef
 from app.assistant.skills.registry import SKILLS
 from app.assistant.tools.sets.toolset import SKILL_TOOLS, WRITE_TOOLS
@@ -206,7 +207,7 @@ def test_a_free_question_is_rene_s_the_session_waits_and_he_is_told_where_it_sta
     note = chat.screen_seen(0)
     assert "analyse guidée" in note and "Retour 1 sur 5 · FB-1" in note
     assert f"proposition {waiting.proposal_id} en attente de la PO : créer la demande" in note
-    assert "« Analyser les retours » (/analyser, version 1)" in chat.system_seen(0)
+    assert "« Analyser les retours » (/analyser, version 2)" in chat.system_seen(0)
     assert "guided" not in chat.answers()[-1]  # René's answer, violet, his chip
     after = run(session.session_view(chat.world.ctx))
     assert (after.status, after.proposal_id) == ("waiting", waiting.proposal_id)  # nothing moved
@@ -467,7 +468,6 @@ def test_reanalyser_typed_or_pressed_reads_the_feedback_again() -> None:
 # ── Rev 2 layer 0: the beta's failures, expected to fail until their layer (strict: unmark them then) ────
 
 
-@pytest.mark.xfail(strict=True, reason="rev 2 layer 3: L2.1, code's lines reach the model as notes (ADR-112)")
 def test_code_s_lines_never_reach_the_model_as_its_own_words() -> None:
     """Thread 99da089d: René said « J'ai créé la nouvelle demande » with no tool call. The plan's hypothesis,
     « taught by the transcript », confirmed here: every line code writes for a guided step (« C'est fait : la
@@ -486,6 +486,8 @@ def test_code_s_lines_never_reach_the_model_as_its_own_words() -> None:
         str(m.content) for call in chat.model.seen for m in call if isinstance(m, AIMessage) and m.content
     ]
     assert code_lines and not set(code_lines) & set(said_by_the_model)
+    notes = [str(m.content) for m in chat.model.seen[0] if isinstance(m, HumanMessage)]
+    assert any(f"{CODE_SAID}{code_lines[1]}" in note for note in notes)  # a note under « oui »
 
 
 def run(coroutine: Any) -> Any:
