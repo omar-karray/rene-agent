@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Check, ChevronDown, Copy, History, LoaderCircle, Settings2, type LucideIcon } from "lucide-react";
+import { Check, ChevronDown, Copy, History, LoaderCircle, type LucideIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -93,7 +93,7 @@ export function SetMenu({
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger asChild>
           <Button size="sm" variant="outline" aria-live="polite">
-            {busy ? <LoaderCircle className="animate-spin" aria-hidden /> : copied ? <Check aria-hidden /> : <Settings2 aria-hidden />}
+            {busy ? <LoaderCircle className="animate-spin" aria-hidden /> : copied ? <Check aria-hidden /> : null}
             {copied ? W.copied(copied) : duplicate.isPending ? W.duplicating : running ? running.pendingLabel : W.trigger}
             <ChevronDown aria-hidden />
           </Button>

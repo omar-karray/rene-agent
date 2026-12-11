@@ -21,7 +21,7 @@ export const metadata: Metadata = {
 export default function ConsoleLayout({ children }: LayoutProps<"/console">) {
   return (
     <Providers>
-      <div lang="en" className="flex min-h-full flex-1 flex-col bg-canvas">
+      <div lang="en" data-console className="flex min-h-full flex-1 flex-col bg-canvas">
         <header className="sticky top-0 z-30 border-b bg-background/85 backdrop-blur-md backdrop-saturate-150 supports-[backdrop-filter]:bg-background/70">
           <div className="mx-auto flex h-14 w-full max-w-7xl items-center gap-4 px-6 lg:gap-7">
             <ConsoleMark />

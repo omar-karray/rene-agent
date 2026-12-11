@@ -57,8 +57,8 @@ export function RunOptionsButton({
     <Popover>
       <PopoverTrigger asChild>
         <ActionHint hint={changed ? W.changed : W.title}>
-          <Button size="icon-sm" variant={changed ? "secondary" : "ghost"} aria-label={W.label(name)}>
-            <SlidersHorizontal aria-hidden />
+          <Button size="sm" variant={changed ? "secondary" : "ghost"} aria-label={W.label(name)}>
+            <SlidersHorizontal aria-hidden /> {W.short}
           </Button>
         </ActionHint>
       </PopoverTrigger>

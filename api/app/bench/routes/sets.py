@@ -13,6 +13,10 @@ The sets:
 - `DELETE /sets/{set}/questions/{question}` → 204: a question removed (422 while another follows it, or for
   the last one).
 - `PUT /sets/{set}/folder {folder}`: the set moved (null: out of any folder).
+- `POST /sets/move {sets, folder}` → the sets' summaries: several sets moved at once (the manager's drag and
+  drop, « Move to… » on a selection); `POST /sets/delete {sets}` → 204: several deleted. Both check every set
+  first (404 for one unknown, 409 for a lead's set or, on delete, one a session uses) and change none on a
+  refusal; 422 for an empty list or a set named twice.
 - `PUT /sets/{set}/questions/{question}` (`ThreadNote`): the conversation the PO asked the question in, or
   null to clear it; its form is the target's (422).
 - `PUT /sets/{set}/title` (`TitleNote`): the owner's title (one line, at most 80 characters), or null to
@@ -74,6 +78,7 @@ from app.bench.sets.editing import EditRefused, SetEdit, edited_set, remove_ques
 from app.bench.sets.files import (
     FolderRefused,
     delete_set,
+    folder_name,
     folder_of,
     list_folders,
     located_sets,
@@ -203,6 +208,62 @@ async def move(set_id: str, body: FolderMove, directory: SetsDir) -> SetSummary:
     except FolderRefused as e:
         raise _folder(e) from e
     return _summary(directory, current)
+
+
+BATCH_SETS = 200  # far above any folder's sets: a bound, not a limit the PO meets
+
+
+class SetBatch(BaseModel):
+    sets: list[str] = Field(min_length=1, max_length=BATCH_SETS, description="The sets' ids, each once")
+
+    @field_validator("sets")
+    @classmethod
+    def _once(cls, value: list[str]) -> list[str]:
+        if len(set(value)) != len(value):
+            raise ValueError("a set is named twice")
+        return value
+
+
+class BatchMove(SetBatch):
+    folder: str | None = Field(description="The folder they go to; null: out of any")
+
+
+def _writable_all(directory: Path, set_ids: list[str]) -> None:
+    """Every set exists (404) and may change (409 names those that may not), before anything is written."""
+    locked = [s for s in set_ids if refusal(set_or_404(directory, s)) is not None]
+    if locked:
+        raise HTTPException(
+            status_code=409, detail=f"the lead's sets stay where they are: {', '.join(locked)}"
+        )
+
+
+@router.post("/sets/move")
+async def move_many(body: BatchMove, directory: SetsDir) -> list[SetSummary]:
+    """Several sets moved to one folder (the manager's drop, « Move to… » on a selection): all or none."""
+    _writable_all(directory, body.sets)
+    try:
+        if body.folder is not None and folder_name(body.folder) not in list_folders(directory):
+            raise FolderRefused(404, f"no folder {body.folder!r}")
+        for set_id in body.sets:
+            move_set(directory, set_id, body.folder)
+    except FolderRefused as e:
+        raise _folder(e) from e
+    return [_summary(directory, set_or_404(directory, s)) for s in body.sets]
+
+
+@router.post("/sets/delete", status_code=204)
+async def delete_many(body: SetBatch, directory: SetsDir, store: Store) -> Response:
+    """Several sets deleted (« 3 selected · Delete »): all or none; refused while a session uses one."""
+    _writable_all(directory, body.sets)
+    used = [s for s in body.sets if await store.sessions(SessionFilter(set_id=s))]
+    if used:
+        raise HTTPException(
+            status_code=409,
+            detail=f"sessions use {', '.join(used)}: delete them in « Edit sessions » first",
+        )
+    for set_id in body.sets:
+        delete_set(directory, set_id)
+    return Response(status_code=204)
 
 
 class ThreadNote(BaseModel):

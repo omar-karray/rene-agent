@@ -1,37 +1,42 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowDown, ArrowUp, Copy, LoaderCircle, Lock, Plus, Save, Trash2 } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Textarea } from "@/components/ui/textarea";
 import { useCanAct } from "@/app/console/_components/can-act";
-import { READ_ONLY_TITLE } from "@/lib/account";
+import { Field, INPUT, SELECT, TEXTAREA } from "@/components/kit/console/fields";
+import { ModalFrame, type ModalSecondary } from "@/components/kit/console/modal";
+import { cn } from "@/lib/utils";
 import { BENCH } from "../dictionary";
-import { ActionHint } from "../action-hint";
-import { SETS_KEY, setsApi, TITLE_CHARS, type Draft, type Folder, type QuestionSet, type SetEdit, type SetSummary } from "./api";
+import { SETS_KEY, setName, setsApi, TITLE_CHARS, type Draft, type Folder, type QuestionSet, type SetEdit, type SetSummary } from "./api";
 import { FolderSelect } from "./folders";
-import { FormGrid, Row } from "./form-grid";
 import { useDuplicate } from "./set-menu";
 import { changed, draftOf, editOf, moved, newQuestion, nextId, type DraftQuestion, type SetDraft } from "./set-draft";
 
 /*
- * A set's form in the sets panel (owner, round 6: « the Edit set form moves into the panel as its edit view: same
- * fields, one Save »), in two uses. « Edit set » on a saved set: its name, its folder, its questions (words, layer,
- * what a right answer states and cites; reordered, removed, added), then Save once: the API checks the set whole and
- * writes it, or says plainly why not, here. The lead's sets open read-only with « Duplicate to edit »; a saved set
- * from a conversation keeps its questions. And a draft (a generation, a pasted file, a conversation): the same form,
- * every question editable, with « Save set » (`PUT /drafts/{id}`: checked by the system under test's `check_set`,
- * the refusal shown in place) and Discard. The expected facts are written one per line: « label = value » for a
- * figure, « type ids | label » for a cite.
+ * A set's form in the sets dialog (round 7: the console's modal standard, labels above, one input style, one primary
+ * per step), in two uses. « Edit set » on a saved set: its name, its folder, its questions (words, layer, what a right
+ * answer states and cites; moved, removed, added from each question's « ⋯ »), then « Save set » once: the API checks
+ * the set whole and writes it, or says plainly why, in the footer. The lead's sets open read-only with « Duplicate to
+ * edit » as the primary; a saved set from a conversation keeps its questions. And a draft (a generation, a pasted
+ * file, a conversation): the same form, every question editable, « Save set » (`PUT /drafts/{id}`) and « Discard
+ * draft » on the footer's left. The expected facts are written one per line: « label = value » for a figure, « type
+ * ids | label » for a cite.
  */
 
 const W = BENCH.sets.edit;
-const FIELD = "min-h-0 font-mono text-xs field-sizing-content";
+const V = BENCH.sets.views;
 export const DRAFT_KEY = (id: string) => [...SETS_KEY, "draft", id] as const;
+const SMALL = "h-7 text-xs md:text-xs";
 
 /** A layer a question may take, as the system under test names it. */
 export type LayerOption = { id: string; label: string };
@@ -39,18 +44,13 @@ export type LayerOption = { id: string; label: string };
 function LayerSelect({ id, value, layers, onChange, disabled }: { id: string; value: string; layers: LayerOption[]; onChange: (v: string) => void; disabled: boolean }) {
   const options = layers.some((l) => l.id === value) ? layers : [{ id: value, label: value }, ...layers];
   return (
-    <Select value={value} onValueChange={onChange} disabled={disabled}>
-      <SelectTrigger size="sm" aria-label={W.layer(id)} className="h-6 min-w-28 text-[11px]">
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        {options.map((l) => (
-          <SelectItem key={l.id} value={l.id} className="text-xs">
-            {l.label}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+    <select aria-label={W.layer(id)} value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)} className={cn(SELECT, SMALL, "w-auto min-w-28")}>
+      {options.map((l) => (
+        <option key={l.id} value={l.id}>
+          {l.label}
+        </option>
+      ))}
+    </select>
   );
 }
 
@@ -61,7 +61,7 @@ function Recorded({ value }: { value: unknown }) {
   return <span className={status === "done" ? "text-muted-foreground" : "text-warn"}>{status === "done" ? W.answered : W.notAnswered(status)}</span>;
 }
 
-function QuestionRow({
+function QuestionCard({
   d,
   index,
   count,
@@ -82,79 +82,101 @@ function QuestionRow({
 }) {
   const id = d.question.id;
   return (
-    <li className="space-y-1.5 rounded-lg border p-2">
+    <li className="space-y-2 rounded-lg border p-3" data-question={id}>
       <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
         <span className="font-mono text-foreground">{id}</span>
         <LayerSelect id={id} value={d.question.layer} layers={layers} disabled={locked} onChange={(layer) => onChange({ ...d, question: { ...d.question, layer } })} />
         {d.question.follows && <span>{W.follows(d.question.follows)}</span>}
         <Recorded value={d.question.recorded} />
-        <span className="ml-auto flex gap-0.5">
-          <ActionHint hint={W.up(id)} wrap>
-            <Button size="icon-xs" variant="ghost" aria-label={W.up(id)} disabled={locked || index === 0} onClick={() => onMove(-1)}>
-              <ArrowUp aria-hidden />
-            </Button>
-          </ActionHint>
-          <ActionHint hint={W.down(id)} wrap>
-            <Button size="icon-xs" variant="ghost" aria-label={W.down(id)} disabled={locked || index === count - 1} onClick={() => onMove(1)}>
-              <ArrowDown aria-hidden />
-            </Button>
-          </ActionHint>
-          <ActionHint hint={W.remove(id)} wrap>
-            <Button size="icon-xs" variant="ghost" aria-label={W.remove(id)} disabled={locked || count === 1} onClick={onRemove}>
-              <Trash2 aria-hidden />
-            </Button>
-          </ActionHint>
-        </span>
+        {!locked && (
+          <DropdownMenu modal={false}>
+            <DropdownMenuTrigger asChild>
+              <Button type="button" size="xs" variant="ghost" className="ml-auto px-1.5 text-muted-foreground" aria-label={W.actions(id)}>
+                ⋯
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="min-w-36">
+              <DropdownMenuItem disabled={index === 0} onSelect={() => onMove(-1)}>
+                {W.up}
+              </DropdownMenuItem>
+              <DropdownMenuItem disabled={index === count - 1} onSelect={() => onMove(1)}>
+                {W.down}
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem disabled={count === 1} className="text-bad focus:text-bad" onSelect={onRemove}>
+                {W.remove}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
       </div>
-      <Textarea
+      <textarea
         lang="fr"
         value={d.text}
         readOnly={locked}
         onChange={(e) => onChange({ ...d, text: e.target.value })}
         aria-label={W.question(id)}
-        className="min-h-0 text-sm field-sizing-content"
+        className={cn(INPUT, "h-auto min-h-0 w-full resize-none py-1.5 field-sizing-content")}
       />
-      <div className="grid gap-2 sm:grid-cols-2">
-        <Textarea
-          value={d.figures}
-          readOnly={locked}
-          onChange={(e) => onChange({ ...d, figures: e.target.value })}
-          aria-label={W.figures(id)}
-          placeholder={W.figuresPlaceholder}
-          className={FIELD}
-        />
-        <Textarea
-          value={d.cites}
-          readOnly={locked}
-          onChange={(e) => onChange({ ...d, cites: e.target.value })}
-          aria-label={W.cites(id)}
-          placeholder={W.citesPlaceholder}
-          className={FIELD}
-        />
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label={W.figuresLabel}>
+          {(control) => (
+            <textarea
+              {...control}
+              value={d.figures}
+              readOnly={locked}
+              onChange={(e) => onChange({ ...d, figures: e.target.value })}
+              placeholder={W.figuresPlaceholder}
+              className={cn(TEXTAREA, "min-h-9 resize-none field-sizing-content")}
+            />
+          )}
+        </Field>
+        <Field label={W.citesLabel}>
+          {(control) => (
+            <textarea
+              {...control}
+              value={d.cites}
+              readOnly={locked}
+              onChange={(e) => onChange({ ...d, cites: e.target.value })}
+              placeholder={W.citesPlaceholder}
+              className={cn(TEXTAREA, "min-h-9 resize-none field-sizing-content")}
+            />
+          )}
+        </Field>
       </div>
     </li>
   );
 }
 
-function NewQuestionForm({ draft, layers, onAdd }: { draft: SetDraft; layers: LayerOption[]; onAdd: (d: DraftQuestion) => void }) {
+function NewQuestion({ draft, layers, onAdd }: { draft: SetDraft; layers: LayerOption[]; onAdd: (d: DraftQuestion) => void }) {
   const [text, setText] = useState("");
   const [layer, setLayer] = useState(layers[0]?.id ?? draft.questions[0]?.question.layer ?? "objects");
   const [follows, setFollows] = useState("");
+  const add = () => {
+    if (!text.trim()) return;
+    onAdd(newQuestion(nextId(draft.questions), text.trim(), layer, follows || null));
+    setText("");
+    setFollows("");
+  };
   return (
-    <div className="space-y-1.5 rounded-lg border border-dashed p-2">
-      <Textarea
-        lang="fr"
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        aria-label={W.newQuestion}
-        placeholder={W.newQuestion}
-        className="min-h-0 text-sm field-sizing-content"
-      />
-      <div className="flex flex-wrap items-center gap-2 text-xs">
+    <div className="space-y-2 rounded-lg border border-dashed p-3">
+      <Field label={W.newQuestion}>
+        {(control) => (
+          <textarea
+            {...control}
+            lang="fr"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            placeholder={W.newPlaceholder}
+            className={cn(INPUT, "h-auto min-h-9 w-full resize-none py-1.5 field-sizing-content")}
+          />
+        )}
+      </Field>
+      <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
         <LayerSelect id={W.newQuestion} value={layer} layers={layers} disabled={false} onChange={setLayer} />
-        <label className="flex items-center gap-1.5 text-muted-foreground">
+        <label className="flex items-center gap-1.5">
           {W.followsLabel}
-          <select className="h-7 rounded-md border bg-background px-2 font-mono text-xs" value={follows} onChange={(e) => setFollows(e.target.value)}>
+          <select className={cn(SELECT, SMALL, "w-auto font-mono")} value={follows} onChange={(e) => setFollows(e.target.value)}>
             <option value="">{W.alone}</option>
             {draft.questions.map((q) => (
               <option key={q.question.id} value={q.question.id}>
@@ -163,17 +185,7 @@ function NewQuestionForm({ draft, layers, onAdd }: { draft: SetDraft; layers: La
             ))}
           </select>
         </label>
-        <Button
-          size="xs"
-          variant="outline"
-          className="ml-auto"
-          disabled={!text.trim()}
-          onClick={() => {
-            onAdd(newQuestion(nextId(draft.questions), text.trim(), layer, follows || null));
-            setText("");
-            setFollows("");
-          }}
-        >
+        <Button type="button" size="sm" variant="outline" className="ml-auto" disabled={!text.trim()} onClick={add}>
           <Plus aria-hidden /> {W.add}
         </Button>
       </div>
@@ -186,29 +198,12 @@ type Use =
   | { kind: "set"; summary: SetSummary | undefined; onDuplicated: (copy: SetSummary) => void }
   | { kind: "draft"; draft: Draft; onDiscarded: () => void };
 
-function SetEditorForm({
-  qs,
-  folder,
-  use,
-  folders,
-  layers,
-  details,
-  onSaved,
-  onCancel,
-}: {
-  qs: QuestionSet;
-  folder: string | null;
-  use: Use;
-  folders: Folder[];
-  layers: LayerOption[];
-  details?: ReactNode;
-  onSaved: (saved: SetSummary) => void;
-  onCancel: () => void;
-}) {
+/** The form's state and its writes: the draft as edited, Save, Duplicate (the lead's), Discard (a draft's). */
+function useSetEditor(qs: QuestionSet, folder: string | null, use: Use, onSaved: (saved: SetSummary) => void) {
   const queryClient = useQueryClient();
   const canAct = useCanAct();
   const [draft, setDraft] = useState<SetDraft>(() => draftOf(qs, folder));
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<Error | null>(null);
   const isDraft = use.kind === "draft";
   const lead = use.kind === "set" && (use.summary?.read_only ?? false);
   const locked = lead || !canAct;
@@ -223,7 +218,7 @@ function SetEditorForm({
       void queryClient.invalidateQueries({ queryKey: ["bench"] });
       onSaved(saved);
     },
-    onError: (e) => setError(e.message),
+    onError: setError,
   });
   const discard = useMutation({
     mutationFn: () => setsApi.discardDraft(qs.set),
@@ -233,118 +228,109 @@ function SetEditorForm({
       if (use.kind === "draft") use.onDiscarded();
     },
   });
-  const dirty = isDraft || changed(draft, qs, folder);
-  const setQuestions = (questions: DraftQuestion[]) => {
-    setDraft({ ...draft, questions });
+  const update = (next: SetDraft) => {
+    setDraft(next);
     setError(null);
   };
   const submit = () => {
-    let edit: SetEdit;
     try {
-      edit = editOf(draft);
+      save.mutate(editOf(draft));
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-      return;
+      setError(e instanceof Error ? e : new Error(String(e)));
     }
-    save.mutate(edit);
   };
-  const busy = save.isPending || discard.isPending;
+  return {
+    draft,
+    update,
+    isDraft,
+    lead,
+    locked,
+    questionsLocked,
+    dirty: isDraft || changed(draft, qs, folder),
+    submit,
+    save,
+    duplicate,
+    discard,
+    error: error ?? duplicate.error ?? discard.error ?? null,
+  };
+}
+
+type Editor = ReturnType<typeof useSetEditor>;
+
+function EditorBody({ e, qs, folders, layers, notes, details }: { e: Editor; qs: QuestionSet; folders: Folder[]; layers: LayerOption[]; notes?: ReactNode; details?: ReactNode }) {
+  const { draft, update } = e;
+  const setQuestions = (questions: DraftQuestion[]) => update({ ...draft, questions });
   return (
-    <div className="space-y-4">
-      {lead && (
-        <p className="flex items-center gap-2 rounded-md border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
-          <Lock aria-hidden className="size-3.5 shrink-0" /> {W.readOnly}
-          <ActionHint hint={!canAct ? READ_ONLY_TITLE : undefined} wrap>
-            <Button size="xs" variant="outline" className="ml-auto" disabled={!canAct || duplicate.isPending} onClick={() => duplicate.mutate()}>
-              {duplicate.isPending ? <LoaderCircle className="animate-spin" aria-hidden /> : <Copy aria-hidden />} {W.duplicate}
-            </Button>
-          </ActionHint>
-        </p>
-      )}
-      {!isDraft && qs.from_thread && !lead && <p className="text-xs text-muted-foreground">{W.conversation}</p>}
-      {isDraft &&
-        use.draft.notes.map((note) => (
-          <p key={note} className="text-xs text-warn">
-            {note}
-          </p>
-        ))}
-      <FormGrid>
-        <Row label={W.name}>
-          <Input
-            lang="fr"
-            value={draft.title}
-            maxLength={TITLE_CHARS}
-            readOnly={locked}
-            aria-label={W.name}
-            placeholder={W.namePlaceholder}
-            onChange={(e) => setDraft({ ...draft, title: e.target.value })}
-            className="h-8 text-sm"
-          />
-        </Row>
-        <Row label={W.folder}>
-          <FolderSelect folders={folders} value={draft.folder} disabled={locked} label={W.folder} onChange={(f) => setDraft({ ...draft, folder: f })} />
-        </Row>
-      </FormGrid>
-      <p className="text-[11px] tracking-wide text-muted-foreground uppercase">{W.questions(draft.questions.length)}</p>
-      <ol className="space-y-2">
-        {draft.questions.map((d, i) => (
-          <QuestionRow
-            key={d.question.id}
-            d={d}
-            index={i}
-            count={draft.questions.length}
-            layers={layers}
-            locked={questionsLocked}
-            onChange={(next) => setQuestions(draft.questions.map((x, j) => (j === i ? next : x)))}
-            onMove={(step) => setQuestions(moved(draft.questions, i, step))}
-            onRemove={() => setQuestions(draft.questions.filter((_, j) => j !== i))}
-          />
-        ))}
-      </ol>
-      {!questionsLocked && <NewQuestionForm draft={draft} layers={layers} onAdd={(d) => setQuestions([...draft.questions, d])} />}
+    <div className="space-y-5">
+      {e.lead && <p className="rounded-lg border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">{W.readOnly}</p>}
+      {!e.isDraft && qs.from_thread && !e.lead && <p className="text-xs text-muted-foreground">{W.conversation}</p>}
+      {notes}
+      <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_15rem]">
+        <Field label={W.name}>
+          {(control) => (
+            <input
+              {...control}
+              lang="fr"
+              value={draft.title}
+              maxLength={TITLE_CHARS}
+              readOnly={e.locked}
+              placeholder={W.namePlaceholder}
+              onChange={(ev) => update({ ...draft, title: ev.target.value })}
+              className={cn(INPUT, "w-full")}
+            />
+          )}
+        </Field>
+        <Field label={W.folder}>
+          {(control) => <FolderSelect control={control} folders={folders} value={draft.folder} disabled={e.locked} onChange={(f) => update({ ...draft, folder: f })} />}
+        </Field>
+      </div>
+      <section aria-label={W.questions(draft.questions.length)} className="space-y-2">
+        <h3 className="text-xs font-medium">{W.questions(draft.questions.length)}</h3>
+        <ol className="space-y-2">
+          {draft.questions.map((d, i) => (
+            <QuestionCard
+              key={d.question.id}
+              d={d}
+              index={i}
+              count={draft.questions.length}
+              layers={layers}
+              locked={e.questionsLocked}
+              onChange={(next) => setQuestions(draft.questions.map((x, j) => (j === i ? next : x)))}
+              onMove={(step) => setQuestions(moved(draft.questions, i, step))}
+              onRemove={() => setQuestions(draft.questions.filter((_, j) => j !== i))}
+            />
+          ))}
+        </ol>
+        {!e.questionsLocked && <NewQuestion draft={draft} layers={layers} onAdd={(d) => setQuestions([...draft.questions, d])} />}
+      </section>
       {details && (
         <details className="rounded-lg border px-3 py-2 text-xs">
           <summary className="cursor-pointer text-muted-foreground">{W.made}</summary>
           <div className="pt-2">{details}</div>
         </details>
       )}
-      {(error || duplicate.error || discard.error) && (
-        <div role="alert" className="space-y-1 text-xs text-bad">
-          <p>{W.refused}</p>
-          <pre className="max-h-40 overflow-auto font-mono whitespace-pre-wrap">{error ?? duplicate.error?.message ?? discard.error?.message}</pre>
-        </div>
-      )}
-      <footer className="sticky bottom-0 -mx-5 flex items-center justify-end gap-2 border-t bg-popover px-5 py-3">
-        {isDraft ? (
-          <ActionHint hint={W.discardHint} wrap>
-            <Button variant="ghost" className="mr-auto text-muted-foreground" disabled={busy} onClick={() => discard.mutate()}>
-              <Trash2 aria-hidden /> {W.discard}
-            </Button>
-          </ActionHint>
-        ) : null}
-        <Button variant="outline" onClick={onCancel}>
-          {BENCH.sets.cancel}
-        </Button>
-        {!lead && (
-          <ActionHint hint={!canAct ? READ_ONLY_TITLE : !dirty ? W.unchanged : undefined} wrap>
-            <Button disabled={locked || !dirty || busy} onClick={submit}>
-              {save.isPending ? <LoaderCircle className="animate-spin" aria-hidden /> : <Save aria-hidden />}
-              {save.isPending ? W.saving : isDraft ? W.saveSet : W.save}
-            </Button>
-          </ActionHint>
-        )}
-      </footer>
     </div>
   );
 }
 
-/** « Edit set » in the panel: the set, read once, then its form. */
+/** A view of the dialog still reading what it shows: its title, a skeleton, its primary waiting. */
+export function LoadingFrame({ title, secondary, onClose, error = null }: { title: string; secondary?: ModalSecondary; onClose: () => void; error?: string | null }) {
+  return (
+    <ModalFrame title={title} onClose={onClose} secondary={secondary} primary={{ label: W.saveSet, blocked: error ?? BENCH.common.loading, onSubmit: () => undefined }}>
+      {error ? <p className="text-sm text-bad">{error}</p> : <Skeleton className="h-48" />}
+    </ModalFrame>
+  );
+}
+
+/** « Edit set » in the dialog: the set, read once, then its form; the lead's read-only with « Duplicate to edit ». */
 export function SetEditView({
   setId,
   summary,
   folders,
   layers,
   details,
+  secondary,
+  onClose,
   onDone,
   onDuplicated,
 }: {
@@ -354,63 +340,144 @@ export function SetEditView({
   folders: Folder[];
   layers: LayerOption[];
   details?: ReactNode;
+  /** The footer's quiet action (« Back to sets », or Cancel). */
+  secondary?: ModalSecondary;
+  onClose: () => void;
   onDone: () => void;
-  /** « Duplicate to edit » wrote a copy: the panel opens it. */
+  /** « Duplicate to edit » wrote a copy: the dialog opens it. */
   onDuplicated: (copy: SetSummary) => void;
 }) {
   const qs = useQuery({ queryKey: [...SETS_KEY, "set", setId], queryFn: () => setsApi.set(setId) });
-  if (qs.error) return <p className="text-xs text-bad">{qs.error.message}</p>;
-  if (!qs.data) return <Skeleton className="h-48" />;
+  const name = summary ? setName(summary) : setId;
+  const title = summary?.read_only ? V.view(name) : V.edit(name);
+  if (!qs.data) return <LoadingFrame title={title} secondary={secondary} onClose={onClose} error={qs.error?.message} />;
   return (
-    <SetEditorForm
+    <SetEditForm
       key={qs.data.set}
+      title={title}
       qs={qs.data}
       folder={summary?.folder ?? null}
       use={{ kind: "set", summary, onDuplicated }}
       folders={folders}
       layers={layers}
       details={details}
+      secondary={secondary}
+      onClose={onClose}
       onSaved={onDone}
-      onCancel={onDone}
     />
   );
 }
 
-/** A draft in the panel: the same form, « Save set » and Discard. */
+function SetEditForm({
+  title,
+  qs,
+  folder,
+  use,
+  folders,
+  layers,
+  details,
+  secondary,
+  onClose,
+  onSaved,
+}: {
+  title: string;
+  qs: QuestionSet;
+  folder: string | null;
+  use: Use;
+  folders: Folder[];
+  layers: LayerOption[];
+  details?: ReactNode;
+  secondary?: ModalSecondary;
+  onClose: () => void;
+  onSaved: (saved: SetSummary) => void;
+}) {
+  const e = useSetEditor(qs, folder, use, onSaved);
+  const draft = use.kind === "draft" ? use.draft : null;
+  const primary = e.lead
+    ? { label: W.duplicate, pendingLabel: BENCH.sets.menu.duplicating, pending: e.duplicate.isPending, onSubmit: () => e.duplicate.mutate() }
+    : {
+        label: W.saveSet,
+        pendingLabel: W.saving,
+        pending: e.save.isPending,
+        blocked: e.dirty ? null : W.unchanged,
+        onSubmit: e.submit,
+      };
+  return (
+    <ModalFrame
+      title={title}
+      lead={draft ? V.draftLead : e.lead ? undefined : V.editLead}
+      onClose={onClose}
+      secondary={secondary}
+      error={e.error}
+      note={
+        draft && (
+          <Button type="button" size="sm" variant="ghost" className="-ml-2 text-muted-foreground" disabled={e.discard.isPending || e.save.isPending} onClick={() => e.discard.mutate()}>
+            {W.discard}
+          </Button>
+        )
+      }
+      primary={primary}
+    >
+      <EditorBody
+        e={e}
+        qs={qs}
+        folders={folders}
+        layers={layers}
+        details={details}
+        notes={
+          draft && (
+            <div className="space-y-1 text-xs">
+              <p className="text-muted-foreground">
+                <span className="mr-2 rounded border px-1.5 py-px">{W.origin[draft.origin] ?? draft.origin}</span>
+                <span className="font-mono">{draft.id}</span>
+              </p>
+              {draft.notes.map((note) => (
+                <p key={note} className="text-warn">
+                  {note}
+                </p>
+              ))}
+            </div>
+          )
+        }
+      />
+    </ModalFrame>
+  );
+}
+
+/** A draft in the dialog: the same form, « Save set », and « Discard draft » on the footer's left. */
 export function DraftView({
   draftId,
   folders,
   layers,
+  secondary,
+  onClose,
   onSaved,
   onClosed,
 }: {
   draftId: string;
   folders: Folder[];
   layers: LayerOption[];
+  secondary?: ModalSecondary;
+  onClose: () => void;
   /** « Save set » wrote it: the page opens it in the workbench. */
   onSaved: (saved: SetSummary) => void;
-  /** Discarded, or left: back to the list. */
+  /** Discarded: back where it came from. */
   onClosed: () => void;
 }) {
   const held = useQuery({ queryKey: DRAFT_KEY(draftId), queryFn: () => setsApi.draft(draftId), retry: false });
-  if (held.error) return <p className="text-xs text-bad">{W.lost}</p>;
-  if (!held.data) return <Skeleton className="h-48" />;
+  if (!held.data) return <LoadingFrame title={V.draft} secondary={secondary} onClose={onClose} error={held.error ? W.lost : null} />;
   return (
-    <div className="space-y-3">
-      <p className="text-xs text-muted-foreground">
-        <span className="mr-2 rounded border px-1 py-px font-mono text-[10px]">{W.origin[held.data.origin] ?? held.data.origin}</span>
-        <span className="font-mono">{held.data.id}</span>
-      </p>
-      <SetEditorForm
-        key={held.data.id}
-        qs={held.data.set}
-        folder={held.data.folder}
-        use={{ kind: "draft", draft: held.data, onDiscarded: onClosed }}
-        folders={folders}
-        layers={layers}
-        onSaved={onSaved}
-        onCancel={onClosed}
-      />
-    </div>
+    <SetEditForm
+      key={held.data.id}
+      title={V.draft}
+      qs={held.data.set}
+      folder={held.data.folder}
+      use={{ kind: "draft", draft: held.data, onDiscarded: onClosed }}
+      folders={folders}
+      layers={layers}
+      secondary={secondary}
+      onClose={onClose}
+      onSaved={onSaved}
+    />
   );
 }

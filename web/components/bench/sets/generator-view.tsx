@@ -1,35 +1,36 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, Eye, LoaderCircle, RotateCw, Sparkles } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { GEN_ACTION, GenModelChip } from "@/components/generated";
+import { GenModelChip } from "@/components/generated";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Field, INPUT, SELECT, type FieldControl } from "@/components/kit/console/fields";
+import { ActionHint } from "../action-hint";
+import { ModalFrame, type ModalSecondary } from "@/components/kit/console/modal";
 import { cn } from "@/lib/utils";
 import { BENCH } from "../dictionary";
-import { ActionHint } from "../action-hint";
 import { SETS_KEY, setsApi, type Folder, type GenerateRequest, type GeneratorView, type JobView, type ParamSpec, type PreviewCall, type PromptPreview } from "./api";
 import { FolderSelect } from "./folders";
-import { Fold, FormGrid, Row, Section } from "./form-grid";
+import { Fold, FormGrid, RANGE, Row, Section } from "./form-grid";
 
 /*
- * The generator, in the sets panel (owner, round 6: « made pro and épuré, labels aligned »), four numbered parts in
- * the console's form grid. 1 What to generate: the system under test's inputs (`inputs`, René's rows), and the folder
- * the draft lands in. 2 Model and parameters: the model that writes (each one that cannot write now says why) and
- * its parameters as the generator declares them, each a range and its number. 3 Prompt preview, folded: the calls
- * exactly as they will be sent (`POST /preview`: rendered on today's data, no model called), one message per role.
- * 4 Draft: « Generate a draft » starts the job, its progress inline (`progress`, drawn by the target); once it is
- * ready, the panel opens the draft to edit and save. Nothing is written before « Save set ».
+ * The generator, in the sets dialog (round 7: the console's modal standard, labels above, one primary), three numbered
+ * steps. 1 What to generate: the system under test's inputs (`inputs`, René's rows), and the folder the draft lands
+ * in. 2 Model and parameters: the model that writes (each one that cannot write now says why) and its parameters as
+ * the generator declares them, each a range and its number. 3 The prompt, folded: the calls exactly as they will be
+ * sent (`POST /preview`: rendered on today's data, no model called), one message per role. The footer's « Generate a
+ * draft » starts the job; its progress shows on top (drawn by the target), and once it is ready the dialog opens the
+ * draft to edit and save. Nothing is written before « Save set ».
  */
 
 const W = BENCH.sets.generator;
+const V = BENCH.sets.views;
 const ROLE_TONE: Record<string, string> = { system: "text-gen", user: "text-foreground", assistant: "text-muted-foreground" };
+const SEP = "\u0000";
 
 export const defaultParams = (specs: readonly ParamSpec[]) => Object.fromEntries(specs.map((p) => [p.name, p.default]));
-const optionKey = (provider: string, model: string) => `${provider}\u0000${model}`;
+const optionKey = (provider: string, model: string) => `${provider}${SEP}${model}`;
 const clamp = (p: ParamSpec, n: number) => Math.min(p.max, Math.max(p.min, p.integer ? Math.round(n) : n));
 
 function Call({ call }: { call: PreviewCall }) {
@@ -58,18 +59,13 @@ export function PromptView({ preview }: { preview: PromptPreview }) {
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
         <span>{W.calls(preview.questions.length)}</span>
-        <Select value={String(at)} onValueChange={(v) => setAt(Number(v))}>
-          <SelectTrigger size="sm" aria-label={W.call} className="ml-auto max-w-96 text-xs">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {calls.map((c, i) => (
-              <SelectItem key={i} value={String(i)} className="text-xs">
-                {label(c)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <select aria-label={W.call} value={String(at)} onChange={(e) => setAt(Number(e.target.value))} className={cn(SELECT, "ml-auto h-7 max-w-96 text-xs md:text-xs")}>
+          {calls.map((c, i) => (
+            <option key={i} value={String(i)}>
+              {label(c)}
+            </option>
+          ))}
+        </select>
       </div>
       {preview.shortfall.map((s) => (
         <p key={s.layer} className="text-xs text-warn">
@@ -93,9 +89,9 @@ function ParamField({ spec, value, onChange }: { spec: ParamSpec; value: number;
         value={value}
         aria-label={spec.label}
         onChange={(e) => onChange(clamp(spec, Number(e.target.value)))}
-        className="min-w-0 flex-1 accent-foreground"
+        className={cn(RANGE, "flex-1")}
       />
-      <Input
+      <input
         type="number"
         min={spec.min}
         max={spec.max}
@@ -106,13 +102,27 @@ function ParamField({ spec, value, onChange }: { spec: ParamSpec; value: number;
           const n = e.target.valueAsNumber;
           if (!Number.isNaN(n)) onChange(clamp(spec, n));
         }}
-        className="h-7 w-24 text-xs tabular-nums"
+        className={cn(INPUT, "h-7 w-24 text-xs tabular-nums md:text-xs")}
       />
     </div>
   );
 }
 
-/** The panel's generator view; its choices start afresh each time it opens. */
+function WriterSelect({ control, view, value, onChange }: { control: FieldControl; view: GeneratorView; value: string; onChange: (key: string) => void }) {
+  return (
+    <select {...control} value={value} onChange={(e) => onChange(e.target.value)} className={cn(SELECT, "w-full font-mono text-xs md:text-xs")}>
+      {view.models.map((m) => (
+        <option key={optionKey(m.provider, m.model)} value={optionKey(m.provider, m.model)} disabled={Boolean(m.refused)}>
+          {W.modelOption(m.provider, m.model)}
+          {m.default ? ` · ${W.defaultModel}` : ""}
+          {m.refused ? ` · ${W.refusedModel(m.refused)}` : ""}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+/** The dialog's generator view; its choices start afresh each time it opens. */
 export function GeneratorPanel({
   inputs,
   settings,
@@ -121,6 +131,8 @@ export function GeneratorPanel({
   job,
   progress,
   folders,
+  secondary,
+  onClose,
   onDraft,
 }: {
   /** The system under test's inputs, as rows of a `FormGrid` (its form, without a submit). */
@@ -136,7 +148,9 @@ export function GeneratorPanel({
   /** The job's progress, drawn by the system under test (shown once this view started a job). */
   progress: ReactNode;
   folders: Folder[];
-  /** The draft this view asked for is ready: the panel opens it. */
+  secondary?: ModalSecondary;
+  onClose: () => void;
+  /** The draft this view asked for is ready: the dialog opens it. */
   onDraft: (draftId: string) => void;
 }) {
   const queryClient = useQueryClient();
@@ -146,7 +160,7 @@ export function GeneratorPanel({
   const [folder, setFolder] = useState<string | null>(null);
   const [started, setStarted] = useState<string | null>(null);
   const writerKey = picked ?? (view.data ? optionKey(view.data.provider, view.data.model) : "");
-  const [provider, model] = writerKey.split("\u0000");
+  const [provider, model] = writerKey.split(SEP);
   const values = params ?? (view.data ? defaultParams(view.data.params) : {});
   const request: GenerateRequest | null = settings && view.data ? { settings, writer: { provider, model, params: values }, folder } : null;
   const asked = request ? JSON.stringify({ settings: request.settings }) : "";
@@ -160,119 +174,102 @@ export function GeneratorPanel({
       void queryClient.invalidateQueries({ queryKey: [...SETS_KEY, "job"] });
     },
   });
+  const mine = started !== null && job?.set === started;
   // The draft this view asked for is ready: opened once.
-  const ready = started !== null && job?.set === started && !job.running && !job.error && job.draft === true;
+  const ready = mine && !job.running && !job.error && job.draft === true;
+  const writing = mine && job.running;
   const opened = useRef<string | null>(null);
   useEffect(() => {
     if (!ready || started === null || opened.current === started) return;
     opened.current = started;
     onDraft(started);
   }, [ready, started, onDraft]);
-  const why = blocked ?? (running ? W.running : null);
+  const why = blocked ?? (running && !writing ? W.running : request ? null : BENCH.common.loading);
 
   return (
-    <div className="space-y-6">
-      <Section n={1} title={W.what}>
-        {inputs}
-        <FormGrid>
-          <Row label={W.folder} hint={W.folderHint}>
-            <FolderSelect folders={folders} value={folder} label={W.folder} onChange={setFolder} />
-          </Row>
-        </FormGrid>
-      </Section>
-
-      <Section n={2} title={W.writer} aside={view.data && <GenModelChip provider={provider} model={model} />}>
-        {view.error && <p className="text-xs text-bad">{view.error.message}</p>}
-        {view.data ? (
-          <FormGrid>
-            <Row label={W.model}>
-              <WriterSelect view={view.data} value={writerKey} onChange={setPicked} />
-            </Row>
-            {view.data.params.map((p) => (
-              <Row key={p.name} label={p.label} hint={p.help}>
-                <ParamField spec={p} value={values[p.name] ?? p.default} onChange={(n) => setParams({ ...values, [p.name]: n })} />
-              </Row>
-            ))}
-          </FormGrid>
-        ) : (
-          !view.error && <Skeleton className="h-20" />
+    <ModalFrame
+      title={V.generate}
+      lead={V.generateLead}
+      onClose={onClose}
+      secondary={secondary}
+      error={start.error}
+      primary={{
+        label: W.submit,
+        pendingLabel: writing ? W.writing : W.starting,
+        pending: start.isPending || writing,
+        blocked: why,
+        onSubmit: () => request && start.mutate(request),
+      }}
+    >
+      <div className="space-y-6">
+        {mine && (
+          <section aria-label={W.progress} className="space-y-2">
+            {progress}
+            {ready && started !== null && (
+              <Button type="button" size="sm" variant="outline" onClick={() => onDraft(started)}>
+                {W.openDraft}
+              </Button>
+            )}
+          </section>
         )}
-      </Section>
-
-      <Section n={3} title={W.prompt}>
-        <Fold summary={W.prompt}>
-          <div className="space-y-2">
-            <div className="flex items-start gap-3">
-              <p className="text-xs text-muted-foreground">{W.promptHint}</p>
-              <Button
-                size="xs"
-                variant="outline"
-                className="shrink-0"
-                disabled={!request || preview.isPending}
-                onClick={() => {
-                  if (!request) return;
-                  setPreviewed(asked);
-                  preview.mutate(request);
-                }}
-              >
-                {preview.isPending ? <LoaderCircle className="animate-spin" aria-hidden /> : preview.data ? <RotateCw aria-hidden /> : <Eye aria-hidden />}
-                {preview.isPending ? W.reading : preview.data ? W.refresh : W.show}
-              </Button>
-            </div>
-            {preview.error && <p className="text-xs text-bad">{preview.error.message}</p>}
-            {preview.data && previewed !== asked && <p className="text-xs text-warn">{W.stale}</p>}
-            {preview.data && <PromptView key={previewed ?? ""} preview={preview.data} />}
-          </div>
-        </Fold>
-      </Section>
-
-      <Section n={4} title={W.draft}>
-        <div className="flex flex-wrap items-center gap-3">
-          <Button className={GEN_ACTION} disabled={!request || why !== null || start.isPending} onClick={() => request && start.mutate(request)}>
-            {start.isPending || (started !== null && job?.running) ? <LoaderCircle className="animate-spin" aria-hidden /> : <Sparkles aria-hidden />}
-            {start.isPending ? W.starting : W.submit}
-          </Button>
-          {why && <p className="text-xs text-muted-foreground">{why}</p>}
-          {ready && started !== null && (
-            <ActionHint hint={W.ready}>
-              <Button size="sm" variant="outline" onClick={() => onDraft(started)}>
-                {W.openDraft} <ArrowRight aria-hidden />
-              </Button>
+        <Section
+          n={1}
+          title={W.what}
+          aside={
+            <ActionHint hint={W.folderHint}>
+              <label className="flex items-center gap-2 text-muted-foreground">
+                {W.folder}
+                <FolderSelect folders={folders} value={folder} onChange={setFolder} label={W.folder} className="h-7 w-48 text-xs md:text-xs" />
+              </label>
             </ActionHint>
-          )}
-        </div>
-        {start.error && (
-          <div role="alert" className="space-y-1 text-xs text-bad">
-            <p>{W.refused}</p>
-            <pre className="font-mono whitespace-pre-wrap">{start.error.message}</pre>
-          </div>
-        )}
-        {started !== null && job?.set === started && progress}
-      </Section>
-    </div>
-  );
-}
+          }
+        >
+          {inputs}
+        </Section>
 
-function WriterSelect({ view, value, onChange }: { view: GeneratorView; value: string; onChange: (key: string) => void }) {
-  return (
-    <Select value={value} onValueChange={onChange}>
-      <SelectTrigger size="sm" aria-label={W.modelLabel} className="w-full text-xs">
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        {view.models.map((m) => (
-          <SelectItem
-            key={optionKey(m.provider, m.model)}
-            value={optionKey(m.provider, m.model)}
-            disabled={Boolean(m.refused)}
-            title={m.refused ? W.refusedModel(m.refused) : undefined}
-            className="text-xs"
-          >
-            {W.modelOption(m.provider, m.model)}
-            {m.default && <span className="text-muted-foreground"> · {W.defaultModel}</span>}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+        <Section n={2} title={W.writer} aside={view.data && <GenModelChip provider={provider} model={model} />}>
+          {view.error && <p className="text-xs text-bad">{view.error.message}</p>}
+          {view.data ? (
+            <FormGrid>
+              <Field label={W.model}>{(control) => <WriterSelect control={control} view={view.data} value={writerKey} onChange={setPicked} />}</Field>
+              {view.data.params.map((p) => (
+                <Row key={p.name} label={p.label} hint={p.help}>
+                  <ParamField spec={p} value={values[p.name] ?? p.default} onChange={(n) => setParams({ ...values, [p.name]: n })} />
+                </Row>
+              ))}
+            </FormGrid>
+          ) : (
+            !view.error && <Skeleton className="h-20" />
+          )}
+        </Section>
+
+        <Section n={3} title={W.prompt}>
+          <Fold summary={W.show}>
+            <div className="space-y-2">
+              <div className="flex items-start gap-3">
+                <p className="text-xs text-muted-foreground">{W.promptHint}</p>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="shrink-0"
+                  disabled={!request || preview.isPending}
+                  onClick={() => {
+                    if (!request) return;
+                    setPreviewed(asked);
+                    preview.mutate(request);
+                  }}
+                >
+                  {preview.isPending ? W.reading : preview.data ? W.refresh : W.render}
+                </Button>
+              </div>
+              {preview.error && <p className="text-xs text-bad">{preview.error.message}</p>}
+              {preview.data && previewed !== asked && <p className="text-xs text-warn">{W.stale}</p>}
+              {preview.data && <PromptView key={previewed ?? ""} preview={preview.data} />}
+            </div>
+          </Fold>
+        </Section>
+      </div>
+    </ModalFrame>
   );
 }

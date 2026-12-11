@@ -68,17 +68,23 @@ test("the form says why it cannot send", () => {
   assert.match(blockedReason(OPTIONS, { ...base, running: true }) ?? "", /being written/);
 });
 
-test("René's inputs as rows of the generator's grid: labels aligned, tools, subjects and seed folded; no submit", () => {
+test("René's inputs as rows of the generator's form: labels above, tools, subjects and seed folded; no submit", () => {
   const html = render(<SetForm options={OPTIONS} running={false} onChange={() => {}} />);
-  // Every label is a row label of the one column template, in order; the advanced ones inside a closed fold.
+  // Every label is a row label above its control (round 7: one column, no label column), in order; the advanced ones
+  // inside a closed fold.
   const labels = [...html.matchAll(/data-row-label="[^"]*"[^>]*>([^<]+)</g)].map((m) => m[1]);
   assert.deepEqual(labels.slice(0, 2), ["Categories", "Layers"]);
   assert.ok(labels.includes("Tools to test") && labels.includes("Subjects") && labels.includes("Seed"));
-  assert.equal((html.match(/md:grid-cols-\[8rem_minmax\(0,1fr\)\]/g) ?? []).length, 2);
+  assert.equal((html.match(/<div class="flex min-w-0 flex-col[^"]*" data-row="true">/g) ?? []).length, labels.length);
+  assert.doesNotMatch(html, /md:grid-cols-\[8rem/);
   assert.match(html, /<details class="[^"]*"><summary[^>]*>Advanced: tools, subjects, seed<\/summary>/);
   assert.doesNotMatch(html, /<fieldset/);
   assert.match(html, /data-hint="asks about actions Unavailable: draft_story is not ticked\."><button[^>]*disabled=""/);
   assert.match(html, /aria-label="Objects"/);
+  // A layer's slider is its label; what it asks is its hint (tooltip and description), not a line under it.
+  assert.match(html, /data-hint="counts and scores"/);
+  assert.match(html, /<span id="[^"]+" class="sr-only">counts and scores<\/span>/);
+  assert.doesNotMatch(html, /Code picks the objects/);
   assert.match(html, />draft_story</);
   assert.match(html, />10 questions</);
   assert.doesNotMatch(html, /type="submit"/);

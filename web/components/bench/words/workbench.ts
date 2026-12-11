@@ -49,6 +49,7 @@ export const workbench = {
     answered: (answered: number, of: number) => `${answered}/${of} answered`,
     nothingYet: "nothing asked yet",
     follow: (slot: Slot) => `Follow the run in ${chat(slot)}`,
+    followShort: "Follow",
     followOn: "Following: while it runs, the chat shows the question running (click to stay on your question)",
     followOff: "Not following: the chat stays on the question you picked (click to follow the run)",
     launch: "Launch all",
@@ -73,6 +74,7 @@ export const workbench = {
   },
   runOptions: {
     label: (name: string) => `Run options of ${name}`,
+    short: "Options",
     title: "Run options: launch limit, passes, relaunch, writes",
     changed: "Run options changed from the default",
     launchHead: "Launch all",

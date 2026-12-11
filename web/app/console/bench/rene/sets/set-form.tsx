@@ -100,7 +100,6 @@ export function SetForm({
   const set = (patch: Partial<SetSettings>) => setS((old) => ({ ...old, ...patch }));
   const [counts, setCounts] = useState<Record<Layer, number>>(() => dealCounts(options.layers, options.defaults.size));
   const size = countOf(counts);
-  const total = size + s.follow_ups;
   const served = servedLayers(options.categories, s.categories);
   const conversation = needsFollowUps(options.categories, s.categories);
   // Picking categories holds the layers none of them serves at 0; conversation raises the follow-ups from 0 to 1.
@@ -120,7 +119,6 @@ export function SetForm({
 
   return (
     <div className="space-y-3" aria-label={W.title} role="group">
-      <p className="text-xs text-muted-foreground">{W.intro}</p>
       <FormGrid>
         <Row label={W.categories.legend}>
           <CategoryFilter categories={options.categories} value={s.categories ?? null} onChange={pickCategories} />
@@ -141,7 +139,7 @@ export function SetForm({
         <Row label={W.instruction(length, options.max_instruction)} hint={W.instructionHint}>
           <Textarea
             lang="fr"
-            rows={3}
+            rows={2}
             maxLength={options.max_instruction}
             value={s.instruction ?? ""}
             aria-label={W.instructionLabel}
@@ -198,9 +196,6 @@ export function SetForm({
           </Row>
         </FormGrid>
       </Fold>
-      <p className="text-[11px] text-muted-foreground">
-        {W.total(total)} · {W.writes}
-      </p>
     </div>
   );
 }

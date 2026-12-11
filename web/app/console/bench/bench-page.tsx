@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { useCallback, useState } from "react";
+import { useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { GeneratorHeader } from "@/components/generated";
@@ -11,7 +11,7 @@ import { BenchResults } from "@/components/bench/results/bench-results";
 import { useFolders } from "@/components/bench/sets/folders";
 import { GeneratorPanel } from "@/components/bench/sets/generator-view";
 import { SetsCard, type CardAsk } from "@/components/bench/sets/sets-card";
-import { SetsPanel, type PanelView } from "@/components/bench/sets/sets-panel";
+import { SetsDialog, type DialogState } from "@/components/bench/sets/sets-dialog";
 import { SETS_KEY, setName, setsApi, type RecordedMade } from "@/components/bench/sets/api";
 import { useTarget } from "@/components/bench/target";
 import { Workbench } from "@/components/bench/workbench/workbench";
@@ -25,12 +25,12 @@ import { JobProgress, SetForm, type SetFormState } from "./rene/sets/set-form";
 import { layerName } from "./rene/sets/words";
 
 /*
- * The bench, one view (the old « Assistant workbench », ADR-120): on top, the sets' card (a folder's sets, « Set ▾ »
- * for the set in use, « Manage sets », « New set ▾ »); every set action happens in one wide side panel (round 6: the
- * sets by folder, a set edited, the generator, a conversation or a file read into a draft, a draft saved). Below, the
+ * The bench, one view (the old « Assistant workbench », ADR-120): on top, the sets' card (a folder's sets, « This set
+ * ▾ » for the set in use, « Manage sets », « New set ▾ »); every set action happens in one `lg` modal (round 7: the
+ * manager, a set edited, the generator, a conversation or a file read into a draft, a draft saved). Below, the
  * workbench on the set in use (its Sessions card, then the questions and the chat); beside it, « Results » as a tab.
  * The generator's view holds René's inputs (`rene/sets/set-form.tsx`) and his job's progress; a generated draft opens
- * in the panel, and a draft saved lands in the workbench. A click in Results, or a link `?session=12`, opens that
+ * in the dialog, and a draft saved lands in the workbench. A click in Results, or a link `?session=12`, opens that
  * session in chat A on its set (the workbench stays mounted while Results is shown, so nothing in it is lost).
  */
 
@@ -73,8 +73,8 @@ export function BenchPage({ link }: { link: BenchLink }) {
     queryFn: () => setsApi.set(setId as string),
     enabled: setId !== null,
   });
-  // The sets' side panel and its view; what René's inputs say in the generator's view.
-  const [panel, setPanel] = useState<PanelView | null>(null);
+  // The sets dialog and its view; what René's inputs say in the generator's view.
+  const [panel, setPanel] = useState<DialogState | null>(null);
   const [inputs, setInputs] = useState<SetFormState | null>(null);
   const [older, setOlder] = useState(false);
   // A set just saved from a draft: the workbench opens a session on it.
@@ -93,7 +93,6 @@ export function BenchPage({ link }: { link: BenchLink }) {
     onOpen({ setId: made.set.set, session: made.session.id, question: null });
   };
   const onAsk = (ask: CardAsk) => setPanel(typeof ask === "string" ? { kind: ask } : { kind: "edit", setId: ask.edit });
-  const onDraft = useCallback((draftId: string) => setPanel({ kind: "draft", draftId }), []);
   const resolveAction = useResolveAction((result) => {
     setResolved(result);
     if (result[0]) setPicked(result[0].set.set);
@@ -140,7 +139,7 @@ export function BenchPage({ link }: { link: BenchLink }) {
           ) : (
             <Skeleton className="h-12" />
           )}
-          <SetsPanel
+          <SetsDialog
             view={panel}
             onView={setPanel}
             sets={sets.data ?? []}
@@ -149,8 +148,9 @@ export function BenchPage({ link }: { link: BenchLink }) {
             older={older}
             layers={options.data?.layer_info.map((l) => ({ id: l.id, label: layerName(l.id) }))}
             details={(id) => <SetDetailsOf setId={id} />}
-            generator={
+            generator={(frame) => (
               <GeneratorPanel
+                {...frame}
                 inputs={options.data ? <SetForm options={options.data} running={running} onChange={setInputs} /> : <Skeleton className="h-64" />}
                 settings={inputs?.settings ?? null}
                 blocked={inputs?.blocked ?? null}
@@ -158,9 +158,8 @@ export function BenchPage({ link }: { link: BenchLink }) {
                 job={job.data ?? null}
                 progress={job.data ? <JobProgress job={job.data} /> : null}
                 folders={folders}
-                onDraft={onDraft}
               />
-            }
+            )}
             onOpen={(id) => {
               setPicked(id);
               setPanel(null);
