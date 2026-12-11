@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Check, ChevronDown, Copy, History, LoaderCircle, type LucideIcon } from "lucide-react";
+import { Check, ChevronDown, Copy, History, LoaderCircle, Pencil, type LucideIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -15,14 +15,15 @@ import {
 import { useCanAct } from "@/app/console/_components/can-act";
 import { actionTitle } from "@/lib/account";
 import { BENCH } from "../dictionary";
-import { SETS_KEY, setsApi, type SetSummary } from "./api";
+import { SETS_KEY, setName, setsApi, type SetSummary } from "./api";
 import { ActionHint } from "../action-hint";
 
 /*
- * The set in use's actions, in one menu beside its title (owner, 2026-12-09: « this part is messy for copying ids…
- * what needs to go under one button's dropdown »): copy its id or title, Duplicate, the system under test's own
- * actions (René: « Resolve on today's state »), and the older versions in the list. Editing a set is its row's
- * « Edit set » (round 4). The id is read here, in mono. A copy or a running action says so on the trigger.
+ * The loaded set's actions, in one menu under its name (owner, 2026-12-09: « what needs to go under one button's
+ * dropdown »; round 8: the name is the trigger, no separate « This set ▾ » button): copy its id or title, Edit set
+ * (a set of the lead's is duplicated instead), Duplicate, the system under test's own actions (René: « Resolve on
+ * today's state »), and the older versions in the manager's lists. The id is read here, in mono. A copy or a running
+ * action says so beside the name.
  */
 
 const W = BENCH.sets.menu;
@@ -54,16 +55,17 @@ export function useDuplicate(setId: string, onDuplicated: (copy: SetSummary) => 
 }
 
 export function SetMenu({
-  setId,
-  title,
+  set,
+  onEdit,
   onDuplicated,
   actions = [],
   superseded,
   older,
   onOlder,
 }: {
-  setId: string;
-  title: string | null;
+  set: SetSummary;
+  /** « Edit set… »; absent for a read-only set (the lead's). */
+  onEdit?: () => void;
   onDuplicated: (copy: SetSummary) => void;
   /** The system under test's own actions, after Duplicate. */
   actions?: SetMenuAction[];
@@ -73,6 +75,7 @@ export function SetMenu({
   onOlder: (next: boolean) => void;
 }) {
   const canAct = useCanAct();
+  const { set: setId, title } = set;
   const duplicate = useDuplicate(setId, onDuplicated);
   const [copied, setCopied] = useState<string | null>(null);
   useEffect(() => {
@@ -92,10 +95,11 @@ export function SetMenu({
     <>
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger asChild>
-          <Button size="sm" variant="outline" aria-live="polite">
-            {busy ? <LoaderCircle className="animate-spin" aria-hidden /> : copied ? <Check aria-hidden /> : null}
-            {copied ? W.copied(copied) : duplicate.isPending ? W.duplicating : running ? running.pendingLabel : W.trigger}
-            <ChevronDown aria-hidden />
+          <Button size="sm" variant="ghost" aria-label={W.trigger(setName(set))} className="min-w-0 gap-1 px-1.5" data-set-menu>
+            <span lang="fr" className="truncate text-sm font-medium">
+              {setName(set)}
+            </span>
+            <ChevronDown className="text-muted-foreground" aria-hidden />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="w-80">
@@ -109,13 +113,20 @@ export function SetMenu({
             </DropdownMenuItem>
           )}
           <DropdownMenuSeparator />
-          <ActionHint hint={actionTitle(canAct, W.duplicateHint)} wrap>
+          {onEdit && (
+            <ActionHint hint={actionTitle(canAct)} wrap className="flex flex-col">
+              <DropdownMenuItem disabled={!canAct} onSelect={onEdit}>
+                <Pencil aria-hidden /> {W.edit}
+              </DropdownMenuItem>
+            </ActionHint>
+          )}
+          <ActionHint hint={actionTitle(canAct, W.duplicateHint)} wrap className="flex flex-col">
             <DropdownMenuItem disabled={busy || !canAct} onSelect={() => duplicate.mutate()}>
               <Copy aria-hidden /> {W.duplicate}
             </DropdownMenuItem>
           </ActionHint>
           {actions.map((a) => (
-            <ActionHint key={a.key} hint={actionTitle(canAct, a.hint)} wrap>
+            <ActionHint key={a.key} hint={actionTitle(canAct, a.hint)} wrap className="flex flex-col">
               <DropdownMenuItem disabled={busy || !canAct} onSelect={a.onSelect}>
                 <a.icon aria-hidden /> {a.label}
               </DropdownMenuItem>
@@ -134,6 +145,12 @@ export function SetMenu({
           )}
         </DropdownMenuContent>
       </DropdownMenu>
+      {(busy || copied) && (
+        <span className="flex items-center gap-1 text-xs text-muted-foreground" aria-live="polite">
+          {busy ? <LoaderCircle className="size-3 animate-spin" aria-hidden /> : <Check className="size-3" aria-hidden />}
+          {copied ? W.copied(copied) : duplicate.isPending ? W.duplicating : running?.pendingLabel}
+        </span>
+      )}
       {error && <span className="text-xs text-bad">{error.message}</span>}
     </>
   );

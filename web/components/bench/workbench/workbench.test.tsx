@@ -46,9 +46,10 @@ function render(node: ReactNode, canAct = true, activity: unknown[] = []): strin
 
 const bench = () => <Workbench setId={SET_ID} setName="Themes and requests" fresh={false} />;
 
-test("the Sessions card: its set, « New session », « Edit sessions », and chat A's session row with its run controls", () => {
+test("the Sessions card: « Sessions » (the set is named once, on the sets card), « New session », « Edit sessions », chat A's row", () => {
   const html = render(bench());
-  assert.match(html, /Sessions for:.*Themes and requests/);
+  assert.match(html, /<h2[^>]*>Sessions<\/h2>/);
+  assert.doesNotMatch(html.slice(html.indexOf('aria-label="Sessions"'), html.indexOf('aria-label="Selection"')), /Sessions for:|Themes and requests/);
   assert.match(html, /1 session/);
   assert.match(html, /> ?New session</);
   assert.match(html, /> ?Edit sessions</);

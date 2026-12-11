@@ -185,6 +185,12 @@ export function useSetsManager({ sets, folders, setId, older }: { sets: SetSumma
 
 export type ManagerState = ReturnType<typeof useSetsManager>;
 
+/** « Open in workbench »: the chosen row's set loads in the workbench (the loaded set is chosen when it opens). A
+ * row's double-click does the same for its own set (`actions.open`). */
+export function openChosen(m: Pick<ManagerState, "chosen" | "actions">): void {
+  if (m.chosen) m.actions.open(m.chosen);
+}
+
 /** The manager's frame: the places, the rows, the selection bar, « Open in workbench ». Exported for the render test. */
 export function SetsManagerFrame({ state: m, onClose }: { state: ManagerState; onClose: () => void }) {
   const canAct = useCanAct();
@@ -206,7 +212,7 @@ export function SetsManagerFrame({ state: m, onClose }: { state: ManagerState; o
       primary={{
         label: W.primary,
         blocked: m.chosen ? null : W.pickToOpen,
-        onSubmit: () => m.chosen && m.actions.open(m.chosen),
+        onSubmit: () => openChosen(m),
       }}
     >
       <div className="grid min-h-0 flex-1 grid-rows-[auto_minmax(0,1fr)] border-t sm:grid-cols-[13rem_minmax(0,1fr)] sm:grid-rows-1">

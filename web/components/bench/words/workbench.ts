@@ -31,7 +31,7 @@ export const workbench = {
   },
   sessionsCard: {
     label: "Sessions",
-    title: "Sessions for:",
+    title: "Sessions",
     count: (n: number) => plural(n, "session", "sessions"),
     edit: "Edit sessions",
     editHint: "Every session of this set with its results: rename, describe, open in a chat, export, delete",

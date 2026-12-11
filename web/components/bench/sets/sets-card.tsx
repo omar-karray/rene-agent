@@ -1,7 +1,6 @@
 "use client";
 
-import { ChevronDown, FileUp, MessagesSquare, Plus, Sparkles } from "lucide-react";
-import { useState } from "react";
+import { ChevronDown, FileUp, Folder as FolderIcon, MessagesSquare, Plus, Sparkles } from "lucide-react";
 import { GeneratorMark } from "@/components/generated";
 import { Button } from "@/components/ui/button";
 import {
@@ -12,192 +11,131 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { SELECT } from "@/components/kit/console/fields";
 import { useCanAct } from "@/app/console/_components/can-act";
 import { actionTitle } from "@/lib/account";
 import { ofSet } from "@/lib/bench-activity";
-import { cn } from "@/lib/utils";
 import { ActivityDot, useBenchActivity } from "../activity";
 import { BENCH } from "../dictionary";
 import { ActionHint } from "../action-hint";
-import { setName, type Folder, type SetSummary } from "./api";
-import { setGroups } from "./groups";
+import type { SetSummary } from "./api";
 import { SetMarks } from "./set-marks";
 import { SetMenu, type SetMenuAction } from "./set-menu";
 
 /*
- * The question sets as the workbench's first card (owner, round 6: « the sets card shows the current folder, lets
- * the PO switch folder and pick a set in it; Manage sets and New set ▾ stay »). On top, « Set ▾ » for the set in use
- * (copy its id, Duplicate, the target's own actions, older versions), « Manage sets » (the side panel: every set by
- * folder, its actions, the folders) and « New set ▾ » (Generate, From a conversation, Import: each makes a draft in
- * the panel). Below, a compact folder selector (the folder of the set in use by default) and that folder's sets: a
- * row is its activity dot, its name and marks, its questions, its date; a click opens it in the workbench, its pencil
- * opens it in the panel's edit view.
+ * The question sets as the workbench's first card (owner, round 8: « the card only shows the loaded set; loading a
+ * set goes through the modal »). One line. A set loaded: its name, which opens its menu (copy its id or title, Edit
+ * set, Duplicate, the target's own actions, older versions), then quiet facts (its questions, its marks, its folder),
+ * then « Load a set… » (the manager, on the loaded set) and « New set ▾ » (Generate, From a conversation, Import:
+ * each makes a draft in the modal). No set loaded (a first visit): one sentence, « Load a set… » as the primary.
  */
 
 const W = BENCH.sets.card;
-const F = BENCH.sets.folders;
 
-/** What « New set ▾ » and a row's pencil ask the panel for. */
+/** What « New set ▾ », « Load a set… » and « Edit set » ask the sets dialog for. */
 export type CardAsk = "manage" | "generate" | "conversation" | "import" | { edit: string };
 
-function SetRow({ s, inUse, onPick, onEdit }: { s: SetSummary; inUse: boolean; onPick: () => void; onEdit: () => void }) {
-  const activity = ofSet(useBenchActivity().data ?? [], s.set);
-  const name = setName(s);
-  return (
-    <li
-      className={cn(
-        "group/row flex min-h-8 items-center gap-2 rounded-md pr-1 pl-2 text-xs transition-colors",
-        inUse ? "bg-muted ring-1 ring-gen/30" : "hover:bg-muted/60 focus-within:bg-muted/60",
-      )}
-    >
-      <button
-        type="button"
-        aria-current={inUse || undefined}
-        aria-label={W.pick(name)}
-        onClick={onPick}
-        className="flex min-w-0 flex-1 items-center gap-2 py-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
-      >
-        <span className="flex w-2 shrink-0 justify-center">
-          <ActivityDot activity={activity} />
-        </span>
-        <span lang="fr" className={cn("min-w-0 truncate", inUse && "font-medium")}>
-          {name}
-        </span>
-        <SetMarks s={s} />
-        {inUse && <span className="shrink-0 text-[11px] text-gen">{W.inUse}</span>}
-        <span className="ml-auto shrink-0 text-muted-foreground tabular-nums">{W.questions(s.questions)}</span>
-        <span className="w-12 shrink-0 text-right text-muted-foreground tabular-nums">{W.day(s.created_at)}</span>
-      </button>
-      <span className="w-10 shrink-0 text-right">
-        {!s.read_only && (
-          <Button
-            type="button"
-            size="xs"
-            variant="ghost"
-            aria-label={W.edit(name)}
-            onClick={onEdit}
-            className="opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100"
-          >
-            {W.editShort}
-          </Button>
-        )}
-      </span>
-    </li>
-  );
-}
-
 export function SetsCard({
-  sets,
-  folders,
-  setId,
-  onPick,
+  loaded,
+  folderName,
   onAsk,
   onDuplicated,
+  superseded,
   older,
   onOlder,
   menuActions,
 }: {
-  sets: SetSummary[];
-  folders: Folder[];
-  setId: string | null;
-  onPick: (id: string) => void;
-  /** The side panel, on the view asked for. */
+  /** The set loaded in the workbench; null: none yet. */
+  loaded: SetSummary | null;
+  /** Where the loaded set lives: its folder, « Lead sets » or « Not in a folder ». */
+  folderName: string | null;
+  /** The sets dialog, on the view asked for. */
   onAsk: (ask: CardAsk) => void;
-  /** « Duplicate » wrote a copy: the page opens it. */
+  /** « Duplicate » wrote a copy: the page loads it. */
   onDuplicated: (copy: SetSummary) => void;
-  /** The lead's older versions shown. */
+  /** How many older versions of the lead's sets the manager hides; 0: no such entry. */
+  superseded: number;
   older: boolean;
   onOlder: (next: boolean) => void;
-  /** The system under test's own actions in « Set ▾ » (René: « Resolve on today's state »). */
+  /** The system under test's own actions in the set's menu (René: « Resolve on today's state »). */
   menuActions?: SetMenuAction[];
 }) {
-  const canAct = useCanAct();
-  const inUse = setId !== null ? sets.find((s) => s.set === setId) : undefined;
-  const groups = setGroups(sets, folders, { older, inUse: setId });
-  const home = groups.find((g) => g.sets.some((s) => s.set === setId))?.key ?? groups[0]?.key ?? null;
-  // The folder picked here holds while the set in use stays; another set picked, its own folder shows.
-  const [chosen, setChosen] = useState<{ key: string; at: string | null } | null>(null);
-  const key = chosen !== null && chosen.at === setId && groups.some((g) => g.key === chosen.key) ? chosen.key : home;
-  const group = groups.find((g) => g.key === key);
-  const groupName = (k: string) => {
-    const g = groups.find((x) => x.key === k);
-    return g?.kind === "folder" ? (g.name as string) : g?.kind === "lead" ? F.lead : F.none;
-  };
   return (
-    <section aria-label={BENCH.sets.label} className="rounded-xl border bg-background">
-      <header className="flex flex-wrap items-center gap-2 border-b px-3 py-2">
+    <section aria-label={BENCH.sets.label} className="rounded-xl border bg-background" data-loaded={loaded?.set ?? ""}>
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 py-2 pr-3 pl-3">
         <GeneratorMark />
-        <h2 className="text-sm font-medium">{W.title}</h2>
-        <span className="text-xs text-muted-foreground tabular-nums">{W.count(sets.length)}</span>
-        {setId !== null && inUse && (
-          <SetMenu
-            setId={setId}
-            title={inUse.title}
-            onDuplicated={onDuplicated}
-            actions={menuActions}
-            superseded={sets.filter((s) => s.superseded).length}
-            older={older}
-            onOlder={onOlder}
-          />
+        {loaded ? (
+          <>
+            <LoadedDot setId={loaded.set} />
+            <SetMenu
+              set={loaded}
+              onEdit={loaded.read_only ? undefined : () => onAsk({ edit: loaded.set })}
+              onDuplicated={onDuplicated}
+              actions={menuActions}
+              superseded={superseded}
+              older={older}
+              onOlder={onOlder}
+            />
+            <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+              <span className="tabular-nums">{W.questions(loaded.questions)}</span>
+              <SetMarks s={loaded} />
+              {folderName && (
+                <span className="flex min-w-0 items-center gap-1" data-folder>
+                  <FolderIcon className="size-3 shrink-0" aria-hidden />
+                  <span lang="fr" className="truncate">
+                    {folderName}
+                  </span>
+                </span>
+              )}
+            </span>
+          </>
+        ) : (
+          <p className="text-sm text-muted-foreground">{W.noSet}</p>
         )}
         <span className="ml-auto" />
-        <Button size="sm" variant="outline" onClick={() => onAsk("manage")}>
-          {W.manage}
+        <Button size="sm" variant={loaded ? "outline" : "default"} onClick={() => onAsk("manage")} data-load>
+          {W.load}
         </Button>
-        {/* Not modal: the panel opens as the menu closes, and a modal menu would still hold the focus. */}
-        <DropdownMenu modal={false}>
-          <DropdownMenuTrigger asChild>
-            <Button size="sm" variant="outline">
-              <Plus aria-hidden /> {W.newSet} <ChevronDown aria-hidden />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuLabel className="text-[11px] font-normal text-muted-foreground">{W.draftsFirst}</DropdownMenuLabel>
-            <DropdownMenuSeparator />
-            <ActionHint hint={actionTitle(canAct)} wrap>
-              <DropdownMenuItem disabled={!canAct} onSelect={() => onAsk("generate")}>
-                <Sparkles className="text-gen" aria-hidden /> {W.generate}
-              </DropdownMenuItem>
-            </ActionHint>
-            <ActionHint hint={actionTitle(canAct)} wrap>
-              <DropdownMenuItem disabled={!canAct} onSelect={() => onAsk("conversation")}>
-                <MessagesSquare aria-hidden /> {W.fromThread}
-              </DropdownMenuItem>
-            </ActionHint>
-            <ActionHint hint={actionTitle(canAct)} wrap>
-              <DropdownMenuItem disabled={!canAct} onSelect={() => onAsk("import")}>
-                <FileUp aria-hidden /> {W.importSet}
-              </DropdownMenuItem>
-            </ActionHint>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </header>
-
-      {sets.length === 0 && folders.length === 0 ? (
-        <p className="px-4 py-3 text-sm text-muted-foreground">{W.empty}</p>
-      ) : (
-        <div className="space-y-1 p-2">
-          {key !== null && (
-            <label className="flex items-center gap-2 px-2 pb-1 text-xs text-muted-foreground">
-              {W.folder}
-              <select value={key} onChange={(e) => setChosen({ key: e.target.value, at: setId })} className={cn(SELECT, "h-7 w-auto min-w-48 text-xs md:text-xs")}>
-                {groups.map((g) => (
-                  <option key={g.key} value={g.key}>
-                    {W.folderOption(groupName(g.key), g.sets.length)}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-          <ul aria-label={W.list(key !== null ? groupName(key) : F.none)} className="scroll-thin max-h-64 space-y-px overflow-y-auto">
-            {group && group.sets.length === 0 && <li className="px-2 py-1 text-xs text-muted-foreground">{W.emptyFolder}</li>}
-            {group?.sets.map((s) => (
-              <SetRow key={s.set} s={s} inUse={s.set === setId} onPick={() => onPick(s.set)} onEdit={() => onAsk({ edit: s.set })} />
-            ))}
-          </ul>
-        </div>
-      )}
+        <NewSetMenu onAsk={onAsk} />
+      </div>
     </section>
+  );
+}
+
+/** The loaded set's activity (a session running on it), before its name; nothing when idle. */
+function LoadedDot({ setId }: { setId: string }) {
+  return <ActivityDot activity={ofSet(useBenchActivity().data ?? [], setId)} />;
+}
+
+/** « New set ▾ »: Generate, From a conversation, Import; each opens its view in the sets dialog. */
+function NewSetMenu({ onAsk }: { onAsk: (ask: CardAsk) => void }) {
+  const canAct = useCanAct();
+  return (
+    // Not modal: the dialog opens as the menu closes, and a modal menu would still hold the focus.
+    <DropdownMenu modal={false}>
+      <DropdownMenuTrigger asChild>
+        <Button size="sm" variant="outline">
+          <Plus aria-hidden /> {W.newSet} <ChevronDown aria-hidden />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuLabel className="text-[11px] font-normal text-muted-foreground">{W.draftsFirst}</DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        <ActionHint hint={actionTitle(canAct)} wrap className="flex flex-col">
+          <DropdownMenuItem disabled={!canAct} onSelect={() => onAsk("generate")}>
+            <Sparkles className="text-gen" aria-hidden /> {W.generate}
+          </DropdownMenuItem>
+        </ActionHint>
+        <ActionHint hint={actionTitle(canAct)} wrap className="flex flex-col">
+          <DropdownMenuItem disabled={!canAct} onSelect={() => onAsk("conversation")}>
+            <MessagesSquare aria-hidden /> {W.fromThread}
+          </DropdownMenuItem>
+        </ActionHint>
+        <ActionHint hint={actionTitle(canAct)} wrap className="flex flex-col">
+          <DropdownMenuItem disabled={!canAct} onSelect={() => onAsk("import")}>
+            <FileUp aria-hidden /> {W.importSet}
+          </DropdownMenuItem>
+        </ActionHint>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
