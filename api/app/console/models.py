@@ -45,7 +45,7 @@ from app.console.graphs import GRAPHS
 from app.core.llm import LLMRouter, ModelChoice, ModelProvider
 from app.core.settings import get_settings
 from app.kit.llm.catalog import Catalog, model_id
-from app.kit.llm.needs import needs_of, unmet
+from app.kit.llm.needs import GraphNeeds, needs_of, unmet
 from app.platform.llm import Router
 
 router = APIRouter(prefix="/console", tags=["console"])
@@ -151,6 +151,11 @@ def _providers(llm: LLMRouter) -> list[str]:
     return [*PROVIDERS, *(p for p, c in llm.configs.items() if p not in PROVIDERS and c.enabled)]
 
 
+def _unmet(needs: GraphNeeds, catalog: Catalog, catalog_id: str) -> str | None:
+    model = catalog.model(catalog_id)
+    return unmet(needs, model, catalog_id, None if model is None else catalog.provider(model.provider_id))
+
+
 def _blocked(graph: str, llm: LLMRouter, catalog: Catalog | None) -> dict[str, str]:
     """Every model this graph may be offered that it cannot take, and why (ADR-121)."""
     needs = needs_of(graph)
@@ -159,7 +164,7 @@ def _blocked(graph: str, llm: LLMRouter, catalog: Catalog | None) -> dict[str, s
     view = llm.for_scope("lab") if graph in MISTRAL_ONLY else llm
     providers = ["mistral"] if graph in MISTRAL_ONLY else _providers(llm)
     offered = (model_id(p, m) for p in providers for m in view.allowed(p))
-    return {i: why for i in offered if (why := unmet(needs, catalog.model(i), i)) is not None}
+    return {i: why for i in offered if (why := _unmet(needs, catalog, i)) is not None}
 
 
 def _graph_model(
@@ -235,7 +240,7 @@ def needs_refusal(graph: str, body: Assignment, llm: LLMRouter, catalog: Catalog
     if catalog is None or needs is None or body.provider is None:
         return None
     catalog_id = model_id(body.provider, body.model or llm.model_of(body.provider))
-    if (why := unmet(needs, catalog.model(catalog_id), catalog_id)) is not None:
+    if (why := _unmet(needs, catalog, catalog_id)) is not None:
         return f"{graph} cannot run on {why}"
     return None
 

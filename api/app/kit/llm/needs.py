@@ -4,7 +4,9 @@ The host declares its graphs' needs in one call (`declare`, René: `console/cata
 tools needs a model whose verification passed the tool call and the two-round tool loop; one that reads
 structured answers needs the json_schema step. The console refuses to assign a graph a model whose
 verification did not pass its needs (`unmet`), and says why; a model never verified is refused too: « verify
-it first ».
+it first », except a model of an environment provider (`source="env"`, owner, 2026-12-11): those ran the
+product before the catalog existed, so they keep passing, shown « never » verified, until the owner verifies
+them; a failed verification refuses them like any other.
 """
 
 from __future__ import annotations
@@ -12,7 +14,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass
 
-from app.kit.llm.catalog import ModelEntry, ProbeStep
+from app.kit.llm.catalog import ModelEntry, ProbeStep, ProviderEntry
 
 
 @dataclass(frozen=True)
@@ -52,9 +54,11 @@ def needs_of(graph: str) -> GraphNeeds | None:
     return _declared.get(graph)
 
 
-def unmet(needs: GraphNeeds, model: ModelEntry | None, catalog_id: str) -> str | None:
+def unmet(
+    needs: GraphNeeds, model: ModelEntry | None, catalog_id: str, provider: ProviderEntry | None = None
+) -> str | None:
     """Why `model` cannot be assigned a graph that needs `needs`, or None (`model` None: not in the
-    catalog)."""
+    catalog). `provider` is the model's provider: an environment provider's model never verified passes."""
     if model is None:
         return f"{catalog_id} is not in the catalog: add it in Models"
     if not model.enabled:
@@ -62,6 +66,8 @@ def unmet(needs: GraphNeeds, model: ModelEntry | None, catalog_id: str) -> str |
     if not needs.steps:
         return None
     if model.verification is None:
+        if provider is not None and provider.source == "env":
+            return None  # trusted until first verified (owner, 2026-12-11)
         return f"{catalog_id} was never verified: verify it in Models (needs {needs.words()})"
     missing = [s for s in needs.steps if s not in model.verification.passed]
     if missing:

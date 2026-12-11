@@ -7,7 +7,7 @@ import pytest
 from langchain_core.messages import AIMessage, ToolMessage
 
 from app.core.llm import LLMClient, ProviderConfig
-from app.kit.llm.catalog import ModelEntry
+from app.kit.llm.catalog import ModelEntry, ProviderEntry
 from app.kit.llm.needs import GraphNeeds, unmet
 from app.kit.llm.probe import HARBOUR, HIGH_TIDE, probe
 from tests.support.fakes import ScriptedToolModel
@@ -98,3 +98,24 @@ def test_a_model_never_verified_disabled_or_missing_is_refused_with_why() -> Non
         "x/y was never verified: verify it in Models (needs JSON)"
     )
     assert unmet(GraphNeeds(tools=False, json=False), ModelEntry("x", "y"), "x/y") is None
+
+
+ENV = ProviderEntry("local", "LM Studio", "openai_compatible", "http://models.invalid/v1", source="env")
+CONSOLE = ProviderEntry("box", "Box", "openai_compatible", "http://box.invalid/v1")
+
+
+def test_an_environment_models_never_verified_passes_until_verified() -> None:
+    """The `.env` models ran the product before the catalog (owner, 2026-12-11): they keep passing, shown
+    « never » verified; a console provider's unverified model is still refused."""
+    assert unmet(TOOLS, ModelEntry("local", "m"), "local/m", ENV) is None
+    assert unmet(TOOLS, ModelEntry("box", "m"), "box/m", CONSOLE) == (
+        "box/m was never verified: verify it in Models (needs tools and JSON)"
+    )
+    disabled = ModelEntry("local", "m", enabled=False)
+    assert unmet(TOOLS, disabled, "local/m", ENV) == "local/m is disabled in Models"
+
+
+async def test_an_environment_model_that_failed_its_verification_is_refused() -> None:
+    entry, _ = await verify(AIMessage("Je ne sais pas."), JSON)
+
+    assert unmet(TOOLS, entry, entry.id, ENV) is not None

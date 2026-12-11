@@ -18,7 +18,7 @@ a live demo and **every choice must be explainable**.
 ## Hard rules
 1. **LLM reads and writes; code computes.** No arithmetic, counting, sorting or date logic inside prompts. RICE lives in `app/prioritization/rules/scoring.py` as pure functions.
 2. **Every LLM call uses structured output** (Pydantic model) with validation and one retry that feeds the error back. No regex-parsing of free text.
-3. **Provider-agnostic.** Never import `ChatOpenAI`/`ChatMistralAI` outside `app/core/llm.py`. Graph tests run offline on fake chat models; `make eval` on both `local` and `mistral` is a gate at every phase exit.
+3. **Provider-agnostic.** Never import `ChatOpenAI`/`ChatMistralAI` outside `app/core/llm/adapters/` (ADR-121). Graph tests run offline on fake chat models; `make eval` on both `local` and `mistral` is a gate at every phase exit.
 4. **No write to Plane without a LangGraph `interrupt()` resumed by the PO.**
 5. **Evidence everywhere.** Every theme, score and story keeps the ids of the feedback that justify it.
 6. **Prompts are files** in `api/app/prompts/*.md`, versioned, in French for user-facing output and with explicit rubrics. Change a prompt → rerun `make eval` and note the delta.
