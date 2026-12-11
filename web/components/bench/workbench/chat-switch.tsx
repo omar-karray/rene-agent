@@ -2,11 +2,9 @@
 
 import { Plus, Rows2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import type { Activity } from "@/lib/bench-activity";
 import { SLOTS, type Slot } from "@/lib/bench-workbench";
 import { cn } from "@/lib/utils";
 import { READ_ONLY_HOVER } from "@/app/console/_components/can-act";
-import { ActivityDot } from "../activity";
 import type { Session } from "../api";
 import { BENCH } from "../dictionary";
 
@@ -25,7 +23,6 @@ export function ChatSwitch({
   shown,
   both,
   sessions,
-  live,
   onShow,
   onBoth,
 }: {
@@ -34,7 +31,6 @@ export function ChatSwitch({
   both: boolean;
   /** The session each chat shows. */
   sessions: Record<Slot, Session | null>;
-  live: Record<Slot, Activity>;
   onShow: (slot: Slot) => void;
   onBoth: () => void;
 }) {
@@ -65,7 +61,6 @@ export function ChatSwitch({
               ) : (
                 <>
                   <span className="font-mono">{slot.toUpperCase()}</span>
-                  <ActivityDot activity={live[slot]} />
                   <span className="max-w-48 min-w-0 truncate font-mono text-[11px] font-normal">{session?.name ?? W.noSession}</span>
                 </>
               )}

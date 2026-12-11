@@ -5,20 +5,19 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Pane } from "@/components/workspace/pane";
 import { READ_ONLY_TITLE } from "@/lib/account";
-import { ofSession, type Activity, type SessionActivity } from "@/lib/bench-activity";
+import { otherChat } from "@/lib/bench-sessions";
 import type { Slot } from "@/lib/bench-workbench";
-import { ActivityDot } from "../activity";
 import type { Session, SessionRow } from "../api";
 import { BENCH } from "../dictionary";
 import { useTarget, type ChatView } from "../target";
-import { PANE_LABELS } from "./workspace";
 
 const W = BENCH.workbench.chat;
 const NONE = "none";
 
 /*
  * One of the workbench's two chats (TC.15, TC.17, ADR-120), shown alone or A above B (`chat-switch.tsx`). Its header
- * picks the session it shows among the set's (a dot on those that run) and names that session's model (fixed when it
+ * is the chat's letter, then the session it shows, picked among the set's (by name; the owner, 2026-12-11: no « Chat A »
+ * wording and no activity dot here, the Sessions card says what runs), its answers' count, and that session's model (fixed when it
  * was made, never switched here) or, on a recorded conversation, where it was recorded; under it, the session's
  * description. Renaming, describing, exporting and deleting live in « Edit sessions »; the run controls in the
  * Sessions card. The body is the target's own thread (René's chat, read-only: the bench asks, the PO grades on the
@@ -58,7 +57,7 @@ export function ChatPane({
   sessions,
   session,
   recordedThread,
-  activity,
+  other,
   onPick,
   onNew,
   canAct,
@@ -73,7 +72,8 @@ export function ChatPane({
   session: Session | null;
   /** A recorded session's source thread. */
   recordedThread: string | null;
-  activity: readonly SessionActivity[];
+  /** The other chat's session: listed, never picked here (one session, one chat). */
+  other: number | null;
   onPick: (id: number | null) => void;
   /** « New session », into this chat. */
   onNew: () => void;
@@ -85,35 +85,39 @@ export function ChatPane({
 }) {
   const { Thread } = useTarget();
   const label = W.name(slot);
-  const live: Activity = ofSession(activity, session?.id ?? null);
   return (
     <Pane
       id={`bench-chat-${slot}`}
       label={label}
-      title={label}
+      title={slot.toUpperCase()}
       icon={MessagesSquare}
       side={slot === "a" ? "top" : "bottom"}
       count={session ? answers : null}
       countLabel={session ? W.answers(answers) : null}
       meta={
         <span className="flex min-w-0 items-center gap-1.5">
-          <ActivityDot activity={live} />
           <Select
             value={session ? String(session.id) : NONE}
             onValueChange={(v) => onPick(v === NONE ? null : Number(v))}
             disabled={!sessions?.length}
           >
             <SelectTrigger size="sm" aria-label={W.picker(slot)} title={session?.description ?? session?.name} className="h-7 max-w-64 min-w-0 font-mono text-[11px]">
-              <SelectValue placeholder={W.noSession} />
+              <SelectValue placeholder={W.noSession}>{session?.name}</SelectValue>
             </SelectTrigger>
             <SelectContent>
               <SelectItem value={NONE} className="text-xs text-muted-foreground">
                 {W.noSession}
               </SelectItem>
               {sessions?.map((s) => (
-                <SelectItem key={s.id} value={String(s.id)} className="text-xs" title={s.description ?? undefined}>
-                  <ActivityDot activity={ofSession(activity, s.id)} />
+                <SelectItem
+                  key={s.id}
+                  value={String(s.id)}
+                  disabled={s.id === other}
+                  className="text-xs"
+                  title={s.id === other ? W.openElsewhere(otherChat(slot)) : (s.description ?? undefined)}
+                >
                   <span className="min-w-0 truncate">{W.option(s.id, s.name, s.model, s.answers ?? 0, s.recorded)}</span>
+                  {s.id === other && <span className="shrink-0 text-muted-foreground">· {W.openElsewhere(otherChat(slot))}</span>}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -133,7 +137,7 @@ export function ChatPane({
       collapsible={folding.collapsible}
       collapsed={folding.collapsed}
       onToggle={folding.onToggle}
-      labels={PANE_LABELS}
+      labels={W.paneLabels(slot)}
       scrolls={false}
     >
       {session ? (

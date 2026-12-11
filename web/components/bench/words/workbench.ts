@@ -117,10 +117,15 @@ export const workbench = {
   },
   chat: {
     name: chat,
+    paneLabels: (slot: Slot) => ({
+      collapse: () => `Fold ${chat(slot)}`,
+      expand: () => `Unfold ${chat(slot)}`,
+    }),
     answers: (n: number) => plural(n, "answer", "answers"),
     picker: (slot: Slot) => `${chat(slot)}'s session`,
     noSession: "no session",
     noSessionShort: "no session",
+    openElsewhere: (slot: Slot) => `already open in ${slot.toUpperCase()}`,
     option: (id: number, name: string, model: string, answers: number, recorded: boolean) =>
       `#${id} · ${name} · ${model}${recorded ? " · recorded" : ""} · ${plural(answers, "answer", "answers")}`,
     pickOrNew: (slot: Slot) => `Pick a session of this set for ${chat(slot)} in its header, or start a new one.`,
@@ -139,6 +144,7 @@ export const workbench = {
     openIn: (slot: Slot) => `Open in ${slot.toUpperCase()}`,
     openInHint: (slot: Slot) => `Show this session in ${chat(slot)}`,
     alreadyIn: (slot: Slot) => `Already shown in ${chat(slot)}`,
+    inOther: (other: Slot) => `Already open in ${other.toUpperCase()}: a session shows in one chat at a time`,
     menu: (name: string) => `More for ${name}`,
     copied: (what: string) => `${what} copied`,
     idWord: "Session id",
@@ -187,6 +193,7 @@ export const workbench = {
     mode: "Mode",
     conversationOnly: "A recorded conversation is replayed in conversation mode, its turns in order.",
     openIn: "Opens in",
+    replaces: (slot: Slot) => `Replaces the session ${chat(slot)} shows (that one stays in « Edit sessions »).`,
     chat,
     name: "Name (optional)",
     namePlaceholder: "what it tests, e.g. gemma4-testing-toolv1",

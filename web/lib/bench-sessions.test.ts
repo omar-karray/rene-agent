@@ -2,7 +2,7 @@
 // up, the run options' default. `node --test` strips the types; no network, no DOM.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { DEFAULT_RUN, namePreview, optionsChanged, sessionFigures, slugOf } from "./bench-sessions.ts";
+import { canOpenIn, DEFAULT_RUN, namePreview, oneChatEach, optionsChanged, sessionFigures, slugOf } from "./bench-sessions.ts";
 import type { SessionRow } from "../components/bench/api.ts";
 
 test("the model's slug is its last path segment, in the bench's form", () => {
@@ -45,4 +45,20 @@ test("the run options start plain, and any change shows", () => {
   assert.equal(optionsChanged(DEFAULT_RUN), false);
   assert.equal(optionsChanged({ ...DEFAULT_RUN, repeat: 3 }), true);
   assert.equal(optionsChanged({ ...DEFAULT_RUN, newSession: true }), true);
+});
+
+test("one session, one chat: the same session in A and B stays in A, B is cleared", () => {
+  assert.deepEqual(oneChatEach({ a: 12, b: 12 }), { a: 12, b: null });
+  assert.deepEqual(oneChatEach({ a: 12, b: 15 }), { a: 12, b: 15 });
+  assert.deepEqual(oneChatEach({ a: null, b: 15 }), { a: null, b: 15 });
+  assert.deepEqual(oneChatEach({ a: null, b: null }), { a: null, b: null });
+});
+
+test("a session opens in a chat only when the other chat does not show it", () => {
+  const ids = { a: 12, b: 15 };
+  assert.equal(canOpenIn("b", 12, ids), false); // already open in A
+  assert.equal(canOpenIn("a", 15, ids), false); // already open in B
+  assert.equal(canOpenIn("a", 12, ids), true); // where it is: nothing changes
+  assert.equal(canOpenIn("b", 20, ids), true);
+  assert.equal(canOpenIn("b", 12, { a: null, b: null }), true);
 });

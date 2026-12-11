@@ -33,6 +33,7 @@ export function NewSessionDialog({
   setId,
   conversationOnly,
   chat,
+  inChats,
   onMade,
 }: {
   open: boolean;
@@ -42,6 +43,9 @@ export function NewSessionDialog({
   conversationOnly: boolean;
   /** The chat it opens in, unless the PO picks the other. */
   chat: Slot;
+  /** The session each chat shows: the one it replaces is said. A new session is in no chat yet, so it never shows in
+   * both (one session, one chat). */
+  inChats: Record<Slot, number | null>;
   onMade: (session: Session, chat: Slot) => void;
 }) {
   const queryClient = useQueryClient();
@@ -152,6 +156,7 @@ export function NewSessionDialog({
                 </label>
               ))}
             </RadioGroup>
+            {inChats[into] !== null && <p className="text-xs text-muted-foreground">{W.replaces(into)}</p>}
           </fieldset>
 
           <div className="space-y-1.5">

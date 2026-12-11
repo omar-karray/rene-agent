@@ -11,6 +11,7 @@
  * one that names it.
  */
 import type { SessionRow } from "../components/bench/api";
+import type { SelectionSlot } from "./bench-selection";
 
 /** Passes of one launch, a session each: the API's bound (`api/app/bench/routes/asking.py`). */
 export const MAX_REPEAT = 10;
@@ -76,4 +77,22 @@ export function sessionFigures(row: SessionRow): SessionFigures {
     graded: row.grades.graded,
     mean: row.grades.mean,
   };
+}
+
+/*
+ * One session, one chat (owner, 2026-12-11): the same session is never shown in both chats. Every way in (a chat's
+ * dropdown, « Open in A/B », « New session »'s « Opens in ») offers the other chat's session disabled, and a state that
+ * holds it in both (an old one) keeps it in A and clears B.
+ */
+
+export const otherChat = (slot: SelectionSlot): SelectionSlot => (slot === "a" ? "b" : "a");
+
+/** The chats' sessions with the rule applied: the same session in A and B stays in A only. */
+export function oneChatEach<T extends number | null | undefined>(ids: Record<SelectionSlot, T>): Record<SelectionSlot, T | null> {
+  return ids.a !== null && ids.a !== undefined && ids.a === ids.b ? { a: ids.a, b: null } : ids;
+}
+
+/** Whether `session` may open in `slot`: not when the other chat shows it. */
+export function canOpenIn(slot: SelectionSlot, session: number, ids: Record<SelectionSlot, number | null>): boolean {
+  return ids[otherChat(slot)] !== session;
 }

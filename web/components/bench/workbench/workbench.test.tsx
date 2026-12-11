@@ -15,8 +15,9 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { READ_ONLY_TITLE } from "@/lib/account";
 import { PLAIN, TargetProvider } from "../target";
-import { SCALE, SET_ID, detail, row, turns } from "../fixtures";
+import { SCALE, SET_ID, detail, row, session, turns } from "../fixtures";
 import { GradedRow } from "../grading/graded-row";
+import { ChatPane } from "./chat-pane";
 import { SessionItem } from "./sessions-sheet";
 import { Workbench } from "./workbench";
 
@@ -24,11 +25,11 @@ const DETAIL = detail();
 const VERSION = DETAIL.questions.map((q) => `${q.latest?.answer_id}:${q.latest?.status}:${q.pending}`).join(";");
 const EMOJI = /\p{Extended_Pictographic}/u;
 
-function render(node: ReactNode, canAct = true): string {
+function render(node: ReactNode, canAct = true, activity: unknown[] = []): string {
   const client = new QueryClient();
   client.setQueryData(["me"], { canAct });
   client.setQueryData(["bench", "grades"], SCALE);
-  client.setQueryData(["bench", "activity"], []);
+  client.setQueryData(["bench", "activity"], activity);
   client.setQueryData(["bench", "sessions", { set_id: SET_ID }], [row()]);
   client.setQueryData(["bench", "session", 7], DETAIL);
   client.setQueryData(["bench", "turns", 7, VERSION], { session: DETAIL.session, turns: turns() });
@@ -158,7 +159,46 @@ test("« Edit sessions »: a session with its model, mode, results and mean, ope
   assert.match(html, /lucide-smile[^]*4\.0/); // the mean, with its face
   assert.match(html, />in A</);
   assert.match(html, /disabled=""[^>]*title="Already shown in Chat A"[^>]*>Open in A</);
-  assert.match(html, /title="Show this session in Chat B"[^>]*>Open in B</);
+  // One session, one chat: open in A, it cannot open in B too.
+  assert.match(html, /disabled=""[^>]*title="Already open in A: a session shows in one chat at a time"[^>]*>Open in B</);
   assert.match(html, /aria-label="More for gemma-4-26b-a4b-3f9a"/);
   assert.doesNotMatch(html, EMOJI);
+});
+
+test("the chat's header: its letter as a small marker, then the session's dropdown by name; no « Chat A », no dot", () => {
+  const html = render(bench(), true, [{ session_id: 7, set_id: SET_ID, running: 1 }]);
+  const pane = html.slice(html.indexOf('aria-label="Chat A"'));
+  const header = pane.slice(0, pane.indexOf('id="bench-chat-a"'));
+  assert.match(header, /<h2[^>]*>A<\/h2>/);
+  assert.doesNotMatch(header, />Chat A</);
+  assert.match(header, /aria-label="Chat A&#x27;s session"[^]*?gemma-4-26b-a4b-3f9a/);
+  assert.doesNotMatch(header, /#7 · gemma/); // the trigger shows the name, not the option's whole line
+  assert.doesNotMatch(header, /role="img"/);
+  // A running session has one dot: its row in the Sessions card (the switch above the chat has none either).
+  assert.equal((html.match(/role="img" aria-label="1 running"/g) ?? []).length, 1);
+  const card = html.slice(html.indexOf('aria-label="Sessions"'), html.indexOf('aria-label="Selection"'));
+  assert.match(card, /role="img" aria-label="1 running"/);
+});
+
+// A closed dropdown renders no option on the server: the rule it applies (the other chat's session disabled) is
+// `canOpenIn` in lib/bench-sessions.test.ts; « Open in A/B » is checked above on a session of the sheet.
+test("chat B's header: the letter B, then its own session by name, the other chat's never shown in it", () => {
+  const html = render(
+    <ChatPane
+      slot="b"
+      sessions={[row(), row({ id: 9, name: "mistral-small-0b1c" })]}
+      session={session({ id: 9, name: "mistral-small-0b1c" })}
+      recordedThread={null}
+      other={7}
+      onPick={() => {}}
+      onNew={() => {}}
+      canAct
+      view={{ threadId: null, kept: null, caption: null, version: "", empty: "", jump: null }}
+      answers={0}
+      folding={{ collapsible: false, collapsed: false, onToggle: () => {} }}
+    />,
+  );
+  assert.match(html, /<h2[^>]*>B<\/h2>/);
+  assert.match(html, /aria-label="Chat B&#x27;s session"[^]*?mistral-small-0b1c/);
+  assert.doesNotMatch(html, /gemma-4-26b-a4b-3f9a/);
 });

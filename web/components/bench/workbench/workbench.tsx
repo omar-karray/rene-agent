@@ -13,6 +13,7 @@ import { activeSessions, listIsStale, ofSession, sessionToFollow } from "@/lib/b
 import { SPLIT, STACK } from "@/lib/bench-layout";
 import { orderedCells, syntaxOf, toggled, withoutSlot } from "@/lib/bench-selection";
 import { chatView, conversationTurns, SLOTS, workQuestions, type Pick, type Slot } from "@/lib/bench-workbench";
+import { oneChatEach } from "@/lib/bench-sessions";
 import { useMediaQuery } from "@/lib/layout-store";
 import { cn } from "@/lib/utils";
 import { useCanAct } from "@/app/console/_components/can-act";
@@ -47,7 +48,7 @@ const W = BENCH.workbench;
  * and the chats follow it: alone, each shows that question's thread; in conversation, each scrolls to its turn there.
  * The API runs the turns (a closed tab loses nothing) and keeps every answer.
  *
- * What runs now (TC.34 part 4): a dot on each session in the card, the switch, the pickers; the session list is read
+ * What runs now (TC.34 part 4): a dot on its row of the Sessions card (and on its set), nowhere else; the list is read
  * again when a session of the set runs that it does not hold (a launch from the terminal) or one stops; a session that
  * starts is followed in chat A while the PO has not picked one there by hand. A recorded conversation (TC.31) is its own
  * session: its chat shows the real answers, never asked again. Scores and comparisons live in Results.
@@ -155,10 +156,11 @@ export function Workbench({
   const listed = (id: number | null | undefined): id is number => typeof id === "number" && sessions.data?.some((s) => s.id === id) === true;
   // Followed by itself (a session that started, the PO not having picked one in chat A): never « by hand ».
   const [followed, setFollowed] = useState<number | null>(null);
-  const ids: Record<Slot, number | null> = {
+  // One session, one chat (owner, 2026-12-11): the same session in both stays in A, and B shows none.
+  const ids: Record<Slot, number | null> = oneChatEach({
     a: listed(picked.a) ? picked.a : picked.a === null ? null : listed(followed) ? followed : (sessions.data?.[0]?.id ?? null),
     b: listed(picked.b) ? picked.b : null,
-  };
+  });
   const choose = (slot: Slot, id: number | null | undefined) => setPicked((all) => ({ ...all, [slot]: id }));
   // Both chats only once B shows a session; else the one picked above the chat.
   const both = layout.both && ids.b !== null;
@@ -338,7 +340,7 @@ export function Workbench({
         sessions={sessions.data}
         session={s}
         recordedThread={d?.recording?.thread_id ?? null}
-        activity={benchNow}
+        other={ids[slot === "a" ? "b" : "a"]}
         onPick={(id) => choose(slot, id)}
         onNew={() => setNewFor(slot)}
         canAct={canAct}
@@ -470,7 +472,6 @@ export function Workbench({
               shown={shown}
               both={both}
               sessions={{ a: session("a"), b: session("b") }}
-              live={{ a: ofSession(benchNow, ids.a), b: ofSession(benchNow, ids.b) }}
               onShow={(slot) => {
                 if (both) toggleBothChats();
                 setShown(slot);
@@ -522,6 +523,7 @@ export function Workbench({
           setId={setId}
           conversationOnly={conversationOnly}
           chat={newFor}
+          inChats={ids}
           onMade={(made, into) => {
             choose(into, made.id);
             reveal(into);
