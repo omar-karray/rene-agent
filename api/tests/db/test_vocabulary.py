@@ -100,6 +100,7 @@ def test_rev2_adds_the_operations_of_the_one_action_set() -> None:
 def test_rev2_adds_the_activity_kinds_rene_hears() -> None:
     added = set(vocabulary.ACTIVITY_TYPES) - set(ACTIVITY_BEFORE_REV2)
     platform = {"provider.added", "provider.key_set", "model.verified", "model.assigned"}  # ADR-121
+    platform |= {"provider.deleted", "model.deleted"}  # the providers seal pass
     assert added - platform == {
         "proposal.decided",
         "story.edited",

@@ -6,8 +6,12 @@ Providers
   who and when for an admin only), whether it can run and why not.
 - `POST /providers`: add one (`third_party` unless the admin confirms self-hosted); its key, if given, is
   sealed (`SECRETS_KEY`) and never returned.
-- `PATCH /providers/{id}`: label, base URL, concurrency, enabled, privacy. `PUT /providers/{id}/key`: set or
-  replace its key. An environment provider answers 409: it is edited in `.env`.
+- `PATCH /providers/{id}`: label, base URL, concurrency, enabled, privacy (self-hosted asks the admin's
+  confirmation, as adding does). `PUT /providers/{id}/key`: set or replace its key. An environment provider
+  answers 409: it is edited in `.env`.
+- `DELETE /providers/{id}`: a console provider with its models and its key, in one transaction
+  (`provider.deleted`); 409 while a graph is assigned one of its models, naming the graphs
+  (`kit/llm/removal.py`).
 - `GET /providers/{id}/connection`: « Test connection » and « Add from provider »: `GET {base}/models`, the
   ids it serves, each marked when already in the catalog. A read: open to every console reader.
 
@@ -16,6 +20,8 @@ Models
 - `POST /models`: add served ids of a provider, each with its family's known quirks
   (`core/llm/quirks/registry.py`, `known_quirks`). `PATCH /models/{id}`: label, limits, capabilities,
   parameters, quirks, prices, scope, enabled.
+- `DELETE /models/{id}`: 409 while a graph is assigned it, or when `.env` lists it for an environment
+  provider (disable it instead).
 - `GET /quirks`: every quirk the registry knows, its stage and its help line, in the registry's order (the
   model editor's boxes).
 - `POST /models/{id}/verify`: the probe (`kit/llm/probe.py`), on the provider's own client; stored with its
@@ -55,8 +61,10 @@ from app.kit.llm.catalog import (
     split_model_id,
 )
 from app.kit.llm.discovery import ConnectionStatus, served_models
+from app.kit.llm.environment import environment_models
 from app.kit.llm.model_file import ModelFileError, export, parse
 from app.kit.llm.probe import probe
+from app.kit.llm.removal import model_removal_refusal, provider_removal_refusal
 from app.kit.llm.secrets import SecretBox, SecretsUnavailable
 from app.kit.llm.store import CatalogConflict, CatalogMissing, ReadOnlyProvider
 from app.kit.llm.urls import base_url_refusal, public_url
@@ -126,6 +134,15 @@ class SetKey(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     key: SecretStr = Field(min_length=1)
+
+
+class DeletedProvider(BaseModel):
+    provider: str
+    models: list[str]  # the catalog ids that went with it
+
+
+class DeletedModel(BaseModel):
+    model: str
 
 
 class ServedId(BaseModel):
@@ -397,6 +414,25 @@ async def set_key(provider_id: str, body: SetKey, plug: Plug, request: Request) 
     return _key(catalog.key(provider_id), plug.admin(request))
 
 
+@router.delete("/providers/{provider_id}")
+async def delete_provider(provider_id: str, plug: Plug) -> DeletedProvider:
+    """A console provider, its models and its sealed key; refused while a graph runs on one of its models."""
+    catalog = await plug.store.load()
+    entry = catalog.provider(provider_id)
+    if entry is None:
+        raise _missing(f"no provider {provider_id!r}")
+    if (why := provider_removal_refusal(entry, await plug.usage())) is not None:
+        raise _conflict(why)
+    try:
+        models = await plug.store.delete_provider(provider_id)
+    except CatalogMissing as e:
+        raise _missing(str(e)) from None
+    except ReadOnlyProvider as e:
+        raise _conflict(str(e)) from None
+    await plug.router().reload()
+    return DeletedProvider(provider=provider_id, models=list(models))
+
+
 @router.get("/providers/{provider_id}/connection")
 async def connection(provider_id: str, plug: Plug) -> ConnectionOut:
     """`GET {base}/models` with the provider's key; no text sent, nothing recorded."""
@@ -480,6 +516,25 @@ async def edit_model(model_id: str, body: EditModel, plug: Plug) -> ModelDetail:
     return await _detail(entry, catalog, plug)
 
 
+@router.delete("/models/{model_id:path}")
+async def delete_model(model_id: str, plug: Plug) -> DeletedModel:
+    """A catalog model; refused while a graph runs on it, or while `.env` lists it."""
+    catalog = await plug.store.load()
+    entry = catalog.model(model_id)
+    if entry is None:
+        raise _missing(f"no model {model_id!r}")
+    listed = {m.id for m in environment_models(plug.env)}
+    provider = catalog.provider(entry.provider_id)
+    if (why := model_removal_refusal(entry, provider, await plug.usage(), listed)) is not None:
+        raise _conflict(why)
+    try:
+        await plug.store.delete_model(model_id)
+    except CatalogMissing as e:
+        raise _missing(str(e)) from None
+    await plug.router().reload()
+    return DeletedModel(model=model_id)
+
+
 @router.post("/models/{model_id:path}/verify")
 async def verify(model_id: str, plug: Plug) -> ModelDetail:
     """The probe on the model's provider, through its own client (gate, masking, quirks); the result stored
@@ -508,7 +563,7 @@ async def verify(model_id: str, plug: Plug) -> ModelDetail:
 
 @router.get("/model-file")
 async def model_file(plug: Plug) -> Response:
-    text = export(await plug.store.load())
+    text = export(await plug.store.load(), plug.model_file_title)
     headers = {"Content-Disposition": 'attachment; filename="models.yaml"'}
     return Response(text, media_type="application/yaml", headers=headers)
 

@@ -1,19 +1,22 @@
-// The console's model catalog helpers (lib/llm-catalog.ts): ids and their addresses, prices, verification words,
+// The console kit's catalog helpers (components/kit/console/catalog.ts): ids and their addresses, prices, verification words,
 // the provider id rule, blocked options. `node --test` strips the types; no network, no DOM.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  baseUrlRefusal,
   blockedReason,
   catalogId,
   envNameRefusal,
   formatPrice,
+  formatTokens,
   groupByProvider,
   idFromSegments,
   modelHref,
+  modelsHref,
   parseCount,
   providerIdRefusal,
   verificationLabel,
-} from "./llm-catalog.ts";
+} from "./catalog.ts";
 
 test("providerIdRefusal: the API's rule, 1 to 16 lowercase letters, digits, inner dashes", () => {
   assert.equal(providerIdRefusal("google-ai-studio"), null);
@@ -31,6 +34,17 @@ test("envNameRefusal: empty or an upper-case .env name", () => {
   assert.equal(envNameRefusal("GOOGLE_AI_STUDIO_KEY"), null);
   assert.notEqual(envNameRefusal("google_key"), null);
   assert.notEqual(envNameRefusal("1KEY"), null);
+});
+
+test("baseUrlRefusal: http or https with a host; no credentials, query or fragment", () => {
+  assert.equal(baseUrlRefusal("https://models.example.test/v1"), null);
+  assert.equal(baseUrlRefusal(" http://192.0.2.10:1234/v1 "), null);
+  assert.match(baseUrlRefusal("") ?? "", /required/);
+  assert.notEqual(baseUrlRefusal("models.example.test/v1"), null);
+  assert.notEqual(baseUrlRefusal("ftp://models.example.test"), null);
+  assert.notEqual(baseUrlRefusal("https://"), null);
+  assert.match(baseUrlRefusal("https://user:secret@models.example.test/v1") ?? "", /credentials/);
+  assert.notEqual(baseUrlRefusal("https://models.example.test/v1?key=x"), null);
 });
 
 test("modelHref and idFromSegments: a served id with a slash goes there and back", () => {
@@ -78,6 +92,20 @@ test("groupByProvider: in the order each provider first appears, the input untou
     ],
   );
   assert.equal(input.length, 3);
+});
+
+test("modelsHref: the Models page, filtered on a provider when given (a card's link)", () => {
+  assert.equal(modelsHref(), "/console/settings/models");
+  assert.equal(modelsHref("local"), "/console/settings/models?provider=local");
+  assert.equal(modelsHref("a b"), "/console/settings/models?provider=a%20b");
+});
+
+test("formatTokens: thousands in short, powers of two read as their k", () => {
+  assert.equal(formatTokens(512), "512");
+  assert.equal(formatTokens(32768), "32k");
+  assert.equal(formatTokens(131072), "128k");
+  assert.equal(formatTokens(128000), "128k");
+  assert.equal(formatTokens(200000), "200k");
 });
 
 test("parseCount: empty is null, digits a number, anything else NaN", () => {

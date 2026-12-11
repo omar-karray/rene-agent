@@ -61,7 +61,11 @@ def kit() -> Iterator[Kit]:
 def _plugged(kit: Kit) -> Iterator[Kit]:
     from app.activity.roles import is_admin
 
-    plug(ConsolePlug(store=kit.store, router=lambda: kit.router, secrets=lambda: kit.box, admin=is_admin))
+    plug(
+        ConsolePlug(
+            store=kit.store, router=lambda: kit.router, secrets=lambda: kit.box, admin=is_admin, env=ENV
+        )
+    )
     try:
         yield kit
     finally:
@@ -256,5 +260,125 @@ def test_the_model_file_round_trips_and_never_holds_a_key(kit: Kit, client: Test
         assert again.text == exported.text
         assert other.store.models["gx/gemma-x"].quirks == ("strip_thought",)
     assert "key_env: GX_API_KEY" in exported.text and KEY not in exported.text
+    assert exported.text.startswith("# Model file") and "René" not in exported.text  # the host names it
     refused = client.post("/console/llm/model-file", content="providers:\n- id: gy\n  key: sk-x\n")
     assert refused.status_code == 422 and "sk-x" not in refused.text
+
+
+# ── edit and delete (the providers seal pass) ───────────────────────────────────────────────────────
+
+
+def _used_by(graphs: dict[str, tuple[str, ...]]) -> None:
+    """The host's « used by »: each catalog model id → the graphs assigned to it."""
+
+    async def usage() -> dict[str, tuple[str, ...]]:
+        return graphs
+
+    plug(replace(get_plug(), usage=usage))
+
+
+def test_a_console_provider_is_edited_and_self_hosted_still_needs_the_confirmation(
+    kit: Kit, client: TestClient
+) -> None:
+    client.post("/console/llm/providers", json=NEW)
+
+    edited = client.patch(
+        "/console/llm/providers/gx",
+        json={"label": "Gateway Y", "base_url": "https://other.example.test/v1", "concurrency": 3},
+    )
+    unconfirmed = client.patch("/console/llm/providers/gx", json={"privacy": "self_hosted"})
+    with_credentials = client.patch(
+        "/console/llm/providers/gx", json={"base_url": "https://u:p@other.example.test/v1"}
+    )
+    confirmed = client.patch(
+        "/console/llm/providers/gx", json={"privacy": "self_hosted", "self_hosted_confirmed": True}
+    )
+
+    assert edited.status_code == 200
+    body = edited.json()
+    assert (body["label"], body["base_url"], body["concurrency"]) == (
+        "Gateway Y",
+        "https://other.example.test/v1",
+        3,
+    )
+    assert unconfirmed.status_code == 409 and "not masked" in unconfirmed.json()["detail"]
+    assert with_credentials.status_code == 409
+    assert confirmed.status_code == 200 and confirmed.json()["masked"] is False
+    assert KEY not in edited.text + confirmed.text
+    assert kit.router.configs["gx"].concurrency == 3 and not kit.router.configs["gx"].cloud
+
+
+def test_a_console_provider_is_deleted_with_its_models_and_its_key(
+    kit: Kit, client: TestClient, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.DEBUG)
+    client.post("/console/llm/providers", json=NEW)
+    client.post("/console/llm/models", json={"provider_id": "gx", "served_ids": ["gemma-x", "llama-y"]})
+
+    deleted = client.delete("/console/llm/providers/gx")
+    listed = client.get("/console/llm/providers").json()
+
+    assert deleted.status_code == 200
+    assert deleted.json() == {"provider": "gx", "models": ["gx/gemma-x", "gx/llama-y"]}
+    assert [p["id"] for p in listed] == ["local", "mistral"]
+    assert "gx" not in kit.store.secrets and not [m for m in kit.store.models if m.startswith("gx/")]
+    assert "gx" not in kit.router.configs
+    assert kit.store.events[-1] == ("provider.deleted", {"provider": "gx", "models": 2})
+    assert KEY not in deleted.text + caplog.text + repr(kit.store.events)
+    assert client.delete("/console/llm/providers/gx").status_code == 404
+
+
+def test_a_provider_whose_model_a_graph_runs_on_is_not_deleted_and_says_which_graph(
+    kit: Kit, client: TestClient
+) -> None:
+    client.post("/console/llm/providers", json=NEW)
+    client.post("/console/llm/models", json={"provider_id": "gx", "served_ids": ["gemma-x"]})
+    _used_by({"gx/gemma-x": ("stories", "assistant"), "mistral/mistral-medium-2604": ("analyze",)})
+
+    refused = client.delete("/console/llm/providers/gx")
+
+    assert refused.status_code == 409
+    assert "assistant, stories" in refused.json()["detail"] and "analyze" not in refused.json()["detail"]
+    assert "gx" in kit.store.providers and "gx/gemma-x" in kit.store.models and "gx" in kit.store.secrets
+    assert "provider.deleted" not in [kind for kind, _ in kit.store.events]
+
+
+def test_an_environment_provider_is_never_deleted_and_a_reviewer_deletes_nothing(
+    kit: Kit, client: TestClient
+) -> None:
+    client.post("/console/llm/providers", json=NEW)
+
+    env = client.delete("/console/llm/providers/mistral")
+    reviewer = client.delete("/console/llm/providers/gx", headers=REVIEWER)
+
+    assert env.status_code == 409 and ".env" in env.json()["detail"]
+    assert reviewer.status_code == 403 and "gx" in kit.store.providers
+
+
+def test_a_model_is_deleted_unless_a_graph_runs_on_it_or_env_lists_it(kit: Kit, client: TestClient) -> None:
+    client.post("/console/llm/providers", json=NEW)
+    client.post("/console/llm/models", json={"provider_id": "gx", "served_ids": ["gemma-x", "llama-y"]})
+    client.post("/console/llm/models", json={"provider_id": "local", "served_ids": ["lab-extra"]})
+    _used_by({"gx/llama-y": ("assistant",)})
+    before = len(kit.store.events)
+
+    deleted = client.delete("/console/llm/models/gx/gemma-x")
+    used = client.delete("/console/llm/models/gx/llama-y")
+    listed = client.delete("/console/llm/models/local/gemma-local")  # `LOCAL_LLM_MODEL` names it
+    extra = client.delete("/console/llm/models/local/lab-extra")  # added in the console: it goes
+
+    assert deleted.json() == {"model": "gx/gemma-x"} and "gx/gemma-x" not in kit.store.models
+    assert used.status_code == 409 and "assistant" in used.json()["detail"]
+    assert listed.status_code == 409 and "LOCAL_LLM_MODEL" in listed.json()["detail"]
+    assert extra.status_code == 200 and "local/lab-extra" not in kit.store.models
+    assert sorted(m for m in kit.store.models if not m.startswith("mistral/")) == [
+        "gx/llama-y",
+        "local/gemma-local",
+    ]
+    assert kit.router.configs["gx"].models == ("llama-y",)
+    assert client.delete("/console/llm/models/gx/nowhere").status_code == 404
+    # one line per model gone, by id and provider; none for a refused one
+    assert kit.store.events[before:] == [
+        ("model.deleted", {"provider": "gx", "model": "gx/gemma-x"}),
+        ("model.deleted", {"provider": "local", "model": "local/lab-extra"}),
+    ]
