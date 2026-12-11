@@ -63,6 +63,8 @@ ONE_OF_EACH = [
     ),
     event(24, "model.assigned", "po", setting="model", graph="stories", provider="mistral", model=None),
     event(25, "story.restored", "po", refs=("US-8", "REQ-35")),
+    event(26, "provider.deleted", "po", provider="google-ai-studio", models=2),
+    event(27, "model.deleted", "po", provider="google-ai-studio", model="google-ai-studio/gemma-x"),
 ]
 
 
@@ -100,6 +102,8 @@ def test_every_type_makes_one_fact() -> None:
 def test_a_card_the_po_did_on_a_page_reads_as_done_never_stale() -> None:
     assert lines_of(event(1, "proposal.decided", "po", refs=("REQ-34",), status="done")) == [
         "proposition déjà faite par la PO : REQ-34"
+        ["fournisseur de modèles supprimé : google-ai-studio (2 modèles retirés du catalogue)"],
+        ["modèle retiré du catalogue : google-ai-studio/gemma-x"],
     ]
 
 

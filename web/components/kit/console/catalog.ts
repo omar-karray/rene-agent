@@ -1,8 +1,15 @@
 /**
- * The console's model catalog in plain functions (ADR-121, lane P): a catalog id and its address, a price per
- * million tokens, a verification in words, the provider id rule, the Google AI Studio preset, and whether a graph
- * may take a model. Computed here, never in a component, so `node --test` covers them (no DOM, no network).
+ * The console kit's model catalog in plain functions (ADR-121): a catalog id and its address, the kit's pages, a
+ * price per million tokens, a verification in words, the provider id rule, the Google AI Studio preset, and whether a
+ * graph may take a model. Computed here, never in a component, so `node --test` covers them (no DOM, no network).
  */
+
+/** The kit's pages in the console (Settings → Providers, Models, Assignments). */
+export const PAGES = {
+  providers: "/console/settings/providers",
+  models: "/console/settings/models",
+  assignments: "/console/settings/assignments",
+} as const;
 
 /** The API's provider id rule (`kit/llm/catalog.py` `PROVIDER_ID`): 1 to 16 lowercase letters, digits, inner dashes. */
 const PROVIDER_ID = /^[a-z0-9](?:[a-z0-9-]{0,14}[a-z0-9])?$/;
@@ -34,7 +41,7 @@ export function idPath(id: string): string {
 
 /** The model's page in the console: `/console/settings/models/local/gemma-test`. */
 export function modelHref(id: string): string {
-  return `/console/settings/models/${idPath(id)}`;
+  return `${PAGES.models}/${idPath(id)}`;
 }
 
 /** The catch-all route's segments back to the catalog id (Next hands them encoded or decoded: both read the same). */

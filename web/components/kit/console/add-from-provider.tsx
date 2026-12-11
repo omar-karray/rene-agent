@@ -2,12 +2,13 @@
 
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { useCanAct } from "@/app/console/_components/can-act";
+import { QueryError } from "@/app/console/_components/status";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { llmApi, type Scope } from "../../_lib/api";
-import { useCanAct } from "../../_components/can-act";
-import { QueryError } from "../../_components/status";
-import { ConnectionResult, ErrorLine, LLM_KEYS, SELECT, useRefreshCatalog, WriteButton } from "../_parts/llm";
+import { llmApi, type Scope } from "./api";
+import { ConnectionResult, ErrorLine, LLM_KEYS, SELECT, useRefreshCatalog, WriteButton } from "./parts";
+import { ADD_FROM_PROVIDER as W, COMMON, CONNECTION, DEFAULT_HOST_WORDS, type HostWords } from "./words";
 
 /*
  * « Add from provider » (ADR-121): pick a provider, read what it serves (`GET …/connection`, no text sent), tick the
@@ -17,7 +18,7 @@ import { ConnectionResult, ErrorLine, LLM_KEYS, SELECT, useRefreshCatalog, Write
 
 const MAX_IDS = 50; // the API's bound per request
 
-export function AddFromProvider({ onDone }: { onDone: () => void }) {
+export function AddFromProvider({ words = DEFAULT_HOST_WORDS, onDone }: { words?: HostWords; onDone: () => void }) {
   const canAct = useCanAct();
   const refresh = useRefreshCatalog();
   const providers = useQuery({ queryKey: LLM_KEYS.providers, queryFn: llmApi.providers });
@@ -43,9 +44,9 @@ export function AddFromProvider({ onDone }: { onDone: () => void }) {
     });
 
   return (
-    <section className="space-y-3 rounded-xl border bg-background p-4 text-xs" aria-label="Add from provider">
+    <section className="space-y-3 rounded-xl border bg-background p-4 text-xs" aria-label={W.title}>
       <header className="flex flex-wrap items-center gap-2">
-        <h2 className="text-sm font-medium">Add from provider</h2>
+        <h2 className="text-sm font-medium">{W.title}</h2>
         <select
           className={SELECT}
           value={provider}
@@ -54,12 +55,12 @@ export function AddFromProvider({ onDone }: { onDone: () => void }) {
             setPicked(new Set());
             add.reset();
           }}
-          aria-label="Provider"
+          aria-label={W.provider}
         >
-          <option value="">Choose a provider…</option>
+          <option value="">{W.choose}</option>
           {providers.data?.map((p) => (
             <option key={p.id} value={p.id} disabled={!p.enabled}>
-              {p.label} ({p.id}){p.enabled ? "" : " · disabled"}
+              {p.label} ({p.id}){p.enabled ? "" : ` · ${COMMON.disabled}`}
             </option>
           ))}
         </select>
@@ -71,7 +72,7 @@ export function AddFromProvider({ onDone }: { onDone: () => void }) {
         <>
           <ConnectionResult result={{ ...connection.data, served: [] }} />
           {connection.data.served.length > 0 ? (
-            <ul className="max-h-72 space-y-0.5 overflow-y-auto rounded-md border p-2" aria-label="Served ids">
+            <ul className="max-h-72 space-y-0.5 overflow-y-auto rounded-md border p-2" aria-label={W.servedIds}>
               {connection.data.served.map((s) => (
                 <li key={s.id}>
                   <label className={s.in_catalog ? "flex items-center gap-2 text-muted-foreground" : "flex items-center gap-2"}>
@@ -83,41 +84,39 @@ export function AddFromProvider({ onDone }: { onDone: () => void }) {
                       onChange={() => toggle(s.id)}
                     />
                     <span className="font-mono break-all">{s.id}</span>
-                    {s.in_catalog && <span>in the catalog</span>}
+                    {s.in_catalog && <span>{CONNECTION.inCatalog}</span>}
                   </label>
                 </li>
               ))}
             </ul>
           ) : (
-            <p className="text-muted-foreground">It serves no model it lists.</p>
+            <p className="text-muted-foreground">{W.servesNone}</p>
           )}
           <div className="flex flex-wrap items-center gap-2">
             <label className="flex items-center gap-1">
-              Scope
+              {W.scope}
               <select className={SELECT} value={scope} onChange={(e) => setScope(e.target.value as Scope)}>
-                <option value="product">product: René&apos;s graphs and the lab</option>
-                <option value="lab">lab: the generators and the bench only</option>
+                <option value="product">{words.scopes.product}</option>
+                <option value="lab">{words.scopes.lab}</option>
               </select>
             </label>
             <WriteButton
               canAct={canAct}
               variant="default"
               disabled={picked.size === 0 || picked.size > MAX_IDS || add.isPending}
-              title={picked.size > MAX_IDS ? `At most ${MAX_IDS} at a time` : undefined}
+              title={picked.size > MAX_IDS ? W.atMost(MAX_IDS) : undefined}
               onClick={() => add.mutate()}
             >
-              {add.isPending ? "Adding…" : `Add ${picked.size || ""} model${picked.size === 1 ? "" : "s"}`}
+              {add.isPending ? W.adding : W.add(picked.size)}
             </WriteButton>
             <Button size="sm" variant="ghost" onClick={onDone}>
-              Close
+              {COMMON.close}
             </Button>
           </div>
           <ErrorLine error={add.error} />
           {add.data && (
             <p className="text-muted-foreground" aria-live="polite">
-              Added {add.data.added.length}
-              {add.data.already.length > 0 && `, ${add.data.already.length} already in the catalog`}. Verify each
-              before a graph may take it.
+              {W.added(add.data.added.length, add.data.already.length)}
             </p>
           )}
         </>

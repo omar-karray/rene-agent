@@ -2,11 +2,12 @@
 
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
+import { useCanAct } from "@/app/console/_components/can-act";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { llmApi, type ModelFileImport } from "../../_lib/api";
-import { useCanAct } from "../../_components/can-act";
-import { ErrorLine, useRefreshCatalog, WriteButton } from "../_parts/llm";
+import { llmApi, type ModelFileImport } from "./api";
+import { ErrorLine, useRefreshCatalog, WriteButton } from "./parts";
+import { MODEL_FILE as W } from "./words";
 
 /*
  * The model file (ADR-121, `kit/llm/model_file.py`): the catalog as YAML, to carry it from one stack to another.
@@ -35,18 +36,18 @@ export function ModelFile() {
   const tooBig = new Blob([yaml]).size > MAX_BYTES;
 
   return (
-    <section className="space-y-3 rounded-xl border bg-background p-4 text-xs" aria-label="Model file">
+    <section className="space-y-3 rounded-xl border bg-background p-4 text-xs" aria-label={W.title}>
       <header className="flex flex-wrap items-center gap-2">
-        <h2 className="text-sm font-medium">Model file</h2>
+        <h2 className="text-sm font-medium">{W.title}</h2>
         <Button size="sm" variant="outline" onClick={() => download.mutate()} disabled={download.isPending}>
-          {download.isPending ? "Exporting…" : "Export model file"}
+          {download.isPending ? W.exporting : W.export}
         </Button>
-        <span className="text-muted-foreground">models.yaml: providers and models, never a key</span>
+        <span className="text-muted-foreground">{W.exportHint}</span>
       </header>
       <ErrorLine error={download.error} />
       <div className="space-y-2">
         <label className="flex flex-wrap items-center gap-2">
-          <span>Import a model file</span>
+          <span>{W.import}</span>
           <input
             type="file"
             accept=".yaml,.yml,application/yaml,text/yaml"
@@ -61,7 +62,7 @@ export function ModelFile() {
         <Textarea
           value={yaml}
           onChange={(e) => setYaml(e.target.value)}
-          placeholder="or paste its YAML here"
+          placeholder={W.paste}
           spellCheck={false}
           className="max-h-72 min-h-20 font-mono text-xs md:text-xs"
         />
@@ -72,10 +73,10 @@ export function ModelFile() {
             disabled={yaml.trim() === "" || tooBig || upload.isPending}
             onClick={() => upload.mutate()}
           >
-            {upload.isPending ? "Importing…" : "Import"}
+            {upload.isPending ? W.running : W.run}
           </WriteButton>
           <span className="text-muted-foreground">
-            {tooBig ? "Over 256 kB: the API refuses it." : "Adds and updates; never deletes. Environment providers keep their .env definition."}
+            {tooBig ? W.tooBig : W.hint}
           </span>
         </div>
         <ErrorLine error={upload.error} />
@@ -87,17 +88,17 @@ export function ModelFile() {
 
 function ImportSummary({ summary: s }: { summary: ModelFileImport }) {
   const lines: [string, string[]][] = [
-    ["Providers added", s.providers_added],
-    ["Providers updated", s.providers_updated],
-    ["Providers kept as in .env", s.providers_skipped],
-    ["Models added", s.models_added],
-    ["Models updated", s.models_updated],
+    [W.lines.providersAdded, s.providers_added],
+    [W.lines.providersUpdated, s.providers_updated],
+    [W.lines.providersSkipped, s.providers_skipped],
+    [W.lines.modelsAdded, s.models_added],
+    [W.lines.modelsUpdated, s.models_updated],
   ];
   const empty = lines.every(([, ids]) => ids.length === 0);
   return (
     <dl className="grid grid-cols-[11rem_1fr] gap-x-3 gap-y-1" aria-live="polite">
       {empty ? (
-        <dd className="col-span-2 text-muted-foreground">Nothing to change: the catalog already holds this file.</dd>
+        <dd className="col-span-2 text-muted-foreground">{W.nothing}</dd>
       ) : (
         lines
           .filter(([, ids]) => ids.length > 0)

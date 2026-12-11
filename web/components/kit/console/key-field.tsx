@@ -2,16 +2,17 @@
 
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
+import { useCanAct } from "@/app/console/_components/can-act";
 import { Input } from "@/components/ui/input";
-import { llmApi } from "../../_lib/api";
-import { useCanAct } from "../../_components/can-act";
-import { ErrorLine, FIELD, useRefreshCatalog, WriteButton } from "../_parts/llm";
+import { llmApi } from "./api";
+import { ErrorLine, FIELD, useRefreshCatalog, WriteButton } from "./parts";
+import { COMMON, KEY_FIELD as W } from "./words";
 
 /**
  * « Replace key » of a console provider (`PUT …/key`): a password field, cleared the moment it is sent. The key goes in
  * the request body only; the mutation holds no variables, so it never sits in the query cache either.
  */
-export function ReplaceKey({ providerId, hasKey }: { providerId: string; hasKey: boolean }) {
+export function KeyField({ providerId, hasKey }: { providerId: string; hasKey: boolean }) {
   const canAct = useCanAct();
   const refresh = useRefreshCatalog();
   const [open, setOpen] = useState(false);
@@ -28,7 +29,7 @@ export function ReplaceKey({ providerId, hasKey }: { providerId: string; hasKey:
   if (!open) {
     return (
       <WriteButton canAct={canAct} variant="ghost" onClick={() => setOpen(true)}>
-        {hasKey ? "Replace key" : "Set key"}
+        {hasKey ? W.replace : W.set}
       </WriteButton>
     );
   }
@@ -45,14 +46,14 @@ export function ReplaceKey({ providerId, hasKey }: { providerId: string; hasKey:
           type="password"
           autoComplete="off"
           spellCheck={false}
-          aria-label={`New key of ${providerId}`}
-          placeholder="New key"
+          aria-label={W.label(providerId)}
+          placeholder={W.placeholder}
           value={key}
           onChange={(e) => setKey(e.target.value)}
           className={`${FIELD} max-w-64`}
         />
         <WriteButton canAct={canAct} type="submit" disabled={!key || save.isPending}>
-          {save.isPending ? "Saving…" : "Save key"}
+          {save.isPending ? COMMON.saving : W.save}
         </WriteButton>
         <WriteButton
           canAct={canAct}
@@ -63,10 +64,10 @@ export function ReplaceKey({ providerId, hasKey }: { providerId: string; hasKey:
             setOpen(false);
           }}
         >
-          Cancel
+          {COMMON.cancel}
         </WriteButton>
       </div>
-      <p className="text-[11px] text-muted-foreground">Sealed with SECRETS_KEY at once; never shown again.</p>
+      <p className="text-[11px] text-muted-foreground">{W.sealed}</p>
       <ErrorLine error={save.error} />
     </form>
   );

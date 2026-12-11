@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { actionTitle } from "@/lib/account";
 import { shortModel } from "@/lib/health";
-import { blockedReason } from "@/lib/llm-catalog";
+import { blockedReason } from "@/components/kit/console/catalog";
 import { cn } from "@/lib/utils";
 import { useCanAct } from "./can-act";
 import {

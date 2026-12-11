@@ -18,6 +18,8 @@ from app.kit.llm.store import (
     ImportSummary,
     ReadOnlyProvider,
     apply_changes,
+    deletion_event,
+    model_deletion_event,
     provider_event,
     verification_event,
 )
@@ -102,6 +104,22 @@ class MemoryCatalogStore:
             raise CatalogMissing(f"no model {catalog_id!r}")
         self.models[catalog_id] = apply_changes(self.models[catalog_id], changes, MODEL_FIELDS)
         return self.models[catalog_id]
+
+    async def delete_provider(self, provider_id: str) -> tuple[str, ...]:
+        self._editable(provider_id)
+        models = tuple(sorted(m for m, e in self.models.items() if e.provider_id == provider_id))
+        for model_id in models:
+            del self.models[model_id]
+        self.secrets.pop(provider_id, None)
+        del self.providers[provider_id]
+        self.events.append(deletion_event(provider_id, models))
+        return models
+
+    async def delete_model(self, catalog_id: str) -> None:
+        model = self.models.pop(catalog_id, None)
+        if model is None:
+            raise CatalogMissing(f"no model {catalog_id!r}")
+        self.events.append(model_deletion_event(catalog_id, model.provider_id))
 
     async def record_verification(self, catalog_id: str, verification: Verification) -> None:
         model = self.models[catalog_id]

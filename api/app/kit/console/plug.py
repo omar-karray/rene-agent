@@ -1,8 +1,9 @@
 """How a host plugs the kit's console routes in (ADR-121): one call, `plug`, at start-up.
 
 The kit knows nothing of its host: the host gives it the catalog's store, its LLM router, its master key, who
-may see a key's details (an admin), which graphs use which catalog model, and where `GET /models` goes (a
-transport, tests only). René plugs his in `app/console/catalog.py`.
+may see a key's details (an admin), which graphs use which catalog model (« used by », and what keeps a
+provider or a model from being deleted), its environment (the models `.env` lists stay), the model file's
+title, and where `GET /models` goes (a transport, tests only). René plugs his in `app/console/catalog.py`.
 """
 
 from __future__ import annotations
@@ -36,6 +37,8 @@ class ConsolePlug:
     # each catalog model id → the graphs assigned to it (the model detail's « used by »)
     usage: Callable[[], Awaitable[Mapping[str, tuple[str, ...]]]] = _nobody
     clock: Callable[[], datetime] = _now  # a verification's date: the real clock
+    env: Mapping[str, str] = field(default_factory=dict)  # the host's environment (`.env`'s models)
+    model_file_title: str = "Model file"  # the exported file's first line names it
     transport: httpx.AsyncBaseTransport | None = field(default=None)  # `GET /models` (tests)
 
 

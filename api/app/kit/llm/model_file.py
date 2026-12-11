@@ -99,8 +99,9 @@ class ModelFile(_Strict):
     models: list[FileModel] = []
 
 
-def export(catalog: Catalog) -> str:
-    """The catalog as YAML: every provider (an environment one marked `source: env`), every model."""
+def export(catalog: Catalog, title: str = "Model file") -> str:
+    """The catalog as YAML: every provider (an environment one marked `source: env`), every model, under a
+    comment line that names the file (`title`: the host's, « René's model file »)."""
     file = ModelFile(
         providers=[
             FileProvider(
@@ -132,7 +133,7 @@ def export(catalog: Catalog) -> str:
         ],
     )
     data = file.model_dump(mode="json")
-    header = "# René's model file (ADR-121): import it in the console, Settings → Models. Never a key here.\n"
+    header = f"# {title} (ADR-121): import it in the console, Settings → Models. Never a key here.\n"
     return header + yaml.safe_dump(data, sort_keys=False, allow_unicode=True)
 
 

@@ -1,4 +1,4 @@
-// The console's model catalog helpers (lib/llm-catalog.ts): ids and their addresses, prices, verification words,
+// The console kit's catalog helpers (components/kit/console/catalog.ts): ids and their addresses, prices, verification words,
 // the provider id rule, blocked options. `node --test` strips the types; no network, no DOM.
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -13,7 +13,7 @@ import {
   parseCount,
   providerIdRefusal,
   verificationLabel,
-} from "./llm-catalog.ts";
+} from "./catalog.ts";
 
 test("providerIdRefusal: the API's rule, 1 to 16 lowercase letters, digits, inner dashes", () => {
   assert.equal(providerIdRefusal("google-ai-studio"), null);
