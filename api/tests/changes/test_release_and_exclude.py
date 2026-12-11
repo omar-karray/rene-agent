@@ -30,10 +30,42 @@ def test_release_without_a_follow_up_sets_the_need_excluded() -> None:
     assert released is not None and released.excluded and not released.later
 
 
-def test_release_refuses_an_open_need_and_a_requests_last_need() -> None:
+def test_release_refuses_a_requests_last_need() -> None:
     memory = store()
-    assert refused(memory, ReleaseArgs(need=5, choice="later")) == "not_placed"
     assert refused(memory, ReleaseArgs(need=3, choice="later")) == "last_need"
+
+
+def test_release_sets_an_open_need_aside_and_undo_opens_it_again() -> None:
+    """« Plus tard » / « Sans suite » on an open need (the guided analysis's card, rev 2 layer 4a): the same
+    operation, no request left; set aside the same way twice is refused `unchanged`."""
+    memory = store()
+    entry = apply(memory, ReleaseArgs(need=5, choice="later"))
+    aside = need(memory, 5)
+    assert aside is not None and aside.later and aside.request_id is None
+    assert entry.detail.choice == "later" and entry.detail.source is None
+    assert refused(memory, ReleaseArgs(need=5, choice="later")) == "unchanged"
+
+    dropped = apply(memory, ReleaseArgs(need=5, choice="excluded"))  # changed their mind: « Sans suite »
+    gone = need(memory, 5)
+    assert gone is not None and gone.excluded and not gone.later
+    undo(memory, dropped)
+    back = need(memory, 5)
+    assert back is not None and back.later and not back.excluded  # back to « plus tard »
+    undo(memory, entry)
+    opened = need(memory, 5)
+    assert opened is not None and not opened.later and not opened.excluded
+
+
+def test_undo_of_a_place_sets_a_later_need_aside_again() -> None:
+    """A need kept « plus tard » then placed: « Annuler » the place brings it back « plus tard », not open."""
+    memory = store()
+    apply(memory, ReleaseArgs(need=5, choice="later"))
+    placed = apply(memory, PlaceArgs(need=5, request=34))
+    moved = need(memory, 5)
+    assert moved is not None and moved.request_id == 34 and not moved.later
+    undo(memory, placed)
+    back = need(memory, 5)
+    assert back is not None and back.request_id is None and back.later
 
 
 def test_undo_puts_the_need_back_unless_it_moved_since() -> None:

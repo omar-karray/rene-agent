@@ -24,7 +24,6 @@ from app.assistant.refs import ObjectRef
 from app.assistant.tools.args import CompactArgs, RequestKey, ThemeKey, request_field
 from app.assistant.tools.env import ToolEnv
 from app.assistant.tools.result import ToolError, ToolResult
-from app.assistant.tools.writes.place import ASIDE_WORDS
 from app.assistant.tools.writes.proposal import propose
 from app.assistant.tools.writes.rename import target_of
 from app.changes.ops.create_theme import CreateThemeArgs
@@ -34,6 +33,7 @@ from app.changes.ops.merge import MergeArgs
 from app.changes.ops.merge_theme import MergeThemeArgs
 from app.changes.ops.move import MoveArgs
 from app.domain.changes import MAX_CHARS, Target
+from app.domain.vocabulary import NeedAside
 
 # A request or a theme, by its typed key (« REQ-34 », « TH-12 », or a legacy form): a string to the model,
 # its normalised key to code.
@@ -42,6 +42,8 @@ TargetKey = Annotated[
 ]
 
 MAX_THEME_REQUESTS = 12  # requests one new theme groups in one proposal
+# A deleted request's needs, in the PO's words (`NeedAside`).
+ASIDE_WORDS: dict[str, NeedAside] = {"plus_tard": "later", "sans_suite": "excluded"}
 
 
 class ProposeMergeArgs(CompactArgs):

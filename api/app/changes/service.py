@@ -50,6 +50,7 @@ from pydantic import BaseModel, ConfigDict, model_validator
 from app.changes.ops import on_page, operation
 from app.changes.ops.base import Operation, OperationArgs
 from app.changes.ops.create import CreateArgs
+from app.changes.ops.release import ReleaseArgs
 from app.changes.ops.rename import RenameArgs
 from app.changes.store import (
     AlreadyLogged,
@@ -111,6 +112,9 @@ from app.domain.vocabulary import (
 THREAD_PROPOSALS = 500  # a bench thread's proposals, far more than a scenario writes
 PROPOSALS_SCANNED = 20  # a thread's recent proposals, looked at for one already waiting with the same content
 FATE_HOPS = 10  # merges followed at most, from a request to the one that holds its needs now
+# The cards that place a need or set it aside (rev 2 layer 4a, the owner's decision 2): one waits per need in
+# a conversation, the newest replacing the one before (« remplacée »).
+NEED_CARDS: frozenset[ChangeOperation] = frozenset({"place", "create", "release"})
 
 
 class ProposalNotFound(LookupError):
@@ -216,6 +220,8 @@ class ProposalView(BaseModel):
     thread_id: str | None = None
     created_at: datetime
     decided_at: datetime | None = None
+    # « remplacée » (rev 2 layer 4a): the proposal that replaced it, in its conversation (`_replace`)
+    replaced_by: int | None = None
 
 
 class UndoState(BaseModel):
@@ -276,7 +282,7 @@ def _target(row_targets: list[str]) -> Target:
     return Target.parse(row_targets[0])
 
 
-def proposal_view(row: ProposalRow, entry: EntryRow | None) -> ProposalView:
+def proposal_view(row: ProposalRow, entry: EntryRow | None, replaced_by: int | None = None) -> ProposalView:
     target = TargetRef.parse(row.targets[0])
     if "detail" in row.diff:
         detail = ChangeDetail.model_validate(row.diff["detail"])
@@ -303,6 +309,7 @@ def proposal_view(row: ProposalRow, entry: EntryRow | None) -> ProposalView:
         thread_id=row.thread_id,
         created_at=row.created_at,
         decided_at=row.decided_at,
+        replaced_by=replaced_by,
     )
 
 
@@ -497,7 +504,53 @@ async def _propose(
             diff=draft.diff,
         )
     )
+    await _replace(tx, row)
     return proposal_view(row, None)
+
+
+def card_needs(row: ProposalRow) -> tuple[int, ...]:
+    """The needs a card places or sets aside (`NEED_CARDS`: `place` and `release` one, `create` its needs);
+    none for another operation."""
+    if row.operation not in NEED_CARDS:
+        return ()
+    if "needs" in row.payload:
+        return tuple(int(i) for i in row.payload["needs"])
+    return (int(row.payload["need"]),)
+
+
+async def _replace(tx: ChangeTx, row: ProposalRow) -> None:
+    """One card per need in a conversation (the owner's decision 2): a card the new one shares a need with,
+    still waiting there, closes « remplacée » (`replaced`), never applied. The guided analysis's card the PO
+    disagreed with gives way to René's own; the session goes on after the PO decides his (`replacement`)."""
+    needs = set(card_needs(row))
+    if row.thread_id is None or not needs:
+        return
+    for older in await tx.proposals_in(row.thread_id, PROPOSALS_SCANNED):
+        if older.id == row.id or older.status != "waiting" or not needs & set(card_needs(older)):
+            continue
+        locked = await tx.proposal(older.id, lock=True)  # decided meanwhile: what was decided stands
+        if locked is not None and locked.status == "waiting":
+            await _close(tx, locked, "replaced", actor="rene", via="chat", thread_id=row.thread_id)
+
+
+async def _replaced_by(tx: ChangeTx, row: ProposalRow) -> ProposalRow | None:
+    """The card that replaced this « remplacée » one: the first proposal after it in its conversation that
+    shares a need with it; None for another card."""
+    if row.status != "replaced" or row.thread_id is None:
+        return None
+    needs = set(card_needs(row))
+    after = [
+        p
+        for p in await tx.proposals_in(row.thread_id, PROPOSALS_SCANNED)
+        if p.id > row.id and needs & set(card_needs(p))
+    ]
+    return min(after, key=lambda p: p.id) if after else None
+
+
+async def _view(tx: ChangeTx, row: ProposalRow) -> ProposalView:
+    """The card as it stands: what it applied, and, « remplacée », the card in its place."""
+    by = await _replaced_by(tx, row)
+    return proposal_view(row, await tx.entry_of(row.id), None if by is None else by.id)
 
 
 async def _log(tx: ChangeTx, new: NewEntry, thread_id: str | None = None) -> EntryRow:
@@ -534,6 +587,41 @@ async def _follow(tx: ChangeTx, op: Operation, args: OperationArgs) -> list[int]
             await _close(tx, row, "done", via="screen")
             done.append(row.id)
     return done
+
+
+async def _set_aside(
+    tx: ChangeTx,
+    need_id: int,
+    choice: NeedAside,
+    *,
+    actor: ChangeActor,
+    via: ChangeVia,
+    thread_id: str | None,
+) -> int:
+    """One open need set aside as the PO chose, logged; 1 when it is set aside that way now (already, or
+    written here), 0 when it is placed, or gone."""
+    release = operation("release")
+    args = ReleaseArgs(need=need_id, choice=choice)
+    world = await _load(tx, release.reads(args), lock=True)
+    need = world.needs.get(need_id)
+    if need is None or need.request_id is not None:
+        return 0
+    if (need.later, need.excluded) == (choice == "later", choice == "excluded"):
+        return 1
+    change = release.change(args, world)
+    await _execute(tx, change.writes, change.refresh)
+    entry = NewEntry(
+        actor=actor,
+        via=via,
+        operation=release.name,
+        targets=change.targets,
+        before=change.before,
+        after=change.after,
+        inverse=change.inverse,
+        thread_id=thread_id,
+    )
+    await _log(tx, entry, thread_id)
+    return 1
 
 
 async def _release(tx: ChangeTx, keys: Iterable[str]) -> list[str]:
@@ -631,15 +719,19 @@ class Changes:
 
     async def check_decision(self, proposal_id: int, decision: Decision) -> None:
         """What the API refuses before resuming the graph (404, 422): no such proposal, an edit of an
-        operation with no title, an edited title that is empty, too long, or the one shown on the card. A
-        decided proposal passes: `decide` answers it."""
+        operation with no title, an edited title that is empty, too long, or the one shown on the card; a
+        « Plus tard » / « Sans suite » choice given to an operation that takes none, or missing from one that
+        needs it (`ChoiceRefused`). A decided proposal, and an « Ignorer », pass: `decide` answers them."""
         async with self._store.transaction() as tx:
             row = await tx.proposal(proposal_id)
         if row is None:
             raise ProposalNotFound(f"proposal {proposal_id} does not exist")
-        if decision.title is not None and row.status == "waiting":
-            op = operation(row.operation)
-            args = op.args_of(row.payload, row.targets)
+        if row.status != "waiting" or decision.action == "reject":
+            return
+        op = operation(row.operation)
+        args = op.args_of(row.payload, row.targets)
+        op.chosen(args, decision.choice)  # ChoiceRefused: a choice where none is taken, or none where needed
+        if decision.title is not None:
             op.edited(args, decision.title)  # EditRefused: an operation with no title (only rename, create)
             clean_title(decision.title, _target(row.targets), op.edit_naming(args, row.expected))
 
@@ -671,7 +763,7 @@ class Changes:
                 if decision.action == "reject":
                     return proposal_view(await close(row, "rejected"), None)
                 op = operation(row.operation)
-                args = op.args_of(row.payload, row.targets)
+                args = op.chosen(op.args_of(row.payload, row.targets), decision.choice)
                 if decision.title is not None:  # the PO's edit, checked against the card she saw
                     seen = op.edit_naming(args, row.expected)
                     args = op.edited(args, clean_title(decision.title, _target(row.targets), seen))
@@ -707,13 +799,83 @@ class Changes:
     async def proposal(self, proposal_id: int) -> ProposalView | None:
         async with self._store.transaction() as tx:
             row = await tx.proposal(proposal_id)
-            return None if row is None else proposal_view(row, await tx.entry_of(row.id))
+            return None if row is None else await _view(tx, row)
+
+    async def replacement(self, proposal_id: int) -> ProposalView | None:
+        """The card that replaced this one (`_replace`), followed while that one was replaced too; None when
+        it was not replaced."""
+        async with self._store.transaction() as tx:
+            row = await tx.proposal(proposal_id)
+            for _ in range(FATE_HOPS):
+                if row is None or row.status != "replaced":
+                    break
+                row = await _replaced_by(tx, row)
+            if row is None or row.id == proposal_id:
+                return None
+            return await _view(tx, row)
+
+    async def needs_of(self, proposal_id: int) -> tuple[int, ...]:
+        """The needs a card places or sets aside (`card_needs`); `ProposalNotFound` for no such card."""
+        async with self._store.transaction() as tx:
+            row = await tx.proposal(proposal_id)
+        if row is None:
+            raise ProposalNotFound(f"proposal {proposal_id} does not exist")
+        return card_needs(row)
+
+    async def set_needs_aside(
+        self,
+        need_ids: Iterable[int],
+        choice: NeedAside,
+        *,
+        actor: ChangeActor = "po",
+        via: ChangeVia = "screen",
+        thread_id: str | None = None,
+    ) -> int:
+        """Open needs set aside as the PO chose, in one transaction (« Passer »: the feedback's undecided
+        needs kept « plus tard », the owner's decision 3); a need placed meanwhile is left where it is. How
+        many are set aside that way now."""
+        async with self._store.transaction() as tx:
+            aside = 0
+            for need_id in dict.fromkeys(need_ids):
+                aside += await _set_aside(tx, need_id, choice, actor=actor, via=via, thread_id=thread_id)
+            return aside
+
+    async def set_aside(
+        self,
+        proposal_id: int,
+        choice: NeedAside,
+        *,
+        actor: ChangeActor = "po",
+        via: ChangeVia = "screen",
+        thread_id: str | None = None,
+    ) -> tuple[ProposalView, int]:
+        """« Plus tard » or « Sans suite » on a card that places needs (the guided analysis, the owner's
+        decision 1), in one transaction: its needs set aside as the PO chose (`release` on each open need,
+        logged one by one, undoable), then the card closed unapplied (`rejected`). A card whose rows changed
+        since is closed `stale` and nothing is set aside; a need placed meanwhile is left where it is. Returns
+        the card as it ended and how many of its needs are set aside that way now."""
+        async with self._store.transaction() as tx:
+            row = await tx.proposal(proposal_id, lock=True)
+            if row is None:
+                raise ProposalNotFound(f"proposal {proposal_id} does not exist")
+            if row.status != "waiting":
+                return proposal_view(row, await tx.entry_of(row.id)), 0
+            op = operation(row.operation)
+            world = await _load(tx, op.reads(op.args_of(row.payload, row.targets)), lock=True)
+            if not op.is_current(row.expected, world):
+                closed = await _close(tx, row, "stale", actor=actor, via=via, thread_id=thread_id)
+                return proposal_view(closed, None), 0
+            aside = 0
+            for need_id in card_needs(row):
+                aside += await _set_aside(tx, need_id, choice, actor=actor, via=via, thread_id=thread_id)
+            closed = await _close(tx, row, "rejected", actor=actor, via=via, thread_id=thread_id)
+            return proposal_view(closed, None), aside
 
     async def in_thread(self, thread_id: str, limit: int) -> list[ProposalView]:
         """The thread's latest proposals, newest first."""
         async with self._store.transaction() as tx:
             rows = await tx.proposals_in(thread_id, limit)
-            return [proposal_view(row, await tx.entry_of(row.id)) for row in rows]
+            return [await _view(tx, row) for row in rows]
 
     # Undo, history, fate ───────────────────────────────────────────────────────────────────────────
 

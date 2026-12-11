@@ -21,7 +21,7 @@ from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
-from sqlalchemy import delete, insert, select, update
+from sqlalchemy import delete, func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.analysis.requests.evidence import PlacedNeed, derived_evidence
@@ -134,7 +134,7 @@ class SqlRequestStore:
                 FeedbackNeed.feedback_id,
                 FeedbackNeed.position,
                 FeedbackNeed.kind,
-                FeedbackNeed.statement,
+                func.coalesce(FeedbackNeed.po_statement, FeedbackNeed.statement),  # the PO's words, if theirs
                 FeedbackNeed.quotes,
                 FeedbackNeed.module,
                 FeedbackNeed.embedding,

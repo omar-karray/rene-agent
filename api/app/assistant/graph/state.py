@@ -118,6 +118,9 @@ class AssistantState(TypedDict, total=False):
     # A feedback the PO named while that card waited (`/analyser FB-412`): passed with her next answer, which
     # takes it next; then cleared
     guided_next: int | None
+    # René's question at the last guided step (`guided.moves.Asked`, rev 2 layer 4a: which scope, read again,
+    # « plus tard » or « sans suite »), kept for the PO's next answer; cleared by the next step
+    guided_asked: dict[str, Any] | None
     next: Literal["tools", "agent", "answer"]
     # What the PO and René are talking about (`memory/focus.py`, ADR-061), kept across turns; read it with
     # `focus_of(state)`.
