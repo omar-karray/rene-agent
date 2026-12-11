@@ -18,6 +18,7 @@ import {
   modelOptions,
   NEW_PROVIDER,
   NO_FILTER,
+  isFiltered,
   OWN_SERVER,
   pickerRows,
   pickPreset,
@@ -146,6 +147,21 @@ test("filterModels: one provider (all when empty), and a query in the id, label 
   assert.deepEqual(filterModels(MODELS, { query: "gateway", provider: "gx" }).length, 3);
   assert.deepEqual(filterModels(MODELS, { query: "alpha", provider: "gx" }), []);
   assert.deepEqual(filterModels(MODELS, { query: "", provider: "unknown" }), []);
+});
+
+test("filterModels: a verification state (any when empty or left out), with the provider and the query; isFiltered says when to offer « Clear »", () => {
+  const ids = (f: Parameters<typeof filterModels>[1]) => filterModels(MODELS, f).map((m) => m.id);
+  assert.deepEqual(ids({ query: "", provider: "", state: "passed" }), ["gx/beta-7b"]);
+  assert.deepEqual(ids({ query: "", provider: "", state: "failed" }), ["gx/gamma-2b"]);
+  assert.deepEqual(ids({ query: "", provider: "", state: "never" }), ["gx/delta-1b", "local/alpha-local"]);
+  assert.deepEqual(ids({ query: "", provider: "gx", state: "never" }), ["gx/delta-1b"]);
+  assert.deepEqual(ids({ query: "alpha", provider: "", state: "passed" }), []);
+  assert.equal(ids({ query: "", provider: "", state: "" }).length, 4);
+  assert.equal(isFiltered(NO_FILTER), false);
+  assert.equal(isFiltered({ query: "  ", provider: "" }), false);
+  assert.equal(isFiltered({ query: "a", provider: "" }), true);
+  assert.equal(isFiltered({ query: "", provider: "gx" }), true);
+  assert.equal(isFiltered({ query: "", provider: "", state: "failed" }), true);
 });
 
 test("failedSteps: what the last verification did not pass; nothing when never verified", () => {

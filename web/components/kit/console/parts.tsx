@@ -133,34 +133,28 @@ export function Chip({ tone = "neutral", className, ...props }: ComponentProps<"
   );
 }
 
-/** Verified with its date, failed (what it did not pass, on hover), or never verified. */
-export function VerificationChip({ model: m }: { model: Pick<CatalogModel, "status" | "verified_at" | "passed"> }) {
+/**
+ * A model's verification as a dot and its words (verified and its date, failed and its date, not verified), what it
+ * means on hover; a failure says what it missed on a second line. The dot reads the status signals, never a chip.
+ */
+export function VerificationMark({ model: m }: { model: Pick<CatalogModel, "status" | "verified_at" | "passed"> }) {
   const date = m.verified_at?.slice(0, 10) ?? "";
-  if (m.status === "passed") {
-    return (
-      <ActionHint hint={MARKS.passedHint(date)}>
-        <Chip tone="ok" tabIndex={0}>
-          {MARKS.verified(date)}
-        </Chip>
-      </ActionHint>
-    );
-  }
-  if (m.status === "failed") {
-    const steps = failedSteps(m).map((s) => MARKS.step[s]).join(", ");
-    return (
-      <ActionHint hint={MARKS.failedHint(steps, date)}>
-        <Chip tone="bad" tabIndex={0}>
-          {MARKS.failed} {date}
-        </Chip>
-      </ActionHint>
-    );
-  }
+  const missed = failedSteps(m).map((s) => MARKS.step[s]).join(", ");
+  const [tone, words, hint]: [CardTone, string, string] =
+    m.status === "passed"
+      ? ["ok", MARKS.verified(date), MARKS.passedHint(date)]
+      : m.status === "failed"
+        ? ["down", `${MARKS.failed} ${date}`, MARKS.failedHint(missed, date)]
+        : ["degraded", MODELS.notVerified, MARKS.neverHint];
   return (
-    <ActionHint hint={MARKS.neverHint}>
-      <Chip tone="warn" tabIndex={0}>
-        {MARKS.never}
-      </Chip>
-    </ActionHint>
+    <>
+      <ActionHint hint={hint}>
+        <span tabIndex={0} className="rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/25" data-verification={m.status}>
+          <StateMark tone={tone} words={[words]} />
+        </span>
+      </ActionHint>
+      {m.status === "failed" && <span className="mt-0.5 block text-xs text-muted-foreground">{MODELS.missed(missed)}</span>}
+    </>
   );
 }
 

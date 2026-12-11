@@ -224,34 +224,83 @@ test("the Models page: filtered on the URL's provider, Inference then a read-onl
   assert.match(all, /Add models</);
 });
 
-test("the Models page's rows: id, provider chip, key parameters, used by, served now, Edit and Remove", () => {
+test("the Models page's rows: id and its parameters, provider and served now, scope, capabilities, verification, used by, actions", () => {
   const models = [{ ...MODELS[0], context: 32768, params: { temperature: 0.2 } }, ...MODELS.slice(1)];
   const html = render(
     <ModelTable
       models={models}
       usedBy={(id) => (id === "gx/beta-7b" ? ["Chat", "Stories"] : [])}
-      served={(m) => servedState(m.served_id, SERVED)}
+      served={(m) => (m.provider_id === "local" ? null : servedState(m.served_id, SERVED))}
       onEdit={noop}
       onRemove={noop}
     />,
   );
+  const heads = [...html.matchAll(/<th class="[^"]*">([^<]*)</g)].map((m) => m[1]);
+  assert.deepEqual(heads.slice(0, 6), ["Model", "Provider", "Scope", "Capabilities", "Verification", "Used by"]);
   const beta = slice(html, "model", "gx/beta-7b");
   assert.match(beta, />beta-7b</);
-  assert.match(beta, /data-provider-chip[^>]*>Gateway X</);
-  assert.match(beta, /data-params="true">temp 0\.2 · ctx 32k<span[^>]*> · tools · JSON</);
-  assert.match(beta, /verified 2026-12-11/);
+  assert.match(beta, /data-params="true">temp 0\.2 · ctx 32k</);
+  assert.match(beta, /data-provider="true">Gateway X<[\s\S]*data-served="served"[\s\S]*serves it now/);
+  assert.match(beta, /data-scope="true">product</);
+  assert.match(beta, /data-capabilities="true">tools · JSON</);
+  assert.match(beta, /data-verification="passed"[\s\S]*verified 2026-12-11/);
   assert.match(beta, /data-used-by[^>]*>Chat, Stories</);
-  assert.match(beta, /data-served="served"/);
-  assert.match(beta, />Edit</);
-  assert.match(beta, />Remove</);
-  assert.doesNotMatch(beta, />Verify</); // passed: verified again from its page
+  assert.doesNotMatch(beta, /data-chip/); // no chip on a healthy row: dots and words
+  assert.doesNotMatch(beta, /data-verify/); // passed: verified again from its page
+  // Edit and Remove sit in the row's hidden group, shown on hover and focus
+  assert.match(beta, /data-row-actions="true">[\s\S]*>Edit<[\s\S]*>Remove</);
+  assert.match(beta, /opacity-0[^"]*group-hover\/row:opacity-100[^"]*group-focus-within\/row:opacity-100[^"]*" data-row-actions/);
   const gamma = slice(html, "model", "gx/gamma-2b");
   assert.match(gamma, /not assigned/);
-  assert.match(gamma, /data-params="true"><span[^>]*title="Nothing set on this model[^>]*>defaults</); // nothing of its own set
-  assert.match(gamma, /data-served="not_served"/);
+  assert.match(gamma, /data-params="true"><span title="Nothing set on this model[^>]*>provider defaults</);
+  assert.match(gamma, /data-served="not_served"[\s\S]*does not serve it/);
+  assert.match(gamma, /data-capabilities="true">none declared</);
   assert.match(gamma, /data-hint="Did not pass a tool call, the tool loop on 2026-12-10"/);
-  assert.match(gamma, />Verify</);
-  assert.match(slice(html, "model", "gx/delta-1b"), />disabled</);
+  assert.match(gamma, /failed 2026-12-10[\s\S]*missed a tool call, the tool loop/);
+  assert.match(gamma, /data-verify="true"[^>]*>Verify</); // the next step, visible at rest
+  const delta = slice(html, "model", "gx/delta-1b");
+  assert.match(delta, />disabled</);
+  assert.match(delta, /data-verification="never"[\s\S]*not verified/);
+  const alpha = slice(html, "model", "local/alpha-local");
+  assert.match(alpha, /data-served="unknown"[^>]*>[\s\S]*not read/); // Box was not read
+  assert.match(alpha, /data-params="true"><span[^>]*>Alpha · </);
+});
+
+test("the Models page's table: a filter that keeps none says so, with « Clear filters »; the toolbar's « Clear » only when filtered", () => {
+  const none = render(<ModelTable models={[]} usedBy={() => []} served={() => null} onEdit={noop} onRemove={noop} onClear={noop} />);
+  assert.match(none, /data-no-match[\s\S]*No model matches these filters\.[\s\S]*>Clear filters</);
+  assert.doesNotMatch(none, /data-model=/);
+  assert.doesNotMatch(modelsPage(""), /data-clear/);
+  const filtered = modelsPage("provider=gx");
+  assert.match(filtered, /data-clear="true"[^>]*>Clear</);
+  assert.match(filtered, /<select aria-label="Verification state"[\s\S]*>All states<[\s\S]*>Verified<[\s\S]*>Not verified<[\s\S]*>Failed</);
+});
+
+test("the Models page, empty and loading: an empty catalog keeps « Add models » only; a loading one shows the head and quiet rows", () => {
+  const router = { push: noop, replace: noop, refresh: noop, back: noop, forward: noop, prefetch: noop } as never;
+  const page = (seed: [readonly unknown[], unknown][]) =>
+    render(
+      <AppRouterContext.Provider value={router}>
+        <PathnameContext.Provider value="/console/settings/models">
+          <SearchParamsContext.Provider value={new URLSearchParams("") as never}>
+            <ModelsPage />
+          </SearchParamsContext.Provider>
+        </PathnameContext.Provider>
+      </AppRouterContext.Provider>,
+      true,
+      seed as never,
+    );
+  const empty = page([
+    [LLM_KEYS.models, []],
+    [LLM_KEYS.providers, [LOCAL, GATEWAY]],
+  ]);
+  assert.match(empty, /data-empty[\s\S]*No model in the catalog yet\.[\s\S]*« Add models » lists what a provider serves, or takes the ids you type\./);
+  assert.match(empty, /Add models</);
+  assert.doesNotMatch(empty, /Search models|<select/);
+  const loading = page([[LLM_KEYS.providers, [LOCAL, GATEWAY]]]);
+  assert.equal(loading.match(/data-loading/g)?.length, 3);
+  assert.match(loading, />Capabilities</);
+  assert.match(loading, /Search models/); // the filters stay while it loads
 });
 
 // ── « Add models » ──────────────────────────────────────────────────────────────────────────────────

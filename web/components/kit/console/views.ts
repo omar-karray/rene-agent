@@ -168,16 +168,29 @@ export function testReading(q: { data?: Connection; error: unknown; isFetching: 
 
 // ── the catalog ──────────────────────────────────────────────────────────────────────────────────────
 
-/** The Models page's filter: a query, and one provider ("": all), which a provider card's link sets in the URL. */
-export type CatalogFilter = { query: string; provider: string };
-export const NO_FILTER: CatalogFilter = { query: "", provider: "" };
+/** A verification state the Models page filters on ("": any). */
+export type StateFilter = "" | CatalogModel["status"];
 
-/** The models the filter keeps: its provider, and the query in the id, label or provider (any case). */
+/**
+ * The Models page's filter: a query, one provider ("": all), which a provider card's link sets in the URL, and one
+ * verification state ("": any; `state` may be left out).
+ */
+export type CatalogFilter = { query: string; provider: string; state?: StateFilter };
+export const NO_FILTER: CatalogFilter = { query: "", provider: "", state: "" };
+
+/** Whether a filter keeps everything (no query, provider or state): the page offers « Clear » otherwise. */
+export function isFiltered(filter: CatalogFilter): boolean {
+  return filter.query.trim() !== "" || filter.provider !== "" || (filter.state ?? "") !== "";
+}
+
+/** The models the filter keeps: its provider, its state, and the query in the id, label or provider (any case). */
 export function filterModels(models: readonly CatalogModel[], filter: CatalogFilter): CatalogModel[] {
   const query = filter.query.trim().toLowerCase();
+  const state = filter.state ?? "";
   return models.filter(
     (m) =>
       (filter.provider === "" || m.provider_id === filter.provider) &&
+      (state === "" || m.status === state) &&
       (query === "" || [m.id, m.label, m.provider_label].some((text) => text.toLowerCase().includes(query))),
   );
 }
