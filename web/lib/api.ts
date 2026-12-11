@@ -30,6 +30,7 @@ import type {
   RequestDetail,
   RunStatus,
   StoryAction,
+  StoryDeletion,
   StoryListItem,
   StoryOutcome,
   StoryStatus,
@@ -163,6 +164,14 @@ export const api = {
   /** The PO's decision; `story` (the edits) comes with `approve` only. Approve is the only path to Plane. */
   resumeStory: (storyId: number, action: StoryAction, story?: UserStory) =>
     request<StoryOutcome>(`/stories/${storyId}/resume`, jsonBody("POST", story ? { action, story } : { action })),
+  /**
+   * René's card on a story, applied by the PO (rev 2 layer 4b, ADR-114): `edit` saves the words and waits at the review
+   * again, nothing sent; 409 when the story no longer waits. The delete is soft, `restore` undoes it.
+   */
+  editStory: (storyId: number, story: UserStory) =>
+    request<StoryOutcome>(`/stories/${storyId}/resume`, jsonBody("POST", { action: "edit", story })),
+  deleteStory: (storyId: number) => request<StoryDeletion>(`/stories/${storyId}`, { method: "DELETE" }),
+  restoreStory: (storyId: number) => request<StoryDeletion>(`/stories/${storyId}/restore`, { method: "POST" }),
   /** « Réessayer l'envoi »: the failed push of an approved story, from the node that failed; 409 when none to retry. */
   pushStory: (storyId: number) => request<StoryOutcome>(`/stories/${storyId}/push`, { method: "POST" }),
   /** Drafts the top N of the plan in the background, one review each: 202 with its run id; 409 while a run is open. */

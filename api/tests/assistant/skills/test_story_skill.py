@@ -1,0 +1,108 @@
+"""« Rédiger les stories » (rev 2 layer 4b, L5.5): its lines (map §5.1, L4.6) and when it ends by itself.
+Pure: no graph, no model. The chat writes the same lines in English from the same data (web tests)."""
+
+from typing import Any
+
+import pytest
+
+from app.assistant.memory.focus import Focus
+from app.assistant.skills.model import MAX_TOOLS, own_tools
+from app.assistant.skills.registry import SKILLS
+from app.assistant.skills.story.ends import outcome_of, story_end, watched_after
+from app.assistant.skills.story.lines import cited_line, proposed_line, story_line_text
+from app.assistant.skills.switch import end_skill, load_skill
+from app.assistant.tools.sets.v2 import V2
+from tests.assistant.support.world import card
+
+STORY = SKILLS["story"]
+
+
+def line(code: str) -> dict[str, Any]:
+    return {"line": code, "story_id": 21, "request_id": 12, "story": "US-21", "request": "REQ-12"}
+
+
+# ── The lines ───────────────────────────────────────────────────────────────────────────────────────────
+@pytest.mark.parametrize(
+    ("code", "said"),
+    [
+        ("drafted", "La story US-21 est prête : elle attend votre validation."),
+        ("another", "La story US-21 est prête : elle attend votre validation."),
+        (
+            "waiting",
+            "Une story attend déjà votre validation pour REQ-12 : la voici. Souhaitez-vous plutôt que j'en "
+            "rédige une autre ?",
+        ),
+    ],
+)
+def test_a_story_card_s_line(code: str, said: str) -> None:
+    assert story_line_text(line(code)) == said
+
+
+def test_an_edit_card_names_what_it_changes_in_the_story_s_order() -> None:
+    said = proposed_line("edit", "US-21", ("title", "acceptance_criteria"))
+    assert said == "En attente de votre décision : modifier la story US-21 (le titre, les critères)."
+
+
+@pytest.mark.parametrize(
+    ("ref", "said"),
+    [
+        (None, "La story US-21 de REQ-12 s'appuyait sur ce besoin : souhaitez-vous que je la régénère ?"),
+        (
+            "CAD-4",
+            "La story US-21 est déjà dans Plane (CAD-4) : elle garde les preuves avec lesquelles elle a "
+            "été envoyée.",
+        ),
+    ],
+)
+def test_l4_6_a_story_citing_a_moved_need(ref: str | None, said: str) -> None:
+    assert cited_line("US-21", "REQ-12", ref) == said
+
+
+# ── The skill's own lines ───────────────────────────────────────────────────────────────────────────────
+def test_the_story_skill_fits_the_tool_budget_and_never_binds_a_send() -> None:
+    assert len(own_tools(STORY, V2.bound(False))) == 3  # room for lane B's bug tools
+    assert len(own_tools(STORY, V2.bound(False))) <= MAX_TOOLS
+    assert not any("push" in t or "send" in t or "approve" in t for t in STORY.tools)
+
+
+def test_its_entry_line_names_the_request() -> None:
+    _, change = load_skill(Focus(), STORY, subject="REQ-12")
+    assert change is not None and change.line == "Je passe en mode Story, pour REQ-12."
+
+
+@pytest.mark.parametrize(
+    ("event", "ref", "said"),
+    [
+        ("story_pushed", "CAD-4", "La story est envoyée (CAD-4) : je quitte le mode Story."),
+        ("story_rejected", None, "La story est rejetée : je quitte le mode Story."),
+        ("story_deleted", None, "La story est supprimée : je quitte le mode Story."),
+    ],
+)
+def test_its_exit_line_per_end(event: Any, ref: str | None, said: str) -> None:
+    left, change = end_skill(Focus(skill="story"), event, ref)
+    assert left.skill is None and change is not None and change.line == said
+
+
+# ── When it ends ────────────────────────────────────────────────────────────────────────────────────────
+def test_a_story_s_outcome_from_its_card() -> None:
+    assert outcome_of(None) == "deleted"
+    assert outcome_of(card(waiting=True)) == "open"
+    assert outcome_of(card().model_copy(update={"status": "approved", "waiting": False})) == "open"
+    assert outcome_of(card().model_copy(update={"status": "pushed"})) == "pushed"
+    assert outcome_of(card().model_copy(update={"status": "rejected"})) == "rejected"
+
+
+def test_the_skill_ends_only_when_no_watched_story_still_waits() -> None:
+    assert story_end([], {}) is None
+    assert story_end([7, 21], {7: "open", 21: "pushed"}) is None  # « une autre »: one still waits
+    assert story_end([7, 21], {7: "rejected", 21: "pushed"}) == ("story_pushed", 21)  # the newest names it
+
+
+def test_the_watched_stories_are_those_waiting_and_those_the_last_turn_showed() -> None:
+    entries = [
+        {"kind": "tool", "turn": 2, "story_id": 21},
+        {"kind": "tool", "turn": 2, "story_proposal": {"story_id": 9}},
+        {"kind": "tool", "turn": 2, "story_id": 30, "error": "refusé"},
+        {"kind": "tool", "turn": 1, "story_id": 5},
+    ]
+    assert watched_after([7], entries, 3) == [7, 9, 21]

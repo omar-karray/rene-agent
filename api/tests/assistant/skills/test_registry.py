@@ -17,7 +17,7 @@ ROOT = paths.REPO
 
 
 def test_every_shipped_skill_parses_adds_at_most_seven_known_tools_and_is_listed_by_title() -> None:
-    assert set(SKILLS) == {"analyser", "organiser", "point"}  # TC.37: « Analyser les retours »
+    assert set(SKILLS) == {"analyser", "organiser", "point", "story"}  # TC.37: « Analyser les retours »
     known = {*V2.reads, *WRITE_TOOLS, *SKILL_TOOLS}
     for skill in SKILLS.values():
         assert len(own_tools(skill, V2.bound(True))) <= MAX_TOOLS, skill.name

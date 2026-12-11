@@ -151,9 +151,6 @@ def test_a_story_as_chat_text_ends_on_code_s_offer_and_her_oui_drafts_it() -> No
         STOP,  # the selection is prefetched: no tool
         answer_json(STORY),
         answer_json(STORY),
-        tool_call("draft_story", request="REQ-12"),
-        STOP,
-        answer_json("Le brouillon attend votre validation."),
         drafts=drafts,
     )
     chat.ask("écris-moi la story de cette demande", selected(12))
@@ -161,9 +158,8 @@ def test_a_story_as_chat_text_ends_on_code_s_offer_and_her_oui_drafts_it() -> No
     assert said["text"] == NO_STORY_FOR.format(request=ObjectRef("request", 12))
     assert said["refs"] == [{"type": "request", "id": 12}] and drafts.started == []
 
-    chat.ask("oui", selected(12))
-    assert "la PO a confirmé le brouillon de story proposé pour REQ-12" in chat.screen_seen(3)
-    assert drafts.started == [12]
+    chat.ask("oui", selected(12))  # code drafts it, with no model call (rev 2 L5.1)
+    assert drafts.started == [12] and len(chat.model.seen) == 3
 
 
 def test_a_story_offer_is_never_made_for_a_request_only_a_tool_showed() -> None:

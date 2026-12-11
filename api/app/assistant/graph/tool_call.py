@@ -99,12 +99,30 @@ async def tool_call(state: AssistantState, runtime: Context) -> AssistantState:
         "seen": cast(dict[str, list[int]], result.refs),
         "rounds": state.get("rounds", 0) + (0 if by_code else 1),  # code's call takes none of the model's
         "drafted": state.get("drafted", False) or result.story_id is not None,
-        "proposed": state.get("proposed", False) or result.proposal_id is not None,
-        "offered_draft": offered if offered is not None else state.get("offered_draft"),
+        # René's card on a story is a proposal too: one change at a time (rev 2 layer 4b)
+        "proposed": state.get("proposed", False)
+        or result.proposal_id is not None
+        or result.story_proposal is not None,
+        **_offer(offered, result, state),
         "writable": writable if customer_read or repeated else _grown(writable, result.refs),
         "customer_read": customer_read,
         "pending": None,
         "focus": focus.to_state(),
+    }
+
+
+def _offer(refused_for: int | None, result: ToolResult, state: AssistantState) -> AssistantState:
+    """René's story offer after this call, recorded by code (owner rule C, rev 2 L5.2): the request a
+    `draft_story` refusal offered a story for; or, a waiting draft handed back, another story for its request
+    (code's line under the card offers it); else the offer as it stood."""
+    if refused_for is not None:
+        return {"offered_draft": refused_for, "offered_another": False}
+    line = result.story_line
+    if line is not None and line.get("line") == "waiting":
+        return {"offered_draft": int(line["request_id"]), "offered_another": True}
+    return {
+        "offered_draft": state.get("offered_draft"),
+        "offered_another": state.get("offered_another", False),
     }
 
 

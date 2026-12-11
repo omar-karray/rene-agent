@@ -6,7 +6,8 @@
 - settles a bare number (« #382 ») by code (ADR-060): the one object of that number, or the one already in
   the conversation or on screen; when it still names several objects, the turn goes to `clarify`;
 - starts the skill a command of the PO's message names (`/organiser`, ADR-091), and says so on the stream
-  (`skill` event, `skills/switch.py`);
+  (`skill` event, `skills/switch.py`); ends « Rédiger les stories » when its story was sent, rejected or
+  deleted on its card since her last message (`story_turn.watch`, rev 2 layer 4b);
 - hands a step of the guided analysis to `guide` (`/analyser`, a guided button, or inside « Analyser les
   retours » a typed « oui » / « non », « Passer », « Arrêter », « Reprendre », TC.37) before anything else is
   read; on a free question inside that skill, notes where the session stands;
@@ -45,6 +46,7 @@ from app.assistant.graph.state import (
     PageContext,
     merge_seen,
 )
+from app.assistant.graph.story_turn import watch as watch_stories
 from app.assistant.guided.moves import SKILL as GUIDED_SKILL
 from app.assistant.guided.moves import Step
 from app.assistant.memory.activity import Awareness, catch_up
@@ -277,11 +279,16 @@ async def prepare(state: AssistantState, runtime: Context) -> AssistantState:
     # The screen the message was sent from goes with it: the PO's history shows « depuis REQ-12 ».
     sent = {"index": turn, "text": question, "at": entry["at"], "context": entry["context"]}
     await ctx.emit({"type": "user", **sent})
+    # The stories the conversation watches, read again: one sent, rejected or deleted on its card since her
+    # last message ends « Rédiger les stories » (rev 2 layer 4b), before anything else of the turn.
+    current, ended, still_open = await watch_stories(ctx, state, focus_of(state), turn)
+    entry_and_end = [entry, *ended]
     # A step of the guided analysis (TC.37): code runs it in `guide`, no model call, nothing else read. The PO
     # asked it: the thread is in the skill from here.
     if (step := guided_step(state, ctx.toolset)) is not None:
-        focus, started_entries = await _start_skill(ctx, turn, focus_of(state), GUIDED_SKILL)
-        return _guided_turn(state, turn, [entry, *started_entries], step, focus)
+        focus, started_entries = await _start_skill(ctx, turn, current, GUIDED_SKILL)
+        guided = _guided_turn(state, turn, [*entry_and_end, *started_entries], step, focus)
+        return {**guided, "stories_waiting": still_open}
     proposal_notes, decided, targets = await proposals(ctx, question, turn)
     notes.extend(proposal_notes)
     seen = merge_refs(seen, targets)
@@ -295,7 +302,7 @@ async def prepare(state: AssistantState, runtime: Context) -> AssistantState:
     ]
     # A bare number is settled by code (ADR-060): against what the conversation is about first (the focus, and
     # the screen), then against everything the thread showed.
-    before = focus_of(state)
+    before = current
     # A command in the PO's own message starts a skill (ADR-091): code sets it, never the model (rule 11).
     # On a set the skills are not written in, it starts nothing (`SKILL_SETS`).
     started = command_in(question) if ctx.toolset.name in SKILL_SETS else None
@@ -313,8 +320,10 @@ async def prepare(state: AssistantState, runtime: Context) -> AssistantState:
     # C); a « oui » that decided a waiting proposal answered the proposal.
     offered = state.get("offered_draft")
     confirmed = offered if offered is not None and not decided and confirms(question) else None
+    another = confirmed is not None and state.get("offered_another", False)
     if confirmed is not None:
-        notes.append(f"la PO a confirmé le brouillon de story proposé pour {ObjectRef('request', confirmed)}")
+        what = "une autre story" if another else "le brouillon de story"
+        notes.append(f"la PO a confirmé {what} proposé pour {ObjectRef('request', confirmed)}")
     # What her own words ask that a small model misroutes (ADR-099): a what-if, a computation, René's docs.
     bound = bound_tools(ctx.toolset, ctx.writes, skill, UNSURE)  # not read yet: every tool
     notes += turn_hints(question, bound, ctx.toolset.prompt_slots.get("recherche_docs", "search_docs"))
@@ -336,7 +345,8 @@ async def prepare(state: AssistantState, runtime: Context) -> AssistantState:
         return {
             **_turn_start(state, turn, notes, seen, asked),
             "messages": [*_dangling(state.get("messages", [])), HumanMessage(question)],
-            "entries": [entry, *told, *decided],
+            "entries": [*entry_and_end, *told, *decided],
+            "stories_waiting": still_open,
             "focus": before.to_state(),  # a skill her command started holds for the next message
             "focus_block": block,
             "focus_cut": cut,
@@ -366,7 +376,8 @@ async def prepare(state: AssistantState, runtime: Context) -> AssistantState:
         **_turn_start(state, turn, notes, seen, None),
         **_aware(awareness),
         "messages": [*_dangling(state.get("messages", [])), HumanMessage(question), *fetched],
-        "entries": [entry, *told, *decided, *chips],
+        "entries": [*entry_and_end, *told, *decided, *chips],
+        "stories_waiting": still_open,
         # what the focus holds is citable: a tool showed it, or the PO put it there (checked by the API); so
         # is what code wrote in the other blocks: the activity lines (a run's key too) and the screen's
         # stories with their requests (ADR-072). A section: only once a tool of the turn renders it.
@@ -374,6 +385,7 @@ async def prepare(state: AssistantState, runtime: Context) -> AssistantState:
         "focus": focus.to_state(),
         "named": [ref_json(r) for r in pointed],  # the screen's object read beside is not hers (rule A)
         "confirmed_draft": confirmed,
+        "confirmed_another": another,
         "focus_block": focus_block,
         "focus_cut": focus_cut,
         "writable": writable,  # what a prefetch shows never joins: customer words read
@@ -436,7 +448,9 @@ def _turn_start(
         "drafted": False,
         "proposed": False,
         "offered_draft": None,  # René's offer lives one message: read above, then forgotten
+        "offered_another": False,
         "confirmed_draft": None,
+        "confirmed_another": False,
         "customer_read": False,
         "nudged": False,
         "steered": None,

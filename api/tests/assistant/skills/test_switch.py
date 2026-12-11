@@ -9,7 +9,7 @@ from app.assistant.actions import (
     ACTION_OBJECTS,
     GUIDED_ACTIONS,
     INTENT_ACTIONS,
-    RESERVED_ACTIONS,
+    STORY_ACTIONS,
     IntentAction,
     fit_action,
 )
@@ -29,6 +29,7 @@ from app.assistant.skills.switch import (
 from tests.assistant.support.skills import FRONT, unshipped_skill
 
 ANALYSER, ORGANISER, POINT = SKILLS["analyser"], SKILLS["organiser"], SKILLS["point"]
+STORY = SKILLS["story"]
 
 
 # ── Each skill declares its own triggers ───────────────────────────────────────────────────────────
@@ -41,12 +42,15 @@ def test_the_shipped_skills_declare_their_actions_and_ends_in_their_own_files() 
     assert (ORGANISER.mode, ORGANISER.loads_on, ORGANISER.ends_on) == ("Organisation", organise, ())
     # Point: started and left by the PO only (a question loads nothing; `/point` is the way in)
     assert (POINT.mode, POINT.loads_on, POINT.ends_on) == ("Point du jour", (), ())
+    # Story (rev 2 layer 4b): its four actions; sent, rejected or deleted ends it
+    assert (STORY.mode, set(STORY.loads_on)) == ("Story", STORY_ACTIONS)
+    assert STORY.ends_on == ("story_pushed", "story_rejected", "story_deleted")
 
 
-def test_an_action_loads_one_shipped_skill_at_most_and_the_reserved_ones_none_yet() -> None:
+def test_an_action_loads_one_shipped_skill_at_most() -> None:
     declared = [a for s in SKILLS.values() for a in s.loads_on]
     assert len(declared) == len(set(declared))
-    assert not set(declared) & RESERVED_ACTIONS  # the story skill's, layer 4b
+    assert set(declared) >= STORY_ACTIONS
 
 
 @pytest.mark.parametrize(
@@ -92,8 +96,13 @@ def test_a_skill_without_a_mode_says_its_title() -> None:
         ("create_request", True, ["feedback"], None),
         ("exclude", True, ["feedback"], None),  # « sors FB-939 de l'analyse »: base (owner 2026-12-11)
         ("include", True, ["feedback"], None),
-        ("draft_story", True, ["request"], "story"),  # the test-only skill, on its own action
-        ("edit_story", True, ["story"], None),  # reserved: no skill declares it
+        # « Rédiger les stories » (layer 4b): a story drafted, edited, rejected or deleted
+        ("draft_story", True, ["request"], "story"),
+        ("draft_story", True, [], "story"),  # « une story pour la demande à l'écran »: the selection fits
+        ("edit_story", True, ["story"], "story"),
+        ("reject_story", True, ["story"], "story"),
+        ("delete_story", True, ["story"], "story"),
+        ("edit_story", True, ["request"], None),  # « modifie REQ-12 »: a request is no story
         ("unclear", True, ["request"], None),  # a priority, a need placed: no skill
         (None, True, ["feedback"], None),  # not a change: a question loads nothing
         ("analyse", False, ["feedback"], None),  # a read that does not hold (low, refused): nothing loads
@@ -102,7 +111,7 @@ def test_a_skill_without_a_mode_says_its_title() -> None:
 def test_a_clear_action_loads_the_one_skill_that_declares_it(
     action: IntentAction | None, holds: bool, named: list[str], loaded: str | None
 ) -> None:
-    found = skill_to_load(action, holds, named, [*SKILLS.values(), unshipped_skill()])
+    found = skill_to_load(action, holds, named, SKILLS.values())
     assert (None if found is None else found.name) == loaded
 
 
@@ -171,7 +180,13 @@ def test_pinned_rene_stays_and_says_so() -> None:
 def test_the_end_event_unloads_the_skill_that_declares_it_never_while_pinned() -> None:
     focus, change = end_skill(Focus(skill="analyser"), "analysis_stopped")
     assert focus == Focus() and change == SkillChange(
-        name=None, pinned=False, by="rene", reason="end", line="Je quitte le mode Analyse.", left="analyser"
+        name=None,
+        pinned=False,
+        by="rene",
+        reason="end",
+        line="Je quitte le mode Analyse.",
+        left="analyser",
+        ended_on="analysis_stopped",
     )
     pinned = Focus(skill="analyser").pinned_to(True)
     assert end_skill(pinned, "analysis_done") == (pinned, None)
@@ -212,3 +227,50 @@ def test_the_lines_are_code_s_french_words_and_the_change_carries_what_the_chat_
         "at": "2026-12-04T09:00:00+00:00",
         **{k: v for k, v in change.event().items() if k != "type"},
     }
+
+
+# ── A skill's own lines (rev 2 layer 4b, map §1.5 and §5.1 F): the story skill's entry and exits ────────────
+
+
+def test_the_story_skill_enters_on_its_request_with_its_own_line() -> None:
+    focus, change = load_skill(Focus(), STORY, subject="REQ-12")
+    assert focus.skill == "story" and change is not None
+    assert change.line == "Je passe en mode Story, pour REQ-12."
+    assert change.event()["subject"] == "REQ-12"  # the chat writes the same line in English from it
+    # no subject named: the generic line, and the change carries no subject
+    plain = load_skill(Focus(), STORY)[1]
+    assert plain is not None and plain.line == "Je passe en mode Story." and "subject" not in plain.event()
+    # a skill without its own entry line ignores the subject
+    analyse = load_skill(Focus(), ANALYSER, subject="FB-3")[1]
+    assert analyse is not None and analyse.line == "Je passe en mode Analyse." and analyse.subject is None
+
+
+@pytest.mark.parametrize(
+    ("event", "ref", "line"),
+    [
+        ("story_pushed", "CAD-4", "La story est envoyée (CAD-4) : je quitte le mode Story."),
+        ("story_rejected", None, "La story est rejetée : je quitte le mode Story."),
+        ("story_deleted", None, "La story est supprimée : je quitte le mode Story."),
+    ],
+)
+def test_the_story_skill_ends_on_its_outcome_with_its_own_line(
+    event: str, ref: str | None, line: str
+) -> None:
+    focus, change = end_skill(Focus(skill="story"), event, ref)  # type: ignore[arg-type]
+    assert focus == Focus() and change is not None
+    assert (change.line, change.ended_on, change.ref, change.left) == (line, event, ref, "story")
+    pinned = Focus(skill="story").pinned_to(True)
+    assert end_skill(pinned, event, ref) == (pinned, None)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        'entry_line: "Je passe en mode {mode}."\n',  # an entry line names its subject
+        'entry_line: "Je passe en mode {mode}, pour {demande}."\n',  # only mode, sujet, ref
+        'end_lines: {analysis_done: "Fini : {mode}."}\n',  # an end the skill does not declare
+    ],
+)
+def test_a_skill_s_own_line_code_cannot_write_is_refused_at_load(extra: str) -> None:
+    with pytest.raises(SkillError):
+        unshipped_skill(extra=extra)

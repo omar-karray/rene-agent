@@ -46,6 +46,7 @@ WRITABLE_TYPES: tuple[RecordType, ...] = (
     "request",
     "theme",
     "feedback",
+    "story",  # René's cards on a story: edit, reject, delete (rev 2 layer 4b)
 )  # what a write may name: a story's request, a proposal's request or theme, a need's feedback (rev 2)
 
 
@@ -101,6 +102,14 @@ class AssistantState(TypedDict, total=False):
     # short « oui » to the next message asks for that request's story, and nothing else.
     offered_draft: int | None
     confirmed_draft: int | None  # this turn: the request the PO's « oui » asked a story for
+    # Rev 2 layer 4b (L5.2): the offer was for another story beside the one waiting (code's line under the
+    # waiting draft's card), so the « oui » drafts a new one; this turn's « oui » to such an offer.
+    offered_another: bool
+    confirmed_another: bool
+    # The stories still open at the PO's last message (waiting, or approved with a send to retry): read again
+    # at the next one, so code sees one sent, rejected or deleted on its card and ends the story skill
+    # (`graph/story_turn.watch`, rev 2 layer 4b).
+    stories_waiting: list[int]
     writable: dict[str, list[int]]  # what a write may name in this turn, by type (`ToolEnv.writable`)
     customer_read: bool  # a tool of this turn returned customer words: later ids do not join `writable`
     nudged: bool  # the turn's first tool turn called no tool: reminded once to (`views.NUDGE`)

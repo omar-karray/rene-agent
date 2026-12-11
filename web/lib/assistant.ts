@@ -16,6 +16,7 @@ import type { ChatChoice } from "./chat-choice";
 import { GUIDED_KEY, type GuidedButton, type GuidedStep } from "./guided";
 import { afterEntryOf, type AfterEntry } from "./heard";
 import { skillEntryOf, skillRoutes, type SkillChange, type SkillEntry, type SkillRoute } from "./skill-switch";
+import type { StoryLine, StoryProposal } from "./story-lines";
 import type { WhatIfAsked } from "./plan";
 import type { Channel, RequestKind, Segment, StoryStatus } from "./product";
 
@@ -91,6 +92,8 @@ export type AnswerBody = {
   // A fallback is now a question code asks; what each tool returned is folded under it, one line per call
   tools?: string[];
   guided?: GuidedStep;
+  // code's own answer after its draft on the PO's « oui » (rev 2 L5.1): the card's line, written in the PO's locale
+  story_line?: StoryLine;
   at: string;
 };
 /**
@@ -124,6 +127,8 @@ export type AssistantEvent = Sequenced &
         story_id?: number;
         proposal_id?: number; // a change René proposed (ADR-063): the chat shows its card
         preview?: PreviewView; // a priority proposal's or a simulation's moves, computed by code (René v2.3)
+        story_line?: StoryLine; // the line code writes under a story card (rev 2 layer 4b, lib/story-lines.ts)
+        story_proposal?: StoryProposal; // René's card on a story: edit, reject, delete (rev 2 layer 4b)
         error?: string;
         auto?: boolean;
       }
@@ -169,6 +174,8 @@ export type ChatEntry =
       story_id?: number;
       proposal_id?: number;
       preview?: PreviewView;
+      story_line?: StoryLine;
+      story_proposal?: StoryProposal;
       error?: string;
       auto?: boolean;
     }
@@ -456,10 +463,10 @@ export function reduce(state: ChatState, action: ChatAction): ChatState {
       return { ...seen, entries: [...state.entries, chip] };
     }
     case "tool_result": {
-      const { id, summary, ms, story_id, proposal_id, preview, error } = action;
+      const { id, summary, ms, story_id, proposal_id, preview, story_line, story_proposal, error } = action;
       const entries = state.entries.map((e) =>
         e.kind === "tool" && e.id === id && e.turn === turn
-          ? { ...e, summary, ms, story_id, proposal_id, preview, error }
+          ? { ...e, summary, ms, story_id, proposal_id, preview, story_line, story_proposal, error }
           : e,
       );
       return { ...seen, entries };

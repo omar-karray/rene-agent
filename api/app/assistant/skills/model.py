@@ -11,6 +11,8 @@ The file is a YAML front matter between two `---` lines, then the body:
     mode: Organisation            # optional: the short name René's switch line says (« Je passe en mode … »)
     loads_on: [merge, move]       # optional: the actions that load it by itself (rev 2 L6.2, `actions.py`)
     ends_on: [analysis_done]      # optional: the events that end it by itself (rev 2 L6.3)
+    entry_line: "Je passe en mode {mode}, pour {sujet}."   # optional: its own entry line on a subject
+    end_lines: {story_pushed: "La story est envoyée ({ref}) : je quitte le mode {mode}."}  # optional
     ---
     The method, in French, step by step, with its rules and invented examples.
 
@@ -27,6 +29,13 @@ never a word list: `loads_on`, the actions that load it (`actions.IntentAction`:
 of the PO's change, and code checks it against the types of the objects they named or pointed at,
 `actions.fit_action`); `ends_on`, the events that end it (`EndEvent`). An action loads one skill at most; a
 skill that declares none is started and left by the PO only.
+
+**Its own lines** (rev 2 layer 4b, conversation map §1.5): a skill may say its entry on the object it loads
+for (`entry_line`, with `{mode}` and `{sujet}`, a key: « Je passe en mode Story, pour REQ-12. ») and its exit
+on each end event (`end_lines`, with `{mode}` and `{ref}`, the key the end names: « La story est envoyée
+(CAD-4) : je quitte le mode Story. »). Without them, `skills/switch.py`'s generic lines. French, the
+transcript's; the chat writes each skill's in French or English from the change's data
+(`web/lib/i18n/skill-switch-*.ts`).
 """
 
 import re
@@ -35,7 +44,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.assistant.actions import UNCLEAR, IntentAction
 from app.core.yaml_io import safe_load
@@ -51,8 +60,13 @@ class SkillError(ValueError):
 
 
 # The events that end a skill by itself (rev 2 L6.3), each sent by the code that sees it happen: the guided
-# analysis's queue gone through, or its « Arrêter ». Added, never renamed (a thread's entries keep them).
-EndEvent = Literal["analysis_done", "analysis_stopped"]
+# analysis's queue gone through, or its « Arrêter »; the story sent, rejected or deleted (rev 2 layer 4b,
+# `skills/story/ends.py`). Added, never renamed (a thread's entries keep them).
+EndEvent = Literal["analysis_done", "analysis_stopped", "story_pushed", "story_rejected", "story_deleted"]
+LINE_FIELDS = frozenset(
+    {"mode", "sujet", "ref"}
+)  # what a skill's own line may name (`entry_line`, `end_lines`)
+_FIELD = re.compile(r"{(\w*)}")
 
 
 class FrontMatter(BaseModel):
@@ -66,6 +80,24 @@ class FrontMatter(BaseModel):
     mode: str | None = Field(default=None, min_length=2, max_length=30)
     loads_on: list[IntentAction] = Field(default_factory=list)
     ends_on: list[EndEvent] = Field(default_factory=list)
+    entry_line: str | None = Field(default=None, min_length=10, max_length=120)
+    end_lines: dict[EndEvent, str] = Field(default_factory=dict)
+
+    @field_validator("entry_line")
+    @classmethod
+    def _entry(cls, value: str | None) -> str | None:
+        return None if value is None else _line(value, required={"sujet"})
+
+    @field_validator("end_lines")
+    @classmethod
+    def _ends(cls, value: dict[EndEvent, str]) -> dict[EndEvent, str]:
+        return {event: _line(line, required=set()) for event, line in value.items()}
+
+    @model_validator(mode="after")
+    def _lines_end_declared_events(self) -> "FrontMatter":
+        if undeclared := set(self.end_lines) - set(self.ends_on):
+            raise ValueError(f"an end line for an event the skill does not end on: {sorted(undeclared)}")
+        return self
 
     @field_validator("name")
     @classmethod
@@ -98,6 +130,18 @@ class FrontMatter(BaseModel):
         return value
 
 
+def _line(text: str, required: set[str]) -> str:
+    """A skill's own line: one line, naming only `LINE_FIELDS`, `required` among them."""
+    if "\n" in text.strip():
+        raise ValueError("a skill's line is one line")
+    named = set(_FIELD.findall(text))
+    if unknown := named - LINE_FIELDS:
+        raise ValueError(f"a skill's line names only {sorted(LINE_FIELDS)}: {sorted(unknown)}")
+    if missing := required - named:
+        raise ValueError(f"this line names {sorted(missing)}")
+    return text.strip()
+
+
 @dataclass(frozen=True)
 class Skill:
     """One skill: what the system prompt lists (title, description), what binds (tools), the method (body)."""
@@ -111,6 +155,12 @@ class Skill:
     mode: str  # the short name René's switch line says: « Analyse » (its title when the file names none)
     loads_on: tuple[IntentAction, ...] = ()
     ends_on: tuple[EndEvent, ...] = ()
+    entry_line: str | None = None  # its entry on a subject (`{mode}`, `{sujet}`); None: the generic one
+    end_lines: tuple[tuple[EndEvent, str], ...] = ()  # its exit per end event (`{mode}`, `{ref}`)
+
+    def end_line(self, event: EndEvent) -> str | None:
+        """Its own exit line for `event`, unformatted; None: the generic one."""
+        return dict(self.end_lines).get(event)
 
     @property
     def command(self) -> str:
@@ -145,6 +195,8 @@ def parse_skill(text: str) -> Skill:
         mode=front.mode or front.title,
         loads_on=tuple(front.loads_on),
         ends_on=tuple(dict.fromkeys(front.ends_on)),
+        entry_line=front.entry_line,
+        end_lines=tuple(front.end_lines.items()),
     )
 
 

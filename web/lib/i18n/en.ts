@@ -11,6 +11,7 @@ import { HEARD_EN } from "./heard-en";
 import { MODEL_MENU_EN } from "./model-menu-en";
 import { SKILL_CHIP_EN } from "./skill-chip-en";
 import { SKILL_SWITCH_EN } from "./skill-switch-en";
+import { STORY_LINES_EN } from "./story-lines-en";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -1137,6 +1138,8 @@ export const en = {
     skillChip: SKILL_CHIP_EN,
     /** The assistant's switch line, when his code changes the thread's skill (`lib/skill-switch.ts`). */
     skillSwitch: SKILL_SWITCH_EN,
+    /** The assistant's story lines (`lib/story-lines.ts`, rev 2 layer 4b): a card's line, a draft at work, his cards. */
+    storyLines: STORY_LINES_EN,
     guided: GUIDED_EN,
     moves: {
       label: "Effect on the ranking",

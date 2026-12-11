@@ -1,0 +1,40 @@
+/**
+ * René's story lines in English: the twin of `story-lines-fr.ts` (rev 2 layer 4b, conversation map §5.1). The story's
+ * own words stay French (generated content); only René's lines change language.
+ */
+
+import type { StoryLineWords } from "../story-lines.ts";
+
+export const STORY_LINES_EN: StoryLineWords = {
+  drafted: (story) => `Story ${story} is ready: it awaits your approval.`,
+  waiting: (request) =>
+    `A story already awaits your approval for ${request}: here it is. Would you rather I wrote another one?`,
+  drafting: (request) => `Writing the story for ${request}…`,
+  draftingAnother: (request) => `Writing another story for ${request}…`,
+  proposed: {
+    edit: (story, changes) => `Awaiting your decision: edit story ${story} (${changes}).`,
+    reject: (story) => `Awaiting your decision: reject story ${story}.`,
+    delete: (story) => `Awaiting your decision: delete story ${story}.`,
+  },
+  fields: {
+    title: "the title",
+    as_a: "the “as a”",
+    i_want: "the “I want”",
+    so_that: "the “so that”",
+    acceptance_criteria: "the criteria",
+    out_of_scope: "the out of scope",
+    dependencies: "the dependencies",
+    open_questions: "the open questions",
+  },
+  applied: {
+    edit: (story) => `Done: ${story} is edited; it still awaits your approval.`,
+    reject: () => "Story rejected: nothing was sent to Plane.",
+    delete: (story) => `Done: story ${story} is deleted. You can bring it back with “Undo”.`,
+  },
+  restored: (story) => `Undone: story ${story} is back.`,
+  stale: "This story no longer awaits a decision.",
+  goesWith: (story, criteria) => `Story ${story} will go with its ${criteria} criteria and its estimate.`,
+  titles: { edit: "Edit the story", reject: "Reject the story", delete: "Delete the story" },
+  undo: "Undo",
+  undoing: "Undoing…",
+};

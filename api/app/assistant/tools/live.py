@@ -88,6 +88,7 @@ from app.screens.triage import TriageReader, TriageView, build_triage
 from app.seed.world import Module, World
 from app.stories.context import StoriesContext
 from app.stories.graphs.runner import list_stories, start_story, waiting_story
+from app.stories.model import UserStory
 from app.stories.store import Status, StoryRow
 
 
@@ -355,6 +356,11 @@ class StoriesDrafts:
         if card is None:  # pragma: no cover  (the row was just written)
             raise ToolError("la story rédigée est introuvable")
         return card
+
+    async def words(self, story_id: int) -> UserStory | None:
+        """The story's words as its row holds them (the PO's edits included); None: none, or deleted."""
+        record = await self._context.store.get_story(story_id)
+        return None if record is None or record.deleted_at is not None else record.story
 
     async def card(self, story_id: int) -> StoryCard | None:
         """Where the story stands, read from its record and its graph; None: no such story, or deleted."""

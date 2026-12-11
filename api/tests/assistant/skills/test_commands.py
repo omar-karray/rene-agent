@@ -55,6 +55,7 @@ def test_the_skill_api_starts_and_leaves_a_skill_between_turns() -> None:
             "/analyser",
             "/organiser",
             "/point",
+            "/story",
         ]
         thread = thread_of(client)
         url = f"/assistant/threads/{thread}/skill"

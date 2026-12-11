@@ -54,6 +54,15 @@ cases:
     kind: change
     action: draft_story
     skill: story
+  - id: st-oui-autre-apres-attente
+    why: "A yes after René handed back the draft already waiting and offered another one (L5.2, rev 2 layer 4b):
+      code drafts a second story beside the waiting one by itself, the model types nothing."
+    before: "une story pr REQ-353"
+    message: "oui fais en une autre"
+    designated: [REQ-353]
+    kind: change
+    action: draft_story
+    skill: story
   - id: st-on-pourrait-avoir
     why: "A question's form that asks for an action (« on pourrait avoir … ? »): a change, not a question."
     message: "on pourrait avoir une story pour l'export des factures ? c'est REQ-372"

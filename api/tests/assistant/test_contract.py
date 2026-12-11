@@ -497,6 +497,11 @@ SKILL_CALLS: list[tuple[str | None, str, dict[str, Any]]] = [
         "propose_bug_change",
         {"op": "severity", "request": "REQ-14", "severity": "S1", "note": "Bloquant"},
     ),
+    # « Rédiger les stories » (rev 2 layer 4b): René's cards on the waiting draft US-7 of REQ-12
+    ("story", "propose_story_edit", {"story": "US-7", "titre": "Se connecter par le SSO de son entreprise"}),
+    ("story", "propose_story_edit", {"story": "US-7", "criteres": []}),  # out of bounds: refused
+    ("story", "propose_story_reject", {"story": "US-7"}),
+    ("story", "propose_story_delete", {"story": "US-7"}),
 ]
 
 
@@ -506,7 +511,7 @@ def skill_results(knowledge: Knowledge) -> list[dict[str, Any]]:
     for skill, tool_name, args in SKILL_CALLS:
         tool = SKILL_TOOLS[tool_name]
         env = tool_env(knowledge).with_turn(
-            writable={"request": [11, 12, 14], "theme": [1, 2], "feedback": [101, 102, 208]},
+            writable={"request": [11, 12, 14], "theme": [1, 2], "feedback": [101, 102, 208], "story": [7]},
             drafted=False,
             on_step=_no_step,
             skill=skill,

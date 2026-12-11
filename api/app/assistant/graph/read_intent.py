@@ -2,6 +2,8 @@
 
     prepare ─ read_intent ─┬─ tools ─ answer     a what-if: code runs `simulate_ranking` with the arguments
                            │                     read; René's docs: code runs his docs search with her message
+                           │                     (and before any read, her « oui » to René's story offer:
+                           │                     code runs `draft_story` on the offered request, L5.1)
                            ├─ guide              an analysis asked in words (« analyse FB-412 »): code opens
                            │                     the guided session, as `/analyser FB-412` does (rev 2 L6.2)
                            ├─ tools ─ agent …    a question about the ranking or the bugs' triage: code reads
@@ -58,6 +60,7 @@ from app.assistant.graph.events import code_call_id, status, tell_skill
 from app.assistant.graph.guide import skill_context
 from app.assistant.graph.hints import WHAT_IF_NOTE
 from app.assistant.graph.state import PAGE_LABEL, AssistantContext, AssistantState, Context, PageContext
+from app.assistant.graph.story_turn import take_offer
 from app.assistant.guided.moves import SKILL as GUIDED_SKILL
 from app.assistant.guided.moves import Step, open_step
 from app.assistant.intent import (
@@ -185,6 +188,8 @@ async def read_intent(state: AssistantState, runtime: Context) -> AssistantState
     """The `read_intent` node: the PO's intent read (by code, else by the model), the skill it loads (if any),
     then the path: code's call (`tools`, then `answer`) or the agent loop; inside a skill, always the loop."""
     ctx = runtime.context
+    if (drafted := await take_offer(ctx, state)) is not None:  # her « oui » to René's story offer (L5.1)
+        return drafted
     if not reads_intent(ctx, state):
         return {"next": "agent"}
     asked, allowed = asked_of(state)
@@ -198,7 +203,7 @@ async def read_intent(state: AssistantState, runtime: Context) -> AssistantState
         reading = await read_by_model(ctx.router, asked)
     named = [ref_of(r) for r in state.get("named", [])]
     reading = _kept(reading, named)
-    focus, change = load_skill(focus_of(state), _to_load(reading, named))
+    focus, change = load_skill(focus_of(state), _to_load(reading, named), subject=_subject(named))
     skill = active_skill({"focus": focus.to_state()}, ctx.toolset)
     opened = _opened(reading, skill, named)
     # the tools this turn binds, by the read (`binding.SCOPE_BY_KIND`): code's paths call read tools only
@@ -264,6 +269,12 @@ def _to_load(reading: Reading, named: Sequence[ObjectRef]) -> Skill | None:
     """The skill the read loads (`switch.skill_to_load`): by its action and whether it holds, and the types
     of what the PO named or pointed at in the message."""
     return skill_to_load(reading.action, reading.holds, [r.type for r in named], SKILLS.values())
+
+
+def _subject(named: Sequence[ObjectRef]) -> str | None:
+    """What a skill's own entry line names (« Je passe en mode Story, pour REQ-12. »): the first object the PO
+    named or pointed at in the message; None when they named none (rev 2 layer 4b)."""
+    return str(named[0]) if named else None
 
 
 def _opened(reading: Reading, skill: Skill | None, named: Sequence[ObjectRef]) -> Step | None:

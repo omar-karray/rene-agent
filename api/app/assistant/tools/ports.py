@@ -27,6 +27,7 @@ from app.screens.feedback import FeedbackRow, RequestLink, ThemeLink
 from app.screens.requests import RequestDetail
 from app.screens.triage import TriageView
 from app.seed.world import Module
+from app.stories.model import UserStory
 from app.stories.store import Status, StoryRow
 
 
@@ -300,6 +301,11 @@ class StoryDrafts(Protocol):
 
     async def card(self, story_id: int) -> StoryCard | None:
         """Where the story stands; None: no such story, or the PO deleted it."""
+        ...
+
+    async def words(self, story_id: int) -> UserStory | None:
+        """The story's words as they stand (the PO's edits included), for René's cards on it (rev 2 layer 4b);
+        None: no such story, or the PO deleted it."""
         ...
 
 
