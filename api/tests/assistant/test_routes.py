@@ -191,7 +191,7 @@ def test_the_focus_is_read_and_set_between_turns_and_the_next_turn_reads_it() ->
     for client in connect(chat):
         thread = thread_of(client)
         empty = client.get(f"/assistant/threads/{thread}/focus").json()
-        assert empty == {"primary": None, "working_set": [], "skill": None}
+        assert empty == {"primary": None, "working_set": [], "skill": None, "pinned": False}
         edit = {"primary": {"type": "theme", "id": 1}, "working_set": [{"type": "request", "id": 11}]}
         put = client.put(f"/assistant/threads/{thread}/focus", json=edit)
         assert put.status_code == 200
@@ -250,7 +250,7 @@ def test_a_message_may_name_a_tool_set_and_its_run_says_which() -> None:
         follow(client, thread)
     assert all([t["function"]["name"] for t in bound] == list(V2.reads) for bound in chat.model.tools)
     recorded = [(r["stats"]["toolset"], r["stats"]["toolset_revision"]) for r in chat.runs.runs.values()]
-    assert recorded == [("v2", "v2.7")] * 3
+    assert recorded == [("v2", "v2.8")] * 3
 
 
 def test_the_usage_reports_the_context_window_of_the_settings() -> None:

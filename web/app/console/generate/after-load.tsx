@@ -5,6 +5,7 @@ import { LoaderCircle, Play } from "lucide-react";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
+import { InfoChip } from "@/components/kit/info-chip";
 import { Button } from "@/components/ui/button";
 import { actionTitle } from "@/lib/account";
 import { ApiError } from "@/lib/api";
@@ -49,11 +50,11 @@ function RunPanel({ title, run, children }: { title: string; run: Followed & { r
         <span className="font-mono font-medium">
           {title} #{runId}
         </span>
-        {isFollowing(run) && <Badge className="animate-pulse text-[11px]">running</Badge>}
+        {isFollowing(run) && <InfoChip className="animate-pulse text-[11px]">running</InfoChip>}
         {summary.end?.type === "done" && (
-          <Badge variant="secondary" className="text-[11px]">
+          <InfoChip className="text-[11px]">
             done
-          </Badge>
+          </InfoChip>
         )}
         {summary.end?.type === "error" && (
           <Badge variant="destructive" className="text-[11px]">

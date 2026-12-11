@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ChevronDown, ChevronRight, Sparkles } from "lucide-react";
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
+import { InfoChip } from "@/components/kit/info-chip";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -130,9 +131,9 @@ function CallRow({ call, defaultOpen = false }: { call: CallView; defaultOpen?: 
             </Badge>
           )}
           {isRetry(call) && (
-            <Badge variant="secondary" className="text-[10px]">
+            <InfoChip className="text-[10px]">
               retry
-            </Badge>
+            </InfoChip>
           )}
           {call.model && <ModelChip provider={null} model={call.model} className="ml-auto" />}
         </button>

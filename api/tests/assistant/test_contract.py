@@ -474,6 +474,9 @@ def calls(knowledge: Knowledge) -> dict[ToolSetName, list[tuple[str, dict[str, A
                 {"feedback": "FB-102", "besoin": 2, "title": "Impression complète du planning"},
             ),
             ("propose_create", {"feedback": "FB-208", "title": "Une demande"}),
+            # a base proposal since rev 2 layer 5; FB-101 was never shown: refused (rule 11)
+            ("propose_feedback_change", {"op": "exclude", "feedback": "FB-102"}),
+            ("propose_feedback_change", {"op": "include", "feedback": "FB-101"}),
         ],
     }
 
@@ -494,7 +497,6 @@ SKILL_CALLS: list[tuple[str | None, str, dict[str, Any]]] = [
         "propose_bug_change",
         {"op": "severity", "request": "REQ-14", "severity": "S1", "note": "Bloquant"},
     ),
-    ("analyser", "propose_feedback_change", {"op": "exclude", "feedback": "FB-101"}),
 ]
 
 

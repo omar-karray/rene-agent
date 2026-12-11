@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, type FormEvent, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, type FormEvent, type RefObject } from "react";
 import { ArrowUp, Loader2, Square } from "lucide-react";
 import { useLocale } from "@/components/locale";
 import { Button } from "@/components/ui/button";
 import {
   MAX_QUESTION_CHARS,
   type Assistant,
+  type ChatEntry,
   type Live,
   type Page,
   type PageContext,
@@ -21,15 +22,18 @@ import { usableChoice } from "@/lib/health";
 import type { Dictionary } from "@/lib/i18n/fr";
 import { DICTIONARIES } from "@/lib/i18n/locale";
 import { formatKey, parseKey } from "@/lib/keys";
-import { AiBlock } from "../ai";
-import { Entry, ToolGroup } from "./chat-entry";
-import { ModelControl, TokenControl, useLlmHealth } from "./composer-controls";
+import { switchLines } from "@/lib/skill-switch";
+import { Entry, ToolGroup, type Streaming } from "./chat-entry";
+import { ModelChip, TokenControl, useLlmHealth, useModelChip } from "./composer-controls";
 import { MentionList, useMentionPicker } from "./mention-picker";
-import { AnswerMarkdown, RefLinks } from "./refs";
+import { RefLinks } from "./refs";
 import { AfterLines } from "./after-lines";
 import { RunNotices } from "./run-notices";
-import { SkillBanner, SlashList, useCommandSkill, useSlashPicker } from "./skill-bar";
+import { SlashList, useCommandSkill, useSkills, useSlashPicker } from "./skill-bar";
+import { ChipErrorLine, SkillChip, useSkillChip } from "./skill-chip";
 import { SubjectBar, useSubject } from "./subject-bar";
+import { TypingItem, TypingQueue, entryId, useTypingQueue } from "./typing";
+import { useReveal } from "./use-reveal";
 
 const STICK_PX = 48; // within this of the bottom, new lines keep the view at the bottom
 const HINT_ID = "chat-composer-hint"; // the keys, described to the textarea
@@ -111,18 +115,38 @@ export function ChatThread({
   const selection = context?.selection ?? null;
   const subject = useSubject(assistant);
   const laid = segments(entries);
+  // René's switch lines, in the PO's locale; a skill change is not « the latest entry » René's question waits under.
+  const skills = useSkills(true).data;
+  const switchSaid = useMemo(() => switchLines(entries, skills ?? [], t.chat.skillSwitch), [entries, skills, t]);
+  const lastSaid = laid.findLastIndex((s) => !(s.kind === "entry" && s.entry.kind === "skill"));
   const atWork = running && live !== null && toolsAtWork(live);
+
+  // The answer being let out, at the model's pace: its entry once it landed, a draft entry before (same key: the
+  // same element carries on, nothing is drawn again).
+  const { view: reveal, rate } = useReveal(assistant.chat, assistant.threadId);
+  // Everything else René says in a live turn (a guided step, a card, a switch or « after » line), written in order at
+  // the same pace once the free answer is out (typing.tsx).
+  const shownHeard = !readOnly && onDismissHeard ? heard : NO_HEARD;
+  const typing = useTypingQueue({ chat: assistant.chat, heard: shownHeard, threadId: assistant.threadId, rate, paused: reveal !== null });
+  const streaming: Streaming | null = reveal && {
+    ...reveal,
+    status: live?.retried ? t.chat.draft.retried : live && live.text !== "" ? liveLabel(live, t) : null,
+  };
+  const landed = reveal !== null && entries.some((e) => e.kind === "answer" && e.turn === reveal.turn);
+  const draftAnswer = streaming && !landed && (streaming.text !== "" || streaming.held) ? streaming : null;
 
   // Keep to the bottom while the PO has not scrolled up to read.
   useLayoutEffect(() => {
     const el = log.current;
     if (el && stick.current) el.scrollTop = el.scrollHeight;
-  }, [assistant.chat, frameKey, notices, heard]);
+  }, [assistant.chat, frameKey, notices, heard, reveal?.text, typing]);
 
   // The PO's own model for the chat, sent with each message when it can answer; else the console's (ADR-062).
   const choice = useChatModel();
 
   const commandSkill = useCommandSkill(assistant.threadId);
+  const skillChip = useSkillChip(assistant, t);
+  const modelChip = useModelChip(running, t);
 
   /** Sends `text` as the PO's message; false when nothing was sent (empty, or a turn still running). */
   function send(text: string): boolean {
@@ -161,6 +185,7 @@ export function ChatThread({
 
   return (
     <RefLinks entries={entries}>
+      <TypingQueue value={typing}>
       <div
         ref={log}
         role="log"
@@ -196,29 +221,40 @@ export function ChatThread({
             segment.kind === "tools" ? (
               <ToolGroup key={`tools-${segment.turn}-${i}`} tools={segment.tools} working={atWork && i === laid.length - 1} />
             ) : (
+              <TypingItem key={`${segment.entry.kind}-${segment.entry.turn}-${i}`} id={entryId(segment.entry, entries)}>
               <Entry
-                key={`${segment.entry.kind}-${segment.entry.turn}-${i}`}
                 entry={segment.entry}
                 onRetry={send}
                 onGuided={readOnly ? undefined : answerGuided}
-                latest={i === laid.length - 1 && !live}
+                latest={i === lastSaid && !live}
+                skillLine={switchSaid.get(segment.entry)}
+                streaming={
+                  streaming && segment.entry.kind === "answer" && segment.entry.turn === streaming.turn ? streaming : undefined
+                }
               />
+              </TypingItem>
             ),
           )
         )}
-        {live && <LiveTurn live={live} t={t} />}
+        {draftAnswer && (
+          // the same element type and key as the answer's entry once it lands: React keeps it, nothing is drawn again
+          <TypingItem key={`answer-${draftAnswer.turn}-${laid.length}`} id={null}>
+            <Entry entry={streamedEntry(draftAnswer.turn)} onRetry={send} streaming={draftAnswer} />
+          </TypingItem>
+        )}
+        {live && !draftAnswer && !answered(entries, live) && <LiveTurn live={live} t={t} />}
         {/* René's « after » lines wait for the end of his turn (conversation map §7). */}
         {!readOnly && onDismissHeard && !running && <AfterLines heard={unheard(heard, entries)} onDismiss={onDismissHeard} t={t} />}
         {!readOnly && onDismissNotice && (
           <RunNotices notices={notices} busy={running} onAsk={send} onDismiss={onDismissNotice} t={t} />
         )}
       </div>
+      </TypingQueue>
       <p className="sr-only" aria-live="polite">
         {announcement}
       </p>
 
       <form onSubmit={submit} className="border-t p-3" hidden={readOnly}>
-        <SkillBanner assistant={assistant} t={t} />
         <SubjectBar subject={subject} selection={selection} onDismissScreen={onClearSelection} t={t} />
         {/* Violet: this is where the PO talks to the model. Focused, a 2 px violet line (6:1 on white) and a light halo. */}
         <div className="rounded-xl border bg-background transition-[border-color,box-shadow] focus-within:border-ai focus-within:shadow-[0_0_0_1px_var(--ai),0_0_0_4px_var(--ai-muted)]">
@@ -239,10 +275,16 @@ export function ChatThread({
             }}
             t={t}
           />
-          {/* One row inside the frame, as in Claude Code: the model on the left; the tokens, then send or stop. */}
+          {/* One row inside the frame, as in Claude Code: the model and the skill on the left; the tokens, then send or stop. */}
           <div className="flex items-center gap-2 px-2 pb-2">
-            <div className="flex min-w-0 flex-1 items-center">
-              <ModelControl />
+            <div className="flex min-w-0 flex-1 items-center gap-1.5">
+              {/* The model keeps its words; the skill's title is the one cut when the window is narrow. */}
+              {modelChip && (
+                <div className="flex shrink-0">
+                  <ModelChip chip={modelChip} t={t} />
+                </div>
+              )}
+              <SkillChip chip={skillChip} t={t} />
             </div>
             <TokenControl entries={entries} />
             {running ? (
@@ -263,6 +305,8 @@ export function ChatThread({
             )}
           </div>
         </div>
+        <ChipErrorLine line={modelChip?.view.errorLine ?? null} />
+        <ChipErrorLine line={skillChip.view.errorLine} />
         {/* The keys, below the frame: one quiet line, cut when narrow (whole in its title), only read out on a phone. */}
         <p id={HINT_ID} title={keys} className="mt-1.5 truncate px-1 text-[11px] text-muted-foreground max-sm:sr-only">
           {keys}
@@ -353,22 +397,24 @@ function liveLabel(live: Live, t: Dictionary): string | null {
   return t.chat.phases[status.phase];
 }
 
+/** The live turn's answer is in the thread: nothing more to say of it until `done` (no « Réflexion… » after it). */
+function answered(entries: readonly ChatEntry[], live: Live): boolean {
+  return live.turn !== null && entries.some((e) => e.kind === "answer" && e.turn === live.turn);
+}
+
+/** The answer a streaming turn will land, before it lands: drawn by the same `Answer`, its text the reveal's. */
+function streamedEntry(turn: number): Extract<ChatEntry, { kind: "answer" }> {
+  return { kind: "answer", turn, text: "", refs: [], provider: null, model: null, seconds: null, fallback: false, at: "" };
+}
+
 /**
- * The running turn: what it does now, then its answer as a draft. The streamed text is not checked yet (its figures,
- * its references): muted, « Vérification… » under it, until the `answer` event brings the message the thread keeps.
- * A draft code refused is cleared, never shown beside its correction, and the bubble says why the text starts over.
+ * The running turn before its answer shows: what it does now (thinking, a tool, a guided step). Once text comes, the
+ * answer itself is drawn (`Entry` with `streaming`), in its final look, what the turn does in its footer's place.
  */
 function LiveTurn({ live, t }: { live: Live; t: Dictionary }) {
-  const drafting = live.text !== "";
-  const line = drafting ? t.chat.draft.checking : liveLabel(live, t);
+  const line = live.retried ? t.chat.draft.retried : liveLabel(live, t);
   return (
     <div className="flex flex-col gap-2" aria-busy>
-      {live.retried && <p className="text-xs text-muted-foreground">{t.chat.draft.retried}</p>}
-      {drafting && (
-        <AiBlock className="border-ai/20 text-muted-foreground">
-          <AnswerMarkdown text={live.text} allowed={null} />
-        </AiBlock>
-      )}
       {line && (
         <p className="flex items-center gap-2 text-xs text-muted-foreground">
           <Loader2 className="size-3.5 animate-spin" aria-hidden />

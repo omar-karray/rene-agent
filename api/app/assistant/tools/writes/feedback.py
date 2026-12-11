@@ -6,7 +6,8 @@ the PO decides on its card, code applies (ADR-113, plan L4.3, §3c).
 - `include`: it comes back, to be analysed again (`include`).
 
 A feedback itself is never edited nor deleted: it is the customer's fixed input (plan §3c, the boundary).
-Bound in « Analyser les retours ».
+A base proposal (rev 2 layer 5, owner 2026-12-11): bound in every turn that may propose, inside a skill or
+outside, like a rename (`WRITE_TOOLS`, ADR-112's base set).
 """
 
 from typing import Literal

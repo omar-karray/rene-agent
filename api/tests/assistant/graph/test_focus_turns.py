@@ -340,6 +340,7 @@ def test_each_call_reports_its_tokens_per_block_in_the_run_s_stats() -> None:
         "primary": None,  # the selection is a hint, never the subject by itself
         "working_set": [{"type": "request", "id": 11}, {"type": "request", "id": 12}],
         "skill": None,
+        "pinned": False,
     }
 
 

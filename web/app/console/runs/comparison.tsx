@@ -2,7 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import { Badge } from "@/components/ui/badge";
+import { InfoChip } from "@/components/kit/info-chip";
 import { cn } from "@/lib/utils";
 import { api, runHref, type Change, type GraphComparison, type Move } from "../_lib/api";
 import { formatKey } from "@/lib/keys";
@@ -53,8 +53,8 @@ function Changes({ changes }: { changes: Change[] }) {
 }
 
 function Status({ move }: { move: Move }) {
-  if (move.status === "new") return <Badge variant="secondary" className="text-[11px]">entered</Badge>;
-  if (move.status === "left") return <Badge variant="outline" className="text-[11px]">left</Badge>;
+  if (move.status === "new") return <InfoChip className="text-[11px]">entered</InfoChip>;
+  if (move.status === "left") return <InfoChip className="text-[11px]">left</InfoChip>;
   if (move.status === "same") return <span className="text-[11px] text-muted-foreground">=</span>;
   const up = (move.rank_before ?? 0) - (move.rank_after ?? 0);
   return <span className="font-mono text-[11px]">{up > 0 ? `↑${up}` : `↓${-up}`}</span>;

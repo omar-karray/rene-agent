@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Check, CornerDownRight, PackageCheck, Pencil, RotateCcw, Upload, X } from "lucide-react";
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
+import { InfoChip } from "@/components/kit/info-chip";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -86,19 +87,19 @@ function ItemDetail({
     <div className="space-y-4 rounded-lg border bg-background p-4">
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-mono text-sm font-semibold">{item.id}</span>
-        <Badge variant="outline">{item.channel}</Badge>
-        <Badge variant="secondary">{labels.kind}</Badge>
+        <InfoChip>{item.channel}</InfoChip>
+        <InfoChip>{labels.kind}</InfoChip>
         {labels.flags.map((f) => (
           <Badge key={f} variant="destructive">
             {f}
           </Badge>
         ))}
         {item.redrafted && (
-          <Badge variant="outline" title="Passed the checks on the second draft">
+          <InfoChip title="Passed the checks on the second draft">
             redrafted
-          </Badge>
+          </InfoChip>
         )}
-        {item.review.edited && <Badge variant="outline">edited</Badge>}
+        {item.review.edited && <InfoChip>edited</InfoChip>}
         <span className="ml-auto inline-flex items-center gap-1.5 text-xs text-muted-foreground">
           <span className={cn("size-2 rounded-full", DOT[item.review.status])} />
           {locked ? `loaded ${new Date(item.loaded_at as string).toLocaleString()}` : item.review.status}

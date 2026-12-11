@@ -16,6 +16,7 @@ import { FeedColumn } from "./feed-column";
 import { SampleDialog } from "./sample-dialog";
 import { useSampleFlow } from "./sample-flow";
 import { FLUX_WORKSPACE, type PaneId } from "./workspace";
+import { InfoChip } from "@/components/kit/info-chip";
 
 /*
  * Flux (T7.6): « ce que disent les clients → ce qui est dans le backlog », on one screen. Left, every feedback
@@ -204,10 +205,10 @@ export function FluxScreen() {
               <>
                 {t.flux.tabs.backlog}
                 {highlighted.size > 0 && (
-                  <span className="rounded-full bg-foreground px-1.5 font-mono text-[11px] leading-4 text-background tabular-nums">
+                  <InfoChip className="h-auto px-1.5 font-mono text-[11px] leading-4 tabular-nums">
                     {highlighted.size}
                     <span className="sr-only"> {t.flux.workspace.linked(highlighted.size)}</span>
-                  </span>
+                  </InfoChip>
                 )}
               </>
             ),

@@ -19,12 +19,13 @@ import {
   type RefType,
 } from "@/lib/assistant";
 import { labelOf, linkKeys, threadLabels } from "@/lib/chat-view";
+import { keyState, loadingShape, writtenKeys } from "@/lib/reveal";
 import type { BacklogView } from "@/lib/flux";
 import type { Theme } from "@/lib/product";
 import { cn } from "@/lib/utils";
 import { sectionKey, themeView, useRefName } from "../catalog";
 import { useFeedbackSheet } from "../feedback-sheet";
-import { ObjectChip } from "../object-chip";
+import { CHIP, KeyTitle, ObjectChip } from "../object-chip";
 import { useChat } from "./chat-context";
 
 /**
@@ -182,28 +183,63 @@ export function RefChips({ refs, className }: { refs: readonly Ref[]; className?
   );
 }
 
+/** The refs whose chip carries a title from the catalogue, once it is loaded (catalog.ts `useRefName`). */
+const TITLED: ReadonlySet<RefType> = new Set<RefType>(["request", "theme", "story", "backlog", "wiki", "doc"]);
+
+/**
+ * A key a streamed answer wrote, before the API checked the answer's refs: the chip it will be, at its width (its key,
+ * then its title under a shimmer, or a fixed slot while the catalogue still has to name it), not a link yet. Once the
+ * answer lands it becomes that chip, or plain text if the key is not one of the answer's refs (`keyState`).
+ */
+export function LoadingChip({ value, className }: { value: Ref; className?: string }) {
+  const { title, mark } = useRefFace(value);
+  const shape = loadingShape(title, TITLED.has(value.type));
+  return (
+    <span aria-busy className={cn(CHIP, "align-baseline", className)}>
+      <KeyTitle value={value} title={shape === "title" ? title : null} mark={mark} loading />
+      {shape === "slot" && <span aria-hidden className="chip-shimmer h-3.5 w-14 self-center rounded-sm" />}
+    </span>
+  );
+}
+
 /** Only ref targets survive: any other URL becomes empty, and its link is drawn as plain text. */
 const keepRefs = (url: string) => (isRefHref(url) ? url : "");
 
 /**
  * An answer's Markdown, defused: no HTML, no images (their alt text stays), no link but to a ref the API checked
  * (`allowed`, the answer's own refs). Each checked ref, linked or written as a key in the text, is drawn as its chip
- * (key and title from code, never the model's words). While streaming nothing is checked yet: links stay plain text.
+ * (key and title from code, never the model's words). `pending` (the answer still streams, nothing is checked yet):
+ * each whole key written is a loading chip (`LoadingChip`), which the checked answer turns into its chip or plain text.
+ * Without `allowed` and not pending (a stopped answer), keys and links stay plain text.
  */
-export function AnswerMarkdown({ text, allowed }: { text: string; allowed: readonly Ref[] | null }) {
-  const keys = useMemo(() => new Set((allowed ?? []).map(refKey)), [allowed]);
-  const written = useMemo(() => new Set((allowed ?? []).map(refLabel)), [allowed]);
-  const shown = useMemo(() => (allowed ? linkKeys(text, written) : text), [text, written, allowed]);
+export function AnswerMarkdown({
+  text,
+  allowed,
+  pending = false,
+}: {
+  text: string;
+  allowed: readonly Ref[] | null;
+  pending?: boolean;
+}) {
+  const checked = useMemo(() => (pending ? null : new Set((allowed ?? []).map(refKey))), [allowed, pending]);
+  const written = useMemo(
+    () => (pending ? new Set(writtenKeys(text)) : new Set((allowed ?? []).map(refLabel))),
+    [text, allowed, pending],
+  );
+  const shown = useMemo(() => (allowed || pending ? linkKeys(text, written) : text), [text, written, allowed, pending]);
   const components = useMemo<Components>(
     () => ({
       a: ({ href, children }: { href?: string; children?: ReactNode }) => {
         const ref = parseRefHref(href);
-        if (ref === null || !keys.has(refKey(ref))) return <>{children}</>;
+        if (ref === null) return <>{children}</>;
+        const state = keyState(refKey(ref), checked);
+        if (state === "loading") return <LoadingChip value={ref} className="mx-0.5" />;
+        if (state === "plain") return <>{children}</>;
         return <RefChip value={ref} className="mx-0.5" />;
       },
       img: ({ alt }: { alt?: string }) => <>{alt ?? ""}</>,
     }),
-    [keys],
+    [checked],
   );
   return (
     <div className="md text-sm">

@@ -6,7 +6,10 @@ Four intents, a closed list (`IntentKind`), each with its path (for a question, 
   the answer is written from its result (rule 1: every figure is the simulation's);
 - `docs`: she asks how René himself works (his app, his console, his docs); code runs his docs search with her
   message;
-- `change`: she asks to change something for real; the agent loop, with its proposal tools when writes are on;
+- `change`: she asks to change something for real; the agent loop, with its proposal tools when writes are on.
+  The read names which `action` (rev 2 L6.2, `actions.py`, a closed list in product words; `unclear` when it
+  is none of them or cannot be told): code loads the skill that does it, and opens the guided analysis
+  itself for an analysis;
 - `question`: anything else; the agent loop, as before. A question whose answer is the ranking itself or the
   bugs' triage says so (`about`): code reads that list first (`about_call`, a prefetch), then the loop. A
   small model otherwise answered « quelle demande est juste sous la ligne de coupe ? » with no tool, or with
@@ -38,6 +41,7 @@ from typing import Any, Literal, get_args
 from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from app.assistant.actions import UNCLEAR, IntentAction
 from app.assistant.graph.hints import code_intent, supposed_change
 from app.assistant.refs import ObjectRef
 from app.assistant.tools.readers.simulate import SimulateRankingArgs
@@ -50,7 +54,9 @@ IntentKind = Literal["what_if", "docs", "change", "question"]
 INTENT_KINDS: tuple[IntentKind, ...] = get_args(IntentKind)
 Confidence = Literal["high", "medium", "low"]
 Source = Literal["code", "model"]  # who read the intent
-Route = Literal["simulation", "docs", "agent"]  # the path: code's call, or the agent loop
+# The path: code's call, the agent loop, or the guided analysis code opens on an analysis read (rev 2 L6.2,
+# `graph/read_intent.py`; never `route_of`'s, which reads no skill)
+Route = Literal["simulation", "docs", "agent", "guided"]
 # What a question is about when its answer is a list code ranks (rev 2 layer 3): the ranking itself, or the
 # bugs' triage. Code reads that list first, as a prefetch (`about_call`); any other question: None.
 About = Literal["ranking", "bug_triage"]
@@ -69,7 +75,8 @@ NONE = "(aucun)"
 
 
 class IntentAnswer(BaseModel):
-    """`read_intent.md` v3's answer: what the PO wants, how sure the read is, a what-if's arguments."""
+    """`read_intent.md` v7's answer: what the PO wants, how sure the read is, a what-if's arguments, what a
+    question is about, a change's action."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -82,6 +89,11 @@ class IntentAnswer(BaseModel):
         default=None,
         description="seulement pour question : ranking (le classement lui-même), bug_triage (le tri des "
         "bugs), sinon null",
+    )
+    action: IntentAction | None = Field(
+        default=None,
+        description="seulement pour change : l'action demandée, une de la liste ; unclear si ce n'en est "
+        "aucune ou si elle ne se dit pas ; sinon null",
     )
 
 
@@ -108,10 +120,24 @@ class Reading:
     confidence: Confidence | None = None  # the model's; None when code read it
     simulation: SimulateRankingArgs | None = None  # a what-if's arguments
     about: About | None = None  # a question about the ranking or the bugs' triage (the model's read only)
+    # a change's action (rev 2 L6.2): `unclear` when the model named none; None for any other kind. As read:
+    # code checks it against the objects named (`actions.fit_action`) where it acts on it
+    action: IntentAction | None = None
     seconds: float | None = None  # the model's call, its retry included
     attempts: int | None = None
     tokens: Tokens | None = None  # the answering attempt's, as the provider reported them
     refused: str | None = None  # both attempts refused (rule 2): why; the turn goes to the agent loop
+
+    @property
+    def holds(self) -> bool:
+        """Whether the read holds (`read_holds`): what the tools bound and a skill's load go by."""
+        return read_holds(self.source, self.confidence)
+
+
+def read_holds(source: Source, confidence: Confidence | None) -> bool:
+    """Whether a read holds: code's own, or the model's at high or medium confidence. A low one, or a read
+    refused twice (no confidence), does not."""
+    return source == "code" or confidence in ("high", "medium")
 
 
 def read_by_code(asked: Asked) -> Reading | None:
@@ -165,10 +191,19 @@ async def read_by_model(router: LLMRouter, asked: Asked) -> Reading:
         confidence=value.confidence,
         simulation=pruned(value.simulation) if value.kind == "what_if" else None,
         about=value.about if value.kind == "question" else None,
+        action=action_of(value),
         seconds=round(result.seconds, 2),
         attempts=result.attempts,
         tokens=result.tokens,
     )
+
+
+def action_of(answer: IntentAnswer) -> IntentAction | None:
+    """A change's action as the read keeps it: the model's, `unclear` when it named none; None for any other
+    kind, whatever the model wrote (as `about` outside a question)."""
+    if answer.kind != "change":
+        return None
+    return answer.action or UNCLEAR
 
 
 async def read(router: LLMRouter, asked: Asked) -> Reading:
@@ -254,6 +289,7 @@ def intent_record(reading: Reading, route: Route, fallback: str | None) -> dict[
         "fallback": fallback,
         "simulation": None if reading.simulation is None else simulation_args(reading.simulation),
         "about": reading.about,
+        "action": reading.action,
         "seconds": reading.seconds,
         "attempts": reading.attempts,
     }
