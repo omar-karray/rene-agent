@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import { INFO_CHIP } from "@/components/kit/info-chip";
 
 /*
  * One pane of a workspace (Flux's feed and backlog, the console's question workbench): a slim header that stays put
@@ -269,7 +270,8 @@ function Rail({
             <span
               aria-hidden
               className={cn(
-                "rounded-full bg-foreground text-[11px] font-medium whitespace-nowrap text-background",
+                INFO_CHIP,
+                "text-[11px]",
                 across ? "truncate px-2 py-0.5" : "px-0.5 py-2 [writing-mode:vertical-rl]",
               )}
             >

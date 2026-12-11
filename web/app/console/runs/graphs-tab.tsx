@@ -3,7 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useId, useState } from "react";
 import { useResolvedTheme } from "@/components/theme";
-import { Badge } from "@/components/ui/badge";
+import { InfoChip } from "@/components/kit/info-chip";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api, type GraphModel, type GraphView, type ModelsView, type PromptSummary, type RunView } from "../_lib/api";
@@ -78,9 +78,9 @@ function GraphCard({
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <span className="font-mono">{graph.name}</span>
-          <Badge variant="secondary" className="text-[11px]">
+          <InfoChip className="text-[11px]">
             {graph.nodes.length} nodes
-          </Badge>
+          </InfoChip>
         </CardTitle>
         <CardDescription>{graph.summary}</CardDescription>
       </CardHeader>

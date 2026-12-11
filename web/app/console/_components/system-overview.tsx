@@ -3,7 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { ArrowRight, ExternalLink, RefreshCw } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { InfoChip } from "@/components/kit/info-chip";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -67,9 +67,9 @@ function ComponentCard({ c }: { c: Component }) {
           <StatusDot status={c.status} />
           <span className="truncate">{c.name}</span>
           {c.version && (
-            <Badge variant="secondary" className="ml-auto font-mono text-[11px]">
+            <InfoChip className="ml-auto font-mono text-[11px]">
               {c.version}
-            </Badge>
+            </InfoChip>
           )}
         </CardTitle>
         <CardDescription>{c.role}</CardDescription>

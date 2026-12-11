@@ -4,13 +4,13 @@ operation of `changes/ops/`, written through the one proposal path (`writes/prop
 
 - `WRITE_TOOLS`, the base proposals: bound outside a skill **and in every skill** (plan rule 4: a skill adds
   tools and a method, it never takes the base actions away): a rename, a priority, a need placed or set
-  aside, a new request from a need.
+  aside, a new request from a need, a feedback taken out of the analysis or brought back (rev 2 layer 5,
+  owner 2026-12-11: excluding a spam is not the analysis's own job).
 - Both on a turn the router reads as a change, or does not read surely; a question binds neither
   (`graph/binding.py`, ADR-112 amended).
 - `SKILL_TOOLS`, the proposals a skill adds (its `tools` list, `skills/*/SKILL.md`), never bound outside one:
   merge, move and delete (requests and themes), a new theme, a need corrected, a bug's status, severity or
-  kind (« Organiser les demandes »); a need corrected, a feedback taken out of the analysis or brought back
-  (« Analyser les retours »).
+  kind (« Organiser les demandes »); a need corrected (« Analyser les retours »).
 
 Descriptions are French, short, and say when to use the tool; their examples are invented.
 """
@@ -88,6 +88,18 @@ WRITE_TOOLS: dict[str, Tool] = {
             propose_create,
             returns=None,
         ),
+        Tool(
+            ToolSpec(
+                "propose_feedback_change",
+                "Propose à la PO de sortir un retour FB-<n> de l'analyse (exclude : hors analyse, aucune "
+                "analyse ne le relit ; ses besoins déjà rangés restent où ils sont) ou de l'y remettre "
+                "(include). Un retour n'est jamais "
+                f"modifié ni supprimé. {DECIDES} Quand la PO dit « sors FB-<n> », « remets FB-<n> ».",
+                ProposeFeedbackChangeArgs,
+            ),
+            propose_feedback_change,
+            returns=None,
+        ),
     )
 }
 
@@ -161,18 +173,6 @@ SKILL_TOOLS: dict[str, Tool] = {
                 ProposeBugChangeArgs,
             ),
             propose_bug_change,
-            returns=None,
-        ),
-        Tool(
-            ToolSpec(
-                "propose_feedback_change",
-                "Propose à la PO de sortir un retour FB-<n> de l'analyse (exclude : hors analyse, aucune "
-                "analyse ne le relit ; ses besoins déjà rangés restent où ils sont) ou de l'y remettre "
-                "(include). Un retour n'est jamais "
-                f"modifié ni supprimé. {DECIDES} Quand la PO dit « sors FB-<n> », « remets FB-<n> ».",
-                ProposeFeedbackChangeArgs,
-            ),
-            propose_feedback_change,
             returns=None,
         ),
     )

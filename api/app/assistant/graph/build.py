@@ -3,6 +3,7 @@
   START ─ prepare ─┬─ guide ─ END            (a step of the guided analysis: code runs it, TC.37)
                    ├─ clarify ─ END          (a bare number naming several objects: code asks, ADR-060)
                    └─ read_intent ─┬─ tools ─ answer ─ END   (a what-if, René's docs: code's call, TC.36)
+                                   ├─ guide ─ END            (an analysis asked in words: rev 2 L6.2)
                                    └─ agent ─┬─ tools ─ agent      (one tool per round, at most MAX_ROUNDS)
                                              ├─ agent              (an invalid call: one retry, the error)
                                              └─ answer ─ END       (no tool call, or the cap reached)
@@ -10,7 +11,8 @@
 Each node lives in its own module of this package: `prepare.py`, `guide.py`, `clarify.py`, `read_intent.py`,
 `agent.py`, `tool_call.py` (the `tools` node) and `answer.py`. `prepare` routes to `guide` when the message is
 a step of the guided analysis, to `clarify` when it has a question to ask, else to `read_intent`, which reads
-the PO's intent (ADR-106) and sets `next` to `tools` (code's own call) or `agent`; `agent` sets `next` to
+the PO's intent (ADR-106) and sets `next` to `tools` (code's own call), `guide` (an analysis read, which
+opens the guided session) or `agent`; `agent` sets `next` to
 `tools`, `agent` or `answer`; `tools` returns to `agent`, or to `answer` after code's call ran.
 
 A custom loop rather than LangGraph's prebuilt agent: every model call goes through `LLMRouter` (the
@@ -47,8 +49,10 @@ def after_prepare(state: AssistantState) -> str:
 
 
 def after_intent(state: AssistantState) -> str:
-    """Where `read_intent` routed the turn: `tools` for code's own call, else the agent loop."""
-    return "tools" if state.get("next") == "tools" else "agent"
+    """Where `read_intent` routed the turn: `tools` for code's own call, `guide` for an analysis read (rev 2
+    L6.2), else the agent loop."""
+    routed = state.get("next")
+    return routed if routed in ("tools", "guide") else "agent"
 
 
 def after_agent(state: AssistantState) -> str:
@@ -75,7 +79,7 @@ def build_graph() -> StateGraph[AssistantState, AssistantContext, AssistantState
     graph.add_conditional_edges("prepare", after_prepare, ["guide", "clarify", "read_intent"])
     graph.add_edge("guide", END)
     graph.add_edge("clarify", END)
-    graph.add_conditional_edges("read_intent", after_intent, ["tools", "agent"])
+    graph.add_conditional_edges("read_intent", after_intent, ["tools", "guide", "agent"])
     graph.add_conditional_edges("agent", after_agent, ["tools", "agent", "answer"])
     graph.add_conditional_edges("tools", after_tools, ["agent", "answer"])
     graph.add_edge("answer", END)

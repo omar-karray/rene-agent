@@ -40,9 +40,11 @@ OFFER = (
 CLAIM = "C'est fait : j'ai renommé [la demande](REQ-34)."
 
 
-def intent_json(kind: str, confidence: str = "high") -> AIMessage:
-    """The router's structured answer, as the provider's json_schema output sends it."""
-    return AIMessage(json.dumps({"kind": kind, "confidence": confidence, "simulation": None, "about": None}))
+def intent_json(kind: str, confidence: str = "high", action: str | None = None) -> AIMessage:
+    """The router's structured answer, as the provider's json_schema output sends it; `action`: a change's
+    (rev 2 L6.2)."""
+    body = {"kind": kind, "confidence": confidence, "simulation": None, "about": None, "action": action}
+    return AIMessage(json.dumps(body))
 
 
 def announcing(text: str, *kinds: str) -> AIMessage:

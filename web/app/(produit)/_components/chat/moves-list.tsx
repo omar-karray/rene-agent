@@ -3,7 +3,7 @@
 import { ArrowRight, ListOrdered } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { useLocale, useT } from "@/components/locale";
-import { Badge } from "@/components/ui/badge";
+import { InfoChip } from "@/components/kit/info-chip";
 import { Button } from "@/components/ui/button";
 import type { MoveView, PreviewView } from "@/lib/assistant";
 import type { Dictionary } from "@/lib/i18n/fr";
@@ -96,7 +96,7 @@ function Move({ move, t }: { move: MoveView; t: Dictionary }) {
         <span className="text-muted-foreground">{m.positions(before ?? "—", after)}</span>
       )}
       {move.crossed && (
-        <Badge variant={move.crossed === "into_next_sprint" ? "secondary" : "outline"}>{m.crossed[move.crossed]}</Badge>
+        <InfoChip>{m.crossed[move.crossed]}</InfoChip>
       )}
     </li>
   );

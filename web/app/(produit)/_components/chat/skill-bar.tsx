@@ -1,16 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useId, useState, type KeyboardEvent } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Loader2, Sparkles, X } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { assistantApi, type Assistant, type SkillView, type ThreadFocus } from "@/lib/assistant";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Loader2 } from "lucide-react";
+import { assistantApi, type SkillView, type ThreadFocus } from "@/lib/assistant";
 import type { Dictionary } from "@/lib/i18n/fr";
 import { cn } from "@/lib/utils";
 import { focusKey } from "./subject-bar";
 
 // The skills ship with the API (one SKILL.md each): they change with a deploy, never during a session.
-const SKILLS_KEY = ["assistant-skills"] as const;
+export const SKILLS_KEY = ["assistant-skills"] as const;
 // What the composer holds while the `/` menu is open: a slash and the start of a command, nothing else yet.
 const TYPING_COMMAND = /^\/([a-z_]*)$/;
 
@@ -166,61 +165,6 @@ export function SlashList({ picker, t }: { picker: SlashPicker; t: Dictionary })
         </p>
       )}
       <p className="border-t px-3 py-1 text-[11px] text-muted-foreground max-sm:sr-only">{s.keys}</p>
-    </div>
-  );
-}
-
-/**
- * « <titre> · Quitter » above the composer while the thread is in a skill (the focus's `skill`, read from the same query
- * as the subject bar, refreshed when a turn ends). « Quitter » calls `DELETE …/skill` (409 while a turn runs: the
- * button waits for the answer); the focus it returns replaces the cached one.
- */
-export function SkillBanner({ assistant, t }: { assistant: Assistant; t: Dictionary }) {
-  const { threadId, running } = assistant;
-  const queryClient = useQueryClient();
-  const s = t.chat.skill;
-  const focus = useQuery({
-    queryKey: focusKey(threadId ?? ""),
-    queryFn: () => assistantApi.focus(threadId ?? ""),
-    enabled: threadId !== null,
-    retry: false,
-  });
-  const leave = useMutation({
-    mutationFn: (id: string) => assistantApi.leaveSkill(id),
-    onSuccess: (next, id) => queryClient.setQueryData<ThreadFocus>(focusKey(id), next),
-  });
-  const skill = threadId === null ? null : (focus.data?.skill ?? null);
-  if (skill === null) return null;
-  return (
-    <div className="mb-2 flex flex-col gap-1">
-      <p
-        role="status"
-        title={s.activeHint}
-        className="flex items-center gap-2 rounded-lg border bg-muted/40 px-2.5 py-1 text-xs"
-      >
-        <Sparkles className="size-3.5 shrink-0 text-ai" aria-hidden />
-        <span className="sr-only">{s.active} :</span>
-        <span className="min-w-0 truncate font-medium" lang="fr">
-          {skill.title}
-        </span>
-        <span className="font-mono text-[11px] text-muted-foreground">{skill.command}</span>
-        <span aria-hidden className="text-muted-foreground">
-          ·
-        </span>
-        <Button
-          type="button"
-          size="xs"
-          variant="ghost"
-          className="ml-auto"
-          disabled={running || leave.isPending}
-          onClick={() => threadId && leave.mutate(threadId)}
-          aria-label={s.leaveLabel(skill.title)}
-        >
-          <X aria-hidden />
-          {leave.isPending ? s.leaving : s.leave}
-        </Button>
-      </p>
-      {leave.isError && <p className="px-1 text-[11px] text-warn">{s.leaveFailed}</p>}
     </div>
   );
 }

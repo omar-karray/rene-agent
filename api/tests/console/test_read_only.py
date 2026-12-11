@@ -49,6 +49,7 @@ OPEN: dict[tuple[str, str], str] = {
     ("DELETE", "/assistant/threads/{thread_id}"): "chat",
     ("PUT", "/assistant/threads/{thread_id}/focus"): "chat",
     ("POST", "/assistant/threads/{thread_id}/skill"): "chat",
+    ("PATCH", "/assistant/threads/{thread_id}/skill"): "chat",
     ("DELETE", "/assistant/threads/{thread_id}/skill"): "chat",
     # ── The product's screens (the PO's own decisions): not restricted, the owner decides later (ADR-107).
     ("POST", "/analysis/guided/start"): "product: Flux's guided analysis",

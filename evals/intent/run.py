@@ -5,9 +5,9 @@
     make eval-phrasing PROVIDER=local [REPEAT=3]
 
 `--phrasing` reads `phrasing.yaml` instead (rev 2, lane L1.3): the PO's typed style, typos and all, each
-message labelled with the action René must take; recorded as `assistant.phrasing`. The reader returns no
-action, so the intent is what is scored, counted per labelled action too (`per_action`): a change typed
-badly must still read as a change before any tool can follow.
+message labelled with the action René must take; recorded as `assistant.phrasing`. The intent is scored per
+labelled action too (`per_action`): a change typed badly must still read as a change before any tool can
+follow.
 
 Each case of `cases.yaml` (a message, her message before, her selection, the keys code resolved, the intent
 expected and, for a what-if, `simulate_ranking`'s arguments) is read through the **production** read
@@ -26,13 +26,19 @@ Scored here, by code (hard rule 1):
   case that names none: a look-alike, and every other kind); right or not per case, its rate per label and
   the misses listed: code reads that list first on its word, so a look-alike read as the ranking costs a
   prefetch the question never needed;
+- a change's `action` (rev 2 L6.2, `app/assistant/actions.py`): the read's own, before code checks it
+  against the objects named; right or not per case, its rate over the change cases (`action_exact`) and per
+  expected action, the misses listed. The expected one comes from the case's label (`expected_action`): an
+  action of the router's list is itself, the phrasing set's `create` is `create_request`, any other change
+  (a priority, a need placed or corrected, a bug's status) is `unclear`; any other kind, none. Every change
+  case carries its label;
 - the route: a what-if to the simulation (one labelled `simulation: null` to the agent loop), a docs question
   to the docs search, anything else to the agent loop;
   the fallback rate is the share of cases whose read did not hold (a refused read, a low confidence, a slot
   code refused), whatever their kind;
 - the cost: model calls (a retry is a second one), seconds per model read (mean, median, max), tokens of the
   answering attempts; the cases code read with no call;
-- `--repeat n`: stability, the cases read the same (kind, slots and `about`) on every round.
+- `--repeat n`: stability, the cases read the same (kind, slots, `about` and action) on every round.
 
 On `mistral` the cloud client pseudonymises PII with the seed files as its lexicon (TT.1, ADR-058); the cases
 hold no name. Runs in copilot-api, as every step eval (TC.32, ADR-095); recorded in the `eval_run` table, its
@@ -56,6 +62,7 @@ from typing import Any, cast
 
 import yaml
 
+from app.assistant.actions import INTENT_ACTIONS, UNCLEAR
 from app.assistant.graph.binding import UNSURE, bound_tools
 from app.assistant.graph.read_intent import screen_of
 from app.assistant.graph.state import PageContext
@@ -85,6 +92,8 @@ PROVIDERS: tuple[ModelProvider, ...] = ("local", "mistral")
 EXPECTED_ROUTE: Mapping[str, Route] = {"what_if": "simulation", "docs": "docs"}  # anything else: the agent
 KEYS = re.compile(r"\b(?:REQ|TH|FB|US)-\d+\b")
 BOUND = tuple(bound_tools(V2, False, None, UNSURE))  # v2's tools, writes off: the product's default
+# A label of the phrasing set whose action the router names by another word (`actions.IntentAction`).
+LABEL_ACTION: Mapping[str, str] = {"create": "create_request"}
 
 
 # ── The cases ───────────────────────────────────────────────────────────────────────────────────────
@@ -100,8 +109,17 @@ class Case:
     before: str | None
     selection: ObjectRef | None
     designated: tuple[ObjectRef, ...]
-    action: str | None = None  # the phrasing set's label (what René must do); not read by the reader
+    action: str | None = None  # the case's label (what René must do); a change's is required
     about: str | None = None  # a question about the ranking or the bugs' triage; None: neither
+
+    @property
+    def expected_action(self) -> str | None:
+        """The action the router must name (`expected_action`): none but for a change; a label outside the
+        router's list is `unclear` (the phrasing set's finer labels: a priority, a need, a bug)."""
+        if self.kind != "change" or self.action is None:
+            return None
+        named = LABEL_ACTION.get(self.action, self.action)
+        return named if named in INTENT_ACTIONS else UNCLEAR
 
     def asked(self) -> Asked:
         page = None
@@ -131,6 +149,8 @@ def _case(raw: Mapping[str, Any]) -> Case:
     about = raw.get("about")
     if about is not None and (kind != "question" or about not in ABOUT_CALLS):
         raise ValueError(f"{case_id}: about is one of {', '.join(ABOUT_CALLS)}, for a question only")
+    if kind == "change" and not raw.get("action"):
+        raise ValueError(f"{case_id}: a change says its action")
     message = str(raw["message"])
     named = raw.get("designated")
     keys = KEYS.findall(message) if named is None else [str(k) for k in named]
@@ -179,6 +199,7 @@ def score(case: Case, reading: Reading) -> dict[str, Any]:
     expected_route = "agent" if nothing else EXPECTED_ROUTE.get(case.kind, "agent")
     route_ok = route == expected_route
     about_ok = reading.about == case.about
+    action_ok = reading.action == case.expected_action
     return {
         "expected": case.kind,
         "kind": reading.kind,
@@ -191,10 +212,13 @@ def score(case: Case, reading: Reading) -> dict[str, Any]:
         "about": reading.about,
         "expected_about": case.about,
         "about_ok": about_ok,
+        "read_action": reading.action,
+        "expected_action": case.expected_action,
+        "action_ok": action_ok,
         "route": route,
         "route_ok": route_ok,
         "fallback": fallback,
-        "passed": kind_ok and route_ok and slots_ok is not False and about_ok,
+        "passed": kind_ok and route_ok and slots_ok is not False and about_ok and action_ok,
         "seconds": reading.seconds,
         "attempts": reading.attempts,
         "refused": reading.refused,
@@ -202,12 +226,13 @@ def score(case: Case, reading: Reading) -> dict[str, Any]:
 
 
 def _signature(item: Mapping[str, Any]) -> str:
-    return json.dumps([item.get("kind"), item.get("simulation"), item.get("about")], sort_keys=True)
+    signature = [item.get("kind"), item.get("simulation"), item.get("about"), item.get("read_action")]
+    return json.dumps(signature, sort_keys=True)
 
 
 def stability(items: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
-    """The cases read the same, kind, slots and `about`, on every round they were answered (one round:
-    None)."""
+    """The cases read the same, kind, slots, `about` and action, on every round they were answered (one
+    round: None)."""
     by_case: dict[str, set[str]] = {}
     rounds = {i["round"] for i in items}
     for item in items:
@@ -237,6 +262,12 @@ def summarize(items: Sequence[Mapping[str, Any]], tokens: Sequence[Tokens | None
         mine = [i for i in answered if i.get("expected_about") == label]
         found = sum(bool(i.get("about_ok")) for i in mine)
         per_about[label or "none"] = {"found": found, "total": len(mine), "rate": rate(found, len(mine))}
+    changes = [i for i in answered if i["expected"] == "change"]
+    per_intent_action: dict[str, dict[str, Any]] = {}
+    for action in sorted({str(i.get("expected_action")) for i in changes}):
+        mine = [i for i in changes if str(i.get("expected_action")) == action]
+        found = sum(bool(i.get("action_ok")) for i in mine)
+        per_intent_action[action] = {"found": found, "total": len(mine), "rate": rate(found, len(mine))}
     what_ifs = [i for i in answered if i["slots_ok"] is not None]
     by_model = [i for i in answered if i["source"] == "model"]
     seconds = [float(i["seconds"]) for i in by_model if i["seconds"] is not None]
@@ -260,6 +291,19 @@ def summarize(items: Sequence[Mapping[str, Any]], tokens: Sequence[Tokens | None
             {"id": i["id"], "round": i["round"], "expected": i.get("expected_about"), "read": i.get("about")}
             for i in answered
             if not i.get("about_ok")
+        ],
+        # a change's action, over the change cases (any other kind names none: its misses are the kind's)
+        "action_exact": rate(sum(bool(i.get("action_ok")) for i in changes), len(changes)),
+        "per_intent_action": per_intent_action,
+        "action_misses": [
+            {
+                "id": i["id"],
+                "round": i["round"],
+                "expected": i.get("expected_action"),
+                "read": i.get("read_action"),
+            }
+            for i in answered
+            if i.get("action_ok") is False
         ],
         "route_ok_rate": rate(sum(bool(i["route_ok"]) for i in answered), len(answered)),
         "fallback_rate": rate(sum(i["fallback"] is not None for i in answered), len(answered)),
