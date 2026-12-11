@@ -10,6 +10,7 @@ import {
   cardButtons,
   cardRefusal,
   decisionOf,
+  keepInLabel,
   needEdit,
   proposalLine,
   proposalValues,
@@ -162,4 +163,11 @@ test("a « remplacée » card names its replacement by its line, else by its tit
   const create = { operation: "create" as const, detail: { ...EMPTY, subject: REQ_11 } };
   assert.equal(replacementLine(create, W, titles), "Nouvelle demande « Export Gantt PDF »");
   assert.equal(replacementLine({ operation: "create" as const, detail: EMPTY }, W, titles), "Nouvelle demande");
+});
+
+test("« Ignorer » on a need taken out of its request reads as its result: the need stays in its request", () => {
+  const keep = (request: string) => `Laisser dans ${request}`;
+  assert.equal(keepInLabel("release", { ...EMPTY, need: NEED, source: REQ_11 }, keep), "Laisser dans REQ-11");
+  assert.equal(keepInLabel("release", { ...EMPTY, need: NEED }, keep), null); // no request named: « Ignorer »
+  assert.equal(keepInLabel("place", { ...EMPTY, need: NEED, source: REQ_11 }, keep), null);
 });

@@ -123,6 +123,18 @@ export type ProposalLineWords = {
   reclassify: (request: string) => string;
 };
 
+/**
+ * « Ignorer » said as its result where it could be taken for « Sans suite »: on a need taken out of its request it
+ * leaves the need there (« Laisser dans REQ-258 »). Null elsewhere: the card says « Ignorer ».
+ */
+export function keepInLabel(
+  operation: ChangeOperation,
+  detail: ChangeDetail,
+  keepIn: (request: string) => string,
+): string | null {
+  return operation === "release" && detail.source ? keepIn(detail.source.key) : null;
+}
+
 /** « REQ-12 « SSO SAML » »: an object by its key and its title as shown. */
 export function named(value: Named | null | undefined): string | null {
   return value ? `${value.key} « ${value.title} »` : null;

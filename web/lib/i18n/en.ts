@@ -1603,6 +1603,8 @@ export const en = {
       confirm: "Confirm",
       cancel: "Cancel",
       reject: "Ignore",
+      /** « Ignore » on a need taken out of its request: said as its result, the need stays where it is. */
+      keepIn: (request: string) => `Keep in ${request}`,
       applied: (title: string) => `Applied: « ${title} ».`,
       rejected: "Ignored: nothing changed.",
       stale: `Stale: the title changed since the proposal, nothing was applied. Ask ${BRAND.name} to propose again.`,

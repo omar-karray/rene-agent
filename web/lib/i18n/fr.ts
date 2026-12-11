@@ -1836,6 +1836,8 @@ export const fr = {
       confirm: "Valider",
       cancel: "Annuler",
       reject: "Ignorer",
+      /** « Ignorer » on a need taken out of its request: said as its result, the need stays where it is. */
+      keepIn: (request: string) => `Laisser dans ${request}`,
       applied: (title: string) => `Appliqué : « ${title} ».`,
       rejected: "Ignorée : rien n'a changé.",
       stale: `Périmée : le titre a changé depuis la proposition, rien n'a été appliqué. Demandez à ${BRAND.name} de proposer à nouveau.`,

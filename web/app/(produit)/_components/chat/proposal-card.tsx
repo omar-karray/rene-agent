@@ -33,6 +33,7 @@ import {
   cardRefusal,
   decisionOf,
   needEdit,
+  keepInLabel,
   proposalLine,
   proposalValues,
   replacementLine,
@@ -137,6 +138,8 @@ export function ProposalCard({
       ? ["title"]
       : [];
   const buttons = cardButtons(view.operation, guided).filter((b) => b !== "edit" || edits.length > 0);
+  // « Ignorer » on a need taken out of its request reads as its result, so it is never taken for « Sans suite »
+  const keepIn = keepInLabel(view.operation, view.detail, p.keepIn);
   // A refusal the card says calmly (422: a choice or a need's words not taken); any other error as one.
   const refusal = decide.error instanceof ApiError ? cardRefusal(decide.error.status, decide.error.message) : null;
   const pending = decide.isPending ? decide.variables.button : null;
@@ -188,8 +191,8 @@ export function ProposalCard({
                   disabled={decide.isPending}
                   onClick={() => (button === "edit" ? setEditing(edits[0]) : decide.mutate({ button }))}
                 >
-                  <Icon aria-hidden />
-                  {labelOf(button, guided, pending === button, p)}
+                  {!(button === "reject" && keepIn) && <Icon aria-hidden />}
+                  {button === "reject" && keepIn ? keepIn : labelOf(button, guided, pending === button, p)}
                 </Button>
               );
             })}
