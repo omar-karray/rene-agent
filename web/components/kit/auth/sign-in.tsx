@@ -19,6 +19,8 @@ export type SignInBrand = {
   name: string;
   /** One line on what the product is, under the name. */
   tagline: string;
+  /** The line's ink when the product gives it one (a class, e.g. its accent); the muted ink otherwise. */
+  taglineClassName?: string;
   /** A logo or mark beside the name, before it on the same line (decorative: aria-hidden); text only when absent. */
   mark?: ReactNode;
   /** A small line at the foot of the screen (a fiction notice, a legal line). */
@@ -100,7 +102,7 @@ export function SignInScreen({
 
 /**
  * The product's name, large and tight (the docs landing's treatment), its mark beside it when given, its line under
- * it in the muted ink.
+ * it in the muted ink, or in the product's own when it gives one.
  */
 function Wordmark({ brand }: { brand: SignInBrand }) {
   return (
@@ -109,7 +111,7 @@ function Wordmark({ brand }: { brand: SignInBrand }) {
         {brand.mark}
         <h1 className="text-[2.25rem] leading-none font-semibold tracking-[-0.03em]">{brand.name}</h1>
       </div>
-      <p className="text-base text-muted-foreground">{brand.tagline}</p>
+      <p className={cn("text-base text-muted-foreground", brand.taglineClassName)}>{brand.tagline}</p>
     </div>
   );
 }

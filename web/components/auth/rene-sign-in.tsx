@@ -13,8 +13,8 @@ import { BRAND } from "@/lib/brand";
 import { DICTIONARIES, LOCALES, parseLocale } from "@/lib/i18n/locale";
 
 /*
- * René's sign-in: the auth kit's screen with René's name, its mark (the Sparkles of René's chips, in René's violet:
- * the screen's one violet touch, René's identity only), its line, the fiction notice and the product's words (French
+ * René's sign-in: the auth kit's screen with René's name, its mark (the Sparkles of René's chips) and its line, both
+ * in René's violet (the screen's two violet touches, René's identity only), the fiction notice and the product's words (French
  * by default, English through the switch, lib/i18n). UI only: the form answers through the kit's mock, which lets
  * the demo password in (`DEMO_PASSWORD`, any username) and goes where the person was going, else home; three wrong
  * tries lock it until a reload. The gate (Authelia, later SSO) plugs in in place of the mock, with no change to the
@@ -41,6 +41,7 @@ export function ReneSignIn({ view, returnTo }: { view: SignInView; returnTo: str
         name: BRAND.name,
         mark: <Sparkles className="size-7 shrink-0 text-ai" strokeWidth={1.75} aria-hidden data-rene-mark />,
         tagline: t.auth.tagline,
+        taglineClassName: "text-ai",
         notice: t.auth.fiction,
       }}
       words={t.auth.signIn}

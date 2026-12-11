@@ -155,6 +155,14 @@ test("denied: no form; who is signed in, why, and the sign-out", () => {
   assert.match(html, new RegExp(`data-sign-out[^>]*>${W.denied.signOut}<`));
 });
 
+test("the line under the name: the muted ink by default, the host's class when it gives one", () => {
+  assert.match(tag(render(), "<p class=\"text-base"), /text-muted-foreground/);
+  const html = render("ready", { brand: { ...PLACEHOLDER_BRAND, taglineClassName: "text-accent-ink" } });
+  const opening = tag(html, "<p class=\"text-base");
+  assert.match(opening, /text-accent-ink/);
+  assert.doesNotMatch(opening, /text-muted-foreground/, "the host's ink replaces the muted one");
+});
+
 test("the brand's slots: a mark beside the name (before it, same row), no foot line without a notice, the aside top right", () => {
   const html = render("ready", {
     brand: { name: "Acme", tagline: "Line", mark: <span data-mark>logo</span> },
