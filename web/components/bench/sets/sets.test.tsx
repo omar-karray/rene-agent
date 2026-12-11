@@ -1,6 +1,6 @@
 /**
- * The question sets on fake data (the bench's generic part, rounds 6 and 7): the card (a folder selector and that
- * folder's sets, « Manage sets », « New set ▾ »); the manager's two panes (the places, the rows with their actions in
+ * The question sets on fake data (the bench's generic part, rounds 6 to 8): the card (one line: the loaded set and its
+ * menu, « Load a set… », « New set ▾ »; a sentence when none is loaded); the loaded set kept per browser; the manager's two panes (the places, the rows with their actions in
  * words, a drop moving sets, the selection bar, the delete confirmation, the lead's sets read-only, a folder renamed in
  * place); « Edit set » and a draft's « Save set » in the modal standard; the generator's three steps, labels above;
  * the pure rules. No network: the queries are seeded or left pending.
@@ -17,14 +17,14 @@ import { SETS_KEY, type Draft, type GeneratorView, type PromptPreview } from "./
 import { ONE_SET, SETS, summary } from "./fixtures";
 import { FORM_GRID, FormGrid, Row } from "./form-grid";
 import { GeneratorPanel, PromptView } from "./generator-view";
-import { setGroups } from "./groups";
 import { DRAFT_KEY, DraftView, SetEditView } from "./set-editor";
 import { changed, draftOf, editOf, moved, newQuestion, nextId } from "./set-draft";
 import { SetsCard } from "./sets-card";
+import { folderOf, parseLoadedSet } from "./loaded-set";
 import { dragged, places, setsOf, sourceOf, tickAll, toMove, type Place } from "./manager-model";
 import { dropHandler } from "./manager-places";
 import { SelectionBar } from "./manager-rows";
-import { deleteWords, DRAFTS_KEY, SetsManagerFrame, useSetsManager, type ManagerState } from "./sets-manager";
+import { deleteWords, DRAFTS_KEY, openChosen, SetsManagerFrame, useSetsManager, type ManagerState } from "./sets-manager";
 import { viewSize } from "./sets-dialog";
 
 const noop = () => {};
@@ -48,52 +48,41 @@ function render(node: ReactNode, seed: (client: QueryClient) => void = noop): st
 const LISTED = [summary({ set: "qs-20261210-090000-FOLD", title: "In a folder", folder: "Ranking" }), ...SETS];
 
 const card = (more: Partial<Parameters<typeof SetsCard>[0]> = {}) => (
-  <SetsCard sets={LISTED} folders={FOLDERS} setId={SETS[0].set} onPick={noop} onAsk={noop} onDuplicated={noop} older={false} onOlder={noop} {...more} />
+  <SetsCard loaded={SETS[0]} folderName="Not in a folder" onAsk={noop} onDuplicated={noop} superseded={1} older={false} onOlder={noop} {...more} />
 );
+
+test("the card, a set loaded: one line, its name opens its menu, its facts, « Load a set… » and « New set ▾ »", () => {
+  const html = render(card());
+  assert.match(html, /aria-label="Question sets"/);
+  assert.match(html, /aria-label="Themes and requests: its actions"/);
+  assert.match(html, /data-set-menu="true"/);
+  assert.match(html, />Themes and requests</);
+  assert.match(html, />12 questions</);
+  assert.match(html, /data-folder="true".*>Not in a folder</);
+  assert.match(html, /data-variant="outline"[^>]*data-load="true"[^>]*>Load a set…</);
+  assert.match(html, /New set/);
+  assert.doesNotMatch(html, /This set/);
+  // No set list, no folder select, no « Manage sets »: loading goes through the modal.
+  assert.doesNotMatch(html, /<ul|<li|<select|Manage sets|Folder</);
+});
+
+test("the card, no set loaded (a first visit): one sentence, « Load a set… » the primary", () => {
+  const html = render(card({ loaded: null, folderName: null }));
+  assert.match(html, /No set loaded\. Load one to ask its questions, or make a new one\./);
+  assert.match(html, /data-variant="default"[^>]*data-load="true"[^>]*>Load a set…</);
+  assert.doesNotMatch(html, /data-set-menu|<ul|<select/);
+});
+
+test("the loaded set kept per browser: a stored id read back, anything else none; its folder as the card says it", () => {
+  assert.equal(parseLoadedSet(JSON.stringify("qs-20261210-090000-FOLD")), "qs-20261210-090000-FOLD");
+  for (const raw of [null, "", "not json", JSON.stringify(""), JSON.stringify(12), JSON.stringify({ set: "x" })]) assert.equal(parseLoadedSet(raw), null);
+  assert.equal(folderOf({ read_only: true, folder: null }), "Lead sets");
+  assert.equal(folderOf({ read_only: false, folder: "Ranking" }), "Ranking");
+  assert.equal(folderOf({ read_only: false, folder: null }), "Not in a folder");
+});
 
 /** The labels of every `Row` in the markup, in order. */
 const rowLabels = (html: string) => [...html.matchAll(/data-row-label="[^"]*"[^>]*>([^<]+)</g)].map((m) => m[1]);
-
-test("the groups: the folders (even empty), then no folder, then the lead's; older versions on demand", () => {
-  const groups = setGroups(LISTED, FOLDERS, { older: false, inUse: null });
-  assert.deepEqual(
-    groups.map((g) => [g.key, g.sets.map((s) => s.set)]),
-    [
-      ["folder:Ranking", ["qs-20261210-090000-FOLD"]],
-      ["folder:Empty", []],
-      ["none", [SETS[0].set, SETS[3].set, SETS[4].set]],
-      ["lead", [SETS[1].set]],
-    ],
-  );
-  assert.ok(setGroups(LISTED, FOLDERS, { older: true, inUse: null }).at(-1)?.sets.some((s) => s.superseded));
-  assert.ok(setGroups(LISTED, FOLDERS, { older: false, inUse: SETS[2].set }).at(-1)?.sets.some((s) => s.set === SETS[2].set));
-});
-
-test("the card: the folder of the set in use and its sets only, « Manage sets », « New set ▾ », « This set ▾ »", () => {
-  const html = render(card());
-  assert.match(html, /aria-label="Question sets"/);
-  assert.match(html, /<label[^>]*>Folder<select/);
-  assert.match(html, /aria-label="Question sets in Not in a folder"/);
-  assert.match(html, /aria-current="true" aria-label="Open Themes and requests in the workbench"/);
-  assert.match(html, /aria-label="Edit Themes and requests"/);
-  assert.match(html, />conversation</);
-  assert.match(html, />copy</);
-  assert.match(html, />12 q</);
-  assert.doesNotMatch(html, /In a folder/); // another folder's set: not in view
-  assert.doesNotMatch(html, /Golden · ranking/);
-  assert.match(html, /Manage sets/);
-  assert.match(html, /New set/);
-  assert.match(html, />This set</);
-  // A set of a folder in use: that folder shows.
-  const inFolder = render(card({ setId: "qs-20261210-090000-FOLD" }));
-  assert.match(inFolder, /aria-label="Question sets in Ranking"/);
-  assert.match(inFolder, /In a folder/);
-});
-
-test("with no set and no folder, the card says so", () => {
-  const html = render(card({ sets: [], folders: [], setId: null }), (c) => c.setQueryData([...SETS_KEY, "folders"], []));
-  assert.match(html, /No question set yet: generate or import one\./);
-});
 
 const MINE = [
   summary({ set: "qs-20261210-090000-FOLD", title: "In a folder", folder: "Ranking" }),
@@ -166,6 +155,26 @@ test("the manager: two panes, the places on the left, the chosen place's sets as
   assert.doesNotMatch(html, /In a folder/); // another place's set
   assert.match(html, />Open in workbench</);
   assert.match(html, />Close</);
+});
+
+test("« Load a set… » opens the manager on the loaded set: its row chosen; the primary or a double-click loads", () => {
+  const html = manager({}, SETS[0].set);
+  assert.match(html, new RegExp(`aria-selected="true" data-set="${SETS[0].set}"`));
+  assert.doesNotMatch(html, /data-primary="true"[^>]*disabled/); // the loaded set chosen: « Open in workbench » can go
+  const opened: string[] = [];
+  const seen: ManagerState[] = [];
+  function Probe() {
+    seen.push(useSetsManager({ sets: MINE, folders: RANKING, setId: SETS[0].set, older: false }, { onOpen: (id) => opened.push(id), onEdit: noop, onDraft: noop, onDuplicated: noop, onRecorded: noop }));
+    return null;
+  }
+  render(<Probe />, (c) => c.setQueryData(DRAFTS_KEY, []));
+  const m = seen[0];
+  assert.equal(m.chosen?.set, SETS[0].set);
+  openChosen(m); // « Open in workbench »
+  m.actions.open(MINE[0]); // a row's double-click calls the same
+  assert.deepEqual(opened, [SETS[0].set, MINE[0].set]);
+  openChosen({ ...m, chosen: null }); // nothing chosen: nothing loads
+  assert.equal(opened.length, 2);
 });
 
 test("the lead's sets: no tick, no menu, Open and Duplicate only, the reason said once", () => {

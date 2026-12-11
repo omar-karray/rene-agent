@@ -384,7 +384,6 @@ export function Workbench({
   return (
     <section className="space-y-3" aria-label={W.label}>
       <SessionsCard
-        setName={setName}
         count={sessions.data?.length ?? null}
         runs={runs}
         questions={questions.length}

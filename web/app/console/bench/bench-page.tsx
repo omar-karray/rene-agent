@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { GeneratorHeader } from "@/components/generated";
@@ -11,6 +11,7 @@ import { BenchResults } from "@/components/bench/results/bench-results";
 import { useFolders } from "@/components/bench/sets/folders";
 import { GeneratorPanel } from "@/components/bench/sets/generator-view";
 import { SetsCard, type CardAsk } from "@/components/bench/sets/sets-card";
+import { folderOf, useLoadedSet } from "@/components/bench/sets/loaded-set";
 import { SetsDialog, type DialogState } from "@/components/bench/sets/sets-dialog";
 import { SETS_KEY, setName, setsApi, type RecordedMade } from "@/components/bench/sets/api";
 import { useTarget } from "@/components/bench/target";
@@ -25,10 +26,11 @@ import { JobProgress, SetForm, type SetFormState } from "./rene/sets/set-form";
 import { layerName } from "./rene/sets/words";
 
 /*
- * The bench, one view (the old « Assistant workbench », ADR-120): on top, the sets' card (a folder's sets, « This set
- * ▾ » for the set in use, « Manage sets », « New set ▾ »); every set action happens in one `lg` modal (round 7: the
- * manager, a set edited, the generator, a conversation or a file read into a draft, a draft saved). Below, the
- * workbench on the set in use (its Sessions card, then the questions and the chat); beside it, « Results » as a tab.
+ * The bench, one view (the old « Assistant workbench », ADR-120): on top, the sets' card, one line (round 8: the loaded
+ * set, its menu under its name, « Load a set… », « New set ▾ »); every set action happens in one `lg` modal (round 7:
+ * the manager, which also loads a set, a set edited, the generator, a conversation or a file read into a draft, a
+ * draft saved). The loaded set is kept per browser, so it survives a reload; a first visit loads none. Below, the
+ * workbench on the loaded set (its Sessions card, then the questions and the chat); beside it, « Results » as a tab.
  * The generator's view holds René's inputs (`rene/sets/set-form.tsx`) and his job's progress; a generated draft opens
  * in the dialog, and a draft saved lands in the workbench. A click in Results, or a link `?session=12`, opens that
  * session in chat A on its set (the workbench stays mounted while Results is shown, so nothing in it is lost).
@@ -63,11 +65,18 @@ export function BenchPage({ link }: { link: BenchLink }) {
     enabled: link.session !== null,
   });
   const [picked, setPicked] = useState<string | null>(null);
+  const stored = useLoadedSet();
   const [openAt, setOpenAt] = useState<Opened | null>(null);
   const fromLink: Opened | null =
     link.session !== null && linked.data ? { setId: linked.data.session.set_id, session: link.session, question: null, tick: 0 } : null;
   const opening = openAt ?? fromLink;
-  const setId = picked ?? opening?.setId ?? sets.data?.[0]?.set ?? null;
+  // A set loaded this visit, else the one a link opens, else the one this browser had loaded (if it still exists).
+  const kept = link.session === null && sets.data?.some((s) => s.set === stored.setId) ? stored.setId : null;
+  const setId = picked ?? opening?.setId ?? kept;
+  const keep = stored.keep;
+  useEffect(() => {
+    if (setId !== null) keep(setId);
+  }, [setId, keep]);
   const current = useQuery({
     queryKey: [...SETS_KEY, "set", setId],
     queryFn: () => setsApi.set(setId as string),
@@ -126,12 +135,11 @@ export function BenchPage({ link }: { link: BenchLink }) {
           {linked.error && <QueryError error={linked.error} />}
           {sets.data ? (
             <SetsCard
-              sets={sets.data}
-              folders={folders}
-              setId={setId}
-              onPick={setPicked}
+              loaded={summary ?? null}
+              folderName={summary ? folderOf(summary) : null}
               onAsk={onAsk}
               onDuplicated={(copy) => setPicked(copy.set)}
+              superseded={sets.data.filter((s) => s.superseded).length}
               older={older}
               onOlder={setOlder}
               menuActions={[resolveAction]}

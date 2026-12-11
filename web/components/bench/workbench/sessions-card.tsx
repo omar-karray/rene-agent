@@ -21,7 +21,7 @@ import { ActionHint } from "../action-hint";
 const W = BENCH.workbench.sessionsCard;
 
 /*
- * The Sessions card (the owner's round 1, 2026-12-11), above the workbench: « Sessions for: <set> », « Edit sessions »
+ * The Sessions card (the owner's round 1, 2026-12-11), above the workbench: « Sessions » (the set's name is the sets card's, round 8), « Edit sessions »
  * (every session of the set, `sessions-sheet.tsx`) and « New session ». Under it, one row per chat in use (A, and B once
  * it shows a session): the session's name, its model, its mode, where its run stands, and its run controls, attached to
  * it: follow, the run options (`run-options.tsx`), « Launch all », « Relaunch » of its ticked questions, « Stop ». The
@@ -44,7 +44,6 @@ export type ChatRun = {
 };
 
 export function SessionsCard({
-  setName,
   count,
   runs,
   questions,
@@ -57,8 +56,6 @@ export function SessionsCard({
   onRelaunched,
   emptyHint,
 }: {
-  /** The set's name, as its card shows it. */
-  setName: string;
   /** The set's sessions (null while they load). */
   count: number | null;
   runs: ChatRun[];
@@ -79,12 +76,7 @@ export function SessionsCard({
     <section aria-label={W.label} className="rounded-xl border bg-background">
       <header className="flex flex-wrap items-center gap-2 px-3 py-2">
         <Layers aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-        <h2 className="flex min-w-0 items-baseline gap-1.5 text-sm font-medium">
-          {W.title}
-          <span className="min-w-0 truncate font-normal" title={setName}>
-            {setName}
-          </span>
-        </h2>
+        <h2 className="text-sm font-medium">{W.title}</h2>
         {count !== null && <span className="font-mono text-xs text-muted-foreground tabular-nums">{W.count(count)}</span>}
         <span className="ml-auto" />
         <ActionHint hint={count === 0 ? W.editNone : W.editHint}>
