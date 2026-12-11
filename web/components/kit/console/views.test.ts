@@ -1,25 +1,34 @@
-// The kit's page helpers (views.ts): the catalog filtered and grouped, failed steps, served ids against the catalog,
-// « Select all », and a graph's model options in the assignment modal. No DOM, no network.
+// The kit's page helpers (views.ts): a card's state, the catalog filtered by provider, a model's key parameters, where
+// it is used and served, « Add models »'s provider, tab and typed ids, served ids against the catalog, « Select all »,
+// and the assignment picker's rows. No DOM, no network.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { DEFAULT_PRESETS, EMPTY_PROVIDER, GOOGLE_AI_STUDIO } from "./catalog";
 import { GATEWAY, LOCAL, MODELS, SERVED } from "./fixtures";
 import {
-  cardStatus,
-  catalogGroups,
+  addTab,
+  addTarget,
+  cardState,
   changes,
   checkNewProvider,
   CUSTOM,
   failedSteps,
   filterModels,
+  keyParams,
   modelOptions,
   NEW_PROVIDER,
   NO_FILTER,
+  pickerRows,
   pickPreset,
+  readStatus,
   servedCounts,
   servedRows,
+  servedState,
   toggleAll,
   toggled,
+  typedIds,
+  usedByIndex,
+  usesDefaults,
   type ProviderOption,
 } from "./views";
 
@@ -30,15 +39,19 @@ test("toggled: flips one id, the others kept, the set given untouched", () => {
   assert.deepEqual([...start], ["a"]);
 });
 
-test("cardStatus: off when disabled, down when it cannot run, else the last test's tone, else ok", () => {
-  assert.deepEqual(cardStatus(GATEWAY), { tone: "ok", enabled: true, keySet: true, connection: null });
-  assert.equal(cardStatus(GATEWAY, "ok").tone, "ok");
-  assert.equal(cardStatus(GATEWAY, "not_openai").tone, "degraded");
-  assert.equal(cardStatus(GATEWAY, "refused").tone, "down");
-  assert.equal(cardStatus(GATEWAY, "unreachable").tone, "down");
-  assert.equal(cardStatus({ ...GATEWAY, refusal: "no key" }, "ok").tone, "down");
-  assert.equal(cardStatus({ ...GATEWAY, enabled: false, refusal: "disabled" }, "ok").tone, "off");
-  assert.equal(cardStatus(LOCAL).keySet, false);
+test("cardState: disabled first, failing on a refusal or a bad test, connected on an ok one, else not tested", () => {
+  assert.deepEqual(cardState(GATEWAY), { tone: "idle", state: "not_tested", key: "set" });
+  assert.deepEqual(cardState(GATEWAY, "ok"), { tone: "ok", state: "connected", key: "set" });
+  assert.deepEqual(cardState(GATEWAY, "checking"), { tone: "idle", state: "checking", key: "set" });
+  assert.equal(cardState({ ...GATEWAY, enabled: false }, "checking").state, "disabled");
+  assert.deepEqual([cardState(GATEWAY, "not_openai").tone, cardState(GATEWAY, "not_openai").state], ["degraded", "failing"]);
+  assert.equal(cardState(GATEWAY, "refused").tone, "down");
+  assert.equal(cardState(GATEWAY, "unreachable").state, "failing");
+  assert.deepEqual(cardState({ ...GATEWAY, refusal: "no key" }, "ok"), { tone: "down", state: "failing", key: "set" });
+  assert.deepEqual(cardState({ ...GATEWAY, enabled: false, refusal: "disabled" }, "ok").state, "disabled");
+  // the key named when set, or when a cloud provider has none; a self-hosted server without one: nothing said
+  assert.equal(cardState({ ...GATEWAY, key: { ...GATEWAY.key, set: false } }).key, "none");
+  assert.equal(cardState(LOCAL).key, null);
 });
 
 test("pickPreset: a tile fills the form, « Custom » empties it; the key's mode kept, the confirmation asked again", () => {
@@ -71,27 +84,90 @@ test("checkNewProvider: empty fields hold « Add » back; a typed field says wha
   assert.equal(bad.ready, false);
 });
 
-test("filterModels: a query in the id, label or provider, any case, and a verification state", () => {
+test("filterModels: one provider (all when empty), and a query in the id, label or provider, any case", () => {
   assert.equal(filterModels(MODELS, NO_FILTER).length, 4);
-  assert.deepEqual(filterModels(MODELS, { query: "BETA", status: "all" }).map((m) => m.id), ["gx/beta-7b"]);
-  assert.deepEqual(filterModels(MODELS, { query: "alpha", status: "all" }).map((m) => m.id), ["local/alpha-local"]);
-  assert.deepEqual(filterModels(MODELS, { query: "gateway", status: "failed" }).map((m) => m.id), ["gx/gamma-2b"]);
-  assert.deepEqual(filterModels(MODELS, { query: "", status: "never" }).map((m) => m.id), ["gx/delta-1b", "local/alpha-local"]);
-});
-
-test("catalogGroups: by provider in the providers' order, with the header's privacy and key state", () => {
-  const groups = catalogGroups(MODELS, [LOCAL, GATEWAY]);
-  assert.deepEqual(groups.map((g) => [g.provider, g.models.length]), [["local", 1], ["gx", 3]]);
-  assert.deepEqual([groups[0].masked, groups[0].keySet], [false, false]);
-  assert.deepEqual([groups[1].label, groups[1].masked, groups[1].keySet], ["Gateway X", true, true]);
-  // providers not read yet: the models' own order, the key state unknown
-  assert.deepEqual(catalogGroups(MODELS).map((g) => [g.provider, g.keySet]), [["gx", null], ["local", null]]);
+  assert.deepEqual(filterModels(MODELS, { query: "", provider: "local" }).map((m) => m.id), ["local/alpha-local"]);
+  assert.equal(filterModels(MODELS, { query: "", provider: "gx" }).length, 3);
+  assert.deepEqual(filterModels(MODELS, { query: "BETA", provider: "" }).map((m) => m.id), ["gx/beta-7b"]);
+  assert.deepEqual(filterModels(MODELS, { query: "alpha", provider: "" }).map((m) => m.id), ["local/alpha-local"]);
+  assert.deepEqual(filterModels(MODELS, { query: "gateway", provider: "gx" }).length, 3);
+  assert.deepEqual(filterModels(MODELS, { query: "alpha", provider: "gx" }), []);
+  assert.deepEqual(filterModels(MODELS, { query: "", provider: "unknown" }), []);
 });
 
 test("failedSteps: what the last verification did not pass; nothing when never verified", () => {
   assert.deepEqual(failedSteps(MODELS[1]), ["tool_call", "tool_loop"]);
   assert.deepEqual(failedSteps(MODELS[0]), []);
   assert.deepEqual(failedSteps(MODELS[3]), []);
+});
+
+test("keyParams: limits in short tokens, each parameter sent with a call as text, the usual ones by a short name", () => {
+  const set = keyParams({ context: 32768, max_output: 8192, params: { temperature: 0.2, stop: "END" } });
+  assert.deepEqual(set, {
+    context: "32k",
+    maxOutput: "8k",
+    params: [
+      ["temp", "0.2"],
+      ["stop", "END"],
+    ],
+  });
+  assert.equal(usesDefaults(set), false);
+  const none = keyParams({ context: null, max_output: null, params: {} });
+  assert.deepEqual(none, { context: null, maxOutput: null, params: [] });
+  assert.equal(usesDefaults(none), true); // nothing set: the row says « defaults »
+  assert.equal(usesDefaults(keyParams({ context: 4096, max_output: null, params: {} })), false);
+});
+
+test("readStatus: the answer first, a failed read is unreachable, checking while it runs, else nothing", () => {
+  assert.equal(readStatus({ data: { status: "ok" }, error: null, isFetching: true }), "ok"); // « Test » again: the last answer stays
+  assert.equal(readStatus({ data: undefined, error: new Error("502"), isFetching: false }), "unreachable");
+  assert.equal(readStatus({ data: undefined, error: null, isFetching: true }), "checking");
+  assert.equal(readStatus({ data: undefined, error: null, isFetching: false }), null);
+});
+
+test("usedByIndex: catalog id to the graphs assigned it, each name once; an empty model is no one's", () => {
+  const index = usedByIndex([
+    { name: "Chat", model: "gx/beta-7b" },
+    { name: "Stories", model: "gx/beta-7b" },
+    { name: "Chat", model: "gx/beta-7b" },
+    { name: "Analysis", model: "local/alpha-local" },
+    { name: "Lab", model: "" },
+  ]);
+  assert.deepEqual(index.get("gx/beta-7b"), ["Chat", "Stories"]);
+  assert.deepEqual(index.get("local/alpha-local"), ["Analysis"]);
+  assert.equal(index.get("gx/gamma-2b"), undefined);
+  assert.equal(index.size, 2);
+});
+
+test("servedState: served or not at the last ok « Test »; nothing when not read or not ok", () => {
+  assert.equal(servedState("beta-7b", SERVED), "served");
+  assert.equal(servedState("gamma-2b", SERVED), "not_served");
+  assert.equal(servedState("beta-7b", undefined), null);
+  assert.equal(servedState("beta-7b", { ...SERVED, status: "unreachable" }), null);
+});
+
+test("addTarget: the provider asked when enabled, else the first enabled, else none", () => {
+  const off = { ...GATEWAY, id: "off", enabled: false };
+  assert.equal(addTarget([LOCAL, GATEWAY], "gx"), "gx");
+  assert.equal(addTarget([LOCAL, GATEWAY]), "local");
+  assert.equal(addTarget([off, GATEWAY], "off"), "gx");
+  assert.equal(addTarget([off]), "");
+});
+
+test("addTab: the PO's choice wins; a provider that cannot list its models opens on « Type it »", () => {
+  assert.equal(addTab(null, "listed"), "provider");
+  assert.equal(addTab(null, "pending"), "provider");
+  assert.equal(addTab(null, "failed"), "type");
+  assert.equal(addTab("provider", "failed"), "provider");
+  assert.equal(addTab("type", "listed"), "type");
+});
+
+test("typedIds: one per line or comma, trimmed, once each; the catalog's set apart", () => {
+  assert.deepEqual(typedIds(" zeta-9b\nbeta-7b, google/gemma-3\n\nzeta-9b ", new Set(["beta-7b"])), {
+    fresh: ["zeta-9b", "google/gemma-3"],
+    already: ["beta-7b"],
+  });
+  assert.deepEqual(typedIds("  ", new Set()), { fresh: [], already: [] });
 });
 
 test("servedRows and servedCounts: the catalog's ids first, the search kept, the counts told", () => {
@@ -135,4 +211,28 @@ test("changes: a provider's default named or not is the same model; the environm
   assert.equal(changes({ provider: "gx", model: null }, { provider: "gx", model: "gamma-2b" }, providers), true);
   assert.equal(changes(null, null, providers), false);
   assert.equal(changes(null, { provider: "local", model: null }, providers), true);
+});
+
+test("pickerRows: the default first, the models it may take, the refused last; « current » on what it runs on", () => {
+  const blocked = { "gx/gamma-2b": "did not pass a tool call" };
+  const choices = { providers: [BOX, GX], current: { provider: "gx", model: null }, defaultLabel: "Box" };
+  const rows = pickerRows(choices, blocked, MODELS);
+  assert.deepEqual(
+    rows.map((r) => [r.key, r.current, r.why !== null]),
+    [
+      ["default", false, false],
+      ["local/alpha-local", false, false],
+      ["gx/beta-7b", true, false],
+      ["gx/gamma-2b", false, true],
+    ],
+  );
+  assert.deepEqual(rows[2].choice, { provider: "gx", model: null }); // a provider's default is sent as its default
+  assert.deepEqual(rows[3].choice, { provider: "gx", model: "gamma-2b" });
+  // following the environment default: its row is the current one
+  assert.equal(pickerRows({ ...choices, current: null }, blocked, MODELS).find((r) => r.current)?.key, "default");
+  // a search keeps the matching models, by id or provider, and drops the default row
+  assert.deepEqual(pickerRows(choices, blocked, MODELS, "GAMMA").map((r) => r.key), ["gx/gamma-2b"]);
+  assert.deepEqual(pickerRows(choices, blocked, MODELS, "box").map((r) => r.key), ["local/alpha-local"]);
+  // a graph on one provider alone: no default row
+  assert.equal(pickerRows({ ...choices, defaultLabel: null }, blocked, MODELS)[0].key, "local/alpha-local");
 });

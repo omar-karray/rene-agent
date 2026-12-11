@@ -1,23 +1,25 @@
 "use client";
 
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { ArrowRight, Sparkles } from "lucide-react";
+import { Sparkles } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { useCanAct } from "@/app/console/_components/can-act";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { llmApi, type CatalogModel } from "./api";
-import { Chip, ErrorLine, LLM_KEYS, VerificationChip, WriteButton } from "./parts";
-import { changes, modelOptions, type Choice, type ModelOption, type ProviderOption } from "./views";
-import { ASSIGNMENTS as W, COMMON } from "./words";
+import { RadioRow, SearchField } from "./fields";
+import { ModalFrame, ModalShell } from "./modal";
+import { Chip, LLM_KEYS, ServedMark, useCachedConnections, WriteButton } from "./parts";
+import { DEFAULT_ROW, pickerRows, servedState, type Choice, type PickerRow, type ProviderOption, type Served } from "./views";
+import { ASSIGNMENTS as W, COMMON, MARKS } from "./words";
 
 /*
  * Settings → Assignments, the kit's part (ADR-121): a table, one row per graph of the host: its name and what it does,
  * its needs as chips (what a model's verification must have passed), the model it runs on now, its last run, and
- * « Change ». « Change » opens a modal: step 1 the provider (or the environment default), step 2 one of its models;
- * a model the graph cannot take is greyed with the guard's reason, a model never verified that the guard lets
- * through (an `.env` model) is selectable and marked; a summary says what changes; « Save ». No select in the table.
+ * « Change ». « Change » opens the console's modal with a picker (owner, 2026-12-11: « standardised in what it
+ * displays »): the step's name and what it does in the lead, a search, then one row per model it may take, each with
+ * its provider, whether it is served now and « current » on the one in use; the environment default first, the models
+ * the guard refuses last, greyed with why; a model never verified that the guard lets through (an `.env` model) is
+ * selectable and marked. One click selects a row; « Use this model » waits while the current one is selected.
  * The host reads its graphs from its API, words them (`describe`), says what each runs on now (`current`), lists its
  * providers (`choices`) and saves a choice (`onSave`); the kit knows no graph by name.
  */
@@ -29,7 +31,7 @@ export type AssignedGraph = {
   tools?: boolean;
   /** It needs a model that passed the JSON step. */
   json_schema?: boolean;
-  /** Catalog id (`provider/model`) → why this graph cannot take it; the modal greys those. */
+  /** Catalog id (`provider/model`) → why this graph cannot take it; the picker greys those. */
   blocked?: Record<string, string>;
 };
 
@@ -39,8 +41,10 @@ export type GraphWords = { name: string; does: string };
 /** What a graph runs on now, as the table shows it. */
 export type CurrentModel = { providerLabel: string; model: string; fromDefault: boolean };
 
-/** What the modal offers a graph: its providers, its choice now, and the environment default's name (null: none). */
+/** What the picker offers a graph: its providers, its choice now, and the environment default's name (null: none). */
 export type GraphChoices = { providers: ProviderOption[]; current: Choice; defaultLabel: string | null };
+
+type Subject = { words: GraphWords; graph: AssignedGraph; choices: GraphChoices; onSave: (choice: Choice) => Promise<unknown> };
 
 const HEAD = "px-4 py-2 text-left text-[11px] font-medium text-muted-foreground";
 const CELL = "px-4 py-3 align-top";
@@ -64,7 +68,8 @@ export function AssignmentTable<G extends AssignedGraph>({
   onSave: (graph: G, choice: Choice) => Promise<unknown>;
 }) {
   const canAct = useCanAct();
-  const [changing, setChanging] = useState<G | null>(null);
+  // the subject is kept while the modal closes, so its content does not flip during the fade
+  const [changing, setChanging] = useState<{ subject: Subject | null; open: boolean }>({ subject: null, open: false });
   return (
     <>
       <div className="overflow-x-auto rounded-xl border bg-background">
@@ -101,7 +106,17 @@ export function AssignmentTable<G extends AssignedGraph>({
                   </td>
                   {lastRun && <td className={cn(CELL, "text-muted-foreground")}>{lastRun(graph)}</td>}
                   <td className={cn(CELL, "w-24 text-right")}>
-                    <WriteButton canAct={canAct} size="xs" title={W.changeHint(words.name)} onClick={() => setChanging(graph)}>
+                    <WriteButton
+                      canAct={canAct}
+                      size="xs"
+                      title={W.changeHint(words.name)}
+                      onClick={() =>
+                        setChanging({
+                          subject: { words, graph, choices: choices(graph), onSave: (choice) => onSave(graph, choice) },
+                          open: true,
+                        })
+                      }
+                    >
                       {W.change}
                     </WriteButton>
                   </td>
@@ -111,15 +126,11 @@ export function AssignmentTable<G extends AssignedGraph>({
           </tbody>
         </table>
       </div>
-      {changing && (
-        <AssignmentDialog
-          name={describe(changing).name}
-          graph={changing}
-          choices={choices(changing)}
-          onSave={(choice) => onSave(changing, choice)}
-          onClose={() => setChanging(null)}
-        />
-      )}
+      <AssignmentModal
+        open={changing.open}
+        onOpenChange={(open) => setChanging((c) => ({ ...c, open }))}
+        subject={changing.subject}
+      />
     </>
   );
 }
@@ -154,229 +165,140 @@ function ModelMark({ current: c }: { current: CurrentModel }) {
   );
 }
 
-function AssignmentDialog({
-  name,
-  graph,
-  choices,
-  onSave,
-  onClose,
+/** « Change »'s modal: the picker for one graph, its catalog and its providers' last « Test » read from the cache. */
+function AssignmentModal({
+  open,
+  onOpenChange,
+  subject,
 }: {
-  name: string;
-  graph: AssignedGraph;
-  choices: GraphChoices;
-  onSave: (choice: Choice) => Promise<unknown>;
-  onClose: () => void;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  subject: Subject | null;
 }) {
-  const catalog = useQuery({ queryKey: LLM_KEYS.models, queryFn: llmApi.models });
+  const catalog = useQuery({ queryKey: LLM_KEYS.models, queryFn: llmApi.models, enabled: open });
+  const read = useCachedConnections(subject?.choices.providers.map((p) => p.provider) ?? []);
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent closeLabel={COMMON.close} className="sm:max-w-xl">
-        <AssignmentChoice name={name} graph={graph} choices={choices} catalog={catalog.data ?? []} onSave={onSave} onDone={onClose} />
-      </DialogContent>
-    </Dialog>
+    <ModalShell open={open} onOpenChange={onOpenChange} size="md">
+      {subject && (
+        <AssignmentPicker
+          key={subject.graph.graph}
+          words={subject.words}
+          graph={subject.graph}
+          choices={subject.choices}
+          catalog={catalog.data ?? []}
+          served={(provider, model) => servedState(model, read.get(provider))}
+          onSave={subject.onSave}
+          onDone={() => onOpenChange(false)}
+        />
+      )}
+    </ModalShell>
   );
 }
 
-const DEFAULT = "";
-
 /**
- * The modal's body: the provider, then the model, a summary of what changes, « Save ». Starts on the graph's choice
- * now. Exported for the render test (a closed dialog draws nothing).
+ * The picker: a search, then one row per model; one click selects a row; « Use this model » waits while the current
+ * one is selected. Exported for the render test (a closed modal draws nothing).
  */
-export function AssignmentChoice({
-  name,
+export function AssignmentPicker({
+  words,
   graph,
   choices,
   catalog,
+  served,
   onSave,
   onDone,
 }: {
-  name: string;
+  words: GraphWords;
   graph: AssignedGraph;
   choices: GraphChoices;
-  catalog: readonly Pick<CatalogModel, "id" | "status" | "verified_at" | "passed">[];
+  catalog: readonly Pick<CatalogModel, "id" | "status">[];
+  served: (provider: string, model: string) => Served | null;
   onSave: (choice: Choice) => Promise<unknown>;
   onDone: () => void;
 }) {
-  const canAct = useCanAct();
-  const { providers, current, defaultLabel } = choices;
-  const [provider, setProvider] = useState<string>(current?.provider ?? (defaultLabel ? DEFAULT : (providers[0]?.provider ?? DEFAULT)));
-  const [model, setModel] = useState<string | null>(current?.model ?? null);
-  const picked = providers.find((p) => p.provider === provider) ?? null;
-  const next: Choice = picked ? { provider: picked.provider, model } : null;
-  const options = picked ? modelOptions(picked, graph.blocked, catalog) : [];
-  const chosen = options.find((o) => (model === null ? o.isDefault : o.model === model));
-  const valid = picked === null ? defaultLabel !== null : chosen !== undefined && chosen.why === null;
-  const changed = changes(current, next, providers);
-  const save = useMutation({ mutationFn: () => onSave(next), onSuccess: onDone });
-
-  const describe = (c: Choice) => {
-    if (c === null) return defaultLabel ? W.dialog.defaultOption : COMMON.notSet;
-    const p = providers.find((x) => x.provider === c.provider);
-    return `${p?.label ?? c.provider} · ${c.model ?? p?.model ?? ""}`;
-  };
-
+  const [query, setQuery] = useState("");
+  const all = pickerRows(choices, graph.blocked, catalog);
+  const rows = pickerRows(choices, graph.blocked, catalog, query);
+  const [selected, setSelected] = useState<string | null>(all.find((r) => r.current)?.key ?? null);
+  const pick = all.find((r) => r.key === selected) ?? null;
+  const save = useMutation({ mutationFn: () => onSave(pick ? pick.choice : null), onSuccess: onDone });
+  const blocked = pick === null ? W.dialog.pick : pick.current ? W.dialog.isCurrent : pick.why;
   return (
-    <>
-      <DialogHeader>
-        <DialogTitle>{W.dialog.title(name)}</DialogTitle>
-        <DialogDescription>{W.dialog.lead}</DialogDescription>
-      </DialogHeader>
-      <section className="space-y-2" aria-label={W.dialog.provider}>
-        <h3 className="text-xs font-medium text-muted-foreground">{W.dialog.provider}</h3>
-        <div className="grid gap-1.5 sm:grid-cols-2" role="radiogroup" aria-label={W.dialog.provider}>
-          {defaultLabel !== null && (
-            <OptionCard
-              selected={picked === null}
-              onSelect={() => {
-                setProvider(DEFAULT);
-                setModel(null);
-              }}
-              title={W.dialog.defaultOption}
-              note={W.dialog.defaultHint(defaultLabel)}
-            />
-          )}
-          {providers.map((p) => (
-            <OptionCard
-              key={p.provider}
-              selected={provider === p.provider}
-              onSelect={() => {
-                setProvider(p.provider);
-                setModel(null);
-              }}
-              title={p.label}
-              mono={p.provider}
-              note={p.refusal}
-              muted={p.refusal !== null}
+    <ModalFrame
+      title={W.dialog.title(words.name)}
+      lead={W.dialog.lead(words.does)}
+      onClose={onDone}
+      error={save.error}
+      primary={{ label: W.dialog.use, pendingLabel: COMMON.saving, pending: save.isPending, blocked, onSubmit: () => save.mutate() }}
+    >
+      <SearchField value={query} onChange={setQuery} label={W.dialog.search} autoFocus />
+      {all.length === 0 ? (
+        <p className="mt-3 text-sm text-muted-foreground">{W.dialog.noModel}</p>
+      ) : rows.length === 0 ? (
+        <p className="mt-3 text-sm text-muted-foreground">{W.dialog.noMatch}</p>
+      ) : (
+        <div className="mt-3 space-y-0.5" role="radiogroup" aria-label={W.dialog.models}>
+          {rows.map((r) => (
+            <PickerRowView
+              key={r.key}
+              row={r}
+              selected={r.key === selected}
+              served={r.key === DEFAULT_ROW ? null : served(r.provider, r.model)}
+              onSelect={() => setSelected(r.key)}
             />
           ))}
         </div>
-      </section>
-      {picked && (
-        <section className="space-y-2" aria-label={W.dialog.model}>
-          <h3 className="text-xs font-medium text-muted-foreground">{W.dialog.model}</h3>
-          {options.length === 0 ? (
-            <p className="text-xs text-muted-foreground">{W.dialog.noModel}</p>
-          ) : (
-            <ul className="max-h-64 divide-y overflow-y-auto rounded-lg border" role="radiogroup" aria-label={W.dialog.model}>
-              {options.map((o) => (
-                <ModelChoiceRow
-                  key={o.model}
-                  option={o}
-                  catalog={catalog}
-                  provider={picked.provider}
-                  selected={chosen?.model === o.model}
-                  onSelect={() => setModel(o.isDefault ? null : o.model)}
-                />
-              ))}
-            </ul>
-          )}
-        </section>
       )}
-      <p className="flex flex-wrap items-center gap-1.5 rounded-lg bg-muted/40 px-3 py-2 text-xs" aria-live="polite">
-        {changed ? (
-          <>
-            <span className="font-medium">{W.dialog.summary}</span>
-            <span className="font-mono">{describe(current)}</span>
-            <ArrowRight className="size-3 text-muted-foreground" aria-hidden />
-            <span className="font-mono">{describe(next)}</span>
-          </>
-        ) : (
-          <span className="text-muted-foreground">{W.dialog.unchanged}</span>
-        )}
-      </p>
-      <ErrorLine error={save.error} />
-      <DialogFooter>
-        <Button size="sm" variant="ghost" onClick={onDone}>
-          {COMMON.cancel}
-        </Button>
-        <WriteButton canAct={canAct} variant="default" disabled={!valid || !changed || save.isPending} onClick={() => save.mutate()}>
-          {save.isPending ? W.dialog.saving : W.dialog.save}
-        </WriteButton>
-      </DialogFooter>
-    </>
+    </ModalFrame>
   );
 }
 
-function OptionCard({
+const STATUS_CHIP = {
+  failed: { tone: "bad", word: MARKS.failed },
+  never: { tone: "warn", word: MARKS.never },
+} as const;
+
+/** One row: the model and its provider (or the environment default), its marks on the right, why it is greyed under. */
+function PickerRowView({
+  row: r,
   selected,
+  served,
   onSelect,
-  title,
-  mono,
-  note,
-  muted = false,
 }: {
+  row: PickerRow;
   selected: boolean;
+  served: Served | null;
   onSelect: () => void;
-  title: string;
-  mono?: string;
-  note?: string | null;
-  muted?: boolean;
 }) {
+  const fallback = r.key === DEFAULT_ROW;
+  const status = r.status && r.status !== "passed" ? STATUS_CHIP[r.status] : null;
   return (
-    <button
-      type="button"
-      role="radio"
-      aria-checked={selected}
-      onClick={onSelect}
-      className={cn(
-        "flex flex-col items-start gap-0.5 rounded-lg border px-3 py-2 text-left text-xs transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
-        selected ? "border-ring bg-muted/50" : "hover:bg-muted/30",
-        muted && "text-muted-foreground",
-      )}
+    <RadioRow
+      selected={selected}
+      disabled={r.why !== null}
+      onSelect={onSelect}
+      data-model={fallback ? DEFAULT_ROW : r.model}
+      data-current={r.current || undefined}
+      data-blocked={r.why !== null || undefined}
     >
-      <span className="font-medium">
-        {title} {mono && <span className="font-mono font-normal text-muted-foreground">{mono}</span>}
-      </span>
-      {note && <span className="text-[11px] text-muted-foreground">{note}</span>}
-    </button>
-  );
-}
-
-/** One model of step 2: selectable, or greyed with the guard's reason; its verification beside it. */
-function ModelChoiceRow({
-  option: o,
-  catalog,
-  provider,
-  selected,
-  onSelect,
-}: {
-  option: ModelOption;
-  catalog: readonly Pick<CatalogModel, "id" | "status" | "verified_at" | "passed">[];
-  provider: string;
-  selected: boolean;
-  onSelect: () => void;
-}) {
-  const entry = catalog.find((m) => m.id === `${provider}/${o.model}`);
-  const blocked = o.why !== null;
-  return (
-    <li data-model={o.model} data-blocked={blocked || undefined}>
-      <button
-        type="button"
-        role="radio"
-        aria-checked={selected}
-        aria-disabled={blocked}
-        disabled={blocked}
-        onClick={onSelect}
-        className={cn(
-          "flex w-full items-start gap-2.5 px-3 py-2 text-left text-xs outline-none focus-visible:bg-muted/40",
-          selected && "bg-muted/50",
-          blocked ? "cursor-not-allowed text-muted-foreground" : "hover:bg-muted/30",
+      <span className="flex flex-wrap items-center gap-1.5">
+        {fallback ? (
+          <span className="font-medium">{W.dialog.defaultOption}</span>
+        ) : (
+          <>
+            <span className="font-mono text-xs break-all">{r.model}</span>
+            <Chip tone="muted">{r.providerLabel}</Chip>
+            {r.isDefault && <Chip tone="muted">{W.dialog.defaultModel}</Chip>}
+            {status && <Chip tone={status.tone}>{status.word}</Chip>}
+          </>
         )}
-      >
-        <span
-          className={cn("mt-0.5 size-3 shrink-0 rounded-full border", selected ? "border-4 border-foreground" : "border-muted-foreground/50")}
-          aria-hidden
-        />
-        <span className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className="flex flex-wrap items-center gap-1.5">
-            <span className="font-mono break-all">{o.model}</span>
-            {o.isDefault && <Chip tone="muted">{W.dialog.defaultModel}</Chip>}
-            {entry && <VerificationChip model={entry} />}
-          </span>
-          {o.why && <span className="text-[11px]">{o.why}</span>}
+        <span className="ml-auto flex items-center gap-2">
+          <ServedMark served={served} />
+          {r.current && <Chip>{W.dialog.current}</Chip>}
         </span>
-      </button>
-    </li>
+      </span>
+      {fallback && <span className="text-xs text-muted-foreground">{W.dialog.defaultHint(r.providerLabel)}</span>}
+      {r.why && <span className="text-xs">{r.why}</span>}
+    </RadioRow>
   );
 }
