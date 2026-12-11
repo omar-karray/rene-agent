@@ -39,6 +39,7 @@ import { resultsApi, useGradeScale } from "./client";
 import { SessionsPicker } from "./session-picker";
 import type { ResultsParts } from "./target-parts";
 import { VersusSection } from "./bench-versus";
+import { ActionHint } from "../action-hint";
 
 /*
  * « Results » (ADR-096, ADR-120): one bench pass across sets, model against model. By default the latest golden pass
@@ -247,11 +248,13 @@ export function Tiles({ r, scale }: { r: Results; scale: readonly GradeStep[] })
 
 function Stat({ label, value, note, title, className }: { label: string; value: string; note: ReactNode; title?: string; className?: string }) {
   return (
-    <div className={className} title={title}>
-      <dt className="text-muted-foreground">{label}</dt>
-      <dd className="font-mono text-lg leading-tight tabular-nums">{value}</dd>
-      {note && <dd className="text-muted-foreground">{note}</dd>}
-    </div>
+    <ActionHint hint={title}>
+      <div className={className}>
+        <dt className="text-muted-foreground">{label}</dt>
+        <dd className="font-mono text-lg leading-tight tabular-nums">{value}</dd>
+        {note && <dd className="text-muted-foreground">{note}</dd>}
+      </div>
+    </ActionHint>
   );
 }
 

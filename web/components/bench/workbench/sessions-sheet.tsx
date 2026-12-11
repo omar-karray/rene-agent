@@ -22,6 +22,7 @@ import { benchApi, type SessionRow } from "../api";
 import { BENCH } from "../dictionary";
 import { GradeIcon } from "../grading/grade-icon";
 import { SessionEdit } from "./session-edit";
+import { ActionHint } from "../action-hint";
 
 const W = BENCH.workbench.sessionsSheet;
 const COPIED_MS = 1500;
@@ -133,31 +134,37 @@ export function SessionItem({
         ))}
         <span className="ml-auto flex shrink-0 items-center gap-1">
           {SLOTS.map((slot) => (
-            <Button
-              key={slot}
-              size="xs"
-              variant="outline"
-              disabled={inChat[slot] === row.id || !canOpenIn(slot, row.id, inChat)}
-              title={inChat[slot] === row.id ? W.alreadyIn(slot) : !canOpenIn(slot, row.id, inChat) ? W.inOther(otherChat(slot)) : W.openInHint(slot)}
-              className={READ_ONLY_HOVER}
-              onClick={() => onOpenIn(slot, row.id)}
-            >
-              {W.openIn(slot)}
-            </Button>
+            <ActionHint key={slot} hint={inChat[slot] === row.id ? W.alreadyIn(slot) : !canOpenIn(slot, row.id, inChat) ? W.inOther(otherChat(slot)) : W.openInHint(slot)}>
+              <Button
+                size="xs"
+                variant="outline"
+                disabled={inChat[slot] === row.id || !canOpenIn(slot, row.id, inChat)}
+                className={READ_ONLY_HOVER}
+                onClick={() => onOpenIn(slot, row.id)}
+              >
+                {W.openIn(slot)}
+              </Button>
+            </ActionHint>
           ))}
           <DropdownMenu modal={false}>
             <DropdownMenuTrigger asChild>
-              <Button size="icon-xs" variant="ghost" aria-live="polite" aria-label={copied ? W.copied(copied) : W.menu(row.name)} title={copied ? W.copied(copied) : W.menu(row.name)}>
-                {remove.isPending ? <LoaderCircle className="animate-spin" aria-hidden /> : copied ? <Check aria-hidden /> : <MoreHorizontal aria-hidden />}
-              </Button>
+              <ActionHint hint={copied ? W.copied(copied) : W.menu(row.name)}>
+                <Button size="icon-xs" variant="ghost" aria-live="polite" aria-label={copied ? W.copied(copied) : W.menu(row.name)}>
+                  {remove.isPending ? <LoaderCircle className="animate-spin" aria-hidden /> : copied ? <Check aria-hidden /> : <MoreHorizontal aria-hidden />}
+                </Button>
+              </ActionHint>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-64">
-              <DropdownMenuItem disabled={!canAct} title={actionTitle(canAct, W.renameHint)} onSelect={() => setEditing("name")}>
-                <Pencil aria-hidden /> {W.rename}
-              </DropdownMenuItem>
-              <DropdownMenuItem disabled={!canAct} title={actionTitle(canAct, W.describeHint)} onSelect={() => setEditing("description")}>
-                <Text aria-hidden /> {row.description ? W.editDescription : W.describe}
-              </DropdownMenuItem>
+              <ActionHint hint={actionTitle(canAct, W.renameHint)} wrap>
+                <DropdownMenuItem disabled={!canAct} onSelect={() => setEditing("name")}>
+                  <Pencil aria-hidden /> {W.rename}
+                </DropdownMenuItem>
+              </ActionHint>
+              <ActionHint hint={actionTitle(canAct, W.describeHint)} wrap>
+                <DropdownMenuItem disabled={!canAct} onSelect={() => setEditing("description")}>
+                  <Text aria-hidden /> {row.description ? W.editDescription : W.describe}
+                </DropdownMenuItem>
+              </ActionHint>
               <DropdownMenuSeparator />
               <DropdownMenuItem onSelect={() => copy(String(row.id), W.idWord)}>
                 <Copy aria-hidden /> {W.copyId}
@@ -176,14 +183,15 @@ export function SessionItem({
                 </a>
               </DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem
-                disabled={!canAct || running}
-                title={!canAct ? READ_ONLY_TITLE : running ? W.stopFirst : W.deleteHint}
-                className="text-bad focus:text-bad"
-                onSelect={() => setConfirming(true)}
-              >
-                <Trash2 aria-hidden /> {W.delete}
-              </DropdownMenuItem>
+              <ActionHint hint={!canAct ? READ_ONLY_TITLE : running ? W.stopFirst : W.deleteHint} wrap>
+                <DropdownMenuItem
+                  disabled={!canAct || running}
+                  className="text-bad focus:text-bad"
+                  onSelect={() => setConfirming(true)}
+                >
+                  <Trash2 aria-hidden /> {W.delete}
+                </DropdownMenuItem>
+              </ActionHint>
             </DropdownMenuContent>
           </DropdownMenu>
         </span>
@@ -229,16 +237,17 @@ export function SessionItem({
           <Button size="xs" variant="ghost" autoFocus onClick={() => setConfirming(false)}>
             {W.cancel}
           </Button>
-          <Button
-            size="xs"
-            variant="destructive"
-            disabled={remove.isPending || running}
-            className={cn(running && READ_ONLY_HOVER)}
-            title={running ? W.stopFirst : undefined}
-            onClick={() => remove.mutate()}
-          >
-            {remove.isPending ? <LoaderCircle className="animate-spin" aria-hidden /> : <Trash2 aria-hidden />} {W.delete}
-          </Button>
+          <ActionHint hint={running ? W.stopFirst : undefined}>
+            <Button
+              size="xs"
+              variant="destructive"
+              disabled={remove.isPending || running}
+              className={cn(running && READ_ONLY_HOVER)}
+              onClick={() => remove.mutate()}
+            >
+              {remove.isPending ? <LoaderCircle className="animate-spin" aria-hidden /> : <Trash2 aria-hidden />} {W.delete}
+            </Button>
+          </ActionHint>
         </div>
       )}
       {remove.error && <p className="text-bad">{remove.error.message}</p>}

@@ -1,15 +1,14 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronsDownUp, ChevronsUpDown, ListChecks, Plus } from "lucide-react";
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
+import { ListChecks, Plus } from "lucide-react";
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Pane } from "@/components/workspace/pane";
 import { SplitDivider } from "@/components/workspace/split-divider";
-import { actionTitle } from "@/lib/account";
+import { READ_ONLY_TITLE } from "@/lib/account";
 import { activeSessions, listIsStale, ofSession, sessionToFollow } from "@/lib/bench-activity";
 import { SPLIT, STACK, WORK } from "@/lib/bench-layout";
 import { orderedCells, syntaxOf, toggled, withoutSlot } from "@/lib/bench-selection";
@@ -32,6 +31,7 @@ import { useCanAct } from "@/app/console/_components/can-act";
 import { QueryError } from "@/app/console/_components/status";
 import { useBenchActivity } from "../activity";
 import { benchApi, type Session, type SessionDetail, type Turn } from "../api";
+import { ActionHint } from "../action-hint";
 import { CopyButton } from "../copy-button";
 import { BENCH } from "../dictionary";
 import { ChatPane } from "./chat-pane";
@@ -81,24 +81,6 @@ const MIN_CHATS_PX = 352;
 const MIN_CHAT_PX = 120;
 const MIN_PANEL_PX = 320;
 
-/** Which rows show their whole text: none until the PO unfolds one (a row's detail lives in the side panel). */
-function useUnfolded(setId: string, ids: string[]) {
-  const [state, setState] = useState<{ set: string; open: ReadonlySet<string> } | null>(null);
-  const open: ReadonlySet<string> = state !== null && state.set === setId ? state.open : new Set();
-  const keep = (next: ReadonlySet<string>) => setState({ set: setId, open: next });
-  return {
-    isOpen: (id: string) => open.has(id),
-    toggle: (id: string) => {
-      const next = new Set(open);
-      if (!next.delete(id)) next.add(id);
-      keep(next);
-    },
-    anyOpen: open.size > 0,
-    foldAll: () => keep(new Set()),
-    unfoldAll: () => keep(new Set(ids)),
-  };
-}
-
 /** Each question's latest answer and state in a session: its turns are read again when it moves. */
 function answersVersion(detail: SessionDetail | undefined): string {
   return (detail?.questions ?? []).map((q) => `${q.latest?.answer_id}:${q.latest?.status}:${q.pending}`).join(";");
@@ -125,18 +107,9 @@ function usePaneSession(id: number | null) {
   return { detail, turns, version };
 }
 
-/** An icon button of a pane's header, its words in a tooltip. */
-function PaneAction({ label, onClick, disabled, children }: { label: string; onClick: () => void; disabled?: boolean; children: ReactNode }) {
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Button variant="ghost" size="icon-sm" aria-label={label} disabled={disabled} onClick={onClick} className="text-muted-foreground hover:text-foreground">
-          {children}
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent side="bottom">{label}</TooltipContent>
-    </Tooltip>
-  );
+/** A pane's size, drawn on its CSS variable while a divider moves (no render). */
+function drawShare(box: HTMLElement | null, variable: string, share: number) {
+  box?.style.setProperty(variable, `calc((100% - 1px) * ${share})`);
 }
 
 const none = (): Record<Slot, number | null | undefined> => ({ a: undefined, b: undefined });
@@ -241,7 +214,6 @@ export function Workbench({
   const questions = workQuestions(details, turns);
   const questionIds = questions.map((q) => q.id);
   const current = selected ?? questions[0]?.id ?? null;
-  const unfolded = useUnfolded(setId, questionIds);
   const select = (id: string) => {
     setPick((last) => ({ id, tick: (last?.tick ?? 0) + 1 }));
     setPanelOpen(true);
@@ -326,6 +298,11 @@ export function Workbench({
   const frame = useRef<HTMLDivElement>(null);
   const shell = useRef<HTMLDivElement>(null);
   const chatsFrame = useRef<HTMLDivElement>(null);
+  // A drag draws its size straight on the pane's CSS variable, once per frame (`SplitDivider` `live`): the chats do
+  // not re-render as the pointer moves; the size is stored on release.
+  const questionsBox = useRef<HTMLDivElement>(null);
+  const chatABox = useRef<HTMLDivElement>(null);
+  const panelBox = useRef<HTMLDivElement>(null);
   const panelInline = useMediaQuery(PANEL_QUERY, true);
   const [workPreview, setWorkPreview] = useState<number | null>(null);
   const panelWidth = `calc((100% - 1px) * ${workPreview === null ? layout.panel : 1 - workPreview})`;
@@ -428,14 +405,17 @@ export function Workbench({
       {noSession ? (
         <div className="rounded-xl border border-dashed px-4 py-6 text-center text-sm text-muted-foreground">
           <p>{W.empty}</p>
-          <Button size="sm" variant="outline" className="mt-3" disabled={!canAct} title={actionTitle(canAct)} onClick={() => setNewFor("a")}>
-            <Plus aria-hidden /> {W.sessionsCard.newSession}
-          </Button>
+          <ActionHint hint={W.sessionsCard.newHint} why={canAct ? null : READ_ONLY_TITLE} wrap className="mt-3">
+            <Button size="sm" variant="outline" disabled={!canAct} onClick={() => setNewFor("a")}>
+              <Plus aria-hidden /> {W.sessionsCard.newSession}
+            </Button>
+          </ActionHint>
         </div>
       ) : (
         <div ref={shell} className="flex overflow-hidden rounded-xl border bg-background lg:h-[calc(100dvh-15rem)] lg:min-h-[30rem]">
           <div id="bench-work" ref={frame} className="flex min-w-0 flex-1 flex-col lg:min-h-0 lg:flex-row">
             <div
+              ref={questionsBox}
               style={{ "--questions-w": questionsWidth } as CSSProperties}
               className={cn("min-w-0 lg:min-h-0 lg:w-(--questions-w)", !questionsFolded && "lg:min-w-[20rem]", slide("width", splitPreview !== null))}
             >
@@ -449,18 +429,7 @@ export function Workbench({
                 countLabel={questions.length ? BENCH.common.questions(questions.length) : null}
                 railNote={busy ? W.questions.toGo(toGo) : null}
                 actions={
-                  <>
-                    {questions.length > 0 && <CopyButton text={questions.map((q) => `${q.id} ${q.text}`).join("\n")} label={W.questions.copy} />}
-                    {unfolded.anyOpen ? (
-                      <PaneAction label={W.questions.foldAll} onClick={unfolded.foldAll} disabled={!questions.length}>
-                        <ChevronsDownUp aria-hidden />
-                      </PaneAction>
-                    ) : (
-                      <PaneAction label={W.questions.unfoldAll} onClick={unfolded.unfoldAll} disabled={!questions.length}>
-                        <ChevronsUpDown aria-hidden />
-                      </PaneAction>
-                    )}
-                  </>
+                  questions.length > 0 && <CopyButton text={questions.map((q) => `${q.id} ${q.text}`).join("\n")} label={W.questions.copy} />
                 }
                 toolbar={
                   selectionPanes.length > 0 && (
@@ -492,8 +461,6 @@ export function Workbench({
                           onSelect={() => select(q.id)}
                           ticked={{ a: selection.cells.has(`${q.id}:a`), b: selection.cells.has(`${q.id}:b`) }}
                           onTick={(slot) => tick(q.id, slot)}
-                          unfolded={unfolded.isOpen(q.id)}
-                          onFold={() => unfolded.toggle(q.id)}
                           onAsk={(slots) => {
                             select(q.id);
                             ask.mutate({ question: q.id, slots });
@@ -512,6 +479,7 @@ export function Workbench({
               minFirstPx={MIN_QUESTIONS_PX}
               minSecondPx={MIN_CHATS_PX}
               onPreview={setSplitPreview}
+              live={(share) => drawShare(questionsBox.current, "--questions-w", share)}
               onCommit={setSplit}
               disabled={questionsFolded}
               label={W.dividers.width}
@@ -534,6 +502,7 @@ export function Workbench({
               />
               <div ref={chatsFrame} className="flex min-h-0 flex-1 flex-col">
                 <div
+                  ref={chatABox}
                   style={{ "--chat-a-h": chatAHeight } as CSSProperties}
                   className={cn(
                     "min-h-0 max-lg:h-[70dvh] lg:h-(--chat-a-h)",
@@ -554,6 +523,7 @@ export function Workbench({
                       minFirstPx={MIN_CHAT_PX}
                       minSecondPx={MIN_CHAT_PX}
                       onPreview={setStackPreview}
+                      live={(share) => drawShare(chatABox.current, "--chat-a-h", share)}
                       onCommit={setStack}
                       disabled={chatFolded !== null}
                       label={W.dividers.height}
@@ -577,12 +547,14 @@ export function Workbench({
                 minFirstPx={MIN_QUESTIONS_PX + MIN_CHATS_PX}
                 minSecondPx={MIN_PANEL_PX}
                 onPreview={setWorkPreview}
+                live={(work) => drawShare(panelBox.current, "--panel-w", 1 - work)}
                 onCommit={(work) => setPanel(1 - work)}
                 disabled={false}
                 label={W.panel.width}
                 hint={W.panel.widthHint}
               />
               <div
+                ref={panelBox}
                 id="bench-question-panel"
                 style={{ "--panel-w": panelWidth } as CSSProperties}
                 className="w-(--panel-w) min-w-[20rem] shrink-0 duration-200 animate-in fade-in-0 slide-in-from-right-10 motion-reduce:animate-none"

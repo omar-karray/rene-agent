@@ -2,6 +2,7 @@
 
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import { ActionHint } from "../action-hint";
 import type { AnswerScore, Verdict } from "../api";
 import { BENCH } from "../dictionary";
 import { useTarget } from "../target";
@@ -26,21 +27,22 @@ export function VerdictChip({ score, compact = false }: { score: AnswerScore | n
   if (score.verdict === null && score.not_answered) {
     const cause = BENCH.common.notAnsweredKind[score.not_answered];
     return (
-      <span
-        role="img"
-        aria-label={W.notAnsweredLabel(cause, score.reasons)}
-        title={score.reasons.join("; ")}
-        className="inline-flex shrink-0 items-center gap-0.5 rounded px-1 font-mono text-[10px] text-muted-foreground ring-1 ring-dot-off ring-inset"
-      >
-        {compact ? W.na : W.notAnswered(cause)}
-      </span>
+      <ActionHint hint={score.reasons.join("; ")}>
+        <span
+          role="img"
+          aria-label={W.notAnsweredLabel(cause, score.reasons)}
+          className="inline-flex shrink-0 items-center gap-0.5 rounded px-1 font-mono text-[10px] text-muted-foreground ring-1 ring-dot-off ring-inset"
+        >
+          {compact ? W.na : W.notAnswered(cause)}
+        </span>
+      </ActionHint>
     );
   }
   if (score.verdict === null) {
     return (
-      <span className="shrink-0 font-mono text-[10px] text-muted-foreground" title={score.unchecked ? score.reasons.join("; ") : W.running}>
-        {score.unchecked ? W.unchecked : W.pending}
-      </span>
+      <ActionHint hint={score.unchecked ? score.reasons.join("; ") : W.running}>
+        <span className="shrink-0 font-mono text-[10px] text-muted-foreground">{score.unchecked ? W.unchecked : W.pending}</span>
+      </ActionHint>
     );
   }
   const mark = MARK[score.verdict];

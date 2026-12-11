@@ -3,6 +3,7 @@
 import { Annoyed, Frown, Laugh, Meh, Smile, type LucideIcon } from "lucide-react";
 import type { GradeParts } from "@/lib/bench-results";
 import { cn } from "@/lib/utils";
+import { ActionHint } from "../action-hint";
 
 /*
  * The PO's grade drawn as a face (owner, 2026-12-11: icons, not emojis): 1 frowns, 2 is annoyed, 3 is neutral, 4
@@ -32,12 +33,14 @@ export function GradeLine({ parts, none }: { parts: GradeParts | null; none: str
     <span className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
       <span>{parts.graded}</span>
       {parts.counts.map((g) => (
-        <span key={g.value} className="inline-flex items-center gap-0.5 tabular-nums" title={`${g.value} · ${g.label}`}>
-          <span aria-hidden>·</span>
-          <GradeIcon value={g.value} toned className="size-3" />
-          <span className="sr-only">{`${g.label}:`}</span>
-          {g.count}
-        </span>
+        <ActionHint key={g.value} hint={`${g.value} · ${g.label}`}>
+          <span className="inline-flex items-center gap-0.5 tabular-nums">
+            <span aria-hidden>·</span>
+            <GradeIcon value={g.value} toned className="size-3" />
+            <span className="sr-only">{`${g.label}:`}</span>
+            {g.count}
+          </span>
+        </ActionHint>
       ))}
       {parts.share && (
         <>

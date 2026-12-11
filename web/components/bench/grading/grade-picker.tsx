@@ -1,15 +1,15 @@
 "use client";
 
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import { ActionHint } from "../action-hint";
 import type { Grade } from "../api";
 import { BENCH } from "../dictionary";
 import { GradeIcon } from "./grade-icon";
 
 const W = BENCH.grading;
 
-/** The PO's five grades as face buttons (`grade-icon.tsx`), each one's value and word in a tooltip; the scale is the
- * API's. The pressed one is the grade, in its tone; clicking it again clears it. Keys 1 to 5 grade the focused row
+/** The PO's five grades as face buttons (`grade-icon.tsx`), each one's value and word in the bench's hint with its
+ * key, or why grading is off; the scale is the API's. The pressed one is the grade, in its tone; clicking it again clears it. Keys 1 to 5 grade the focused row
  * (`graded-row.tsx`). */
 export function GradePicker({
   scale,
@@ -21,18 +21,17 @@ export function GradePicker({
   scale: readonly Grade[];
   value: number | null;
   disabled: boolean;
-  /** Why it is off (read-only, not answered); else the keys' hint. */
+  /** Why it is off (read-only, not answered). */
   title?: string;
   onGrade: (grade: number) => void;
 }) {
   return (
-    <div className="flex shrink-0 gap-0.5" role="group" aria-label={W.group} title={title ?? W.keysHint}>
+    <div className="flex shrink-0 gap-0.5" role="group" aria-label={W.group}>
       {scale.map((g) => {
         const current = value === g.value;
         const words = W.gradeButton(g.value, g.label, current);
         return (
-          <Tooltip key={g.value}>
-            <TooltipTrigger asChild>
+          <ActionHint key={g.value} hint={words} why={disabled ? (title ?? null) : null} keys={String(g.value)} wrap>
               <button
                 type="button"
                 aria-pressed={current}
@@ -49,9 +48,7 @@ export function GradePicker({
               >
                 <GradeIcon value={g.value} toned={current} className="size-4" />
               </button>
-            </TooltipTrigger>
-            <TooltipContent side="bottom">{words}</TooltipContent>
-          </Tooltip>
+          </ActionHint>
         );
       })}
     </div>

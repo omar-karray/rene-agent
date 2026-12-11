@@ -152,7 +152,6 @@ export type ResolvedSet = {
 
 export const reneSetsApi = {
   options: () => request<Options>(`${BASE}/options`),
-  start: (settings: SetSettings) => request<{ set: string }>(BASE, jsonBody("POST", settings)),
   job: () => request<Job>(`${BASE}/job`),
   set: (id: string) => request<ReneSet>(`${BASE}/sets/${encodeURIComponent(id)}`),
   sources: () => request<SourceView[]>(`${BASE}/sources`),

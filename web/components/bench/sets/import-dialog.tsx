@@ -7,12 +7,14 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { BENCH } from "../dictionary";
-import { IMPORT_BYTES, SETS_KEY, setsApi, type Imported } from "./api";
+import { IMPORT_BYTES, SETS_KEY, setsApi, type Folder, type Imported } from "./api";
+import { FolderSelect } from "./folders";
 
 /*
  * « New set ▾ → Import set » (TC.25, ADR-083): a set file's YAML, pasted or picked (read here, in the browser), sent
- * to `POST /console/question-sets/sets/import`. The API checks it against the set model and writes it as a new set
- * (its own id, `provider: imported`); this dialog only reads the file and shows what the API refused.
+ * to `POST /console/question-sets/sets/import` with the folder it lands in. The API checks it against the set model and
+ * writes it as a new set (its own id, `provider: imported`); this dialog only reads the file and shows what the API
+ * refused.
  */
 
 const W = BENCH.sets.importing;
@@ -22,10 +24,12 @@ const bytes = (text: string) => new TextEncoder().encode(text).length;
 export function ImportDialog({
   open,
   onOpenChange,
+  folders,
   onImported,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  folders: Folder[];
   /** The set is written: the page opens it in the workbench. */
   onImported: (imported: Imported) => void;
 }) {
@@ -34,11 +38,12 @@ export function ImportDialog({
   const [text, setText] = useState("");
   const [fileName, setFileName] = useState<string | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
+  const [folder, setFolder] = useState<string | null>(null);
   const size = bytes(text);
   const tooLarge = size > IMPORT_BYTES;
 
   const send = useMutation({
-    mutationFn: () => setsApi.importSet(text),
+    mutationFn: () => setsApi.importSet(text, folder),
     onSuccess: async (imported) => {
       await queryClient.invalidateQueries({ queryKey: [...SETS_KEY, "sets"] });
       setText("");
@@ -111,7 +116,11 @@ export function ImportDialog({
           </div>
         )}
 
-        <DialogFooter>
+        <DialogFooter className="sm:items-center">
+          <span className="mr-auto flex items-center gap-2 text-xs text-muted-foreground">
+            {BENCH.sets.folders.pick}
+            <FolderSelect folders={folders} value={folder} onChange={setFolder} />
+          </span>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             {BENCH.sets.cancel}
           </Button>

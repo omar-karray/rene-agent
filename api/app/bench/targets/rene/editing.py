@@ -15,7 +15,8 @@ An edited question's text is literal: the `{name.field}` markers are gone with t
 question is now about what the owner wrote), so `question` and `text` say the same. Its expected facts are
 the owner's, validated as code reads them (a figure is a number, a cite a citable type with its ids).
 
-Pure: each function takes a set and returns a new one, or raises `EditRefused` with why in short English.
+Pure: each function takes a set and returns a new one, or raises the core's `EditRefused` with why in short
+English. A question is removed by the core (`app.bench.sets.editing.remove_question`, re-exported here).
 """
 
 from datetime import datetime
@@ -33,14 +34,12 @@ from app.bench.sets import (
     SetQuestion,
     refusal,
 )
+from app.bench.sets.editing import EditRefused as EditRefused  # the core's, re-exported
+from app.bench.sets.editing import remove_question as remove_question  # the core's, re-exported
 from app.bench.targets.rene.subjects import SetLayer
 from app.core.redaction import EMAIL
 
 CUSTOM_ANGLE = "custom"  # a question the owner added: no generator angle, no golden rule
-
-
-class EditRefused(ValueError):
-    """An edit the set refuses, said plainly (the console shows it as is)."""
 
 
 class QuestionEdit(BaseModel):
@@ -168,16 +167,3 @@ def add_question(qs: QuestionSet, new: NewQuestion) -> tuple[QuestionSet, SetQue
     )
     out.questions.append(added)
     return out, added
-
-
-def remove_question(qs: QuestionSet, question_id: str) -> QuestionSet:
-    """The question taken out; refused when another follows it (it would follow nothing), or when it is the
-    last one (a set holds at least one question)."""
-    out = _editable(qs)
-    q = _question(out, question_id)
-    if followers := [x.id for x in out.questions if x.follows == q.id]:
-        raise EditRefused(f"{', '.join(followers)} follow {q.id}: remove them first")
-    if len(out.questions) == 1:
-        raise EditRefused("a set holds at least one question")
-    out.questions = [x for x in out.questions if x.id != q.id]
-    return out

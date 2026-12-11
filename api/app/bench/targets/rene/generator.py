@@ -11,9 +11,10 @@ The core's frame (`app.bench.sets.generate`) runs the graph; René supplies each
   resolved: the figures, the objects to cite), and its test card (the skill, the tools of both sets, the
   objects it targets, the question a follow-up follows). The model never sees, writes or guesses an expected
   fact (rule 1);
-- **who writes** (`writer`): the Mistral client when it is configured, on the model the console chose
-  (Settings → Models, `questiongen`; its PII masker pseudonymises the `<faits>` and restores the question,
-  ADR-058), else the active provider;
+- **who writes** (`writer`): the model the PO picked in the generator's dialog, with its temperature and
+  output cap (`parameters`); by default the Mistral client when it is configured, on the model the console
+  chose (Settings → Models, `questiongen`), else the active provider. A cloud client's PII masker
+  pseudonymises the `<faits>` and restores the question (ADR-058);
 - **what waits** (`busy`): a set waits for a pipeline run (ingest, analysis, prioritize, reset) that changes
   the state it would read.
 """
@@ -23,7 +24,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from app.assistant.checks.oracles import Bound, Facts, cites_of, figures_of, render_text, resolve_all
-from app.bench.sets.generate import Call, Picked, Writer
+from app.bench.sets.generate import Call, ParamSpec, Picked, Writer, WriterChoice
 from app.bench.sets.model import Expected, ExpectedCite, ExpectedFigure, SetQuestion
 from app.bench.targets.rene.questions import StateRead
 from app.bench.targets.rene.subjects import ANGLE_BY_KEY, SetSettings, Subject, pick_subjects
@@ -37,7 +38,7 @@ from app.bench.targets.rene.writer import (
     title_check,
     title_messages,
 )
-from app.core.llm import LLMRouter
+from app.core.llm import MAX_OUTPUT_TOKENS, PROVIDERS, LLMRouter, LLMUnavailable, Sampling
 from app.domain.keys import KEY_TYPES, format_key
 from app.runtime.graph_runs import GraphRunner, busy_graph
 
@@ -53,6 +54,42 @@ def writer_of(llm: LLMRouter, model: str | None = None) -> Writer:
         chosen = model if model in llm.allowed("mistral") else mistral.model
         return Writer(llm.client("mistral", chosen), "mistral", chosen)
     return Writer(llm, llm.active, llm.configs[llm.active].model)
+
+
+# What the PO may set on the writer's model: the questions are short, one structured call each.
+PARAMETERS: tuple[ParamSpec, ...] = (
+    ParamSpec(
+        name="temperature",
+        label="Temperature",
+        help="0 words each question the same way for the same subject; higher varies the wording",
+        min=0.0,
+        max=1.0,
+        step=0.05,
+        default=0.0,
+    ),
+    ParamSpec(
+        name="max_tokens",
+        label="Max output tokens",
+        help="The cap on each answer of the model: a question and its title fit well under the default",
+        min=256,
+        max=MAX_OUTPUT_TOKENS,
+        step=64,
+        default=MAX_OUTPUT_TOKENS,
+        integer=True,
+    ),
+)
+
+
+def chosen_writer(llm: LLMRouter, choice: WriterChoice) -> Writer:
+    """The PO's model, with its sampling (the route checked both against the bench's models and the specs)."""
+    provider = next((p for p in PROVIDERS if p == choice.provider), None)
+    if provider is None:
+        raise LLMUnavailable(f"{choice.provider}: not a provider of the lab")
+    sampling = Sampling(
+        temperature=choice.params.get("temperature", 0.0),
+        max_tokens=int(choice.params.get("max_tokens", MAX_OUTPUT_TOKENS)),
+    )
+    return Writer(llm.client(provider, choice.model, sampling), provider, choice.model)
 
 
 def state_read(facts: Facts) -> StateRead:
@@ -140,7 +177,12 @@ class ReneSubjects:
     def settings(self, data: Mapping[str, Any]) -> SetSettings:
         return SetSettings.model_validate(data)
 
-    async def writer(self) -> Writer:
+    def parameters(self) -> Sequence[ParamSpec]:
+        return PARAMETERS
+
+    async def writer(self, choice: WriterChoice | None = None) -> Writer:
+        if choice is not None:
+            return chosen_writer(self.llm, choice)
         return writer_of(self.llm, await self.chosen())
 
     async def busy(self) -> str | None:

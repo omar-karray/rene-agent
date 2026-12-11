@@ -111,7 +111,7 @@ export function Pane({
   const FoldIcon = FOLD_ICONS[side].close;
 
   return (
-    <section aria-label={label} className="flex h-full min-w-0 flex-col bg-background">
+    <section data-pane aria-label={label} className="flex h-full min-w-0 flex-col bg-background">
       {folded && (
         <Rail
           controls={id}
@@ -128,6 +128,7 @@ export function Pane({
       )}
       <div className={cn("flex min-h-0 flex-1 flex-col", folded && "hidden")}>
         <header
+          data-pane-header
           data-scrolled={scrolled}
           className={cn(
             "relative z-[2] flex flex-col border-b border-transparent bg-background transition-[border-color,box-shadow] duration-150",

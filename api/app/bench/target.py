@@ -190,8 +190,9 @@ class Recordings(Protocol):
     async def thread_set(
         self, thread_id: str, directory: Path, now: datetime
     ) -> tuple[QuestionSet, list[str]]:
-        """The thread read and written as a set in `directory`, with what was changed on the way; raises
-        `RecordingRefused`."""
+        """The thread read as a set, its id new in `directory`, with what was changed on the way; raises
+        `RecordingRefused`. Not written: the core writes it once the PO names it and picks its folder (and a
+        preview writes nothing)."""
         ...
 
     def kept(self, qs: QuestionSet, session_id: int) -> list[KeptAnswer]:

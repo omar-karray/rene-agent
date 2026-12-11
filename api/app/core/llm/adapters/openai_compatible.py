@@ -28,7 +28,11 @@ from app.core.llm.quirks import StreamStage, TextFilter, stream_stage
 
 
 def openai_compatible(
-    config: ProviderConfig, *, temperature: float = 0.0, transport: httpx2.AsyncBaseTransport | None = None
+    config: ProviderConfig,
+    *,
+    temperature: float = 0.0,
+    max_tokens: int = MAX_OUTPUT_TOKENS,
+    transport: httpx2.AsyncBaseTransport | None = None,
 ) -> ChatOpenAI:
     """`transport`: where requests go (a recorded server in tests); the network when None."""
     if (stage := stream_stage(config.quirks)) is not None:
@@ -39,7 +43,7 @@ def openai_compatible(
         model=config.model,
         temperature=temperature,
         reasoning_effort="none",
-        max_completion_tokens=MAX_OUTPUT_TOKENS,
+        max_completion_tokens=max_tokens,
         stream_usage=True,  # a streamed answer reports its tokens too (off by default for our base URL)
         max_retries=0,
         timeout=(CONNECT_TIMEOUT_S, READ_TIMEOUT_S),  # (connect, read): the SDK's own httpx2 parses it

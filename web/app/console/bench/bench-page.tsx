@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -8,27 +8,29 @@ import { GeneratorHeader } from "@/components/generated";
 import { benchApi } from "@/components/bench/api";
 import { BENCH } from "@/components/bench/dictionary";
 import { BenchResults } from "@/components/bench/results/bench-results";
-import { GeneratorCard } from "@/components/bench/sets/generator-card";
+import { useFolders } from "@/components/bench/sets/folders";
+import { GeneratorDialog } from "@/components/bench/sets/generator-dialog";
+import { SetsCard } from "@/components/bench/sets/sets-card";
 import { SetsStatus } from "@/components/bench/sets/sets-status";
 import { SETS_KEY, setName, setsApi, type Imported, type ThreadSetMade } from "@/components/bench/sets/api";
 import { useTarget } from "@/components/bench/target";
 import { Workbench } from "@/components/bench/workbench/workbench";
 import type { OpenAt } from "@/lib/bench-results";
 import { QueryError } from "../_components/status";
-import { reneSetsApi, type ResolvedSet, type SetSettings } from "./rene/sets/api";
+import { reneSetsApi, type ResolvedSet } from "./rene/sets/api";
 import { ResolvedReport, useResolveAction } from "./rene/sets/lead-sets";
 import { RENE_RESULTS } from "./rene/results-parts";
 import { SetDetails } from "./rene/sets/set-details";
-import { SetForm } from "./rene/sets/set-form";
+import { JobProgress, SetForm, type SetFormState } from "./rene/sets/set-form";
 import { layerName } from "./rene/sets/words";
 
 /*
- * The bench, one view (the old « Assistant workbench », ADR-120): on top, the sets' card (the set in use, « Set ▾ »,
- * « New set ▾ » and, unfolded, the generator's form); below, the workbench on that set (its Sessions card, then the
- * questions and the chat); beside it, « Results » as a tab. A set generated, imported or taken from a conversation lands in the
- * workbench and the card folds; the card opens by itself while there is no set. A click in Results, or a link
- * `?session=12`, opens that session in chat A on its set (the workbench stays mounted while Results is shown, so
- * nothing in it is lost).
+ * The bench, one view (the old « Assistant workbench », ADR-120): on top, the sets' card (the sets by folder, « Set ▾ »
+ * for the set in use, « New set ▾ », each set's « Edit set »: every action a modal, round 4); below, the workbench on
+ * the set in use (its Sessions card, then the questions and the chat); beside it, « Results » as a tab. The generator's
+ * modal holds René's inputs (`rene/sets/set-form.tsx`) and his job's progress. A set generated, imported or taken
+ * from a conversation lands in the workbench. A click in Results, or a link `?session=12`, opens that session in chat
+ * A on its set (the workbench stays mounted while Results is shown, so nothing in it is lost).
  */
 
 const W = BENCH.workbench.page;
@@ -53,6 +55,7 @@ export function BenchPage({ link }: { link: BenchLink }) {
     refetchInterval: (q) => (q.state.data?.running ? 700 : false),
   });
   const sets = useQuery({ queryKey: [...SETS_KEY, "sets"], queryFn: setsApi.sets });
+  const folders = useFolders().data ?? [];
   // A linked session: its set is learnt from the session itself, then it opens in chat A.
   const linked = useQuery({
     queryKey: ["bench", "session", link.session],
@@ -70,9 +73,9 @@ export function BenchPage({ link }: { link: BenchLink }) {
     queryFn: () => setsApi.set(setId as string),
     enabled: setId !== null,
   });
-  // The card: open while there is no set, folded once one is in use, as the PO toggles it otherwise.
-  const [cardOpen, setCardOpen] = useState<boolean | null>(null);
-  const open = cardOpen ?? (sets.data?.length === 0 && link.session === null);
+  // The generator's modal, and what René's inputs say in it.
+  const [generating, setGenerating] = useState(false);
+  const [inputs, setInputs] = useState<SetFormState | null>(null);
   // The set this tab asked the generator for, until it is written; then the set the workbench opens a session on.
   const [awaited, setAwaited] = useState<string | null>(null);
   const [fresh, setFresh] = useState<string | null>(null);
@@ -84,7 +87,6 @@ export function BenchPage({ link }: { link: BenchLink }) {
   const landed = (id: string) => {
     setPicked(id);
     setFresh(id);
-    setCardOpen(false);
   };
   const onImported = (result: Imported) => {
     setImported(result);
@@ -93,27 +95,17 @@ export function BenchPage({ link }: { link: BenchLink }) {
   const onOpen = (at: OpenAt) => {
     setPicked(at.setId);
     setOpenAt((last) => ({ ...at, tick: (last?.tick ?? 0) + 1 }));
-    setCardOpen(false);
     setTab("workbench");
   };
   // A conversation taken as a set comes with its recorded session: it opens in chat A.
   const onThreadSet = (made: ThreadSetMade) => {
     setThreadSet(made);
     setPicked(made.set.set);
-    setCardOpen(false);
     setOpenAt((last) => ({ setId: made.set.set, session: made.session.id, question: null, tick: (last?.tick ?? 0) + 1 }));
   };
   const resolveAction = useResolveAction((result) => {
     setResolved(result);
     if (result[0]) setPicked(result[0].set.set);
-  });
-
-  const start = useMutation({
-    mutationFn: (settings: SetSettings) => reneSetsApi.start(settings),
-    onSuccess: ({ set }) => {
-      setAwaited(set);
-      void queryClient.invalidateQueries({ queryKey: [...SETS_KEY, "job"] });
-    },
   });
 
   // A run that wrote a set the list does not hold yet: the list is read again (the newest comes first).
@@ -122,13 +114,13 @@ export function BenchPage({ link }: { link: BenchLink }) {
   useEffect(() => {
     if (written !== null && sets.data !== undefined && !listed) void queryClient.invalidateQueries({ queryKey: [...SETS_KEY, "sets"] });
   }, [written, listed, sets.data, queryClient]);
-  // The set this tab asked for is written and listed: it lands in the workbench, and the card folds.
+  // The set this tab asked for is written and listed: it lands in the workbench, and the generator's modal closes.
   useEffect(() => {
     if (awaited === null || written !== awaited || !listed) return;
     /* eslint-disable react-hooks/set-state-in-effect -- the job is polled: its end is only known here */
     setPicked(awaited);
     setFresh(awaited);
-    setCardOpen(false);
+    setGenerating(false);
     setAwaited(null);
     /* eslint-enable react-hooks/set-state-in-effect */
   }, [awaited, written, listed]);
@@ -136,6 +128,7 @@ export function BenchPage({ link }: { link: BenchLink }) {
   if (options.error) return <QueryError error={options.error} />;
 
   const summary = sets.data?.find((s) => s.set === setId);
+  const running = job.data?.running === true || options.data?.running === true;
   const opened = opening && opening.setId === setId ? opening : null;
   const waitingForLink = link.session !== null && !linked.data && !linked.error && picked === null && openAt === null;
 
@@ -159,35 +152,38 @@ export function BenchPage({ link }: { link: BenchLink }) {
           {current.error && <QueryError error={current.error} />}
           {linked.error && <QueryError error={linked.error} />}
           {sets.data ? (
-            <GeneratorCard
+            <SetsCard
               sets={sets.data}
               setId={setId}
-              current={current.data ?? null}
               onPick={setPicked}
-              open={open}
-              onToggle={() => setCardOpen(!open)}
+              onGenerate={() => setGenerating(true)}
               onImported={onImported}
               onThreadSet={onThreadSet}
               onDuplicated={(copy) => setPicked(copy.set)}
               menuActions={[resolveAction]}
-              layerLabel={layerName}
-              details={current.data && <SetDetails qs={current.data} />}
-            >
-              {options.data ? (
-                <SetForm
-                  options={options.data}
-                  job={job.data}
-                  starting={start.isPending}
-                  error={start.error?.message ?? null}
-                  onStart={(settings) => start.mutate(settings)}
-                />
-              ) : (
-                <Skeleton className="h-64" />
-              )}
-            </GeneratorCard>
+              layers={options.data?.layer_info.map((l) => ({ id: l.id, label: layerName(l.id) }))}
+              details={(id) => <SetDetailsOf setId={id} />}
+            />
           ) : (
             <Skeleton className="h-12" />
           )}
+          <GeneratorDialog
+            open={generating}
+            onOpenChange={setGenerating}
+            inputs={
+              options.data ? (
+                <SetForm options={options.data} running={running} onChange={setInputs} />
+              ) : (
+                <Skeleton className="h-64" />
+              )
+            }
+            settings={inputs?.settings ?? null}
+            blocked={inputs?.blocked ?? null}
+            running={running}
+            progress={job.data?.set && (job.data.running || job.data.set === awaited || job.data.error) ? <JobProgress job={job.data} /> : null}
+            folders={folders}
+            onStarted={setAwaited}
+          />
 
           <SetsStatus setId={setId} imported={imported} threadSet={threadSet} />
           {resolved && <ResolvedReport resolved={resolved} onPick={setPicked} />}
@@ -213,4 +209,10 @@ export function BenchPage({ link }: { link: BenchLink }) {
       </Tabs>
     </div>
   );
+}
+
+/** How a set was made (René's details), read for the set « Edit set » opened. */
+function SetDetailsOf({ setId }: { setId: string }) {
+  const qs = useQuery({ queryKey: [...SETS_KEY, "set", setId], queryFn: () => setsApi.set(setId) });
+  return qs.data ? <SetDetails qs={qs.data} /> : null;
 }

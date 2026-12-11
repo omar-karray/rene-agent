@@ -689,7 +689,9 @@ def test_a_set_is_written_in_the_background_listed_and_its_threads_noted(client:
     assert {g["id"] for g in options["groups"]} == {t["group"] for t in options["tools"]}
     assert options["provider"] == "local" and "available" not in options
 
-    started = client.post("/console/question-sets", json={"size": 5, "seed": 1, "instruction": "en réunion"})
+    started = client.post(
+        "/console/question-sets", json={"settings": {"size": 5, "seed": 1, "instruction": "en réunion"}}
+    )
     assert started.status_code == 202
     set_id = started.json()["set"]
     job = _wait(client)
@@ -713,7 +715,7 @@ def test_a_set_is_written_in_the_background_listed_and_its_threads_noted(client:
 
 
 def test_the_owner_renames_a_set_or_clears_its_title(client: TestClient) -> None:
-    set_id = client.post("/console/question-sets", json={"size": 2, "seed": 1}).json()["set"]
+    set_id = client.post("/console/question-sets", json={"settings": {"size": 2, "seed": 1}}).json()["set"]
     _wait(client)
     assert client.get("/console/question-sets/sets").json()[0]["title"] == "Statut des demandes et des thèmes"
 
@@ -730,10 +732,10 @@ def test_the_owner_renames_a_set_or_clears_its_title(client: TestClient) -> None
 
 def test_a_set_waits_for_a_pipeline_run(client: TestClient) -> None:
     app.dependency_overrides[get_pipeline_runners] = lambda: [Busy("analyze")]
-    refused = client.post("/console/question-sets", json={"size": 3})
+    refused = client.post("/console/question-sets", json={"settings": {"size": 3}})
     assert refused.status_code == 409 and "analyze" in refused.json()["detail"]
     app.dependency_overrides[get_pipeline_runners] = lambda: []
-    assert client.post("/console/question-sets", json={"size": 41}).status_code == 422
+    assert client.post("/console/question-sets", json={"settings": {"size": 41}}).status_code == 422
 
 
 # ── Import (TC.25, ADR-083) ─────────────────────────────────────────────────────────────────────────
@@ -982,14 +984,16 @@ def test_the_options_list_the_categories_and_a_set_records_its_own(client: TestC
     assert options["defaults"]["categories"] is None
 
     post = "/console/question-sets"
-    assert client.post(post, json={"size": 3, "categories": ["weather"]}).status_code == 422
-    off = client.post(post, json={"size": 3, "layers": {"wiki": 3}, "categories": ["backlog"]})
+    assert client.post(post, json={"settings": {"size": 3, "categories": ["weather"]}}).status_code == 422
+    off = client.post(post, json={"settings": {"size": 3, "layers": {"wiki": 3}, "categories": ["backlog"]}})
     assert off.status_code == 422 and "wiki" in str(off.json()["detail"])
-    alone = client.post(post, json={"size": 2, "layers": {"objects": 2}, "categories": ["conversation"]})
+    alone = client.post(
+        post, json={"settings": {"size": 2, "layers": {"objects": 2}, "categories": ["conversation"]}}
+    )
     assert alone.status_code == 422 and "follow_ups" in str(alone.json()["detail"])
 
     body = {"size": 3, "layers": {"safety": 1, "backlog": 2}, "categories": ["safety", "backlog"], "seed": 1}
-    set_id = client.post(post, json=body).json()["set"]
+    set_id = client.post(post, json={"settings": body}).json()["set"]
     assert _wait(client)["error"] is None
     whole = client.get(f"/console/question-sets/sets/{set_id}").json()
     assert whole["settings"]["categories"] == ["backlog", "safety"]  # the set says how it was made

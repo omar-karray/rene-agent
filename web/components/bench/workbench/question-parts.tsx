@@ -2,11 +2,11 @@
 
 import type { LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { READ_ONLY_TITLE } from "@/lib/account";
 import { turnIn, type Slot, type WorkQuestion } from "@/lib/bench-workbench";
 import { useCanAct } from "@/app/console/_components/can-act";
 import type { AnswerStatus, Turn } from "../api";
+import { ActionHint } from "../action-hint";
 import { BENCH } from "../dictionary";
 
 /* What the question's row (`question-card.tsx`) and its side panel (`question-panel.tsx`) share. */
@@ -42,7 +42,7 @@ export function askedIn(question: WorkQuestion, slot: Slot, session: PaneSession
   return session.mode === "conversation" ? turnIn(chat.turns, session.conversation) !== null : chat.attempts > 0;
 }
 
-/** An icon button with its words in a tooltip and its aria-label. */
+/** An icon button with its words in the bench's hint (what it does, or why it cannot) and its aria-label. */
 export function IconAction({
   icon: Icon,
   label,
@@ -58,28 +58,20 @@ export function IconAction({
 }) {
   const canAct = useCanAct();
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        {/* A span keeps the tooltip on a disabled button, which gets no pointer events. */}
-        <span className="inline-flex">
-          <Button
-            type="button"
-            size="icon-xs"
-            variant="ghost"
-            aria-label={label}
-            disabled={disabled || !canAct}
-            onClick={(e) => {
-              e.stopPropagation();
-              onClick();
-            }}
-          >
-            <Icon aria-hidden />
-          </Button>
-        </span>
-      </TooltipTrigger>
-      <TooltipContent side="bottom" className="max-w-72">
-        {canAct ? hint : READ_ONLY_TITLE}
-      </TooltipContent>
-    </Tooltip>
+    <ActionHint hint={hint} why={canAct ? null : READ_ONLY_TITLE} wrap>
+      <Button
+        type="button"
+        size="icon-xs"
+        variant="ghost"
+        aria-label={label}
+        disabled={disabled || !canAct}
+        onClick={(e) => {
+          e.stopPropagation();
+          onClick();
+        }}
+      >
+        <Icon aria-hidden />
+      </Button>
+    </ActionHint>
   );
 }

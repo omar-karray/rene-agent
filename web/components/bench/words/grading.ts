@@ -4,7 +4,6 @@ export const grading = {
   evaluation: "Evaluation",
   gradeButton: (value: number, label: string, current: boolean) =>
     `${value} · ${label}${current ? " (click again to clear)" : ""}`,
-  keysHint: "Keys 1 to 5 grade the focused answer; the grade clicked again clears it",
   notAnswered: "Not answered (the turn never got its chance): ask it again, then grade it",
   comment: "comment",
   commentLabel: "Comment on this answer",

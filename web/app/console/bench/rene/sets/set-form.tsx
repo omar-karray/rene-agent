@@ -1,8 +1,8 @@
 "use client";
 
-import { Dices, LoaderCircle, Sparkles } from "lucide-react";
-import { useState } from "react";
-import { GEN_ACTION, GenLabel, GenModelChip } from "@/components/generated";
+import { Dices } from "lucide-react";
+import { useEffect, useState } from "react";
+import { GenLabel } from "@/components/generated";
 import { RunProgress, type RunProgressText } from "@/components/run-progress";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,7 @@ import type { Category, Job, Layer, Options, SetSettings } from "./api";
 import { countOf, dealCounts, jobSummary, needsFollowUps, servedLayers, withinServed } from "./aim";
 import { CategoryFilter, Field, LayerSliders, SubjectPicker, ToolFilter } from "./aim-controls";
 import { RENE_SETS } from "./words";
+import { ActionHint } from "@/components/bench/action-hint";
 
 const W = RENE_SETS.generator;
 const SEED_MAX = 2 ** 31 - 1;
@@ -48,10 +49,10 @@ export function blockedReason(
   return null;
 }
 
-/** The generator's last run: its set, its state, its five steps live. */
-function JobProgress({ job }: { job: Job }) {
+/** The generator's last run: its set, its state, its five steps live (the generator modal's progress). */
+export function JobProgress({ job }: { job: Job }) {
   return (
-    <div className="space-y-3 border-t bg-muted/20 px-4 py-3">
+    <div className="space-y-3 rounded-lg border bg-muted/20 px-4 py-3">
       <div className="flex flex-wrap items-center gap-2 text-xs">
         <span className="font-mono font-medium">{job.set}</span>
         {job.running && <GenLabel className="animate-pulse">{W.job.running}</GenLabel>}
@@ -72,26 +73,25 @@ function JobProgress({ job }: { job: Job }) {
   );
 }
 
+/** What René's inputs say now: the settings the generator takes, and why they cannot send (null: they can). */
+export type SetFormState = { settings: SetSettings; blocked: string | null };
+
 /*
- * René's generator form (lane F, TC.26: the set aimed four ways that intersect, golden categories as chips, layers as
- * sliders with « Auto » and « None » presets, tools, subjects; then the follow-ups, the PO's instruction and the seed)
- * and the live progress of the set (the graph's five steps, the last but one its title, polled from
- * `GET /console/question-sets/job` by the page). The sliders are counts: the form sends them with their total as
- * `size`, so the API deals them exactly. One set at a time: the API refuses a second with 409. It sits in the bench's
- * generator card (`components/bench/sets/generator-card.tsx`).
+ * René's generator inputs (lane F, TC.26: the set aimed four ways that intersect, golden categories as chips, layers
+ * as sliders with « Auto » and « None » presets, tools, subjects; then the follow-ups, the PO's instruction and the
+ * seed), inside the bench's generator modal (`components/bench/sets/generator-dialog.tsx`, round 4), which adds the
+ * model, its parameters, the folder, the prompt preview and « Generate ». The sliders are counts: the settings carry
+ * them with their total as `size`, so the API deals them exactly. Each change is told to the modal (`onChange`).
  */
 export function SetForm({
   options,
-  job,
-  starting,
-  error,
-  onStart,
+  running,
+  onChange,
 }: {
   options: Options;
-  job: Job | undefined;
-  starting: boolean;
-  error: string | null;
-  onStart: (settings: SetSettings) => void;
+  /** A set is being written now (one at a time). */
+  running: boolean;
+  onChange: (state: SetFormState) => void;
 }) {
   const canAct = useCanAct();
   const [s, setS] = useState<SetSettings>(options.defaults);
@@ -99,7 +99,6 @@ export function SetForm({
   const [counts, setCounts] = useState<Record<Layer, number>>(() => dealCounts(options.layers, options.defaults.size));
   const size = countOf(counts);
   const total = size + s.follow_ups;
-  const running = starting || job?.running === true || options.running;
   const served = servedLayers(options.categories, s.categories);
   const conversation = needsFollowUps(options.categories, s.categories);
   // Picking categories holds the layers none of them serves at 0; conversation raises the follow-ups from 0 to 1.
@@ -110,25 +109,22 @@ export function SetForm({
   };
   const length = s.instruction?.length ?? 0;
   const blocked = blockedReason(options, { canAct, size, followUps: s.follow_ups, conversation, instruction: length, running });
+  const settings: SetSettings = { ...s, size, layers: withinServed(counts, served) };
+  const told = JSON.stringify({ settings, blocked });
+  // The modal holds what the inputs say: told on each change (a prop's callback, not this form's state).
+  useEffect(() => {
+    onChange(JSON.parse(told) as SetFormState);
+  }, [told]); // eslint-disable-line react-hooks/exhaustive-deps -- `onChange` is the modal's setter, `told` all it reads
 
   return (
-    <section className="rounded-xl border bg-background" aria-label={W.title}>
-      <header className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b px-4 py-3">
-        <h2 className="text-sm font-semibold">{W.heading}</h2>
+    <section className="rounded-lg border bg-background" aria-label={W.title}>
+      <header className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b px-4 py-2">
+        <h3 className="text-sm font-medium">{W.heading}</h3>
         <p className="text-xs text-muted-foreground">{W.intro}</p>
-        <span className="ml-auto flex items-center gap-2 text-xs text-muted-foreground">
-          {W.writesWith}
-          <GenModelChip provider={options.provider} model={options.model} />
-        </span>
+        <span className="ml-auto text-xs text-muted-foreground tabular-nums">{W.total(total)}</span>
       </header>
 
-      <form
-        className="grid gap-x-6 gap-y-4 p-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (!blocked) onStart({ ...s, size, layers: withinServed(counts, served) });
-        }}
-      >
+      <div className="grid gap-x-6 gap-y-4 p-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <div className="space-y-4">
           <CategoryFilter categories={options.categories} value={s.categories ?? null} onChange={pickCategories} />
           <LayerSliders
@@ -157,17 +153,18 @@ export function SetForm({
                   onChange={(e) => set({ seed: Math.min(Math.max(Math.trunc(e.target.valueAsNumber) || 0, 0), SEED_MAX) })}
                   className="h-8 tabular-nums"
                 />
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon"
-                  className="size-8 shrink-0"
-                  title={W.randomSeed}
-                  aria-label={W.randomSeed}
-                  onClick={() => set({ seed: Math.floor(Math.random() * 100_000) })}
-                >
-                  <Dices aria-hidden />
-                </Button>
+                <ActionHint hint={W.randomSeed}>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    className="size-8 shrink-0"
+                    aria-label={W.randomSeed}
+                    onClick={() => set({ seed: Math.floor(Math.random() * 100_000) })}
+                  >
+                    <Dices aria-hidden />
+                  </Button>
+                </ActionHint>
               </span>
             </Field>
             <Field label={W.instruction(length, options.max_instruction)} hint={W.instructionHint}>
@@ -195,18 +192,9 @@ export function SetForm({
               </button>
             ))}
           </div>
-          <div className="mt-auto flex flex-wrap items-center gap-3 border-t pt-3">
-            <Button type="submit" disabled={blocked !== null} className={GEN_ACTION}>
-              {running ? <LoaderCircle className="animate-spin" aria-hidden /> : <Sparkles aria-hidden />}
-              {W.submit(total)}
-            </Button>
-            <p className="text-xs text-muted-foreground">{blocked ?? W.writes}</p>
-          </div>
-          {error && <p className="text-xs text-bad">{error}</p>}
+          <p className="mt-auto text-xs text-muted-foreground">{W.writes}</p>
         </div>
-      </form>
-
-      {job?.set && <JobProgress job={job} />}
+      </div>
     </section>
   );
 }

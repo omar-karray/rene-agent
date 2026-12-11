@@ -440,7 +440,7 @@ def recordings(found: ThreadRead) -> tuple[ReneRecordings, FakeThreads, list[int
     return ReneRecordings(threads=threads, facts=facts), threads, reads
 
 
-def test_a_pasted_thread_id_is_written_as_a_set_in_the_folder_with_no_model_call(tmp_path: Path) -> None:
+def test_a_pasted_thread_id_is_read_as_a_set_with_no_model_call_and_nothing_written(tmp_path: Path) -> None:
     recorder, threads, reads = recordings(read())
     qs, notes = asyncio.run(recorder.thread_set(f" {THREAD} ", tmp_path, T0))
 
@@ -448,7 +448,7 @@ def test_a_pasted_thread_id_is_written_as_a_set_in_the_folder_with_no_model_call
     assert (
         qs.provider == THREAD_PROVIDER and qs.from_thread is not None and qs.from_thread.thread_id == THREAD
     )
-    assert read_set(tmp_path, qs.set) == qs  # the file, written
+    assert list(tmp_path.glob("qs-*.yaml")) == []  # the core writes it, once the PO names it
     assert qs.questions[1].recorded is not None
     assert qs.questions[1].recorded.answer == "La demande [REQ-224](REQ-224) concerne 4 comptes."
     assert [(r.question_id, r.turn) for r in recorder.kept(qs, 5)] == [("t01", 1), ("t02", 2), ("t03", 3)]
@@ -476,5 +476,6 @@ def test_a_refusal_says_its_status_and_writes_nothing_nor_reads_the_state(
 def test_two_sets_of_one_thread_get_two_ids(tmp_path: Path) -> None:
     recorder, _, _ = recordings(read())
     first, _ = asyncio.run(recorder.thread_set(THREAD, tmp_path, T0))
+    write_set(tmp_path, first)  # the core wrote the first
     second, _ = asyncio.run(recorder.thread_set(THREAD, tmp_path, T0))
-    assert first.set != second.set and len(list(tmp_path.glob("qs-*.yaml"))) == 2
+    assert first.set != second.set

@@ -2,6 +2,7 @@
 
 import type { KeyboardEvent } from "react";
 import { cn } from "@/lib/utils";
+import { ActionHint } from "../action-hint";
 
 /** What the save keys do in a field the bench saves: Cmd/Ctrl+Enter saves now, Esc goes back to the saved text. Shared
  * by the comment and the question's notes. */
@@ -43,10 +44,10 @@ export function CommentField({
   className?: string;
 }) {
   return (
+    <ActionHint hint={title ?? null}>
     <input
       value={value}
       readOnly={readOnly}
-      title={title}
       onChange={(e) => onChange(e.target.value)}
       onBlur={onCommit}
       onKeyDown={saveKeys(onCommit, onRevert)}
@@ -59,5 +60,6 @@ export function CommentField({
         className,
       )}
     />
+    </ActionHint>
   );
 }

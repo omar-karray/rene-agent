@@ -27,6 +27,7 @@ import {
 } from "@/lib/bench-selection";
 import { benchApi } from "../api";
 import { BENCH } from "../dictionary";
+import { ActionHint } from "../action-hint";
 
 const W = BENCH.workbench.selection;
 
@@ -100,9 +101,11 @@ export function SelectionBar({
       <div className="flex min-h-7 flex-wrap items-center gap-x-2 gap-y-1">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button size="xs" variant="outline" disabled={panes.length === 0 || read.some((r) => !r.data)} title={W.selectHint}>
-              <ListFilter aria-hidden /> {W.select} <ChevronDown aria-hidden />
-            </Button>
+            <ActionHint hint={W.selectHint} wrap>
+              <Button size="xs" variant="outline" disabled={panes.length === 0 || read.some((r) => !r.data)}>
+                <ListFilter aria-hidden /> {W.select} <ChevronDown aria-hidden />
+              </Button>
+            </ActionHint>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" className="min-w-72">
             <DropdownMenuLabel className="text-[11px] font-normal text-muted-foreground">{W.presetsHead}</DropdownMenuLabel>
@@ -120,26 +123,31 @@ export function SelectionBar({
             if (selection.text.trim()) typed.mutate(selection.text.trim());
           }}
         >
-          <input
-            value={selection.text}
-            onChange={(e) => {
-              typed.reset();
-              onSelection({ ...selection, text: e.target.value });
-            }}
-            placeholder={W.placeholder}
-            aria-label={W.field}
-            aria-invalid={typed.isError}
-            title={W.fieldHint}
-            className="h-6 w-full rounded border bg-background px-1.5 font-mono text-[11px] outline-none focus-visible:ring-2 focus-visible:ring-ring/50 aria-invalid:border-bad"
-          />
+          <ActionHint hint={W.fieldHint}>
+            <input
+              value={selection.text}
+              onChange={(e) => {
+                typed.reset();
+                onSelection({ ...selection, text: e.target.value });
+              }}
+              placeholder={W.placeholder}
+              aria-label={W.field}
+              aria-invalid={typed.isError}
+              className="h-6 w-full rounded border bg-background px-1.5 font-mono text-[11px] outline-none focus-visible:ring-2 focus-visible:ring-ring/50 aria-invalid:border-bad"
+            />
+          </ActionHint>
         </form>
-        <span className="shrink-0 text-muted-foreground tabular-nums" aria-live="polite" title={cells.length ? W.whereHint : undefined}>
-          {W.summary(n.total, n.a, n.b)}
-        </span>
+        <ActionHint hint={cells.length ? W.whereHint : undefined}>
+          <span className="shrink-0 text-muted-foreground tabular-nums" aria-live="polite">
+            {W.summary(n.total, n.a, n.b)}
+          </span>
+        </ActionHint>
         {cells.length > 0 && (
-          <Button size="icon-xs" variant="ghost" aria-label={W.clear} title={W.clear} onClick={() => onSelection(NO_SELECTION)}>
-            <X aria-hidden />
-          </Button>
+          <ActionHint hint={W.clear}>
+            <Button size="icon-xs" variant="ghost" aria-label={W.clear} onClick={() => onSelection(NO_SELECTION)}>
+              <X aria-hidden />
+            </Button>
+          </ActionHint>
         )}
       </div>
       {error && <p className="text-bad">{error.message}</p>}
@@ -161,10 +169,12 @@ function PresetRow({
   const choices: (SelectionSlot | null)[] = slots.length > 1 ? [null, ...slots] : slots;
   return (
     <div className="flex items-center gap-1 px-2 py-0.5">
-      <span className="flex-1 text-xs" title={preset.pending ? W.busyHint(preset.pending) : undefined}>
-        {preset.label}
-        {preset.pending > 0 && <span className="text-muted-foreground"> · {W.busy(preset.pending)}</span>}
-      </span>
+      <ActionHint hint={preset.pending ? W.busyHint(preset.pending) : undefined}>
+        <span className="flex-1 text-xs">
+          {preset.label}
+          {preset.pending > 0 && <span className="text-muted-foreground"> · {W.busy(preset.pending)}</span>}
+        </span>
+      </ActionHint>
       {choices.map((slot) => {
         const n = presetCount(preset, slot);
         return (

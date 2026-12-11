@@ -4,7 +4,8 @@ The core stores a question's layer, safety case, skill, screen and selected obje
 settings and state as mappings (ADR-120). René gives them meaning:
 
 - `check_set`: a set file's data against his vocabularies (the eval's layers, his safety cases and skills,
-  the app's pages, a selected object as a typed key of a record type), his generator's settings
+  the app's pages, a selected object as a typed key of a record type, the types an expected cite names), his
+  generator's settings
   (`SetSettings`) and his thread ids (`chat-` and 32 hex digits). The port's `check_set`: an import names
   these problems beside the format's.
 - `screen`: the page context the bench sends with a question, as the app sends the screen it is asked from.
@@ -19,7 +20,7 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 from app.assistant.graph.state import Page, PageContext
-from app.assistant.refs import RECORD_TYPES, RefError, parse_ref
+from app.assistant.refs import RECORD_TYPES, ObjectType, RefError, parse_ref
 from app.assistant.turn import CHAT_PREFIX
 from app.bench.sets.importing import error_lines
 from app.bench.sets.model import SetQuestion
@@ -58,6 +59,18 @@ def valid_thread_id(value: str) -> str:
 # ── The check (the port's `check_set`) ──────────────────────────────────────────────────────────────
 
 
+class _Cite(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    type: ObjectType  # a type René's answers cite (an import or « Edit set » naming another is refused)
+
+
+class _Expected(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    cites: list[_Cite] = Field(default_factory=list)
+
+
 class _Words(BaseModel):
     """What René reads in a question, typed; the rest is the format's (ignored here)."""
 
@@ -69,6 +82,7 @@ class _Words(BaseModel):
     page: Page | None = None
     selected: str | None = None
     thread_id: str | None = None  # the chat thread the PO asked it in
+    expected: _Expected | None = None
 
     @field_validator("thread_id")
     @classmethod

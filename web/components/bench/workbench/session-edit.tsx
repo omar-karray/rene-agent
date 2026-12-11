@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { benchApi, type Session } from "../api";
 import { BENCH } from "../dictionary";
+import { ActionHint } from "../action-hint";
 
 const W = BENCH.workbench.sessionEdit;
 
@@ -41,25 +42,26 @@ export function SessionEdit({
   };
   return (
     <span className="flex min-w-0 flex-1 flex-col">
-      <Input
-        autoFocus
-        value={value}
-        maxLength={field === "name" ? 120 : 500}
-        onChange={(e) => setValue(e.target.value)}
-        onBlur={commit}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") e.currentTarget.blur();
-          if (e.key === "Escape") {
-            e.preventDefault();
-            onDone();
-          }
-        }}
-        aria-label={field === "name" ? W.name : W.description}
-        placeholder={field === "name" ? W.namePlaceholder : W.descriptionPlaceholder}
-        title={W.hint}
-        aria-invalid={save.isError}
-        className={cn("h-7 min-w-40 flex-1 px-2 text-xs md:text-xs", field === "name" && "font-mono")}
-      />
+      <ActionHint hint={W.hint}>
+        <Input
+          autoFocus
+          value={value}
+          maxLength={field === "name" ? 120 : 500}
+          onChange={(e) => setValue(e.target.value)}
+          onBlur={commit}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") e.currentTarget.blur();
+            if (e.key === "Escape") {
+              e.preventDefault();
+              onDone();
+            }
+          }}
+          aria-label={field === "name" ? W.name : W.description}
+          placeholder={field === "name" ? W.namePlaceholder : W.descriptionPlaceholder}
+          aria-invalid={save.isError}
+          className={cn("h-7 min-w-40 flex-1 px-2 text-xs md:text-xs", field === "name" && "font-mono")}
+        />
+      </ActionHint>
       {save.error && <span className="text-[11px] text-bad">{save.error.message}</span>}
     </span>
   );
