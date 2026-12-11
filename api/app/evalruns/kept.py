@@ -284,6 +284,7 @@ READERS: Mapping[str, Callable[[Body], Kept]] = {
     **{f"prioritization.{k}": prioritization for k in ("assess", "moscow", "explain")},
     **{f"stories.{k}": stories for k in ("draft", "critic", "estimate")},
     "assistant.intent": assistant,
+    "assistant.phrasing": assistant,
 }
 
 

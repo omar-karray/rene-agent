@@ -17,6 +17,7 @@ from langchain_core.messages import AIMessage
 from app.assistant.intent import PROMPT, Reading
 from app.assistant.tools.readers.simulate import SimulateRankingArgs
 from app.core.llm import LLMRouter
+from app.evalruns.kinds import kind_of
 from tests.assistant.support.chat import ENV
 from tests.support import paths
 from tests.support.fakes import ScriptedToolModel
@@ -211,3 +212,55 @@ def test_a_provider_lost_ends_the_run_with_its_reason(run: ModuleType, cases: di
 
     assert stopped is not None and "ConnectionError" in stopped
     assert len(items) == 1 and "error" in items[0]
+
+
+# ── The phrasing set (rev 2, layer 0's L1.3), run by the same reader ─────────────────────────────────
+
+
+def test_the_phrasing_set_loads_with_the_action_each_message_asks(run: ModuleType) -> None:
+    phrasing = run.load_cases(run.PHRASING)
+
+    assert len(phrasing) >= 40 and all(c.action for c in phrasing)
+    assert {c.kind for c in phrasing} <= {"change", "question", "what_if", "docs"}
+    assert all(c.action is None for c in run.load_cases())  # the intent set labels no action
+
+
+def test_the_summary_counts_the_intent_per_action_when_the_cases_name_one(run: ModuleType) -> None:
+    def item(case_id: str, action: str | None, read: str) -> dict[str, Any]:
+        row = {
+            "round": 1,
+            "id": case_id,
+            "expected": "change",
+            "kind": read,
+            "kind_ok": read == "change",
+            "source": "model",
+            "simulation": None,
+            "slots_ok": None,
+            "route_ok": True,
+            "fallback": None,
+            "passed": read == "change",
+            "seconds": 1.0,
+            "attempts": 1,
+            "refused": None,
+        }
+        return row if action is None else row | {"action": action}
+
+    labelled = [
+        item("a", "draft_story", "change"),
+        item("b", "draft_story", "question"),
+        item("c", "rename", "change"),
+    ]
+    summary = run.summarize(labelled, [None])
+
+    assert summary["per_action"] == {
+        "draft_story": {"found": 1, "total": 2, "rate": 0.5},
+        "rename": {"found": 1, "total": 1, "rate": 1.0},
+    }
+    assert "per_action" not in run.summarize([item("a", None, "change")], [None])
+
+
+def test_the_phrasing_flag_is_a_kind_of_its_own_in_the_catalogue(run: ModuleType) -> None:
+    kind = kind_of("assistant.phrasing")
+    assert kind.script == "evals/intent/run.py" and kind.args == ("--phrasing",)
+    assert kind.cases_file == "evals/intent/phrasing.yaml"
+    assert ROOT / kind.cases_file == run.PHRASING

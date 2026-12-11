@@ -886,7 +886,7 @@ def test_the_kinds_the_runners_record_are_the_catalogue_s() -> None:
         "evals/match.py": {"match.{args.variant}"},
         "evals/prioritization/run.py": {"prioritization.{args.kind}"},
         "evals/stories/run.py": {"stories.{args.kind}"},
-        "evals/intent/run.py": {"assistant.intent"},
+        "evals/intent/run.py": {"assistant.intent", "assistant.phrasing"},
     }
     for script, kinds in named.items():
         text = (REPO / script).read_text(encoding="utf-8")

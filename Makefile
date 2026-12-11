@@ -18,7 +18,7 @@ env_value = $(shell grep -m1 '^$(1)=' .env 2>/dev/null | cut -d= -f2-)
         test lint lint-api lint-web docs docs-build docs-lint docs-deploy method-docs \
         cadenza cadenza-build cadenza-deploy \
         seed ingest analysis analysis-read analysis-ground reanalyze studio e2e eval eval-prioritization eval-stories eval-grounding eval-match eval-import eval-baseline \
-        eval-assistant eval-intent bench-resolve eval-analysis sweep-themes \
+        eval-assistant eval-intent eval-phrasing bench-resolve eval-analysis sweep-themes \
         demo-bake demo-reset \
         clean nuke
 
@@ -344,6 +344,12 @@ eval-stories: ## Stories' model steps: make eval-stories PROVIDER=local|mistral 
 eval-intent: ## René's intent read (router): make eval-intent PROVIDER=local|mistral [REPEAT=3] [LIMIT=n]
 	@test -n "$(PROVIDER)" || { echo "usage: make eval-intent PROVIDER=local|mistral [REPEAT=n] [LIMIT=n]"; exit 2; }
 	$(call eval_kept,assistant.intent,evals/runs,--provider $(PROVIDER) $(if $(REPEAT),--repeat $(REPEAT)) $(if $(LIMIT),--limit $(LIMIT)),_$(PROVIDER))
+
+# Rev 2 (L1.3): the same read on the phrasing set (evals/intent/phrasing.yaml), the PO's typed style, the intent
+# counted per labelled action.
+eval-phrasing: ## René's intent read on the PO's typed style: make eval-phrasing PROVIDER=local|mistral [REPEAT=3] [LIMIT=n]
+	@test -n "$(PROVIDER)" || { echo "usage: make eval-phrasing PROVIDER=local|mistral [REPEAT=n] [LIMIT=n]"; exit 2; }
+	$(call eval_kept,assistant.phrasing,evals/runs,--provider $(PROVIDER) $(if $(REPEAT),--repeat $(REPEAT)) $(if $(LIMIT),--limit $(LIMIT)),_$(PROVIDER))
 
 eval-grounding: ## Grounding retrieval on gold pairs (embeddings only, no LLM call): recall@k, MRR, the floor
 	$(call eval_kept,analysis.grounding,evals/runs,,)

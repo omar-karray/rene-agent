@@ -2,6 +2,12 @@
 
     make eval-intent PROVIDER=local [REPEAT=3] [LIMIT=n]
     make eval-intent PROVIDER=mistral
+    make eval-phrasing PROVIDER=local [REPEAT=3]
+
+`--phrasing` reads `phrasing.yaml` instead (rev 2, lane L1.3): the PO's typed style, typos and all, each
+message labelled with the action René must take; recorded as `assistant.phrasing`. The reader returns no
+action, so the intent is what is scored, counted per labelled action too (`per_action`): a change typed
+badly must still read as a change before any tool can follow.
 
 Each case of `cases.yaml` (a message, her message before, her selection, the keys code resolved, the intent
 expected and, for a what-if, `simulate_ranking`'s arguments) is read through the **production** read
@@ -69,6 +75,7 @@ from app.evalruns.record import recorded, run_main
 
 ROOT = Path(__file__).resolve().parents[2]
 CASES = Path(__file__).resolve().with_name("cases.yaml")
+PHRASING = CASES.with_name("phrasing.yaml")
 PROVIDERS: tuple[ModelProvider, ...] = ("local", "mistral")
 EXPECTED_ROUTE: Mapping[str, Route] = {"what_if": "simulation", "docs": "docs"}  # anything else: the agent
 KEYS = re.compile(r"\b(?:REQ|TH|FB|US)-\d+\b")
@@ -88,6 +95,7 @@ class Case:
     before: str | None
     selection: ObjectRef | None
     designated: tuple[ObjectRef, ...]
+    action: str | None = None  # the phrasing set's label (what René must do); not read by the reader
 
     def asked(self) -> Asked:
         page = None
@@ -130,6 +138,7 @@ def _case(raw: Mapping[str, Any]) -> Case:
         before=raw.get("before"),
         selection=None if selection is None else parse_ref(str(selection)),
         designated=tuple(dict.fromkeys(parse_ref(k) for k in keys)),
+        action=None if raw.get("action") is None else str(raw["action"]),
     )
 
 
@@ -203,11 +212,16 @@ def summarize(items: Sequence[Mapping[str, Any]], tokens: Sequence[Tokens | None
         mine = [i for i in answered if i["expected"] == kind]
         found = sum(bool(i["kind_ok"]) for i in mine)
         per_kind[kind] = {"found": found, "total": len(mine), "rate": rate(found, len(mine))}
+    per_action: dict[str, dict[str, Any]] = {}
+    for action in sorted({str(i["action"]) for i in answered if i.get("action") is not None}):
+        mine = [i for i in answered if i.get("action") == action]
+        found = sum(bool(i["kind_ok"]) for i in mine)
+        per_action[action] = {"found": found, "total": len(mine), "rate": rate(found, len(mine))}
     what_ifs = [i for i in answered if i["slots_ok"] is not None]
     by_model = [i for i in answered if i["source"] == "model"]
     seconds = [float(i["seconds"]) for i in by_model if i["seconds"] is not None]
     calls = sum(int(i["attempts"] or 0) for i in by_model)
-    return {
+    summary: dict[str, Any] = {
         "cases": len({i["id"] for i in items}),
         "answered": len(answered),
         "failed": len(items) - len(answered),
@@ -241,6 +255,9 @@ def summarize(items: Sequence[Mapping[str, Any]], tokens: Sequence[Tokens | None
             "tokens": total_tokens(tokens),
         },
     }
+    if per_action:  # the phrasing set: the intent per action it labels
+        summary["per_action"] = per_action
+    return summary
 
 
 # ── Running ─────────────────────────────────────────────────────────────────────────────────────────
@@ -265,7 +282,9 @@ async def run_cases(
     tokens: list[Tokens | None] = []
     for round_no in range(1, repeat + 1):
         for case in cases:
-            head = {"round": round_no, "id": case.id}
+            head: dict[str, Any] = {"round": round_no, "id": case.id}
+            if case.action is not None:
+                head["action"] = case.action
             try:
                 reading = await read(router, case.asked())
             except LLMUnavailable as e:
@@ -286,12 +305,15 @@ async def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--provider", required=True, choices=PROVIDERS)
     parser.add_argument("--repeat", type=int, default=1, help="rounds over the set (stability)")
     parser.add_argument("--limit", type=int, help="the first n cases")
+    parser.add_argument("--phrasing", action="store_true", help="the phrasing set (phrasing.yaml) instead")
     args = parser.parse_args(argv)
     if args.repeat < 1 or (args.limit is not None and args.limit < 1):
         parser.error("--repeat and --limit are at least 1")
     provider = cast(ModelProvider, args.provider)
 
-    cases = load_cases()[: args.limit]  # a case the tool would refuse stops here, before any call
+    cases = load_cases(PHRASING if args.phrasing else CASES)[
+        : args.limit
+    ]  # a case the tool would refuse stops here, before any call
     router = eval_router(provider)
     health = await check_health(router.configs[provider])
     if health.status != "ok":
@@ -301,16 +323,21 @@ async def main(argv: list[str] | None = None) -> int:
     model = router.configs[provider].model
     params = {"repeat": args.repeat, "limit": args.limit}
     async with recorded(
-        "assistant.intent", provider=provider, model=model, prompts=[PROMPT.ref], params=params
+        "assistant.phrasing" if args.phrasing else "assistant.intent",
+        provider=provider,
+        model=model,
+        prompts=[PROMPT.ref],
+        params=params,
     ) as rec:
-        say(f"intent · {provider} ({model}) · {PROMPT.ref} · {len(cases)} cases x {args.repeat}")
+        name = "phrasing" if args.phrasing else "intent"
+        say(f"{name} · {provider} ({model}) · {PROMPT.ref} · {len(cases)} cases x {args.repeat}")
         started = time.monotonic()
         items, tokens, stopped = await run_cases(router, cases, args.repeat)
         summary = summarize(items, tokens)
         if stopped is not None:
             summary["stopped"] = stopped
         body = {
-            "kind": "intent",
+            "kind": "phrasing" if args.phrasing else "intent",
             "provider": provider,
             "model": model,
             "prompt": PROMPT.ref,

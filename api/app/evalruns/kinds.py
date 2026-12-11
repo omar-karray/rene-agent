@@ -470,6 +470,29 @@ KINDS: tuple[Kind, ...] = (
         limit=True,
         cases_file="evals/intent/cases.yaml",
     ),
+    Kind(
+        id="assistant.phrasing",
+        group="Assistant",
+        title="Intent read on the PO's typed style",
+        measures="The same `read_intent` on the phrasing set (rev 2, L1.3): messages typed as the PO types "
+        "them (no accents, « stp », « pr », « storie »), each labelled with the action René must take. The "
+        "intent right overall and per labelled action: a request typed badly must still read as a change.",
+        cost="at most 1 model call per case per round (code reads some with none; a retry is a second call)",
+        script="evals/intent/run.py",
+        args=("--phrasing",),
+        exports=RUNS,
+        make="make eval-phrasing PROVIDER={provider} REPEAT={repeat} LIMIT={limit}",
+        headlines=(
+            Headline("accuracy", "intent right"),
+            Headline("fallback_rate", "fell back to the agent", better="lower"),
+            Headline("latency.mean_s", "seconds per model read", "number", "lower"),
+            _STABILITY,
+        ),
+        case_ok=_flag("passed"),
+        repeat=True,
+        limit=True,
+        cases_file="evals/intent/phrasing.yaml",
+    ),
 )
 BY_ID: Mapping[str, Kind] = {k.id: k for k in KINDS}
 
