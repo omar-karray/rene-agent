@@ -5,7 +5,7 @@
 import type {
   ChangeVia,
   ChangeView,
-  DecisionAction,
+  Decision,
   Fate,
   OperationArgs,
   Preview,
@@ -13,7 +13,7 @@ import type {
   TargetType,
 } from "./changes";
 import { parseAccount, type Account } from "./account";
-import type { GuidedAction, GuidedView } from "./guided";
+import type { CardAnswer, GuidedView } from "./guided";
 import { formatKey } from "./keys";
 import { parseHealth, type HealthReport, type LlmHealth, type StorageBackend, type StorageHealth } from "./health";
 import type { PlanView, PreviewRequest, PreviewView, RationaleView } from "./plan";
@@ -192,9 +192,12 @@ export const api = {
     request<ChangeView>(`/changes/${entryId}/undo`, jsonBody("POST", { via })),
   /** A change René proposed in the chat. */
   proposal: (id: number) => request<ProposalView>(`/proposals/${id}`),
-  /** The PO's decision on it; `title` with `edit` only. A second decision answers the first. */
-  decideProposal: (id: number, action: DecisionAction, title?: string) =>
-    request<ProposalView>(`/proposals/${id}/decision`, jsonBody("POST", title === undefined ? { action } : { action, title })),
+  /**
+   * The PO's decision on it: `title` with `edit` only; `choice` (« Plus tard » / « Sans suite ») with `apply` only, on a
+   * card that takes a need out of its request. A second decision answers the first.
+   */
+  decideProposal: (id: number, decision: Decision) =>
+    request<ProposalView>(`/proposals/${id}/decision`, jsonBody("POST", decision)),
 
   /** « Analyser avec René » (P7): the session as the Flux panel shows it; no model call. */
   guided: () => request<GuidedView>("/analysis/guided"),
@@ -206,14 +209,11 @@ export const api = {
   startGuided: (first?: number) =>
     request<GuidedView>("/analysis/guided/start", first === undefined ? { method: "POST" } : jsonBody("POST", { first })),
   /**
-   * The PO's answer to the proposal on screen (`title` with `edit` only), then on to the next. An answer to another
-   * proposal moves nothing. 422: the title is refused; 409: a step is running.
+   * The PO's answer to the proposal on screen (`title` with `edit` only; `statement` / `kind` with `edit_need` only),
+   * then on to the next. An answer to another proposal moves nothing. 422: the title is refused; 409: a step is running.
    */
-  decideGuided: (proposalId: number, action: GuidedAction, title?: string) =>
-    request<GuidedView>(
-      "/analysis/guided/decision",
-      jsonBody("POST", title === undefined ? { proposal_id: proposalId, action } : { proposal_id: proposalId, action, title }),
-    ),
+  decideGuided: (proposalId: number, answer: CardAnswer | { action: "skip" | "stop" }) =>
+    request<GuidedView>("/analysis/guided/decision", jsonBody("POST", { proposal_id: proposalId, ...answer })),
   /** « Reprendre »: a paused session goes on where it stopped. */
   resumeGuided: () => request<GuidedView>("/analysis/guided/resume", { method: "POST" }),
 

@@ -140,8 +140,8 @@ export function ChatThread({
   });
   useEffect(() => registerSend?.((text) => latestSend.current(text)), [registerSend]);
 
-  /** A guided entry's button (TC.37): the PO's answer, as her message, with the step code runs. */
-  async function answerGuided(button: GuidedButton, said: string): Promise<void> {
+  /** A guided entry's button (TC.37): the PO's answer, as their message, with the step code runs (none: the words). */
+  async function answerGuided(button: GuidedButton | null, said: string): Promise<void> {
     if (running) return;
     stick.current = true;
     await assistant.send(said, context, llm.data ? usableChoice(llm.data, choice) : choice, button);

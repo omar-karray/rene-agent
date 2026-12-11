@@ -87,9 +87,17 @@ export type NeedKind = "feature" | "bug";
 export type BugStatus = "to_triage" | "to_fix" | "wont_fix";
 export type Severity = "S1" | "S2" | "S3";
 type NeedPart = { statement: string; quotes: string[] };
-/** `done` (rev 2, ADR-117 (5)): the PO made that very change on a page meanwhile, « déjà fait par vous ». */
-export type ProposalStatus = "waiting" | "applied" | "rejected" | "stale" | "done";
+/**
+ * `done` (rev 2, ADR-117 (5)): the PO made that very change on a page meanwhile, « déjà fait par vous ». `replaced`
+ * (rev 2 layer 4a, ADR-113): René's own card for that need took its place, « remplacée », never applied.
+ */
+export type ProposalStatus = "waiting" | "applied" | "rejected" | "stale" | "done" | "replaced";
 export type DecisionAction = "apply" | "edit" | "reject";
+/**
+ * The PO's decision on a proposal (`changes.service.Decision`): `title` with `edit` only; `choice` with `apply` only,
+ * on a card that takes a need out of its request (« Plus tard » / « Sans suite », the owner's decision 4).
+ */
+export type Decision = { action: DecisionAction; title?: string; choice?: NeedAside };
 
 /** A request or a theme as a change names it then: its key and its title. */
 export type Named = { key: string; title: string };

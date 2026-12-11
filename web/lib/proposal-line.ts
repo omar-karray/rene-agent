@@ -1,7 +1,87 @@
 // A proposal card's line (ADR-112, plan L2.7): what René proposes, in the PO's words and by key, from the API's diff
 // (`ChangeDetail`), for every operation a card shows with no form of its own (a rename, a new request and a priority
-// have theirs). The history's lines (`changeLine`) say what happened; these say what would happen.
-import type { ChangeDetail, ChangeOperation, Named, NeedAside } from "./changes";
+// have theirs). The history's lines (`changeLine`) say what happened; these say what would happen. Beside them, the
+// card's pure rules: which answers it offers, and the PO's own words for a need checked as the API checks them.
+import type { ChangeDetail, ChangeOperation, Decision, Named, NeedAside, NeedKind } from "./changes";
+import type { CardAnswer } from "./guided";
+
+/** A button pressed on a card, with what the PO wrote: a title (Modifier), or the need's own words (LN.4). */
+export type CardPress =
+  | { button: "apply" | "later" | "excluded" | "reread" | "reject" }
+  | { button: "edit"; title: string }
+  | { button: "edit_need"; statement?: string; kind?: NeedKind };
+
+/**
+ * The decision a press sends on the proposal's own route (`POST /proposals/{id}/decision`): « Plus tard » and « Sans
+ * suite » apply it with the PO's choice; null for what only the guided analysis answers (Réanalyser, the need's words).
+ */
+export function decisionOf(press: CardPress): Decision | null {
+  switch (press.button) {
+    case "apply":
+    case "reject":
+      return { action: press.button };
+    case "edit":
+      return { action: "edit", title: press.title };
+    case "later":
+    case "excluded":
+      return { action: "apply", choice: press.button };
+    default:
+      return null;
+  }
+}
+
+/** The answer a press gives the guided analysis's card; null for « Ignorer », gone from that card. */
+export function answerOf(press: CardPress): CardAnswer | null {
+  switch (press.button) {
+    case "reject":
+      return null;
+    case "edit":
+      return { action: "edit", title: press.title };
+    case "edit_need":
+      return { action: "edit_need", ...(press.statement ? { statement: press.statement } : {}), ...(press.kind ? { kind: press.kind } : {}) };
+    default:
+      return { action: press.button };
+  }
+}
+
+/** A card's answers: Valider / Appliquer, Modifier, Plus tard, Sans suite, Réanalyser, Ignorer. */
+export type CardButton = "apply" | "edit" | "later" | "excluded" | "reread" | "reject";
+
+/**
+ * The answers a card offers (rev 2 layer 4a, the owner's decisions 1 and 4). In the guided analysis: Valider · Modifier
+ * · Plus tard · Sans suite · Réanalyser (Modifier: a new request's title, or the need's own words, LN.4); « Ignorer »
+ * goes. A card that takes a need out of its request: « Plus tard » and « Sans suite », the PO's choice at the click (the
+ * model only proposes « out »), and Ignorer to leave it where it is. Any other card René writes: Appliquer, Modifier
+ * where there is a title to write, Ignorer.
+ */
+export function cardButtons(operation: ChangeOperation, guided: boolean): CardButton[] {
+  if (guided) return ["apply", "edit", "later", "excluded", "reread"];
+  if (operation === "release") return ["later", "excluded", "reject"];
+  return operation === "rename" || operation === "create" ? ["apply", "edit", "reject"] : ["apply", "reject"];
+}
+
+/** A need's sentence, as the API bounds it (`analysis/reading/schema.py`, STATEMENT_MIN / STATEMENT_MAX). */
+export const STATEMENT = { min: 3, max: 200 } as const;
+export type StatementProblem = "short" | "too_long" | "unchanged";
+
+/** A sentence as the API stores it: trimmed, its runs of blanks collapsed. */
+const clean = (text: string) => text.split(/\s+/).filter(Boolean).join(" ");
+
+/**
+ * What « Modifier le besoin » sends (LN.4): the PO's sentence when it differs from the one shown, the kind when they
+ * picked one; or why not (too short, too long, nothing changed), checked before sending as the API checks it.
+ */
+export function needEdit(
+  text: string,
+  shown: string,
+  kind: NeedKind | null,
+): { statement?: string; kind?: NeedKind } | StatementProblem {
+  const typed = clean(text);
+  if (typed.length < STATEMENT.min) return "short";
+  if (typed.length > STATEMENT.max) return "too_long";
+  const edit = { ...(typed !== clean(shown) ? { statement: typed } : {}), ...(kind ? { kind } : {}) };
+  return Object.keys(edit).length > 0 ? edit : "unchanged";
+}
 
 /** The words of the lines (`t.changes.proposal.lines`): each takes the keys and counts code gave. */
 export type ProposalLineWords = {
