@@ -14,7 +14,6 @@ from app.core.embeddings import EMBEDDING_DIM
 from app.db.models import (
     ActivityActor,
     ActivityType,
-    AssignedProvider,
     Base,
     BenchMode,
     BenchStatus,
