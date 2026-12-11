@@ -11,8 +11,8 @@ import { BRAND } from "@/lib/brand";
 import { DICTIONARIES, LOCALES, parseLocale } from "@/lib/i18n/locale";
 
 /*
- * René's sign-in: the auth kit's screen with René's name, its mark (the Sparkles of René's chips, in René's violet:
- * the screen's one violet touch, René's identity only), its line, the fiction notice and the product's words (French
+ * René's sign-in: the auth kit's screen with René's name, its mark (the Sparkles of René's chips) and its line, both
+ * in René's violet (the screen's two violet touches, René's identity only), the fiction notice and the product's words (French
  * by default, English through the switch, lib/i18n). The form posts to René's own sign-in (`POST /api/auth/sign-in`,
  * ADR-122, lib/auth): let in, a full page load to where the API says (the way back the gate gave, when it is one of
  * our addresses, else home); refused, the kit's error or « too many tries » line. The API words nothing; the
@@ -55,6 +55,7 @@ export function ReneSignIn({ view, returnTo, rd }: { view: SignInView; returnTo:
         name: BRAND.name,
         mark: <Sparkles className="size-7 shrink-0 text-ai" strokeWidth={1.75} aria-hidden data-rene-mark />,
         tagline: t.auth.tagline,
+        taglineClassName: "text-ai",
         notice: t.auth.fiction,
       }}
       words={t.auth.signIn}
