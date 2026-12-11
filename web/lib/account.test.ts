@@ -1,9 +1,9 @@
 // The account menu's person (lib/account.ts): the gate's answer read defensively, the role, the avatar's letters.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { actionTitle, initials, parseAccount, READ_ONLY_TITLE, roleOf } from "./account.ts";
+import { actionTitle, initials, parseAccount, READ_ONLY_TITLE, roleOf, SIGNED_OUT_HREF, signOutHref } from "./account.ts";
 
-test("without a gate the person is the local session, with no sign-out", () => {
+test("without a gate the person is the local session, with no gate sign-out link", () => {
   const local = { username: "local", name: null, email: null, groups: [], gated: false, logout_url: null, can_act: true };
   assert.deepEqual(parseAccount(local), {
     username: "local",
@@ -59,4 +59,13 @@ test("the avatar shows the name's first two words, else the username's", () => {
   assert.equal(initials({ name: "élodie", username: "e" }), "ÉL");
   assert.equal(initials({ name: null, username: "reviewer-1" }), "R1");
   assert.equal(initials({ name: null, username: "admin" }), "AD");
+});
+
+test("« Se déconnecter »: the gate's sign-out for a gated person, the sign-in's signed-out view locally, nowhere before the answer", () => {
+  assert.equal(signOutHref(undefined), null);
+  assert.equal(signOutHref(parseAccount({ gated: false })), SIGNED_OUT_HREF);
+  assert.equal(SIGNED_OUT_HREF, "/connexion?state=signed-out");
+  const gated = parseAccount({ gated: true, username: "lou", logout_url: "https://auth.example/logout?rd=https://rene.example/" });
+  assert.equal(signOutHref(gated), "https://auth.example/logout?rd=https://rene.example/");
+  assert.equal(signOutHref(parseAccount({ gated: true, username: "lou" })), null, "gated without a portal: no sign-out");
 });

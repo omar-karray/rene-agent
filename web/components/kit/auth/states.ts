@@ -41,9 +41,9 @@ export function submitted(state: FormState): FormState {
   return { ...state, outcome: null, loading: true };
 }
 
-/** A try came back refused; `ok` is the host's to follow (it leaves the page). */
+/** A try came back: refused, its line; accepted, the button keeps waiting while the host leaves the page. */
 export function answered(state: FormState, result: SignInResult): FormState {
-  if (result.ok) return { ...state, loading: false };
+  if (result.ok) return { ...state, loading: true };
   return { ...state, outcome: result.reason === "locked" ? "locked" : "error", loading: false };
 }
 

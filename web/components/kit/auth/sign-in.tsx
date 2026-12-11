@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useId, useState, type FormEvent, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { PasswordField, TextField } from "./fields";
 import { answered, formStateOf, submitted, type Credentials, type FormState, type SignInResult, type SignInView } from "./states";
@@ -11,14 +11,15 @@ import type { SignInWords } from "./words";
  * One quiet screen: the product's name as a wordmark with its line under it, then the form; a slot top right (the
  * language switch) and the host's small notice at the foot. It owns the form, its states and its accessibility:
  * labels tied to their inputs, autocomplete (`username`, `current-password`), Enter submits, one live line above the
- * button for the outcome (its height kept, two lines, so nothing moves when it fills), a visible focus.
+ * button for the outcome (its height kept, two lines, so nothing moves when it fills), a visible focus. A try that
+ * comes back accepted keeps the button waiting: the host leaves the page (`onSignedIn`).
  */
 
 export type SignInBrand = {
   name: string;
   /** One line on what the product is, under the name. */
   tagline: string;
-  /** A logo or mark before the name; text only when absent. */
+  /** A logo or mark beside the name, before it on the same line (decorative: aria-hidden); text only when absent. */
   mark?: ReactNode;
   /** A small line at the foot of the screen (a fiction notice, a legal line). */
   notice?: ReactNode;
@@ -76,6 +77,7 @@ export function SignInScreen({
             <Denied words={words.denied} account={account} signOutHref={signOutHref} />
           ) : (
             <SignInForm
+              key={view}
               words={words}
               view={view}
               returnTo={returnTo}
@@ -96,12 +98,17 @@ export function SignInScreen({
   );
 }
 
-/** The product's name, large and tight (the docs landing's treatment), its line under it in the muted ink. */
+/**
+ * The product's name, large and tight (the docs landing's treatment), its mark beside it when given, its line under
+ * it in the muted ink.
+ */
 function Wordmark({ brand }: { brand: SignInBrand }) {
   return (
     <div className="flex flex-col gap-2.5" data-wordmark>
-      {brand.mark}
-      <h1 className="text-[2.25rem] leading-none font-semibold tracking-[-0.03em]">{brand.name}</h1>
+      <div className="flex items-center gap-2.5">
+        {brand.mark}
+        <h1 className="text-[2.25rem] leading-none font-semibold tracking-[-0.03em]">{brand.name}</h1>
+      </div>
       <p className="text-base text-muted-foreground">{brand.tagline}</p>
     </div>
   );
@@ -130,6 +137,17 @@ function SignInForm({
   const [password, setPassword] = useState(initial?.password ?? "");
   const { arrival, outcome, loading } = state;
   const lineId = `${id}-line`;
+
+  // Leaving the screen forgets the try: a router that keeps a visited page alive (Next's, which hides it in an
+  // Activity) shows it again as the view opens, not waiting on a sign-in that already left or holding a password.
+  useEffect(
+    () => () => {
+      setState(formStateOf(view));
+      setUsername(initial?.username ?? "");
+      setPassword(initial?.password ?? "");
+    },
+    [view, initial?.username, initial?.password],
+  );
   const wrong = outcome === "error" || undefined;
 
   async function submit(event: FormEvent<HTMLFormElement>) {

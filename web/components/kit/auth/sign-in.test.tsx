@@ -75,14 +75,17 @@ test("ready: the brand, two labelled fields with their autocomplete, a quiet « 
   assert.doesNotMatch(html, /data-arrival|data-denied/);
 });
 
-test("the password's toggle: a word, a button that never submits, tied to its input", () => {
+test("the password's toggle: an eye icon, a button named by what it does that never submits, tied to its input", () => {
   const html = render();
   const toggle = tag(html, "data-password-toggle");
   assert.equal(attr(toggle, "type"), "button");
   assert.equal(attr(toggle, "aria-controls"), attr(input(html, "password"), "id"));
   assert.equal(attr(toggle, "aria-label"), W.showLabel);
   assert.equal(attr(toggle, "aria-pressed"), "false");
-  assert.match(html, new RegExp(`data-password-toggle[^>]*>${W.show}<`));
+  assert.equal(attr(toggle, "title"), W.showLabel);
+  const inner = html.slice(html.indexOf(toggle) + toggle.length, html.indexOf("</button>", html.indexOf(toggle)));
+  assert.match(inner, /^<svg[^>]*lucide-eye[^>]*aria-hidden="true"/, "the icon only, hidden from screen readers");
+  assert.doesNotMatch(inner.replace(/<[^>]*>/g, ""), /\S/, "no visible word");
 });
 
 test("error: a calm line in the error ink, both fields marked and described by it, what was typed kept", () => {
@@ -152,7 +155,7 @@ test("denied: no form; who is signed in, why, and the sign-out", () => {
   assert.match(html, new RegExp(`data-sign-out[^>]*>${W.denied.signOut}<`));
 });
 
-test("the brand's slots: a mark before the name, no foot line without a notice, the aside top right", () => {
+test("the brand's slots: a mark beside the name (before it, same row), no foot line without a notice, the aside top right", () => {
   const html = render("ready", {
     brand: { name: "Acme", tagline: "Line", mark: <span data-mark>logo</span> },
     aside: <span data-aside>aside</span>,

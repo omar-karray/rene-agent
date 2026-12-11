@@ -2,8 +2,8 @@
  * The signed-in person (`GET /api/me`, api/app/activity/me.py) and how the account menu shows them.
  *
  * Pure functions only (no React, no fetch, no path aliases), checked by `account.test.ts`. In production the gate
- * (Authelia) names the person; locally there is no gate: the person is `local`, with no sign-out. Words come from the
- * dictionaries in ./i18n.
+ * (Authelia) names the person; locally there is no gate: the person is `local`, whose sign-out is the sign-in's
+ * « signed out » view (UI only). Words come from the dictionaries in ./i18n.
  */
 
 export type Role = "admin" | "reviewer" | "member";
@@ -44,6 +44,19 @@ export function parseAccount(raw: unknown): Account {
     // the API's own rule; an answer without it: the local session acts, a gated person reads
     canAct: typeof body.can_act === "boolean" ? body.can_act : !gated,
   };
+}
+
+/** René's sign-in in its « signed out » view (app/(auth)/connexion): where a sign-out lands while the sign-in is UI only. */
+export const SIGNED_OUT_HREF = "/connexion?state=signed-out";
+
+/**
+ * Where « Se déconnecter » leads: a person the gate named, the gate's sign-out (none without a configured portal);
+ * the local session, René's sign-in in its signed-out view (UI only: it ends nothing, there is no session to end);
+ * an account not known yet, nowhere.
+ */
+export function signOutHref(account: Pick<Account, "gated" | "logoutUrl"> | undefined): string | null {
+  if (!account) return null;
+  return account.gated ? account.logoutUrl : SIGNED_OUT_HREF;
 }
 
 /** The users file's groups as one role, the widest first; any other group is a plain member. */
