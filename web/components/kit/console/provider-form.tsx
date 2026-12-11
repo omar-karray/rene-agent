@@ -15,7 +15,7 @@ import {
   providerIdRefusal,
   type ProviderDraft,
 } from "./catalog";
-import { ErrorLine, FIELD, FormRow, SELECT, useRefreshCatalog, WriteButton } from "./parts";
+import { ErrorLine, FIELD, FIELD_WIDTH, FORM_GRID, FormRow, SELECT, useRefreshCatalog, WriteButton } from "./parts";
 import { COMMON, PROVIDER_FORM as W, PROVIDERS } from "./words";
 
 /*
@@ -41,10 +41,15 @@ function readSlots(text: string): { slots: number | null; why: string | null } {
   return { slots, why };
 }
 
-export function AddProvider({ presets = DEFAULT_PRESETS }: { presets?: readonly ProviderPreset[] }) {
+export function AddProvider({
+  presets = DEFAULT_PRESETS,
+  onDone,
+}: {
+  presets?: readonly ProviderPreset[];
+  onDone: () => void;
+}) {
   const canAct = useCanAct();
   const refresh = useRefreshCatalog();
-  const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<ProviderDraft>(EMPTY_PROVIDER);
   const [confirmed, setConfirmed] = useState(false);
   const [keyMode, setKeyMode] = useState<KeyMode>("key");
@@ -89,52 +94,47 @@ export function AddProvider({ presets = DEFAULT_PRESETS }: { presets?: readonly 
     },
     onSuccess: () => {
       reset();
-      setOpen(false);
+      onDone();
     },
     onSettled: refresh,
   });
 
   const set = (change: Partial<ProviderDraft>) => setDraft((d) => ({ ...d, ...change }));
 
-  if (!open) {
-    return (
-      <WriteButton canAct={canAct} onClick={() => setOpen(true)}>
-        {W.addTitle}
-      </WriteButton>
-    );
-  }
   return (
-    <section className="space-y-3 rounded-xl border bg-background p-4" aria-label={W.addTitle}>
-      <header className="flex flex-wrap items-center gap-2">
-        <h2 className="font-medium">{W.addTitle}</h2>
-        {presets.map((preset) => (
-          <Button key={preset.name} size="xs" variant="outline" type="button" onClick={() => setDraft(preset.draft)}>
-            {preset.name}
-          </Button>
-        ))}
-        {presets.length > 0 && <span className="text-xs text-muted-foreground">{W.presetHint}</span>}
-      </header>
+    <section className="space-y-4" aria-label={W.addTitle}>
       <form
-        className="grid gap-x-3 gap-y-2 text-xs md:grid-cols-[8rem_1fr]"
+        className={FORM_GRID}
         onSubmit={(e) => {
           e.preventDefault();
           if (ready) add.mutate();
         }}
       >
+        {presets.length > 0 && (
+          <FormRow label={W.presets} hint={W.presetHint}>
+            <div className="flex flex-wrap gap-1.5">
+              {presets.map((preset) => (
+                <Button key={preset.name} size="xs" variant="outline" type="button" onClick={() => setDraft(preset.draft)}>
+                  {preset.name}
+                </Button>
+              ))}
+            </div>
+          </FormRow>
+        )}
         <FormRow label={W.id} hint={idWhy ?? W.idHint(PROVIDER_ID_MAX)} bad={!!idWhy}>
           <Input
             value={draft.id}
             maxLength={PROVIDER_ID_MAX}
             onChange={(e) => set({ id: e.target.value.toLowerCase() })}
             placeholder="google-ai-studio"
-            className={`${FIELD} max-w-64 font-mono`}
+            className={`${FIELD} ${FIELD_WIDTH} font-mono`}
             aria-invalid={!!idWhy}
           />
         </FormRow>
         <LabelRow value={draft.label} onChange={(label) => set({ label })} />
         <FormRow label={W.protocol}>
           <select
-            className={SELECT}
+            className={`${SELECT} ${FIELD_WIDTH}`}
             value={draft.protocol}
             onChange={(e) => set({ protocol: e.target.value as ProviderDraft["protocol"] })}
           >
@@ -155,7 +155,7 @@ export function AddProvider({ presets = DEFAULT_PRESETS }: { presets?: readonly 
         />
         <FormRow label={W.key} hint={envWhy ?? undefined} bad={!!envWhy}>
           <div className="flex flex-col gap-1">
-            <select className={`${SELECT} w-fit`} value={keyMode} onChange={(e) => setKeyMode(e.target.value as KeyMode)}>
+            <select className={`${SELECT} ${FIELD_WIDTH}`} value={keyMode} onChange={(e) => setKeyMode(e.target.value as KeyMode)}>
               <option value="key">{W.keyModes.key}</option>
               <option value="env">{W.keyModes.env}</option>
               <option value="none">{W.keyModes.none}</option>
@@ -169,7 +169,7 @@ export function AddProvider({ presets = DEFAULT_PRESETS }: { presets?: readonly 
                 value={key}
                 onChange={(e) => setKey(e.target.value)}
                 placeholder={W.key}
-                className={`${FIELD} max-w-64`}
+                className={`${FIELD} ${FIELD_WIDTH}`}
               />
             )}
             {keyMode === "env" && (
@@ -177,14 +177,14 @@ export function AddProvider({ presets = DEFAULT_PRESETS }: { presets?: readonly 
                 value={keyEnv}
                 onChange={(e) => setKeyEnv(e.target.value.toUpperCase())}
                 placeholder="GOOGLE_AI_STUDIO_KEY"
-                className={`${FIELD} max-w-64 font-mono`}
+                className={`${FIELD} ${FIELD_WIDTH} font-mono`}
                 aria-invalid={!!envWhy}
               />
             )}
           </div>
         </FormRow>
         <ConcurrencyRow value={concurrency} why={slotsWhy} onChange={setConcurrency} />
-        <div className="flex flex-wrap items-center gap-2 md:col-start-2">
+        <div className="flex flex-wrap items-center gap-2 sm:col-start-2">
           <WriteButton canAct={canAct} type="submit" variant="default" disabled={!ready || add.isPending}>
             {add.isPending ? W.adding : W.add}
           </WriteButton>
@@ -194,13 +194,13 @@ export function AddProvider({ presets = DEFAULT_PRESETS }: { presets?: readonly 
             type="button"
             onClick={() => {
               reset();
-              setOpen(false);
+              onDone();
             }}
           >
             {COMMON.cancel}
           </Button>
         </div>
-        <div className="md:col-start-2">
+        <div className="sm:col-start-2">
           <ErrorLine error={add.error} />
         </div>
       </form>
@@ -245,7 +245,7 @@ export function EditProvider({ provider: p, onDone }: { provider: CatalogProvide
 
   return (
     <form
-      className="grid w-full gap-x-3 gap-y-2 text-xs md:grid-cols-[8rem_1fr]"
+      className={FORM_GRID}
       aria-label={W.editTitle(p.id)}
       onSubmit={(e) => {
         e.preventDefault();
@@ -265,7 +265,7 @@ export function EditProvider({ provider: p, onDone }: { provider: CatalogProvide
         onConfirmed={setConfirmed}
       />
       <ConcurrencyRow value={concurrency} why={slotsWhy} onChange={setConcurrency} />
-      <div className="flex flex-wrap items-center gap-2 md:col-start-2">
+      <div className="flex flex-wrap items-center gap-2 sm:col-start-2">
         <WriteButton canAct={canAct} type="submit" variant="default" disabled={!ready || save.isPending}>
           {save.isPending ? COMMON.saving : COMMON.save}
         </WriteButton>
@@ -273,7 +273,7 @@ export function EditProvider({ provider: p, onDone }: { provider: CatalogProvide
           {COMMON.cancel}
         </Button>
       </div>
-      <div className="md:col-start-2">
+      <div className="sm:col-start-2">
         <ErrorLine error={save.error} />
       </div>
     </form>
@@ -288,7 +288,7 @@ function LabelRow({ value, onChange }: { value: string; onChange: (value: string
         maxLength={80}
         onChange={(e) => onChange(e.target.value)}
         placeholder="Google AI Studio"
-        className={`${FIELD} max-w-64`}
+        className={`${FIELD} ${FIELD_WIDTH}`}
       />
     </FormRow>
   );
@@ -302,7 +302,7 @@ function BaseUrlRow({ value, onChange }: { value: string; onChange: (value: stri
         maxLength={300}
         onChange={(e) => onChange(e.target.value)}
         placeholder="https://…/v1"
-        className={`${FIELD} font-mono`}
+        className={`${FIELD} ${FIELD_WIDTH} font-mono`}
       />
     </FormRow>
   );
@@ -326,7 +326,7 @@ function PrivacyRow({
     <FormRow label={W.privacy}>
       <div className="flex flex-col gap-1">
         <select
-          className={`${SELECT} w-fit`}
+          className={`${SELECT} ${FIELD_WIDTH}`}
           value={privacy}
           onChange={(e) => onPrivacy(e.target.value as ProviderDraft["privacy"])}
         >

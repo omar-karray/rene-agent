@@ -36,9 +36,8 @@ export function ModelFile() {
   const tooBig = new Blob([yaml]).size > MAX_BYTES;
 
   return (
-    <section className="space-y-3 rounded-xl border bg-background p-4 text-xs" aria-label={W.title}>
+    <section className="space-y-4 text-xs" aria-label={W.title}>
       <header className="flex flex-wrap items-center gap-2">
-        <h2 className="text-sm font-medium">{W.title}</h2>
         <Button size="sm" variant="outline" onClick={() => download.mutate()} disabled={download.isPending}>
           {download.isPending ? W.exporting : W.export}
         </Button>

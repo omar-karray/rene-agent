@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation } from "@tanstack/react-query";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { useCanAct } from "@/app/console/_components/can-act";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -17,7 +17,7 @@ import {
   type Scope,
 } from "./api";
 import { parseCount } from "./catalog";
-import { ErrorLine, FIELD, SELECT, useRefreshCatalog, WriteButton } from "./parts";
+import { ErrorLine, FIELD, FIELD_WIDTH, FORM_GRID, FormRow as Row, SELECT, useRefreshCatalog, WriteButton } from "./parts";
 import { COMMON, DEFAULT_HOST_WORDS, MODEL_EDITOR as W, type HostWords } from "./words";
 
 /*
@@ -89,14 +89,14 @@ export function ModelEditor({
 
   return (
     <form
-      className="grid gap-x-3 gap-y-2 text-xs md:grid-cols-[8rem_1fr]"
+      className={FORM_GRID}
       onSubmit={(e) => {
         e.preventDefault();
         if (problems.length === 0) save.mutate();
       }}
     >
       <Row label={W.label}>
-        <Input value={label} maxLength={120} onChange={(e) => setLabel(e.target.value)} placeholder={m.served_id} className={`${FIELD} max-w-72`} />
+        <Input value={label} maxLength={120} onChange={(e) => setLabel(e.target.value)} placeholder={m.served_id} className={`${FIELD} ${FIELD_WIDTH}`} />
       </Row>
       <Row label={W.limits}>
         <span className="flex flex-wrap items-center gap-2">
@@ -134,10 +134,10 @@ export function ModelEditor({
           onChange={(e) => setParams(e.target.value)}
           placeholder='{"temperature": 0.2}'
           spellCheck={false}
-          className="min-h-12 font-mono text-xs md:text-xs"
+          className={`min-h-20 font-mono text-xs md:text-xs ${FIELD_WIDTH}`}
         />
       </Row>
-      <div className="space-y-1 md:col-start-2">
+      <div className="space-y-1 sm:col-start-2">
         {problems.map((p) => (
           <p key={p} className="text-[11px] text-bad">
             {p}
@@ -197,14 +197,5 @@ function Checks<T extends string>({
         </label>
       ))}
     </span>
-  );
-}
-
-function Row({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <>
-      <span className="pt-1.5 text-muted-foreground">{label}</span>
-      <div className="min-w-0">{children}</div>
-    </>
   );
 }

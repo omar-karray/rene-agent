@@ -1,15 +1,15 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { AssignmentTable } from "@/components/kit/console/assignments";
+import { AssignmentTable, type GraphChoices } from "@/components/kit/console/assignments";
 import { PAGES } from "@/components/kit/console/catalog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api as productApi } from "@/lib/api";
 import { formatKey } from "@/lib/keys";
 import type { LlmHealth, ProviderHealth } from "@/lib/health";
 import { api, type GraphModel, type ModelsView, type RunView } from "../../_lib/api";
-import { graphModel, ModelPicker, providerLabel, useModels } from "../../_components/model-picker";
+import { graphModel, providerLabel, ScoreLines, useModels } from "../../_components/model-picker";
 import { QueryError, StatusDot } from "../../_components/status";
 import { RENE_GRAPHS } from "../rene";
 
@@ -17,10 +17,10 @@ import { RENE_GRAPHS } from "../rene";
  * Settings → Assignments (TC.14's Models page, moved by ADR-121): every model choice of the console in one place. On
  * top, the environment default and each provider's health; below, the kit's assignment table
  * (`components/kit/console/assignments.tsx`): one row per graph René's API lists, with what it needs from a model
- * (tools, JSON schema), the same chip as Runs → Graphs and the runner (one API, `GET`/`PUT /console/models`, so they
- * always agree), its eval scores per provider and model, and its last run's provider and model when one is among the
- * recent runs. The chip lists every model and greys those the graph cannot take: a model is offered once its
- * verification (Settings → Models) passed what the graph needs.
+ * (tools, JSON schema), the model it runs on now and its eval scores per provider and model, its last run when one is
+ * among the recent runs, and « Change », a modal that greys the models the graph cannot take (one API, `GET`/`PUT
+ * /console/models`, as Runs → Graphs and the runner, so they always agree): a model is offered once its verification
+ * (Settings → Models) passed what the graph needs.
  */
 
 const RECENT_RUNS = 50; // the last run of a graph is shown when it is among these (no endpoint of its own)
@@ -35,6 +35,7 @@ const PROVIDER_STATUS: Record<ProviderHealth["status"], "ok" | "down"> = {
 const LINK = "underline underline-offset-2";
 
 export function AssignmentsSettings() {
+  const queryClient = useQueryClient();
   const models = useModels();
   const health = useQuery({ queryKey: ["health", "llm"], queryFn: productApi.llmHealth, refetchInterval: 30_000 });
   const runs = useQuery({ queryKey: ["runs", RECENT_RUNS], queryFn: () => api.runs(RECENT_RUNS) });
@@ -43,7 +44,7 @@ export function AssignmentsSettings() {
     <div className="space-y-6">
       <div className="space-y-1">
         <h1 className="text-xl font-semibold tracking-tight">Assignments</h1>
-        <p className="text-sm text-muted-foreground">
+        <p className="max-w-3xl text-sm text-muted-foreground">
           Which model each graph calls. A change applies to the graph&apos;s next run; a run in progress keeps its model.
           A model is offered once its verification passed what the graph needs (
           <Link href={PAGES.models} className={LINK}>
@@ -64,10 +65,18 @@ export function AssignmentsSettings() {
           <AssignmentTable
             graphs={models.data.graphs}
             describe={(graph) => RENE_GRAPHS[graph.graph] ?? { name: graph.graph, does: "" }}
-            picker={(graph) => <ModelPicker graph={graph} view={models.data} />}
-            details={(graph) => (
-              <Choice graph={graph} view={models.data} last={runs.data?.find((r) => r.graph === graph.graph)} />
-            )}
+            current={(graph) => ({
+              providerLabel: providerLabel(models.data, graph.provider),
+              model: graphModel(graph, models.data),
+              fromDefault: graph.source === "default",
+            })}
+            details={(graph) => <ScoreLines graph={graph} view={models.data} />}
+            lastRun={(graph) => <LastRun last={runs.data?.find((r) => r.graph === graph.graph)} />}
+            choices={(graph) => choicesOf(graph, models.data)}
+            onSave={async (graph, choice) => {
+              await api.setModel(graph.graph, choice);
+              await queryClient.invalidateQueries({ queryKey: ["console", "models"] });
+            }}
           />
         </>
       ) : (
@@ -112,22 +121,37 @@ function Providers({ view, health }: { view: ModelsView; health: LlmHealth | und
   );
 }
 
-/** Under a graph's chip: where its choice comes from (the environment default), and its last run. */
-function Choice({ graph, view, last }: { graph: GraphModel; view: ModelsView; last: RunView | undefined }) {
+/**
+ * What the modal offers a graph: a generator on one provider (`only`) its models alone, no environment default; every
+ * other graph each provider and the environment default (`LLM_PROVIDER`). A row naming its provider's default model
+ * is that provider's default.
+ */
+function choicesOf(graph: GraphModel, view: ModelsView): GraphChoices {
+  const only = graph.only ?? null;
+  const providers = (only ? [only] : view.providers).map((p) => ({
+    provider: p.provider,
+    label: providerLabel(view, p.provider),
+    model: p.model,
+    models: p.models,
+    refusal: p.refusal,
+  }));
+  const defaultModel = view.providers.find((p) => p.provider === graph.provider)?.model;
+  const current =
+    graph.source === "default"
+      ? only
+        ? { provider: only.provider, model: null }
+        : null
+      : { provider: graph.provider, model: graph.model === defaultModel ? null : graph.model };
+  return { providers, current, defaultLabel: only ? null : providerLabel(view, view.default) };
+}
+
+/** A graph's last run among the recent ones: its key, provider and model. */
+function LastRun({ last }: { last: RunView | undefined }) {
+  if (!last) return <span>—</span>;
   return (
-    <>
-      {graph.source === "default" && (
-        <p className="text-[11px] text-muted-foreground">
-          default (env: {providerLabel(view, graph.only?.provider ?? view.default)} ·{" "}
-          <span className="font-mono">{graphModel(graph, view)}</span>)
-        </p>
-      )}
-      {last && (
-        <p className="text-[11px] text-muted-foreground">
-          Last run {formatKey("run", last.id)}: {last.provider ?? "?"}
-          {last.model && <span className="font-mono"> · {last.model}</span>}
-        </p>
-      )}
-    </>
+    <span>
+      {formatKey("run", last.id)} · {last.provider ?? "?"}
+      {last.model && <span className="block font-mono">{last.model}</span>}
+    </span>
   );
 }

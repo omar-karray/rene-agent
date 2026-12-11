@@ -1,0 +1,151 @@
+/**
+ * What the kit's pages show, computed in plain functions (ADR-121): the catalog filtered and grouped by provider, a
+ * verification in a word and its reason, a provider's served ids against the catalog, and a graph's model options in
+ * the assignment modal. No DOM, no network: `node --test` covers them.
+ */
+import type { CatalogModel, CatalogProvider, ProbeStep, ServedId } from "./api";
+import { blockedReason, catalogId } from "./catalog";
+
+export const PROBE_STEPS: readonly ProbeStep[] = ["tool_call", "tool_loop", "json_schema"];
+
+// ── the catalog ──────────────────────────────────────────────────────────────────────────────────────
+
+export type VerificationFilter = "all" | CatalogModel["status"];
+export type CatalogFilter = { query: string; status: VerificationFilter };
+export const NO_FILTER: CatalogFilter = { query: "", status: "all" };
+
+/** The models the filter keeps: the query in the id, label or provider (any case), and the verification state. */
+export function filterModels(models: readonly CatalogModel[], filter: CatalogFilter): CatalogModel[] {
+  const query = filter.query.trim().toLowerCase();
+  return models.filter(
+    (m) =>
+      (filter.status === "all" || m.status === filter.status) &&
+      (query === "" || [m.id, m.label, m.provider_label].some((text) => text.toLowerCase().includes(query))),
+  );
+}
+
+/** A provider's group of the catalog: its header's facts and its models. */
+export type CatalogGroup = {
+  provider: string;
+  label: string;
+  masked: boolean;
+  /** Its key is set (sealed or in `.env`); null: the providers are not read yet. */
+  keySet: boolean | null;
+  enabled: boolean;
+  models: CatalogModel[];
+};
+
+/** The models by provider, in the providers' order (the environment's first), then any provider not listed. */
+export function catalogGroups(models: readonly CatalogModel[], providers: readonly CatalogProvider[] = []): CatalogGroup[] {
+  const order = new Map(providers.map((p, i) => [p.id, i]));
+  const groups = new Map<string, CatalogGroup>();
+  for (const m of models) {
+    let group = groups.get(m.provider_id);
+    if (!group) {
+      const p = providers.find((x) => x.id === m.provider_id);
+      group = {
+        provider: m.provider_id,
+        label: m.provider_label,
+        masked: m.masked,
+        keySet: p ? p.key.set : null,
+        enabled: p ? p.enabled : true,
+        models: [],
+      };
+      groups.set(m.provider_id, group);
+    }
+    group.models.push(m);
+  }
+  const rank = (id: string) => order.get(id) ?? Number.MAX_SAFE_INTEGER;
+  return [...groups.values()].sort((a, b) => rank(a.provider) - rank(b.provider));
+}
+
+/** The probe steps a model did not pass at its last verification (none when never verified). */
+export function failedSteps(model: Pick<CatalogModel, "status" | "passed">): ProbeStep[] {
+  if (model.status === "never") return [];
+  return PROBE_STEPS.filter((s) => !model.passed.includes(s));
+}
+
+// ── add from provider ────────────────────────────────────────────────────────────────────────────────
+
+export type ServedCounts = { served: number; inCatalog: number; added: number };
+
+/** The served ids the search keeps (any case), the ones already in the catalog first. */
+export function servedRows(served: readonly ServedId[], query: string): ServedId[] {
+  const q = query.trim().toLowerCase();
+  const kept = served.filter((s) => q === "" || s.id.toLowerCase().includes(q));
+  return [...kept.filter((s) => s.in_catalog), ...kept.filter((s) => !s.in_catalog)];
+}
+
+/** How many ids the provider serves, how many are in the catalog, how many could be added. */
+export function servedCounts(served: readonly ServedId[]): ServedCounts {
+  const inCatalog = served.filter((s) => s.in_catalog).length;
+  return { served: served.length, inCatalog, added: served.length - inCatalog };
+}
+
+/** The ids « Select all » ticks or unticks: the shown ones not yet in the catalog. */
+export function selectable(rows: readonly ServedId[]): string[] {
+  return rows.filter((s) => !s.in_catalog).map((s) => s.id);
+}
+
+/** « Select all » on the shown rows: all ticked → none of them; else all of them, the others kept. */
+export function toggleAll(picked: ReadonlySet<string>, rows: readonly ServedId[]): Set<string> {
+  const ids = selectable(rows);
+  const next = new Set(picked);
+  const all = ids.length > 0 && ids.every((id) => picked.has(id));
+  for (const id of ids) {
+    if (all) next.delete(id);
+    else next.add(id);
+  }
+  return next;
+}
+
+// ── the assignment modal ─────────────────────────────────────────────────────────────────────────────
+
+/** A provider a graph may run on, as the host lists it: its models, its default, why it cannot run now. */
+export type ProviderOption = {
+  provider: string;
+  label: string;
+  /** Its default model ("" when unset). */
+  model: string;
+  models: string[];
+  refusal: string | null;
+};
+
+/** One model of the modal's step 2: selectable or greyed with the guard's reason, its verification beside it. */
+export type ModelOption = {
+  model: string;
+  isDefault: boolean;
+  /** Why the graph cannot take it (the guard: never verified, failed its needs, disabled), or null. */
+  why: string | null;
+  /** Its catalog verification; null: not in the catalog the page read. */
+  status: CatalogModel["status"] | null;
+};
+
+/** A provider's models for one graph: every one listed, the guard's refusals greyed with their reason. */
+export function modelOptions(
+  provider: ProviderOption,
+  blocked: Readonly<Record<string, string>> | undefined,
+  catalog: readonly Pick<CatalogModel, "id" | "status">[] = [],
+): ModelOption[] {
+  const models = provider.models.length > 0 ? provider.models : [provider.model].filter(Boolean);
+  const status = new Map(catalog.map((m) => [m.id, m.status]));
+  return models.map((model) => ({
+    model,
+    isDefault: model === provider.model,
+    why: provider.refusal ?? blockedReason(blocked, provider.provider, model),
+    status: status.get(catalogId(provider.provider, model)) ?? null,
+  }));
+}
+
+/** A graph's choice: a provider and one of its models (null: its default); null as a whole: the environment default. */
+export type Choice = { provider: string; model: string | null } | null;
+
+/** Whether `next` changes what the graph runs on now (`current`): a provider's default named or not is the same. */
+export function changes(current: Choice, next: Choice, providers: readonly ProviderOption[]): boolean {
+  const resolve = (c: Choice) => {
+    if (c === null) return "default";
+    const fallback = providers.find((p) => p.provider === c.provider)?.model ?? "";
+    return `${c.provider}/${c.model ?? fallback}`;
+  };
+  return resolve(current) !== resolve(next);
+}
