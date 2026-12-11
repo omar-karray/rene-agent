@@ -32,6 +32,7 @@ import { RunNotices } from "./run-notices";
 import { SlashList, useCommandSkill, useSkills, useSlashPicker } from "./skill-bar";
 import { ChipErrorLine, SkillChip, useSkillChip } from "./skill-chip";
 import { SubjectBar, useSubject } from "./subject-bar";
+import { TypingItem, TypingQueue, entryId, useTypingQueue } from "./typing";
 import { useReveal } from "./use-reveal";
 
 const STICK_PX = 48; // within this of the bottom, new lines keep the view at the bottom
@@ -122,7 +123,11 @@ export function ChatThread({
 
   // The answer being let out, at the model's pace: its entry once it landed, a draft entry before (same key: the
   // same element carries on, nothing is drawn again).
-  const reveal = useReveal(assistant.chat, assistant.threadId);
+  const { view: reveal, rate } = useReveal(assistant.chat, assistant.threadId);
+  // Everything else René says in a live turn (a guided step, a card, a switch or « after » line), written in order at
+  // the same pace once the free answer is out (typing.tsx).
+  const shownHeard = !readOnly && onDismissHeard ? heard : NO_HEARD;
+  const typing = useTypingQueue({ chat: assistant.chat, heard: shownHeard, threadId: assistant.threadId, rate, paused: reveal !== null });
   const streaming: Streaming | null = reveal && {
     ...reveal,
     status: live?.retried ? t.chat.draft.retried : live && live.text !== "" ? liveLabel(live, t) : null,
@@ -134,7 +139,7 @@ export function ChatThread({
   useLayoutEffect(() => {
     const el = log.current;
     if (el && stick.current) el.scrollTop = el.scrollHeight;
-  }, [assistant.chat, frameKey, notices, heard, reveal?.text]);
+  }, [assistant.chat, frameKey, notices, heard, reveal?.text, typing]);
 
   // The PO's own model for the chat, sent with each message when it can answer; else the console's (ADR-062).
   const choice = useChatModel();
@@ -180,6 +185,7 @@ export function ChatThread({
 
   return (
     <RefLinks entries={entries}>
+      <TypingQueue value={typing}>
       <div
         ref={log}
         role="log"
@@ -215,8 +221,8 @@ export function ChatThread({
             segment.kind === "tools" ? (
               <ToolGroup key={`tools-${segment.turn}-${i}`} tools={segment.tools} working={atWork && i === laid.length - 1} />
             ) : (
+              <TypingItem key={`${segment.entry.kind}-${segment.entry.turn}-${i}`} id={entryId(segment.entry, entries)}>
               <Entry
-                key={`${segment.entry.kind}-${segment.entry.turn}-${i}`}
                 entry={segment.entry}
                 onRetry={send}
                 onGuided={readOnly ? undefined : answerGuided}
@@ -226,16 +232,15 @@ export function ChatThread({
                   streaming && segment.entry.kind === "answer" && segment.entry.turn === streaming.turn ? streaming : undefined
                 }
               />
+              </TypingItem>
             ),
           )
         )}
         {draftAnswer && (
-          <Entry
-            key={`answer-${draftAnswer.turn}-${laid.length}`}
-            entry={streamedEntry(draftAnswer.turn)}
-            onRetry={send}
-            streaming={draftAnswer}
-          />
+          // the same element type and key as the answer's entry once it lands: React keeps it, nothing is drawn again
+          <TypingItem key={`answer-${draftAnswer.turn}-${laid.length}`} id={null}>
+            <Entry entry={streamedEntry(draftAnswer.turn)} onRetry={send} streaming={draftAnswer} />
+          </TypingItem>
         )}
         {live && !draftAnswer && !answered(entries, live) && <LiveTurn live={live} t={t} />}
         {/* René's « after » lines wait for the end of his turn (conversation map §7). */}
@@ -244,6 +249,7 @@ export function ChatThread({
           <RunNotices notices={notices} busy={running} onAsk={send} onDismiss={onDismissNotice} t={t} />
         )}
       </div>
+      </TypingQueue>
       <p className="sr-only" aria-live="polite">
         {announcement}
       </p>

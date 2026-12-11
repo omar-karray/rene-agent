@@ -27,7 +27,14 @@ import { ObjectKey } from "@/components/object-key";
 import { AiText } from "../ai";
 import { Num } from "../text";
 import { ProposalCard } from "./proposal-card";
-import { KeyedText, RefChip } from "./refs";
+
+import { Typed, TypedChip, TypedKeys, TypingScope, useWritten } from "./typing";
+
+/*
+ * Its places, in the order René writes them (typing.tsx; lib/typing.ts `fieldKey`): what the PO's answer did (000), the
+ * story (001.n), the question (002), where the session stands (003: the place in the queue; 004.n the notes; 005.n its
+ * lines; 006.n the tally), then the card (007). Its answers open once all of it is written.
+ */
 
 /**
  * Sends the PO's answer as their message (`said`, what the thread shows) with the button code reads
@@ -75,6 +82,8 @@ export function GuidedStep({ step, onGuided, latest = true }: { step: Step; onGu
   const state = stateLines(step, w);
   // René's question about the card on screen (a typed « non »): the card is the entry above, its answers here.
   const showsCard = view !== null && proposalId !== null && (view.status === "waiting" || view.status === "paused");
+  // The PO answers what they can read: the buttons wait, calmly disabled, until René has written the step.
+  const written = useWritten();
   return (
     <div className="flex flex-col gap-2 text-sm">
       {told && (
@@ -83,7 +92,7 @@ export function GuidedStep({ step, onGuided, latest = true }: { step: Step; onGu
           // « Non »: René's whole answer, said as his lines are; an older entry's move, a quiet note.
           className={step.refused ? "text-xs text-warn" : dismissed ? undefined : "text-xs text-muted-foreground"}
         >
-          {told}
+          <Typed at="000" text={told} />
         </p>
       )}
       {story.length > 0 && (
@@ -91,10 +100,10 @@ export function GuidedStep({ step, onGuided, latest = true }: { step: Step; onGu
           {story.map((line, i) =>
             typeof line === "string" ? (
               <p key={i}>
-                <KeyedText text={line} />
+                <TypedKeys at={`001.${String(i).padStart(3, "0")}`} text={line} />
               </p>
             ) : (
-              <Praise key={i} line={line} />
+              <Praise key={i} line={line} at={`001.${String(i).padStart(3, "0")}`} />
             ),
           )}
         </div>
@@ -102,7 +111,7 @@ export function GuidedStep({ step, onGuided, latest = true }: { step: Step; onGu
       {asked && (
         <div className="flex flex-col gap-2">
           <p>
-            <KeyedText text={askLine(asked, w)} />
+            <TypedKeys at="002" text={askLine(asked, w)} />
           </p>
           {choices.length > 0 && (
             <div className="flex flex-wrap gap-2">
@@ -111,6 +120,7 @@ export function GuidedStep({ step, onGuided, latest = true }: { step: Step; onGu
                   key={choice.id}
                   size="xs"
                   variant={i === 0 ? "default" : "outline"}
+                  disabled={!written}
                   onClick={() => void onGuided?.(choice.button, choice.said)}
                 >
                   {choice.label}
@@ -123,14 +133,22 @@ export function GuidedStep({ step, onGuided, latest = true }: { step: Step; onGu
       {/* René asked, or the PO said « Non »: the question is the step, no place in the queue (as the API's text). */}
       {view && !asked && !dismissed && <Where step={step} lines={state} />}
       {showsCard && !asked && !dismissed && (
-        <ProposalCard proposalId={proposalId} onDecide={onGuided ? decide : undefined} decidable={buttons.decide} />
+        <TypingScope at="007">
+          <ProposalCard proposalId={proposalId} onDecide={onGuided ? decide : undefined} decidable={buttons.decide} />
+        </TypingScope>
       )}
       {buttons.aside.length > 0 && !dismissed && (
         <div className="flex flex-wrap gap-2">
           {buttons.aside.map((action) => {
             const Icon = ASIDE_ICONS[action];
             return (
-              <Button key={action} size="xs" variant={action === "resume" ? "default" : "outline"} onClick={() => press(action)}>
+              <Button
+                key={action}
+                size="xs"
+                variant={action === "resume" ? "default" : "outline"}
+                disabled={!written}
+                onClick={() => press(action)}
+              >
                 <Icon aria-hidden />
                 {w.said[action]}
               </Button>
@@ -158,30 +176,41 @@ function Where({ step, lines }: { step: Step; lines: string[] }) {
     <div className="flex flex-col gap-1.5">
       {placed && (
         <p className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-          {view.progress && <Num>{w.progress(view.progress.taken, view.progress.total)}</Num>}
-          {view.feedback_id !== null && <RefChip value={{ type: "feedback", id: view.feedback_id }} />}
-          {view.steps > 1 && view.step > 0 && <Num>· {w.step(view.step, view.steps)}</Num>}
+          {view.progress && (
+            <Num>
+              <Typed at="003.000" text={w.progress(view.progress.taken, view.progress.total)} />
+            </Num>
+          )}
+          {view.feedback_id !== null && <TypedChip at="003.001" value={{ type: "feedback", id: view.feedback_id }} />}
+          {view.steps > 1 && view.step > 0 && (
+            <Num>
+              <Typed at="003.002" text={`· ${w.step(view.step, view.steps)}`} />
+            </Num>
+          )}
         </p>
       )}
       {notes.length > 0 && (
         <ul className="flex flex-col gap-0.5 text-xs text-muted-foreground">
-          {notes.map((note) => (
-            <li key={note}>{w.notes[note]}</li>
+          {notes.map((note, i) => (
+            <li key={note}>
+              <Typed at={`004.${String(i).padStart(3, "0")}`} text={w.notes[note]} />
+            </li>
           ))}
         </ul>
       )}
       {lines.map((line, i) => (
         <p key={i} className={view.status === "done" ? undefined : "text-xs"}>
-          <KeyedText text={line} />
+          <TypedKeys at={`005.${String(i).padStart(3, "0")}`} text={line} />
         </p>
       ))}
       {items.length > 0 && (
         <p className="flex flex-wrap gap-x-2 text-xs text-muted-foreground">
-          <span className="font-medium text-foreground">{w.tallyLabel}</span>
+          <span className="font-medium text-foreground">
+            <Typed at="006.000" text={w.tallyLabel} />
+          </span>
           {items.map(({ outcome, n }, i) => (
             <Num key={outcome}>
-              {i > 0 && "· "}
-              {w.tally[outcome](n)}
+              <Typed at={`006.${String(i + 1).padStart(3, "0")}`} text={(i > 0 ? "· " : "") + w.tally[outcome](n)} />
             </Num>
           ))}
         </p>
@@ -196,7 +225,7 @@ function Where({ step, lines }: { step: Step; lines: string[] }) {
  * The step says what it held (`known`); an entry written before rev 2 layer 4a does not, and the feedback's kind
  * decides. Account and quote are read from the API (the reading René just saved), never from the model's words.
  */
-function Praise({ line }: { line: PraiseLine }) {
+function Praise({ line, at }: { line: PraiseLine; at: string }) {
   const t = useT();
   const w = t.chat.guided;
   const feedback = useQuery({ queryKey: ["feedback", line.feedbackId], queryFn: () => api.feedback(line.feedbackId) });
@@ -204,26 +233,29 @@ function Praise({ line }: { line: PraiseLine }) {
   if (!line.known && f?.kind !== "praise") {
     return (
       <p>
-        <KeyedText text={line.head + w.nothing + line.warned} />
+        <TypedKeys at={at} text={line.head + w.nothing + line.warned} />
       </p>
     );
   }
   return (
     <p>
-      <KeyedText text={line.head + w.praise} />
+      <TypedKeys at={`${at}.000`} text={line.head + w.praise} />
       {f?.account && (
         <>
           {" "}
-          {f.account.name} <ObjectKey type="account" label={f.account.id} className="text-xs" /> {w.happy}
+          <Typed at={`${at}.001`} text={f.account.name} /> <ObjectKey type="account" label={f.account.id} className="text-xs" />{" "}
+          <Typed at={`${at}.002`} text={w.happy} />
         </>
       )}
       {f?.key_quote && (
         <>
           {" "}
-          <AiText lang="fr">« {f.key_quote} »</AiText>
+          <AiText lang="fr">
+            <Typed at={`${at}.003`} text={`« ${f.key_quote} »`} />
+          </AiText>
         </>
       )}
-      {line.warned && <KeyedText text={line.warned} />}
+      {line.warned && <TypedKeys at={`${at}.004`} text={line.warned} />}
     </p>
   );
 }

@@ -65,10 +65,14 @@ function answerOf(entries: readonly ChatEntry[], turn: number): Extract<ChatEntr
  * measured, else `DEFAULT_RATE`. Answers already in the thread when it opens are drawn whole; so is a guided step
  * (its card and buttons come with their data). Clock: `requestAnimationFrame`, sentence steps under reduced motion.
  */
-export function useReveal(chat: ChatState, threadId: string | null): RevealView | null {
+/** The reveal now, and the pace this thread measured last (characters a second): what René's other lines are written at. */
+export type Revealing = { view: RevealView | null; rate: number };
+
+export function useReveal(chat: ChatState, threadId: string | null): Revealing {
   const reduced = useReducedMotion();
   const track = useRef<Track>(IDLE);
   const lastRate = useRef<number | null>(null);
+  const [rate, setRate] = useState(DEFAULT_RATE);
   const thread = useRef(threadId);
   const [view, setView] = useState<RevealView | null>(null);
   const [running, setRunning] = useState(false);
@@ -79,6 +83,7 @@ export function useReveal(chat: ChatState, threadId: string | null): RevealView 
       thread.current = threadId;
       track.current = IDLE;
       lastRate.current = null;
+      setRate(DEFAULT_RATE);
     }
     const { entries, live } = chat;
     let s = track.current;
@@ -96,7 +101,10 @@ export function useReveal(chat: ChatState, threadId: string | null): RevealView 
       s = { ...s, rev: null, landed: true };
     } else if (answer && !s.landed) {
       const measured = measuredRate(s.sample);
-      if (measured !== null) lastRate.current = measured;
+      if (measured !== null) {
+        lastRate.current = measured;
+        setRate(measured);
+      }
       s = { ...s, rev: retarget(s.rev ?? start(), answer.text, true), landed: true };
     } else if (!answer && live && live.turn === s.turn && live.text !== s.seen) {
       const text = live.text;
@@ -149,7 +157,7 @@ export function useReveal(chat: ChatState, threadId: string | null): RevealView 
     return () => cancelAnimationFrame(frame);
   }, [running, reduced]);
 
-  return view;
+  return { view, rate };
 }
 
 function viewOf({ turn, rev }: Track): RevealView | null {

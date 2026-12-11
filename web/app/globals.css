@@ -591,7 +591,10 @@ html.pane-resizing-rows * {
     background-position: -100% 0;
   }
 }
-.chip-shimmer {
+.chip-shimmer,
+.typing-rest,
+.typing-chip,
+.typing-unit {
   background-color: color-mix(in oklab, var(--color-muted-foreground) 16%, transparent);
   background-image: linear-gradient(
     90deg,
@@ -602,7 +605,27 @@ html.pane-resizing-rows * {
   background-size: 200% 100%;
   animation: chip-shimmer 1.4s linear infinite;
 }
+/* What René has not written yet keeps its place (chat/typing.tsx): its words hidden under the same light, line by line;
+   a chip or a number not reached yet, its box there, its face hidden. */
+.typing-rest {
+  color: transparent;
+  border-radius: 3px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+.typing-chip,
+.typing-unit {
+  border-color: transparent !important;
+  border-radius: 6px;
+}
+.typing-chip *,
+.typing-unit * {
+  visibility: hidden;
+}
 @media (prefers-reduced-motion: reduce) {
+  .typing-rest,
+  .typing-chip,
+  .typing-unit,
   .chip-shimmer {
     animation: none;
     background-image: none;

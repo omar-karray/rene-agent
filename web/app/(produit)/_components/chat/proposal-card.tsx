@@ -41,11 +41,13 @@ import {
   type CardPress,
 } from "@/lib/proposal-line";
 import { cn } from "@/lib/utils";
-import { AiBlock, AiChip, AiText } from "../ai";
+import { AiBlock, AiChip, AiMark, AiText } from "../ai";
 import { ErrorNote } from "../error-note";
+import { CHIP } from "../object-chip";
 import { PANEL_TRIGGER } from "../feedback-sheet";
 import { MovesList } from "./moves-list";
 import { KeyedText, useOpenRef } from "./refs";
+import { AtEnd, Typed, TypedKeys, TypingWhole, useTypingHold, useWriting, useWritten } from "./typing";
 
 type Words = Dictionary["changes"]["proposal"];
 
@@ -96,6 +98,10 @@ export function ProposalCard({
   const proposal = useProposal(proposalId);
   const [editing, setEditing] = useState<Editing | null>(null);
   const guided = onDecide !== undefined;
+  // René writes the card (typing.tsx): its frame at its final size at once, its texts filling in order; the PO decides
+  // only once it is whole, so its answers wait, disabled, and focus cannot land on them before.
+  const writing = useWriting();
+  const written = useWritten();
   const decide = useMutation({
     mutationFn: async (press: CardPress) => {
       if (onDecide) {
@@ -117,9 +123,17 @@ export function ProposalCard({
     },
   });
 
-  if (proposal.isPending) return <p className="text-xs text-muted-foreground">{p.loading}</p>;
+  if (proposal.isPending) return <CardLoading label={p.loading} guided={guided} />;
   if (proposal.isError) return <ErrorNote error={proposal.error} byStatus={{ 404: p.notFound }} />;
   const view = proposal.data;
+  // Answered elsewhere, or closed by an update while René was writing it: its final state, at once.
+  if (view.status !== "waiting" && writing) {
+    return (
+      <TypingWhole>
+        <ProposalCard proposalId={proposalId} preview={preview} onDecide={onDecide} decidable={decidable} />
+      </TypingWhole>
+    );
+  }
   const { target } = view;
   const waiting = view.status === "waiting";
   const answerable = waiting && decidable;
@@ -150,7 +164,9 @@ export function ProposalCard({
     <article className="flex flex-col gap-3 rounded-lg border bg-background p-3 text-sm">
       <header className="flex flex-wrap items-center justify-between gap-2">
         <h3 className={cn("flex flex-wrap items-center gap-2 font-semibold", view.status === "replaced" && "text-muted-foreground")}>
-          {p.titles[view.operation]}
+          <span>
+            <Typed at="000" text={p.titles[view.operation]} />
+          </span>
           {/* The target opens in the side panel, beside René's window (TU.9): the page stays where it is. */}
           {exists ? (
             <button
@@ -161,15 +177,17 @@ export function ProposalCard({
               {...{ [PANEL_TRIGGER]: "" }}
               className="rounded font-mono text-xs font-medium text-muted-foreground underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
             >
-              {p.types[target.type]} {target.key}
+              <Typed at="001" text={`${p.types[target.type]} ${target.key}`} />
             </button>
           ) : (
             <span className="font-mono text-xs font-medium text-muted-foreground">
-              {p.types[target.type]} {target.key}
+              <Typed at="001" text={`${p.types[target.type]} ${target.key}`} />
             </span>
           )}
         </h3>
-        <InfoChip>{p.statuses[view.status]}</InfoChip>
+        <AtEnd>
+          <InfoChip>{p.statuses[view.status]}</InfoChip>
+        </AtEnd>
       </header>
 
       {/* « Remplacée »: René's own card for that need, below in the thread, is the one to decide. */}
@@ -179,7 +197,9 @@ export function ProposalCard({
 
       {answerable && editing === null && (
         <>
-          <InfoChip className="self-start">{p.waiting}</InfoChip>
+          <AtEnd>
+            <InfoChip className="self-start">{p.waiting}</InfoChip>
+          </AtEnd>
           <footer className="flex flex-wrap items-center gap-2">
             {buttons.map((button) => {
               const Icon = ICONS[button];
@@ -188,7 +208,7 @@ export function ProposalCard({
                   key={button}
                   size="sm"
                   variant={variantOf(button, guided)}
-                  disabled={decide.isPending}
+                  disabled={decide.isPending || !written}
                   onClick={() => (button === "edit" ? setEditing(edits[0]) : decide.mutate({ button }))}
                 >
                   {!(button === "reject" && keepIn) && <Icon aria-hidden />}
@@ -257,9 +277,82 @@ export function ProposalCard({
 }
 
 /**
+ * The card's frame while its proposal loads, René writing it: a guided placement's own layout (its title, its target,
+ * a two-line sentence, a two-line quote, its answers' row, disabled) with every text under the shimmer, so the frame
+ * is the written card's size and nothing jumps when the data comes. The entry waits here (`useTypingHold`) until then.
+ * Outside a live turn, the plain loading line.
+ */
+function CardLoading({ label, guided }: { label: string; guided: boolean }) {
+  const t = useT();
+  const p = t.changes.proposal;
+  const writing = useWriting();
+  useTypingHold("000", writing);
+  if (!writing) return <p className="text-xs text-muted-foreground">{label}</p>;
+  return (
+    <article aria-busy aria-label={label} className="flex flex-col gap-3 rounded-lg border bg-background p-3 text-sm">
+      <header aria-hidden className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="flex flex-wrap items-center gap-2 font-semibold">
+          <span className="typing-rest">{p.titles.place}</span>
+          <span className="typing-rest font-mono text-xs font-medium">{FILLER.slice(0, 12)}</span>
+        </h3>
+        <InfoChip className="invisible">{p.statuses.waiting}</InfoChip>
+      </header>
+      <div aria-hidden className="flex flex-col gap-1.5">
+        <Lines widths={[100, 70]} chip />
+        <Lines widths={[100, 55]} mark />
+      </div>
+      <InfoChip aria-hidden className="invisible self-start">
+        {p.waiting}
+      </InfoChip>
+      <footer className="flex flex-wrap items-center gap-2">
+        {cardButtons("place", guided).map((button) => {
+          const Icon = ICONS[button];
+          return (
+            <Button key={button} size="sm" variant={variantOf(button, guided)} disabled>
+              <Icon aria-hidden />
+              {labelOf(button, guided, false, p)}
+            </Button>
+          );
+        })}
+      </footer>
+    </article>
+  );
+}
+
+/** Words of no meaning, hidden under the shimmer: they give a loading card's lines their text's own height. */
+const FILLER = "mmmm nnnnnn oooo mmmmmmm nnnn ooooooo mmmmm nnnnnnn oooo mmmmmm nnnnn ooooooo mmmm nnnnnn oooo mmmmmmm nnnn";
+
+/**
+ * A paragraph of `widths.length` lines, each one exactly one text line (cut, never wrapped) of that width in %. `chip`:
+ * a key chip's box on the first line, as the card's sentence has it (a chip is a little taller than the text); `mark`:
+ * René's words, the AI mark first, as the need's quote has it.
+ */
+function Lines({ widths, chip = false, mark = false }: { widths: number[]; chip?: boolean; mark?: boolean }) {
+  return (
+    <p className="text-sm">
+      {widths.map((w, i) => (
+        <span key={i} className="block overflow-hidden whitespace-nowrap" style={{ width: `${w}%` }}>
+          {mark && i === 0 && <AiMark className="mr-1 -mt-0.5" />}
+          {chip && i === 0 && (
+            <>
+              <span className="typing-rest">{FILLER.slice(0, 19)}</span>
+              <span className={cn(CHIP, "typing-chip mx-0.5 align-baseline font-mono")}>
+                <span>{FILLER.slice(0, 6)}</span>
+              </span>
+            </>
+          )}
+          <span className="typing-rest">{FILLER}</span>
+        </span>
+      ))}
+    </p>
+  );
+}
+
+/**
  * The need a card shows, for « Modifier le besoin » (sent with its id, the API's `need`): a placement's, or the one need
  * a new request of the guided analysis would hold.
  */
+
 function needOf(view: ProposalView): { id: number; statement: string } | null {
   if (view.operation === "place" || view.operation === "release") return view.detail.need ?? null;
   const needs = createAnnex(view)?.needs ?? [];
@@ -315,11 +408,15 @@ function Diff({ view, preview, t }: { view: ProposalView; preview?: PreviewView;
     return (
       <dl className="grid grid-cols-[auto_1fr] items-baseline gap-x-3 gap-y-1" lang="fr">
         <dt className="text-xs text-muted-foreground">{p.before}</dt>
-        <dd className="text-muted-foreground line-through decoration-muted-foreground/50">{view.before}</dd>
+        <dd className="text-muted-foreground line-through decoration-muted-foreground/50">
+          <Typed at="002.000" text={view.before} />
+        </dd>
         <dt className="text-xs text-muted-foreground">{p.after}</dt>
         <dd className="flex items-center gap-1.5">
           <ArrowRight className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
-          <AiText lang="fr">{view.after}</AiText>
+          <AiText lang="fr">
+            <Typed at="002.001" text={view.after} />
+          </AiText>
         </dd>
       </dl>
     );
@@ -345,25 +442,39 @@ function Diff({ view, preview, t }: { view: ProposalView; preview?: PreviewView;
   return (
     <div className="flex flex-col gap-1.5">
       <p className="text-sm" lang="fr">
-        {line ? <KeyedText text={line} bare /> : `${view.detail.before} → ${view.detail.after}`}
+        {line ? (
+          <TypedKeys at="002.000" text={line} bare />
+        ) : (
+          <Typed at="002.000" text={`${view.detail.before} → ${view.detail.after}`} />
+        )}
       </p>
       {/* The need's own words: two needs of one feedback joining one request are two different cards. */}
       {need && (
         <p className="text-sm">
-          <AiText lang="fr">« {need.statement} »</AiText>
+          <AiText lang="fr">
+            <Typed at="002.001" text={`« ${need.statement} »`} />
+          </AiText>
         </p>
       )}
       {/* A need's sentence or kind, a bug's status, severity or kind: the value before, the one proposed. */}
       {values && (
         <p className="flex flex-wrap items-center gap-1.5 text-sm" lang="fr">
           {values.before && (
-            <span className="text-muted-foreground line-through decoration-muted-foreground/50">{word(values.before)}</span>
+            <span className="text-muted-foreground line-through decoration-muted-foreground/50">
+              <Typed at="002.002" text={word(values.before)} />
+            </span>
           )}
           {values.before && <ArrowRight className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />}
-          <span>{word(values.after)}</span>
+          <span>
+            <Typed at="002.003" text={word(values.after)} />
+          </span>
         </p>
       )}
-      {view.detail.note && <p className="text-xs text-muted-foreground">{view.detail.note}</p>}
+      {view.detail.note && (
+        <p className="text-xs text-muted-foreground">
+          <Typed at="002.004" text={view.detail.note} />
+        </p>
+      )}
     </div>
   );
 }
@@ -382,7 +493,7 @@ function CreateDiff({ view, t }: { view: ProposalView; t: Dictionary }) {
         <dt className="text-xs text-muted-foreground">{p.newTitle}</dt>
         <dd className="flex flex-wrap items-center gap-2">
           <AiText lang="fr" className="font-medium">
-            {view.detail.subject?.title}
+            <Typed at="002.000" text={view.detail.subject?.title ?? ""} />
           </AiText>
           {annex && <AiChip by={annex.generated_by} showRun />}
         </dd>
@@ -390,7 +501,9 @@ function CreateDiff({ view, t }: { view: ProposalView; t: Dictionary }) {
           <>
             <dt className="text-xs text-muted-foreground">{p.newDescription}</dt>
             <dd>
-              <AiBlock className="text-sm">{annex.description}</AiBlock>
+              <AiBlock className="text-sm">
+                <Typed at="002.001" text={annex.description} />
+              </AiBlock>
             </dd>
           </>
         )}
@@ -399,7 +512,7 @@ function CreateDiff({ view, t }: { view: ProposalView; t: Dictionary }) {
         <section className="flex flex-col gap-1">
           <h4 className="text-xs text-muted-foreground">{p.newNeeds(annex.needs.length)}</h4>
           <ul className="flex flex-col gap-1">
-            {annex.needs.map((need) => (
+            {annex.needs.map((need, i) => (
               <li key={need.id} className="flex items-baseline gap-2 text-sm">
                 <button
                   type="button"
@@ -414,7 +527,9 @@ function CreateDiff({ view, t }: { view: ProposalView; t: Dictionary }) {
                 >
                   <ObjectKey type="feedback" label={need.feedback_key} className="text-xs" />
                 </button>
-                <AiText lang="fr">{need.statement}</AiText>
+                <AiText lang="fr">
+                  <Typed at={`002.${String(i + 2).padStart(3, "0")}`} text={need.statement} />
+                </AiText>
               </li>
             ))}
           </ul>
@@ -594,7 +709,9 @@ function Applied({ view }: { view: ProposalView }) {
   return (
     <div className="flex flex-col gap-2">
       <p className="flex flex-wrap items-center gap-2 text-xs text-ok">
-        <span lang="fr">{said}</span>
+        <span lang="fr">
+          <Typed at="003" text={said} />
+        </span>
         {entry?.undo.possible && (
           <Button size="xs" variant="outline" className="ml-auto" disabled={undo.isPending} onClick={() => undo.mutate(entry.id)}>
             <Undo2 aria-hidden />

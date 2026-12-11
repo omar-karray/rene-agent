@@ -4,7 +4,7 @@ import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { Heard } from "@/lib/heard";
 import type { Dictionary } from "@/lib/i18n/fr";
-import { KeyedText } from "./refs";
+import { TypedKeys, TypingItem, afterId } from "./typing";
 
 /*
  * René's « after » lines (rev 2 layer 2, L7.2; conversation map §7): what the PO did elsewhere than in this
@@ -19,7 +19,7 @@ import { KeyedText } from "./refs";
 export function AfterLine({ heard, t }: { heard: Heard; t: Dictionary }) {
   return (
     <p className="min-w-0 flex-1 text-sm leading-relaxed">
-      <KeyedText text={t.chat.heard.line(heard)} />
+      <TypedKeys at="000" text={t.chat.heard.line(heard)} />
     </p>
   );
 }
@@ -39,7 +39,8 @@ export function AfterLines({
   return (
     <ul aria-label={h.region} aria-live="polite" className="flex flex-col gap-1.5">
       {heard.map((after) => (
-        <li key={after.id} className="flex items-start gap-1">
+        <TypingItem key={after.id} id={afterId(after.id)}>
+        <li className="flex items-start gap-1">
           <AfterLine heard={after} t={t} />
           <Button
             type="button"
@@ -53,6 +54,7 @@ export function AfterLines({
             <X aria-hidden />
           </Button>
         </li>
+        </TypingItem>
       ))}
     </ul>
   );

@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useState } from "react";
+import { useState } from "react";
 import {
   Activity,
   AlertTriangle,
@@ -49,6 +49,7 @@ import { AnswerMarkdown, RefChips, useRefWords } from "./refs";
 import { MovesList } from "./moves-list";
 import { ProposalCard } from "./proposal-card";
 import { StoryCard } from "./story-card";
+import { Typed, TypingItem, cardId } from "./typing";
 import type { RevealView } from "./use-reveal";
 
 /** An answer being let out (use-reveal.ts), and what the turn does meanwhile, in its footer's place. */
@@ -174,7 +175,9 @@ function SwitchLine({ line }: { line: string }) {
   return (
     <p role="status" className="flex items-center gap-2 text-sm leading-relaxed text-muted-foreground">
       <span aria-hidden className="h-4 w-0.5 shrink-0 rounded-full bg-border" />
-      {line}
+      <span>
+        <Typed at="000" text={line} />
+      </span>
     </p>
   );
 }
@@ -309,13 +312,14 @@ export function ToolGroup({ tools, working }: { tools: readonly ToolEntry[]; wor
           </ol>
         )}
       </div>
+      {/* The cards a call brought: René writes them as they come in a live turn (typing.tsx), then they stay open. */}
       {tools.map((entry) => (
-        <Fragment key={entry.id}>
+        <TypingItem key={entry.id} id={cardId(entry.id)}>
           {entry.story_id !== undefined && <StoryCard storyId={entry.story_id} />}
           {entry.proposal_id != null && <ProposalCard proposalId={entry.proposal_id} preview={entry.preview} />}
           {/* A simulation changes nothing: its moves alone, labelled so, with no card and no button. */}
           {entry.proposal_id == null && entry.preview && !entry.error && <MovesList preview={entry.preview} simulation />}
-        </Fragment>
+        </TypingItem>
       ))}
     </div>
   );
