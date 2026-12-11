@@ -1,9 +1,11 @@
 """The `agent` node: one model call with the bound tools (`LLMRouter.tool_turn`, native tool calling).
 
-The set's tools are bound (inside a skill the PO started, the skill's alone, ADR-091), never `tool_choice`
-(LM Studio ignores it). A message code reads as a what-if (`hints.asks_what_if`, her words only), or that
-`read_intent` read as one without a path of its own (TC.36), is offered
-`simulate_ranking` alone in its first round, when that tool is bound: a small model otherwise reads the
+The tools bound are those the router's reading needs (`binding.bound_tools`: a question, the read tools; a
+change or a read that does not hold, the write tools too; inside a skill the PO started, the skill's list,
+ADR-091, ADR-112), never `tool_choice` (LM Studio ignores it); the run records them (`stats.bound`). A
+message code reads as a what-if (`hints.asks_what_if`, her words only), or that `read_intent` read as one
+without a path of its own (TC.36), is offered `simulate_ranking` alone in its first round, when that tool is
+bound: a small model otherwise reads the
 method and computes the move itself, which the answer check refuses (golden 2026-12-08, ADR-099 amended);
 its other tools come back once a round has run. Only the first call of a message is kept, validated with
 the tool's Pydantic model; an unknown tool or invalid arguments get one retry per turn through an error tool
@@ -20,7 +22,7 @@ from uuid import uuid4
 from langchain_core.messages import AIMessage, ToolMessage
 from pydantic import ValidationError
 
-from app.assistant.graph.binding import active_skill, bound_tools
+from app.assistant.graph.binding import active_skill, bound_scope, bound_tools, turn_scope
 from app.assistant.graph.events import status
 from app.assistant.graph.hints import asks_what_if
 from app.assistant.graph.state import AssistantState, Context
@@ -74,15 +76,15 @@ async def agent(state: AssistantState, runtime: Context) -> AssistantState:
     if state.get("rounds", 0) >= MAX_ROUNDS or state.get("tool_turns", 0) >= MAX_TOOL_TURNS:
         return {"next": "answer"}
     await status(ctx, "thinking")
-    skill = active_skill(state, ctx.toolset)  # inside a skill, its tools alone (ADR-091)
-    bound = steered(bound_tools(ctx.toolset, ctx.writes, skill), state)
-    view, report = tool_view(
-        state, ctx.demo_now, ctx.budget, writes=ctx.writes, toolset=ctx.toolset, skill=skill
-    )
+    skill = active_skill(state, ctx.toolset)  # inside a skill, its tools (ADR-091)
+    binding = bound_tools(ctx.toolset, ctx.writes, skill, turn_scope(state))  # by the router's read
+    bound = steered(binding, state)
+    view, report = tool_view(state, ctx.demo_now, ctx.budget, bound=binding, toolset=ctx.toolset, skill=skill)
     log_budget(report, ctx.run_id)
     turn = await ctx.router.tool_turn(view, tuple(t.spec for t in bound.values()))
     counted: AssistantState = {
         **({"steered": WHAT_IF_TOOL} if len(bound) == 1 and WHAT_IF_TOOL in bound else {}),
+        "bound": {"scope": bound_scope(ctx.toolset, binding), "tools": list(binding)},
         "tool_turns": state.get("tool_turns", 0) + 1,
         "recovered": state.get("recovered", 0) + turn.recovered,  # calls written as text (ADR-121 quirk)
         "spent": [*state.get("spent", []), turn.tokens],

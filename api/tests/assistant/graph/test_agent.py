@@ -3,7 +3,7 @@
 only a module named in passing."""
 
 from app.assistant.graph.agent import steered
-from app.assistant.graph.binding import bound_tools
+from app.assistant.graph.binding import UNSURE, bound_tools
 from app.assistant.tools.sets.v2 import V2
 from tests.assistant.support.chat import STOP, Chat
 from tests.assistant.support.wiki_canon import LIMITS_ID, PORTAL, WikiCanon
@@ -43,7 +43,7 @@ def test_a_message_that_is_not_a_what_if_is_offered_every_tool() -> None:
 
 def test_the_steering_needs_simulate_ranking_bound_and_a_first_round() -> None:
     question = "Et si REQ-12 passait en Must ?"
-    with_it = bound_tools(V2, False, None)
+    with_it = bound_tools(V2, False, None, UNSURE)
     assert list(steered(with_it, {"question": question, "rounds": 0})) == ["simulate_ranking"]
     assert steered(with_it, {"question": question, "rounds": 1}) == with_it  # after a round: all of them
     without = {k: v for k, v in with_it.items() if k != "simulate_ranking"}  # a skill without the tool

@@ -163,6 +163,8 @@ async def run_turn(
             dropped_links=final.get("dropped_links", []),  # links to unread refs code removed (ADR-091, B)
             refused=final.get("refused", []),  # each refused attempt's reasons: why a fallback fell back
             steered=state.get("steered"),  # the tool offered alone in the first round (a what-if, ADR-099)
+            # the tools the agent bound, by the router's read (rev 2 layer 3): their scope and names
+            bound=state.get("bound"),
             # the PO's intent as read first (TC.36, ADR-106): kind, code or model, confidence, the path taken
             intent=state.get("intent"),
             refused_calls=state.get("refused_calls", []),  # each call code refused, and why (ADR-100)

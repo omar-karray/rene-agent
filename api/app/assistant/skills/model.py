@@ -15,8 +15,9 @@ The body is instructions written by the team (trusted, like a prompt file): it g
 customer text.
 
 A skill adds tools and a method; it never takes the base actions away (ADR-112): while it is active, a turn
-binds its list and the base proposals (`tools/sets/toolset.py`). `MAX_TOOLS` counts what it adds, its own
-tools (`own_tools`): those of its list the set does not bind outside a skill.
+binds its list and the base proposals (`tools/sets/toolset.py`), the proposals when the router reads a
+change (`graph/binding.py`). `MAX_TOOLS` counts what it adds, its own tools (`own_tools`): those of its list
+the set does not bind outside a skill.
 """
 
 import re

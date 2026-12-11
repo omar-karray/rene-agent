@@ -410,7 +410,7 @@ def test_inside_a_skill_with_writes_on_her_change_is_read_and_the_skill_keeps_th
     chat.ask("/organiser renomme REQ-12 en « Connexion SSO »")
 
     assert (chat.intent()["kind"], chat.intent()["route"]) == ("change", "agent")
-    bound = bound_tools(V2, True, SKILLS["organiser"])
+    bound = bound_tools(V2, True, SKILLS["organiser"], "reads+writes")  # a change: the skill's list, the base
     assert offered(chat)[0] == list(bound)  # the skill's tools
     writes = [name for name in bound if name not in V2.reads]
     assert CHANGE_NOTE.format(outils=", ".join(writes)) in chat.screen_seen(1)

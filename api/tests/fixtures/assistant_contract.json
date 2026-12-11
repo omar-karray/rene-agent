@@ -248,6 +248,23 @@
      "question": "Bonjour",
      "raised": null,
      "stats": {
+      "bound": {
+       "scope": "reads+writes",
+       "tools": [
+        "get_items",
+        "list_items",
+        "count_items",
+        "search",
+        "get_method",
+        "get_activity",
+        "simulate_ranking",
+        "draft_story",
+        "propose_rename",
+        "propose_priority",
+        "propose_place",
+        "propose_create"
+       ]
+      },
       "clarified": false,
       "context": [
        {
@@ -1086,6 +1103,23 @@
      "question": "Compare REQ-11, REQ-12 et TH-1",
      "raised": null,
      "stats": {
+      "bound": {
+       "scope": "reads+writes",
+       "tools": [
+        "get_items",
+        "list_items",
+        "count_items",
+        "search",
+        "get_method",
+        "get_activity",
+        "simulate_ranking",
+        "draft_story",
+        "propose_rename",
+        "propose_priority",
+        "propose_place",
+        "propose_create"
+       ]
+      },
       "clarified": false,
       "context": [
        {
@@ -1572,6 +1606,23 @@
      "question": "Et la suite ?",
      "raised": null,
      "stats": {
+      "bound": {
+       "scope": "reads+writes",
+       "tools": [
+        "get_items",
+        "list_items",
+        "count_items",
+        "search",
+        "get_method",
+        "get_activity",
+        "simulate_ranking",
+        "draft_story",
+        "propose_rename",
+        "propose_priority",
+        "propose_place",
+        "propose_create"
+       ]
+      },
       "clarified": false,
       "context": [
        {
@@ -2015,6 +2066,23 @@
      "question": "Et maintenant ?",
      "raised": null,
      "stats": {
+      "bound": {
+       "scope": "reads+writes",
+       "tools": [
+        "get_items",
+        "list_items",
+        "count_items",
+        "search",
+        "get_method",
+        "get_activity",
+        "simulate_ranking",
+        "draft_story",
+        "propose_rename",
+        "propose_priority",
+        "propose_place",
+        "propose_create"
+       ]
+      },
       "clarified": false,
       "context": [
        {
@@ -2422,6 +2490,23 @@
      "question": "Bonjour",
      "raised": null,
      "stats": {
+      "bound": {
+       "scope": "reads+writes",
+       "tools": [
+        "get_items",
+        "list_items",
+        "count_items",
+        "search",
+        "get_method",
+        "get_activity",
+        "simulate_ranking",
+        "draft_story",
+        "propose_rename",
+        "propose_priority",
+        "propose_place",
+        "propose_create"
+       ]
+      },
       "clarified": false,
       "context": [
        {
@@ -2929,6 +3014,23 @@
      "question": "Quels retours sur le Gantt ?",
      "raised": null,
      "stats": {
+      "bound": {
+       "scope": "reads+writes",
+       "tools": [
+        "get_items",
+        "list_items",
+        "count_items",
+        "search",
+        "get_method",
+        "get_activity",
+        "simulate_ranking",
+        "draft_story",
+        "propose_rename",
+        "propose_priority",
+        "propose_place",
+        "propose_create"
+       ]
+      },
       "clarified": false,
       "context": [
        {
@@ -3337,6 +3439,23 @@
      "question": "Où en est la demande 11 ?",
      "raised": null,
      "stats": {
+      "bound": {
+       "scope": "reads+writes",
+       "tools": [
+        "get_items",
+        "list_items",
+        "count_items",
+        "search",
+        "get_method",
+        "get_activity",
+        "simulate_ranking",
+        "draft_story",
+        "propose_rename",
+        "propose_priority",
+        "propose_place",
+        "propose_create"
+       ]
+      },
       "clarified": false,
       "context": [
        {
@@ -3929,6 +4048,23 @@
      "question": "Quoi faire en premier ?",
      "raised": null,
      "stats": {
+      "bound": {
+       "scope": "reads+writes",
+       "tools": [
+        "get_items",
+        "list_items",
+        "count_items",
+        "search",
+        "get_method",
+        "get_activity",
+        "simulate_ranking",
+        "draft_story",
+        "propose_rename",
+        "propose_priority",
+        "propose_place",
+        "propose_create"
+       ]
+      },
       "clarified": false,
       "context": [
        {
@@ -4544,6 +4680,23 @@
      "question": "Combien de retours ce mois-ci ?",
      "raised": null,
      "stats": {
+      "bound": {
+       "scope": "reads+writes",
+       "tools": [
+        "get_items",
+        "list_items",
+        "count_items",
+        "search",
+        "get_method",
+        "get_activity",
+        "simulate_ranking",
+        "draft_story",
+        "propose_rename",
+        "propose_priority",
+        "propose_place",
+        "propose_create"
+       ]
+      },
       "clarified": false,
       "context": [
        {
@@ -5309,6 +5462,23 @@
      "question": "Rédige la story de la demande 11",
      "raised": null,
      "stats": {
+      "bound": {
+       "scope": "reads+writes",
+       "tools": [
+        "get_items",
+        "list_items",
+        "count_items",
+        "search",
+        "get_method",
+        "get_activity",
+        "simulate_ranking",
+        "draft_story",
+        "propose_rename",
+        "propose_priority",
+        "propose_place",
+        "propose_create"
+       ]
+      },
       "clarified": false,
       "context": [
        {
@@ -6036,6 +6206,23 @@
      "question": "Renomme la demande 11 en « Export complet du Gantt »",
      "raised": null,
      "stats": {
+      "bound": {
+       "scope": "reads+writes",
+       "tools": [
+        "get_items",
+        "list_items",
+        "count_items",
+        "search",
+        "get_method",
+        "get_activity",
+        "simulate_ranking",
+        "draft_story",
+        "propose_rename",
+        "propose_priority",
+        "propose_place",
+        "propose_create"
+       ]
+      },
       "clarified": false,
       "context": [
        {
@@ -6479,6 +6666,23 @@
      "question": "oui",
      "raised": null,
      "stats": {
+      "bound": {
+       "scope": "reads+writes",
+       "tools": [
+        "get_items",
+        "list_items",
+        "count_items",
+        "search",
+        "get_method",
+        "get_activity",
+        "simulate_ranking",
+        "draft_story",
+        "propose_rename",
+        "propose_priority",
+        "propose_place",
+        "propose_create"
+       ]
+      },
       "clarified": false,
       "context": [
        {
@@ -6962,6 +7166,23 @@
      "question": "Pourquoi ce rang ?",
      "raised": null,
      "stats": {
+      "bound": {
+       "scope": "reads+writes",
+       "tools": [
+        "get_items",
+        "list_items",
+        "count_items",
+        "search",
+        "get_method",
+        "get_activity",
+        "simulate_ranking",
+        "draft_story",
+        "propose_rename",
+        "propose_priority",
+        "propose_place",
+        "propose_create"
+       ]
+      },
       "clarified": false,
       "context": [
        {
@@ -7591,6 +7812,23 @@
      "question": "Relis REQ-11 et REQ-12",
      "raised": null,
      "stats": {
+      "bound": {
+       "scope": "reads+writes",
+       "tools": [
+        "get_items",
+        "list_items",
+        "count_items",
+        "search",
+        "get_method",
+        "get_activity",
+        "simulate_ranking",
+        "draft_story",
+        "propose_rename",
+        "propose_priority",
+        "propose_place",
+        "propose_create"
+       ]
+      },
       "clarified": false,
       "context": [
        {
@@ -7869,6 +8107,7 @@
      "question": "Et le #15 ?",
      "raised": null,
      "stats": {
+      "bound": null,
       "clarified": true,
       "context": [],
       "dropped_links": [],
@@ -8352,6 +8591,23 @@
      "question": "Que dit le wiki des limites du Gantt ?",
      "raised": null,
      "stats": {
+      "bound": {
+       "scope": "reads+writes",
+       "tools": [
+        "get_items",
+        "list_items",
+        "count_items",
+        "search",
+        "get_method",
+        "get_activity",
+        "simulate_ranking",
+        "draft_story",
+        "propose_rename",
+        "propose_priority",
+        "propose_place",
+        "propose_create"
+       ]
+      },
       "clarified": false,
       "context": [
        {
@@ -9117,6 +9373,24 @@
      "question": "/organiser REQ-12 et REQ-11 disent la même chose",
      "raised": null,
      "stats": {
+      "bound": {
+       "scope": "reads+writes",
+       "tools": [
+        "get_items",
+        "list_items",
+        "search",
+        "propose_merge",
+        "propose_move",
+        "propose_delete",
+        "propose_theme",
+        "propose_need_change",
+        "propose_bug_change",
+        "propose_rename",
+        "propose_priority",
+        "propose_place",
+        "propose_create"
+       ]
+      },
       "clarified": false,
       "context": [
        {
@@ -9526,6 +9800,24 @@
      "question": "Point suivant ?",
      "raised": null,
      "stats": {
+      "bound": {
+       "scope": "reads+writes",
+       "tools": [
+        "get_items",
+        "list_items",
+        "search",
+        "propose_merge",
+        "propose_move",
+        "propose_delete",
+        "propose_theme",
+        "propose_need_change",
+        "propose_bug_change",
+        "propose_rename",
+        "propose_priority",
+        "propose_place",
+        "propose_create"
+       ]
+      },
       "clarified": false,
       "context": [
        {

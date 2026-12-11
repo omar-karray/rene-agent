@@ -12,7 +12,7 @@ its report says what was cut and kept, and the window it was fitted in (`budget.
 """
 
 import logging
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
@@ -28,8 +28,9 @@ from app.assistant.memory.focus import EMPTY
 from app.assistant.memory.history import current, message_tokens
 from app.assistant.skills.model import Skill
 from app.assistant.skills.registry import NONE, active_text, catalogue
-from app.assistant.tools.sets.toolset import ToolSet
+from app.assistant.tools.sets.toolset import ToolSet, tool_tokens
 from app.assistant.tools.sets.v2 import V2
+from app.assistant.tools.tool import Tool
 from app.core.prompts import load_prompt
 
 log = logging.getLogger(__name__)
@@ -81,17 +82,17 @@ def tool_view(
     demo_now: datetime,
     budget: ContextBudget,
     *,
-    writes: bool = False,
+    bound: Mapping[str, Tool],
     toolset: ToolSet = V2,
     skill: Skill | None = None,
 ) -> tuple[list[BaseMessage], Report]:
     """The agent's view and its budget report. The stable part first, so the model server reuses its prompt
     cache: the instructions (with the skill the PO started, if any: it changes only when she starts or
     leaves one), the earlier exchanges (within the history budget); then this turn: its question followed by
-    the screen and the focus, its tool calls and results (within the results budget)."""
+    the screen and the focus, its tool calls and results (within the results budget). `bound`: the tools the
+    call binds (`binding.bound_tools`), what the budget's `tools` block weighs and the reminder lists."""
     messages = state.get("messages", [])
     system = system_text(demo_now, toolset, skill)
-    bound = toolset.bound(writes, None if skill is None else skill.tools)
     this_turn = current(messages)
     question = str(this_turn[0].content) if this_turn else state["question"]
     screen, focus, activity = _volatile(state)
@@ -102,7 +103,7 @@ def tool_view(
     nudge = [HumanMessage(NUDGE.render_user(lecteurs=toolset.readers(bound)))] if reminded else []
     fixed = {
         "instructions": estimate_tokens(system) + sum(message_tokens(m) for m in nudge),
-        "tools": toolset.tokens(writes, None if skill is None else skill.tools),
+        "tools": tool_tokens(bound),
         **_asked_sizes(message_tokens(asked), screen, focus, activity),
     }
     fitted = fit_call(messages, sum(fixed.values()), budget)
