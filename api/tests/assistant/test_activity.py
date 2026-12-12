@@ -12,8 +12,9 @@ from langchain_core.messages import AIMessage, HumanMessage
 
 from app.activity.log import ActivityQuery
 from app.assistant.graph.state import AssistantContext
-from app.assistant.memory.activity import EMPTY, NEW_THREAD, NOTHING, UNREADABLE, catch_up
+from app.assistant.memory.activity import EMPTY, NEW_THREAD, NOTHING, UNREADABLE, catch_up, changes_in
 from app.assistant.memory.budget import estimate_tokens
+from app.assistant.refs import ObjectRef
 from app.assistant.tools.env import ToolEnv
 from app.assistant.tools.readers.activity import (
     CLOCK,
@@ -414,3 +415,22 @@ def test_the_answer_may_write_the_figures_code_counted() -> None:
     chat.ask("Qu'est-ce qui s'est passé depuis hier ?")
     (said,) = chat.answers()
     assert said["fallback"] is False and said["text"].startswith("Depuis hier : 7 analyses")
+
+
+def test_what_changed_since_counts_this_conversations_own_changes_and_the_undone_entries() -> None:
+    """René logic 1: the focus cards to read again (`prepare.changed_in_focus`) come from every change, this
+    conversation's own included; an undo names the entry it undid."""
+    events = [
+        event(1, "change.applied", "rene", thread_id=THREAD, refs=("TH-1",), operation="rename"),
+        event(2, "change.undone", "po", refs=("REQ-34", "TH-2"), undoes_id=7),
+        event(3, "story.pushed", "po", refs=("US-7", "REQ-12")),  # not a change of the analysis
+        event(4, "change.applied", "po", refs=("FB-12", "wiki:3")),  # a feedback is keyed; a section is not
+    ]
+    touched, undone = changes_in(events)
+    assert touched == {
+        ObjectRef("theme", 1),
+        ObjectRef("request", 34),
+        ObjectRef("theme", 2),
+        ObjectRef("feedback", 12),
+    }
+    assert undone == {7}

@@ -97,6 +97,14 @@ REFUSED_TITLE: dict[TitleProblem, str] = {
     "unchanged": "c'est déjà le titre affiché : rien à proposer",
 }
 
+# René logic 1: a refusal that means « it is already so » states the fact, by key and value, and why when a
+# proposal of this conversation did it (« TH-124 s'appelle déjà « … » (proposition 123 appliquée) »): the
+# model then tells the PO what is true instead of « rien n'a changé ».
+ALREADY_TITLED = "{key} s'appelle déjà « {title} »{why} : rien à proposer"
+ALREADY_IN = "{key} est déjà dans {theme}{why} : rien à proposer"
+ALREADY_SO = "{key} : c'est déjà le cas{why} ; rien ne change, aucune proposition"
+APPLIED_BY = " (proposition {id} appliquée)"
+
 NEXT = (
     "la PO applique ou ignore la proposition avec les boutons de sa carte ; rien ne change sans sa décision"
 )
@@ -154,8 +162,14 @@ async def propose(
             raise ToolError(f"{named[0]} n'existe pas (ou plus)") from e
         raise ToolError(f"{', '.join(map(str, named))} : l'un d'eux n'existe pas (ou plus)") from e
     except OperationRefused as e:
-        raise ToolError(REFUSED[e.reason]) from e
+        raise ToolError(await refused(env, e.reason, args, named)) from e
     except TitleRefused as e:
+        title = getattr(args, "title", None)
+        if e.problem == "unchanged" and isinstance(title, str) and named:
+            why = await applied_by(env, named[0])
+            raise ToolError(
+                ALREADY_TITLED.format(key=named[0], title=model_text(" ".join(title.split()), 300), why=why)
+            ) from e
         raise ToolError(REFUSED_TITLE[e.problem]) from e
     refs = merge_refs(*({_ref_type(r): [int(r.id)]} for r in named))
     return ToolResult(
@@ -165,6 +179,34 @@ async def propose(
         proposal_id=view.id,
         preview=preview,
     )
+
+
+async def refused(env: ToolEnv, reason: Refusal, args: OperationArgs, named: Sequence[ObjectRef]) -> str:
+    """What the model reads for a refused operation: the fact, by key, when the refusal means « it is already
+    so » (a move to the request's own theme, a need already set aside that way), with the proposal of this
+    conversation that did it; the reason's words (`REFUSED`) otherwise."""
+    if not named:
+        return REFUSED[reason]
+    if reason == "same_theme" and args.operation == "move" and len(named) == 2:
+        return ALREADY_IN.format(key=named[0], theme=named[1], why=await applied_by(env, named[0]))
+    if reason == "unchanged":
+        return ALREADY_SO.format(key=named[0], why=await applied_by(env, named[0]))
+    return REFUSED[reason]
+
+
+async def applied_by(env: ToolEnv, ref: ObjectRef) -> str:
+    """« (proposition <n> appliquée) » when the latest proposal of this conversation on `ref` was applied:
+    why the object already is what the model proposes; empty otherwise."""
+    if env.changes is None or env.thread_id is None:
+        return ""
+    key = str(ref)
+    for view in await env.changes.in_thread(env.thread_id, APPLIED_LOOKBACK):  # newest first
+        if view.target.key == key:
+            return APPLIED_BY.format(id=view.id) if view.status == "applied" else ""
+    return ""
+
+
+APPLIED_LOOKBACK = 20  # the thread's latest proposals read for `applied_by`
 
 
 def _ref_type(ref: ObjectRef) -> RefType:

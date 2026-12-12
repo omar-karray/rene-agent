@@ -249,8 +249,10 @@ V2_TOOLS: dict[str, Tool] = {
 # layer 3 (ADR-112): the base proposals `propose_place` and `propose_create`, the skills' new proposals, no
 # wording gate, a need's number beside its feedback, and a search over requests or themes writable; v2.8,
 # rev 2 layer 5: `propose_feedback_change` (exclude, include) joins the base proposals; v2.9, rev 2 layer 4b:
-# `draft_story`'s `autre` (another story beside the waiting one) and the story skill's three cards.
-V2_REVISION = "v2.9"
+# `draft_story`'s `autre` (another story beside the waiting one) and the story skill's three cards; v2.10,
+# René logic 1 (ADR-125): `propose_rename` says René writes the title when the PO gives none, in this message,
+# and a refusal « already so » states the fact by key.
+V2_REVISION = "v2.10"
 V2 = ToolSet(
     "v2",
     V2_REVISION,

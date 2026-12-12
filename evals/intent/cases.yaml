@@ -340,3 +340,37 @@ cases:
     why: "Where a setting lives in René's console: his docs, the counterpart of the method cases above."
     message: "Où est-ce que je règle la capacité d'un sprint dans ton application ?"
     kind: docs
+
+  # ── acknowledge: she takes note, asks nothing (René logic 1, the owner's pick 4, 2026-12-12) ──────────────────
+  # `decided`: the cards she decided since her last message, as code writes them for the reader
+  # (`graph/proposals.decided_cards`). With one there, code confirms it from the change log, no tool; with none,
+  # the turn goes the normal way. Not the prompt's own examples with a key swapped.
+  - id: ack-applique-de-mon-cote
+    why: "Thread 30b9bd48's turn 2 reworded: she applied René's rename card, then says so. Before, René read a
+      change and proposed again, or said « rien n'a changé »; now code confirms the title applied."
+    message: "C'est bon, c'est appliqué de mon côté."
+    before: "Renomme TH-14 en « Exports et impressions »."
+    decided: ["proposition 87 sur TH-14 : appliquée"]
+    kind: acknowledge
+  - id: ack-on-laisse
+    why: "She ignored the card and takes note: an acknowledgment of a card ignored, not a new change."
+    message: "D'accord, on laisse comme ça."
+    decided: ["proposition 88 sur REQ-133 : ignorée par la PO"]
+    kind: acknowledge
+  - id: ack-sans-carte
+    why: "A thank-you with no card decided: still an acknowledgment; code finds no card, the turn goes the
+      normal way (a short answer, no tool)."
+    message: "Nickel, merci pour ton aide."
+    kind: acknowledge
+  - id: ack-mais-renomme
+    why: "The brief's own case: an « ok » that orders another change is that change, the card just decided
+      notwithstanding."
+    message: "ok mais renomme aussi TH-12 en « Relances clients »"
+    decided: ["proposition 87 sur TH-14 : appliquée"]
+    kind: change
+    action: rename
+  - id: ack-et-question
+    why: "An « ok » that asks something is that question: it goes the normal way, with its tools."
+    message: "Ok merci, et TH-14 regroupe combien de demandes maintenant ?"
+    decided: ["proposition 87 sur TH-14 : appliquée"]
+    kind: question

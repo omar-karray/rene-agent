@@ -94,6 +94,14 @@ export type AnswerBody = {
   guided?: GuidedEntry; // rev 2 layer 4b: the backlog's cleanup too (`flow: "cleanup"`, lib/cleanup.ts)
   // code's own answer after its draft on the PO's « oui » (rev 2 L5.1): the card's line, written in the PO's locale
   story_line?: StoryLine;
+  /**
+   * René logic 1: the turn's tools made change cards; code wrote their sentence (« Je vous propose de renommer le thème
+   * TH-124 « … » en « … ». »), first in `text`; the rest of `text` is the model's why, if its check passed
+   * (`answerParts`). Code's sentence is drawn neutral, the why violet.
+   */
+  proposed_line?: string;
+  /** René logic 1: code's confirmation of a card decided since the PO's last message (« ok » after it): no model. */
+  noted?: boolean;
   at: string;
 };
 /**
@@ -134,6 +142,8 @@ export type AssistantEvent = Sequenced &
         auto?: boolean;
       }
     | { type: "token"; text: string }
+    // René logic 1: code's sentence for the turn's cards, sent before the model's why streams (`proposed_line`)
+    | { type: "line"; text: string }
     | { type: "reset"; reason: "check" | "fallback" }
     | ({ type: "answer" } & AnswerBody)
     | ({ type: "usage" } & TurnUsage)
@@ -150,6 +160,7 @@ export const EVENT_TYPES = [
   "tool_call",
   "tool_result",
   "token",
+  "line",
   "reset",
   "answer",
   "usage",
@@ -388,7 +399,15 @@ export const assistantApi = {
  * text is a draft: code checks it once it is whole, and only the `answer` event is the message (the one the thread
  * keeps). `retried`: code refused a first draft, this one is its correction.
  */
-export type Live = { turn: number | null; runId: number | null; status: Status | null; text: string; retried: boolean };
+export type Live = {
+  turn: number | null;
+  runId: number | null;
+  status: Status | null;
+  text: string;
+  retried: boolean;
+  /** Code's sentence for the turn's cards, before the model's why (`line` event); null: none (yet). */
+  line?: string | null;
+};
 export type ChatState = { entries: ChatEntry[]; live: Live | null; lastSeq: number };
 export const EMPTY_CHAT: ChatState = { entries: [], live: null, lastSeq: 0 };
 
@@ -479,11 +498,14 @@ export function reduce(state: ChatState, action: ChatAction): ChatState {
     }
     case "token":
       return { ...seen, live: { ...live, text: live.text + action.text } };
+    case "line":
+      return { ...seen, live: { ...live, line: action.text } };
     case "reset":
       // The draft is cleared, never kept beside its correction: the PO reads one text at a time.
       return { ...seen, live: { ...live, text: "", retried: live.retried || action.reason === "check" } };
     case "answer": {
-      const { text, refs, provider, model, seconds, fallback, clarify, dropped_links, tools, guided, at } = action;
+      const { text, refs, provider, model, seconds, fallback, clarify, dropped_links, tools, guided, proposed_line, noted, at } =
+        action;
       const answer: ChatEntry = {
         kind: "answer",
         turn,
@@ -498,9 +520,15 @@ export function reduce(state: ChatState, action: ChatAction): ChatState {
         ...(dropped_links?.length ? { dropped_links } : {}),
         ...(tools ? { tools } : {}),
         ...(guided ? { guided } : {}),
+        ...(proposed_line ? { proposed_line } : {}),
+        ...(noted ? { noted } : {}),
         at,
       };
-      return { ...seen, entries: [...state.entries, answer], live: { ...live, text: "", status: null, retried: false } };
+      return {
+        ...seen,
+        entries: [...state.entries, answer],
+        live: { ...live, text: "", status: null, retried: false, line: null },
+      };
     }
     case "usage": {
       const { input_tokens, output_tokens, calls, context_tokens, context_window } = action;

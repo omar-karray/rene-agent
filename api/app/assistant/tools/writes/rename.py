@@ -43,7 +43,9 @@ class ProposeRenameArgs(BaseModel):
         min_length=3, max_length=40, description="la demande ou le thème à renommer : REQ-<n> ou TH-<n>"
     )
     title: str = Field(
-        min_length=1, max_length=MAX_CHARS["request"], description="le nouveau titre, en français"
+        min_length=1,
+        max_length=MAX_CHARS["request"],
+        description="le nouveau titre, en français : celui de la PO, sinon le tien d'après les données",
     )
 
     @field_validator("ref")

@@ -18,7 +18,10 @@
   (`hints`, ADR-099); asks back, by code, when « l'autre » names no single object, or when a pointing
   word (« celle-ci ») names nothing: no key, no selection, no subject (T9.8);
 - decides what a write may name this turn (`writable`), and what the answer may cite (`seen`);
-- tells the model what happened since the PO's last message (`memory.activity.catch_up`, ADR-064).
+- tells the model what happened since the PO's last message (`memory.activity.catch_up`, ADR-064);
+- reads again the focus cards of objects changed since then (a card of this thread decided, any change
+  applied or undone on them: `fresh_cards`, René logic 1), so the focus block and the labels beside the keys
+  never show a title the PO just changed; and records which cards the PO decided since (`decided_since`).
 
 What the PO wants is read next, by `read_intent` (TC.36), from what this node settled: her message, her
 screen and the objects she named or pointed at (`named`).
@@ -36,8 +39,8 @@ from app.assistant.graph.binding import SKILL_SETS, UNSURE, active_skill, bound_
 from app.assistant.graph.events import tell_skill
 from app.assistant.graph.guide import guided_step, skill_context
 from app.assistant.graph.hints import turn_hints
-from app.assistant.graph.prefetch import prefetch
-from app.assistant.graph.proposals import proposals
+from app.assistant.graph.prefetch import fresh_cards, prefetch
+from app.assistant.graph.proposals import Standing, decided_cards, proposals
 from app.assistant.graph.state import (
     PAGE_LABEL,
     WRITABLE_TYPES,
@@ -292,9 +295,10 @@ async def prepare(state: AssistantState, runtime: Context) -> AssistantState:
         focus, started_entries = await _start_skill(ctx, turn, current, skill_of_step)
         guided = _guided_turn(state, turn, [*entry_and_end, *started_entries], step, focus)
         return {**guided, **still_open.state()}
-    proposal_notes, decided, targets = await proposals(ctx, question, turn)
-    notes.extend(proposal_notes)
-    seen = merge_refs(seen, targets)
+    standing = await proposals(ctx, question, turn, state.get("proposals_decided"))
+    notes.extend(standing.notes)
+    decided = standing.chips
+    seen = merge_refs(seen, standing.refs)
     # Keys read from the data, not guessed (« BL-11 » → its sequence id, from the backlog snapshot).
     known = await ctx.tools.data.known(question)
     named = resolve(question, known, types=FETCHABLE)
@@ -350,6 +354,7 @@ async def prepare(state: AssistantState, runtime: Context) -> AssistantState:
             "messages": [*_dangling(state.get("messages", [])), HumanMessage(question)],
             "entries": [*entry_and_end, *told, *decided],
             **still_open.state(),
+            **_decisions(standing),
             "focus": before.to_state(),  # a skill her command started holds for the next message
             "focus_block": block,
             "focus_cut": cut,
@@ -367,20 +372,27 @@ async def prepare(state: AssistantState, runtime: Context) -> AssistantState:
         )
     read = list(dict.fromkeys([*pointed, *([beside] if beside else [])]))[:MAX_PREFETCH]
     focus = start_turn(before, named=objects)
-    fetched, chips, found, cards = await prefetch(ctx, read, turn, seed_keys=writes_external(question))
-    focus = with_cards(focus, cards)
-    focus_block, focus_cut = render_focus(focus, follow, limit=ctx.budget.focus)
-    writable = _writable(question, state.get("seen", {}), seen, follow)
-    in_focus: Refs = {t: [int(r.id) for r in focus.refs() if r.type == t] for t in REF_TYPES}
     awareness = await catch_up(
         ctx.tools.activity, state.get("activity_mark"), ctx.tools.thread_id, new_thread=turn == 1
     )
+    # What changed since her last message is read again (René logic 1): the cards the prefetch reads anyway
+    # come from it, the others by code alone, no chip.
+    refreshed = await fresh_cards(
+        ctx, [r for r in changed_in_focus(before, awareness, standing) if r not in read]
+    )
+    fetched, chips, found, cards = await prefetch(ctx, read, turn, seed_keys=writes_external(question))
+    focus = with_cards(focus, [*refreshed, *cards])
+    focus_block, focus_cut = render_focus(focus, follow, limit=ctx.budget.focus)
+    writable = _writable(question, state.get("seen", {}), seen, follow)
+    in_focus: Refs = {t: [int(r.id) for r in focus.refs() if r.type == t] for t in REF_TYPES}
     return {
         **_turn_start(state, turn, notes, seen, None),
         **_aware(awareness),
         "messages": [*_dangling(state.get("messages", [])), HumanMessage(question), *fetched],
         "entries": [*entry_and_end, *told, *decided, *chips],
         **still_open.state(),
+        **_decisions(standing),
+        "undone_since": sorted(awareness.undone),  # a decided card's change undone since: its line says so
         # what the focus holds is citable: a tool showed it, or the PO put it there (checked by the API); so
         # is what code wrote in the other blocks: the activity lines (a run's key too) and the screen's
         # stories with their requests (ADR-072). A section: only once a tool of the turn renders it.
@@ -395,6 +407,22 @@ async def prepare(state: AssistantState, runtime: Context) -> AssistantState:
         "customer_read": bool(fetched) and ctx.toolset.read_tool.customer_text,
         # what the PO named answers from the data read; a module read for a word of hers does not (above)
         "prefetched": bool(fetched) and any(r.type not in CONTEXT_TYPES for r in pointed),
+    }
+
+
+def changed_in_focus(focus: Focus, awareness: Awareness, standing: Standing) -> list[ObjectRef]:
+    """The focus's objects changed since the PO's last message: touched by a change applied or undone (any
+    conversation, any page), or the target of a card the PO decided since. Pure."""
+    decided = {ObjectRef(p.target.type, p.target.id) for p in standing.decided if p.target.type != "need"}
+    return [r for r in focus.refs() if r in awareness.changed or r in decided]
+
+
+def _decisions(standing: Standing) -> AssistantState:
+    """The proposals' record a turn keeps (`state.proposals_decided`, `decided_since`)."""
+    return {
+        "proposals_decided": list(standing.known),
+        "decided_since": [p.id for p in standing.decided],
+        "decided_cards": decided_cards(standing.decided),
     }
 
 
@@ -465,4 +493,7 @@ def _turn_start(
         "pending": None,
         "clarify": asked,
         "guided": None,
+        "decided_since": [],  # `_decisions` sets them on a turn that read the proposals
+        "decided_cards": [],
+        "noted": None,
     }

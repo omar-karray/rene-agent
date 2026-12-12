@@ -37,7 +37,7 @@ import {
 import { useLocale } from "@/components/locale";
 import { Button } from "@/components/ui/button";
 import { refLabel, type ChatEntry, type Ref, type RefType, type ToolSummary } from "@/lib/assistant";
-import { toolLabel, type OtherEntry, type ToolEntry } from "@/lib/chat-view";
+import { answerParts, toolLabel, type OtherEntry, type ToolEntry } from "@/lib/chat-view";
 import type { Dictionary } from "@/lib/i18n/fr";
 import { DICTIONARIES, formatDateTime, formatLatency, formatTime, type Locale } from "@/lib/i18n/locale";
 import { renderable } from "@/lib/reveal";
@@ -58,7 +58,11 @@ import { WorkingRow, type WorkStatus } from "./writing-status";
 import type { RevealView } from "./use-reveal";
 
 /** An answer being let out (use-reveal.ts), and what the turn does meanwhile, in its footer's place. */
-export type Streaming = RevealView & { status: WorkStatus | null };
+export type Streaming = RevealView & {
+  status: WorkStatus | null;
+  /** Code's sentence for the turn's cards, before the model's why (René logic 1); null: none. */
+  line?: string | null;
+};
 
 const TOOL_ICONS: Record<string, LucideIcon> = {
   get_items: FileSearch, // tool set v2 (ADR-068)
@@ -271,8 +275,8 @@ function SentFrom({ value, t }: { value: Ref; t: Dictionary }) {
 
 /**
  * The tool calls of a turn in one row, as in Claude or Copilot (« René a utilisé 3 outils »), collapsed: a hammer that
- * taps while `working`, a still check once done; expanded, every call with its arguments and what it found. The story
- * and proposal cards a call brought stay below the row, open: the PO acts on them.
+ * taps while `working`, a still check once done; expanded, every call with its arguments and what it found. The cards
+ * the calls brought are drawn under the turn's answer (`TurnCards`, René logic 1).
  */
 export function ToolGroup({ tools, working }: { tools: readonly ToolEntry[]; working: boolean }) {
   const locale = useLocale();
@@ -317,7 +321,17 @@ export function ToolGroup({ tools, working }: { tools: readonly ToolEntry[]; wor
           </ol>
         )}
       </div>
-      {/* The cards a call brought: René writes them as they come in a live turn (typing.tsx), then they stay open. */}
+    </div>
+  );
+}
+
+/**
+ * The cards a turn's tools brought (René logic 1, the owner's pick of 2026-12-12): right under René's words, nothing of
+ * the turn under them; René writes them once his answer is out (typing.tsx), then they stay open: the PO acts on them.
+ */
+export function TurnCards({ tools }: { tools: readonly ToolEntry[] }) {
+  return (
+    <div className="flex flex-col gap-2">
       {tools.map((entry) => (
         <TypingItem key={entry.id} id={cardId(entry.id)}>
           {entry.story_id !== undefined && (
@@ -439,7 +453,14 @@ function Answer({
   // no violet, no chip, and no warning either, nothing failed; René's rule all the same (`VoiceRule`): he says it.
   // Code's own answer after its draft on a « oui » (rev 2 L5.1): the card's line, written in the PO's locale.
   const storyLine = storyLineOf(entry.story_line);
-  const byCode = entry.fallback || entry.clarify === true || entry.guided !== undefined || storyLine !== null;
+  // René logic 1: code's sentence for the turn's cards first, neutral; the model's why under it, violet. Live, the
+  // sentence came before the tokens (`line`); the reveal lets out the why only (use-reveal.ts).
+  const { line, why } = answerParts(entry);
+  const shownLine = line ?? streaming?.line ?? null;
+  const shownWhy = streaming ? streaming.text : why;
+  // code's confirmation after a decided card, or its sentence alone once the model's why was refused: no model
+  const codeOnly = entry.noted === true || (shownLine !== null && shownWhy === "" && !streaming);
+  const byCode = entry.fallback || entry.clarify === true || entry.guided !== undefined || storyLine !== null || codeOnly;
   const by = byCode
     ? null
     : { provider: entry.provider, model: entry.model, run_id: entry.run_id ?? null, at: entry.at, prompts: ANSWER_PROMPTS };
@@ -453,15 +474,22 @@ function Answer({
           {entry.tools !== undefined ? t.chat.fallbackQuestion : t.chat.fallback}
         </p>
       )}
+      {/* code's sentence: its keys and titles as written (a chip would say the title twice), neutral ink */}
+      {shownLine !== null && (
+        <VoiceRule lang="fr" className="text-sm leading-relaxed">
+          <AnswerMarkdown text={shownLine} allowed={null} />
+        </VoiceRule>
+      )}
       {entry.guided ? (
         <GuidedStep step={entry.guided} onGuided={onGuided} latest={latest} />
-      ) : (
+      ) : shownLine !== null && shownWhy === "" && !streaming?.held ? null : (
         // One look from the first token to the last word: the same Markdown, its keys loading chips until the refs
         // are checked; a draft code refused is faded until its correction starts.
         <Body lang={storyLine ? locale : "fr"} className={cn("transition-opacity", streaming?.held && "opacity-50")}>
           <AnswerMarkdown
-            text={streaming ? streaming.text : storyLine ? storyLineText(storyLine, t.chat.storyLines) : entry.text}
-            allowed={streaming && !streaming.checked ? null : entry.refs}
+            text={streaming ? streaming.text : storyLine ? storyLineText(storyLine, t.chat.storyLines) : shownWhy}
+            // code's confirmation names the title applied itself: a chip would add the thread's older label
+            allowed={(streaming && !streaming.checked) || entry.noted ? null : entry.refs}
             pending={streaming !== undefined && !streaming.checked}
           />
         </Body>

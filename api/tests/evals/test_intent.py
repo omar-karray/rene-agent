@@ -42,8 +42,14 @@ def cases(run: ModuleType) -> dict[str, Any]:
 
 
 def test_the_set_covers_each_intent_with_the_brief_s_cases(cases: dict[str, Any]) -> None:
-    assert len(cases) == 64
-    assert Counter(c.kind for c in cases.values()) == {"what_if": 17, "docs": 7, "change": 9, "question": 31}
+    assert len(cases) == 69
+    assert Counter(c.kind for c in cases.values()) == {
+        "what_if": 17,
+        "docs": 7,
+        "change": 10,
+        "question": 32,
+        "acknowledge": 3,  # René logic 1
+    }
     messages = {c.message: c for c in cases.values()}
     q12 = messages["Si l'effort de REQ-240 tombait à 2 points, passerait-elle dans le prochain sprint ?"]
     assert q12.simulation == {"changes": [{"request": "REQ-240", "effort_points": 2.0}]}
@@ -433,3 +439,13 @@ def test_the_phrasing_flag_is_a_kind_of_its_own_in_the_catalogue(run: ModuleType
     assert kind.script == "evals/intent/run.py" and kind.args == ("--phrasing",)
     assert kind.cases_file == "evals/intent/phrasing.yaml"
     assert ROOT / kind.cases_file == run.PHRASING
+
+
+def test_an_acknowledgment_case_carries_the_cards_decided_to_the_reader(cases: dict[str, Any]) -> None:
+    """René logic 1: the reader sees the card she just decided, as code writes it, never its title."""
+    applied = cases["ack-applique-de-mon-cote"]
+    assert applied.decided == ("proposition 87 sur TH-14 : appliquée",)
+    assert applied.asked().decided == applied.decided
+    assert cases["ack-sans-carte"].decided == ()
+    renamed = cases["ack-mais-renomme"]
+    assert renamed.kind == "change" and renamed.expected_action == "rename"

@@ -195,8 +195,12 @@ export function ProposalCard({
   // A new request exists once applied: until then its key names nothing to open. A need (BES-n) has no panel yet.
   const exists = (view.operation !== "create" || view.status === "applied") && target.type !== "need";
   const open = answerable && editing !== null;
-  // René's « C'est fait » line (the conversation map's §4.1 C, §2.2 D), in his rule under the card: what was done.
-  const done = view.status === "applied" ? doneLine(view, t) : null;
+  // A chat card the PO decided closes in place to its compact state (René logic 1, the owner's pick of 2026-12-12): its
+  // head, the outcome and « Annuler »; what was done is René's line in the thread at the time of the click
+  // (`DecisionLine`). A guided step's card keeps its « C'est fait » line under it (the conversation map's §4.1 C).
+  const chat = onDecide === undefined;
+  const compact = chat && (view.status === "applied" || view.status === "rejected");
+  const done = !chat && view.status === "applied" ? doneLine(view, t) : null;
 
   return (
     <Framed
@@ -243,7 +247,7 @@ export function ProposalCard({
     >
       {/* « Remplacée »: René's own card for that need, below in the thread, is the one to decide. A rename's title
           form holds its « Avant » itself; the need's form takes the quote's place. */}
-      {!(open && editing === "title" && rename) && (
+      {!compact && !(open && editing === "title" && rename) && (
         <div className={cn(view.status === "replaced" && "opacity-60")}>
           <Diff view={view} preview={preview} t={t} withQuote={!(open && editing === "need")} />
         </div>
@@ -293,8 +297,8 @@ export function ProposalCard({
         </div>
       )}
 
-      {view.status === "applied" && <Applied view={view} />}
-      {view.status === "rejected" && <p className="text-xs text-muted-foreground">{t.chat.organise.ignored}</p>}
+      {view.status === "applied" && <Applied view={view} compact={compact} />}
+      {view.status === "rejected" && !chat && <p className="text-xs text-muted-foreground">{t.chat.organise.ignored}</p>}
       {view.status === "stale" && <p className="text-xs text-warn">{rename ? p.stale : p.staleChange}</p>}
       {view.status === "done" && <p className="text-xs text-muted-foreground">{p.done}</p>}
       {view.status === "replaced" &&
@@ -931,6 +935,38 @@ function Segmented<V extends string | null>({
  * René's « C'est fait » line for an applied card (the conversation map §4.1 C, §2.2 D; rev 2 layer 4b), as a page's
  * change says it; none for a need taken out of its request (the card says where it went) or an operation it does not tell.
  */
+/**
+ * René's line on a chat card the PO decided (René logic 1): « C'est fait : … » for a change applied, « Entendu, je
+ * laisse tout en l'état » for one ignored, in his rule, at its place in the thread: the time of the click, live as on a
+ * reload (`segments`). Code's words from the proposal's own record, in the PO's locale; never the model's.
+ */
+export function DecisionLine({ proposalId }: { proposalId: number }) {
+  const t = useT();
+  const proposal = useProposal(proposalId);
+  const view = proposal.data;
+  if (!view) return null;
+  const line =
+    view.status === "applied"
+      ? (doneLine(view, t) ?? releasedLine(view, t) ?? t.changes.proposal.appliedChange)
+      : view.status === "rejected"
+        ? t.chat.organise.ignored
+        : null;
+  if (line === null) return null;
+  return (
+    <VoiceRule className="text-sm leading-relaxed">
+      <p role="status">
+        <TypedKeys at="000" text={line} />
+      </p>
+    </VoiceRule>
+  );
+}
+
+/** A need taken out of its request, applied: where it went, the PO's choice (§3.10 H). */
+function releasedLine(view: ProposalView, t: Dictionary): string | null {
+  const { choice, need, source } = view.detail;
+  return view.operation === "release" && choice && need && source ? t.changes.proposal.released[choice](need.statement, source.key) : null;
+}
+
 function doneLine(view: ProposalView, t: Dictionary): string | null {
   if (view.operation === "release" && view.detail.choice) return null;
   return organiseLine(factsOfProposal(view), t.chat.organise);
@@ -938,10 +974,11 @@ function doneLine(view: ProposalView, t: Dictionary): string | null {
 
 /**
  * What was applied and, while the change can still be undone, its « Annuler » (via the chat). A rename says the title
- * applied; a need taken out of its request, where it went (the PO's choice, §3.10 H); the other operations say
- * « Appliquée » (the card above still shows what they did; René's line under the card says it in words).
+ * applied; a need taken out of its request, where it went (the PO's choice, §3.10 H), except on a compact chat card,
+ * whose line in the thread says it (`DecisionLine`); the other operations say « Appliquée » (René's line says it in
+ * words).
  */
-function Applied({ view }: { view: ProposalView }) {
+function Applied({ view, compact }: { view: ProposalView; compact: boolean }) {
   const t = useT();
   const p = t.changes.proposal;
   const history = useHistory(view.target.key);
@@ -950,7 +987,7 @@ function Applied({ view }: { view: ProposalView }) {
   const rename = view.operation === "rename";
   const { choice, need, source } = view.detail;
   const said =
-    view.operation === "release" && choice && need && source
+    view.operation === "release" && choice && need && source && !compact
       ? p.released[choice](need.statement, source.key)
       : rename
         ? p.applied(view.applied ?? "")
