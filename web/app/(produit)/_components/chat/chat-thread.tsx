@@ -16,7 +16,7 @@ import {
 import type { RunNotice } from "@/lib/activity";
 import type { Heard } from "@/lib/heard";
 import { useChatModel } from "@/lib/chat-model";
-import { segments, unheard } from "@/lib/chat-view";
+import { segments, unheard, withoutRepeats } from "@/lib/chat-view";
 import { GUIDED_TOOL, type GuidedButton } from "@/lib/guided";
 import { usableChoice } from "@/lib/health";
 import type { Dictionary } from "@/lib/i18n/fr";
@@ -115,7 +115,8 @@ export function ChatThread({
   const page: Page = context?.page ?? "accueil";
   const selection = context?.selection ?? null;
   const subject = useSubject(assistant);
-  const laid = segments(entries);
+  // A kept « after » line a card of its turn already says is not drawn (layer 4b join: no double line).
+  const laid = segments(withoutRepeats(entries));
   // René's switch lines, in the PO's locale; a skill change is not « the latest entry » René's question waits under.
   const skills = useSkills(true).data;
   const switchSaid = useMemo(() => switchLines(entries, skills ?? [], t.chat.skillSwitch), [entries, skills, t]);
@@ -127,7 +128,10 @@ export function ChatThread({
   const { view: reveal, rate } = useReveal(assistant.chat, assistant.threadId);
   // Everything else René says in a live turn (a guided step, a card, a switch or « after » line), written in order at
   // the same pace once the free answer is out (typing.tsx).
-  const shownHeard = !readOnly && onDismissHeard ? heard : NO_HEARD;
+  const shownHeard = useMemo(
+    () => (!readOnly && onDismissHeard ? unheard(heard, entries) : NO_HEARD),
+    [readOnly, onDismissHeard, heard, entries],
+  );
   const typing = useTypingQueue({ chat: assistant.chat, heard: shownHeard, threadId: assistant.threadId, rate, paused: reveal !== null });
   const streaming: Streaming | null = reveal && {
     ...reveal,
@@ -245,7 +249,7 @@ export function ChatThread({
         )}
         {live && !draftAnswer && !answered(entries, live) && <LiveTurn live={live} t={t} entries={entries} />}
         {/* René's « after » lines wait for the end of his turn (conversation map §7). */}
-        {!readOnly && onDismissHeard && !running && <AfterLines heard={unheard(heard, entries)} onDismiss={onDismissHeard} t={t} />}
+        {!readOnly && onDismissHeard && !running && <AfterLines heard={shownHeard} onDismiss={onDismissHeard} t={t} />}
         {!readOnly && onDismissNotice && (
           <RunNotices notices={notices} busy={running} onAsk={send} onDismiss={onDismissNotice} t={t} />
         )}

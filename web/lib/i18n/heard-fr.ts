@@ -6,7 +6,7 @@
  */
 
 import type { ChangeOperation } from "../changes";
-import { bugHeardLine, isBugEvent } from "../bug-lines.ts";
+import { alarmLine, bugHeardLine, isBugEvent } from "../bug-lines.ts";
 import { keyList, type Heard, type HeardWords } from "../heard.ts"; // with its extension: `node --test` loads it
 import { BUG_FR } from "./bug-fr.ts";
 import { factsOfHeard, organiseLine, undoneLine } from "../organise-lines.ts";
@@ -51,6 +51,8 @@ function line(h: Heard): string {
   if (isBugEvent(h)) return bugHeardLine(h, BUG_FR); // a bug's sheet: its own lines (§5.2)
   const story = h.refs[0] ?? "";
   switch (h.type) {
+    case "run.finished": // an analysis made bugs S1 (§5.2 LB.5): one alarm each
+      return (h.alarms ?? []).map((a) => alarmLine(BUG_FR, a.feedback, a.request)).join(" ");
     case "change.applied":
       return told(h, false) ?? `C'est fait : ${change(h)} (${keys(h)})${h.proposed ? ", comme je l'avais proposé" : ""}.`;
     case "change.undone":

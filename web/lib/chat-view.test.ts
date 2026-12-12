@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { ChatEntry } from "./assistant.ts";
-import { labelOf, linkKeys, segments, threadLabels, toolLabel, unheard, type ToolWords } from "./chat-view.ts";
+import { labelOf, linkKeys, segments, threadLabels, toolLabel, unheard, withoutRepeats, type ToolWords } from "./chat-view.ts";
 import type { Heard } from "./heard.ts";
 
 const WORDS: ToolWords = {
@@ -115,4 +115,49 @@ test("a line the thread holds is not shown again live", () => {
   const entries: ChatEntry[] = [{ kind: "after", turn: 1, heard: told(51) }];
   assert.deepEqual(unheard(live, entries).map((h) => h.id), [52]);
   assert.equal(unheard(live, []), live);
+});
+
+// The layer 4b join, « no double line »: a card of the turn says its own outcome (a story sent from its card, a bug's
+// sheet rejected, René's change applied); the « after » line of the same fact is not shown beside it, live or kept.
+function card(turn: number, over: Partial<Extract<ChatEntry, { kind: "tool" }>>): ChatEntry {
+  return { kind: "tool", turn, id: `call-${turn}-${Object.keys(over).join("-")}`, name: "draft_story", args: {}, summary: null, ...over };
+}
+const after = (id: number, over: Partial<Heard>): Heard => ({ ...told(id), ...over });
+
+test("an after line a card of the latest turn already says is not shown; another object's, or an older turn's, is", () => {
+  const entries: ChatEntry[] = [
+    card(1, { story_id: 3 }),
+    card(2, { story_id: 7, story_line: { line: "drafted", story_id: 7, request_id: 34, story: "US-7", request: "REQ-34" } }),
+    card(2, { name: "draft_bug_sheet", args: { request: "REQ-36" }, bug_sheet_id: 101 }),
+    card(2, { name: "propose_merge", proposal_id: 12 }),
+  ];
+  const live = [
+    after(61, { type: "story.pushed", refs: ["US-7", "REQ-34"], planeRef: "CAD-12" }), // the story card says it
+    after(62, { type: "story.rejected", refs: ["REQ-36"], kind: "bug" }), // the sheet's card says it
+    after(63, { type: "change.applied", refs: ["REQ-35", "REQ-34"], operation: "merge", proposalId: 12 }), // its card
+    after(64, { type: "story.pushed", refs: ["US-3", "REQ-30"] }), // a card of an older turn: the line stays
+    after(65, { type: "story.rejected", refs: ["REQ-34"], kind: "bug" }), // another bug: stays
+    after(66, { type: "change.applied", refs: ["REQ-40"], operation: "rename" }), // a page's change: stays
+    after(67, { type: "change.applied", refs: ["REQ-41"], operation: "rename", proposalId: 13 }), // another card: stays
+  ];
+  assert.deepEqual(unheard(live, entries).map((h) => h.id), [64, 65, 66, 67]);
+  // a key typed as a number, or as its digits, names the same bug
+  for (const request of [36, "36"]) {
+    const sheet = [card(1, { name: "draft_bug_sheet", args: { request }, bug_sheet_id: 101 })];
+    assert.deepEqual(unheard([live[1]], sheet), []);
+  }
+  // a failed call drew no card: its line stays
+  assert.deepEqual(unheard([live[0]], [card(1, { story_id: 7, error: "refusé" })]).map((h) => h.id), [61]);
+});
+
+test("a kept after line a card of its turn already says is not drawn again after a reload", () => {
+  const sent = after(61, { type: "story.pushed", refs: ["US-7", "REQ-34"] });
+  const entries: ChatEntry[] = [
+    card(1, { story_id: 7 }),
+    { kind: "after", turn: 1, heard: sent },
+    { kind: "after", turn: 1, heard: after(62, { type: "story.deleted", refs: ["US-9", "REQ-35"] }) },
+  ];
+  const drawn = withoutRepeats(entries);
+  assert.deepEqual(drawn.map((e) => (e.kind === "after" ? e.heard.id : e.kind)), ["tool", 62]);
+  assert.deepEqual(unheard([sent], entries), []); // nor shown live, the thread holding it
 });

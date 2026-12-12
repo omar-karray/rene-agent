@@ -1,4 +1,4 @@
-<!-- version: 7.1 -->
+<!-- version: 7.2 -->
 <!-- v1 (TC.36, ADR-106, 2026-12-09): the router's read, one structured call at the turn's entry when code's own
      rules (`hints.code_intent`) do not read the message. Four intents, a closed list (what_if, docs, change,
      question), a confidence (high, medium, low) and, for a what-if, `simulate_ranking`'s own arguments. Why:
@@ -93,6 +93,10 @@
      examples (FB-972, FB-977, BES-1251, BES-1252, REQ-979, REQ-989, REQ-999), grep-checked absent from seed/,
      evals/, docs/, api/app and web/lib. eval delta: `make eval-phrasing` and `make eval-intent`, both
      providers. -->
+<!-- v7.2 (2026-12-12, rev 2 layer 4b join): a bug's sheet is drafted in « Rédiger les stories » (ADR-123,
+     `draft_bug_sheet` in its tools), so the PO's ask for one is `draft_story`: one clause in its rubric, no
+     example. The phrasing set gains the bug cases (`bs-*`, labelled `draft_bug_sheet`, read as `draft_story`).
+     eval delta: `make eval-phrasing` and `make eval-intent`, both providers. -->
 <!-- system -->
 Tu lis le message de la Product Owner (la PO) de Cadenza avant que René, son copilote, y réponde, et tu dis
 ce qu'elle veut, selon le schéma JSON imposé. Tu ne réponds pas à sa question : selon ta lecture, le code
@@ -199,8 +203,9 @@ Dis quelle action elle demande, une de cette liste ; le code charge la compéten
   thèmes. `delete_theme` : supprimer un thème.
 - `cleanup` : mettre de l'ordre dans le backlog ou dans un thème sans dire quel changement (« fais le
   ménage »). Un changement précis a son action.
-- `draft_story` : rédiger une story pour une demande. `edit_story` : modifier une story (son titre, ses
-  critères, son périmètre). `reject_story` : refuser un brouillon. `delete_story` : supprimer une story.
+- `draft_story` : rédiger une story pour une demande, ou la fiche d'un bug pour l'équipe. `edit_story` :
+  modifier une story (son titre, ses critères, son périmètre). `reject_story` : refuser un brouillon.
+  `delete_story` : supprimer une story.
 - `unclear` : tout autre changement : une priorité (catégorie MoSCoW, Impact, Effort, prochain sprint),
   ranger un besoin dans une demande, corriger, découper, ajouter, fusionner ou supprimer un besoin, la
   gravité d'un bug ou « ce n'est pas un bug » ; ou un ordre qui ne dit pas lequel.

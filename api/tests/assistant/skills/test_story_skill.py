@@ -60,8 +60,9 @@ def test_l4_6_a_story_citing_a_moved_need(ref: str | None, said: str) -> None:
 
 # ── The skill's own lines ───────────────────────────────────────────────────────────────────────────────
 def test_the_story_skill_fits_the_tool_budget_and_never_binds_a_send() -> None:
-    assert len(own_tools(STORY, V2.bound(False))) == 3  # room for lane B's bug tools
-    assert len(own_tools(STORY, V2.bound(False))) <= MAX_TOOLS
+    own = own_tools(STORY, V2.bound(False))
+    assert own == ("propose_story_edit", "propose_story_reject", "propose_story_delete", "draft_bug_sheet")
+    assert len(own) <= MAX_TOOLS
     assert not any("push" in t or "send" in t or "approve" in t for t in STORY.tools)
 
 

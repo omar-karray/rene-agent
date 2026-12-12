@@ -38,6 +38,7 @@ from app.db.models import (
     Theme,
 )
 from app.db.session import get_sessionmaker
+from app.db.story_kinds import STORIES
 from app.domain.news import (
     STORY_STATUSES,
     Arrival,
@@ -130,7 +131,8 @@ class SqlHomeReader:
             )
             themes = await session.scalar(select(func.count()).select_from(Theme))
             kinds = await _counts(session, CustomerRequest.kind)
-            statuses = await _counts(session, Story.status, Story.deleted_at.is_(None))  # live (ADR-114)
+            # live stories (ADR-114), a bug's sheet apart (ADR-123)
+            statuses = await _counts(session, Story.status, STORIES, Story.deleted_at.is_(None))
         return LastRuns(
             analysis=_stamp(analysis),
             themes=themes or 0,

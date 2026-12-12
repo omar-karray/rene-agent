@@ -239,3 +239,23 @@ test("a cleanup step is told apart by its flow", () => {
   assert.ok(!isCleanup({}));
   assert.ok(!isCleanup({ flow: "analysis" }));
 });
+
+// The layer 4b join, « no double line »: the card the PO answered stays above, its footer saying « C'est fait … »; the
+// next step does not say it again. What the card does not say stays the step's (a need set aside from a new request's
+// card, « Ignorer », « Passer »).
+test("a decided line the answered card already says is not repeated; the others are", () => {
+  const next = told("card", { candidate: CARD, at: 3, of: 5 });
+  const after = (outcome: CleanupTold["outcome"], candidate: CleanupCandidate) =>
+    stepLines(step({ move: "apply", told: [told("decided", { candidate, outcome }), next], view: WAITING }), CLEANUP_FR);
+  const card = "Point 3 sur 5 · REQ-35 et REQ-34 disent la même chose (proches à 95 %) : je propose de fusionner REQ-35 dans REQ-34.";
+  for (const outcome of ["applied", "edited", "stale", "done"] as const) {
+    assert.deepEqual(after(outcome, c("duplicate", 37, { into: 34 })), [card], outcome);
+  }
+  assert.deepEqual(after("later", c("thin_request", 36)), [card]); // « Pas une demande » applied, the need kept for later
+  assert.deepEqual(after("later", c("homeless_need", 5)), ["C'est noté : le besoin BES-5 est gardé pour plus tard.", card]);
+  assert.deepEqual(after("rejected", c("duplicate", 37, { into: 34 })), [
+    "Entendu, je laisse tout en l'état : rien n'a changé. Je ne vous le reproposerai pas.",
+    card,
+  ]);
+  assert.deepEqual(after("skipped", c("duplicate", 37, { into: 34 })), ["Point passé : il reviendra au prochain ménage.", card]);
+});

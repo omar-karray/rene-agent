@@ -7,19 +7,21 @@ selected, or a tool showed before any customer text was read (`ToolEnv.draftable
 message asks for a change (`ToolEnv.asks_change`). A feature gets a story (`draft_story`), never a sheet; a
 bug already in Plane is the team's there.
 
-`ChatBugSheets` is the port on the graph itself: a draft runs as its own task in an empty context, so the
+`ChatBugSheets` is the port on the graph itself: a draft runs as its own task in a fresh context, so the
 sheet graph starts as a root graph with its own thread (never a subgraph of the chat's turn, whose run config
 LangGraph would otherwise read, and whose turn the sheet's `interrupt()` would pause); the chat awaits it
-through `asyncio.shield`, so a stopped turn leaves the draft running to the PO's review.
+through `asyncio.shield`, so a stopped turn leaves the draft running to the PO's review. The context carries
+who asked and the conversation (`activity.scope.carried`, as a story's draft): the sheet's `story.drafted` is
+the PO's, recorded in this conversation, so its « after » line does not repeat the card's (layer 4b join).
 """
 
 import asyncio
-import contextvars
 from collections.abc import Coroutine
 from typing import Any, Protocol
 
 from pydantic import BaseModel, ConfigDict
 
+from app.activity.scope import carried
 from app.assistant.refs import ObjectRef
 from app.assistant.tools.args import RequestKey, StrictArgs, request_field
 from app.assistant.tools.env import ToolEnv
@@ -104,8 +106,8 @@ class ChatBugSheets:
 
 
 async def _detached[T](work: Coroutine[Any, Any, T]) -> T:
-    """Runs `work` in an empty context; a stopped chat turn does not cancel it (`shield`)."""
-    task = asyncio.get_running_loop().create_task(work, context=contextvars.Context())
+    """Runs `work` in a fresh context carrying who acts and where; a stopped turn does not cancel it."""
+    task = asyncio.get_running_loop().create_task(work, context=carried())
     return await asyncio.shield(task)
 
 

@@ -31,7 +31,7 @@ from app.prioritization.graphs.runner import start_after_analysis
 from app.runtime.call_numbers import CallNumbers
 from app.runtime.calls import CallLog
 from app.runtime.graph_runs import get_prioritize_runner
-from app.runtime.outcome import analysis_outcome
+from app.runtime.outcome import analysis_outcome, s1_alarms, severities_before
 from app.runtime.recorder import StepRecorder
 from app.runtime.trace import TraceHandler, TraceHub
 
@@ -144,6 +144,7 @@ async def run_analysis(
         await trace.publish(run_id, {"type": "run", "run_id": run_id, "graph": RUN_GRAPH, "model": model})
     if on_started is not None:
         on_started(run_id)
+    before = await severities_before(context.outcome)  # the S1 alarm compares them after the run (LB.5)
     started = time.perf_counter()
     config: RunnableConfig = {"recursion_limit": RECURSION_LIMIT, "callbacks": callbacks}
 
@@ -170,6 +171,8 @@ async def run_analysis(
         )
         if outcome is not None:
             stats["outcome"] = outcome
+    if alarms := await s1_alarms(context.outcome, before):
+        stats["alarms"] = alarms  # told by the run's end event (`db/runs.end_event`)
     await context.runs.finish_run(run_id, stats)
     if trace is not None:
         await trace.publish(run_id, {"type": "done", "report": report.model_dump(mode="json")}, last=True)

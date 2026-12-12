@@ -86,6 +86,18 @@ const CASES: [Heard, string, string][] = [
     "Done: story US-7 is deleted. You can bring it back with « Undo ».",
   ],
   [heard("story.restored", ["US-7", "REQ-34"]), "C'est fait : la story US-7 est de retour.", "Done: story US-7 is back."],
+  // Rev 2 layer 4b (LB.5): an analysis that made a bug S1, heard by whoever ran it; one alarm each (lib/bug-lines.ts).
+  [
+    heard("run.finished", ["REQ-34", "REQ-36"], {
+      kind: "bug",
+      alarms: [
+        { request: "REQ-34", feedback: "FB-29" },
+        { request: "REQ-36", feedback: "FB-51" },
+      ],
+    }),
+    "Attention : FB-29 signale un bug bloquant ; REQ-34 passe en S1. Attention : FB-51 signale un bug bloquant ; REQ-36 passe en S1.",
+    "Heads up: FB-29 reports a blocking bug; REQ-34 moves to S1. Heads up: FB-51 reports a blocking bug; REQ-36 moves to S1.",
+  ],
 ];
 
 for (const [event, fr, en] of CASES) {
@@ -184,6 +196,13 @@ test("an after event is parsed from the stream's data; anything malformed is dro
   assert.equal(bug?.kind, "bug");
   assert.equal(bug?.priority, "urgent");
   assert.equal(parseHeard(JSON.stringify({ id: 43, type: "story.pushed", refs: [], kind: "epic", at: "" }))?.kind, "story");
+  // A run's end (rev 2 layer 4b, LB.5): heard for its S1 alarms only, each kept when both its keys are text.
+  const alarm = parseHeard(
+    JSON.stringify({ id: 44, type: "run.finished", refs: ["REQ-34"], kind: "bug", alarms: [{ request: "REQ-34", feedback: "FB-29" }, { request: 34 }], at: "" }),
+  );
+  assert.deepEqual(alarm?.alarms, [{ request: "REQ-34", feedback: "FB-29" }]);
+  assert.equal(parseHeard(JSON.stringify({ id: 45, type: "run.finished", refs: [], alarms: [] })), null);
+  assert.equal(parseHeard(JSON.stringify({ id: 46, type: "run.finished", refs: [] })), null);
   assert.equal(parseHeard("{"), null);
   assert.equal(parseHeard(JSON.stringify({ id: 1, type: "settings.changed", refs: [] })), null);
   assert.equal(parseHeard(JSON.stringify({ id: "1", type: "story.pushed", refs: [] })), null);

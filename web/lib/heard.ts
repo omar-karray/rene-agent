@@ -6,12 +6,16 @@
  * locale (`lib/i18n/heard-fr.ts`, `heard-en.ts`), once his turn is over. The thread's checkpoint never stores them:
  * a reload reads them again from the feed, at their place between the messages (`AfterEntry`), and the live line the
  * reload already holds is not shown twice (`chat-view.ts` `unheard`). René's next turn reads the same events as notes.
+ *
+ * One run event among them (rev 2 layer 4b, plan LB.5): an analysis, or a guided step, that made a bug S1 is heard by
+ * whoever ran it, with its alarms (« Attention : FB-n signale un bug bloquant ; REQ-m passe en S1. », `lib/bug-lines.ts`).
  */
 
 import type { ChangeOperation } from "./changes";
 import type { HeardDetail, Priority } from "./organise-lines";
 
 export const HEARD_TYPES = [
+  "run.finished", // its S1 alarms only
   "change.applied",
   "change.undone",
   "proposal.decided",
@@ -24,6 +28,9 @@ export const HEARD_TYPES = [
   "story.restored",
 ] as const;
 export type HeardType = (typeof HEARD_TYPES)[number];
+/** A bug request a run made S1, and the report that tipped it, by key (« REQ-34 », « FB-29 »). */
+export type S1Alarm = { request: string; feedback: string };
+
 /** The card outcomes the stream tells (an applied card is told by its change, a done one by the page's change). */
 export type HeardDecision = "rejected" | "stale";
 
@@ -48,6 +55,10 @@ export type Heard = {
    * (`lib/organise-lines.ts`); null when the event kept none (one logged before), the generic line then says it.
    */
   detail: HeardDetail | null;
+  /** The card a change or a decision answered (René's proposal): the chat does not repeat what that card says. */
+  proposalId?: number;
+  /** A run's end (`run.finished`): the bug requests it made S1; absent on every other event. */
+  alarms?: readonly S1Alarm[];
   at: string;
 };
 
@@ -93,8 +104,13 @@ export function afterEntryOf(raw: unknown): AfterEntry | null {
 /** The stream's `Heard` (snake case, as `api/app/activity/heard.py` sends it) → the web's; malformed → null. */
 export function heardOf(raw: unknown): Heard | null {
   if (typeof raw !== "object" || raw === null) return null;
-  const { id, type, refs, operation, status, proposed, plane_ref, kind, priority, detail, at } = raw as Record<string, unknown>;
+  const { id, type, refs, operation, status, proposed, plane_ref, kind, priority, detail, proposal_id, alarms, at } = raw as Record<
+    string,
+    unknown
+  >;
   if (typeof id !== "number" || !isType(type) || !Array.isArray(refs)) return null;
+  const raised = alarmsOf(alarms);
+  if (type === "run.finished" && raised.length === 0) return null; // a run's end is heard for its alarms only
   return {
     id,
     type,
@@ -106,8 +122,20 @@ export function heardOf(raw: unknown): Heard | null {
     kind: kind === "bug" ? "bug" : "story",
     priority: text(priority),
     detail: detailOf(detail),
+    ...(typeof proposal_id === "number" && Number.isInteger(proposal_id) ? { proposalId: proposal_id } : {}),
+    ...(raised.length > 0 ? { alarms: raised } : {}),
     at: typeof at === "string" ? at : "",
   };
+}
+
+/** The alarms a run's end carries, each kept only when both its keys are text. */
+function alarmsOf(raw: unknown): S1Alarm[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((a) => {
+    if (typeof a !== "object" || a === null) return [];
+    const { request, feedback } = a as Record<string, unknown>;
+    return typeof request === "string" && typeof feedback === "string" ? [{ request, feedback }] : [];
+  });
 }
 
 const count = (v: unknown): number | undefined => (typeof v === "number" && Number.isFinite(v) ? v : undefined);

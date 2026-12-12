@@ -13,6 +13,7 @@ import {
 } from "react";
 import { usePathname } from "next/navigation";
 import type { ChatEntry, ChatState } from "@/lib/assistant";
+import { withoutRepeats } from "@/lib/chat-view";
 import type { Heard } from "@/lib/heard";
 import {
   EMPTY_QUEUE,
@@ -65,7 +66,7 @@ const ItemContext = createContext<ItemApi | null>(null);
 function queueIds(entries: readonly ChatEntry[], turns: ReadonlySet<number>): string[] {
   const ids: string[] = [];
   const count = new Map<string, number>();
-  for (const e of entries) {
+  for (const e of withoutRepeats(entries)) { // a line a card already says is not drawn: never waited for
     if (!turns.has(e.turn)) continue;
     if (e.kind === "tool") {
       if (e.story_id !== undefined || e.proposal_id != null || e.preview) ids.push(cardId(e.id));

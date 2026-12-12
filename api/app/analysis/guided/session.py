@@ -67,6 +67,7 @@ from app.analysis.guided.states import FeedbackFacts, status_counts
 from app.runtime.calls import CallLog
 from app.runtime.guided.status import Status, status_of, waiting_for
 from app.runtime.guided.steps import Busy, exclusive, gates_here, is_running, waits_for_model
+from app.runtime.outcome import s1_alarms, severities_before
 from app.runtime.recorder import StepRecorder
 
 # The shared guided loop (`app/runtime/guided/`, rev 2 layer 4b): read from here by the chat's port, the
@@ -241,6 +242,7 @@ async def _step_once(ctx: GuidedContext, given: Given) -> GuidedView:
     if ctx.analysis.calls is not None:
         callbacks.append(CallLog(run_id, ctx.analysis.calls))
     stepped = replace(ctx, analysis=replace(ctx.analysis, router=llm, run_id=run_id))
+    before = await severities_before(ctx.analysis.outcome)  # a decision may make a bug S1 (LB.5)
     started = time.perf_counter()
 
     def steps() -> list[dict[str, object]]:
@@ -259,6 +261,8 @@ async def _step_once(ctx: GuidedContext, given: Given) -> GuidedView:
     view = await session_view(ctx, run_id, stepping=True)
     stats = view.model_dump(mode="json", include={"status", "feedback_id", "proposal_id", "tally"})
     seconds = round(time.perf_counter() - started, 2)
+    if alarms := await s1_alarms(ctx.analysis.outcome, before):
+        stats["alarms"] = alarms  # a quiet run, but its alarm is told (`db/runs.end_event`)
     await ctx.analysis.runs.finish_run(run_id, stats | {"seconds": seconds, "steps": steps()})
     return view
 

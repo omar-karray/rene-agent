@@ -30,6 +30,7 @@ from app.backlog.snapshot import BacklogSnapshot
 from app.changes.shown import request_title
 from app.db.models import CustomerRequest, Evidence, Feedback, Story
 from app.db.session import get_sessionmaker
+from app.db.story_kinds import STORIES
 from app.domain.requests import RELATIONS, Relation, matched_ref
 from app.screens.catalog import RequestKind
 
@@ -202,7 +203,8 @@ class SqlLinkReader:
         self._sessions = sessions
 
     async def link_rows(self) -> LinkRows:
-        pushed = select(Story.request_id).where(Story.plane_issue_id.is_not(None))
+        # a story René pushed; a bug's sheet sent to Plane is no story link (ADR-123)
+        pushed = select(Story.request_id).where(STORIES, Story.plane_issue_id.is_not(None))
         requests_q = select(
             CustomerRequest.id,
             request_title(),
@@ -211,7 +213,7 @@ class SqlLinkReader:
             CustomerRequest.backlog_match,
         ).where(or_(CustomerRequest.plane_issue_id.is_not(None), CustomerRequest.id.in_(pushed)))
         stories_q = select(Story.id, Story.request_id, Story.plane_issue_id).where(
-            Story.plane_issue_id.is_not(None)
+            STORIES, Story.plane_issue_id.is_not(None)
         )
         sourced_q = select(Feedback.id, Feedback.channel, Feedback.source_ref).where(
             Feedback.channel.in_(["comment", "intake"])

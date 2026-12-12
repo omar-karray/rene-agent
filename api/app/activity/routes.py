@@ -14,7 +14,8 @@
   - `event: after` (rev 2 layer 2, L7.2): what the signed-in person did elsewhere than in `thread` (the
     conversation that listens): a change on a page, a card decided on the Flux panel, a story drafted, sent
     or deleted from the Stories page (`heard.heard_of`). The web writes René's « after » line from it, by
-    code, in French or English, after the turn running in that conversation, if any.
+    code, in French or English, after the turn running in that conversation, if any. A run that made a bug S1
+    (rev 2 layer 4b, LB.5) is told both ways: its notice, then its alarm as an « after » line, the same id.
 
 The stream reads the table every `POLL_S` seconds (one query on the primary key) rather than listening in
 process: a run started by `make analysis` or Studio, in another process, is told too, and only once its event
@@ -133,11 +134,12 @@ class Listener:
     thread_id: str | None = None
 
 
-def told_to(event: Event, listener: Listener | None) -> Notice | Heard | None:
-    """What the event is to the listening chat: a run's notice, an « after » line, or nothing."""
-    if (notice := notice_of(event)) is not None:
-        return notice
-    return None if listener is None else heard_of(event, listener.username, listener.thread_id)
+def told_to(event: Event, listener: Listener | None) -> tuple[Notice | Heard, ...]:
+    """What the event is to the listening chat: a run's notice, an « after » line, both (an analysis that
+    made a bug S1: its notice, then its alarm), or nothing."""
+    notice = notice_of(event)
+    heard = None if listener is None else heard_of(event, listener.username, listener.thread_id)
+    return tuple(told for told in (notice, heard) if told is not None)
 
 
 async def notices(
@@ -158,7 +160,7 @@ async def notices(
         found = await activity.query(ActivityQuery(after_id=mark, types=types, limit=MAX_LIMIT))
         for event in reversed(found):
             mark = max(mark, event.id)
-            if (told := told_to(event, listener)) is not None:
+            for told in told_to(event, listener):
                 quiet = 0.0
                 yield sse(told)
         if quiet >= heartbeat:

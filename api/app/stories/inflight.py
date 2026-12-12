@@ -16,11 +16,10 @@ lines leave it out (it said it already, rev 2 layer 4b).
 """
 
 import asyncio
-import contextvars
 from collections.abc import Awaitable, Callable
 from functools import partial
 
-from app.activity.scope import act_as, acting_user, current_thread, enter_thread
+from app.activity.scope import carried
 from app.stories.views import StoryOutcome
 
 
@@ -37,11 +36,7 @@ class InFlight:
         loop = asyncio.get_running_loop()
         task = self._tasks.get(request_id)
         if task is None or task.done() or task.get_loop() is not loop:
-            fresh = contextvars.Context()
-            fresh.run(act_as, acting_user())
-            if (thread := current_thread()) is not None:
-                fresh.run(enter_thread, thread)
-            task = loop.create_task(_run(start), context=fresh)
+            task = loop.create_task(_run(start), context=carried())
             self._tasks[request_id] = task
             task.add_done_callback(partial(self._forget, request_id))
         return await asyncio.shield(task)

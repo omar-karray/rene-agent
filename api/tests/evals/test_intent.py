@@ -184,6 +184,8 @@ def test_the_phrasing_labels_map_to_the_router_s_actions(run: ModuleType) -> Non
         "unclear"
     }
     assert expected["pt-depuis-hier"] is None and expected["wi-could-sans-accent"] is None
+    # a bug's sheet is drafted in the story skill (ADR-123); René never sends it, so a send asked is `unclear`
+    assert expected["bs-fiche-du-bug"] == "draft_story" and expected["bs-envoie-dans-plane"] == "unclear"
 
 
 def test_a_change_without_its_action_stops_the_load(run: ModuleType) -> None:

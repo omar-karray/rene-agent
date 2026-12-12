@@ -13,6 +13,11 @@ web, which could lose or forge it. Pure: no I/O. `heard_of` keeps an event when:
   heard only ignored or stale (a card done « déjà fait par vous » is told by the page's change); a story's
   approval by its send (`story.pushed` or `story.push_failed`, which always follows it).
 
+One more, the S1 alarm (rev 2 layer 4b, plan LB.5): an analysis run, or a guided step, that made a bug S1
+tells it with its end (`run.finished`'s `alarms`, `runtime/outcome.s1_alarms`). It is heard by the person who
+ran it, a run's though it is, and in the conversation that drove the step too: nothing there said it. A run's
+end with no alarm stays the chat's notice (`activity/routes.notice_of`), never an « after » line.
+
 `Heard` carries keys, codes and outcomes only, never a title or customer text (rule 11): the web writes the
 line from them, in French or English (`web/lib/i18n/`), the model never sees it. A reload of the conversation
 reads them again on this same rule, at their place between the messages (`assistant/after_lines.py`); René's
@@ -28,6 +33,7 @@ from app.domain.activity import Event
 from app.domain.vocabulary import ActivityType
 
 HEARD_TYPES: tuple[ActivityType, ...] = (
+    "run.finished",  # its S1 alarms only
     "change.applied",
     "change.undone",
     "proposal.decided",
@@ -40,6 +46,13 @@ HEARD_TYPES: tuple[ActivityType, ...] = (
     "story.restored",
 )
 TOLD_DECISIONS = frozenset({"rejected", "stale"})  # `proposal.decided` outcomes no other event tells
+
+
+class S1Alarm(BaseModel):
+    """A bug request a run made S1, and the report that tipped it, by key (« REQ-34 », « FB-29 »)."""
+
+    request: str
+    feedback: str
 
 
 class Heard(BaseModel):
@@ -59,11 +72,34 @@ class Heard(BaseModel):
     # rev 2 layer 4b: a change's keys, counts, choice and priority codes (`changes.service.told_detail`), for
     # its « C'est fait : … » line; None for an event that kept none
     detail: dict[str, Any] | None = Field(default=None, exclude_if=lambda d: d is None)
+    # the layer 4b join: the card a change or a decision answered, so the chat does not repeat what the
+    # card in its thread already says (`web/lib/chat-view.ts` `unheard`)
+    proposal_id: int | None = Field(default=None, exclude_if=lambda p: p is None)
+    # rev 2 layer 4b (LB.5): a run's end, the bug requests it made S1 (« Attention : FB-n signale … »)
+    alarms: list[S1Alarm] = Field(default_factory=list, exclude_if=lambda a: not a)
     at: datetime
+
+
+def alarms_of(event: Event) -> list[S1Alarm]:
+    """A run end's S1 alarms, each kept only when both its keys are text; none for any other event."""
+    raw = event.data.get("alarms") if event.type == "run.finished" else None
+    if not isinstance(raw, list):
+        return []
+    return [
+        S1Alarm(request=a["request"], feedback=a["feedback"])
+        for a in raw
+        if isinstance(a, dict) and isinstance(a.get("request"), str) and isinstance(a.get("feedback"), str)
+    ]
 
 
 def heard_of(event: Event, username: str, thread_id: str | None) -> Heard | None:
     """The event as the listening chat's « after » line, or None when it is not one (module note)."""
+    if event.type == "run.finished":  # a run's end is heard for its S1 alarms only, by whoever ran it
+        alarms = alarms_of(event)
+        if not alarms or event.username != username:
+            return None
+        refs = [a.request for a in alarms]
+        return Heard(id=event.id, type=event.type, refs=refs, kind="bug", alarms=alarms, at=event.at)
     if event.type not in HEARD_TYPES or event.username != username or event.actor not in ("po", "rene"):
         return None
     if thread_id is not None and event.thread_id == thread_id:
@@ -74,6 +110,7 @@ def heard_of(event: Event, username: str, thread_id: str | None) -> Heard | None
     operation = event.data.get("operation")
     plane_ref = event.data.get("plane_ref")
     priority = event.data.get("priority")
+    proposal = event.data.get("proposal_id")
     return Heard(
         id=event.id,
         type=event.type,
@@ -85,5 +122,6 @@ def heard_of(event: Event, username: str, thread_id: str | None) -> Heard | None
         kind="bug" if event.data.get("kind") == "bug" else "story",
         priority=str(priority) if priority else None,
         detail=detail if isinstance(detail := event.data.get("detail"), dict) else None,
+        proposal_id=proposal if isinstance(proposal, int) and not isinstance(proposal, bool) else None,
         at=event.at,
     )

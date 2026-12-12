@@ -40,6 +40,7 @@ from app.db.models import (
     StoryStatus,
     Theme,
 )
+from app.db.story_kinds import STORIES
 from app.domain.needs import evidence_kind
 from app.domain.requests import matched_ref
 from app.domain.vocabulary import Channel, NeedKind, Resolution, Segment
@@ -211,7 +212,7 @@ class SqlEvidenceStore:
         )
         stories_query = (
             select(Story.request_id, Story.id, Story.points)
-            .where(Story.status.in_(DECIDED), Story.points.is_not(None))
+            .where(STORIES, Story.status.in_(DECIDED), Story.points.is_not(None))
             .order_by(Story.id)
         )
         async with self._sessions() as session:

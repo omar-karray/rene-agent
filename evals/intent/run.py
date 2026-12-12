@@ -92,8 +92,9 @@ PROVIDERS: tuple[ModelProvider, ...] = ("local", "mistral")
 EXPECTED_ROUTE: Mapping[str, Route] = {"what_if": "simulation", "docs": "docs"}  # anything else: the agent
 KEYS = re.compile(r"\b(?:REQ|TH|FB|US)-\d+\b")
 BOUND = tuple(bound_tools(V2, False, None, UNSURE))  # v2's tools, writes off: the product's default
-# A label of the phrasing set whose action the router names by another word (`actions.IntentAction`).
-LABEL_ACTION: Mapping[str, str] = {"create": "create_request"}
+# A label of the phrasing set whose action the router names by another word (`actions.IntentAction`): a bug's
+# sheet is drafted in the story skill (ADR-123), so its ask is the router's `draft_story`.
+LABEL_ACTION: Mapping[str, str] = {"create": "create_request", "draft_bug_sheet": "draft_story"}
 
 
 # ── The cases ───────────────────────────────────────────────────────────────────────────────────────

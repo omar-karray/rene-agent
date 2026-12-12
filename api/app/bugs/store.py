@@ -27,6 +27,7 @@ from app.connectors.plane import Priority
 from app.core.clock import now
 from app.db import runs
 from app.db.models import Story, StoryKind, StoryStatus
+from app.db.story_kinds import SHEETS
 from app.domain.activity import NewEvent
 from app.domain.keys import format_key
 from app.domain.vocabulary import ActivityActor
@@ -146,7 +147,6 @@ def sheet_event(
     )
 
 
-SHEETS = Story.kind == StoryKind.BUG
 LIVE = Story.deleted_at.is_(None)
 DELETABLE = (StoryStatus.DRAFT, StoryStatus.REJECTED)
 TOLD: frozenset[str] = frozenset({"approved", "pushed", "rejected"})

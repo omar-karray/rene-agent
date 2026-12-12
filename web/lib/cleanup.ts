@@ -159,7 +159,32 @@ export function refusalLine(step: CleanupStep, w: CleanupWords): string | null {
 /** Every line of the step, in order: a refusal first, then what it told. */
 export function stepLines(step: CleanupStep, w: CleanupWords): string[] {
   const refused = refusalLine(step, w);
-  return [...(refused ? [refused] : []), ...step.told.map((t) => toldLine(t, w)).filter(Boolean)];
+  const said = step.told.filter((t) => !(t.line === "decided" && cardSaysIt(t)));
+  return [...(refused ? [refused] : []), ...said.map((t) => toldLine(t, w)).filter(Boolean)];
+}
+
+/** The candidates whose card proposes a new request (`cardOperation` « create »): set aside, it closes unapplied. */
+const NEW_REQUEST: readonly CleanupKind[] = ["homeless_need", "waiting_need"];
+
+/**
+ * Whether the card the PO just answered already says what the « decided » line would (layer 4b join, no double line):
+ * the card stays in the thread, above, and its footer tells an applied change in the same « C'est fait » words
+ * (`organise-lines.ts`), a stale or done one too. A need set aside from a new request's card is the line's to say (the
+ * card closed unapplied), and so are « Ignorer » (the line adds that the card will not come back) and « Passer ».
+ */
+export function cardSaysIt(t: CleanupTold): boolean {
+  switch (t.outcome) {
+    case "applied":
+    case "edited":
+    case "stale":
+    case "done":
+      return true;
+    case "later":
+    case "excluded":
+      return t.candidate !== null && !NEW_REQUEST.includes(t.candidate.kind); // « Pas une demande » applied
+    default:
+      return false;
+  }
 }
 
 /** The change a candidate's card proposes (`api/app/cleanup/cards.py` `card_of`). */

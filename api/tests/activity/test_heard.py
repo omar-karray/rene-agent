@@ -19,9 +19,19 @@ CHAT = "chat-open"
     ("kind", "actor", "data", "expected"),
     [
         ("change.applied", "po", {"operation": "rename", "via": "screen"}, {"operation": "rename"}),
-        ("change.applied", "rene", {"operation": "place", "proposal_id": 4}, {"proposed": True}),
+        (
+            "change.applied",
+            "rene",
+            {"operation": "place", "proposal_id": 4},
+            {"proposed": True, "proposal_id": 4},
+        ),
         ("change.undone", "po", {"operation": "merge", "undoes_id": 3}, {"operation": "merge"}),
-        ("proposal.decided", "po", {"status": "rejected", "operation": "place"}, {"status": "rejected"}),
+        (
+            "proposal.decided",
+            "po",
+            {"status": "rejected", "operation": "place", "proposal_id": 5},
+            {"status": "rejected", "proposal_id": 5},
+        ),
         ("proposal.decided", "po", {"status": "stale", "operation": "rename"}, {"status": "stale"}),
         ("story.drafted", "rene", {}, {}),
         ("story.rejected", "po", {}, {}),
@@ -41,7 +51,8 @@ def test_each_kind_the_po_did_elsewhere_is_heard_with_its_keys_and_outcome(
 
 
 def test_every_heard_kind_has_its_case() -> None:
-    assert len(HEARD_TYPES) == 10 and "story.approved" not in HEARD_TYPES  # its send tells it
+    assert len(HEARD_TYPES) == 11 and "story.approved" not in HEARD_TYPES  # its send tells it
+    assert "run.finished" in HEARD_TYPES  # its S1 alarms only (the tests below)
 
 
 @pytest.mark.parametrize(
@@ -114,3 +125,60 @@ def test_without_a_listener_the_stream_tells_run_ends_only() -> None:
 
     asyncio.run(first())
     assert windows and all("story.pushed" not in types for types in windows)
+
+
+# ── The S1 alarm (rev 2 layer 4b, plan LB.5): a run's end that made a bug S1 ─────────────────────────
+ALARMS = [{"request": "REQ-34", "feedback": "FB-29"}, {"request": "REQ-36", "feedback": "FB-51"}]
+
+
+def test_a_run_s_s1_alarm_is_heard_by_who_ran_it_even_in_the_conversation_that_drove_it() -> None:
+    for thread in (None, CHAT):  # the analysis page, or a guided step driven from this chat
+        ended = event(9, "run.finished", username=PO, run_id=4, thread_id=thread, alarms=ALARMS)
+        heard = heard_of(ended, PO, CHAT)
+        assert heard is not None and (heard.type, heard.refs, heard.kind) == (
+            "run.finished",
+            ["REQ-34", "REQ-36"],
+            "bug",
+        )
+        assert [a.model_dump() for a in heard.alarms] == ALARMS
+
+
+@pytest.mark.parametrize(
+    ("told", "why"),
+    [
+        (event(1, "run.finished", username=PO, run_id=4, graph="analyze"), "no alarm: the notice tells it"),
+        (event(2, "run.finished", username="bob", run_id=4, graph="analyze", alarms=ALARMS), "another's run"),
+        (event(3, "run.failed", username=PO, run_id=4, graph="analyze", alarms=ALARMS), "a failed run"),
+        (event(4, "run.finished", username=PO, run_id=4, alarms=[{"request": 34}]), "a malformed alarm"),
+    ],
+)
+def test_a_run_s_end_without_an_alarm_of_theirs_is_not_heard(told: object, why: str) -> None:
+    assert heard_of(told, PO, CHAT) is None, why  # type: ignore[arg-type]
+
+
+def test_an_event_without_an_alarm_keeps_its_payload() -> None:
+    heard = heard_of(event(7, "story.deleted", "po", username=PO, refs=("US-8",)), PO, CHAT)
+    assert heard is not None and not {"alarms", "proposal_id"} & set(heard.model_dump(mode="json"))
+
+
+def test_the_stream_tells_an_analysis_that_made_a_bug_s1_as_its_notice_then_its_alarm() -> None:
+    log = FakeActivityLog(
+        events=[event(3, "run.finished", username=PO, run_id=9, graph="analyze", alarms=ALARMS[:1])]
+    )
+
+    async def take(count: int) -> list[str]:
+        sent: list[str] = []
+
+        async def sleep(_: float) -> None:
+            return None
+
+        async for chunk in notices(log, 1, Listener(PO, CHAT), poll=1.0, heartbeat=60.0, sleep=sleep):
+            sent.append(chunk)
+            if len(sent) == count:
+                break
+        return sent
+
+    notice, alarm = asyncio.run(take(2))
+    assert notice.startswith("id: 3\nevent: notice\n")
+    assert alarm.startswith("id: 3\nevent: after\n")
+    assert json.loads(alarm.split("data: ", 1)[1])["alarms"] == ALARMS[:1]

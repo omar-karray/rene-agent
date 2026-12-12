@@ -68,6 +68,7 @@ from app.changes.service import Changes, Decision, ProposalView
 from app.core.links import work_item_url
 from app.core.settings import Settings
 from app.db.models import CustomerRequest, Feedback, FeedbackNeed, Story, Theme
+from app.db.story_kinds import STORIES
 from app.domain.changes import Target
 from app.domain.method import MethodRules
 from app.domain.vocabulary import Segment
@@ -268,8 +269,8 @@ class SqlAssistantData:
             "story": Story.id,
         }[kind]
         found = select(table).where(table == ref_id)
-        if kind == "story":  # a deleted story is gone for René (ADR-114)
-            found = found.where(Story.deleted_at.is_(None))
+        if kind == "story":  # a deleted story is gone for René (ADR-114); a bug's sheet is no US-n (ADR-123)
+            found = found.where(STORIES, Story.deleted_at.is_(None))
         async with self.sessions() as session:
             return await session.scalar(found) is not None
 
