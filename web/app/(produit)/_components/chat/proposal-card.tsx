@@ -582,7 +582,7 @@ function Diff({
       {need && withQuote && (
         <p className="text-sm">
           <AiText lang="fr" className="text-ai">
-            <Typed at="002.001" text={`« ${need.statement} »`} />
+            <Typed at="002.001" text={need.statement} />
           </AiText>
         </p>
       )}
