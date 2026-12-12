@@ -198,7 +198,7 @@ function DraftSheet({ ask, label }: { ask: { requestId: number; text: string }; 
 }
 
 /** The PO's decision as an outline tag; « à trier » dashed and muted: nothing decided yet. */
-function StatusTag({ status, t }: { status: BugStatus; t: Dictionary }) {
+export function StatusTag({ status, t }: { status: BugStatus; t: Dictionary }) {
   return (
     <span
       className={cn(
@@ -212,7 +212,7 @@ function StatusTag({ status, t }: { status: BugStatus; t: Dictionary }) {
 }
 
 /** Where the sheet stands, in words, with its glyph: the file, René's violet dot while it waits, the rotate when back. */
-function SheetMark({ state, t }: { state: SheetState; t: Dictionary }) {
+export function SheetMark({ state, t }: { state: SheetState; t: Dictionary }) {
   const w = t.chat.bug.sheetState;
   // Narrow, the words truncate; their tooltip keeps them whole.
   const mark = (className: string | undefined, glyph: ReactNode, words: string) => (

@@ -1,20 +1,23 @@
 "use client";
 
-import { type Ref } from "react";
+import { useMemo, type Ref } from "react";
 import { useT } from "@/components/locale";
 import { Skeleton } from "@/components/ui/skeleton";
 import { BOARD_COLUMNS, boardColumns, itemKey, reviewState, type FilterFacets, type ReviewFilters, type ReviewItem, type StoryLayout } from "@/lib/stories";
 import { cn } from "@/lib/utils";
+import { phaseClass, useLiveList, useLiveRow } from "../_components/live/live-text";
 import { ReviewMark } from "../_components/review-parts";
 import { Num } from "../_components/text";
 import { AppliedFilters, FiltersButton, SearchBox } from "./review-filters";
-import { Ago, ItemLine, StoryLayoutMenu, type ListState } from "./review-list";
+import { Ago, ItemLine, ItemTitle, liveKeyOf, StoryLayoutMenu, type ListState } from "./review-list";
+import type { RowPhase } from "@/lib/live-changes";
 
 /*
  * B « Tableau par état » (design-2/stories/spec.md item 1, board 2 right): one column per state (À valider, À renvoyer,
  * Envoyées dans Plane, Rejetées), the cards in each newest first; a card opens the item in the side sheet over the
  * board (stories-screen.tsx), the same pane as A's. The search, « Filtres » and the layout switch are A's; the views
- * are the columns themselves.
+ * are the columns themselves. A live change plays on the cards as on A's rows (a story drafted or restored fades in,
+ * its title typed; a deleted one fades out; an edited one flashes).
  */
 export function ReviewBoard({
   state,
@@ -43,7 +46,7 @@ export function ReviewBoard({
 }) {
   const t = useT();
   const s = t.stories;
-  const columns = boardColumns(items);
+  const columns = useMemo(() => boardColumns(items), [items]);
   return (
     <section aria-label={s.layout.names.board} className="@container/list flex min-h-0 flex-1 flex-col rounded-xl border bg-background">
       <div className="flex flex-col gap-2 border-b px-4 py-3">
@@ -72,40 +75,72 @@ export function ReviewBoard({
                 {s.columns[column]}
                 <span className="font-mono tabular-nums">{state.kind === "loading" ? "–" : columns[column].length}</span>
               </h3>
-              <ul className="flex flex-col gap-2">
-                {state.kind === "loading"
-                  ? [0, 1].map((i) => <Skeleton key={i} className="h-24 w-full rounded-lg" />)
-                  : columns[column].map((item) => (
-                      <li key={itemKey(item)}>
-                        <button
-                          type="button"
-                          aria-current={selected === itemKey(item) || undefined}
-                          onClick={() => onSelect(item)}
-                          className={cn(
-                            "flex w-full flex-col gap-1.5 rounded-lg border bg-background p-3 text-left transition-colors outline-none hover:border-foreground/20 focus-visible:ring-2 focus-visible:ring-ring/50",
-                            selected === itemKey(item) && "border-foreground/40",
-                          )}
-                        >
-                          <span className="flex items-center gap-2">
-                            <ReviewMark state={reviewState(item)} />
-                            {item.row.drafted_at && (
-                              <span className="ml-auto text-muted-foreground">
-                                <Ago at={item.row.drafted_at} now={now} />
-                              </span>
-                            )}
-                          </span>
-                          <span lang="fr" className="line-clamp-3 text-sm leading-5 font-medium">
-                            {item.row.title}
-                          </span>
-                          <ItemLine item={item} t={t} facts="first" />
-                        </button>
-                      </li>
-                    ))}
-              </ul>
+              {state.kind === "loading" ? (
+                <ul className="flex flex-col gap-2">
+                  {[0, 1].map((i) => (
+                    <Skeleton key={i} className="h-24 w-full rounded-lg" />
+                  ))}
+                </ul>
+              ) : (
+                <BoardCards items={columns[column]} selected={selected} onSelect={onSelect} now={now} />
+              )}
             </section>
           ))}
         </div>
       )}
     </section>
+  );
+}
+
+/** A column's cards, following live changes: a card comes in fading, goes fading out at its place. */
+function BoardCards({
+  items,
+  selected,
+  onSelect,
+  now,
+}: {
+  items: readonly ReviewItem[];
+  selected: string | null;
+  onSelect: (item: ReviewItem) => void;
+  now: Date;
+}) {
+  const cards = useLiveList(items, liveKeyOf);
+  return (
+    <ul className="flex flex-col gap-2">
+      {cards.map(({ key, item, phase }) => (
+        <BoardCard key={key} item={item} open={selected === itemKey(item)} onOpen={() => onSelect(item)} now={now} phase={phase} />
+      ))}
+    </ul>
+  );
+}
+
+function BoardCard({ item, open, onOpen, now, phase }: { item: ReviewItem; open: boolean; onOpen: () => void; now: Date; phase: RowPhase }) {
+  const t = useT();
+  const changed = useLiveRow(item.kind === "story" ? liveKeyOf(item) : null);
+  return (
+    <li className={cn("rounded-lg", changed, phaseClass(phase))}>
+      <button
+        type="button"
+        aria-current={open || undefined}
+        onClick={onOpen}
+        className={cn(
+          "flex w-full flex-col gap-1.5 rounded-lg border bg-background p-3 text-left transition-colors outline-none hover:border-foreground/20 focus-visible:ring-2 focus-visible:ring-ring/50",
+          open && "border-foreground/40",
+        )}
+      >
+        <span className="flex items-center gap-2">
+          <ReviewMark state={reviewState(item)} />
+          {item.row.drafted_at && (
+            <span className="ml-auto text-muted-foreground">
+              <Ago at={item.row.drafted_at} now={now} />
+            </span>
+          )}
+        </span>
+        <span lang="fr" className="line-clamp-3 text-sm leading-5 font-medium">
+          <ItemTitle item={item} />
+        </span>
+        <ItemLine item={item} t={t} facts="first" />
+      </button>
+    </li>
   );
 }

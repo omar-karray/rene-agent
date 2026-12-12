@@ -14,7 +14,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { Board } from "./board";
 import { BoardColumn, COLUMN_LOOK, ColumnHead } from "./column";
 import { BOARD_KEYS, boardCollision, boardKeyboard, columnDropId, placeOf } from "./dnd";
-import { BoardHandle, BoardItem, GhostSlot, ITEM_MOVED } from "./item";
+import { BoardHandle, BoardItem, cardOpener, GhostSlot, ITEM_MOVED } from "./item";
 import { announcer, dropOutcome, homeOf, itemsIn, NO_REORDER, type BoardModel, type BoardWords, type Place } from "./model";
 
 type Reason = "no-bugs";
@@ -296,4 +296,29 @@ test("a pointer in a column's head counts as over the column; outside every colu
   assert.equal(hit(2 * 300 + 100, 100), columnDropId("done"));
   assert.equal(hit(100, 64 + 2 * 80 + 30), "c", "its own column reorders: the nearest card's slot");
   assert.equal(hit(5000, 5000), undefined, "nowhere");
+});
+
+test("a card that opens: a click while nothing drags, Enter while it is not dragged; the library's key handler first", () => {
+  let opened = 0;
+  const heard: string[] = [];
+  const open = () => (opened += 1);
+  const library = (event: { key: string }) => heard.push(event.key);
+  const key = (k: string, defaultPrevented = false) =>
+    ({ key: k, defaultPrevented, target: null, currentTarget: null }) as unknown as Parameters<ReturnType<typeof cardOpener>["onKeyDown"]>[0];
+  const click = { target: null, currentTarget: null };
+
+  const rest = cardOpener(open, { dragging: false, isDragging: false }, library);
+  rest.onClick(click);
+  rest.onKeyDown(key("Enter"));
+  rest.onKeyDown(key("Space"));
+  assert.equal(opened, 2, "a click and Enter open; Space does not");
+  assert.deepEqual(heard, ["Enter", "Space"], "the library hears every key first");
+
+  const lifted = cardOpener(open, { dragging: true, isDragging: true }, library);
+  lifted.onClick(click);
+  lifted.onKeyDown(key("Enter"));
+  assert.equal(opened, 2, "while a card is dragged, Enter drops it and a click opens nothing");
+
+  cardOpener(open, { dragging: false, isDragging: false }).onKeyDown(key("Enter", true));
+  assert.equal(opened, 2, "a key the library took is not the card's");
 });

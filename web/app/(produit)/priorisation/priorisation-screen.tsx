@@ -19,6 +19,7 @@ import { usePanelPage, type PanelPage } from "../_components/feedback-sheet";
 import { PageHeader } from "../_components/text";
 import { useStrategy } from "./lens-explainer";
 import { PlanToolbar } from "./plan-controls";
+import type { CardsWhatIf } from "./plan-cards";
 import { PlanFrame, PlanFrameError, PlanFrameLoading } from "./plan-frame";
 import { RunStatus, usePrioritizeRun } from "./prioritize-run";
 import { usePlan, usePlanPreview, useTrialPlan, type WhatIf } from "./use-plan";
@@ -59,6 +60,7 @@ export function PriorisationScreen() {
   );
   const preview = usePlanPreview(body);
   const shownPreview = body ? preview.data : undefined;
+  const moves = useMemo(() => movesById(shownPreview), [shownPreview]);
   const trialPlan = useTrialPlan(lens, trialHorizon);
 
   // « Annuler » stays for a moment after « Appliquer »; the request's history keeps it after.
@@ -100,6 +102,26 @@ export function PriorisationScreen() {
   const whatIf = useMemo<WhatIf>(
     () => ({ drafts, setField, drop, full: drafts.size >= MAX_CHANGES }),
     [drafts, setField, drop],
+  );
+  // A card dropped on another column (the cards view): its one change joins the simulation, in place of what an
+  // earlier drop tried on it (a pin, a ceiling: a drop says where the card should stand); back on its own column
+  // (`null`), that is withdrawn. Impact and Effort tried in the panel stay.
+  const tryDrop = useCallback((requestId: number, change: Draft | null) => {
+    setApplied(null);
+    setDrafts((current) => {
+      const next = new Map(current);
+      const draft: Draft = { ...next.get(requestId) };
+      delete draft.sprint;
+      delete draft.moscow;
+      Object.assign(draft, change);
+      if (Object.keys(draft).length === 0) next.delete(requestId);
+      else next.set(requestId, draft);
+      return next;
+    });
+  }, []);
+  const cardsWhatIf = useMemo<CardsWhatIf>(
+    () => ({ drafts, full: drafts.size >= MAX_CHANGES, onTry: tryDrop }),
+    [drafts, tryDrop],
   );
   const panelPage = useMemo<PanelPage>(() => ({ plan: { lens, whatIf } }), [lens, whatIf]);
   usePanelPage(panelPage);
@@ -175,7 +197,7 @@ export function PriorisationScreen() {
                   fromChat,
                   preview: shownPreview,
                   previewError: preview.error,
-                  moves: movesById(shownPreview),
+                  moves,
                   onDrop: drop,
                   onDiscard: discard,
                   onApplied: (entries) => {
@@ -189,6 +211,7 @@ export function PriorisationScreen() {
           applied={applied}
           onAppliedDone={() => setApplied(null)}
           staleOnly={staleOnly}
+          whatIf={cardsWhatIf}
           onRun={startRun}
           running={running}
           locale={locale}

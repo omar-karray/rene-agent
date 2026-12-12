@@ -1,11 +1,12 @@
 "use client";
 
-import { Fragment, useCallback, useMemo, type ReactNode } from "react";
+import { Fragment, useCallback, useMemo, useRef, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 import { ReneMark } from "@/components/kit/rene-mark";
 import { ObjectKey } from "@/components/object-key";
 import type { Dictionary } from "@/lib/i18n/fr";
 import { formatNumber, type Locale } from "@/lib/i18n/locale";
+import { formatKey } from "@/lib/keys";
 import { createLayoutStore } from "@/lib/layout-store";
 import type { PlanNotRanked, PlanView } from "@/lib/plan";
 import {
@@ -24,6 +25,7 @@ import { useStoryCatalog } from "../_components/catalog";
 import { useFeedbackSheet } from "../_components/feedback-sheet";
 import { CategoryBadge } from "../_components/plan-parts";
 import { IsolatedTag } from "../_components/request-tags";
+import { useFlipRows, useLiveList } from "../_components/live/live-text";
 import { Num } from "../_components/text";
 import { CELL, FeatureRow, ROW, ROW_OPEN, rowOpener } from "./plan-row";
 
@@ -36,8 +38,12 @@ import { CELL, FeatureRow, ROW, ROW_OPEN, rowOpener } from "./plan-row";
  * (`lib/plan-rows.ts`), so the cards view to come reads the same groups and moves.
  *
  * The folds are kept per browser (`lib/plan-blocks.ts`): the server renders the default, the stored folds take over
- * once hydrated.
+ * once hydrated. A live change plays on the rows (`_components/live/`): a request merged or deleted fades out at its
+ * place, a new one fades in, a reprioritize slides the rows to their new places, a title René rewrites is typed.
  */
+
+/** A plan row's live key: its request's (« REQ-272 »), as the change memory names it. */
+export const planRowKey = (row: PlanRow) => formatKey("request", row.item.request_id);
 
 const FOLDS = createLayoutStore(PLAN_BLOCKS_KEY, parsePlanBlocks, DEFAULT_PLAN_BLOCKS);
 
@@ -49,7 +55,7 @@ export function usePlanFolds(): { folded: (id: PlanFoldId) => boolean; toggle: (
 }
 
 /** The stories of each request (`GET /stories`, the catalogue's cache), by request id, oldest first. */
-function useStoriesByRequest(): ReadonlyMap<number, number[]> {
+export function useStoriesByRequest(): ReadonlyMap<number, number[]> {
   const stories = useStoryCatalog();
   return useMemo(() => {
     const by = new Map<number, number[]>();
@@ -81,10 +87,15 @@ export function FeaturesTable({
   const sheet = useFeedbackSheet();
   const stories = useStoriesByRequest();
   const openId = sheet?.view?.kind === "request" ? sheet.view.id : null;
-  const groups = planGroups(rows, cutLine, plan.capacity.budgets);
+  const live = useLiveList(rows, planRowKey);
+  const shown = useMemo(() => live.map((r) => r.item), [live]);
+  const phases = new Map(live.map((r) => [r.key, r.phase]));
+  const groups = planGroups(shown, cutLine, plan.capacity.budgets);
+  const table = useRef<HTMLTableElement>(null);
+  useFlipRows(table, live.map((r) => r.key).join(" "));
   const n = (value: number) => formatNumber(value, locale);
   return (
-    <table className="w-full table-fixed border-collapse">
+    <table ref={table} className="w-full table-fixed border-collapse">
       <PlanColgroup columns={columns} />
       <TableHead columns={columns} t={t} />
       {groups.map((group, index) => {
@@ -108,6 +119,7 @@ export function FeaturesTable({
                     columns={columns}
                     open={openId === row.item.request_id}
                     stories={stories.get(row.item.request_id) ?? []}
+                    phase={phases.get(planRowKey(row)) ?? "steady"}
                     onWhy={() => sheet?.open({ kind: "request", id: row.item.request_id, focus: "why" })}
                     locale={locale}
                     t={t}

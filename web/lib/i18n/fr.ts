@@ -607,6 +607,52 @@ export const fr = {
     wontHint: "Au-delà de la capacité de l'horizon, ou proposées en Won't : à revoir au prochain horizon.",
     cutLine: (points: string) => `Ligne du prochain sprint · ${points} points au-dessus`,
     nextSprintBadge: "Prochain sprint",
+    /* The plan's second body, « Cartes » (design-2/priorisation-cards, C1 « Horizon »): columns along time. */
+    view: { label: "Affichage du plan", table: "Tableau", cards: "Cartes" },
+    cards: {
+      label: "Le plan en cartes",
+      next: "Prochain sprint",
+      then: "Ensuite",
+      thenSprints: (from: number, to: number) =>
+        to === from ? `sprint ${from}` : to === from + 1 ? `sprints ${from} et ${to}` : `sprints ${from} à ${to}`,
+      nextNote: "La ligne du plan : ce qui tient dans un sprint.",
+      thenNote: "Le reste de l'horizon, dans l'ordre du plan : Must, puis Should, puis Could.",
+      wontNote: "Au-delà de la capacité, ou proposées en Won't.",
+      budget: (points: string) => `capacité ${points} points`,
+      reserve: (share: string) => `Réserve bugs · ${share} par sprint`,
+      s1Now: (n: number) => `${n} S1 à traiter maintenant`,
+      seeBugs: "Voir les bugs",
+      ghost: (key: string, position: number) => `${key} était ici · n° ${position}`,
+      dropNote: (change: string) => `Déposer : proposer « ${change} »`,
+      dropWont: "Pas cet horizon (plafond Won't)",
+      dropCeiling: (category: string) => `Plafond du modèle : ${category}`,
+      rankIsCode: "Le rang est calculé par le code : déposez la carte dans une autre colonne pour proposer un changement.",
+      unchanged: "Ce dépôt ne changerait rien au plan : la carte revient à sa place.",
+      fold: (column: string) => `Replier « ${column} »`,
+      unfold: (column: string) => `Afficher « ${column} »`,
+      nextColumn: "Colonne suivante",
+      openCard: (key: string, title: string) => `${key} · ${title}`,
+      bugNotes: {
+        S1: "À traiter maintenant, quoi que tienne la réserve.",
+        S2: "Dans la réserve, par comptes touchés.",
+        S3: "Dans la réserve, après les S2.",
+      } satisfies Record<Severity, string>,
+      board: {
+        roleDescription: "carte déplaçable",
+        instructions:
+          "Pour déplacer la carte, appuyez sur Espace. Les flèches gauche et droite la portent d'une colonne à l'autre ; Espace ou Entrée la dépose, Échap la remet à sa place. Sans la soulever, Entrée ouvre la demande.",
+        pickedUp: (item: string, position: number, total: number, column: string) =>
+          `${item} soulevée : n° ${position} sur ${total} dans ${column}.`,
+        overPosition: (item: string, position: number, total: number, column: string) =>
+          `${item} : n° ${position} sur ${total} dans ${column}.`,
+        overColumn: (item: string, column: string) => `${item} au-dessus de ${column} : déposez pour proposer le changement.`,
+        overRefused: (item: string, column: string, refusal: string) => `${item} au-dessus de ${column}, qui ne la prend pas. ${refusal}`,
+        moved: (item: string, column: string) => `${item} déposée sur ${column} : la simulation s'ouvre, rien n'est enregistré.`,
+        refused: (item: string, refusal: string) => `${item} revient à sa place. ${refusal}`,
+        cancelled: (item: string, position: number, total: number, column: string) =>
+          `${item} revient à sa place : n° ${position} sur ${total} dans ${column}.`,
+      },
+    },
     /* The PO's pin on the next sprint (ADR-092): through the change log, undoable in the request's history. */
     pin: {
       label: "Prochain sprint",

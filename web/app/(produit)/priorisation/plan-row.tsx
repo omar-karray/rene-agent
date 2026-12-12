@@ -7,12 +7,15 @@ import { ObjectKey } from "@/components/object-key";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { api } from "@/lib/api";
 import type { Dictionary } from "@/lib/i18n/fr";
+import { formatKey } from "@/lib/keys";
+import type { RowPhase } from "@/lib/live-changes";
 import { formatFixed, formatNumber, type Locale } from "@/lib/i18n/locale";
 import { pinOf } from "@/lib/plan";
 import type { PlanColumn } from "@/lib/plan-columns";
 import type { MoveChip, PlanRow } from "@/lib/plan-rows";
 import { cn } from "@/lib/utils";
 import { useChat } from "../_components/chat/chat-context";
+import { LiveText, phaseClass, useLiveRow } from "../_components/live/live-text";
 import { MovementChip } from "../_components/plan-parts";
 import { PinMarker } from "../_components/plan-pin";
 import { Num } from "../_components/text";
@@ -21,8 +24,9 @@ import { Num } from "../_components/text";
  * One request of the plan's table (rev 2 « Tableau », the library's Ranked row / Dense): 40 px, one line, the parts in
  * columns. States: at rest; hovered or focused (an opaque wash at the right with « Pourquoi ce rang ? » and « Demander
  * à René »); open in the panel (Flux's open mark: a 2 px rule at the left); moved by a what-if (info wash, the move as
- * a chip in N°); René's proposal waiting (his violet dot before the title, its card on hover or focus). The marks
- * before the title: the PO's pin, an assessment older than the latest feedback, a suspicious feedback set aside.
+ * a chip in N°); René's proposal waiting (his violet dot before the title, its card on hover or focus); a live change
+ * (its highlight, its fade in or out, its title rewritten as René writes it: `_components/live/`). The marks before
+ * the title: the PO's pin, an assessment older than the latest feedback, a suspicious feedback set aside.
  */
 
 /** Shared by the features and the bugs table: the 40 px row, its hover and open states. */
@@ -50,6 +54,7 @@ export function FeatureRow({
   columns,
   open,
   stories,
+  phase = "steady",
   onWhy,
   locale,
   t,
@@ -60,11 +65,15 @@ export function FeatureRow({
   open: boolean;
   /** Its stories' ids, newest last (`GET /stories`, grouped by request). */
   stories: readonly number[];
+  /** A live change brings it (fades in) or takes it (fades out, at its place). */
+  phase?: RowPhase;
   onWhy: () => void;
   locale: Locale;
   t: Dictionary;
 }) {
   const { item, move } = row;
+  const key = formatKey("request", item.request_id);
+  const changed = useLiveRow(key);
   const n = (value: number, digits = 1) => formatNumber(value, locale, digits);
   const poImpact = item.override?.impact_level != null;
   const cells: Record<PlanColumn, ReactNode> = {
@@ -81,7 +90,7 @@ export function FeatureRow({
           <Flag className="size-3.5 shrink-0 text-warn" aria-label={t.plan.flags.suspicious_evidence_excluded} />
         )}
         <span className="truncate" lang="fr" title={item.title}>
-          {item.title}
+          <LiveText live={{ target: key }} text={item.title} lang="fr" />
         </span>
       </span>
     ),
@@ -124,8 +133,16 @@ export function FeatureRow({
       tabIndex={0}
       aria-label={t.objects.panel.openRequest(item.title)}
       data-panel-trigger=""
+      data-live-key={key}
       {...rowOpener(onWhy)}
-      className={cn(ROW, "cursor-pointer outline-none", open && ROW_OPEN, move && "bg-info-subtle/60 hover:bg-info-subtle")}
+      className={cn(
+        ROW,
+        "cursor-pointer outline-none",
+        open && ROW_OPEN,
+        move && "bg-info-subtle/60 hover:bg-info-subtle",
+        changed,
+        phaseClass(phase),
+      )}
     >
       {columns.map((column, index) => (
         <td
@@ -155,7 +172,7 @@ export function FeatureRow({
 const ALIGN_RIGHT = new Set<PlanColumn>(["position", "riceRank", "rice", "reach", "movement"]);
 
 /** « 4 → 2 » in N° while a what-if runs (« 4 → » with « sort » when it leaves the plan). */
-function MoveMark({ move, t }: { move: MoveChip; t: Dictionary }) {
+export function MoveMark({ move, t }: { move: MoveChip; t: Dictionary }) {
   const w = t.plan.whatIf;
   const said = move.to !== null ? w.ghost(move.to) : w.ghostOut;
   return (
@@ -264,15 +281,9 @@ export function ActionButton({
  * René's waiting proposal on a row (his 6 px violet dot before the title). On hover or focus, his card in short:
  * « René propose : Impact Fort → Massif », that it waits in the conversation, and « Ouvrir la carte » (opens the chat).
  */
-function ProposalMark({ proposalId, t }: { proposalId: number; t: Dictionary }) {
+export function ProposalMark({ proposalId, t }: { proposalId: number; t: Dictionary }) {
   const chat = useChat();
-  const proposal = useQuery({
-    queryKey: ["proposal", proposalId],
-    queryFn: () => api.proposal(proposalId),
-    staleTime: 60_000,
-    retry: false,
-  });
-  const change = proposal.data ? `${proposal.data.detail.before} → ${proposal.data.detail.after}` : null;
+  const change = useProposalChange(proposalId);
   const hover = useHoverOpen();
   return (
     <Popover open={hover.open} onOpenChange={hover.setOpen}>
@@ -308,6 +319,17 @@ function ProposalMark({ proposalId, t }: { proposalId: number; t: Dictionary }) 
       </PopoverContent>
     </Popover>
   );
+}
+
+/** René's waiting proposal in short (« Impact Fort → Massif »), read once and shared; null until read. */
+export function useProposalChange(proposalId: number): string | null {
+  const proposal = useQuery({
+    queryKey: ["proposal", proposalId],
+    queryFn: () => api.proposal(proposalId),
+    staleTime: 60_000,
+    retry: false,
+  });
+  return proposal.data ? `${proposal.data.detail.before} → ${proposal.data.detail.after}` : null;
 }
 
 /** A popover that opens on hover and focus too (and stays while the pointer is over it), not only on a click. */

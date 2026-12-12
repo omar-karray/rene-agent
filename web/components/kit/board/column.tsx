@@ -17,7 +17,8 @@ import { columnOf, columnState, itemsIn, reorders, type ColumnDropState } from "
  * cards. Its looks while a card is dragged (« Board column », page « Boards · Ranked »): at rest the muted fill; over it
  * and taking the card the info wash with a dashed info line and the app's `dropNote`; over it and refusing the card a
  * quieter fill, dashed, and the refusal's words. Folded to its head (« Folded column »): 132 px, its cards not drawn,
- * still a drop target.
+ * still a drop target. `scroll`: the column takes its board's height and its cards scroll under the head, the foot
+ * staying in view (a board in a frame of fixed height).
  */
 
 /** Each look of a column while a card is dragged (its own column keeps the rest look). */
@@ -43,6 +44,7 @@ export function BoardColumn({
   dropNote,
   foot,
   folded = false,
+  scroll = false,
   className,
   children,
 }: {
@@ -57,6 +59,8 @@ export function BoardColumn({
   foot?: ReactNode;
   /** Folded to its head: its cards are not drawn, it still takes a drop. */
   folded?: boolean;
+  /** Its cards scroll inside the column, under its head and above its foot. */
+  scroll?: boolean;
   /** The width of an open column (`w-72` by default). */
   className?: string;
   /** Its cards (`BoardItem`), in the order of the board's items. */
@@ -87,7 +91,12 @@ export function BoardColumn({
       data-slot="board-column"
       data-state={state}
       data-folded={folded || undefined}
-      className={cn(FRAME, folded ? FOLDED : ["w-72", className], folded && state === "rest" ? FOLDED_REST : COLUMN_LOOK[state])}
+      className={cn(
+        FRAME,
+        scroll && "min-h-0",
+        folded ? FOLDED : ["w-72", className],
+        folded && state === "rest" ? FOLDED_REST : COLUMN_LOOK[state],
+      )}
     >
       <header className={cn("flex flex-col gap-1.5 px-3 pt-2.5", folded ? "pb-2.5" : "pb-2")}>
         {head}
@@ -95,7 +104,10 @@ export function BoardColumn({
       </header>
       {folded ? null : (
         <SortableContext id={id} items={itemsIn(board.board, id)} strategy={column && reorders(column) ? verticalListSortingStrategy : still}>
-          <ul data-slot="board-column-cards" className="flex min-h-16 flex-1 flex-col gap-2 px-2 pb-2">
+          <ul
+            data-slot="board-column-cards"
+            className={cn("flex min-h-16 flex-1 flex-col gap-2 px-2 pb-2", scroll && "scroll-thin min-h-0 overflow-y-auto pt-1")}
+          >
             {children}
           </ul>
         </SortableContext>
