@@ -1,7 +1,7 @@
 import type { CardLook } from "@/components/kit/card/card-frame";
 
 /**
- * Each chat card's look, in one place (the owner's picks, 2026-12-11): change one word to switch a card's look
+ * Each chat card's look, in one place (the owner's picks, 2026-12-11; every card raised since 2026-12-12): change one word to switch a card's look
  * (`raised`, `tinted`, `outline`: components/kit/card/card-frame.tsx). `footer`: the card has a footer band, where the
  * guided step bar goes (the dots, the feedback's key, « Proposition 1 sur 2 », Passer / Arrêter); without one, the bar
  * goes just below the card.
@@ -12,10 +12,10 @@ import type { CardLook } from "@/components/kit/card/card-frame";
  * - `decided`: the same once decided, sent or past: head and body only (its outcome line in the body).
  */
 export const CHAT_CARD_LOOKS = {
-  guided: { look: "outline", footer: true },
+  guided: { look: "raised", footer: true },
   proposal: { look: "raised", footer: false },
-  draft: { look: "outline", footer: true },
-  decided: { look: "outline", footer: false },
+  draft: { look: "raised", footer: true },
+  decided: { look: "raised", footer: false },
 } as const satisfies Record<string, { look: CardLook; footer: boolean }>;
 
 export type ChatCardKind = keyof typeof CHAT_CARD_LOOKS;

@@ -544,7 +544,7 @@ function Diff({
         <dt className="text-xs text-muted-foreground">{p.after}</dt>
         <dd className="flex items-center gap-1.5">
           <ArrowRight className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
-          <AiText lang="fr">
+          <AiText lang="fr" className="text-ai">
             <Typed at="002.001" text={view.after} />
           </AiText>
         </dd>
@@ -581,7 +581,7 @@ function Diff({
       {/* The need's own words: two needs of one feedback joining one request are two different cards. */}
       {need && withQuote && (
         <p className="text-sm">
-          <AiText lang="fr">
+          <AiText lang="fr" className="text-ai">
             <Typed at="002.001" text={`« ${need.statement} »`} />
           </AiText>
         </p>
@@ -595,7 +595,7 @@ function Diff({
             </span>
           )}
           {values.before && <ArrowRight className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />}
-          <span>
+          <span className="text-ai">
             <Typed at="002.003" text={word(values.after)} />
           </span>
         </p>
@@ -657,7 +657,7 @@ function CreateDiff({ view, t }: { view: ProposalView; t: Dictionary }) {
                 >
                   <ObjectKey type="feedback" label={need.feedback_key} className="text-xs" />
                 </button>
-                <AiText lang="fr">
+                <AiText lang="fr" className="text-ai">
                   <Typed at={`002.${String(i + 2).padStart(3, "0")}`} text={need.statement} />
                 </AiText>
               </li>
