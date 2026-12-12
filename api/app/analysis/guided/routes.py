@@ -63,6 +63,7 @@ from app.runtime.graph_runs import (
     get_prioritize_runner,
     get_reset_runner,
 )
+from app.runtime.guided.steps import BUSY_DETAIL, BusyWhat
 
 router = APIRouter(tags=["analysis"])
 
@@ -122,22 +123,32 @@ def get_guided_follow(
     return follow
 
 
+def busy_what(
+    analysis: GraphRunner, prioritize: GraphRunner, reset: GraphRunner, batch: GraphRunner
+) -> BusyWhat | None:
+    """Which run keeps a step from running now, or None: a step reads and places on the one model, from the
+    requests another run rewrites, so one at a time. The panel's routes and René's chat (TC.37) ask the same
+    question."""
+    running: tuple[tuple[GraphRunner, BusyWhat], ...] = (
+        (analysis, "analysis"),
+        (prioritize, "prioritize"),
+        (reset, "reset"),
+        (batch, "batch"),
+    )
+    return next((what for runner, what in running if runner.busy), None)
+
+
 def busy_reason(
     analysis: GraphRunner, prioritize: GraphRunner, reset: GraphRunner, batch: GraphRunner
 ) -> str | None:
-    """Why a step cannot run now, or None: a step reads and places on the one model, from the requests another
-    run rewrites, so one at a time. The panel's routes and René's chat (TC.37) ask the same question."""
-    for runner, what in ((analysis, "an analysis"), (prioritize, "a prioritize run"), (reset, "a reset")):
-        if runner.busy:
-            return f"{what} is running: continue once it is done"
-    if batch.busy:
-        return "a story batch is drafting: continue once it is done"
-    return None
+    """`busy_what` in the routes' words (the 409's detail), or None."""
+    what = busy_what(analysis, prioritize, reset, batch)
+    return None if what is None else BUSY_DETAIL[what]
 
 
-def busy_now() -> str | None:
-    """`busy_reason` on this process's runners, for a caller outside a route (René's chat, TC.37)."""
-    return busy_reason(get_analysis_runner(), get_prioritize_runner(), get_reset_runner(), get_batch_runner())
+def busy_now() -> BusyWhat | None:
+    """`busy_what` on this process's runners, for a caller outside a route (René's chat, TC.37)."""
+    return busy_what(get_analysis_runner(), get_prioritize_runner(), get_reset_runner(), get_batch_runner())
 
 
 def refuse_while_busy(

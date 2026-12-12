@@ -22,6 +22,7 @@ from app.analysis.guided.routes import get_guided_context, refuse_while_busy
 from app.assistant.checkpoint import read_focus, read_thread, write_pin
 from app.assistant.graph.build import GRAPH
 from app.assistant.graph.state import AssistantContext
+from app.assistant.guided.lines import BUSY_BY
 from app.assistant.guided.moves import GuidedButton, Step, session_word, step_of
 from app.assistant.guided.port import SessionPort
 from app.assistant.memory.history import CODE_SAID
@@ -30,6 +31,7 @@ from app.assistant.skills.registry import SKILLS
 from app.assistant.tools.sets.toolset import SKILL_TOOLS, WRITE_TOOLS
 from app.assistant.tools.sets.v2 import V2
 from app.assistant.turn import TurnOutcome, run_turn
+from app.runtime.guided.steps import BUSY_DETAIL, BusyWhat
 from tests.analysis.support.guided import FLAGGED, PRAISE, SMS, TWO, World
 from tests.assistant.support.api import connect, follow, thread_of
 from tests.assistant.support.chat import STOP, THREAD, Chat
@@ -42,7 +44,7 @@ class GuidedChat(Chat):
     def __init__(self, world: World, *script: Any) -> None:
         super().__init__(*script)
         self.world = world
-        self.busy: str | None = None
+        self.busy: BusyWhat | None = None
 
     def context(self) -> AssistantContext:
         async def opened() -> GuidedContext:
@@ -349,10 +351,20 @@ def test_a_step_while_one_runs_or_while_another_run_goes_on_is_refused_with_why(
     assert (chat.step()["refused"], chat.step()["view"]["proposal_id"]) == ("busy", waiting)
     assert "déjà en cours" in chat.text() and chat.world.changes_store.entries == []
 
-    chat.busy = "an analysis is running: continue once it is done"
+    chat.busy = "analysis"
     chat.ask("oui")
-    assert chat.step()["refused"] == "busy" and chat.step()["detail"] == chat.busy
-    assert chat.world.changes_store.entries == []
+    assert chat.step()["refused"] == "busy" and chat.step()["detail"] == BUSY_DETAIL["analysis"]
+    assert BUSY_BY["analysis"] in chat.text() and chat.world.changes_store.entries == []
+
+
+@pytest.mark.parametrize("what", ["analysis", "prioritize", "reset", "batch"])
+def test_a_refusal_names_the_run_in_the_way_and_never_ends_on_a_stale_queue_line(what: BusyWhat) -> None:
+    chat = chat_on()
+    chat.ask("/analyser")
+    chat.busy = what
+    chat.ask("oui")
+    assert chat.step()["refused"] == "busy" and chat.step()["detail"] == BUSY_DETAIL[what]
+    assert BUSY_BY[what] in chat.text() and "terminée" not in chat.text().replace(BUSY_BY[what], "")
 
 
 def test_a_button_for_a_card_no_longer_on_screen_decides_nothing() -> None:

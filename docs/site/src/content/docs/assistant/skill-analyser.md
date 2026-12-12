@@ -69,7 +69,11 @@ Code says why a step did nothing instead of ignoring it.
 | « Cette proposition n'est plus celle à l'écran : la session a avancé (depuis Flux ou un autre message). Voici où elle en est. » | The card clicked is not the proposal the session holds now; the chat shows the current one. |
 | « Aucune proposition n'attend votre décision. » | A decision with nothing waiting. |
 | « La session n'est pas en pause : rien à reprendre. » | « Reprendre » while the session is not stopped. |
-| « Une analyse est déjà en cours : réessayez quand elle sera terminée. » | Another step is running, or another run rewrites the analysis. |
+| « Une étape de l'analyse est déjà en cours (ici, dans le panneau de Flux ou ailleurs). Réessayez dans un instant, quand elle sera terminée. » | Another step of a guided session is running. |
+| « L'analyse des retours est en cours. Réessayez dans un instant, quand elle sera terminée. » | A full analysis run is going on. |
+| « Le classement est en cours de calcul. Réessayez dans un instant, quand il sera terminé. » | A prioritization run is going on. |
+| « Une remise à zéro de l'analyse est en cours. Réessayez quand elle sera terminée. » | A reset of the analysis is going on. |
+| « Des stories sont en cours de rédaction. Réessayez dans un instant, quand elles seront prêtes. » | A batch of stories is being drafted. |
 | « Titre refusé, rien n'a changé : » followed by the reason | The new title is empty, too long, or the one proposed. |
 | « L'analyse guidée n'est pas disponible ici. » | No guided session is available. |
 

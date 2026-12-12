@@ -41,6 +41,7 @@ from app.assistant.guided.port import GuidedSession
 from app.changes.ops.base import ChoiceRefused, EditRefused
 from app.changes.service import ProposalNotFound
 from app.domain.changes import TitleRefused
+from app.runtime.guided.steps import BusyWhat
 
 __all__ = ["DECISIONS", "Ask", "Asked", "Driven", "Refusal", "drive"]
 
@@ -83,6 +84,7 @@ class Driven(BaseModel):
     view: GuidedView | None = None
     refused: Refusal | None = None
     detail: str | None = None
+    busy: BusyWhat | None = None  # a « busy » refusal: what runs (the line says it)
     feedback_ids: list[int] = []
     queued: int | None = None
     asked: Asked | None = None
@@ -110,7 +112,7 @@ async def drive(
         view, refused = await _moved(port, step, before, shown, named)
         return Driven(move=step.move, before=before, view=await _through_quiet(port, view), refused=refused)
     except Busy as e:
-        return Driven(move=step.move, before=before, view=before, refused="busy", detail=str(e))
+        return Driven(move=step.move, before=before, view=before, refused="busy", detail=str(e), busy=e.what)
     except ProposalNotFound:
         return Driven(move=step.move, before=before, view=before, refused="not_on_screen")
     except TitleRefused as e:

@@ -15,6 +15,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict
 
 from app.assistant.cleanup.drive import DECISIONS, Driven, Refusal
+from app.assistant.guided.lines import BUSY_BY
 from app.assistant.refs import ObjectRef
 from app.cleanup.candidates import KINDS, Candidate, Kind
 from app.cleanup.graph import OUTCOMES, Outcome
@@ -234,6 +235,8 @@ def said(t: Told) -> str:
 
 def refused_line(driven: Driven) -> str:
     assert driven.refused is not None
+    if driven.refused == "busy" and driven.busy in BUSY_BY:
+        return BUSY_BY[driven.busy]
     line = REFUSED[driven.refused]
     if driven.refused == "choose":
         card = None if driven.before is None else driven.before.candidate

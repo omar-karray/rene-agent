@@ -69,7 +69,11 @@ Le code dit pourquoi une étape n'a rien fait, au lieu de l'ignorer.
 | « Cette proposition n'est plus celle à l'écran : la session a avancé (depuis Flux ou un autre message). Voici où elle en est. » | La carte cliquée n'est pas la proposition que la session tient maintenant ; la discussion montre la proposition en cours. |
 | « Aucune proposition n'attend votre décision. » | Une décision alors que rien n'attend. |
 | « La session n'est pas en pause : rien à reprendre. » | « Reprendre » alors que la session n'est pas arrêtée. |
-| « Une analyse est déjà en cours : réessayez quand elle sera terminée. » | Une autre étape tourne, ou un autre traitement réécrit l'analyse. |
+| « Une étape de l'analyse est déjà en cours (ici, dans le panneau de Flux ou ailleurs). Réessayez dans un instant, quand elle sera terminée. » | Une autre étape d'une session guidée tourne. |
+| « L'analyse des retours est en cours. Réessayez dans un instant, quand elle sera terminée. » | Une analyse complète est en cours. |
+| « Le classement est en cours de calcul. Réessayez dans un instant, quand il sera terminé. » | Une priorisation est en cours. |
+| « Une remise à zéro de l'analyse est en cours. Réessayez quand elle sera terminée. » | Une remise à zéro de l'analyse est en cours. |
+| « Des stories sont en cours de rédaction. Réessayez dans un instant, quand elles seront prêtes. » | Un lot de stories est en rédaction. |
 | « Titre refusé, rien n'a changé : » suivi de la raison | Le nouveau titre est vide, trop long, ou identique à celui proposé. |
 | « L'analyse guidée n'est pas disponible ici. » | Aucune session guidée n'est disponible. |
 

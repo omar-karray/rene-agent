@@ -11,7 +11,7 @@ from app.changes.service import ProposalView
 from app.cleanup import session
 from app.cleanup.graph import CleanupContext, CleanupDecision
 from app.cleanup.session import CleanupView
-from app.runtime.guided.steps import Busy
+from app.runtime.guided.steps import BUSY_DETAIL, Busy, BusyWhat
 
 
 class CleanupSession(Protocol):
@@ -38,7 +38,9 @@ class CleanupPort:
     why another run forbids a step now, or None."""
 
     def __init__(
-        self, open: Callable[[], Awaitable[CleanupContext]], busy: Callable[[], str | None] = lambda: None
+        self,
+        open: Callable[[], Awaitable[CleanupContext]],
+        busy: Callable[[], BusyWhat | None] = lambda: None,
     ) -> None:
         self._open = open
         self._busy = busy
@@ -54,8 +56,8 @@ class CleanupPort:
         return self._ctx if self._thread_id is None else replace(self._ctx, thread_id=self._thread_id)
 
     async def _free(self) -> CleanupContext:
-        if (why := self._busy()) is not None:
-            raise Busy(why)
+        if (what := self._busy()) is not None:
+            raise Busy(BUSY_DETAIL[what], what)
         return await self._context()
 
     async def view(self) -> CleanupView:

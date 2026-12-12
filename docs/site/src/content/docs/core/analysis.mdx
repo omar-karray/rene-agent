@@ -63,7 +63,7 @@ Steps: `load_ungrounded_needs`, `retrieve_sections`, `judge_needs` (model), `sav
 | `defect` | A documented capability that fails | yes, as a bug |
 | `new` | Nothing in the documentation | yes |
 
-A need whose best section scores below a floor of 0.45 is decided by code with no model call: `defect` when it was read as a bug, else `new`. The floor only spares calls; the model still judges anything above it. Each verdict keeps the ids of the sections it rests on. Grounding also re-derives the feedback's own kind: a feedback whose every need the documentation answers reads as a question.
+A need whose best section scores below a floor of 0.45 is decided by code with no model call: `defect` when it was read as a bug, else `new`. The floor only spares calls; the model still judges anything above it. When the model's verdict is refused twice (for instance `defect` with no section cited), code decides the need by the same rule, cites nothing, and marks the verdict as a fallback, so every need still reaches a request. Each verdict keeps the ids of the sections it rests on. Grounding also re-derives the feedback's own kind: a feedback whose every need the documentation answers reads as a question.
 
 ## Requests
 

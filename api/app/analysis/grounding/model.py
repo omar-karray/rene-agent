@@ -57,6 +57,9 @@ class Grounding:
     cited: tuple[int, ...]  # the sections the verdict rests on, a subset of `sections`
     reason: str  # one French sentence
     skipped: bool  # True: no section close enough, code decided without a model call
+    fallback: bool = (
+        False  # True: the model's verdict was invalid twice, code decided (`decide.fallback_by_code`)
+    )
 
     def record(self) -> dict[str, Any]:
         """The `feedback_need.grounding` JSONB, as migration 0015 documents it."""
@@ -65,5 +68,6 @@ class Grounding:
             "cited": list(self.cited),
             "read_kind": self.read_kind,
             "skipped": self.skipped,
+            "fallback": self.fallback,
             "reason": self.reason,
         }

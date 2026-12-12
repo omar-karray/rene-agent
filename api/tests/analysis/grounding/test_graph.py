@@ -9,8 +9,10 @@ import pytest
 
 from app.analysis.graphs import ground_needs, pipeline, read_feedback
 from app.analysis.graphs.runner import run_analysis
+from app.analysis.grounding.decide import FALLBACK_REASON
 from app.analysis.grounding.judge import FLAGGED_QUOTES
 from app.analysis.reading.select import Selection
+from app.domain.vocabulary import REQUESTABLE
 from tests.analysis.support.fakes import (
     WIKI,
     MemoryReadingStore,
@@ -146,16 +148,25 @@ async def test_shipped_must_rest_on_a_release_note() -> None:
     assert store_ok.rows[1].columns["kind"] == "question"
 
 
-async def test_an_answer_invalid_twice_leaves_the_needs_ungrounded_for_the_next_run() -> None:
+async def test_an_answer_invalid_twice_is_decided_by_code_so_the_needs_still_reach_the_requests() -> None:
+    # Live run 4546 (2026-12-12): the local model judged six needs `defect` twice without citing a section;
+    # left ungrounded, they never reached a request and the PO saw « Besoin à décider » with no way out.
     store = MemoryReadingStore.of(ASANA, SMS)
     await read(store)
     _, report = await ground(store, verdicts(lambda s: ("exists", [])))  # `exists` without a citation
 
-    assert (report.grounded, report.ground_failed, report.stopped) == (0, 2, None)
-    assert all(n.values.get("resolution") is None for n in store.needs)
-    assert store.rows[1].columns["kind"] == "bug"  # the reading's, untouched
+    assert (report.grounded, report.ground_failed, report.stopped) == (2, 2, None)
+    for stored in store.needs:
+        grounding = stored.values["grounding"]
+        assert stored.values["resolution"] == ("defect" if grounding["read_kind"] == "bug" else "new")
+        assert (
+            grounding["fallback"] is True
+            and grounding["cited"] == []
+            and grounding["reason"] == FALLBACK_REASON
+        )
+    assert {n.values["resolution"] for n in store.needs} <= REQUESTABLE
     _, report = await ground(store)
-    assert report.grounded == 2
+    assert report.ungrounded == 0  # nothing left for the next run to ask again
 
 
 async def test_a_need_below_the_floor_is_decided_by_code_with_no_model_call() -> None:
