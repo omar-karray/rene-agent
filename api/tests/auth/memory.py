@@ -1,6 +1,8 @@
 """The gate's store in memory (`app/auth/store.py::AuthStore`), a fake clock, a cheap hasher: what the auth
 tests run on, with no database and no wall clock."""
 
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 
@@ -9,6 +11,7 @@ from argon2 import PasswordHasher
 from app.auth.gate import Gate
 from app.auth.passwords import Passwords
 from app.auth.policy import Policy, SessionTimes
+from app.auth.regulation import KeyedLocks, Regulator
 from app.auth.rules import Names
 from app.auth.store import Account, NewAccount, Signed
 from app.db.models import AttemptOutcome, AuthGroup
@@ -42,6 +45,8 @@ class MemoryAuthStore:
     attempts: list[Attempt] = field(default_factory=list)
     touches: int = 0
     lookups: int = 0
+    sweeps: int = 0
+    locks: KeyedLocks = field(default_factory=KeyedLocks)  # `serialized`: the advisory locks' twin
 
     async def find_account(self, login: str) -> Account | None:
         if login in self.accounts_by_name:
@@ -61,10 +66,14 @@ class MemoryAuthStore:
             new.email,
             new.group,
             new.password_hash,
-            False,
+            new.disabled,
         )
         self.accounts_by_name[new.username] = account
         return account
+
+    async def add_accounts(self, new: list[NewAccount]) -> None:
+        for one in new:
+            await self.add_account(one)
 
     async def set_password(self, username: str, password_hash: str) -> bool:
         return self._change(username, password_hash=password_hash)
@@ -109,11 +118,37 @@ class MemoryAuthStore:
     async def record(self, username: str, address: str, outcome: AttemptOutcome, at: datetime) -> None:
         self.attempts.append(Attempt(username, address, outcome, at))
 
-    async def account_failures(self, username: str, since: datetime, limit: int) -> list[datetime]:
+    async def account_failures(
+        self, username: str, since: datetime, limit: int, address: str | None = None
+    ) -> list[datetime]:
         mine = [a for a in self.attempts if a.username == username]
         last_ok = max((a.at for a in mine if a.outcome is AttemptOutcome.OK), default=since)
-        failed = [a.at for a in mine if a.outcome is AttemptOutcome.INVALID and a.at > max(since, last_ok)]
+        failed = [
+            a.at
+            for a in mine
+            if a.outcome is AttemptOutcome.INVALID
+            and a.at > max(since, last_ok)
+            and (address is None or a.address == address)
+        ]
         return sorted(failed, reverse=True)[:limit]
+
+    async def known_good(self, username: str, address: str, since: datetime) -> bool:
+        return any(
+            a.username == username
+            and a.address == address
+            and a.outcome is AttemptOutcome.OK
+            and a.at > since
+            for a in self.attempts
+        )
+
+    async def unlock(self, username: str, since: datetime) -> int:
+        cleared = [
+            a
+            for a in self.attempts
+            if a.username == username and a.outcome is AttemptOutcome.INVALID and a.at > since
+        ]
+        self.attempts = [a for a in self.attempts if a not in cleared]
+        return len(cleared)
 
     async def address_failures(self, address: str, since: datetime, limit: int) -> list[datetime]:
         failed = [
@@ -126,12 +161,18 @@ class MemoryAuthStore:
     async def sweep(
         self, sessions_before: datetime, idle_before: datetime, attempts_before: datetime
     ) -> None:
+        self.sweeps += 1
         self.sessions = {
             h: (owner, t)
             for h, (owner, t) in self.sessions.items()
             if t.expires_at > sessions_before and (t.remember or t.last_seen_at > idle_before)
         }
         self.attempts = [a for a in self.attempts if a.at >= attempts_before]
+
+    @asynccontextmanager
+    async def serialized(self, *keys: str) -> AsyncIterator[None]:
+        async with self.locks.hold(*keys):
+            yield
 
 
 # Cheap argon2id for the tests (the same algorithm and PHC form; 8 MiB of work, not 64)
@@ -166,5 +207,14 @@ def gate_on(
     names: Names = LOCAL,
     on: bool = True,
     passwords: Passwords = CHEAP,
+    policy: Policy | None = None,
 ) -> Gate:
-    return Gate(store=store, passwords=passwords, clock=clock, policy=Policy(), names=names, on=on)
+    return Gate(
+        store=store,
+        passwords=passwords,
+        clock=clock,
+        policy=policy or Policy(),
+        names=names,
+        on=on,
+        regulator=Regulator(),
+    )

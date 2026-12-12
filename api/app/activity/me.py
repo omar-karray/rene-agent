@@ -7,9 +7,10 @@ Traefik deletes any a client sent first (`infra/prod/traefik/dynamic.yml`,
 (`scope.py`): from the raw headers, never declared as header parameters (the OpenAPI schema does not invite
 clients to send them); a header sent twice is refused (400). The gate sends the name and e-mail
 percent-encoded in UTF-8 (« Hélène » arrives as « H%C3%A9l%C3%A8ne »): decoded here. Without `Remote-User`
-there is no gate (`AUTH_GATE=off`, the loopback entry point, the stack's network): the person is `local`, the
-other headers are ignored. `gated` tells the web whether « Se déconnecter » ends a session
-(`POST /api/auth/sign-out`) or only shows the sign-in.
+the person is `local`, the other headers are ignored: with `AUTH_GATE=off` an admin, as before; with the gate
+on an anonymous request (the stack's network), who may act on nothing (`roles.is_admin`). The loopback `ops`
+entry point names itself `ops`, an admin with no session. `gated` tells the web whether « Se déconnecter »
+ends a session (`POST /api/auth/sign-out`) or only shows the sign-in: only a person the gate let in has one.
 
 `can_act` says whether the person may launch and change things from the developer console (`roles.is_admin`,
 ADR-107): the web greys the console's actions from it rather than reimplementing the rule; the API refuses
@@ -21,8 +22,8 @@ from urllib.parse import unquote
 from fastapi import APIRouter, Request
 from pydantic import BaseModel
 
-from app.activity.roles import gate_groups, is_admin
-from app.activity.scope import LOCAL, REMOTE_EMAIL, REMOTE_NAME, REMOTE_USER, clean_username, gate_header
+from app.activity.roles import LiveSettings, gate_groups, gate_is_on, is_admin
+from app.activity.scope import LOCAL, OPS, REMOTE_EMAIL, REMOTE_NAME, REMOTE_USER, clean_username, gate_header
 
 router = APIRouter(tags=["activity"])
 
@@ -35,7 +36,7 @@ class Me(BaseModel):
     email: str | None
     groups: list[str]  # the users file's groups (`admins`, `reviewers`), in the gate's order
     gated: bool  # signed in through the gate: « Se déconnecter » ends a session
-    can_act: bool  # may launch and change things from the console: an admin, or `local` (ADR-107)
+    can_act: bool  # may act from the console: an admin, `ops`, or `local` when ungated (ADR-107)
 
 
 def clean_text(raw: str | None) -> str | None:
@@ -45,11 +46,12 @@ def clean_text(raw: str | None) -> str | None:
     return printable[:TEXT_CHARS] or None
 
 
-def me_of(request: Request) -> Me:
+def me_of(request: Request, gated: bool) -> Me:
+    """`gated`: whether the gate is on (`AUTH_GATE`)."""
     headers = request.headers
     username = gate_header(headers.getlist(REMOTE_USER), REMOTE_USER)
     if username is None:
-        return Me(username=LOCAL, name=None, email=None, groups=[], gated=False, can_act=True)
+        return Me(username=LOCAL, name=None, email=None, groups=[], gated=False, can_act=not gated)
     name = gate_header(headers.getlist(REMOTE_NAME), REMOTE_NAME, comma=True)  # « Doe, Jane » is a name
     email = gate_header(headers.getlist(REMOTE_EMAIL), REMOTE_EMAIL)
     return Me(
@@ -57,12 +59,12 @@ def me_of(request: Request) -> Me:
         name=clean_text(name),
         email=clean_text(email),
         groups=[group[:TEXT_CHARS] for group in gate_groups(request)],
-        gated=True,
-        can_act=is_admin(request),
+        gated=clean_username(username) != OPS,
+        can_act=is_admin(request, gated),
     )
 
 
 @router.get("/me")
-async def me(request: Request) -> Me:
+async def me(request: Request, settings: LiveSettings) -> Me:
     """The signed-in person (name, e-mail, groups) and what they may do; `local` without a gate."""
-    return me_of(request)
+    return me_of(request, gate_is_on(settings))

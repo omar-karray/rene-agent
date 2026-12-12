@@ -4,9 +4,24 @@ Everything here reads and writes through an injected `Gate` (store, passwords, c
 tests drive it on an in-memory store and a fake clock; `routes.py` only turns its answers into HTTP.
 
 **Signing in.** In this order: the address's throttle, the account's lock (both refuse before any password
-work, and are recorded as such, not as failures), then exactly one argon2 verification, whoever the name
-belongs to (an unknown or disabled account is checked against a stand-in digest: same work, same answer).
-Then a new random token: a new session on every sign-in, so a token planted before it is worth nothing.
+work, and are not recorded: a flood of refusals writes nothing), then exactly one argon2 verification, whoever
+the name belongs to (an unknown or disabled account is checked against a stand-in digest: same work, same
+answer). Then a new random token: a new session on every sign-in, so a token planted before it is worth
+nothing, and the session behind the cookie the browser presented ends.
+
+**One at a time per account and per address** (the security review, 2026-12-12). The checks are made twice:
+once at once (a locked account is refused without waiting), then again inside the sign-in's turn
+(`regulation.Regulator.turn`: the account's and the address's locks, an argon2 slot) and the store's
+`serialized` (Postgres advisory locks, for another process), which lasts until the outcome is recorded. So a
+burst of fifty parallel tries runs exactly as fifty tries in a row would: five verifications, then « locked ».
+
+**The lock, per address once known.** An address the account signed in from before (`known_good`, within the
+attempts kept) counts only its own failures: a stranger's guesses lock the account for strangers, not for its
+owner. `python -m app.auth.accounts unlock <username>` lifts a lock by hand.
+
+**What an attempt records.** The account's username when one matched, else `<unknown>`: never what was
+typed (a password typed in the name field must not land in a table). An unknown name still locks after five
+failures, kept in memory by its hash (`regulation.UnknownNames`): the answers never tell which names exist.
 
 **The forward.** Traefik's question, « may this request pass? », answered from the rules table and the cookie:
 open → pass, unsigned; no rule or `denied` → refused; signed in and in an allowed group → pass, with the
@@ -16,7 +31,8 @@ denied » view) and anything else gets 401 / 403, which the web turns into the �
 
 import hashlib
 import secrets
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from datetime import datetime
 from enum import StrEnum
 from urllib.parse import quote, urlencode, urlsplit
 
@@ -32,11 +48,14 @@ from app.auth.policy import (
     seconds_until,
     session_alive,
 )
+from app.auth.regulation import Busy, Regulator, name_key
 from app.auth.rules import SIGN_IN_PAGE, Access, Names, Rule, decide, host_of, table
 from app.auth.store import Account, AuthStore
 from app.db.models import AttemptOutcome
 
-COOKIE = "rene_auth"
+COOKIE = "rene_auth"  # over http (the local stack)
+SECURE_COOKIE = f"__Secure-{COOKIE}"  # over https: a browser keeps it only from a secure origin
+UNKNOWN = "<unknown>"  # an attempt's username when no account matched (the CHECK on accounts refuses < >)
 TOKEN_BYTES = 32  # 256 bits
 RETURN_CHARS = 2048
 TEXT_SAFE = " ,.'@-_()"  # left as they are in a name or an e-mail header
@@ -50,10 +69,17 @@ class Gate:
     policy: Policy
     names: Names
     on: bool = True  # AUTH_GATE: off, the forward lets everything through unsigned (the ungated stack)
+    regulator: Regulator = field(default_factory=Regulator)  # the process's one (`routes.REGULATOR`)
 
     @property
     def rules(self) -> tuple[Rule, ...]:
         return table(self.names)
+
+
+def cookie_name(scheme: str) -> str:
+    """The session cookie's name: `__Secure-rene_auth` over https, `rene_auth` over http. Read everywhere the
+    cookie is (the routes; the web reads none)."""
+    return SECURE_COOKIE if scheme == "https" else COOKIE
 
 
 def new_token() -> str:
@@ -74,6 +100,7 @@ class Refusal(StrEnum):
     INVALID = "invalid"  # wrong name or password: which one is never said
     LOCKED = "locked"  # this account: too many failures, wait
     THROTTLED = "throttled"  # this address: too many failures, wait
+    BUSY = "busy"  # too many sign-ins at once in the process: try again in a moment
 
 
 @dataclass(frozen=True)
@@ -90,45 +117,80 @@ class SignedIn:
 
 
 def attempt_name(login: str) -> str:
-    """What was typed, as an attempt records it: printable, trimmed, at most 64 characters."""
+    """What was typed, as the gate looks it up: printable, trimmed, at most 64 characters."""
     return "".join(c for c in login if c.isprintable()).strip()[:USERNAME_CHARS]
 
 
-async def sign_in(gate: Gate, login: str, password: str, remember: bool, address: str) -> SignedIn | Refused:
-    now, policy, store = gate.clock(), gate.policy, gate.store
+async def sign_in(
+    gate: Gate, login: str, password: str, remember: bool, address: str, presented: str | None = None
+) -> SignedIn | Refused:
+    """One try; `presented`: the token of the cookie the browser sent, ended on success."""
+    now, policy, store, regulator = gate.clock(), gate.policy, gate.store, gate.regulator
     typed = attempt_name(login)
     account = await store.find_account(typed) if typed else None
-    key = account.username if account else typed  # one lock per account, whether named or e-mailed
-    await store.sweep(now, now - policy.inactivity, now - policy.attempts_kept)
+    if regulator.sweep_due(now, policy.sweep_every):
+        await store.sweep(now, now - policy.inactivity, now - policy.attempts_kept)
 
+    if refused := await regulated(gate, account, typed, address, now):
+        return refused
+    who = account.username if account else f"{UNKNOWN}{name_key(typed)}"  # never the typed text, even here
+    keys = (f"account:{who}", f"address:{address}")
+    try:
+        async with regulator.turn(policy.busy_wait, *keys), store.serialized(*keys):
+            now = gate.clock()
+            if refused := await regulated(gate, account, typed, address, now):
+                return refused  # someone else's failure, recorded while this one waited its turn
+            usable = account is not None and not account.disabled
+            digest = account.password_hash if usable and account else None
+            matched = await regulator.run(lambda: gate.passwords.check(digest, password))
+            if not (matched and usable and account):
+                await failed(gate, account, typed, address, now)
+                return Refused(Refusal.INVALID)
+            await store.record(account.username, address, AttemptOutcome.OK, now)
+    except Busy:
+        return Refused(Refusal.BUSY, seconds_until(now + policy.busy_wait, now))
+
+    if presented:
+        await store.end_session(token_hash(presented))  # the browser's previous session, if it had one
+    token = new_token()
+    times = SessionTimes(
+        created_at=now, last_seen_at=now, expires_at=now + policy.lifetime(remember), remember=remember
+    )
+    await store.create_session(token_hash(token), account.id, times)
+    return SignedIn(token, account, times)
+
+
+async def regulated(
+    gate: Gate, account: Account | None, typed: str, address: str, now: datetime
+) -> Refused | None:
+    """The address's throttle, then the account's lock (an unknown name's from memory): a refusal, or None."""
+    policy, store = gate.policy, gate.store
     throttled = address_throttled_until(
         await store.address_failures(address, now - policy.address_window, policy.address_max_failures),
         now,
         policy,
     )
     if throttled:
-        await store.record(key, address, AttemptOutcome.THROTTLED, now)
         return Refused(Refusal.THROTTLED, seconds_until(throttled, now))
-    locked = account_locked_until(
-        await store.account_failures(key, now - policy.lock_horizon, policy.max_failures), policy
-    )
+    if account is None:
+        failures = gate.regulator.unknown.failures(typed)
+    else:
+        known = await store.known_good(account.username, address, now - policy.attempts_kept)
+        failures = await store.account_failures(
+            account.username, now - policy.lock_horizon, policy.max_failures, address if known else None
+        )
+    locked = account_locked_until(failures, policy)
     if locked and locked > now:
-        await store.record(key, address, AttemptOutcome.LOCKED, now)
         return Refused(Refusal.LOCKED, seconds_until(locked, now))
+    return None
 
-    usable = account is not None and not account.disabled
-    matched = await gate.passwords.verify(account.password_hash if usable and account else None, password)
-    if not (matched and usable and account):
-        await store.record(key, address, AttemptOutcome.INVALID, now)
-        return Refused(Refusal.INVALID)
 
-    token = new_token()
-    times = SessionTimes(
-        created_at=now, last_seen_at=now, expires_at=now + policy.lifetime(remember), remember=remember
-    )
-    await store.create_session(token_hash(token), account.id, times)
-    await store.record(key, address, AttemptOutcome.OK, now)
-    return SignedIn(token, account, times)
+async def failed(gate: Gate, account: Account | None, typed: str, address: str, now: datetime) -> None:
+    """A wrong password, an unknown or a disabled name: one `invalid` attempt (an unknown name's as
+    `<unknown>`, and in memory under its hash, so it locks like a real one)."""
+    if account is None:
+        gate.regulator.unknown.fail(typed, now, gate.policy.lock_horizon, gate.policy.max_failures)
+    await gate.store.record(account.username if account else UNKNOWN, address, AttemptOutcome.INVALID, now)
 
 
 async def signed_in(gate: Gate, token: str | None) -> Account | None:

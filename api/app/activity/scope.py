@@ -8,9 +8,11 @@ ARCHITECTURE « Who did it »). Without a gate the person is `local`. One depend
 
 **The trust boundary.** The API cannot tell who wrote a header: it trusts `Remote-User` because the only way
 in from outside is Traefik, whose entry points strip every `Remote-*` header a client sends before the gate's
-forward-auth sets its own (`infra/prod/traefik/dynamic.yml`, checked by `tests/platform/test_prod_gate.py`).
-Inside the stack's network the header is not checked (Plane's webhooks and the health checks come from there,
-without one). What the API does on its side: a request carrying the header twice, or a value with a comma
+forward-auth sets its own (`infra/prod/traefik/dynamic.yml`, checked by `tests/platform/test_prod_gate.py`);
+the loopback `ops` entry point sets `ops` instead. Inside the stack's network the header is not checked
+(Plane's webhooks and the health checks come from there, without one); with the gate on, such a request is
+anonymous: it reads, but writes nothing (`app/auth/guard.py`) and is no admin (`roles.py`).
+What the API does on its side: a request carrying the header twice, or a value with a comma
 (two headers folded into one), means something in front let a client's header through: it is refused (400),
 never guessed.
 
@@ -42,6 +44,7 @@ REMOTE_USER = (
 # set beside it by the same gate, stripped from clients by the same middleware (the account menu, `me.py`)
 REMOTE_NAME, REMOTE_EMAIL, REMOTE_GROUPS = "Remote-Name", "Remote-Email", "Remote-Groups"
 LOCAL = "local"  # the person without a gate (the column's default)
+OPS = "ops"  # the loopback `ops` entry point's own name for its requests (Traefik's `ops-identity`)
 SYSTEM = "system"  # no person: what the API saw by itself (a backlog changed in Plane)
 USERNAME_CHARS = 64  # `activity_event.username`
 

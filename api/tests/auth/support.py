@@ -8,15 +8,17 @@ from dataclasses import dataclass
 import httpx
 from fastapi.testclient import TestClient
 
-from app.auth.gate import COOKIE, Gate
+from app.auth.gate import COOKIE, SECURE_COOKIE, Gate
 from app.auth.routes import get_gate
 from app.core.settings import Settings, get_settings
 from app.main import app
 from tests.auth.memory import LOCAL, PRODUCTION, FakeClock, MemoryAuthStore, gate_on, seeded
 
-LOCAL_SETTINGS = Settings(web_public_url="http://copilot.localhost")
+LOCAL_SETTINGS = Settings(web_public_url="http://copilot.localhost", auth_gate="on")
 PRODUCTION_SETTINGS = Settings(
-    web_public_url="https://app.rene.example.invalid", auth_cookie_domain="rene.example.invalid"
+    web_public_url="https://app.rene.example.invalid",
+    auth_cookie_domain="rene.example.invalid",
+    auth_gate="on",
 )
 ORIGIN = {"Origin": "http://copilot.localhost"}
 
@@ -47,10 +49,14 @@ class Stand:
         assert answer.status_code == 200, answer.text
         return token_of(answer.headers["set-cookie"])
 
+    @property
+    def cookie(self) -> str:
+        return SECURE_COOKIE if self.gate.names is PRODUCTION else COOKIE
+
     def forward(self, host: str, uri: str, token: str | None = None, **headers: str) -> httpx.Response:
         sent = {"X-Forwarded-Host": host, "X-Forwarded-Uri": uri, **headers}
         if token:
-            sent["Cookie"] = f"{COOKIE}={token}"
+            sent["Cookie"] = f"{self.cookie}={token}"
         return self.client.get("/auth/forward", headers=sent)
 
 

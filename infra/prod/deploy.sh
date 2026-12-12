@@ -33,11 +33,19 @@ preflight() {
 # users file, when it is still on the server, brings the accounts René lacks (its argon2id digests verify as they are:
 # everyone keeps their password; an account René has already is never changed); then at least one enabled admin
 # must exist, or the switch would let nobody act. A failure here stops the deploy with the old release still running.
+# The import runs once: a successful one leaves `users.yml.imported-<date>` beside the file, and the file itself stays
+# where it is, because a rollback to v2.0.0-beta.1 (deploy.sh's own, on a failed health check, or by hand) mounts it
+# for Authelia; the release after the seal deletes shared/authelia/ (ADR-122). An e-mail clash stops the import
+# before it writes anything, and the deploy with it.
 accounts_ready() {
-  local sha=$1 release=$2 users=$RENE_SHARED/authelia/users.yml
-  if [[ -f "$users" ]]; then
+  local sha=$1 release=$2 users=$RENE_SHARED/authelia/users.yml imported
+  imported=$(compgen -G "$users.imported-*" || true)
+  if [[ -f "$users" && -z "$imported" ]]; then
     log "sign-in accounts: import Authelia's users file (the accounts René lacks)"
     RENE_TAG=$sha dc_in "$release" run --rm --no-deps -T copilot-api python -m app.auth.accounts import - <"$users"
+    : >"$users.imported-$(date -u +%Y%m%d)"
+  elif [[ -n "$imported" ]]; then
+    log "sign-in accounts: Authelia's users file imported already ($(basename "${imported%%$'\n'*}"))"
   fi
   RENE_TAG=$sha dc_in "$release" run --rm --no-deps -T copilot-api python -m app.auth.accounts check \
     || die "no enabled admin account: DEPLOY.md « Accounts » (python -m app.auth.accounts add)"

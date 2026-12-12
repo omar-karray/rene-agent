@@ -297,8 +297,64 @@ def test_locally_renes_routers_are_gated_and_the_loopback_entry_point_is_not() -
         assert found[name]["entrypoints"] == LOOPBACK and GATE not in found[name].get("middlewares", ""), name
     flags = traefik_flags(local)
     assert flags["entrypoints.web.http.middlewares"] == "remote-strip@file"
-    assert flags[f"entrypoints.{LOOPBACK}.http.middlewares"] == "remote-strip@file"
+    assert flags[f"entrypoints.{LOOPBACK}.http.middlewares"] == OPS_CHAIN
     assert "127.0.0.1:8081:8081" in local["traefik"]["ports"]  # loopback only
+
+
+# ── The security review's fixes (2026-12-12) ─────────────────────────────────────────────────────────────
+
+DYNAMICS = (PROD / "traefik" / "dynamic.yml", ROOT / "infra" / "traefik" / "dynamic.yml")
+OPS_CHAIN = "remote-strip@file,ops-identity@file"
+RATE = "sign-in-rate@file"
+
+
+def test_the_gate_judges_by_traefiks_own_forwarded_headers_never_a_clients(services: Services) -> None:
+    for dynamic in DYNAMICS:
+        assert load(dynamic)["http"]["middlewares"]["rene-gate"]["forwardAuth"]["trustForwardHeader"] is False
+    # and no entry point trusts a client's X-Forwarded-* either, in production or locally
+    for flags in (traefik_flags(services), traefik_flags(load(ROOT / "docker-compose.yml")["services"])):
+        loose = [f for f in flags if "forwardedheaders" in f.lower() or "proxyprotocol" in f.lower()]
+        assert loose == [], loose  # no forwardedHeaders.trustedIPs, no forwardedHeaders.insecure
+
+
+def test_the_loopback_entry_point_names_its_requests_ops_after_the_strip(services: Services) -> None:
+    local = load(ROOT / "docker-compose.yml")["services"]
+    for flags, public in ((traefik_flags(services), PUBLIC), (traefik_flags(local), "web")):
+        assert flags[f"entrypoints.{LOOPBACK}.http.middlewares"] == OPS_CHAIN  # the strip first, then `ops`
+        assert "ops-identity" not in flags[f"entrypoints.{public}.http.middlewares"]  # never on a gated entry
+    for dynamic in DYNAMICS:
+        identity = load(dynamic)["http"]["middlewares"]["ops-identity"]["headers"]["customRequestHeaders"]
+        assert identity == {"Remote-User": "ops", "Remote-Groups": "admins"}, dynamic
+
+
+def test_the_sign_in_has_its_own_rate_limited_router_with_the_same_numbers_everywhere(
+    services: Services,
+) -> None:
+    limits = [load(dynamic)["http"]["middlewares"]["sign-in-rate"]["rateLimit"] for dynamic in DYNAMICS]
+    assert limits[0] == limits[1] and limits[0]["average"] > 0 and limits[0]["period"]
+    public = routers(services)["copilot-sign-in-pub"]
+    assert public["rule"] == "Host(`app.${PUBLIC_DOMAIN}`) && Path(`/api/auth/sign-in`)"
+    assert public["entrypoints"] == PUBLIC and public["middlewares"].split(",")[0] == RATE
+    local = routers(load(ROOT / "docker-compose.yml")["services"])["copilot-sign-in"]
+    assert local["rule"] == "Host(`copilot.localhost`) && Path(`/api/auth/sign-in`)"
+    assert local["middlewares"].split(",")[:2] == [RATE, GATE]  # the limit before the gate's forward call
+
+
+def test_the_local_accounts_passwords_never_enter_the_api_container(services: Services) -> None:
+    local = as_map(load(ROOT / "docker-compose.yml")["services"]["copilot-api"]["environment"])
+    for env in (local, as_map(services["copilot-api"]["environment"])):
+        # `env_file: .env` holds them; an empty `environment` value overrides it (make migrate pipes them)
+        assert env["AUTH_ADMIN_PASSWORD"] == env["AUTH_REVIEWER_PASSWORD"] == ""
+    makefile = (ROOT / "Makefile").read_text()
+    assert "| $(COMPOSE) exec -T copilot-api python -m app.auth.accounts ensure-env" in makefile
+
+
+def test_the_api_trusts_forwarded_headers_from_the_proxy_only() -> None:
+    dockerfile = (ROOT / "api" / "Dockerfile").read_text()
+    assert '"*"' not in dockerfile and "--forwarded-allow-ips" not in dockerfile
+    assert "ENV FORWARDED_ALLOW_IPS=172.16.0.0/12,192.168.0.0/16" in dockerfile
+    env = as_map(load(ROOT / "docker-compose.yml")["services"]["copilot-api"]["environment"])
+    assert env["FORWARDED_ALLOW_IPS"] == "${FORWARDED_ALLOW_IPS:-172.16.0.0/12,192.168.0.0/16}"
 
 
 def test_no_address_or_secret_is_written_in_the_production_files() -> None:

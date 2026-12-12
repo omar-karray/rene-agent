@@ -5,7 +5,8 @@ own sign-in in place of Authelia's portal. Read top to bottom, the first matchin
 entry. In production (a cookie domain, the parent name) the table covers every public name:
 
     <parent>                        open      it only redirects to app.<parent>
-    app.  /api/auth/forward         denied    Traefik asks it on the stack's network, never through the gate
+    app.  /api/auth/forward…        denied    Traefik asks it on the stack's network, never through the gate
+    app.  /api/auth/… not clean     denied    `%66orward` is `forward` once the API decodes it
     app.  /connexion, /_next/static/…, /icon.svg   GET   open   the sign-in page and its assets
     app.  /api/auth/sign-in, /api/auth/sign-out    POST  open   signing in and out
     app.  /api/auth/session         GET       open      the sign-in page asks who is signed in
@@ -17,8 +18,10 @@ Locally there is no parent: a browser refuses a cookie on `localhost` itself (a 
 the cookie is host-only and the table covers René's own name only (`copilot.localhost`); Plane and Mailpit
 stay ungated, as before (docker-compose.yml routes only René through the gate).
 
-An open rule matches only a clean path (no `..`, `//`, `%`, backslash): what is open is a fixed list of names,
-and a path dressed to look like one of them while reaching another route is never let through unsigned.
+An open rule matches only a clean path (no `..`, `//`, `%`, `;`, backslash): what is open is a fixed list of
+names, and a path dressed to look like one of them while reaching another route is never let through
+unsigned. `/_next/static/` stays open by prefix: the sign-in page needs its scripts and styles before anyone
+is signed in, and they are the build's public files (no data, no person).
 """
 
 import re
@@ -32,6 +35,7 @@ from app.db.models import AuthGroup
 
 READS = frozenset({"GET", "HEAD"})
 SIGN_IN_PAGE = "/connexion"
+AUTH = "/api/auth/"
 FORWARD = "/api/auth/forward"
 
 
@@ -56,11 +60,12 @@ class Rule:
     paths: frozenset[str] = frozenset()  # exact paths; with `prefixes` empty too: every path
     prefixes: tuple[str, ...] = ()
     methods: frozenset[str] = frozenset()  # empty: every method
+    dressed: bool = False  # matches only a path that is not clean (`%`, `..`, `;`, …)
 
     def matches(self, host: str, path: str, method: str) -> bool:
         if host not in self.hosts or (self.methods and method not in self.methods):
             return False
-        if self.access is Access.OPEN and not clean(path):
+        if (self.access is Access.OPEN or self.dressed) and clean(path) == self.dressed:
             return False
         if not self.paths and not self.prefixes:
             return True
@@ -109,9 +114,8 @@ def table(names: Names) -> tuple[Rule, ...]:
         return Rule(app, Access.OPEN, why, frozenset(paths), (prefix,) if prefix else (), methods)
 
     rules = [
-        Rule(
-            app, Access.DENIED, "Traefik asks it on the stack's network, never the gate", frozenset({FORWARD})
-        ),
+        Rule(app, Access.DENIED, "Traefik asks it on the stack's network, not the gate", prefixes=(FORWARD,)),
+        Rule(app, Access.DENIED, "a dressed path under the sign-in's routes", prefixes=(AUTH,), dressed=True),
         opened("the sign-in page and its assets", SIGN_IN_PAGE, "/icon.svg", prefix="/_next/static/"),
         opened("signing in and out", "/api/auth/sign-in", "/api/auth/sign-out", methods=frozenset({"POST"})),
         opened("the sign-in page asks who is signed in", "/api/auth/session"),
@@ -138,9 +142,10 @@ def host_of(netloc: str) -> str:
     return host.rstrip(".")
 
 
-UNCLEAN = re.compile(r"//|/\.\.?(/|$)|%|\\|[\x00-\x1f\x7f]")
+UNCLEAN = re.compile(r"//|/\.\.?(/|$)|[%;\\]|[\x00-\x1f\x7f]")
 
 
 def clean(path: str) -> bool:
-    """An absolute path with no dot segment, empty segment, escape or control character."""
+    """An absolute path with no dot segment, empty segment, escape, `;` (a path parameter: `..;/` is a dot
+    segment to some servers) or control character."""
     return path.startswith("/") and not UNCLEAN.search(path)

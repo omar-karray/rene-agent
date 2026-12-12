@@ -26,10 +26,11 @@ def test_the_local_cookie_is_host_only_http_only_lax_and_ends_with_the_browser()
     assert flags(cookie) == {"httponly", "path=/", "samesite=lax"}  # no Domain, no Secure (http), no Max-Age
 
 
-def test_in_production_the_cookie_is_secure_on_the_parent_and_remember_keeps_it_thirty_days() -> None:
+def test_in_production_the_cookie_is_secure_prefixed_on_the_parent_remember_keeps_it_30_days() -> None:
     with stand(production=True) as s:
         plain = s.sign_in("admin", ADMIN_PASSWORD).headers["set-cookie"]
         kept = s.sign_in("admin", ADMIN_PASSWORD, remember=True).headers["set-cookie"]
+    assert plain.startswith("__Secure-rene_auth=") and kept.startswith("__Secure-rene_auth=")
     assert {"secure", "httponly", "samesite=lax", "domain=rene.example.invalid"} <= flags(plain)
     assert not any(f.startswith("max-age") for f in flags(plain))
     assert f"max-age={30 * 24 * 3600}" in flags(kept)
@@ -90,7 +91,8 @@ def test_five_wrong_passwords_lock_the_account_fifteen_minutes_even_for_the_righ
         locked = s.sign_in("admin", ADMIN_PASSWORD)
         assert locked.status_code == 429 and locked.json() == {"code": "locked", "retry_after": 900}
         assert locked.headers["retry-after"] == "900"
-        assert s.store.attempts[-1].outcome is AttemptOutcome.LOCKED  # refused unchecked, not a failure
+        # refused unchecked, and not recorded: a flood of refusals writes nothing (the five failures only)
+        assert [a.outcome for a in s.store.attempts] == [AttemptOutcome.INVALID] * 5
         s.clock.advance(minutes=14, seconds=59)
         assert s.sign_in("admin", ADMIN_PASSWORD).json()["code"] == "locked"
         s.clock.advance(seconds=1)

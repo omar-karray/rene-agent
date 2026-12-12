@@ -62,14 +62,14 @@ def kit() -> Iterator[Kit]:
 
 
 def _plugged(kit: Kit) -> Iterator[Kit]:
-    from app.activity.roles import is_admin
+    from app.activity.roles import is_admin_here
 
     plug(
         ConsolePlug(
             store=kit.store,
             router=lambda: kit.router,
             secrets=lambda: kit.box,
-            admin=is_admin,
+            admin=is_admin_here,
             env=ENV,
             transport=kit.servers.transport,
         )

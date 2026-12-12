@@ -128,7 +128,11 @@ Check after the bootstrap: `free -h` shows ≈ 7.5 GiB total and the 4 GiB swap.
    entry points (`remote-strip`, first in the chain, applied to the entry point itself).
 2. **René's gate sets them** (`GET /auth/forward` on `copilot-api`, forward-auth `authResponseHeaders`) for a
    signed-in person; `Remote-Name` and `Remote-Email` percent-encoded in UTF-8. On an open route (§7) it sets none:
-   the request reaches the app as `local`, never as someone else.
+   the request reaches the app anonymous, never as someone else. The gate judges the request by the
+   `X-Forwarded-Host/-Uri/-Method` Traefik writes itself (`trustForwardHeader: false`; no entry point has
+   `forwardedHeaders.trustedIPs` or `insecure`). The loopback `ops` entry point sets its own after the strip
+   (`ops-identity`: `Remote-User: ops`, `Remote-Groups: admins`): the server's scripts and the console through an
+   SSH tunnel act as `ops`, an admin.
 3. **The API refuses ambiguity:** two `Remote-User` headers, or one with a comma, means something let a client's
    header through: 400, never a guess. A look-alike (`Remote_User`, `X-Remote-User`) is ignored. The account menu's
    `GET /me` (`api/app/activity/me.py`) also reads `Remote-Name`, `Remote-Email` and `Remote-Groups`, the same way
@@ -136,8 +140,17 @@ Check after the bootstrap: `free -h` shows ≈ 7.5 GiB total and the 4 GiB swap.
    (a display name may hold one; the groups are comma-separated). Without `Remote-User` the others are ignored.
    The four names are one list: stripped, forwarded by the gate, read by the API (checked by the test below).
 4. **Inside the stack's networks** the header is not checked: Plane's webhooks and the health checks come from
-   there. Nothing publishes a port but Traefik (Docker's published ports bypass ufw: the overlay's port list is the
-   containers' firewall).
+   there. With the gate on, such a request is anonymous: it reads, but it is no admin and writes nothing
+   (`403 session_required`), except the routes that check their callers themselves (the sign-in and sign-out,
+   Plane's HMAC-signed webhook). Nothing publishes a port but Traefik (Docker's published ports bypass ufw: the
+   overlay's port list is the containers' firewall).
+5. **Writes come from René's own pages** (`api/app/auth/guard.py`): Plane and Mailpit live on sibling names of the
+   same site, so the `SameSite=Lax` cookie alone would let a page there post to René. Every POST, PUT, PATCH or
+   DELETE is refused (`403 origin`) unless `Origin` is `WEB_PUBLIC_URL`'s or the browser says `Sec-Fetch-Site:
+   same-origin`; a request with neither header is a script's, and passes only with the gate's person (or `ops`).
+6. **Client addresses** (the sign-in's throttle) come from `X-Forwarded-For`, which uvicorn trusts only from
+   `FORWARDED_ALLOW_IPS` (default: Docker's bridge pools, `172.16.0.0/12,192.168.0.0/16`, where Traefik is). Once
+   the stack's network has a fixed subnet, set it to that subnet in the server's `.env`.
 
 `make test` checks all of it on the files themselves (`api/tests/platform/test_prod_gate.py`): the middleware order, the
 stripped headers, no router on port 80 or on all entry points, only Traefik publishing, the gate's open routes
@@ -218,7 +231,7 @@ Order matters: the server first, then names, then the stack. Each step says how 
 | Route | Why | Protection |
 |---|---|---|
 | `app.<domain>` `/connexion`, `/_next/static/*`, `/icon.svg` (GET) | René's sign-in page and its assets | serves the form only, no data |
-| `app.<domain>` `POST /api/auth/sign-in`, `/api/auth/sign-out`, `GET /api/auth/session` | signing in and out; who is signed in | the regulation: 5 failures in 10 min lock the account 15 min, 20 per address in 10 min throttle it; `Origin` checked; the way back kept only on our own names |
+| `app.<domain>` `POST /api/auth/sign-in`, `/api/auth/sign-out`, `GET /api/auth/session` | signing in and out; who is signed in | Traefik's `sign-in-rate` (10 a minute per address, burst 10); the regulation: 5 failures in 10 min lock the account 15 min (except from an address it signed in from before, which only its own failures lock), 20 per address in 10 min throttle it, one try at a time per account and per address, 2 argon2 checks at once (then 503 `busy`); `Origin` checked; the way back kept only on our own names |
 | `<domain>` (parent) | redirects to `app.` only | serves nothing |
 | `app.<domain>` `GET /api/health/live` | an uptime probe | answers « alive », no data, no person |
 | port 80 | Let's Encrypt's HTTP challenge + redirect to 443 | Traefik answers the challenge itself |
@@ -227,7 +240,10 @@ Not routes, so nothing to open: Plane's webhooks to René (plane-worker → `cop
 SMTP (internal), Docker's health checks, the `ops` entry point (loopback). Everything else: denied by default,
 then groups (`admins` everywhere; `reviewers` on app, plane, mail; the Traefik dashboard is admins only). The table
 is `api/app/auth/rules.py` (`table()`), and `make test` walks it row by row; `/api/auth/forward` itself is denied
-on every public route (only Traefik asks it, on the stack's network).
+by prefix on every public route (only Traefik asks it, on the stack's network), and so is any path under
+`/api/auth/` with `%`, `..` or `;` (`%66orward` is `forward` once the API decodes it). `/_next/static/` stays
+open by prefix on purpose: the sign-in page needs its scripts and styles before anyone is signed in, and they are
+the build's public files.
 
 ## 8. Accounts
 
@@ -240,26 +256,38 @@ characters; stored as argon2id.
 
 1. `docker compose run --rm --no-deps copilot-api python -m app.auth.accounts add <username> --group reviewers
    --name "<display name>" --email <name>@example.invalid` (it prompts twice for the password). The username is
-   what René's trace shows: at most 64 characters among letters, digits and `._@-`. The e-mail can be any address
-   of theirs or a `*.invalid` one: no mail is sent; they may sign in with it instead of the username.
+   what René's trace shows: at most 64 characters among letters, digits and `._@-` (`local`, `ops` and `system`
+   are René's own). The e-mail can be any address of theirs or a `*.invalid` one: no mail is sent; they may sign
+   in with it instead of the username. **An admin's username should not be guessable** (not `admin`, not the
+   owner's first name): five wrong guesses lock an account for anyone not at an address it signed in from
+   before.
 2. Hand the password over out of band (not by e-mail in clear).
 3. Removing someone: `… accounts disable <username>` (refused at sign-in, their sessions end at once; their trace
    stays readable under their name). Other commands: `passwd` (sessions end), `enable`, `revoke` (sign out
-   everywhere), `list` (never a hash), `check` (exit 1 unless an enabled admin exists).
+   everywhere), `unlock` (their recent failures cleared: a lock lifted at once; it says how many), `list` (never a
+   hash), `check` (exit 1 unless an enabled admin exists). Locally: `make user-add`, `make user-passwd`,
+   `make user-unlock ACCOUNT=<username>`, `make users`.
+4. **The local stack's two accounts never reach production:** `make migrate` pipes the `.env`'s
+   `AUTH_ADMIN_*` / `AUTH_REVIEWER_*` lines to `accounts ensure-env` on its stdin (the passwords are blanked in the
+   API container's environment), and `ensure-env` refuses when `AUTH_COOKIE_DOMAIN` is set.
 
 **The seal's import (once, from beta.1):** Authelia's users file, `/srv/rene/shared/authelia/users.yml`, holds the
 beta's accounts with their argon2id digests: `deploy.sh activate` imports it by itself after migrating
-(`accounts import -`: adds the accounts René lacks, keeps the ones it has, carries `disabled`, skips anyone with
-a digest that is not argon2id or in no known group, and says so), so everyone keeps their password. By hand:
+(`accounts import -`: adds the accounts René lacks in one transaction, keeps the ones it has by username, carries
+`disabled`, skips anyone with a digest that is not argon2id or costs more than 128 MiB, 10 passes or 8 lanes, or
+in no known group, and says so; an e-mail another account holds stops it before it writes anything), so
+everyone keeps their password. A successful import leaves `users.yml.imported-<date>` beside the file and is not
+run again; the file itself stays, because a rollback to beta.1 mounts it for Authelia. By hand:
 `docker compose run --rm --no-deps -T copilot-api python -m app.auth.accounts import - < /srv/rene/shared/authelia/users.yml`.
 
 ### What a reviewer can and cannot do (ADR-107)
 
 The console is read-only for `reviewers`; `admins` act everywhere. **Enforced by the API**, not only by the web:
 the console's buttons are greyed from `GET /api/me`'s `can_act`, and a request sent by hand gets the same
-`403 read-only account: console actions are for admins`. The rule (`api/app/activity/roles.py`): no
-`Remote-User` (the local stack, the tests, the stack's own network) → every right; behind the gate, only the
-group `admins` acts; a person in no group, or in another group, reads (it fails closed).
+`403 read-only account: console actions are for admins`. The rule (`api/app/activity/roles.py`): with
+`AUTH_GATE=off` and no `Remote-User` (the ungated local stack, the tests) → every right; with the gate on, no
+`Remote-User` is anonymous and acts on nothing, and only the group `admins` acts (the `ops` entry point is one);
+a person in no group, or in another group, reads (it fails closed).
 
 | A reviewer can | A reviewer cannot (403) |
 |---|---|
@@ -318,9 +346,11 @@ not signed in there with the way back (`?rd=`); an API call without a session ge
 | `WEB_PUBLIC_URL` | `https://app.${PUBLIC_DOMAIN}` | the sign-in's own origin (`Origin` check, cookie `Secure`, the names the way back may name) and the weekly digest's links |
 | `AUTH_SESSION_HOURS`, `AUTH_INACTIVITY_MINUTES`, `AUTH_REMEMBER_DAYS` | 12, 120, 30 | a session's life, its idle limit, « remember me » |
 
-The cookie (`rene_auth`): a random 256-bit token, stored only as its SHA-256; `HttpOnly`, `SameSite=Lax`,
-`Secure` on https; no `Max-Age` unless « remember me ». A new token at every sign-in. The security clocks
-(sessions, lock-outs) read the real clock, never `DEMO_NOW`.
+The cookie (`rene_auth` on http, `__Secure-rene_auth` on https, `api/app/auth/gate.py::cookie_name`; the web
+reads none): a random 256-bit token, stored only as its SHA-256; `HttpOnly`, `SameSite=Lax`, `Secure` on https;
+no `Max-Age` unless « remember me ». A new token at every sign-in, and the session behind the cookie the browser
+sent ends. The deploy that brings the `__Secure-` name signs everyone out once (the old name is not read). The
+security clocks (sessions, lock-outs) read the real clock, never `DEMO_NOW`.
 
 ## 9. Storage: silo (owner, 2026-12-07)
 
@@ -445,8 +475,10 @@ port 80, which on the server is public and redirects to HTTPS (those names live 
 - **In René:** every action carries the signed-in person (`activity_event.username`; runs, chat threads, the change
   log beside `actor`): the console's Activity page lists it, filtered by person. On the server:
   `docker compose exec postgres psql -U copilot -c "select at, username, type, actor from activity_event order by at desc limit 50"`.
-- **Sign-ins:** René's gate keeps every attempt in `auth_attempt` (when, the username typed, the address, the
-  outcome: `ok`, `invalid`, `locked`, `throttled`; 90 days). From the Mac:
+- **Sign-ins:** René's gate keeps every attempt it checked in `auth_attempt` (when, the account's username or
+  `<unknown>` for a name no account has, never what was typed; the address; the outcome, `ok` or `invalid`; 30
+  days). Refusals for a lock or a throttle are not recorded (a flood writes nothing); rows from before 2026-12-12
+  may still say `locked` or `throttled`. From the Mac:
   `make auth-activity HOST=<ssh-alias> [DAYS=7] [WHO=<user>] [LIMIT=50]` (`infra/prod/auth-activity.sh`, run over
   SSH as `deployer`: `psql` in the Postgres container, in a read-only transaction; a summary per person, then the
   latest attempts).

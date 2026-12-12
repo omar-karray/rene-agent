@@ -9,8 +9,10 @@
 # Runs as `deployer` (docker group): psql inside the running Postgres container, in a read-only transaction. Prints a
 # summary per person (successful and failed sign-ins, first and last successful one) and the latest attempts, newest
 # first. Nothing is written, nothing leaves the server but this report (it holds usernames and IP addresses: read it,
-# do not paste it anywhere). Outcomes: ok, invalid (wrong password, unknown or disabled name), locked (the account's
-# five failures in ten minutes), throttled (too many failures from that address).
+# do not paste it anywhere). Outcomes: ok, invalid (wrong password, unknown or disabled name). A name no account has is
+# shown as <unknown> (what was typed is never stored); a locked or throttled refusal is not recorded (since the
+# security review of 2026-12-12: the lock shows as five `invalid` in a row; rows written before may say locked or
+# throttled).
 set -euo pipefail
 
 DAYS=${1:-7}
@@ -19,7 +21,8 @@ LIMIT=${3:-50}
 PROJECT=po-copilot # `name:` in docker-compose.yml
 
 [[ $DAYS =~ ^[0-9]+$ && $LIMIT =~ ^[0-9]+$ ]] || { echo "DAYS and LIMIT are whole numbers" >&2; exit 2; }
-[[ -z $WHO || $WHO =~ ^[A-Za-z0-9._@-]+$ ]] || { echo "WHO is a username (letters, digits, . _ @ -)" >&2; exit 2; }
+[[ -z $WHO || $WHO == "<unknown>" || $WHO =~ ^[A-Za-z0-9._@-]+$ ]] \
+  || { echo "WHO is a username (letters, digits, . _ @ -) or <unknown>" >&2; exit 2; }
 
 postgres=$(docker ps -q --filter "label=com.docker.compose.project=$PROJECT" \
   --filter "label=com.docker.compose.service=postgres" | head -1)

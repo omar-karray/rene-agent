@@ -3,7 +3,13 @@
 Authelia's settings, kept: a session lives 12 h and ends after 2 h without a request; « rester connecté »
 makes it 30 days, with no inactivity limit; five wrong passwords for one account within ten minutes lock it
 for fifteen. Added: a per-address throttle (twenty failures in ten minutes from one address), against a
-guesser spreading over many names.
+guesser spreading over many names; and the « known good » address (the security review, 2026-12-12): an
+address the account signed in from before is locked only by its own failures, so a stranger's guesses lock the
+account for strangers, never for its owner at home.
+
+The process's own limits (`ARGON2_SLOTS`, `Policy.busy_wait`, `Policy.sweep_every`) keep a flood of sign-ins
+from taking the API's CPU, memory and database pool: two argon2 verifications at a time, a short wait for a
+slot, then 503 `busy`.
 
 The clock is injected (`Clock`): the routes read `real_clock`, the tests a fake one. Never `DEMO_NOW`.
 """
@@ -14,6 +20,8 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
 Clock = Callable[[], datetime]
+
+ARGON2_SLOTS = 2  # argon2 verifications at once in the process (64 MiB each), on their own two threads
 
 
 def real_clock() -> datetime:
@@ -32,7 +40,9 @@ class Policy:
     ban_time: timedelta = timedelta(minutes=15)  # … lock it this long
     address_max_failures: int = 20  # per address, within `address_window`
     address_window: timedelta = timedelta(minutes=10)
-    attempts_kept: timedelta = timedelta(days=90)  # `auth_attempt` rows older than this are swept
+    attempts_kept: timedelta = timedelta(days=30)  # `auth_attempt` rows older than this are swept …
+    sweep_every: timedelta = timedelta(minutes=10)  # … at most this often per process, never per attempt
+    busy_wait: timedelta = timedelta(seconds=2)  # a sign-in waits this long for an argon2 slot, then 503
 
     def lifetime(self, remember: bool) -> timedelta:
         return self.remember if remember else self.session

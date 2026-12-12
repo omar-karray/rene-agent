@@ -10,7 +10,7 @@
 #     PUBLIC_DOMAIN; the local `*.localhost` routers move to a loopback-only `ops` entry point (server shell only);
 #   - one login: René's own (ADR-122), forward-auth to copilot-api on every public route, `Remote-*` headers
 #     stripped first (infra/prod/traefik/dynamic.yml, the open routes in api/app/auth/rules.py), the session cookie
-#     on the parent name;
+#     on the parent name; the loopback `ops` entry point names its requests `ops`; the sign-in rate-limited;
 #   - storage: silo, as locally, for our API (`s3` backend) and Plane (owner, 2026-12-07: not R2, which has no
 #     presigned POST for Plane's uploads); private, no published port, its console on the loopback `ops` only;
 #   - every service: a restart policy, a health check, a memory limit (6.7 GiB in all, sized for the 8 GB server:
@@ -68,7 +68,7 @@ services:
       - --entrypoints.websecure.http.middlewares=remote-strip@file,rene-gate@file,secure-headers@file
       # loopback only (published on 127.0.0.1): the server's shell, health checks, demo and backup scripts
       - --entrypoints.ops.address=:8081
-      - --entrypoints.ops.http.middlewares=remote-strip@file
+      - --entrypoints.ops.http.middlewares=remote-strip@file,ops-identity@file
       - --certificatesresolvers.le.acme.httpchallenge=true
       - --certificatesresolvers.le.acme.httpchallenge.entrypoint=web
       - --certificatesresolvers.le.acme.email=${ACME_EMAIL:?set ACME_EMAIL}
@@ -165,6 +165,14 @@ services:
       - traefik.http.routers.copilot-api-pub.entrypoints=websecure
       - traefik.http.routers.copilot-api-pub.middlewares=copilot-api-strip
       - traefik.http.routers.copilot-api-pub.service=copilot-api
+      # the sign-in alone, rate-limited per address (infra/prod/traefik/dynamic.yml `sign-in-rate`); the entry
+      # point's strip and gate come first, as on every public router; its local twin moves to `ops`
+      - traefik.http.routers.copilot-sign-in.entrypoints=ops
+      - traefik.http.routers.copilot-sign-in.middlewares=sign-in-rate@file,copilot-api-strip
+      - traefik.http.routers.copilot-sign-in-pub.rule=Host(`app.${PUBLIC_DOMAIN}`) && Path(`/api/auth/sign-in`)
+      - traefik.http.routers.copilot-sign-in-pub.entrypoints=websecure
+      - traefik.http.routers.copilot-sign-in-pub.middlewares=sign-in-rate@file,copilot-api-strip
+      - traefik.http.routers.copilot-sign-in-pub.service=copilot-api
     # 1 GiB: an analysis run on the model server. EMBEDDINGS_BACKEND=local (in-process fallback) needs 2g.
     mem_limit: 1g
     restart: unless-stopped

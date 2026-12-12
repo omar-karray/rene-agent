@@ -51,6 +51,41 @@ LOCAL_TABLE = [
     (APP, "/_next/static/%2e%2e/console", "GET", True, (302, 200, 200)),
     (APP, "/connexion/../console", "GET", True, (302, 200, 200)),
     ("plane.localhost", "/", "GET", True, (403, 403, 403)),  # not gated locally: no rule, no entry
+    # the security review's rows (2026-12-12)
+    (APP, "/api/auth/%66orward", "GET", False, (403, 403, 403)),  # `forward` once the API decodes it
+    (APP, "/api/auth/forward/", "GET", False, (403, 403, 403)),  # denied by prefix
+    (APP, "/api/auth/forward;x", "GET", False, (403, 403, 403)),
+    (
+        APP,
+        "/api/auth/session%3F",
+        "GET",
+        False,
+        (403, 403, 403),
+    ),  # nothing dressed under the sign-in's routes
+    (APP, "/api/auth/./forward", "GET", False, (403, 403, 403)),
+    (APP, "/connexion;x", "GET", True, (302, 200, 200)),  # a path parameter: not the open page
+    (
+        APP,
+        "/_next/static/..;/console",
+        "GET",
+        True,
+        (302, 200, 200),
+    ),  # `..;` is a dot segment to some servers
+    (APP, "/connexion", "HEAD", True, (200, 200, 200)),  # HEAD on the open routes, as GET
+    (APP, "/api/health/live", "HEAD", False, (200, 200, 200)),
+    (APP, "/api/auth/session", "HEAD", False, (200, 200, 200)),
+    ("COPILOT.LocalHost", "/connexion", "GET", True, (200, 200, 200)),  # the host in any case …
+    ("copilot.localhost:80", "/api/home", "GET", False, (401, 200, 200)),  # … with a port …
+    (
+        "copilot.localhost.",
+        "/api/home",
+        "GET",
+        False,
+        (401, 200, 200),
+    ),  # … with a trailing dot: the same name
+    ("copilot.localhost.:80", "/connexion", "GET", True, (200, 200, 200)),
+    (APP, "/API/auth/forward", "GET", False, (401, 200, 200)),  # not Traefik's /api: René's web, signed in
+    (APP, "/Connexion", "GET", True, (302, 200, 200)),  # paths are exact: not the open page
 ]
 
 
@@ -144,16 +179,26 @@ def test_a_pass_carries_the_person_and_the_app_reads_them_back() -> None:
     assert admin["remote-email"] == "admin@cadenza.invalid" and admin["remote-groups"] == "admins"
 
 
-def test_a_clients_own_remote_headers_never_come_back_from_the_gate() -> None:
+def test_forged_remote_headers_sent_to_the_forward_change_neither_its_verdict_nor_its_answer() -> None:
+    """The gate decides from the session alone: `Remote-*` headers on the question (a client's, had the
+    strip failed) neither open a route, nor raise a reviewer to admin, nor come back in the answer."""
     forged = {"Remote-User": "admin", "Remote-Groups": "admins", "Remote-Name": "Mallory"}
-    with stand() as s:
-        refused = s.forward(APP, "/api/home", **forged)
-        open_route = s.forward(APP, "/api/health/live", **forged)
-        mine = s.forward(APP, "/", s.token("reviewer", REVIEWER_PASSWORD), **forged)
-    assert refused.status_code == 401
-    for answer in (refused, open_route):
-        assert not any(k.startswith("remote-") for k in answer.headers)  # Traefik copies only what we answer
-    assert mine.headers["remote-user"] == "reviewer" and mine.headers["remote-groups"] == "reviewers"
+    with stand(production=True) as s:
+        nobody = s.forward(f"app.{P}", "/api/home", **forged)
+        open_route = s.forward(f"app.{P}", "/api/health/live", **forged)
+        reviewer = s.token("reviewer", REVIEWER_PASSWORD)
+        dashboard = s.forward(f"traefik.{P}", "/api/rawdata", reviewer, **forged, **CALL)
+        mine = s.forward(f"app.{P}", "/", reviewer, **forged)
+    assert (nobody.status_code, nobody.json()) == (401, {"code": "session_required"})  # not let in as admin
+    assert dashboard.status_code == 403  # a reviewer stays a reviewer: the admins' route is refused
+    for answer in (nobody, open_route, dashboard):
+        assert not any(k.startswith("remote-") for k in answer.headers)
+    remote = {k: v for k, v in mine.headers.items() if k.startswith("remote-")}
+    assert remote == {
+        "remote-user": "reviewer",
+        "remote-groups": "reviewers",
+        "remote-name": "H%C3%A9l%C3%A8ne Relecture",  # the account's, not Mallory
+    }
 
 
 def test_a_disabled_account_loses_its_sessions_at_the_next_request() -> None:

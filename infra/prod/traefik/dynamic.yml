@@ -3,7 +3,8 @@
 # The middlewares the entry points apply to EVERY router on them (compose.prod.yml, `--entrypoints.*.http.
 # middlewares`), so no router can forget one:
 #   websecure (443, public): remote-strip -> rene-gate -> secure-headers
-#   ops (127.0.0.1:8081 on the server, loopback): remote-strip
+#   ops (127.0.0.1:8081 on the server, loopback): remote-strip -> ops-identity (Remote-User: ops, an admin)
+# and on one router, the sign-in (copilot-sign-in-pub): sign-in-rate.
 #
 # The trust boundary (api/app/activity/scope.py): the API records the `Remote-User` it receives as the person who
 # acted. Only the gate may set it. `remote-strip` deletes every `Remote-*` header a client sent (an empty value
@@ -27,15 +28,33 @@ http:
       forwardAuth:
         # René's API on the stack's network (app/auth/routes.py). It answers 200 (allowed: the Remote-* headers
         # below), 302 to René's sign-in page for a page load, or 401 / 403. The X-Forwarded-* headers it judges the
-        # URL by are Traefik's own: the entry points trust none from clients (no forwardedHeaders.trustedIPs), so a
-        # client cannot dress a request as an open route.
+        # URL by are Traefik's own: trustForwardHeader is false and the entry points trust none from clients (no
+        # forwardedHeaders.trustedIPs, no insecure), so a client cannot dress a request as an open route.
         address: http://copilot-api:8000/auth/forward
-        trustForwardHeader: true
+        trustForwardHeader: false
         authResponseHeaders:
           - Remote-User
           - Remote-Groups
           - Remote-Name
           - Remote-Email
+
+    # The loopback `ops` entry point names its requests itself, after the strip (the API refuses anonymous writes
+    # while the gate is on: app/auth/guard.py): scripts, `make e2e` and the console on :8081 act as `ops`, an admin.
+    ops-identity:
+      headers:
+        customRequestHeaders:
+          Remote-User: ops
+          Remote-Groups: admins
+
+    # The sign-in's own router only (ADR-122 review, 2026-12-12): per client address, before any password work. The
+    # API's own regulation (five failures lock an account, twenty throttle an address, two argon2 checks at once)
+    # stays the rule; this only keeps a flood off the API. The same numbers in infra/traefik/dynamic.yml
+    # (tests/platform/test_prod_gate.py checks they match).
+    sign-in-rate:
+      rateLimit:
+        average: 10 # requests per period, per client address
+        period: 1m
+        burst: 10
 
     secure-headers:
       headers:
