@@ -133,8 +133,8 @@ def test_the_skill_column_replays_with_the_labelled_reads(run: ModuleType, raw: 
     """Each case read as labelled (its kind, its action as the router names it, high confidence), the objects
     code resolved (`designated`), the analysis active before when its `before` is `/analyser`: the skill the
     thread is in after the message is the set's `skill` label, every case's. Layer 5's trigger (kind and
-    object types) passed 32 of the 48 cases then; the action passes them all, and since layer 4b the story
-    skill's (« Rédiger les stories » ships, `skills/story/`)."""
+    object types) passed 32 of the 48 cases then; the action passes them all, the 4 organise cases of rev 2
+    layer 4b (lane O) and, since layer 4b, the story skill's (« Rédiger les stories » ships, `skills/story/`)."""
     labels = {c["id"]: c["skill"] for c in raw}
     missed = []
     for case in run.load_cases(PHRASING):
@@ -145,3 +145,4 @@ def test_the_skill_column_replays_with_the_labelled_reads(run: ModuleType, raw: 
             missed.append(case.id)
     assert missed == []
     assert sum(c["skill"] == "story" for c in raw) == 14
+    assert len(raw) == 66

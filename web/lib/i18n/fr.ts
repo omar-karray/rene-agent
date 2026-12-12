@@ -61,7 +61,9 @@ import type { Locale } from "./locale";
 import type { NoticeGraph, NoticeOutcome } from "../activity";
 import { formatKey } from "../keys";
 import { GUIDED_FR } from "./guided-fr";
+import { CLEANUP_FR } from "./cleanup-fr";
 import { HEARD_FR } from "./heard-fr";
+import { ORGANISE_FR } from "./organise-fr";
 import type { SignInWords } from "../../components/kit/auth/words";
 import { MODEL_MENU_FR } from "./model-menu-fr";
 import { SKILL_CHIP_FR } from "./skill-chip-fr";
@@ -1232,6 +1234,9 @@ export const fr = {
       },
     },
     heard: HEARD_FR,
+    /** Rev 2 layer 4b: the backlog's guided cleanup (`cleanup-fr.ts`), and the « C'est fait » lines of a change (`organise-fr.ts`). */
+    cleanup: CLEANUP_FR,
+    organise: ORGANISE_FR,
     history: {
       open: "Conversations précédentes",
       title: "Conversations",
@@ -1333,13 +1338,17 @@ export const fr = {
      */
     moves: {
       label: "Effet sur le classement",
-      simulation: "Simulation : rien n'a changé dans le classement.",
+      // Rev 2 layer 4b: the conversation map's words (§2.2 B), the Priorisation page's own.
+      simulation: "Simulation, rien n'est enregistré :",
       showOnPlan: "Voir sur le plan",
       showOnPlanHint: "Ouvre cette simulation dans Priorisation : rien n'est enregistré.",
       proposed: "Si vous appliquez la proposition :",
-      none: "Aucune demande ne change de place.",
+      none: "Ce changement ne déplace aucune demande.",
       cutLine: (before: number, after: number) =>
-        before === after ? `Ligne de coupe : ${before}` : `Ligne de coupe : ${before} → ${after}`,
+        before === after
+          ? `La ligne du prochain sprint reste sous ${plural(after, "demande", "demandes")}.`
+          : `La ligne du prochain sprint passe de ${before} à ${plural(after, "demande", "demandes")}.`,
+      horizon: (sprints: number, points: string) => `Sur ${sprints} sprints (${points} points) :`,
       position: (n: number | null) => (n === null ? "hors classement" : `n° ${n}`),
       positions: (before: string, after: string) => `${before} → ${after}`,
       crossed: {
@@ -1768,15 +1777,16 @@ export const fr = {
           `Fusionner ${absorbed} dans ${into} : ${plural(needs, "besoin déplacé", "besoins déplacés")}`,
         move: (request: string, from: string | null, to: string) =>
           from ? `Déplacer ${request} de ${from} vers ${to}` : `Ranger ${request} dans ${to}`,
-        delete: (request: string, needs: number, choice: NeedAside | null) =>
-          `${request} n'est pas une demande : ${plural(needs, "besoin", "besoins")} ${choice === "later" ? "à reprendre plus tard" : "sans suite"}`,
+        delete: (request: string, needs: number) =>
+          needs === 1
+            ? `Supprimer la demande ${request}. Son besoin : « Sans suite » ou « Plus tard » ?`
+            : `Supprimer la demande ${request}. Ses ${needs} besoins : « Sans suite » ou « Plus tard » ?`,
         exclude: (feedback: string) => `Sortir ${feedback} de l'analyse`,
         include: (feedback: string) => `Remettre ${feedback} dans l'analyse`,
-        create_theme: (theme: string, requests: number) =>
-          `Nouveau thème ${theme}, avec ${plural(requests, "demande", "demandes")}`,
-        merge_theme: (absorbed: string, into: string, requests: number) =>
-          `Fusionner le thème ${absorbed} dans ${into} : ${plural(requests, "demande déplacée", "demandes déplacées")}`,
-        delete_theme: (theme: string) => `Supprimer le thème vide ${theme}`,
+        create_theme: (label: string, members: string | null, requests: number) =>
+          `Créer le thème « ${label} » avec ${members ?? plural(requests, "demande", "demandes")}`,
+        merge_theme: (absorbed: string, into: string) => `Fusionner le thème ${absorbed} dans ${into}`,
+        delete_theme: (theme: string) => `Supprimer le thème ${theme}, qui ne contient plus aucune demande`,
         edit_need: (need: string) => `Corriger le besoin de ${need}`,
         split_need: (need: string) => `Scinder le besoin de ${need} en deux`,
         merge_needs: (feedback: string) => `Fusionner deux besoins de ${feedback}`,
@@ -1785,6 +1795,7 @@ export const fr = {
         bug_status: (request: string) => `Changer le statut du bug ${request}`,
         bug_severity: (request: string) => `Fixer la gravité du bug ${request}`,
         reclassify: (request: string) => `Changer le type de ${request}`,
+        and: "et",
       } satisfies ProposalLineWords,
       /** The values a need or bug card shows changing, in words; any other value is shown as it is. */
       values: {
@@ -1842,7 +1853,6 @@ export const fr = {
       /** « Ignorer » on a need taken out of its request: said as its result, the need stays where it is. */
       keepIn: (request: string) => `Laisser dans ${request}`,
       applied: (title: string) => `Appliqué : « ${title} ».`,
-      rejected: "Ignorée : rien n'a changé.",
       stale: `Périmée : le titre a changé depuis la proposition, rien n'a été appliqué. Demandez à ${BRAND.name} de proposer à nouveau.`,
       done: "Déjà fait par vous sur une page : cette proposition est close, rien de plus à appliquer.",
       replaced: `Remplacée par la proposition de ${BRAND.name} pour ce besoin : rien n'a été appliqué.`,

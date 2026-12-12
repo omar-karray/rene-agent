@@ -7,7 +7,9 @@ import type { NeedAside } from "../changes";
 import type { Dictionary } from "./fr";
 import { formatKey } from "../keys";
 import { GUIDED_EN } from "./guided-en";
+import { CLEANUP_EN } from "./cleanup-en";
 import { HEARD_EN } from "./heard-en";
+import { ORGANISE_EN } from "./organise-en";
 import { MODEL_MENU_EN } from "./model-menu-en";
 import { SKILL_CHIP_EN } from "./skill-chip-en";
 import { BUG_EN } from "./bug-en";
@@ -1062,6 +1064,9 @@ export const en = {
       },
     },
     heard: HEARD_EN,
+    /** Rev 2 layer 4b: the backlog's guided cleanup (`cleanup-en.ts`), and the « C'est fait » lines of a change (`organise-en.ts`). */
+    cleanup: CLEANUP_EN,
+    organise: ORGANISE_EN,
     history: {
       open: "Past conversations",
       title: "Conversations",
@@ -1144,12 +1149,16 @@ export const en = {
     guided: GUIDED_EN,
     moves: {
       label: "Effect on the ranking",
-      simulation: "Simulation: nothing changed in the ranking.",
+      simulation: "Simulation, nothing is saved:",
       showOnPlan: "See on the plan",
       showOnPlanHint: "Opens this simulation in Prioritization: nothing is saved.",
       proposed: "If you apply the proposal:",
-      none: "No request changes place.",
-      cutLine: (before: number, after: number) => (before === after ? `Cut line: ${before}` : `Cut line: ${before} → ${after}`),
+      none: "This change moves no request.",
+      cutLine: (before: number, after: number) =>
+        before === after
+          ? `The next-sprint line stays under ${plural(after, "request", "requests")}.`
+          : `The next-sprint line moves from ${before} to ${plural(after, "request", "requests")}.`,
+      horizon: (sprints: number, points: string) => `Over ${sprints} sprints (${points} points):`,
       position: (n: number | null) => (n === null ? "not ranked" : `#${n}`),
       positions: (before: string, after: string) => `${before} → ${after}`,
       crossed: {
@@ -1540,15 +1549,16 @@ export const en = {
           `Merge ${absorbed} into ${into}: ${plural(needs, "need moved", "needs moved")}`,
         move: (request: string, from: string | null, to: string) =>
           from ? `Move ${request} from ${from} to ${to}` : `Place ${request} in ${to}`,
-        delete: (request: string, needs: number, choice: NeedAside | null) =>
-          `${request} is not a request: ${plural(needs, "need", "needs")} ${choice === "later" ? "to take up later" : "with no follow-up"}`,
+        delete: (request: string, needs: number) =>
+          needs === 1
+            ? `Delete the request ${request}. Its need: « No follow-up » or « Later »?`
+            : `Delete the request ${request}. Its ${needs} needs: « No follow-up » or « Later »?`,
         exclude: (feedback: string) => `Take ${feedback} out of the analysis`,
         include: (feedback: string) => `Bring ${feedback} back into the analysis`,
-        create_theme: (theme: string, requests: number) =>
-          `New theme ${theme}, with ${plural(requests, "request", "requests")}`,
-        merge_theme: (absorbed: string, into: string, requests: number) =>
-          `Merge the theme ${absorbed} into ${into}: ${plural(requests, "request moved", "requests moved")}`,
-        delete_theme: (theme: string) => `Delete the empty theme ${theme}`,
+        create_theme: (label: string, members: string | null, requests: number) =>
+          `Create the theme « ${label} » with ${members ?? plural(requests, "request", "requests")}`,
+        merge_theme: (absorbed: string, into: string) => `Merge the theme ${absorbed} into ${into}`,
+        delete_theme: (theme: string) => `Delete the theme ${theme}, which no longer holds any request`,
         edit_need: (need: string) => `Correct the need of ${need}`,
         split_need: (need: string) => `Split the need of ${need} in two`,
         merge_needs: (feedback: string) => `Merge two needs of ${feedback}`,
@@ -1557,6 +1567,7 @@ export const en = {
         bug_status: (request: string) => `Change the status of the bug ${request}`,
         bug_severity: (request: string) => `Set the severity of the bug ${request}`,
         reclassify: (request: string) => `Change the kind of ${request}`,
+        and: "and",
       },
       values: {
         feature: "feature",
@@ -1608,7 +1619,6 @@ export const en = {
       /** « Ignore » on a need taken out of its request: said as its result, the need stays where it is. */
       keepIn: (request: string) => `Keep in ${request}`,
       applied: (title: string) => `Applied: « ${title} ».`,
-      rejected: "Ignored: nothing changed.",
       stale: `Stale: the title changed since the proposal, nothing was applied. Ask ${BRAND.name} to propose again.`,
       done: "Already done by you on a page: this proposal is closed, nothing more to apply.",
       replaced: `Replaced by ${BRAND.name}'s proposal for this need: nothing was applied.`,

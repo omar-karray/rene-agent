@@ -18,6 +18,7 @@ from langgraph.graph.message import add_messages
 from langgraph.runtime import Runtime
 from pydantic import BaseModel, ConfigDict
 
+from app.assistant.cleanup.port import CleanupSession
 from app.assistant.guided.port import GuidedSession
 from app.assistant.memory.budget import ContextBudget
 from app.assistant.refs import RecordType
@@ -138,6 +139,10 @@ class AssistantState(TypedDict, total=False):
     # René's question at the last guided step (`guided.moves.Asked`, rev 2 layer 4a: which scope, read again,
     # « plus tard » or « sans suite »), kept for the PO's next answer; cleared by the next step
     guided_asked: dict[str, Any] | None
+    # The card the thread's last step of the guided cleanup showed (LT 5c, rev 2 layer 4b), kept across turns
+    # while the cleanup waits on it (a card, or stopped over it): a typed « oui » inside « Organiser les
+    # demandes » answers it; cleared once the cleanup ends
+    cleanup_shown: int | None
     next: Literal["tools", "agent", "answer", "guide"]  # `guide`: `read_intent`'s analysis read (rev 2 L6.2)
     # What the PO and René are talking about (`memory/focus.py`, ADR-061), kept across turns; read it with
     # `focus_of(state)`.
@@ -198,6 +203,9 @@ class AssistantContext:
     # The guided analysis the Flux panel shows (TC.37): « Analyser les retours » drives it by code. None: no
     # session here (a test of something else): the command says so.
     guided: GuidedSession | None = None
+    # The guided cleanup of the backlog (LT 5c, rev 2 layer 4b): « Organiser les demandes » drives it by code.
+    # None: no session here (a test of something else): its steps say so.
+    cleanup: CleanupSession | None = None
     # René's read tool set (ADR-068, ADR-084): the six general tools, `v2`, the only one since TC.35
     # (ADR-110). The product passes the set the `ASSISTANT_TOOLS` setting resolves to (`dependencies.py`).
     toolset: ToolSet = V2

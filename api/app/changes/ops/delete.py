@@ -60,6 +60,11 @@ class Delete(Defaults):
     def reads(self, args: DeleteArgs) -> list[str]:
         return [request_key(args.request)]
 
+    def chosen(self, args: DeleteArgs, choice: NeedAside | None) -> DeleteArgs:
+        """The PO's choice at the click (LT 5b, rev 2 layer 4b: the card asks « Sans suite » or « Plus tard »
+        for the request's needs) over the one proposed; none given: the one proposed."""
+        return args if choice is None else args.model_copy(update={"choice": choice})
+
     def change(self, args: DeleteArgs, world: World) -> ChangeDraft:
         request = world.request(args.request)
         removable(request, "delete")

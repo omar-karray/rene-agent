@@ -55,6 +55,8 @@ from typing import Any, cast
 from langchain_core.messages import AIMessage
 
 from app.assistant.actions import GUIDED_ACTIONS, fit_action
+from app.assistant.cleanup.moves import SKILL as CLEANUP_SKILL
+from app.assistant.cleanup.moves import open_step as cleanup_open
 from app.assistant.graph.binding import active_skill, bound_scope, bound_tools, scope_of
 from app.assistant.graph.events import code_call_id, status, tell_skill
 from app.assistant.graph.guide import skill_context
@@ -254,7 +256,7 @@ async def _loaded_context(
     has it in this turn, as `prepare` gives it to a skill already active; nothing when no skill was loaded."""
     if change is None or change.reason != "auto" or change.pinned:
         return [], {}
-    return await skill_context(ctx.guided, skill)
+    return await skill_context(ctx.guided, skill, ctx.cleanup)
 
 
 def _kept(reading: Reading, named: Sequence[ObjectRef]) -> Reading:
@@ -280,10 +282,14 @@ def _subject(named: Sequence[ObjectRef]) -> str | None:
 def _opened(reading: Reading, skill: Skill | None, named: Sequence[ObjectRef]) -> Step | None:
     """The guided session's opening an analysis read asks (`analyse`, `reanalyse`) on the feedback named,
     when « Analyser les retours » is the turn's skill and the read holds; None otherwise (pinned in another
-    skill: no switch, René answers in it)."""
-    if not reading.holds or reading.action not in GUIDED_ACTIONS:
+    skill: no switch, René answers in it). Rev 2 layer 4b: the backlog's guided cleanup a `cleanup` read asks
+    (« fais le ménage dans le backlog »), inside « Organiser les demandes », when the PO named no object: on
+    one theme or request, René tidies it with the skill's tools."""
+    if not reading.holds or skill is None:
         return None
-    if skill is None or skill.name != GUIDED_SKILL:
+    if reading.action == "cleanup" and skill.name == CLEANUP_SKILL:
+        return None if named else cleanup_open()
+    if reading.action not in GUIDED_ACTIONS or skill.name != GUIDED_SKILL:
         return None
     return open_step([int(r.id) for r in named if r.type == "feedback"])
 

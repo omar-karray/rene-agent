@@ -20,9 +20,9 @@ next turn reads the same events as notes (`assistant/memory/activity.py`).
 """
 
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.domain.activity import Event
 from app.domain.vocabulary import ActivityType
@@ -56,6 +56,9 @@ class Heard(BaseModel):
     # its send keeps the priority it went with (S1 → urgent …), for the line « … (priorité urgente) ».
     kind: Literal["story", "bug"] = "story"
     priority: str | None = None
+    # rev 2 layer 4b: a change's keys, counts, choice and priority codes (`changes.service.told_detail`), for
+    # its « C'est fait : … » line; None for an event that kept none
+    detail: dict[str, Any] | None = Field(default=None, exclude_if=lambda d: d is None)
     at: datetime
 
 
@@ -81,5 +84,6 @@ def heard_of(event: Event, username: str, thread_id: str | None) -> Heard | None
         plane_ref=str(plane_ref) if plane_ref else None,
         kind="bug" if event.data.get("kind") == "bug" else "story",
         priority=str(priority) if priority else None,
+        detail=detail if isinstance(detail := event.data.get("detail"), dict) else None,
         at=event.at,
     )

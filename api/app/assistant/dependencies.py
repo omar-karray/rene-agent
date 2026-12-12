@@ -10,7 +10,9 @@ from zoneinfo import ZoneInfo
 from fastapi import Depends
 
 from app.activity.log import get_activity_log
+from app.activity.scope import acting_user
 from app.analysis.guided.routes import busy_now, get_analysis_factory, get_guided_context
+from app.assistant.cleanup.port import CleanupPort
 from app.assistant.graph.state import AssistantContext
 from app.assistant.guided.port import SessionPort
 from app.assistant.memory.budget import ContextBudget
@@ -25,6 +27,10 @@ from app.bugs.context import BugsContext
 from app.bugs.routes import get_bugs_context
 from app.changes.graph import ChangesContext
 from app.changes.routes import get_changes, get_changes_context
+from app.changes.service import Changes
+from app.changes.store import SqlChangeStore
+from app.cleanup.facts import SqlBacklogReader
+from app.cleanup.graph import CleanupContext, session_of
 from app.console.assignments import live_router
 from app.core.clock import now
 from app.core.embeddings import get_embedder
@@ -119,7 +125,28 @@ async def get_assistant_context(
         # the settings' window: the fallback when the turn's model declares none (ADR-061, `run_turn`)
         budget=ContextBudget(window=settings.context_window),
         guided=live_guided(llm),  # « Analyser les retours » (TC.37): the Flux panel's session
+        cleanup=live_cleanup() if writes else None,  # the guided cleanup (LT 5c): its cards are changes
     )
+
+
+def live_cleanup() -> CleanupPort:
+    """The guided cleanup as the chat drives it (LT 5c, rev 2 layer 4b): the signed-in person's own session
+    (`acting_user`, carried into a chat turn's task), on the shared checkpointer, under the same rule against
+    a step while another run rewrites the analysis."""
+
+    async def opened() -> CleanupContext:
+        sessions = get_sessionmaker()
+        username = acting_user()
+        return CleanupContext(
+            changes=Changes(SqlChangeStore(sessions)),
+            checkpointer=await shared_checkpointer(),
+            backlog=SqlBacklogReader(sessions),
+            clock=now,
+            username=username,
+            session=session_of(username),
+        )
+
+    return CleanupPort(opened, busy_now)
 
 
 def live_guided(llm: LLMRouter) -> SessionPort:

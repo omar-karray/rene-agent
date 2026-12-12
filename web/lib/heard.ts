@@ -9,6 +9,7 @@
  */
 
 import type { ChangeOperation } from "./changes";
+import type { HeardDetail, Priority } from "./organise-lines";
 
 export const HEARD_TYPES = [
   "change.applied",
@@ -42,6 +43,11 @@ export type Heard = {
   kind: "story" | "bug";
   /** The priority a bug's sheet was sent with (« urgent »), as Plane names it. */
   priority: string | null;
+  /**
+   * A change's keys, counts, choice and priority codes (rev 2 layer 4b), for its « C'est fait : … » line
+   * (`lib/organise-lines.ts`); null when the event kept none (one logged before), the generic line then says it.
+   */
+  detail: HeardDetail | null;
   at: string;
 };
 
@@ -87,7 +93,7 @@ export function afterEntryOf(raw: unknown): AfterEntry | null {
 /** The stream's `Heard` (snake case, as `api/app/activity/heard.py` sends it) → the web's; malformed → null. */
 export function heardOf(raw: unknown): Heard | null {
   if (typeof raw !== "object" || raw === null) return null;
-  const { id, type, refs, operation, status, proposed, plane_ref, kind, priority, at } = raw as Record<string, unknown>;
+  const { id, type, refs, operation, status, proposed, plane_ref, kind, priority, detail, at } = raw as Record<string, unknown>;
   if (typeof id !== "number" || !isType(type) || !Array.isArray(refs)) return null;
   return {
     id,
@@ -99,6 +105,34 @@ export function heardOf(raw: unknown): Heard | null {
     planeRef: text(plane_ref),
     kind: kind === "bug" ? "bug" : "story",
     priority: text(priority),
+    detail: detailOf(detail),
     at: typeof at === "string" ? at : "",
   };
+}
+
+const count = (v: unknown): number | undefined => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
+const key = (v: unknown): string | undefined => text(v) ?? undefined;
+const priorityOf = (v: unknown): Priority | undefined =>
+  typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Priority) : undefined;
+
+/** The feed's detail of a change (`told_detail`), each field kept only when it has its type; nothing → null. */
+function detailOf(raw: unknown): HeardDetail | null {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return null;
+  const d = raw as Record<string, unknown>;
+  const fields: HeardDetail = {
+    subject: key(d.subject),
+    source: key(d.source),
+    destination: key(d.destination),
+    need_feedback: key(d.need_feedback),
+    needs: count(d.needs),
+    total: count(d.total),
+    requests: count(d.requests),
+    members: Array.isArray(d.members) ? d.members.filter((m): m is string => typeof m === "string") : undefined,
+    choice: d.choice === "later" || d.choice === "excluded" ? d.choice : undefined,
+    feedback: key(d.feedback),
+    priority_before: priorityOf(d.priority_before),
+    priority_after: priorityOf(d.priority_after),
+  };
+  const kept = Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined)) as HeardDetail;
+  return Object.keys(kept).length > 0 ? kept : null;
 }

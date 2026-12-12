@@ -13,7 +13,7 @@ import { ApiError, jsonBody, request } from "./api";
 import { invalidateAfterWrite, type WriteKind } from "./changes";
 import { formatKey, parseKey, type KeyType } from "./keys";
 import type { ChatChoice } from "./chat-choice";
-import { GUIDED_KEY, type GuidedButton, type GuidedStep } from "./guided";
+import { GUIDED_KEY, type GuidedButton, type GuidedEntry } from "./guided";
 import { afterEntryOf, type AfterEntry } from "./heard";
 import { skillEntryOf, skillRoutes, type SkillChange, type SkillEntry, type SkillRoute } from "./skill-switch";
 import type { StoryLine, StoryProposal } from "./story-lines";
@@ -91,7 +91,7 @@ export type AnswerBody = {
   dropped_links?: string[];
   // A fallback is now a question code asks; what each tool returned is folded under it, one line per call
   tools?: string[];
-  guided?: GuidedStep;
+  guided?: GuidedEntry; // rev 2 layer 4b: the backlog's cleanup too (`flow: "cleanup"`, lib/cleanup.ts)
   // code's own answer after its draft on the PO's « oui » (rev 2 L5.1): the card's line, written in the PO's locale
   story_line?: StoryLine;
   at: string;
