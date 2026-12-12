@@ -2,7 +2,7 @@
 // keyboard's cursor and selection, the stored layout.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { FeedFilters, FeedItem } from "./flux";
+import type { FeedFilters, FeedItem, FeedNeed } from "./flux";
 import {
   DEFAULT_PREFS,
   agoOf,
@@ -12,7 +12,11 @@ import {
   extendSelection,
   isNarrowed,
   isReadingNow,
+  looseRequests,
   moveCursor,
+  NEED_CHIPS_MAX,
+  needChipState,
+  needChips,
   parseInboxPrefs,
   rowMark,
   selectionState,
@@ -133,4 +137,78 @@ test("the layout read back defaults to the view bar and comfortable rows, field 
   for (const raw of [null, "", "{", "[]", "42"]) assert.deepEqual(parseInboxPrefs(raw), DEFAULT_PREFS, String(raw));
   assert.deepEqual(parseInboxPrefs(JSON.stringify({ layout: "rail", density: "compact" })), { layout: "rail", density: "compact" });
   assert.deepEqual(parseInboxPrefs(JSON.stringify({ layout: "grid", density: "compact" })), { layout: "bar", density: "compact" });
+});
+
+// ── René's line: one chip per need ──────────────────────────────────────────────────────────────────
+
+const REQ_272 = { id: 272, title: "Option de réception", kind: "feature" as const };
+const need = (position: number, state: FeedNeed["state"], extra: Partial<FeedNeed> = {}): FeedNeed => ({
+  position,
+  statement: `Besoin ${position}`,
+  state,
+  resolution: null,
+  request: state === "placed" ? REQ_272 : null,
+  ...extra,
+});
+const read = (needs: FeedNeed[], flagged = false, analysed = true): Pick<FeedItem, "reading" | "requests"> => ({
+  reading: { analysed, needs, suspicious_instruction: flagged } as unknown as FeedItem["reading"],
+  requests: [REQ_272, { id: 9, title: "Export", kind: "bug" }],
+});
+
+test("a need's chip says where it stands; an open need the documentation answers waits on no one", () => {
+  assert.equal(needChipState(need(0, "placed")), "placed");
+  assert.equal(needChipState(need(0, "open")), "to_decide");
+  assert.equal(needChipState(need(0, "open", { resolution: "known_limit" })), "to_decide");
+  assert.equal(needChipState(need(0, "open", { resolution: "exists" })), "answered");
+  assert.equal(needChipState(need(0, "open", { resolution: "shipped" })), "answered");
+  assert.equal(needChipState(need(0, "later")), "later");
+  assert.equal(needChipState(need(0, "excluded")), "excluded");
+});
+
+test("the chips follow the reading's order, whatever order the needs came in", () => {
+  const chips = needChips(read([need(2, "later"), need(0, "placed"), need(1, "open")]));
+  assert.deepEqual(
+    chips.shown.map((n) => n.position),
+    [0, 1, 2],
+  );
+});
+
+test("one need: one chip and no count; two or more: the count", () => {
+  assert.deepEqual(needChips(read([need(0, "open")])), { shown: [need(0, "open")], hidden: [], count: null });
+  const two = needChips(read([need(0, "placed"), need(1, "open")]));
+  assert.equal(two.shown.length, 2);
+  assert.equal(two.count, 2);
+});
+
+test("past three chips the rest go behind « +N », in order", () => {
+  assert.equal(NEED_CHIPS_MAX, 3);
+  const four = needChips(read([need(3, "excluded"), need(0, "placed"), need(1, "open"), need(2, "later")]));
+  assert.deepEqual(
+    four.shown.map((n) => n.position),
+    [0, 1, 2],
+  );
+  assert.deepEqual(
+    four.hidden.map((n) => n.position),
+    [3],
+  );
+  assert.equal(four.count, 4);
+  assert.equal(needChips(read([need(0, "open"), need(1, "open"), need(2, "open")])).hidden.length, 0);
+});
+
+test("a flagged feedback, or one René has not read, shows no need chip", () => {
+  assert.deepEqual(needChips(read([need(0, "placed")], true)), { shown: [], hidden: [], count: null });
+  assert.deepEqual(needChips(read([], false, false)), { shown: [], hidden: [], count: null });
+  assert.deepEqual(needChips(read([])), { shown: [], hidden: [], count: null });
+});
+
+test("a request a need names moves into its chip; the others stay apart, never twice", () => {
+  assert.deepEqual(
+    looseRequests(read([need(0, "placed"), need(1, "open")])).map((r) => r.id),
+    [9],
+  );
+  assert.deepEqual(
+    looseRequests(read([], true)).map((r) => r.id),
+    [272, 9],
+    "flagged: no need, its requests stay apart",
+  );
 });

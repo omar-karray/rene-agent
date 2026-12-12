@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Building2, Flag } from "lucide-react";
 import { Callout } from "@/components/kit/panel/callout";
 import type { Cite } from "@/components/kit/panel/quote-ranges";
@@ -13,8 +13,10 @@ import type { FeedbackDetail } from "@/lib/product";
 import { ChannelIcon } from "../flux/channel-icon";
 import { FeedbackDetails } from "./feedback-details";
 import { FeedbackMessage } from "./feedback-message";
-import { FeedbackReading, type PanelState } from "./feedback-reading";
+import { FeedbackReading, NEED_CARD, type PanelState } from "./feedback-reading";
+import type { NeedFocus } from "./feedback-sheet";
 import type { FluxBacklog } from "./feedback-route";
+import { useReducedMotion } from "./chat/use-reveal";
 import { Num } from "./text";
 import { useAnalyseFeedback, useReadingReveal } from "./use-feedback-live";
 
@@ -26,7 +28,8 @@ import { useAnalyseFeedback, useReadingReveal } from "./use-feedback-live";
  * per need with where it went), and « Détails », folded (the account, the source).
  *
  * A need and its words are linked both ways: hovering or focusing a need's card deepens its words' band in the message;
- * a click on the card's quote brings the words into view.
+ * a click on the card's quote brings the words into view. Opened from a need chip on Flux's row (`needFocus`), the
+ * panel brings that need's card into view, as the quote click does for the words.
  */
 
 /** What the page knows of the feedback's analysis state (Flux's row), lent to the panel. */
@@ -37,6 +40,7 @@ export function FeedbackBody({
   live,
   page,
   backlog,
+  needFocus = null,
   locale,
   t,
 }: {
@@ -45,6 +49,8 @@ export function FeedbackBody({
   /** Flux's row: its status (partial, out) and who else analyses it; absent elsewhere. */
   page: PageStatus | undefined;
   backlog: FluxBacklog | undefined;
+  /** The need to bring into view (a need chip clicked on Flux): a new object each click, so the same need twice works. */
+  needFocus?: NeedFocus | null;
   locale: Locale;
   t: Dictionary;
 }) {
@@ -64,6 +70,13 @@ export function FeedbackBody({
   const [linked, setLinked] = useState<number | null>(null);
   const [focus, setFocus] = useState<{ need: number; n: number } | null>(null);
   const onAnalyse = useAnalyseFeedback(f.id);
+  const body = useRef<HTMLDivElement>(null);
+  const reduced = useReducedMotion();
+  useEffect(() => {
+    if (!needFocus) return;
+    const card = body.current?.querySelector(`[${NEED_CARD}="${needFocus.need}"]`);
+    card?.scrollIntoView({ block: "center", behavior: reduced ? "auto" : "smooth" });
+  }, [needFocus, reduced]);
 
   const state: PanelState =
     live.phase === "live" || live.phase === "landing"
@@ -72,7 +85,7 @@ export function FeedbackBody({
         ? "failed"
         : feedbackState({ analysed: f.analysed, needs, status: page?.status, claimedBy: page?.claimedBy });
   return (
-    <div className="flex flex-col gap-6">
+    <div ref={body} className="flex flex-col gap-6">
       <MetaLine feedback={f} locale={locale} t={t} />
       {flagged && (
         <Callout icon={Flag} title={t.themes.flagged} more={t.themes.flaggedWhy} moreLabel={ft.flag.why} lessLabel={ft.readLess}>

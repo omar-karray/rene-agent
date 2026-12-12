@@ -52,8 +52,9 @@ type Props = {
   selectedId: number | null;
   /** The panel shows a feedback now: the cursor's moves open theirs too. */
   panelOpen: boolean;
-  /** A row opened: Flux opens it in the side panel and keeps it selected. */
-  onSelect: (item: FeedItem) => void;
+  /** A row opened: Flux opens it in the side panel and keeps it selected; `need`: on that need's card (a need chip
+   * clicked, by its position). */
+  onSelect: (item: FeedItem, need?: number) => void;
   checked: ReadonlySet<number>;
   onChecked: (checked: Set<number>) => void;
   collapsible: boolean;
@@ -241,9 +242,9 @@ export function FeedColumn({
             cursor={item.id === cursor}
             checked={checked.has(item.id)}
             selecting={checked.size > 0}
-            onOpen={() => {
+            onOpen={(need) => {
               setCursor(item.id);
-              onSelect(item);
+              onSelect(item, need);
             }}
             onCheck={(range) => {
               setCursor(item.id);

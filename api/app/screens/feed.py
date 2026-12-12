@@ -28,7 +28,11 @@ counts under every kind it carries: its own `kind` and each open need's (`feedba
 documentation answers, `exists` or `shipped`, is not one). So `kind=bug` lists a feedback whose second need
 is a defect, its reading says `mixed` when it asks and reports at once, and the split by kind René reads
 (`grouped_count_query`) puts such a feedback in both groups, as the filter does: the groups then add up to
-more than the total. A feedback backs one request per need it has placed (`requests`, a list).
+more than the total. A feedback backs one request per need it has placed (`requests`, a list). Each need
+comes typed (`FeedNeed`), so the row can say which need went where: its sentence (the PO's if they corrected
+it), its state by the guided analysis's own rule (`states.need_status`: placed, open, later, excluded),
+grounding's verdict and the request it is in. The page's needs are one statement (`feed_needs_query`), never
+one per row.
 Nothing calls a model; every count is code. Text is customer data, returned as data (rule 11): the page shows
 it as plain text. A flagged feedback (`suspicious_instruction`) is excerpted from its start, as the side sheet
 does, and its needs are not returned: they were kept out of naming and scoring.
@@ -59,7 +63,7 @@ statement per facet, never rows counted in Python. A facet is counted without it
 import base64
 import binascii
 from collections import defaultdict
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from typing import Annotated, Any, Literal, Protocol
@@ -73,7 +77,8 @@ from sqlalchemy.orm import InstrumentedAttribute
 from app.activity.scope import acting_user
 from app.analysis.guided.claims import SqlClaimStore
 from app.analysis.guided.facts import analysis_condition, facts_in
-from app.analysis.guided.states import feedback_status
+from app.analysis.guided.states import NeedFacts as Standing
+from app.analysis.guided.states import feedback_status, need_status
 from app.analysis.need_reader import counts_under, facts_of, holds_mixed, kind_rows
 from app.backlog.links import BacklogIndex, BacklogRef, LinkReader, get_link_reader
 from app.backlog.routes import get_snapshot_cache
@@ -91,6 +96,8 @@ from app.domain.vocabulary import (
     Channel,
     FeedbackKind,
     FeedbackStatus,
+    NeedKind,
+    NeedStatus,
     Resolution,
     Segment,
 )
@@ -121,6 +128,18 @@ class AccountRow(_Row):
     segment: Segment
 
 
+class NeedRow(_Row):
+    """One need of the feedback as the database holds it (`feedback_need`), with the request it is in."""
+
+    position: int  # its place in the reading, from 0
+    kind: NeedKind
+    statement: str  # the PO's sentence when they corrected it (`po_statement`), else René's
+    resolution: Resolution | None  # grounding's verdict; None: not grounded yet
+    later: bool  # « Plus tard » (`later_at`)
+    excluded: bool  # « Sans suite » (`excluded_at`)
+    request: RequestLink | None  # the request it is in; None: not placed
+
+
 class FeedRow(_Row):
     id: int
     channel: Channel
@@ -130,11 +149,11 @@ class FeedRow(_Row):
     kind: FeedbackKind | None
     urgency: int | None
     sentiment: float | None
-    needs: tuple[str, ...]  # what extraction read as asked for (`feedback.feature_requests`)
     suspicious: bool
     internal_author: bool
     analysed: bool
     account: AccountRow | None
+    needs: tuple[NeedRow, ...] = ()  # in reading order (v2); none: no need, or a reading from before v2
     need_facts: tuple[NeedFacts, ...] = ()  # each need's kind and grounding (v2): its kinds, `mixed`
     status: FeedbackStatus  # where it stands in the analysis (`analysis.guided.states`, ADR-113)
 
@@ -252,6 +271,19 @@ class FeedAccount(BaseModel):
     segment: Segment
 
 
+class FeedNeed(BaseModel):
+    """One need of the row and where it stands, so the row can say which need went where: its sentence
+    (AI-produced, or the PO's), its state by code (`states.need_status`: placed, open, later, excluded),
+    grounding's verdict (an open need the documentation answers, `exists` or `shipped`, waits on no one) and
+    the request it is in."""
+
+    position: int  # from 0, in reading order
+    statement: str
+    state: NeedStatus
+    resolution: Resolution | None
+    request: RequestLink | None  # set exactly when `state` is `placed`
+
+
 class Reading(BaseModel):
     """What René read in the feedback at extraction, as stored (AI-produced)."""
 
@@ -262,7 +294,7 @@ class Reading(BaseModel):
     mixed: bool  # open needs of both kinds: a feature asked and a defect reported at once
     urgency: int | None  # 1..3
     sentiment: SentimentView | None
-    needs: list[str]  # empty for a flagged feedback
+    needs: list[FeedNeed]  # in reading order; empty for a flagged feedback
     key_quote: str | None
     suspicious_instruction: bool
 
@@ -281,7 +313,7 @@ class FeedItem(BaseModel):
     claimed_by: str | None = None
     seen: bool = False  # the acting person opened it (the « ouvert » mark, `app/screens/seen.py`)
     themes: list[ThemeLink]
-    requests: list[RequestLink]  # by id; empty: none yet
+    requests: list[RequestLink]  # by id (its evidence); empty: none yet. Each placed need names its own.
     backlog_refs: list[BacklogRef]
 
 
@@ -318,6 +350,23 @@ class FeedCounts(BaseModel):
 # ── Assembly (pure) ─────────────────────────────────────────────────────────────────────────────────
 
 
+def feed_need(need: NeedRow) -> FeedNeed:
+    """A need as the row shows it, its state said by the guided analysis's own rule."""
+    standing = Standing(
+        request_id=None if need.request is None else need.request.id,
+        later=need.later,
+        excluded=need.excluded,
+        resolution=need.resolution,
+    )
+    return FeedNeed(
+        position=need.position,
+        statement=need.statement,
+        state=need_status(standing),
+        resolution=need.resolution,
+        request=need.request,
+    )
+
+
 def feed_item(
     row: FeedRow,
     themes: Sequence[ThemeLink],
@@ -344,7 +393,7 @@ def feed_item(
             sentiment=None
             if row.sentiment is None
             else SentimentView(value=row.sentiment, side=sentiment_class(row.sentiment, neutral_band)),
-            needs=[] if flagged else list(row.needs),
+            needs=[] if flagged else [feed_need(n) for n in sorted(row.needs, key=lambda n: n.position)],
             key_quote=None if flagged else row.key_quote,
             suspicious_instruction=flagged,
         ),
@@ -473,7 +522,6 @@ def feed_query(filters: FeedFilters, after: Cursor | None, limit: int) -> Select
             Feedback.kind,
             Feedback.urgency,
             Feedback.sentiment,
-            Feedback.feature_requests,
             Feedback.suspicious_instruction,
             Feedback.internal_author,
             Feedback.processed_at,
@@ -593,12 +641,13 @@ class SqlFeedReader:
         async with self._sessions() as session:
             rows: Sequence[Any] = (await session.execute(feed_query(filters, after, limit))).all()
             ids = [row[0] for row in rows]
-            needs_of = await _need_facts(session, ids) if rows else {}
+            needs_of = await _needs_of(session, ids) if rows else {}
             states = {f.id: feedback_status(f) for f in await facts_in(session, ids)} if rows else {}
         return [
             FeedRow.model_validate(  # channel, kind and segment validated against the vocabulary
                 {
-                    "need_facts": needs_of.get(i, ()),
+                    "needs": needs_of.get(i, ()),
+                    "need_facts": tuple(facts_of(n.kind, n.resolution) for n in needs_of.get(i, ())),
                     "status": states.get(i, "new"),
                     "id": i,
                     "channel": str(channel),
@@ -608,7 +657,6 @@ class SqlFeedReader:
                     "kind": None if kind is None else str(kind),
                     "urgency": urgency,
                     "sentiment": sentiment,
-                    "needs": tuple(needs or ()),
                     "suspicious": bool(flag),
                     "internal_author": bool(internal),
                     "analysed": processed is not None,
@@ -626,7 +674,6 @@ class SqlFeedReader:
                 kind,
                 urgency,
                 sentiment,
-                needs,
                 flag,
                 internal,
                 processed,
@@ -693,17 +740,53 @@ class SqlFeedReader:
         return dict(found)
 
 
-async def _need_facts(session: AsyncSession, ids: Sequence[int]) -> dict[int, tuple[NeedFacts, ...]]:
-    """Each feedback's needs, kind and grounding, in reading order (none for a feedback of no need)."""
-    query = (
-        select(FeedbackNeed.feedback_id, FeedbackNeed.kind, FeedbackNeed.resolution)
-        .where(FeedbackNeed.feedback_id.in_(ids))
+def feed_needs_query(ids: Sequence[int]) -> Select[*tuple[Any, ...]]:
+    """The needs of the page's feedback, one statement for the whole page, by feedback then position: each
+    with the facts its state is read from and the request it is in (its title as shown, the PO's first)."""
+    return (
+        select(
+            FeedbackNeed.feedback_id,
+            FeedbackNeed.position,
+            FeedbackNeed.kind,
+            func.coalesce(FeedbackNeed.po_statement, FeedbackNeed.statement),  # the PO's words, if theirs
+            FeedbackNeed.resolution,
+            FeedbackNeed.later_at.is_not(None),
+            FeedbackNeed.excluded_at.is_not(None),
+            CustomerRequest.id,
+            request_title(),
+            CustomerRequest.kind,
+        )
+        .outerjoin(CustomerRequest, CustomerRequest.id == FeedbackNeed.request_id)
+        .where(FeedbackNeed.feedback_id.in_(sorted(ids)))
         .order_by(FeedbackNeed.feedback_id, FeedbackNeed.position)
     )
-    found: dict[int, list[NeedFacts]] = defaultdict(list)
-    for fid, kind, resolution in (await session.execute(query)).tuples():
-        found[fid].append(facts_of(kind, resolution))
+
+
+def need_rows(rows: Iterable[Sequence[Any]]) -> dict[int, tuple[NeedRow, ...]]:
+    """`feed_needs_query`'s rows, by feedback, in its order. The columns' StrEnums are read as their values
+    (their CHECKs hold the vocabulary)."""
+    found: dict[int, list[NeedRow]] = defaultdict(list)
+    for fid, position, kind, statement, resolution, later, excluded, rid, title, rkind in rows:
+        link = {"id": rid, "title": title, "kind": str(rkind)}
+        request = None if rid is None else RequestLink.model_validate(link)
+        found[fid].append(
+            NeedRow.model_validate(
+                {
+                    "position": position,
+                    "kind": str(kind),
+                    "statement": statement,
+                    "resolution": None if resolution is None else str(resolution),
+                    "later": bool(later),
+                    "excluded": bool(excluded),
+                    "request": request,
+                }
+            )
+        )
     return {fid: tuple(needs) for fid, needs in found.items()}
+
+
+async def _needs_of(session: AsyncSession, ids: Sequence[int]) -> dict[int, tuple[NeedRow, ...]]:
+    return need_rows((await session.execute(feed_needs_query(ids))).all())
 
 
 def get_feed_reader() -> FeedReader:

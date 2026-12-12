@@ -32,7 +32,10 @@ import { Num } from "./text";
  */
 
 /** How long the pointer rests on a chip before its card opens (the app's plain tooltips wait 200 ms). */
-const OPEN_DELAY_MS = 350;
+export const OPEN_DELAY_MS = 350;
+/** The card's box: every chip's hover card looks the same (Flux's need chips borrow it). */
+export const HOVER_CARD =
+  "z-[70] flex w-72 max-w-[calc(100vw-1rem)] flex-col gap-1.5 rounded-lg border bg-popover p-3 text-xs text-popover-foreground shadow-md data-[state=delayed-open]:animate-in data-[state=delayed-open]:fade-in-0 data-closed:animate-out data-closed:fade-out-0";
 /** The length of a feedback's extract, in characters. */
 const EXTRACT_CHARS = 200;
 
@@ -59,7 +62,7 @@ export function ObjectHover({
           align="start"
           sideOffset={6}
           collisionPadding={8}
-          className="z-[70] flex w-72 max-w-[calc(100vw-1rem)] flex-col gap-1.5 rounded-lg border bg-popover p-3 text-xs text-popover-foreground shadow-md data-[state=delayed-open]:animate-in data-[state=delayed-open]:fade-in-0 data-closed:animate-out data-closed:fade-out-0"
+          className={HOVER_CARD}
         >
           {/* Mounted only while open: a feedback's text is fetched when its card opens, not when its chip renders. */}
           <CardBody value={value} />

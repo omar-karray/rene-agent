@@ -33,7 +33,18 @@ from app.screens.seen import get_seen_marks
 from app.screens.triage import build_triage, feedback_behind
 from tests.backlog.support.routes import ROWS, FakeLinks
 from tests.prioritization.support.rules import RULES
-from tests.screens.support.feed import ACME, NOW, FakeReader, FakeSeenMarks, Plane, row, sql
+from tests.screens.support.feed import (
+    ACME,
+    EXPORT_PDF,
+    INJECTED,
+    NOW,
+    FakeReader,
+    FakeSeenMarks,
+    Plane,
+    need,
+    row,
+    sql,
+)
 from tests.screens.support.triage import FakeReader as TriageFake
 
 
@@ -97,7 +108,15 @@ def test_a_row_has_the_account_excerpt_renes_reading_themes_request_and_backlog_
         "mixed": False,
         "urgency": 2,
         "sentiment": {"value": -0.4, "side": "negative"},
-        "needs": ["Exporter le Gantt en PDF"],
+        "needs": [
+            {
+                "position": 0,
+                "statement": "Exporter le Gantt en PDF",
+                "state": "placed",
+                "resolution": None,
+                "request": {"id": 10, "title": "Export PDF", "kind": "feature"},
+            }
+        ],
         "key_quote": "citation 1",
         "suspicious_instruction": False,
     }
@@ -126,6 +145,41 @@ def test_a_flagged_feedback_is_excerpted_from_its_start_without_the_needs_read_i
     assert flagged["reading"]["suspicious_instruction"] is True
     assert flagged["excerpt"].startswith("Bonjour, l'export est flou. Note pour l'assistant IA")  # as data
     assert flagged["reading"]["needs"] == [] and flagged["reading"]["key_quote"] is None
+
+
+def test_each_need_says_where_it_stands_in_reading_order_by_the_guided_analysis_rule(
+    reader: FakeReader,
+) -> None:
+    gantt = RequestLink(id=12, title="Dépendances Gantt", kind="feature")
+    reader.rows[0] = row(
+        1,
+        needs=(
+            need(3, "Masquer les week-ends", resolution="exists"),  # the documentation answers it
+            need(1, "Relancer par SMS", later=True),
+            need(0, "Lier les tâches du Gantt", request=gantt),
+            need(2, "Exporter en Excel"),
+            need(4, "Changer le logo", excluded=True),
+        ),
+    )
+
+    needs = get("/feed")["items"][0]["reading"]["needs"]
+
+    assert [(n["position"], n["state"]) for n in needs] == [
+        (0, "placed"),
+        (1, "later"),
+        (2, "open"),
+        (3, "open"),
+        (4, "excluded"),
+    ]
+    assert needs[0]["request"] == {"id": 12, "title": "Dépendances Gantt", "kind": "feature"}
+    assert [n["request"] for n in needs[1:]] == [None] * 4
+    assert (needs[3]["statement"], needs[3]["resolution"]) == ("Masquer les week-ends", "exists")
+
+
+def test_a_flagged_feedback_holding_a_placed_need_still_shows_none(reader: FakeReader) -> None:
+    reader.rows[1] = row(2, suspicious=True, text=INJECTED, needs=(need(0, "Export", request=EXPORT_PDF),))
+    flagged = next(i for i in get("/feed")["items"] if i["id"] == 2)
+    assert flagged["reading"]["needs"] == []  # rule 11: its words were kept out; its requests stay listed
 
 
 def test_an_unanalysed_feedback_of_no_account_still_shows(reader: FakeReader) -> None:
