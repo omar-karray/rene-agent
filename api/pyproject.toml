@@ -6,6 +6,7 @@ readme = "README.md"
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "alembic>=1.20",
+    "argon2-cffi>=25.1",
     "boto3>=1.40",
     "cryptography>=48.0",
     "fastapi>=0.165.0",

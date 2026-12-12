@@ -75,7 +75,7 @@ Trois contrôles se tiennent dans l'en-tête, à côté de l'engrenage.
   - « Réglages » ouvre cet écran, comme l'engrenage.
   - « Se déconnecter » ferme la session de René, de Plane et de la boîte de réception à la fois (une seule connexion les couvre toutes) et revient à la page de connexion.
 
-  Sur une machine sans connexion (la pile d'un développeur), l'avatar affiche une icône de personne et le menu lit « Session locale », « Pas de connexion sur cette machine », sans déconnexion. Si le compte ne peut pas être lu, le menu dit « Compte indisponible ».
+  Sur une machine sans connexion (la pile d'un développeur), l'avatar affiche une icône de personne et le menu lit « Session locale », « Pas de connexion sur cette machine ». Son « Se déconnecter » ouvre la page de connexion de René dans sa vue « Vous êtes déconnecté. » : un aperçu de cette page, qui ne ferme rien, puisqu'il n'y a pas de session à fermer. Si le compte ne peut pas être lu, le menu dit « Compte indisponible ».
 
 **Se connecter.** Sur la bêta publique, chaque adresse de René s'ouvre d'abord sur une page de connexion. Elle porte le « R » de René et elle est sombre, comme René. Le nom d'utilisateur et le mot de passe sont remis par le propriétaire ; il n'y a ni inscription ni réinitialisation du mot de passe en libre-service. Une session dure au plus douze heures et se ferme après deux heures sans activité ; « Remember me » sur la page de connexion la garde un mois sur ce navigateur.
 

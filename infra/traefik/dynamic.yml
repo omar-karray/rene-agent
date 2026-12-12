@@ -1,0 +1,56 @@
+# Traefik dynamic configuration for the local stack (file provider, read by docker-compose.yml's Traefik).
+# Production has its own: infra/prod/traefik/dynamic.yml (same two middlewares, plus HSTS).
+# ------------------------------------------------------------------------------------------------------------
+# René's own sign-in gate (ADR-122). Applied:
+#   entry points web (127.0.0.1:80): remote-strip, on every router; ops (127.0.0.1:8081): remote-strip, ops-identity
+#   René's routers on `web` (copilot-web-pub, copilot-api-pub, copilot-sign-in): rene-gate, after the strip;
+#   the sign-in's own router (copilot-sign-in) adds sign-in-rate before the gate
+#   `ops` has no gate: scripts, `make e2e`, the read-only proxy and health checks act as `ops` (an admin) there
+# Plane, Mailpit, silo's console and the dashboard stay ungated locally: a browser refuses a session cookie on
+# `localhost` itself (a reserved top-level name), so one sign-in cannot cover several `*.localhost` names; the
+# cookie is host-only on copilot.localhost (app/auth/rules.py).
+#
+# The trust boundary is production's (app/activity/scope.py): the API takes `Remote-User` as the person who acted.
+# `remote-strip` deletes every `Remote-*` header a client sent (an empty value deletes the header in Traefik);
+# `rene-gate` asks René's API, which answers 200 with the signed-in person's headers (copied onto the request),
+# 302 to /connexion for a page load, or 401 / 403. With AUTH_GATE=off the API answers 200 to everything, unsigned.
+
+http:
+  middlewares:
+    remote-strip:
+      headers:
+        customRequestHeaders:
+          Remote-User: ""
+          Remote-Groups: ""
+          Remote-Name: ""
+          Remote-Email: ""
+
+    rene-gate:
+      forwardAuth:
+        # René's API on the stack's network, never through Traefik (its public path is refused by the rules)
+        address: http://copilot-api:8000/auth/forward
+        # Traefik's own X-Forwarded-Host/-Uri/-Method (the request as it reached Traefik), never a client's
+        trustForwardHeader: false
+        authResponseHeaders:
+          - Remote-User
+          - Remote-Groups
+          - Remote-Name
+          - Remote-Email
+
+    # The loopback `ops` entry point names its requests itself, after the strip (the API refuses anonymous writes
+    # while the gate is on: app/auth/guard.py): scripts, `make e2e` and the console on :8081 act as `ops`, an admin.
+    ops-identity:
+      headers:
+        customRequestHeaders:
+          Remote-User: ops
+          Remote-Groups: admins
+
+    # The sign-in's own router only (ADR-122 review, 2026-12-12): per client address, before any password work. The
+    # API's own regulation (five failures lock an account, twenty throttle an address, two argon2 checks at once)
+    # stays the rule; this only keeps a flood off the API. The same numbers in infra/prod/traefik/dynamic.yml
+    # (tests/platform/test_prod_gate.py checks they match).
+    sign-in-rate:
+      rateLimit:
+        average: 10 # requests per period, per client address
+        period: 1m
+        burst: 10

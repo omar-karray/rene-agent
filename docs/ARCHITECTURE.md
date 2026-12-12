@@ -652,6 +652,10 @@ activity_event(id, at DEFAULT now(), type, actor[po|rene|pipeline|system], usern
 knowledge_chunk(id, source[wiki|docs], lang[fr|en], page_slug, page_title, anchor, heading, position, text,
                 url_path, meta jsonb, content_hash, embedding vector(768), tsv tsvector GENERATED, indexed_at)
                 -- UNIQUE(source,lang,page_slug,anchor); HNSW cosine; GIN on tsv; the public pages René searches (0012)
+auth_account(id, username UNIQUE CHECK[A-Za-z0-9._@-]{1,64}, display_name, email UNIQUE NULL, group_name[admins|reviewers],
+             password_hash (argon2id PHC), disabled, created_at)   -- René's sign-in (0035, ADR-122)
+auth_session(token_hash PK (sha256 of the cookie), account_id→auth_account CASCADE, remember, created_at,
+             last_seen_at, expires_at)   auth_attempt(id, at, username, address, outcome[ok|invalid|locked|throttled])
 ```
 Migrations: Alembic. ORM: SQLAlchemy 2 (async). Implemented in `api/app/db/` (T1.3); readings fixed there:
 - Vocabularies are VARCHAR + named CHECK (not Postgres enums, so a new value is a constraint swap): `segment`,
@@ -858,9 +862,12 @@ Optional, only if recall is weak: multilingual reranker (bge-reranker-v2-m3). Re
 - **Who did it** (ADR-064, `app/activity/scope.py`): one dependency on every route, `current_user`, reads the
   `Remote-User` header (cleaned, at most 64 characters; `local` without one) and makes it the task's acting user,
   which asyncio carries into the runs and chat turns the request starts; every activity event records it (a run's
-  end and interruption: its launcher, read from its `run.started`). **Production requirement:** the gate
-  (Authelia, `docs/PRODUCTION_NOTES.md`) sets `Remote-User`, and Traefik must strip it from every incoming request,
-  or anyone could sign their actions with any name. Locally there is no gate: everyone is `local`.
+  end and interruption: its launcher, read from its `run.started`). **Requirement:** only the gate sets
+  `Remote-User`: René's own sign-in (ADR-122, `app/auth/`: accounts, sessions and attempts in Postgres, argon2id,
+  a deny-by-default rules table), asked by Traefik's forward-auth (`GET /auth/forward`), and Traefik strips the
+  header from every incoming request first, or anyone could sign their actions with any name. The local stack is
+  gated too on `copilot.localhost` (`AUTH_GATE=on` by default, two `.env` accounts); its loopback entry point
+  (`copilot.localhost:8081`, scripts and checks) and `AUTH_GATE=off` let requests through as `local`.
 - **Pressure detection**: `single_account_pressure` when a request comes from one account or through sales only
   (staff messages linked by ingest, ADR-040). It caps Confidence at low and shows as a badge with "Relayé par l'équipe
   commerciale" on the Priorisation screen; the model reads relayed evidence as such (`relaye_par`).
