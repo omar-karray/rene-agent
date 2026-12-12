@@ -63,7 +63,7 @@ La **vérification** confronte chaque besoin à la documentation de Cadenza. Le 
 | `defect` | Une capacité documentée qui échoue | oui, comme bug |
 | `new` | Rien dans la documentation | oui |
 
-Un besoin dont la meilleure section score sous un seuil de 0,45 est tranché par le code, sans appel au modèle : `defect` s'il a été lu comme un bug, sinon `new`. Le seuil ne fait qu'économiser des appels ; le modèle juge toujours tout ce qui le dépasse. Chaque verdict garde les identifiants des sections sur lesquelles il repose. La vérification redérive aussi le genre du retour lui-même : un retour dont chaque besoin trouve sa réponse dans la documentation se lit comme une question.
+Un besoin dont la meilleure section score sous un seuil de 0,45 est tranché par le code, sans appel au modèle : `defect` s'il a été lu comme un bug, sinon `new`. Le seuil ne fait qu'économiser des appels ; le modèle juge toujours tout ce qui le dépasse. Quand le verdict du modèle est refusé deux fois (par exemple `defect` sans section citée), le code tranche le besoin par la même règle, ne cite rien et marque le verdict comme un repli : chaque besoin atteint ainsi une demande. Chaque verdict garde les identifiants des sections sur lesquelles il repose. La vérification redérive aussi le genre du retour lui-même : un retour dont chaque besoin trouve sa réponse dans la documentation se lit comme une question.
 
 ## Demandes
 

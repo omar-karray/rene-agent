@@ -14,12 +14,14 @@ from app.assistant.checkpoint import read_focus, write_skill
 from app.assistant.cleanup.port import CleanupPort
 from app.assistant.graph.guide import guided_step, skill_context
 from app.assistant.graph.state import AssistantContext
+from app.assistant.guided.lines import BUSY_BY
 from app.assistant.guided.moves import GuidedButton
 from app.assistant.skills.registry import SKILLS
 from app.assistant.tools.sets.v2 import V2
 from app.assistant.turn import TurnOutcome, run_turn
 from app.cleanup import session
 from app.cleanup.graph import CleanupContext
+from app.runtime.guided.steps import BusyWhat
 from tests.assistant.graph.test_tools_per_intent import intent_json
 from tests.assistant.support.chat import STOP, THREAD, Chat
 from tests.cleanup.support import World
@@ -37,7 +39,7 @@ class CleanupChat(Chat):
     def __init__(self, world: World, *script: Any) -> None:
         super().__init__(*script)
         self.world = world
-        self.busy: str | None = None
+        self.busy: BusyWhat | None = None
 
     def context(self) -> AssistantContext:
         async def opened() -> CleanupContext:
@@ -150,9 +152,10 @@ def test_reprendre_with_nothing_stopped_is_said() -> None:
 
 def test_a_step_while_another_run_rewrites_the_analysis_is_refused() -> None:
     chat = opened()
-    chat.busy = "an analysis runs"
+    chat.busy = "prioritize"
     chat.ask("oui")
     assert chat.step()["refused"] == "busy" and chat.on_screen() is not None
+    assert chat.text() == BUSY_BY["prioritize"]
 
 
 def test_the_whole_walk_ends_on_the_tally_and_the_cleanup_leaves_the_screen() -> None:

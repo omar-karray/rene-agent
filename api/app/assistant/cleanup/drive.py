@@ -20,7 +20,7 @@ from app.changes.service import ProposalNotFound
 from app.cleanup.graph import Action, CleanupDecision
 from app.cleanup.session import CleanupView
 from app.domain.changes import TitleRefused
-from app.runtime.guided.steps import Busy
+from app.runtime.guided.steps import Busy, BusyWhat
 
 DECISIONS: frozenset[Move] = frozenset({"apply", "edit", "reject", "skip", "later", "excluded", "stop"})
 Refusal = Literal[
@@ -36,6 +36,7 @@ class Driven(BaseModel):
     move: Move
     refused: Refusal | None = None
     detail: str | None = None
+    busy: BusyWhat | None = None  # a « busy » refusal: what runs (the line says it)
     before: CleanupView | None = None
     view: CleanupView | None = None
 
@@ -48,7 +49,9 @@ async def drive(port: CleanupSession | None, step: Step, shown: int | None) -> D
     try:
         return await _moved(port, step, shown, before)
     except Busy as busy:
-        return Driven(move=step.move, refused="busy", detail=str(busy), before=before, view=before)
+        return Driven(
+            move=step.move, refused="busy", detail=str(busy), busy=busy.what, before=before, view=before
+        )
 
 
 async def _moved(port: CleanupSession, step: Step, shown: int | None, before: CleanupView) -> Driven:

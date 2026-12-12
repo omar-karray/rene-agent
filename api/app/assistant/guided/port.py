@@ -18,6 +18,7 @@ from app.analysis.guided.session import Busy, GuidedView
 from app.analysis.guided.states import feedback_status
 from app.changes.service import ProposalView
 from app.domain.vocabulary import FeedbackStatus
+from app.runtime.guided.steps import BUSY_DETAIL, BusyWhat
 
 # Where a feedback the PO named stands (`GuidedSession.named`): its state, or held by another person's
 # session.
@@ -77,7 +78,7 @@ class SessionPort:
     def __init__(
         self,
         open: Callable[[], Awaitable[GuidedContext]],
-        busy: Callable[[], str | None] = lambda: None,
+        busy: Callable[[], BusyWhat | None] = lambda: None,
     ) -> None:
         self._open = open
         self._busy = busy
@@ -96,8 +97,8 @@ class SessionPort:
         return replace(self._ctx, on_reading=self._on_reading, thread_id=self._thread_id)
 
     async def _free(self) -> GuidedContext:
-        if (why := self._busy()) is not None:
-            raise Busy(why)
+        if (what := self._busy()) is not None:
+            raise Busy(BUSY_DETAIL[what], what)
         return await self._context()
 
     async def view(self) -> GuidedView:

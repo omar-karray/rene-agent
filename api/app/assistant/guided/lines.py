@@ -27,6 +27,17 @@ from app.assistant.refs import ObjectRef
 from app.assistant.tools.text import capped, defuse
 from app.changes.service import ProposalView
 from app.domain.keys import format_key
+from app.runtime.guided.steps import BusyWhat
+
+# What blocks a step, in the PO's words: another run that rewrites the analysis (`steps.BusyWhat`). A step of
+# the session itself keeps each session's own line (`REFUSED["busy"]`).
+BUSY_BY: dict[BusyWhat, str] = {
+    "analysis": "L'analyse des retours est en cours. Réessayez dans un instant, quand elle sera terminée.",
+    "prioritize": ("Le classement est en cours de calcul. Réessayez dans un instant, quand il sera terminé."),
+    "reset": "Une remise à zéro de l'analyse est en cours. Réessayez quand elle sera terminée.",
+    "batch": "Des stories sont en cours de rédaction. Réessayez dans un instant, quand elles seront prêtes.",
+}
+
 
 REFUSED: dict[Refusal, str] = {
     "not_on_screen": (
@@ -163,6 +174,8 @@ def _keys(ids: Sequence[int]) -> str:
 def refused_line(driven: Driven) -> str:
     """Why the step moved nothing, with the named feedback it is about, in the singular or the plural."""
     assert driven.refused is not None
+    if driven.refused == "busy" and driven.busy in BUSY_BY:
+        return BUSY_BY[driven.busy]
     one = len(driven.feedback_ids) <= 1
     return REFUSED[driven.refused].format(
         keys=_keys(driven.feedback_ids) if driven.feedback_ids else "ce retour",
@@ -262,7 +275,8 @@ def step_text(driven: Driven, proposal: ProposalView | None, answered: ProposalV
     else:
         lines += started_lines(driven)
         lines += story_lines(story(driven, answered), driven.before)
-    if driven.view is not None and driven.asked is None:
+    over = driven.refused is not None and driven.view is not None and driven.view.status == "done"
+    if driven.view is not None and driven.asked is None and not over:
         lines += _where(driven.view, proposal, driven)
     if driven.asked is not None:
         lines.append(asked_line(driven.asked))
