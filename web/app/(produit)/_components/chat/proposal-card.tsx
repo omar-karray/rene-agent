@@ -1,10 +1,13 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, Ban, Check, Clock, Pencil, RotateCcw, Undo2, X, type LucideIcon } from "lucide-react";
+import { ArrowRight, Ban, Clock, RotateCcw, type LucideIcon } from "lucide-react";
 import { useT } from "@/components/locale";
 import { ObjectKey } from "@/components/object-key";
+import { ActionRow, type ActionTone, type CardAction } from "@/components/kit/card/action-row";
+import { CardFrame } from "@/components/kit/card/card-frame";
+import { Note } from "@/components/kit/card/note";
 import { InfoChip } from "@/components/kit/info-chip";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -30,6 +33,7 @@ import {
   STATEMENT,
   answerOf,
   cardButtons,
+  cardLayout,
   cardRefusal,
   decisionOf,
   needEdit,
@@ -39,6 +43,7 @@ import {
   replacementLine,
   type CardButton,
   type CardPress,
+  type MenuButton,
 } from "@/lib/proposal-line";
 import { factsOfProposal, organiseLine } from "@/lib/organise-lines";
 import { cn } from "@/lib/utils";
@@ -46,19 +51,19 @@ import { AiBlock, AiChip, AiMark, AiText } from "../ai";
 import { ErrorNote } from "../error-note";
 import { CHIP } from "../object-chip";
 import { PANEL_TRIGGER } from "../feedback-sheet";
+import { CHAT_CARD_LOOKS, type ChatCardKind } from "./card-look";
 import { MovesList } from "./moves-list";
 import { KeyedText, useOpenRef } from "./refs";
 import { AtEnd, Typed, TypedKeys, TypingWhole, useTypingHold, useWriting, useWritten } from "./typing";
 
 type Words = Dictionary["changes"]["proposal"];
+type CardWords = Dictionary["chat"]["cards"];
 
-const ICONS: Record<CardButton, LucideIcon> = {
-  apply: Check,
-  edit: Pencil,
+/** The menu's icons: the answers themselves carry none (the owner's pick, 2026-12-11). */
+const ICONS: Record<MenuButton, LucideIcon> = {
   later: Clock,
   excluded: Ban,
   reread: RotateCcw,
-  reject: X,
 };
 
 /** What « Modifier » opens: a new request's title, or the need's own words (LN.4). */
@@ -73,7 +78,13 @@ type Editing = "title" | "need";
  *
  * In the guided analysis (`onDecide`, rev 2 layer 4a) the card is a need's: Valider · Modifier · Plus tard · Sans suite
  * · Réanalyser go to the session, which applies them and moves on (the model never applies anything); Modifier opens a
- * new request's title or the need's own words (« Modifier le besoin », LN.4), its placement proposed again after.
+ * new request's title or the need's own words (« Modifier le besoin », LN.4) in place of the need's quote, its
+ * placement proposed again after.
+ *
+ * The card is the kit's (components/kit/card/, the owner's picks of 2026-12-11): its look per kind (`CHAT_CARD_LOOKS`),
+ * its head on a band, the note « Rien ne change sans votre décision », three answers at most at the XS size with no icons
+ * (Valider, the only high-contrast one; the « not like this » answers behind « Autres choix », each with its line,
+ * `cardLayout`). `steps`: the guided step bar, in the card's footer band when its look has one, else just below it.
  *
  * René's words are violet (a proposed title, a new request's description and needs, with who wrote them); the diff of
  * the other operations is code's (keys, titles as shown, the needs it moves), and so are a priority proposal's moves
@@ -85,6 +96,7 @@ export function ProposalCard({
   onDecide,
   decidable = true,
   offered,
+  steps,
 }: {
   proposalId: number;
   preview?: PreviewView;
@@ -97,6 +109,8 @@ export function ProposalCard({
    * the card looks as René's own (Appliquer, Modifier a title), not as the analysis's need card.
    */
   offered?: CardButton[];
+  /** The guided step bar (kit `StepBar`): where the session stands and its own controls, at the card's bottom. */
+  steps?: ReactNode;
 }) {
   const t = useT();
   const p = t.changes.proposal;
@@ -105,6 +119,7 @@ export function ProposalCard({
   const proposal = useProposal(proposalId);
   const [editing, setEditing] = useState<Editing | null>(null);
   const guided = onDecide !== undefined && offered === undefined;
+  const kind: ChatCardKind = guided ? "guided" : "proposal";
   // René writes the card (typing.tsx): its frame at its final size at once, its texts filling in order; the PO decides
   // only once it is whole, so its answers wait, disabled, and focus cannot land on them before.
   const writing = useWriting();
@@ -130,14 +145,21 @@ export function ProposalCard({
     },
   });
 
-  if (proposal.isPending) return <CardLoading label={p.loading} guided={guided} />;
+  if (proposal.isPending) return <CardLoading label={p.loading} kind={kind} steps={steps} />;
   if (proposal.isError) return <ErrorNote error={proposal.error} byStatus={{ 404: p.notFound }} />;
   const view = proposal.data;
   // Answered elsewhere, or closed by an update while René was writing it: its final state, at once.
   if (view.status !== "waiting" && writing) {
     return (
       <TypingWhole>
-        <ProposalCard proposalId={proposalId} preview={preview} onDecide={onDecide} decidable={decidable} offered={offered} />
+        <ProposalCard
+          proposalId={proposalId}
+          preview={preview}
+          onDecide={onDecide}
+          decidable={decidable}
+          offered={offered}
+          steps={steps}
+        />
       </TypingWhole>
     );
   }
@@ -166,83 +188,74 @@ export function ProposalCard({
   const pending = decide.isPending ? decide.variables.button : null;
   // A new request exists once applied: until then its key names nothing to open. A need (BES-n) has no panel yet.
   const exists = (view.operation !== "create" || view.status === "applied") && target.type !== "need";
+  const open = answerable && editing !== null;
 
   return (
-    <article className="flex flex-col gap-3 rounded-lg border bg-background p-3 text-sm">
-      <header className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className={cn("flex flex-wrap items-center gap-2 font-semibold", view.status === "replaced" && "text-muted-foreground")}>
-          <span>
-            <Typed at="000" text={p.titles[view.operation]} />
-          </span>
-          {/* The target opens in the side panel, beside René's window (TU.9): the page stays where it is. */}
-          {exists ? (
-            <button
-              type="button"
-              onClick={() => target.type !== "need" && openRef({ type: target.type, id: target.id })}
-              aria-label={p.open(target.key)}
-              aria-haspopup="dialog"
-              {...{ [PANEL_TRIGGER]: "" }}
-              className="rounded font-mono text-xs font-medium text-muted-foreground underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
-            >
-              <Typed at="001" text={`${p.types[target.type]} ${target.key}`} />
-            </button>
-          ) : (
-            <span className="font-mono text-xs font-medium text-muted-foreground">
-              <Typed at="001" text={`${p.types[target.type]} ${target.key}`} />
+    <Framed
+      kind={kind}
+      steps={steps}
+      head={
+        <>
+          <h3 className={cn("flex min-w-0 flex-wrap items-baseline gap-x-2 font-semibold", view.status === "replaced" && "text-muted-foreground")}>
+            <span>
+              <Typed at="000" text={p.titles[view.operation]} />
             </span>
-          )}
-        </h3>
-        <AtEnd>
-          <InfoChip>{p.statuses[view.status]}</InfoChip>
-        </AtEnd>
-      </header>
-
-      {/* « Remplacée »: René's own card for that need, below in the thread, is the one to decide. */}
-      <div className={cn(view.status === "replaced" && "opacity-60")}>
-        <Diff view={view} preview={preview} t={t} />
-      </div>
+            {/* The target opens in the side panel, beside René's window (TU.9): the page stays where it is. */}
+            {exists ? (
+              <button
+                type="button"
+                onClick={() => target.type !== "need" && openRef({ type: target.type, id: target.id })}
+                aria-label={p.open(target.key)}
+                aria-haspopup="dialog"
+                {...{ [PANEL_TRIGGER]: "" }}
+                className="rounded font-mono text-xs font-medium text-muted-foreground underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+              >
+                <Typed at="001" text={`${p.types[target.type]} ${target.key}`} />
+              </button>
+            ) : (
+              <span className="font-mono text-xs font-medium text-muted-foreground">
+                <Typed at="001" text={`${p.types[target.type]} ${target.key}`} />
+              </span>
+            )}
+          </h3>
+          <AtEnd>
+            <InfoChip>{p.statuses[view.status]}</InfoChip>
+          </AtEnd>
+        </>
+      }
+    >
+      {/* « Remplacée »: René's own card for that need, below in the thread, is the one to decide. A rename's title
+          form holds its « Avant » itself; the need's form takes the quote's place. */}
+      {!(open && editing === "title" && rename) && (
+        <div className={cn(view.status === "replaced" && "opacity-60")}>
+          <Diff view={view} preview={preview} t={t} withQuote={!(open && editing === "need")} />
+        </div>
+      )}
 
       {answerable && editing === null && (
         <>
           <AtEnd>
-            <InfoChip className="self-start">{p.waiting}</InfoChip>
+            <Note>{p.waiting}</Note>
           </AtEnd>
-          <footer className="flex flex-wrap items-center gap-2">
-            {buttons.map((button) => {
-              const Icon = ICONS[button];
-              return (
-                <Button
-                  key={button}
-                  size="sm"
-                  variant={variantOf(button, guided)}
-                  disabled={decide.isPending || !written}
-                  onClick={() => (button === "edit" ? setEditing(edits[0]) : decide.mutate({ button }))}
-                >
-                  {!(button === "reject" && keepIn) && <Icon aria-hidden />}
-                  {button === "reject" && keepIn ? keepIn : labelOf(button, guided, pending === button, p)}
-                </Button>
-              );
-            })}
-          </footer>
+          <Answers
+            buttons={buttons}
+            guided={guided}
+            keepIn={keepIn}
+            pending={pending}
+            disabled={decide.isPending || !written}
+            onPress={(button) => (button === "edit" ? setEditing(edits[0]) : decide.mutate({ button }))}
+          />
         </>
       )}
-      {answerable && editing !== null && (
+      {open && (
         <div className="flex flex-col gap-2">
           {edits.length > 1 && (
-            <div role="group" className="flex w-fit gap-0.5 rounded-lg border p-0.5">
-              {edits.map((mode) => (
-                <Button
-                  key={mode}
-                  type="button"
-                  size="xs"
-                  variant={editing === mode ? "secondary" : "ghost"}
-                  aria-pressed={editing === mode}
-                  onClick={() => setEditing(mode)}
-                >
-                  {mode === "title" ? p.editTitle : p.editNeed}
-                </Button>
-              ))}
-            </div>
+            <Segmented
+              label={p.edit}
+              value={editing}
+              options={edits.map((mode) => ({ value: mode, label: mode === "title" ? p.editTitle : p.editNeed }))}
+              onChange={setEditing}
+            />
           )}
           {editing === "title" ? (
             <EditForm
@@ -255,6 +268,7 @@ export function ProposalCard({
             <NeedForm
               statement={need?.statement ?? ""}
               pending={decide.isPending}
+              refused={refusal === "need" ? t.chat.guided.card.refusedNeed : null}
               onCancel={() => setEditing(null)}
               onSubmit={(edit) => decide.mutate({ button: "edit_need", ...edit, ...(need ? { need: need.id } : {}) })}
             />
@@ -272,57 +286,139 @@ export function ProposalCard({
         ) : (
           <p className="text-xs text-muted-foreground">{p.replaced}</p>
         ))}
-      {refusal ? (
+      {refusal === "choice" ? (
         <p role="status" className="text-xs text-warn">
-          {refusal === "choice" ? t.chat.guided.card.refusedChoice : t.chat.guided.card.refusedNeed}
+          {t.chat.guided.card.refusedChoice}
         </p>
       ) : (
-        decide.isError && <ErrorNote error={decide.error} byStatus={{ 409: p.conflict }} />
+        refusal === null && decide.isError && <ErrorNote error={decide.error} byStatus={{ 409: p.conflict }} />
       )}
-    </article>
+    </Framed>
+  );
+}
+
+/**
+ * The kit's card in this kind's look (`CHAT_CARD_LOOKS`), with the step bar in its footer band when the look has one,
+ * else just below the card.
+ */
+function Framed({
+  kind,
+  head,
+  steps,
+  children,
+  ...props
+}: {
+  kind: ChatCardKind;
+  head: ReactNode;
+  steps?: ReactNode;
+  children: ReactNode;
+  "aria-busy"?: boolean;
+  "aria-label"?: string;
+}) {
+  const { look, footer } = CHAT_CARD_LOOKS[kind];
+  const card = (
+    <CardFrame look={look} head={head} footer={footer ? steps : undefined} {...props}>
+      {children}
+    </CardFrame>
+  );
+  if (footer || steps == null) return card;
+  return (
+    <div className="flex flex-col gap-2">
+      {card}
+      {steps}
+    </div>
+  );
+}
+
+/**
+ * The card's answers (`cardLayout`): three at most, the kit's XS, no icons. Valider leads; the « not like this » answers
+ * go behind « Autres choix », each with what it does. While one is on its way, its label says so (« Application… »),
+ * on the menu's button when it came from the menu.
+ */
+function Answers({
+  buttons,
+  guided,
+  keepIn,
+  pending,
+  disabled,
+  onPress,
+}: {
+  buttons: CardButton[];
+  guided: boolean;
+  keepIn: string | null;
+  pending: CardPress["button"] | null;
+  disabled: boolean;
+  onPress: (button: CardButton) => void;
+}) {
+  const t = useT();
+  const p = t.changes.proposal;
+  const c: CardWords = t.chat.cards;
+  const { visible, menu } = cardLayout(buttons);
+  const actions: CardAction[] = visible.map((button) => ({
+    id: button,
+    label: button === "reject" && keepIn ? keepIn : labelOf(button, guided, pending === button, p),
+    tone: toneOf(button, guided),
+    onSelect: () => onPress(button),
+  }));
+  const fromMenu = menu.find((button) => button === pending);
+  return (
+    <ActionRow
+      actions={actions}
+      disabled={disabled}
+      menu={{
+        label: fromMenu ? labelOf(fromMenu, guided, true, p) : c.more,
+        items: menu.map((button) => ({
+          id: button,
+          label: labelOf(button, guided, false, p),
+          description: c.hints[button],
+          icon: ICONS[button],
+          onSelect: () => onPress(button),
+        })),
+      }}
+    />
   );
 }
 
 /**
  * The card's frame while its proposal loads, René writing it: a guided placement's own layout (its title, its target,
- * a two-line sentence, a two-line quote, its answers' row, disabled) with every text under the shimmer, so the frame
- * is the written card's size and nothing jumps when the data comes. The entry waits here (`useTypingHold`) until then.
- * Outside a live turn, the plain loading line.
+ * a two-line sentence, a two-line quote, the note, its answers' row, disabled) with every text under the shimmer, so the
+ * frame is the written card's size and nothing jumps when the data comes. The entry waits here (`useTypingHold`) until
+ * then. Outside a live turn, the plain loading line.
  */
-function CardLoading({ label, guided }: { label: string; guided: boolean }) {
+function CardLoading({ label, kind, steps }: { label: string; kind: ChatCardKind; steps?: ReactNode }) {
   const t = useT();
   const p = t.changes.proposal;
   const writing = useWriting();
   useTypingHold("000", writing);
   if (!writing) return <p className="text-xs text-muted-foreground">{label}</p>;
+  const guided = kind === "guided";
   return (
-    <article aria-busy aria-label={label} className="flex flex-col gap-3 rounded-lg border bg-background p-3 text-sm">
-      <header aria-hidden className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="flex flex-wrap items-center gap-2 font-semibold">
-          <span className="typing-rest">{p.titles.place}</span>
-          <span className="typing-rest font-mono text-xs font-medium">{FILLER.slice(0, 12)}</span>
-        </h3>
-        <InfoChip className="invisible">{p.statuses.waiting}</InfoChip>
-      </header>
+    <Framed
+      kind={kind}
+      steps={steps}
+      aria-busy
+      aria-label={label}
+      head={
+        <>
+          <h3 aria-hidden className="flex min-w-0 flex-wrap items-baseline gap-x-2 font-semibold">
+            <span className="typing-rest">{p.titles.place}</span>
+            <span className="typing-rest font-mono text-xs font-medium">{FILLER.slice(0, 12)}</span>
+          </h3>
+          <InfoChip aria-hidden className="invisible">
+            {p.statuses.waiting}
+          </InfoChip>
+        </>
+      }
+    >
       <div aria-hidden className="flex flex-col gap-1.5">
         <Lines widths={[100, 70]} chip />
         <Lines widths={[100, 55]} mark />
       </div>
-      <InfoChip aria-hidden className="invisible self-start">
-        {p.waiting}
-      </InfoChip>
-      <footer className="flex flex-wrap items-center gap-2">
-        {cardButtons("place", guided).map((button) => {
-          const Icon = ICONS[button];
-          return (
-            <Button key={button} size="sm" variant={variantOf(button, guided)} disabled>
-              <Icon aria-hidden />
-              {labelOf(button, guided, false, p)}
-            </Button>
-          );
-        })}
-      </footer>
-    </article>
+      <div aria-hidden className="invisible">
+        <Note>{p.waiting}</Note>
+      </div>
+      <Answers buttons={cardButtons("place", guided)} guided={guided} keepIn={null} pending={null} disabled onPress={() => {}} />
+    </Framed>
   );
 }
 
@@ -383,10 +479,10 @@ function ReplacedBy({ proposalId }: { proposalId: number }) {
   );
 }
 
-/** Valider first; « Plus tard » leads a « take it out » card; Ignorer stays quiet. */
-function variantOf(button: CardButton, guided: boolean): "default" | "outline" | "ghost" {
-  if (button === "apply" || (button === "later" && !guided)) return "default";
-  return button === "reject" ? "ghost" : "outline";
+/** Valider first (the only high-contrast answer); « Plus tard » leads a « take it out » card; Ignorer stays quiet. */
+function toneOf(button: CardButton, guided: boolean): ActionTone {
+  if (button === "apply" || (button === "later" && !guided)) return "primary";
+  return button === "reject" ? "quiet" : "secondary";
 }
 
 function labelOf(button: CardButton, guided: boolean, pending: boolean, p: Words): string {
@@ -409,7 +505,18 @@ function labelOf(button: CardButton, guided: boolean, pending: boolean, p: Words
  * (`proposalLine`: « Ranger le besoin de FB-n dans REQ-m »…), with the value that changes when there is one (a need's
  * sentence or kind, a bug's status) and the PO's note.
  */
-function Diff({ view, preview, t }: { view: ProposalView; preview?: PreviewView; t: Dictionary }) {
+function Diff({
+  view,
+  preview,
+  t,
+  withQuote = true,
+}: {
+  view: ProposalView;
+  preview?: PreviewView;
+  t: Dictionary;
+  /** False while « Modifier » opens the need's own words in the quote's place (E1). */
+  withQuote?: boolean;
+}) {
   const p = t.changes.proposal;
   if (view.operation === "rename") {
     return (
@@ -456,7 +563,7 @@ function Diff({ view, preview, t }: { view: ProposalView; preview?: PreviewView;
         )}
       </p>
       {/* The need's own words: two needs of one feedback joining one request are two different cards. */}
-      {need && (
+      {need && withQuote && (
         <p className="text-sm">
           <AiText lang="fr">
             <Typed at="002.001" text={`« ${need.statement} »`} />
@@ -547,6 +654,10 @@ function CreateDiff({ view, t }: { view: ProposalView; t: Dictionary }) {
   );
 }
 
+/**
+ * « Modifier » on a title (a rename, a new request; E1, the owner's pick of 2026-12-11): one line, the title shown now
+ * struck above it for context (a rename's « Avant »), its helper line and its keys. Checked as the API checks a title.
+ */
 function EditForm({
   view,
   pending,
@@ -564,134 +675,234 @@ function EditForm({
   // itself (the PO's own must differ). As the API checks them.
   const proposed = view.operation === "create" ? (view.detail.subject?.title ?? "") : view.after;
   const titled = view.target.type === "theme" ? "theme" : "request"; // only a rename or a create is edited
+  const max = MAX_TITLE[titled];
   const [text, setText] = useState(proposed);
+  const [touched, setTouched] = useState(false);
   const problem = titleProblem(text, titled, view.operation === "create" ? proposed : view.before);
+  const length = cleanTitle(text).length;
   const note =
     problem === "too_long"
-      ? t.changes.problems.too_long(MAX_TITLE[titled])
-      : problem === "empty"
-        ? t.changes.problems.empty
-        : problem === "unchanged"
-          ? t.changes.problems.unchanged
-          : null;
+      ? t.changes.problems.too_long(max)
+      : problem === "unchanged" && touched
+        ? t.changes.problems.unchanged
+        : null;
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (problem === null) onSubmit(cleanTitle(text));
   };
   return (
-    <form onSubmit={submit} className="flex flex-col gap-2">
-      <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-        {p.editLabel}
+    <form onSubmit={submit} className="flex flex-col gap-1.5" lang="fr">
+      {view.operation === "rename" && (
+        <p className="flex items-baseline gap-3 text-sm">
+          <span className="text-xs text-muted-foreground">{p.before}</span>
+          <span className="min-w-0 text-muted-foreground line-through decoration-muted-foreground/50">{view.before}</span>
+        </p>
+      )}
+      <label className="flex flex-col gap-1">
+        <span className={FIELD_LABEL}>{p.editLabel}</span>
         <Input
           autoFocus
           lang="fr"
           value={text}
-          onChange={(e) => setText(e.target.value)}
+          disabled={pending}
+          onChange={(e) => {
+            setText(e.target.value);
+            setTouched(true);
+          }}
           onKeyDown={(e) => e.key === "Escape" && onCancel()}
-          aria-invalid={note !== null}
-          className="text-foreground"
+          aria-invalid={touched && problem === "too_long"}
+          className={cn(FIELD, "h-8")}
         />
       </label>
-      {note && <p className="text-xs text-warn">{note}</p>}
-      <div className="flex flex-wrap gap-2">
-        <Button type="submit" size="sm" disabled={problem !== null || pending}>
-          <Check aria-hidden />
-          {pending ? p.applying : p.confirm}
-        </Button>
-        <Button type="button" size="sm" variant="ghost" disabled={pending} onClick={onCancel}>
-          <X aria-hidden />
-          {p.cancel}
-        </Button>
-      </div>
+      <FieldHelp problem={note} empty={length === 0} min={1} max={max} length={length} />
+      <FormButtons pending={pending} disabled={problem !== null} onCancel={onCancel} />
     </form>
   );
 }
 
 /**
- * « Modifier le besoin » (LN.4): the need's own words, and its kind when the PO changes it, before its placement is
- * proposed again. Checked as the API checks a need's sentence; nothing changed sends nothing.
+ * « Modifier le besoin » (LN.4; E1, the owner's pick of 2026-12-11), in place of the need's quote: its label, the need's
+ * words in a field that grows (two lines, six, then it scrolls), its helper line (the problem left, the count right, a
+ * fixed height so nothing moves), its kind as a segmented control, then Valider / Annuler with their keys. Checked as the
+ * API checks a need's sentence; nothing changed sends nothing. The field is not marked before the PO types in it; a
+ * refusal (422 `need:`) says so above the buttons, the field kept.
  */
 function NeedForm({
   statement,
   pending,
+  refused,
   onCancel,
   onSubmit,
 }: {
   statement: string;
   pending: boolean;
+  refused: string | null;
   onCancel: () => void;
   onSubmit: (edit: { statement?: string; kind?: NeedKind }) => void;
 }) {
   const t = useT();
   const p = t.changes.proposal;
   const [text, setText] = useState(statement);
+  const [touched, setTouched] = useState(false);
   const [kind, setKind] = useState<NeedKind | null>(null);
   const edit = needEdit(text, statement, kind);
   const problem = typeof edit === "string" ? edit : null;
+  const length = cleanTitle(text).length;
+  const invalid = touched && length > 0 && (problem === "short" || problem === "too_long");
   const note =
-    problem === "short"
-      ? p.needProblems.short(STATEMENT.min)
-      : problem === "too_long"
-        ? p.needProblems.too_long(STATEMENT.max)
-        : problem === "unchanged" && text !== statement
-          ? p.needProblems.unchanged
-          : null;
+    !touched || length === 0
+      ? null
+      : problem === "short"
+        ? p.needProblems.short(STATEMENT.min)
+        : problem === "too_long"
+          ? p.needProblems.too_long(STATEMENT.max)
+          : problem === "unchanged" && text !== statement
+            ? p.needProblems.unchanged
+            : null;
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (typeof edit !== "string") onSubmit(edit);
   };
+  // One sentence, wrapped as it reads: Enter (or ⌘/Ctrl+Enter) sends it, Shift+Enter starts a line, Escape leaves it.
+  const keys = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === "Escape") onCancel();
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      e.currentTarget.form?.requestSubmit();
+    }
+  };
   const kinds: (NeedKind | null)[] = [null, "feature", "bug"];
   return (
-    <form onSubmit={submit} className="flex flex-col gap-2">
-      <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-        {p.needLabel}
-        {/* One sentence, wrapped as it reads: Enter sends it, Escape leaves it. */}
+    <form onSubmit={submit} className="flex flex-col gap-1.5">
+      <label className="flex flex-col gap-1">
+        <span className={FIELD_LABEL}>{p.needLabel}</span>
         <Textarea
           autoFocus
           lang="fr"
           rows={2}
           value={text}
+          disabled={pending}
           maxLength={STATEMENT.max + 50}
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Escape") onCancel();
-            if (e.key === "Enter" && !e.shiftKey) {
-              e.preventDefault();
-              e.currentTarget.form?.requestSubmit();
-            }
+          onChange={(e) => {
+            setText(e.target.value);
+            setTouched(true);
           }}
-          aria-invalid={note !== null}
-          className="min-h-0 text-foreground"
+          onKeyDown={keys}
+          aria-invalid={invalid}
+          className={cn(FIELD, "max-h-40 min-h-[60px] resize-none")}
         />
       </label>
-      <div role="radiogroup" aria-label={p.kindLabel} className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
-        <span className="mr-1">{p.kindLabel}</span>
-        {kinds.map((value) => (
-          <Button
-            key={value ?? "same"}
+      <FieldHelp problem={note} empty={length === 0} min={STATEMENT.min} max={STATEMENT.max} length={length} />
+      <Segmented
+        label={p.kindLabel}
+        value={kind}
+        options={kinds.map((value) => ({ value, label: value === null ? p.kindSame : p.values[value] }))}
+        onChange={setKind}
+        shown
+      />
+      {refused && (
+        <p role="status" className="text-xs text-warn">
+          {refused}
+        </p>
+      )}
+      <FormButtons pending={pending} disabled={problem !== null} onCancel={onCancel} />
+    </form>
+  );
+}
+
+/** The form's field label: Caption 11/16, muted. */
+const FIELD_LABEL = "text-[11px] leading-4 text-muted-foreground";
+/** The form's field: the PO's words in the foreground, a calm focus ring, the warn border once too short or too long. */
+const FIELD =
+  "rounded-lg px-2.5 py-2 text-sm text-foreground focus-visible:ring-2 focus-visible:ring-ring/25 aria-invalid:border-bad/50 aria-invalid:ring-bad/15 dark:aria-invalid:border-bad/50 dark:aria-invalid:ring-bad/15";
+
+/**
+ * Under a field, always there (h-4) so nothing moves: the problem on the left (warn), or the bounds while the field is
+ * empty (muted); the count on the right (mono 11, warn past the bound).
+ */
+function FieldHelp({
+  problem,
+  empty,
+  min,
+  max,
+  length,
+}: {
+  problem: string | null;
+  empty: boolean;
+  min: number;
+  max: number;
+  length: number;
+}) {
+  const c = useT().chat.cards;
+  return (
+    <p className="flex h-4 items-center justify-between gap-2 text-xs leading-4">
+      <span role="status" className={cn("min-w-0 truncate", problem ? "text-warn" : "text-muted-foreground")}>
+        {problem ?? (empty ? c.bounds(min, max) : "")}
+      </span>
+      <span className={cn("shrink-0 font-mono text-[11px] tabular-nums", length > max ? "text-warn" : "text-muted-foreground")}>
+        {c.count(length, max)}
+      </span>
+    </p>
+  );
+}
+
+/** Valider (the form's only high-contrast button) and Annuler at XS, the keys on the right; while it sends, « Application… ». */
+function FormButtons({ pending, disabled, onCancel }: { pending: boolean; disabled: boolean; onCancel: () => void }) {
+  const t = useT();
+  const p = t.changes.proposal;
+  return (
+    <div className="mt-1 flex flex-wrap items-center gap-2">
+      <Button type="submit" size="xs" disabled={disabled || pending}>
+        {pending ? p.applying : p.confirm}
+      </Button>
+      <Button type="button" size="xs" variant="ghost" disabled={pending} onClick={onCancel}>
+        {p.cancel}
+      </Button>
+      {!pending && <span className="ml-auto text-[11px] leading-4 text-muted-foreground">{t.chat.cards.keysHint}</span>}
+    </div>
+  );
+}
+
+/**
+ * A segmented control (one choice among two or three short words): a radio group on a muted track, the chosen one
+ * raised. `shown`: its label is written before it (« Type »); else it is the group's name only.
+ */
+function Segmented<V extends string | null>({
+  label,
+  value,
+  options,
+  onChange,
+  shown = false,
+}: {
+  label: string;
+  value: V;
+  options: { value: V; label: string }[];
+  onChange: (value: V) => void;
+  shown?: boolean;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {shown && <span className={FIELD_LABEL}>{label}</span>}
+      <div role="radiogroup" aria-label={label} className="inline-flex w-fit gap-0.5 rounded-lg bg-muted p-0.5">
+        {options.map((o) => (
+          <button
+            key={o.value ?? "same"}
             type="button"
-            size="xs"
             role="radio"
-            aria-checked={kind === value}
-            variant={kind === value ? "secondary" : "ghost"}
-            onClick={() => setKind(value)}
+            aria-checked={value === o.value}
+            onClick={() => onChange(o.value)}
+            className={cn(
+              "h-5 rounded-md border px-2 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
+              value === o.value
+                ? "border-border bg-popover font-medium text-foreground"
+                : "border-transparent text-muted-foreground hover:text-foreground",
+            )}
           >
-            {value === null ? p.kindSame : p.values[value]}
-          </Button>
+            {o.label}
+          </button>
         ))}
       </div>
-      {note && <p className="text-xs text-warn">{note}</p>}
-      <div className="flex flex-wrap gap-2">
-        <Button type="submit" size="sm" disabled={problem !== null || pending}>
-          <Check aria-hidden />
-          {pending ? p.applying : p.confirm}
-        </Button>
-        <Button type="button" size="sm" variant="ghost" disabled={pending} onClick={onCancel}>
-          <X aria-hidden />
-          {p.cancel}
-        </Button>
-      </div>
-    </form>
+    </div>
   );
 }
 
@@ -721,8 +932,7 @@ function Applied({ view }: { view: ProposalView }) {
           <Typed at="003" text={said} />
         </span>
         {entry?.undo.possible && (
-          <Button size="xs" variant="outline" className="ml-auto" disabled={undo.isPending} onClick={() => undo.mutate(entry.id)}>
-            <Undo2 aria-hidden />
+          <Button size="xs" variant="outline" className="ml-auto text-foreground" disabled={undo.isPending} onClick={() => undo.mutate(entry.id)}>
             {rename ? p.undo : p.undoChange}
           </Button>
         )}

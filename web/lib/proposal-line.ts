@@ -67,6 +67,22 @@ export function cardButtons(operation: ChangeOperation, guided: boolean): CardBu
   return operation === "rename" || operation === "create" ? ["apply", "edit", "reject"] : ["apply", "reject"];
 }
 
+/** The answers that say « not like this », behind « Autres choix » when a card has more than three answers. */
+export type MenuButton = "later" | "excluded" | "reread";
+const MENU_BUTTONS: ReadonlySet<CardButton> = new Set<MenuButton>(["later", "excluded", "reread"]);
+const inMenu = (b: CardButton): b is MenuButton => MENU_BUTTONS.has(b);
+
+/**
+ * How a card shows its answers (the owner's pick A, 2026-12-11): three at most. A card with more (the guided card:
+ * Valider · Modifier · Plus tard · Sans suite · Réanalyser) keeps its « yes » answers visible (Valider, and Modifier,
+ * the PO's yes in their own words) and puts the « not like this » ones behind « Autres choix », each with its line. A
+ * card with three answers or fewer shows them all, no menu.
+ */
+export function cardLayout(buttons: readonly CardButton[]): { visible: CardButton[]; menu: MenuButton[] } {
+  if (buttons.length <= 3) return { visible: [...buttons], menu: [] };
+  return { visible: buttons.filter((b) => !inMenu(b)), menu: buttons.filter(inMenu) };
+}
+
 /**
  * A decision the API refused (422) that the card says calmly, by the detail's prefix: `choice` (« Plus tard » / « Sans
  * suite » where none is taken, or none where one is needed, `choice:`), `need` (« Modifier le besoin »'s words or need
