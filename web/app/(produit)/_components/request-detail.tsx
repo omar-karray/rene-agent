@@ -25,7 +25,7 @@ import { useCreatedItem } from "./catalog";
 import { ChangeHistory } from "./changes";
 import { ErrorNote } from "./error-note";
 import { EvidencePanel } from "./evidence-panel";
-import { PlaneRef } from "./feedback-detail";
+import { PlaneRef } from "./feedback-route";
 import { PanelLink, SheetLink, usePanelPageContext } from "./feedback-sheet";
 import { PlanWhy } from "./plan-why";
 import { SignalBadge, type Signal } from "./status";

@@ -136,7 +136,39 @@ export type FeedbackDetail = Omit<FeedbackItem, "quote"> & {
   analysed: boolean;
   /** The extraction run (`read_feedback`): kind, urgency, sentiment, key quote, needs and the flag are its reading. */
   generated_by: GeneratedBy | null;
+  /** Its needs one by one (analysis v2, `ReadingView`); null for a feedback read before v2, or not read. */
+  reading: ReadingView | null;
 };
+
+/** What grounding found of a need against the product's documentation (ADR-059); null while not grounded. */
+export type Resolution = "exists" | "known_limit" | "shipped" | "defect" | "new";
+export const RESOLUTIONS = ["exists", "known_limit", "shipped", "defect", "new"] as const satisfies readonly Resolution[];
+
+/** One need René read in a feedback (`api/app/analysis/views.py NeedView`). */
+export type NeedView = {
+  id: number;
+  feedback_id: number;
+  /** Its place in the reading, from 0. */
+  position: number;
+  kind: "feature" | "bug";
+  /** René's words: AI-written. */
+  statement: string;
+  /** The customer's own words, verbatim (the reading checks they are copies of the text). */
+  quotes: string[];
+  module: string | null;
+  /** The request it backs; null while open, or answered by the documentation. */
+  request_id: number | null;
+  resolution: Resolution | null;
+  /** The knowledge sections the grounding verdict cites. */
+  cited: number[];
+  /** Grounding's one French sentence: AI-written. */
+  reason: string | null;
+  /** Its feedback is flagged (`suspicious_instruction`): its words never reach a model. */
+  flagged: boolean;
+};
+
+/** A feedback's reading, its needs in reading order; `mixed`: open needs of both kinds (code's). */
+export type ReadingView = { needs: NeedView[]; mixed: boolean };
 
 /** `GET /insights/summary`: the Tableau de bord tiles (TU.7; `watch` is no longer shown). */
 export type WatchItem = {

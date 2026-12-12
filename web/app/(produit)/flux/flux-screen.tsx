@@ -123,10 +123,12 @@ export function FluxScreen() {
   );
 
   // The panel shows the feed's own backlog links for the feedback opened from its row (comments and Intake tickets
-  // included); « Voir dans le backlog » there closes the panel and shows the item.
+  // included); « Voir dans le backlog » there closes the panel and shows the item. Its row's state (partial, out,
+  // another person's session) leads René's line in the panel too.
   const panelPage = useMemo<PanelPage>(
     () => ({
       feedbackBacklog: (id) => (current?.id === id ? { refs: current.backlog_refs, onShow: showInBacklog } : undefined),
+      feedbackStatus: (id) => (current?.id === id ? { status: current.status, claimedBy: current.claimed_by } : undefined),
     }),
     [current, showInBacklog],
   );
