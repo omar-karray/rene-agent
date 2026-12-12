@@ -1,6 +1,6 @@
 """Reads what the PO wants before René answers (TC.36, ADR-106): the router's read and the path it opens.
 
-Four intents, a closed list (`IntentKind`), each with its path (for a question, what it is `about`):
+Five intents, a closed list (`IntentKind`), each with its path (for a question, what it is `about`):
 
 - `what_if`: she supposes a change to the plan; code runs `simulate_ranking` with the arguments read here, and
   the answer is written from its result (rule 1: every figure is the simulation's);
@@ -13,7 +13,12 @@ Four intents, a closed list (`IntentKind`), each with its path (for a question, 
 - `question`: anything else; the agent loop, as before. A question whose answer is the ranking itself or the
   bugs' triage says so (`about`): code reads that list first (`about_call`, a prefetch), then the loop. A
   small model otherwise answered « quelle demande est juste sous la ligne de coupe ? » with no tool, or with
-  one object read (golden ranking set, Gemma 4, 2026-12-11).
+  one object read (golden ranking set, Gemma 4, 2026-12-11);
+- `acknowledge` (René logic 1, the owner's pick 4, 2026-12-12): she only acknowledges (« ok », « merci »,
+  « parfait », « c'est fait »), asks and orders nothing. Right after a card of this conversation was decided
+  (`Asked.decided`), code confirms it from the change log, no tool, no model (`read_intent`, the `noted`
+  path); with no card decided, the agent loop answers as for a question. A message that acknowledges and
+  asks or orders something is that other intent (« ok mais renomme aussi TH-12 » is a change).
 
 **Code reads first** (`read_by_code`): when one of `hints.py`'s rules reads the message alone, no model is
 called (for a what-if, only when code also reads its one change). **Else the model** (`read_by_model`): one
@@ -23,8 +28,9 @@ what-if's slots are `simulate_ranking`'s own arguments (`SimulateRankingArgs`): 
 accepts can be read.
 
 **What it reads** (`Asked`): only what the PO typed or code wrote (rule 11): her message, her message before
-it, her page and selection, the keys code resolved from her words and the conversation's subject. Never a
-tool's data, never a title.
+it, her page and selection, the keys code resolved from her words and the conversation's subject, and the
+cards of this conversation she decided since her last message (by key and outcome). Never a tool's data,
+never a title.
 
 **The path** (`route_of`), by code: a what-if or a docs question goes to code's own call only when its read
 holds (confidence not low, a supposition read, each of its requests one she designated, its tool bound);
@@ -50,13 +56,14 @@ from app.core.prompts import load_prompt
 
 PROMPT = load_prompt("read_intent")
 
-IntentKind = Literal["what_if", "docs", "change", "question"]
+IntentKind = Literal["what_if", "docs", "change", "question", "acknowledge"]
 INTENT_KINDS: tuple[IntentKind, ...] = get_args(IntentKind)
 Confidence = Literal["high", "medium", "low"]
 Source = Literal["code", "model"]  # who read the intent
 # The path: code's call, the agent loop, or the guided analysis code opens on an analysis read (rev 2 L6.2,
-# `graph/read_intent.py`; never `route_of`'s, which reads no skill)
-Route = Literal["simulation", "docs", "agent", "guided"]
+# `graph/read_intent.py`; never `route_of`'s, which reads no skill), or code's confirmation of a decided card
+# (`noted`, René logic 1: `graph/read_intent.py`, which reads the cards decided)
+Route = Literal["simulation", "docs", "agent", "guided", "noted"]
 # What a question is about when its answer is a list code ranks (rev 2 layer 3): the ranking itself, or the
 # bugs' triage. Code reads that list first, as a prefetch (`about_call`); any other question: None.
 About = Literal["ranking", "bug_triage"]
@@ -75,7 +82,7 @@ NONE = "(aucun)"
 
 
 class IntentAnswer(BaseModel):
-    """`read_intent.md` v7's answer: what the PO wants, how sure the read is, a what-if's arguments, what a
+    """`read_intent.md` v8's answer: what the PO wants, how sure the read is, a what-if's arguments, what a
     question is about, a change's action."""
 
     model_config = ConfigDict(extra="forbid")
@@ -105,6 +112,9 @@ class Asked:
     before: str | None = None  # her message before this one in the thread
     screen: Sequence[str] = ()  # her page and her selection, as code writes them
     designated: Sequence[ObjectRef] = ()  # the objects code resolved from her words, the subject after them
+    # the cards of this conversation she decided since her last message, by key and outcome, as code writes
+    # them (`proposals.decided_cards`): what an acknowledgment answers
+    decided: Sequence[str] = ()
 
     def requests(self) -> list[int]:
         """The requests she designated, in order: what a what-if may suppose a change of."""
@@ -170,6 +180,7 @@ def intent_messages(asked: Asked) -> list[BaseMessage]:
         precedent=asked.before or NONE,
         contexte=_lines(asked.screen),
         designes=_lines([str(r) for r in asked.designated]),
+        decidees=_lines(asked.decided),
     )
     return [SystemMessage(PROMPT.render_system()), HumanMessage(user)]
 
@@ -235,7 +246,7 @@ def route_of(reading: Reading, allowed: Collection[int], bound: Collection[str])
     screen, the only ones a simulation may change; `bound`: the turn's tools."""
     if reading.refused is not None:
         return "agent", "the read was refused twice"
-    if reading.kind in ("change", "question"):
+    if reading.kind in ("change", "question", "acknowledge"):  # an acknowledgment's `noted`: the node's
         return "agent", None
     if reading.confidence == "low":
         return "agent", "low confidence"

@@ -371,8 +371,9 @@ def test_the_write_scenarios_resolve_on_a_live_state_by_their_handles() -> None:
         version=1,
     )
     by_angle = {q.angle: q for q in qs.questions}
-    assert len(qs.questions) == 37 and [d.angle for d in qs.dropped] == [
-        "W26-pin-refused-when-already-pinned#2"
+    assert len(qs.questions) == 39 and [d.angle for d in qs.dropped] == [
+        "W26-pin-refused-when-already-pinned#2",
+        "W30-ok-after-an-applied-card#2",  # René logic 1: after the PO's Apply, which the bench never plays
     ]
     # « Analyser les retours » (TC.37): its messages name no object, so they bind nothing and all resolve
     assert by_angle["W27-analyser-oui-then-non#1"].text == "/analyser"

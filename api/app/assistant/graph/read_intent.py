@@ -8,6 +8,8 @@
                            │                     the guided session, as `/analyser FB-412` does (rev 2 L6.2)
                            ├─ tools ─ agent …    a question about the ranking or the bugs' triage: code reads
                            │                     that list first (a prefetch), then the agent loop
+                           ├─ answer             « ok », « merci » right after a card of this conversation was
+                           │                     decided: code confirms it from the change log (`noted`)
                            └─ agent ⇄ tools …    a change to propose, a question, or a read that does not hold
 
 A router step, not a second agent: one read (`app/assistant/intent.py`: code's rules first, else one
@@ -41,6 +43,12 @@ hold: nothing loads. **An analysis opens itself**: once « Analyser les retours 
 now or already active), an `analyse` or `reanalyse` read hands the turn to `guide` with the session opened
 on the feedback named (`moves.open_step`), as `/analyser FB-412` would: the route is `guided`, no model
 writes the answer.
+
+**An acknowledgment confirms by code** (René logic 1, the owner's pick 4, 2026-12-12): the read sees the
+cards of this conversation the PO decided since their last message (`Asked.decided`, by key and outcome,
+from `prepare`'s `decided_cards`). When it reads `acknowledge` and holds, and such a card exists, the route
+is `noted`: no tool, no model, `answer` writes code's one line (`proposals.noted_line`). With no card
+decided, an acknowledgment goes to the agent loop with the read tools, as a question does.
 
 Not read, the turn goes straight to the agent loop, as before TC.36: the router off
 (`AssistantContext.intent`, `ASSISTANT_INTENT`), a set it does not serve (v1: no `simulate_ranking`), or
@@ -89,9 +97,13 @@ from app.assistant.views import intent_report, log_budget
 INTENT_SETS = frozenset({"v2"})  # the tool sets the router serves: its paths call v2's tools
 
 # The write tools bound this turn are written in by code (`change_note`): the proposals grow with the tools.
+# René logic 1 (thread 30b9bd48): « tu peux proposer un nom plus descriptif ? » was read as a change, yet the
+# agent only read the theme and René asked « souhaitez-vous que je propose … ? »: nothing told him the words
+# were his to write. The card is the confirmation: he calls the tool in this message.
 CHANGE_NOTE = (
-    "message de la PO : une demande de changement ; propose-le avec l'outil qui convient ({outils}) : rien "
-    "ne change sans sa décision"
+    "message de la PO : une demande de changement ; propose-le dans ce message avec l'outil qui convient "
+    "({outils}), même si elle ne donne pas les mots (un titre : écris-le d'après les données de l'objet) : "
+    "la carte est la confirmation, ne lui demande pas avant ; rien ne change sans sa décision"
 )
 CHANGE_OFF_NOTE = (
     "message de la PO : une demande de changement ; René ne propose aucun changement ici (les propositions "
@@ -149,7 +161,7 @@ def asked_of(state: AssistantState) -> tuple[Asked, list[int]]:
     named = [ref_of(r) for r in state.get("named", [])]
     subject = focus_of(state).primary
     designated = list(dict.fromkeys([*named, *([subject] if subject is not None else [])]))
-    asked = Asked(state["question"], _before(state), screen, designated)
+    asked = Asked(state["question"], _before(state), screen, designated, state.get("decided_cards", []))
     allowed = [*asked.requests(), *([int(selected.id)] if selected and selected.type == "request" else [])]
     return asked, allowed
 
@@ -221,6 +233,9 @@ async def read_intent(state: AssistantState, runtime: Context) -> AssistantState
         route, fallback = "agent", f"inside the skill {skill.name}"
     if opened is not None:  # an analysis asked in words: code opens the session, as its command does
         route, fallback = "guided", None
+    noted = _noted(reading, state)
+    if noted:  # « ok » after a decided card: code's confirmation, no tool (René logic 1)
+        route, fallback = "noted", None
     intent = intent_record(reading, route, fallback)
     await ctx.emit({"type": "intent", **intent})
     proposal = proposal_note(reading, ctx.toolset, bound, ctx.writes)
@@ -240,6 +255,8 @@ async def read_intent(state: AssistantState, runtime: Context) -> AssistantState
         out |= {"focus": focus.to_state(), "entries": [await tell_skill(ctx, state["turn"], change)]}
     if opened is not None:  # `guide` runs the step and answers, by code
         return {**out, "guided": opened.model_dump(mode="json"), "next": "guide"}
+    if noted:  # `answer` writes code's line from the change log
+        return {**out, "noted": noted, "next": "answer"}
     if route != "agent":  # code's call: `tools` runs it, then the answer is written
         return {**out, **_code_call(*code_call_args(route, reading, state["question"]))}
     listed = about_call(reading, bound) if skill is None else None
@@ -257,6 +274,14 @@ async def _loaded_context(
     if change is None or change.reason != "auto" or change.pinned:
         return [], {}
     return await skill_context(ctx.guided, skill, ctx.cleanup)
+
+
+def _noted(reading: Reading, state: AssistantState) -> list[int]:
+    """The cards an acknowledgment confirms: those the PO decided since their last message, when the read is
+    `acknowledge` and holds; none otherwise (the agent loop answers)."""
+    if reading.kind != "acknowledge" or not reading.holds:
+        return []
+    return list(state.get("decided_since", []))
 
 
 def _kept(reading: Reading, named: Sequence[ObjectRef]) -> Reading:

@@ -53,7 +53,10 @@ WRITE_TOOLS: dict[str, Tool] = {
             ToolSpec(
                 "propose_rename",
                 "Propose à la PO de renommer une demande (REQ-<n>) ou un thème (TH-<n>) : la carte "
-                f"s'affiche avec Appliquer, Modifier, Ignorer. {DECIDES} Quand la PO veut un autre titre.",
+                f"s'affiche avec Appliquer, Modifier, Ignorer. {DECIDES} Quand la PO veut un autre titre : "
+                "le sien, ou, si elle te demande d'en proposer un sans l'écrire, le tien, écrit d'après les "
+                "données de l'objet. Appelle-le dans ce message : la carte est la confirmation, ne demande "
+                "pas avant.",
                 ProposeRenameArgs,
             ),
             propose_rename,

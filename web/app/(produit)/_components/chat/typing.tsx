@@ -13,7 +13,7 @@ import {
 } from "react";
 import { usePathname } from "next/navigation";
 import type { ChatEntry, ChatState } from "@/lib/assistant";
-import { withoutRepeats } from "@/lib/chat-view";
+import { turnClosed, withoutRepeats } from "@/lib/chat-view";
 import type { Heard } from "@/lib/heard";
 import {
   EMPTY_QUEUE,
@@ -62,14 +62,18 @@ type ItemApi = {
 
 const ItemContext = createContext<ItemApi | null>(null);
 
-/** A turn's entries that René writes, by a stable id: the same entry keeps its id when the thread is read again. */
-function queueIds(entries: readonly ChatEntry[], turns: ReadonlySet<number>): string[] {
+/**
+ * A turn's entries that René writes, by a stable id: the same entry keeps its id when the thread is read again.
+ * `holding`: the live turn whose answer is not in yet; its cards wait for it (René logic 1: René's words, then the cards
+ * under them), queued once it lands, so they are written after it.
+ */
+function queueIds(entries: readonly ChatEntry[], turns: ReadonlySet<number>, holding: number | null = null): string[] {
   const ids: string[] = [];
   const count = new Map<string, number>();
   for (const e of withoutRepeats(entries)) { // a line a card already says is not drawn: never waited for
     if (!turns.has(e.turn)) continue;
     if (e.kind === "tool") {
-      if (e.story_id !== undefined || e.proposal_id != null || e.preview) ids.push(cardId(e.id));
+      if (e.turn !== holding && (e.story_id !== undefined || e.proposal_id != null || e.preview)) ids.push(cardId(e.id));
       continue;
     }
     const kind = e.kind === "answer" && e.guided ? "guided" : e.kind;
@@ -147,7 +151,8 @@ export function useTypingQueue({
       for (const id of queueIds(entries, new Set([turn]))) seen.before.add(id);
     }
     if (seen.heard === null) seen.heard = new Set(heard.map((h) => h.id));
-    const ids = queueIds(entries, seen.turns).filter((id) => !seen.before.has(id));
+    const holding = turn !== null && !turnClosed(entries, turn) ? turn : null;
+    const ids = queueIds(entries, seen.turns, holding).filter((id) => !seen.before.has(id));
     for (const h of heard) if (!seen.heard.has(h.id)) ids.push(afterId(h.id));
     if (ids.length > 0) setQueue((q) => enqueue(q, ids));
   }, [chat, heard, threadId]);

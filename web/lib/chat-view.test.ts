@@ -4,7 +4,19 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { ChatEntry } from "./assistant.ts";
-import { labelOf, linkKeys, segments, threadLabels, toolLabel, unheard, withoutRepeats, type ToolWords } from "./chat-view.ts";
+import {
+  answerParts,
+  chatProposals,
+  labelOf,
+  linkKeys,
+  segments,
+  threadLabels,
+  toolLabel,
+  unheard,
+  withoutRepeats,
+  type Segment,
+  type ToolWords,
+} from "./chat-view.ts";
 import type { Heard } from "./heard.ts";
 
 const WORDS: ToolWords = {
@@ -160,4 +172,100 @@ test("a kept after line a card of its turn already says is not drawn again after
   const drawn = withoutRepeats(entries);
   assert.deepEqual(drawn.map((e) => (e.kind === "after" ? e.heard.id : e.kind)), ["tool", 62]);
   assert.deepEqual(unheard([sent], entries), []); // nor shown live, the thread holding it
+});
+
+// ── René logic 1 (the owner's picks of 2026-12-12): words, then cards; each decision at the time of the click ─────
+
+/** A segment as one word: its entry's kind, or the tools block's call ids. */
+const shapeOf = (laid: readonly Segment[]) =>
+  laid.map((s) =>
+    s.kind === "tools"
+      ? s.tools.map((t) => t.id).join("+")
+      : s.entry.kind === "cards"
+        ? `cards:${s.entry.tools.map((t) => t.id).join("+")}`
+        : s.entry.kind === "decided"
+          ? `decided:${s.entry.proposalId}`
+          : s.entry.kind,
+  );
+const said = (turn: number, at: string): ChatEntry => ({ kind: "user", turn, text: "?", at });
+const proposed = (turn: number, id: string, proposal: number, name = "propose_rename"): ChatEntry => ({
+  kind: "tool",
+  turn,
+  id,
+  name,
+  args: {},
+  summary: { count: 1, ids: {} },
+  proposal_id: proposal,
+});
+const keptAfter = (turn: number, id: number, at: string): ChatEntry => ({ kind: "after", turn, heard: { ...told(id), at } });
+
+test("a turn's cards come right under its answer, nothing of the turn under them", () => {
+  const entries = [said(1, "2026-12-12T10:00:00Z"), tool(1, "read"), proposed(1, "card", 5), answer(1), keptAfter(1, 71, "2026-12-12T10:01:00Z")];
+  assert.deepEqual(shapeOf(segments(entries)), ["user", "read+card", "answer", "cards:card", "after"]);
+});
+
+test("a turn not closed yet keeps its cards at the thread's end; a stopped or failed turn closes it too", () => {
+  const open = [said(1, "2026-12-12T10:00:00Z"), proposed(1, "card", 5)];
+  assert.deepEqual(shapeOf(segments(open)), ["user", "card", "cards:card"]);
+  const stopped: ChatEntry[] = [...open, { kind: "stopped", turn: 1, partial: "" }, said(2, "2026-12-12T10:05:00Z")];
+  assert.deepEqual(shapeOf(segments(stopped)), ["user", "card", "stopped", "cards:card", "user"]);
+});
+
+test("a decision's line goes after the turn it happened in, among its after lines by time", () => {
+  const entries = [
+    said(1, "2026-12-12T10:00:00Z"),
+    proposed(1, "card", 5),
+    answer(1),
+    keptAfter(1, 71, "2026-12-12T10:02:00Z"),
+    said(2, "2026-12-12T10:05:00Z"),
+    answer(2),
+  ];
+  // decided between the two after-free moments of turn 1, and once more after turn 2 started
+  const laid = segments(entries, [
+    { proposalId: 9, at: "2026-12-12T10:06:00Z" },
+    { proposalId: 5, at: "2026-12-12T10:01:00Z" },
+  ]);
+  assert.deepEqual(shapeOf(laid), ["user", "card", "answer", "cards:card", "decided:5", "after", "user", "answer", "decided:9"]);
+  // live: decided now, after the last message: at the bottom, before a message still on its way
+  const sending: ChatEntry[] = [...entries, { kind: "user", turn: 3, text: "ok", at: null, pending: true }];
+  assert.deepEqual(shapeOf(segments(sending, [{ proposalId: 5, at: "2026-12-12T10:07:00Z" }])).slice(-2), ["decided:5", "user"]);
+});
+
+test("a decision before the first message comes first; a malformed time is dropped", () => {
+  const entries = [said(1, "2026-12-12T10:00:00Z"), answer(1)];
+  const laid = segments(entries, [
+    { proposalId: 3, at: "2026-12-12T09:00:00Z" },
+    { proposalId: 4, at: "not a time" },
+  ]);
+  assert.deepEqual(shapeOf(laid), ["decided:3", "user", "answer"]);
+});
+
+test("the chat's own change cards: never one a typed « oui » decided, nor a refused call", () => {
+  const entries: ChatEntry[] = [
+    proposed(1, "a", 5),
+    proposed(2, "b", 6),
+    proposed(3, "c", 6, "decide_proposal"), // the PO's « oui » on card 6: code's answer tells it
+    { ...proposed(4, "d", 7), error: "refusé" } as ChatEntry,
+    proposed(5, "e", 5), // the same card read again
+  ];
+  assert.deepEqual(chatProposals(entries), [5]);
+});
+
+test("an after line about any change card of the thread is not shown: its own decision line tells it", () => {
+  const entries: ChatEntry[] = [proposed(1, "a", 12), answer(1), said(2, "2026-12-12T10:05:00Z"), answer(2)];
+  const applied = after(63, { type: "change.applied", refs: ["REQ-34"], operation: "rename", proposalId: 12 });
+  assert.deepEqual(unheard([applied], entries), []);
+  assert.deepEqual(withoutRepeats([...entries, { kind: "after", turn: 2, heard: applied }]).length, entries.length);
+});
+
+test("an answer's two voices: code's sentence for the cards, then the model's why", () => {
+  const line = "Je vous propose de renommer le thème TH-124 « Rappels » en « Rappels et relances ». ";
+  assert.deepEqual(answerParts({ text: `${line.trim()}\n\nCe nom dit les deux sujets.`, proposed_line: line.trim() }), {
+    line: line.trim(),
+    why: "Ce nom dit les deux sujets.",
+  });
+  // the model's text refused and dropped: the sentence alone
+  assert.deepEqual(answerParts({ text: line.trim(), proposed_line: line.trim() }), { line: line.trim(), why: "" });
+  // no cards: the text alone
+  assert.deepEqual(answerParts({ text: "Bonjour." }), { line: null, why: "Bonjour." });
 });

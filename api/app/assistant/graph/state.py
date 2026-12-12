@@ -158,6 +158,15 @@ class AssistantState(TypedDict, total=False):
     activity_mark: int | None
     activity_from: int | None
     activity_block: str
+    # René logic 1 (owner, 2026-12-12): the thread's proposals already decided at the PO's last message, kept
+    # across turns (`proposals.Standing.known`); this turn, the cards the PO decided since
+    # (`Standing.decided`, ids, oldest first): what an acknowledgment confirms (`noted`, set by
+    # `read_intent`, read by `answer`).
+    proposals_decided: list[int]
+    decided_since: list[int]
+    decided_cards: list[str]  # the same cards as the intent reader reads them (`proposals.decided_cards`)
+    noted: list[int] | None
+    undone_since: list[int]  # the change-log entries undone since the PO's last message (`Awareness.undone`)
 
 
 Event = dict[str, Any]  # one live event the PO's chat receives (JSON)

@@ -87,13 +87,15 @@ def section_names(state: AssistantState) -> dict[ObjectRef, list[str]]:
 
 
 def key_labels(state: AssistantState) -> dict[Key, str]:
-    """The label of each keyed object the thread's tools showed (their chips' words, `labels_of`) and the
-    focus holds: the names `linked_names` knows beside a key (ADR-075)."""
+    """The label of each keyed object the focus holds and the thread's tools showed (their chips' words,
+    `labels_of`): the names `linked_names` knows beside a key (ADR-075). The newest word wins: the focus's
+    card first (read again when the object changed since the PO's last message, René logic 1), then the
+    chips from the latest back, so a title the PO just changed never names its object."""
     found: dict[Key, str] = {}
     chips = [e for e in state.get("entries", []) if e.get("kind") == "tool"]
-    said = [(k, v) for c in chips for k, v in (c.get("summary", {}).get("labels") or {}).items()]
+    said = [(k, v) for c in reversed(chips) for k, v in (c.get("summary", {}).get("labels") or {}).items()]
     cards = [(f"{c.ref.type}:{c.ref.id}", c.label) for c in focus_of(state).cards if c.label]
-    for written, label in [*said, *cards]:
+    for written, label in [*cards, *said]:
         try:
             ref = parse_ref(written)
         except RefError:

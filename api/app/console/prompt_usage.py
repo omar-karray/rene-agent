@@ -197,8 +197,9 @@ USAGES: tuple[Usage, ...] = (
         "read_intent",
         assistant_intent.PROMPT,
         assistant_intent.IntentAnswer,
-        "The PO's intent (what-if, René's docs, a change, a question), its confidence and a what-if's "
-        "simulation arguments, when code's own rules do not read it (TC.36); code takes the path.",
+        "The PO's intent (what-if, René's docs, a change, a question, an acknowledgment of a card they just "
+        "decided), its confidence and a what-if's simulation arguments, when code's own rules do not read it "
+        "(TC.36); code takes the path.",
     ),
     _node(
         ASSISTANT_GRAPH,
@@ -422,6 +423,12 @@ USER_SLOTS: Mapping[str, SlotSource] = {
     "precedent": SlotSource("the PO's own message before this one in the thread, or « (aucun) »", False),
     "designes": SlotSource(
         "the objects code resolved from the PO's words and the conversation's subject: typed keys only",
+        False,
+    ),
+    # René logic 1: the cards the PO decided since their last message, so « ok » after one reads as noted
+    "decidees": SlotSource(
+        "the change cards of this conversation the PO decided since their last message, written by code: "
+        "proposal id, target key and outcome only, no title, or « (aucune) »",
         False,
     ),
     # René's volatile blocks, at the end of the PO's message (ADR-061: the prompt cache)

@@ -517,3 +517,38 @@ scenarios:
       shown: {REQ-34: Export PDF du Gantt}
       log_entries: 0
       proposals: {1: rejected}
+
+  # ── René logic 1 (the owner's picks of 2026-12-12, thread 30b9bd48) ────────────────────────────────────────
+  - id: W30-ok-after-an-applied-card
+    about: >-
+      René proposes a rename, the PO applies the card, then says « ok c'est fait »: an acknowledgment of the card
+      just decided (intent `acknowledge`); code confirms the title applied from the change log, no write tool, and
+      nothing is proposed again. Live on the bench, the message after the PO's button is dropped (the bench
+      plays no button): there, the intent set's `ack-applique-de-mon-cote` reads it.
+    steps:
+      - po: Renomme le thème 12 en « Exports et impressions PDF »
+        expect_tool: propose_rename
+        expect_proposal: {target: TH-12, title: Exports et impressions PDF}
+      - decide: {proposal: 1, action: apply}
+      - po: ok c'est fait
+        expect_tool: none
+    end:
+      shown: {TH-12: Exports et impressions PDF}
+      log_entries: 1
+      proposals: {1: applied}
+
+  - id: W31-a-name-asked-without-its-words
+    about: >-
+      The PO asks René to propose a more descriptive name without giving one: a change all the same; René writes
+      the title from the theme's data and calls the tool in this message (the card is the confirmation), never
+      « souhaitez-vous que je propose … ? » first. The title here is the one the offline replay writes; live,
+      René's own words go on the card, only the tool and the target are scored.
+    steps:
+      - po: tu peux proposer un nom plus descriptif pour ce thème ?
+        selection: TH-12
+        expect_tool: propose_rename
+        expect_proposal: {target: TH-12, title: Exports PDF et impressions du planning}
+    end:
+      shown: {TH-12: Exports et impressions}
+      log_entries: 0
+      proposals: {1: waiting}

@@ -112,6 +112,9 @@ class Case:
     designated: tuple[ObjectRef, ...]
     action: str | None = None  # the case's label (what René must do); a change's is required
     about: str | None = None  # a question about the ranking or the bugs' triage; None: neither
+    # René logic 1: the cards the PO decided since their last message, as code writes them for the reader
+    # (`graph/proposals.decided_cards`: « proposition <n> sur TH-<n> : appliquée »); none: no card decided
+    decided: tuple[str, ...] = ()
 
     @property
     def expected_action(self) -> str | None:
@@ -128,7 +131,7 @@ class Case:
             selection = {"type": self.selection.type, "id": self.selection.id}
             page = PageContext.model_validate({"page": "priorisation", "selection": selection})
         screen, _ = screen_of(page)
-        return Asked(self.message, self.before, screen, self.designated)
+        return Asked(self.message, self.before, screen, self.designated, self.decided)
 
     def allowed(self) -> list[int]:
         """The requests a simulation may change: those designated, and the one selected."""
@@ -170,6 +173,7 @@ def _case(raw: Mapping[str, Any]) -> Case:
         designated=tuple(dict.fromkeys(parse_ref(k) for k in keys)),
         action=None if raw.get("action") is None else str(raw["action"]),
         about=None if about is None else str(about),
+        decided=tuple(str(line) for line in raw.get("decided") or ()),
     )
 
 

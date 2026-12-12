@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, type FormEvent, type RefOb
 import { ArrowUp, Square } from "lucide-react";
 import { ReneHero } from "@/components/kit/rene-hero";
 import { useLocale } from "@/components/locale";
+import { VoiceRule } from "@/components/kit/card/voice-rule";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import {
@@ -19,7 +20,8 @@ import type { RunNotice } from "@/lib/activity";
 import { composerSend } from "@/lib/card-wait";
 import type { Heard } from "@/lib/heard";
 import { useChatModel } from "@/lib/chat-model";
-import { segments, unheard, withoutRepeats } from "@/lib/chat-view";
+import { segments, turnClosed, unheard, withoutRepeats } from "@/lib/chat-view";
+import { useDecided } from "./use-decided";
 import { GUIDED_TOOL, type GuidedButton } from "@/lib/guided";
 import { usableChoice } from "@/lib/health";
 import type { Dictionary } from "@/lib/i18n/fr";
@@ -28,7 +30,8 @@ import { formatKey, parseKey } from "@/lib/keys";
 import { setWritingRate } from "@/lib/live-store";
 import { switchLines } from "@/lib/skill-switch";
 import { draftingLine } from "@/lib/story-lines";
-import { Entry, ToolGroup, type Streaming } from "./chat-entry";
+import { Entry, ToolGroup, TurnCards, type Streaming } from "./chat-entry";
+import { DecisionLine } from "./proposal-card";
 import { ModelChip, TokenControl, useLlmHealth, useModelChip } from "./composer-controls";
 import { MentionList, useMentionPicker } from "./mention-picker";
 import { RefLinks } from "./refs";
@@ -123,12 +126,14 @@ export function ChatThread({
   const page: Page = context?.page ?? "accueil";
   const selection = context?.selection ?? null;
   const subject = useSubject(assistant);
-  // A kept « after » line a card of its turn already says is not drawn (layer 4b join: no double line).
-  const laid = segments(withoutRepeats(entries));
+  // A kept « after » line a card of its turn already says is not drawn (layer 4b join: no double line). The cards of a
+  // turn come under its answer; each change card the PO decided says so at the time they did (René logic 1).
+  const decided = useDecided(entries);
+  const laid = segments(withoutRepeats(entries), decided);
   // René's switch lines, in the PO's locale; a skill change is not « the latest entry » René's question waits under.
   const skills = useSkills(true).data;
   const switchSaid = useMemo(() => switchLines(entries, skills ?? [], t.chat.skillSwitch), [entries, skills, t]);
-  const lastSaid = laid.findLastIndex((s) => !(s.kind === "entry" && s.entry.kind === "skill"));
+  const lastSaid = laid.findLastIndex((s) => !(s.kind === "entry" && (s.entry.kind === "skill" || s.entry.kind === "decided")));
   const atWork = running && live !== null && toolsAtWork(live);
 
   // The answer being let out, at the model's pace: its entry once it landed, a draft entry before (same key: the
@@ -146,6 +151,7 @@ export function ChatThread({
   const streaming: Streaming | null = reveal && {
     ...reveal,
     status: live?.retried ? step(t.chat.draft.retried) : live && live.text !== "" ? liveStatus(live, t, entries) : null,
+    line: live?.turn === reveal.turn ? (live.line ?? null) : null,
   };
   const landed = reveal !== null && entries.some((e) => e.kind === "answer" && e.turn === reveal.turn);
   const draftAnswer = streaming && !landed && (streaming.text !== "" || streaming.held) ? streaming : null;
@@ -245,6 +251,13 @@ export function ChatThread({
           laid.map((segment, i) =>
             segment.kind === "tools" ? (
               <ToolGroup key={`tools-${segment.turn}-${i}`} tools={segment.tools} working={atWork && i === laid.length - 1} />
+            ) : segment.entry.kind === "cards" ? (
+              // the live turn's cards wait for its answer: they come right under it (typing.tsx holds them till then)
+              live !== null && live.turn === segment.entry.turn && !turnClosed(entries, segment.entry.turn) ? null : (
+                <TurnCards key={`cards-${segment.entry.turn}`} tools={segment.entry.tools} />
+              )
+            ) : segment.entry.kind === "decided" ? (
+              <DecisionLine key={`decided-${segment.entry.proposalId}`} proposalId={segment.entry.proposalId} />
             ) : (
               <TypingItem key={`${segment.entry.kind}-${segment.entry.turn}-${i}`} id={entryId(segment.entry, entries)}>
               <Entry
@@ -472,6 +485,12 @@ function LiveTurn({ live, t, entries }: { live: Live; t: Dictionary; entries: re
   const status = live.retried ? step(t.chat.draft.retried) : liveStatus(live, t, entries);
   return (
     <div className="flex flex-col gap-2" aria-busy>
+      {/* code's sentence for the turn's cards (René logic 1): first, before the model's why streams under it */}
+      {live.line && (
+        <VoiceRule lang="fr" className="text-sm leading-relaxed">
+          <p>{live.line}</p>
+        </VoiceRule>
+      )}
       {status && <WorkingRow status={status} turn={live.turn} t={t} className="text-xs" />}
     </div>
   );

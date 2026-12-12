@@ -6,14 +6,20 @@ name, writes at most five French lines (`domain.activity.digest`), then moves th
 model as the `<activite>` block, trusted data written by code beside the screen and the focus. A new
 conversation starts at the newest event: no digest of the whole history. A feed that cannot be read never
 fails the turn.
+
+The same events, this conversation's own included, also say which objects changed since the PO's last
+message (`Awareness.changed`: a `change.applied` or `change.undone` on them) and which changes were undone
+(`Awareness.undone`): `prepare` reads those objects' focus cards again, so nothing René reads still shows a
+title the PO just changed (René logic 1).
 """
 
 import logging
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from typing import cast
 
 from app.activity.log import ActivityLog
-from app.assistant.refs import KEYED, Refs
+from app.assistant.refs import KEYED, ObjectRef, ObjectType, Refs
 from app.assistant.tools.result import merge_refs
 from app.domain.activity import (
     DIGEST_LINES,
@@ -62,6 +68,10 @@ class Awareness:
     refs: Refs  # the objects its lines name by key: an answer may cite them
     mark: int | None  # the newest event the conversation has now seen; None: no feed
     since: int | None  # the mark before this turn (`get_activity`'s « last_message »); None: a new one
+    # The objects a change applied or undone touched since the mark, in any conversation or page: their focus
+    # cards are read again (`prepare`).
+    changed: frozenset[ObjectRef] = field(default_factory=frozenset)
+    undone: frozenset[int] = field(default_factory=frozenset)  # the change-log entries undone since the mark
 
 
 def keys_named(text: str) -> Refs:
@@ -93,4 +103,19 @@ async def catch_up(
         return Awareness(UNREADABLE, {}, mark, mark)
     newest = events[0].id if events else mark
     block = block_of(digest(told, runs, DIGEST_LINES))
-    return Awareness(block, keys_named(block), newest, mark)
+    changed, undone = changes_in(events)
+    return Awareness(block, keys_named(block), newest, mark, changed, undone)
+
+
+CHANGE_EVENTS = frozenset({"change.applied", "change.undone"})
+
+
+def changes_in(events: Sequence[Event]) -> tuple[frozenset[ObjectRef], frozenset[int]]:
+    """What the events changed, this conversation's own included: the objects a change applied or undone
+    touched (by their keys), and the change-log entries undone. Pure."""
+    changes = [e for e in events if e.type in CHANGE_EVENTS]
+    touched = [k for e in changes for r in e.refs for _, _, k in find_keys(r) if k.type in KEYED]
+    undone = [
+        u for e in events if e.type == "change.undone" and isinstance(u := e.data.get("undoes_id"), int)
+    ]
+    return frozenset(ObjectRef(cast(ObjectType, k.type), k.id) for k in touched), frozenset(undone)

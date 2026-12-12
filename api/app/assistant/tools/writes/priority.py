@@ -28,7 +28,7 @@ from app.assistant.tools.env import ToolEnv
 from app.assistant.tools.readers.objects import CATEGORY_LABEL, plan_or_refusal
 from app.assistant.tools.readers.simulate import preview_data
 from app.assistant.tools.result import ToolError, ToolResult, merge_refs
-from app.assistant.tools.writes.proposal import check_named, port_for, propose
+from app.assistant.tools.writes.proposal import applied_by, check_named, port_for, propose
 from app.changes.ops.reprioritize import ReprioritizeArgs
 from app.prioritization.overrides.model import Override
 from app.prioritization.rules.plan import SprintPin
@@ -74,7 +74,8 @@ async def propose_priority(args: ProposePriorityArgs, env: ToolEnv) -> ToolResul
         raise ToolError(f"{key} n'est pas dans le plan : il n'a pas de priorité à changer")
     current = item.override or Override()
     if all(getattr(current, k) == v for k, v in given.items()):
-        raise ToolError(f"{key} a déjà ces valeurs : rien ne change, aucune proposition (same_priority)")
+        why = await applied_by(env, key)
+        raise ToolError(f"{key} a déjà ces valeurs{why} : rien ne change, aucune proposition (same_priority)")
     override = current.model_copy(update={**given, "note": args.note})
     change = ChangeInput.model_validate({"request_id": args.request, **given})
     preview = await env.data.preview(PreviewRequest(changes=[change]))

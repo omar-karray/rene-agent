@@ -137,6 +137,7 @@ def check_answer(
     *,
     story_shown: bool = False,
     made: Collection[Announced] | None = None,
+    carded: bool = False,
 ) -> Answer:
     """Code's check of an answer (French reasons, fed back for the one retry):
     - every ref, link target and key in the text is in the grammar and was shown by a tool, with its type
@@ -149,7 +150,9 @@ def check_answer(
     - `story_shown` (a story drafted this turn, its card shown by code): the answer introduces it and never
       writes it out (`STORY_FORM`), so the PO approves the text they read on the card (ADR-076);
     - `made` (what the turn's tools made, `promises.changes_made`; None: not checked, for a caller with no
-      turn): the answer announces nothing beyond it, and writes no story when none was drafted (rev 2).
+      turn): the answer announces nothing beyond it, and writes no story when none was drafted (rev 2);
+    - `carded` (the turn's tools made a card, its sentence written by code): the answer neither denies it nor
+      offers it again (`promises.DENIED`, René logic 1).
     Returns the answer with its refs written as keys, the link targets and keys of the text added
     (deduplicated, model's order first). Raises `Refused`, which says which section links were refused for
     their words only (what `AnswerCheck` may mend on the last attempt)."""
@@ -200,7 +203,7 @@ def check_answer(
         )
     if story_shown and STORY_FORM.search(answer.reponse):
         errors.append(STORY_SHOWN)
-    promised, unbacked = ([], []) if made is None else promise_errors(answer, made)
+    promised, unbacked = ([], []) if made is None else promise_errors(answer, made, carded=carded)
     errors += promised
     if errors:
         raise Refused(errors, worded, invented, unbacked)
@@ -257,6 +260,7 @@ class AnswerCheck:
     sections: Mapping[ObjectRef, Sequence[str]]
     story_shown: bool = False
     made: Collection[Announced] | None = None  # what the turn's tools made (`promises.changes_made`)
+    carded: bool = False  # the turn's tools made a card whose sentence code wrote (René logic 1)
     last: bool = False
     reworded: list[str] = field(default_factory=list)
     dropped: list[str] = field(
@@ -267,7 +271,13 @@ class AnswerCheck:
     def _check(self, answer: Answer) -> Answer:
         """`check_answer` with this turn's evidence."""
         return check_answer(
-            answer, self.seen, self.allowed, self.sections, story_shown=self.story_shown, made=self.made
+            answer,
+            self.seen,
+            self.allowed,
+            self.sections,
+            story_shown=self.story_shown,
+            made=self.made,
+            carded=self.carded,
         )
 
     def __call__(self, answer: Answer) -> Answer:

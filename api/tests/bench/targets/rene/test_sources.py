@@ -295,16 +295,18 @@ def test_the_real_scenarios_name_their_targets_by_handles_only() -> None:
     raw = yaml.safe_load((EVALS / "writes.yaml").read_text(encoding="utf-8"))
     assert set(raw["bind"]) == set(raw["start"])  # each alias of the scratch state has its live handle
     rows = rows_of("writes")
-    assert len(rows) == 38 and all(r.writes and not r.tool_check for r in rows)
+    assert len(rows) == 41 and all(r.writes and not r.tool_check for r in rows)
     # « Analyser les retours » (TC.37): every step is code's or a question with read tools: no write tool
     guided = [r for r in rows if r.id.startswith(("W27", "W28", "W29"))]
     assert len(guided) == 11 and {r.write_tool for r in guided} == {"none"}
     for r in rows:
         assert not ID_LITERAL.search(r.question), r.id  # « REQ-34 », « la demande 34 »: bound, never literal
         assert _ids_in(r.bind) == [], r.id
-    # the one message that reads a state only the PO's Apply makes (W26: the pin already held)
+    # the messages that read a state only the PO's Apply makes (W26: the pin already held; W30: the « ok »
+    # after the card applied, René logic 1, read live by the intent set instead)
     assert [(r.id, r.unplayed) for r in rows if r.unplayed] == [
-        ("W26-pin-refused-when-already-pinned#2", "decide")
+        ("W26-pin-refused-when-already-pinned#2", "decide"),
+        ("W30-ok-after-an-applied-card#2", "decide"),
     ]
 
 
