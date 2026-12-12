@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type ComponentProps, type ReactNode } from "react";
+import { Eye, EyeOff } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /*
@@ -26,9 +27,10 @@ export function TextField({ id, label, className, ...input }: ComponentProps<"in
 }
 
 /**
- * The password field: its label, a quiet link on the same line (« Forgot password? »), and a word inside the input
- * that shows or hides what was typed (« Show » / « Hide »: words, not an eye icon). The toggle never submits and
- * keeps the caret where it was.
+ * The password field: its label, a quiet link on the same line (« Forgot password? »), and an eye inside the input
+ * that shows or hides what was typed (lucide Eye while hidden, EyeOff while shown: the line icons' 16 px and muted
+ * ink). The toggle is named by what it does (aria-label, also its title), never submits and keeps the caret where it
+ * was.
  */
 export function PasswordField({
   id,
@@ -40,9 +42,11 @@ export function PasswordField({
   id: string;
   label: string;
   aside?: ReactNode;
-  words: { show: string; hide: string; showLabel: string; hideLabel: string };
+  words: { showLabel: string; hideLabel: string };
 }) {
   const [shown, setShown] = useState(false);
+  const Icon = shown ? EyeOff : Eye;
+  const action = shown ? words.hideLabel : words.showLabel;
   return (
     <div className="flex flex-col gap-1.5" data-field={input.name}>
       <div className="flex items-baseline justify-between gap-3">
@@ -52,18 +56,19 @@ export function PasswordField({
         {aside}
       </div>
       <div className="relative">
-        <input id={id} type={shown ? "text" : "password"} className={cn(AUTH_INPUT, "pr-20")} {...input} />
+        <input id={id} type={shown ? "text" : "password"} className={cn(AUTH_INPUT, "pr-10")} {...input} />
         <button
           type="button"
           aria-controls={id}
-          aria-label={shown ? words.hideLabel : words.showLabel}
+          aria-label={action}
+          title={action}
           aria-pressed={shown}
           onClick={() => setShown((s) => !s)}
           onMouseDown={(e) => e.preventDefault()}
-          className="absolute inset-y-1 right-1 rounded-md px-2 text-xs font-medium text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40"
+          className="absolute top-1 right-1 flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40"
           data-password-toggle
         >
-          {shown ? words.hide : words.show}
+          <Icon className="size-4" aria-hidden />
         </button>
       </div>
     </div>

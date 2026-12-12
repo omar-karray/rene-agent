@@ -26,6 +26,8 @@ from app.analysis.guided.routes import get_guided_follow
 from app.analysis.guided.routes import router as guided_router
 from app.analysis.routes import router as analysis_router
 from app.assistant.routes import router as assistant_router
+from app.auth.guard import guard_writes
+from app.auth.routes import router as auth_router
 from app.backlog.routes import router as backlog_router
 from app.backlog.webhooks import router as webhooks_router
 from app.bench.routes.results import router as bench_results_router
@@ -136,14 +138,19 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 LISTENERS: dict[Callable[..., Any], Callable[..., Any]] = {get_changes_after: get_guided_follow}
 
 # Every request names its person (`Remote-User` from the production gate, `local` without one): the activity
-# feed records who did what (ADR-064, `app/activity/scope.py`).
+# feed records who did what (ADR-064, `app/activity/scope.py`). Every write is checked first: a person when
+# the gate is on, and René's own origin (ADR-122, `app/auth/guard.py`).
 app = FastAPI(
-    title=f"{brand.NAME} API", version=__version__, lifespan=lifespan, dependencies=[Depends(current_user)]
+    title=f"{brand.NAME} API",
+    version=__version__,
+    lifespan=lifespan,
+    dependencies=[Depends(current_user), Depends(guard_writes)],
 )
 app.dependency_overrides.update(LISTENERS)
 app.include_router(health_router)
 app.include_router(activity_router)  # who did what (console), run ends for the chat's notices (ADR-064)
-app.include_router(me_router)  # the signed-in person and their sign-out, for the account menu (ADR-071)
+app.include_router(me_router)  # the signed-in person, for the account menu (ADR-071)
+app.include_router(auth_router)  # René's own sign-in, and the forward-auth Traefik asks (ADR-122)
 app.include_router(webhooks_router)
 app.include_router(llm_router)
 app.include_router(storage_router)

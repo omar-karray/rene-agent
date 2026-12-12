@@ -155,7 +155,7 @@ fi
 ufw default deny incoming >/dev/null
 ufw default allow outgoing >/dev/null
 ufw allow 80/tcp comment 'Traefik: ACME + redirect' >/dev/null
-ufw allow 443/tcp comment 'Traefik: René, Plane, Mailpit, Authelia' >/dev/null
+ufw allow 443/tcp comment 'Traefik: René, Plane, Mailpit' >/dev/null
 ufw allow in on "$TAILNET_IFACE" to any port 22 proto tcp comment 'SSH on the tailnet only' >/dev/null
 ufw allow 41641/udp comment 'Tailscale direct connections' >/dev/null
 ufw --force enable >/dev/null
@@ -168,8 +168,7 @@ done
 # ── 7. the stack's folder and the nightly backup ──────────────────────────────────────────────────────────
 log "$RENE_ROOT"
 install -d -m 750 -o deployer -g deployer "$RENE_ROOT" "$RENE_ROOT/releases" "$RENE_ROOT/shared"
-install -d -m 700 -o deployer -g deployer "$RENE_ROOT/shared/authelia" "$RENE_ROOT/shared/authelia/secrets" \
-  "$RENE_ROOT/shared/backups"
+install -d -m 700 -o deployer -g deployer "$RENE_ROOT/shared/backups"
 
 put_file /etc/systemd/system/rene-backup.service 0644 <<EOF || true
 [Unit]

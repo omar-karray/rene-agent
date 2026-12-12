@@ -13,7 +13,8 @@ replaces `golden/` once complete, so a failed bake never destroys the last good 
 
   copilot.dump         pg_dump of the copilot database: feedback, themes, runs, scores, stories, LLM call log,
                        the assistant's conversation list (chat_thread), the knowledge index (knowledge_chunk),
-                       LangGraph's checkpoint tables
+                       LangGraph's checkpoint tables, the sign-in's accounts (auth_account, ADR-122); never
+                       its sessions nor its attempts (their rows are left out: a reset signs everyone out)
   plane.dump           pg_dump of Plane's database (plane-db, Postgres 15): projects, work items, intake,
                        comments, the API token the copilot uses, the webhook
   mailpit.tar          the mailpitdata volume (Mailpit keeps every message in one SQLite file)
@@ -26,6 +27,9 @@ replaces `golden/` once complete, so a failed bake never destroys the last good 
 Not snapshotted, on purpose: Plane's valkey (a cache: flushed on reset) and rabbitmq (its task queue is
 purged, so no webhook queued after the bake fires into the restored state), the embedding model (a cache).
 Prefect has no service yet (TS.1): its database goes in PG_PARTS when it lands.
+
+A reset keeps the accounts of the moment (a password changed since the bake stays changed): they are copied
+out before the restore and put back over the bake's.
 
 Reset checks everything it can BEFORE stopping anything (bake present and intact, same images, same clock,
 no graph run in progress) and fails loudly with the fix. Then: stop the services that write the data, replace
@@ -84,6 +88,7 @@ class PgPart:
     service: str  # the Postgres container
     clients: tuple[str, ...]  # services stopped while the database is replaced
     database: str = "$POSTGRES_DB"  # expanded by the container's shell (the image's own setting)
+    without_rows: tuple[str, ...] = ()  # tables dumped empty (their schema only)
 
 
 @dataclass(frozen=True)
@@ -97,7 +102,8 @@ class VolumePart:
 
 
 PG_PARTS = (
-    PgPart("copilot.dump", "postgres", ("copilot-api",)),
+    # the sign-in's sessions and attempts are never baked: a reset signs everyone out, with no old lock-out
+    PgPart("copilot.dump", "postgres", ("copilot-api",), without_rows=("auth_session", "auth_attempt")),
     PgPart("plane.dump", "plane-db", ("plane-api", "plane-worker", "plane-beat")),
     # TS.1 (Prefect): PgPart("prefect.dump", "postgres", ("prefect-server", "prefect-worker"), "prefect"),
 )
@@ -178,6 +184,8 @@ for name in BACKENDS:
 clock = settings.demo_now.isoformat() if settings.demo_now else None
 print(json.dumps({"counts": counts, "demo_now": clock}))
 """
+# René answers on the loopback entry point without the sign-in (ADR-122): the scripts act there as `local`
+OPS_PORT = {"copilot.localhost": 8081}
 HTTP_CHECKS = (  # (label, Host header, path), through Traefik like `make status`
     ("copilot api", "copilot.localhost", "/api/health/live"),
     ("copilot web", "copilot.localhost", "/"),
@@ -387,9 +395,9 @@ def http(
     if put is not None:
         headers["Content-Type"] = "application/json"
         data = json.dumps(put).encode()
-    req = urllib.request.Request(
-        f"http://127.0.0.1{path}", data=data, headers=headers, method="PUT" if put is not None else "GET"
-    )
+    port = OPS_PORT.get(host, 80)
+    method = "PUT" if put is not None else "GET"
+    req = urllib.request.Request(f"http://127.0.0.1:{port}{path}", data=data, headers=headers, method=method)
     deadline = time.monotonic() + patience_s
     while True:
         try:
@@ -466,8 +474,34 @@ def helper(config: Config, volume: str, *cmd: str, read_only: bool) -> list[str]
 
 
 def dump_pg(part: PgPart, dest: Path) -> None:
-    script = f'pg_dump -U "$POSTGRES_USER" -d {part.database} -Fc'
+    empty = "".join(f" --exclude-table-data={table}" for table in part.without_rows)
+    script = f'pg_dump -U "$POSTGRES_USER" -d {part.database} -Fc{empty}'
     compose("exec", "-T", part.service, "sh", "-c", script, into=dest)
+
+
+ACCOUNTS = "auth_account"  # the sign-in's accounts (ADR-122): kept across a reset
+HAS_ACCOUNTS_SQL = f"select to_json(to_regclass('{ACCOUNTS}') is not null)"
+
+
+def save_accounts(dest: Path) -> bool:
+    """The accounts of the moment, rows only; False when the database has no such table yet (before 0035)."""
+    if not psql_json("postgres", HAS_ACCOUNTS_SQL):
+        return False
+    script = f'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc --data-only -t {ACCOUNTS}'
+    compose("exec", "-T", "postgres", "sh", "-c", script, into=dest)
+    return True
+
+
+def put_accounts_back(source: Path) -> bool:
+    """Over the bake's accounts (their sessions go with them); False when the bake predates the table."""
+    if not psql_json("postgres", HAS_ACCOUNTS_SQL):
+        return False
+    clear = f'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -qv ON_ERROR_STOP=1 -c "TRUNCATE {ACCOUNTS} CASCADE"'
+    load = 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --data-only --exit-on-error --single-transaction'
+    serial = f"SELECT setval(pg_get_serial_sequence('{ACCOUNTS}', 'id'), coalesce(max(id), 0) + 1, false)"
+    bump = f'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -qv ON_ERROR_STOP=1 -c "{serial} FROM {ACCOUNTS}"'
+    compose("exec", "-T", "postgres", "sh", "-c", f"{clear} && {load} && {bump}", source=source)
+    return True
 
 
 def restore_pg(part: PgPart, source: Path) -> None:
@@ -579,6 +613,9 @@ def reset(force: bool) -> int:
     print(f"  {since} graph run(s) made since the bake will be discarded")
     config = compose_config()
 
+    accounts = DEMO_DIR / "accounts.dump"  # the accounts of the moment, put back over the bake's
+    with step("keep the sign-in's accounts (ADR-122)"):
+        kept = save_accounts(accounts)
     stopped = sorted({c for p in PG_PARTS for c in p.clients} | {v.writer for v in VOLUME_PARTS})
     with step(f"stop {' '.join(stopped)}"):
         compose("stop", *stopped)
@@ -586,6 +623,11 @@ def reset(force: bool) -> int:
         for pg in PG_PARTS:
             with step(f"restore {pg.file} into {pg.service} (drop, create, pg_restore)"):
                 restore_pg(pg, folder / pg.file)
+        if kept:
+            with step("put the accounts back, sign everyone out"):
+                if not put_accounts_back(accounts):
+                    print("  the bake predates the sign-in's tables: `make migrate` makes the .env accounts")
+            accounts.unlink(missing_ok=True)
         for vol in VOLUME_PARTS:
             with step(f"restore volume {vol.volume} from {vol.file}"):
                 restore_volume(config, vol, folder / vol.file)

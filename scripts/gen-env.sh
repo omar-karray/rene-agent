@@ -37,6 +37,19 @@ while grep -q '=<generated>$' .env; do
 done
 echo "generated ${count} secret(s)"
 
+# Passwords a person types (René's sign-in, ADR-122): 20 characters, not 64
+passwords=0
+while grep -q '=<generated-password>$' .env; do
+  key=$(grep -m1 '=<generated-password>$' .env | cut -d= -f1)
+  secret=$(openssl rand -hex 10)
+  sed -i.bak "s|^${key}=<generated-password>$|${key}=${secret}|" .env && rm -f .env.bak
+  passwords=$((passwords + 1))
+done
+[[ $passwords -gt 0 ]] && echo "generated ${passwords} sign-in password(s)"
+# never printed: where to read them
+echo "René's sign-in (http://copilot.localhost): AUTH_ADMIN_USERNAME / AUTH_ADMIN_PASSWORD and" \
+  "AUTH_REVIEWER_USERNAME / AUTH_REVIEWER_PASSWORD in .env (accounts created by \`make migrate\`)"
+
 # PLANE_API_KEY / PLANE_WEBHOOK_SECRET are filled by `make bootstrap`; DEMO_NOW empty means the real clock;
 # EMBEDDINGS_URL / EMBEDDINGS_API_KEY empty mean the self-hosted LLM's server and key (ADR-078).
 missing=$(grep -E '^[A-Z0-9_]+=$' .env \

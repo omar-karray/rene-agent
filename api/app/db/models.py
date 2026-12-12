@@ -401,6 +401,22 @@ class BugStatus(StrEnum):
     WONT_FIX = "wont_fix"  # « ne sera pas corrigé »: her reason is in the change log
 
 
+class AuthGroup(StrEnum):
+    """Who an account is (0035, ADR-122): the gate passes it as `Remote-Groups` (`app/activity/roles.py`)."""
+
+    ADMINS = "admins"  # acts everywhere, the Traefik dashboard included
+    REVIEWERS = "reviewers"  # reads the console, uses the product, Plane and Mailpit (ADR-107)
+
+
+class AttemptOutcome(StrEnum):
+    """What became of one sign-in attempt (0035, ADR-122): the regulation counts the `invalid` ones."""
+
+    OK = "ok"
+    INVALID = "invalid"  # wrong password, unknown or disabled account: one answer for all three
+    LOCKED = "locked"  # refused unchecked: the account is locked (five failures in ten minutes)
+    THROTTLED = "throttled"  # refused unchecked: too many failures from that address
+
+
 def choice(enum: type[StrEnum], name: str) -> Enum:
     """A closed vocabulary: VARCHAR + CHECK named `ck_<table>_<name>`, holding the enum's values."""
     return Enum(
@@ -1113,3 +1129,56 @@ class CatalogModel(Base):
     enabled: Mapped[bool] = mapped_column(server_default="true")
     verified_at: Mapped[datetime | None]
     verification: Mapped[dict[str, Any] | None]  # the probe's steps, replies and outcome
+
+
+class AuthAccount(Base):
+    """A person who may sign in to René (0035, ADR-122): managed by `python -m app.auth.accounts`, never by a
+    screen. `password_hash` is an argon2id PHC string (`$argon2id$v=19$m=…`): Authelia's own digests verify
+    as they are, so an imported users file keeps every password. `disabled`: refused at sign-in, no
+    session."""
+
+    __tablename__ = "auth_account"
+    __table_args__ = (
+        CheckConstraint(r"username ~ '^[A-Za-z0-9._@-]{1,64}$'", name="username"),  # no comma: a header value
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    username: Mapped[str] = mapped_column(String(64), unique=True)
+    display_name: Mapped[str | None] = mapped_column(String(128))
+    email: Mapped[str | None] = mapped_column(String(254), unique=True)
+    group_name: Mapped[AuthGroup] = mapped_column(choice(AuthGroup, "group_name"))
+    password_hash: Mapped[str] = mapped_column(Text)
+    disabled: Mapped[bool] = mapped_column(server_default=false())
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class AuthSession(Base):
+    """A signed-in browser (0035, ADR-122): the cookie's random token is never stored, only its SHA-256, the
+    primary key the gate looks up on every request. `expires_at`: the absolute end (12 h, or 30 days with
+    « rester connecté »); `last_seen_at`: the inactivity clock (2 h, not applied to a remembered session),
+    written at most once a minute. Signing out deletes the row; disabling the account deletes them all."""
+
+    __tablename__ = "auth_session"
+    __table_args__ = (Index(None, "account_id"), Index(None, "expires_at"))
+
+    token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)  # hex SHA-256 of the cookie's token
+    account_id: Mapped[int] = mapped_column(ForeignKey("auth_account.id", ondelete="CASCADE"))
+    remember: Mapped[bool] = mapped_column(server_default=false())
+    created_at: Mapped[datetime]
+    last_seen_at: Mapped[datetime]
+    expires_at: Mapped[datetime]
+
+
+class AuthAttempt(Base):
+    """One sign-in attempt (0035, ADR-122): what the regulation counts (per account, per address) and what
+    `infra/prod/auth-activity.sh` reads. `username` is the account's name when one matched, else what was
+    typed (cleaned, cut to 64): unknown names are counted, and locked, the same way."""
+
+    __tablename__ = "auth_attempt"
+    __table_args__ = (Index(None, "username", "at"), Index(None, "address", "at"), Index(None, "at"))
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    at: Mapped[datetime]
+    username: Mapped[str] = mapped_column(String(64))
+    address: Mapped[str] = mapped_column(String(64))  # the client's IP as Traefik saw it; "" when unknown
+    outcome: Mapped[AttemptOutcome] = mapped_column(choice(AttemptOutcome, "outcome"))

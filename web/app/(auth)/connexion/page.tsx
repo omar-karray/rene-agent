@@ -10,15 +10,17 @@ export const metadata: Metadata = { title: pageTitle(fr.auth.title), robots: { i
 const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
 
 /**
- * René's sign-in, `/connexion` (UI only). `?state=` opens a view (error, locked, loading, expired, signed-out,
- * denied) so each can be seen; `?rd=` is where the person was going (Authelia's name for it), kept only as a path of
- * this site. Both are read at request time, inside a Suspense boundary (Cache Components).
+ * René's sign-in, `/connexion` (ADR-122). `?state=` opens a view (error, locked, loading, expired, signed-out,
+ * denied): the gate and the web send people to `expired`, a sign-out to `signed-out`, the others can be opened to be
+ * seen; `?rd=` is where the person was going: shown only as a path of this site, sent as it came to the API, which
+ * keeps it only when it names one of our addresses. Both are read at request time, inside a Suspense boundary
+ * (Cache Components).
  */
 export default function Page({ searchParams }: PageProps<"/connexion">) {
   return (
     <Suspense fallback={null}>
       {searchParams.then((query) => (
-        <ReneSignIn view={parseView(first(query.state))} returnTo={safeReturnPath(first(query.rd))} />
+        <ReneSignIn view={parseView(first(query.state))} returnTo={safeReturnPath(first(query.rd))} rd={first(query.rd) ?? null} />
       ))}
     </Suspense>
   );

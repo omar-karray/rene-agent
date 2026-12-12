@@ -2107,18 +2107,16 @@ export const fr = {
   },
   /*
    * The sign-in (app/(auth)/connexion, the auth kit's screen with the product's name and words): the name as a wordmark, its
-   * line, the form, and the fiction notice at the foot. UI only for now: the gate (Authelia) plugs in later.
+   * line, the form, and the fiction notice at the foot. The form posts to the product's own sign-in (ADR-122, lib/auth).
    */
   auth: {
     title: "Connexion",
-    tagline: "le copilote des Product Owners de Cadenza",
+    tagline: BRAND.role.fr, // the line under the name (lib/brand.ts)
     fiction: "Cadenza est un éditeur SaaS fictif.",
     signIn: {
       form: "Connexion",
       username: "Identifiant ou e-mail",
       password: "Mot de passe",
-      show: "Afficher",
-      hide: "Masquer",
       showLabel: "Afficher le mot de passe",
       hideLabel: "Masquer le mot de passe",
       forgot: "Mot de passe oublié ?",

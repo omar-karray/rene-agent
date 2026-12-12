@@ -26,7 +26,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 MIN_MEMORY_GB = 12  # Plane + our stack; 16 GB recommended
 URLS = [  # (label, Host header, path): everything goes through Traefik on 127.0.0.1:80
-    ("René UI", "copilot.localhost", "/"),
+    ("René UI", "copilot.localhost", "/"),  # a 302 to /connexion when signed out (ADR-122)
+    ("René, no sign-in", "copilot.localhost:8081", "/api/health"),  # the scripts' loopback entry
     ("René API", "copilot.localhost", "/api/health/live"),
     ("Dev console", "copilot.localhost", "/console"),
     ("Mailpit", "mail.localhost", "/"),
@@ -148,7 +149,8 @@ def probe(host: str, path: str) -> int:
         def redirect_request(self, *args, **kwargs):  # type: ignore[no-untyped-def]
             return None  # a redirect (e.g. to a sign-in page) already proves the route works
 
-    req = urllib.request.Request(f"http://127.0.0.1{path}", headers={"Host": host})
+    name, _, port = host.partition(":")
+    req = urllib.request.Request(f"http://127.0.0.1:{port or 80}{path}", headers={"Host": name})
     try:
         with urllib.request.build_opener(NoRedirect).open(req, timeout=5) as resp:
             return resp.status

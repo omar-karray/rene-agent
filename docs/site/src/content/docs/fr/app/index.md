@@ -69,7 +69,7 @@ L'en-tête est le même sur chaque écran, de gauche à droite :
 - **L'engrenage**, nommé « Réglages », ouvre l'écran des réglages.
 - **Le menu de langue**, « Langue », avec « Français » et « English ».
 - **Le menu de thème**, « Thème », avec « Clair », « Sombre » et « Système » (suivre l'ordinateur).
-- **Le menu du compte**, un avatar tout à droite. Connecté, il affiche les initiales de la personne et se nomme « Ouvrir le menu du compte (&lt;nom&gt;) ». Il ouvre le nom de la personne, son adresse e-mail et son rôle (« Administrateur » ou « Relecteur »), puis « Réglages » et « Se déconnecter ». Sur une machine sans connexion, il affiche une icône de personne et ouvre « Session locale », sans déconnexion. Le menu du compte est décrit dans [Réglages et état du système](/fr/app/settings/#les-menus-de-len-tête).
+- **Le menu du compte**, un avatar tout à droite. Connecté, il affiche les initiales de la personne et se nomme « Ouvrir le menu du compte (&lt;nom&gt;) ». Il ouvre le nom de la personne, son adresse e-mail et son rôle (« Administrateur » ou « Relecteur »), puis « Réglages » et « Se déconnecter ». Sur une machine sans connexion, il affiche une icône de personne et ouvre « Session locale » ; son « Se déconnecter » ouvre un aperçu de la page de connexion de René. Le menu du compte est décrit dans [Réglages et état du système](/fr/app/settings/#les-menus-de-len-tête).
 
 L'en-tête reste en haut pendant le défilement. Chaque écran se termine par une ligne de pied de page qui crédite l'auteur du produit. Les menus sont décrits sur [Réglages et état du système](/fr/app/settings/).
 
