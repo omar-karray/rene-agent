@@ -202,8 +202,8 @@ export function ChatThread({
       >
         {laid.length === 0 && !running ? (
           <div className="flex flex-col gap-4 pt-1">
-            {/* René's entrance on the empty conversation: played once as it shows, then at rest */}
-            <ReneHero name={t.chat.title} tagline={t.chat.heroLine} size={48} className="pt-3 pb-1" />
+            {/* René on the empty new conversation: the four turns into the eight (`intro-turn`), once, then at rest */}
+            <ReneHero intro="turn" name={t.chat.title} tagline={t.chat.heroLine} size={40} className="pt-3 pb-1" />
             <p className="text-sm leading-relaxed text-muted-foreground">{t.chat.intro}</p>
             <div className="flex flex-col gap-1.5">
               <p className="text-xs font-medium text-muted-foreground">{t.chat.starters.title}</p>

@@ -11,7 +11,7 @@ import {
   type PointerEvent,
 } from "react";
 import { GripVertical, Maximize2, MessageSquarePlus, Minimize2, Minus, PanelLeft, PictureInPicture2 } from "lucide-react";
-import { ReneMark } from "@/components/kit/rene-mark";
+import { ReneMark, useReneHover } from "@/components/kit/rene-mark";
 import { useLocale } from "@/components/locale";
 import { Button } from "@/components/ui/button";
 import type { Dictionary } from "@/lib/i18n/fr";
@@ -421,6 +421,8 @@ const DRAG_THRESHOLD = 4; // px a pointer travels before a press on the pill bec
  * its shortcut, or « René · <title> » once a conversation is going (the title cut to the pill's width, whole on hover),
  * so the PO sees which conversation the pill reopens; while a turn streams, « Réponse en cours… » with a pulsing violet dot; with an answer unread,
  * « Nouvelle réponse » and a dot. A press that moves less than `DRAG_THRESHOLD` is a click: it opens the window.
+ * René's four plays the wave while a turn streams, and the hover wave while a mouse is over the pill (the owner's
+ * picks, 2026-12-12: `waiting-small-wave`, `extra-hover-wave`).
  */
 function Launcher({ t, size, onSize }: { t: Dictionary; size: Size; onSize: (size: Size) => void }) {
   const chat = useChat();
@@ -429,6 +431,7 @@ function Launcher({ t, size, onSize }: { t: Dictionary; size: Size; onSize: (siz
   const view = useViewport();
   const dragged = useRef(false);
   const [dragging, setDragging] = useState(false);
+  const pointer = useReneHover(); // a mouse over the pill: René's four plays the hover wave
   const launcher = chat?.launcher;
   const title = useThreadTitle(chat?.assistant.threadId ?? null);
   useLayoutEffect(() => {
@@ -485,6 +488,7 @@ function Launcher({ t, size, onSize }: { t: Dictionary; size: Size; onSize: (siz
         else setMode("open");
       }}
       onKeyDown={moveByKey}
+      {...pointer.bind}
       aria-expanded={false}
       aria-controls="chat-window"
       aria-label={[t.chat.open, title, state].filter(Boolean).join(" · ")}
@@ -501,7 +505,8 @@ function Launcher({ t, size, onSize }: { t: Dictionary; size: Size; onSize: (siz
           : "transition-[box-shadow,transform] hover:-translate-y-px motion-reduce:transition-none motion-reduce:hover:translate-y-0",
       )}
     >
-      <ReneMark size={16} motion={running ? "working" : "rest"} />
+      {/* the four plays the wave while a reply streams, the hover wave under a mouse; each rests on its cycle's end */}
+      <ReneMark size={16} motion={running ? "working" : "rest"} hover={pointer.hover} />
       {!state && title ? (
         <span aria-live="off" className="flex min-w-0 items-center gap-1.5">
           <span className="shrink-0 font-semibold">{t.chat.title}</span>

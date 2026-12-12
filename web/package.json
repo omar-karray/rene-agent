@@ -8,7 +8,7 @@
     "start": "next start",
     "lint": "eslint && node scripts/i18n-unused.mjs",
     "typecheck": "next typegen && tsc --noEmit",
-    "test": "node --no-warnings --test lib/*.test.ts && node --no-warnings --import ./scripts/tsx-register.mjs --test \"components/kit/**/*.test.ts\" \"components/kit/**/*.test.tsx\" \"components/bench/**/*.test.ts\" \"components/bench/**/*.test.tsx\" \"app/console/bench/**/*.test.tsx\""
+    "test": "node --no-warnings --test lib/*.test.ts && node --no-warnings --import ./scripts/tsx-register.mjs --test \"components/kit/**/*.test.ts\" \"components/kit/**/*.test.tsx\" \"components/auth/**/*.test.tsx\" \"components/bench/**/*.test.ts\" \"components/bench/**/*.test.tsx\" \"app/console/bench/**/*.test.tsx\""
   },
   "dependencies": {
     "@tanstack/react-query": "^5.108.4",

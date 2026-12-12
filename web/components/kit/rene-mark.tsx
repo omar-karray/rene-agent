@@ -1,79 +1,40 @@
-import type { CSSProperties } from "react";
+"use client";
+
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type PointerEvent } from "react";
 import { cn } from "@/lib/utils";
+import { EIGHT, EIGHT_FROM_PX, FOUR, petalStyle } from "./rene-geometry";
+import { finishLoops, loopsSettled, loopStart, resumeLoops, stepLoop } from "./rene-loop";
 
 /*
- * René's mark (owner's pick, 2026-12-11: « Even 3.2, thin »; the port spec is brand/motion/SPEC.md). Petals are vesicas,
- * two circular arcs of one radius from a base on an inner circle (r 0.26) to a tip on the outer one (r 1):
- * - the eight (24 px and up): eight petals, one every 45°, length 3.2 × width, in a 0 0 64 64 box;
- * - the four (20 px and below): the four diagonals at 2.6 × width, fitted to their own 0 0 24 24 box, so they read as
- *   four leaves at 12 px and not as an ×.
- * Every motion is a scale of a petal about its own base (or an opacity), so every frame stays two arcs. The keyframes
- * live in globals.css (« René's mark »), with `transform-box: view-box` so each petal's origin reads in box units.
+ * René's mark as inline SVG: the eight from 24 px, the four below (rene-geometry.ts), at rest or playing its state's
+ * loop. The owner's sealed set (2026-12-12; the ids are variants.json's) lives in globals.css, « René's mark »:
+ * - the eight, working or waiting: `waiting-b` (ease + stagger, 3.6 s a turn), `.rene-think-b`;
+ * - the four, working or waiting: the slow wave (`waiting-small-wave`, 2 s a turn), `.rene-wave`;
+ * - the four in the chat launcher, hovered: `extra-hover-wave`, the same wave from rest (`hover`, `useReneHover`);
+ * - the four once beside « Envoyée dans Plane »: `extra-sent`, `.rene-sent` (`ReneSent`).
+ * Back to rest, the loop finishes the cycle it is in (rene-loop.ts): no petal snaps. Asked again before it ends, the
+ * same loop carries on where it is.
  */
 
 /** What the mark says: at rest, René working (reading, thinking, writing), René waiting on the PO. */
 export type ReneMotion = "rest" | "working" | "waiting";
 
 /**
- * The loop each state plays on the eight (globals.css): G · relay with a soft landing for work, B · ease + stagger for
- * the wait. The owner has not confirmed the split: swapping is one word here. The four always plays the slow wave (a
- * trade at 12 px reads as a flicker).
+ * Each state's loop, on the eight and on the four. Working and waiting play the same today (the owner's picks); both
+ * names stay because they mean different things, and the owner may split them: that is one line here.
  */
-const EIGHT_LOOP: Record<Exclude<ReneMotion, "rest">, string> = {
-  working: "rene-think-g",
-  waiting: "rene-think-b",
-};
-const FOUR_LOOP = "rene-wave";
-
-/** Below this size the mark is the four. */
-export const EIGHT_FROM_PX = 24;
-
-export type Petal = {
-  /** `cross` / `diag` on the eight (which group trades), `pa` / `pb` on the four (opposite pairs). */
-  group: "cross" | "diag" | "pa" | "pb";
-  /** Its index in its group, clockwise from the top: the stagger's and the wave's step (`--k`). */
-  k: number;
-  /** Its base, the point it scales about, in box units. */
-  origin: readonly [number, number];
-  d: string;
+const LOOPS: Record<Exclude<ReneMotion, "rest">, { eight: string; four: string }> = {
+  working: { eight: "rene-think-b", four: "rene-wave" },
+  waiting: { eight: "rene-think-b", four: "rene-wave" },
 };
 
-const f3 = (n: number) => n.toFixed(3);
+/** The launcher's hover (`extra-hover-wave`): the wave from rest, on the four, while `rene-play` is on. */
+const HOVER_LOOP = "rene-hover-wave rene-play";
 
-/** One petal of length `L` and ratio `q`, from `base` to `tip`: `M base A ρ ρ 0 0 1 tip A ρ ρ 0 0 1 base Z`. */
-function vesica(base: readonly [number, number], tip: readonly [number, number], L: number, q: number): string {
-  const h = L / (2 * q);
-  const rho = f3(((L * L) / 4 + h * h) / (2 * h));
-  const B = `${f3(base[0])} ${f3(base[1])}`;
-  return `M${B}A${rho} ${rho} 0 0 1 ${f3(tip[0])} ${f3(tip[1])}A${rho} ${rho} 0 0 1 ${B}Z`;
-}
-
-/** Petals at `angles` (degrees, 0° right, clockwise) about centre `c`, outer radius `R`, inner 0.26 R, ratio `q`. */
-function ring(c: number, R: number, q: number, angles: readonly number[], groups: (i: number) => Petal["group"]): Petal[] {
-  const r0 = 0.26;
-  const L = (1 - r0) * R;
-  return angles.map((deg, i) => {
-    const a = (deg * Math.PI) / 180;
-    const base = [c + r0 * R * Math.cos(a), c + r0 * R * Math.sin(a)] as const;
-    const tip = [c + R * Math.cos(a), c + R * Math.sin(a)] as const;
-    const origin = [Number(f3(base[0])), Number(f3(base[1]))] as const;
-    return { group: groups(i), k: 0, origin, d: vesica(base, tip, L, q) };
-  });
-}
-
-/** The eight in 0 0 64 64: petal 0 up, clockwise; cross petals (0, 2, 4, 6) and diagonals (1, 3, 5, 7) get k 0…3. */
-export const EIGHT: readonly Petal[] = ring(32, 30, 3.2, [270, 315, 0, 45, 90, 135, 180, 225], (i) =>
-  i % 2 ? "diag" : "cross",
-).map((p, i) => ({ ...p, k: Math.floor(i / 2) }));
-
-/** The four in 0 0 24 24 (margin 1): top-right, bottom-right, bottom-left, top-left; k 0…3 for the wave. */
-export const FOUR: readonly Petal[] = ring(12, 11 * Math.SQRT2, 2.6, [315, 45, 135, 225], (i) => (i % 2 ? "pb" : "pa")).map(
-  (p, i) => ({ ...p, k: i }),
-);
-
-/** The petal's own style: its base as the transform origin (box units) and its step. */
-export function petalStyle(p: Petal): CSSProperties {
-  return { transformOrigin: `${p.origin[0]}px ${p.origin[1]}px`, ["--k" as string]: p.k };
+/** The class of the loop a motion plays at a size (or the hover's, at rest), or null at rest. */
+export function loopOf(motion: ReneMotion, size: number, hover = false): string | null {
+  if (motion !== "rest") return size >= EIGHT_FROM_PX ? LOOPS[motion].eight : LOOPS[motion].four;
+  return hover ? HOVER_LOOP : null;
 }
 
 export type ReneMarkProps = {
@@ -84,23 +45,48 @@ export type ReneMarkProps = {
   tone?: "ai" | "current";
   /** Its accessible name (`role="img"`); without one the mark is decorative, beside visible text. */
   label?: string;
+  /** The pointer is on its host (the chat launcher, `useReneHover`): the hover wave plays while the mark is at rest. */
+  hover?: boolean;
   className?: string;
 };
 
-/** René's mark as inline SVG: the eight or the four by size, at rest or with the loop of its state. */
-export function ReneMark({ size = 16, motion = "rest", tone = "ai", label, className }: ReneMarkProps) {
+/** René's mark: the eight or the four by size, at rest or with the loop of its state, stopping on a cycle's end. */
+export function ReneMark({ size = 16, motion = "rest", tone = "ai", label, hover = false, className }: ReneMarkProps) {
   const eight = size >= EIGHT_FROM_PX;
   const petals = eight ? EIGHT : FOUR;
-  const loop = motion === "rest" ? null : eight ? EIGHT_LOOP[motion] : FOUR_LOOP;
+  const want = loopOf(motion, size, hover);
+  const [loop, dispatch] = useReducer(stepLoop, want, loopStart);
+  const svg = useRef<SVGSVGElement>(null);
+  const wasStopping = useRef(false);
+
+  useEffect(() => dispatch({ type: "want", loop: want }), [want]);
+  useEffect(() => {
+    const el = svg.current;
+    if (loop.stopping) {
+      // back to rest: every petal finishes the cycle it is in; nothing running (less motion asked) rests at once
+      if (!el || finishLoops(el) === 0) dispatch({ type: "cycleEnd" });
+    } else if (wasStopping.current && el) {
+      resumeLoops(el); // asked again before the cycle ended: it loops on from where it is
+    }
+    wasStopping.current = loop.stopping;
+  }, [loop.stopping]);
+
   return (
     <svg
+      // a new take (the loop asked again while it was finishing) restarts its animations
+      key={loop.take}
+      ref={svg}
       viewBox={eight ? "0 0 64 64" : "0 0 24 24"}
       width={size}
       height={size}
       fill="currentColor"
       data-shape={eight ? "eight" : "four"}
       data-motion={motion}
-      className={cn("rene-mark shrink-0", tone === "ai" && "text-ai", loop, className)}
+      data-stopping={loop.stopping || undefined}
+      className={cn("rene-mark shrink-0", tone === "ai" && "text-ai", loop.playing, className)}
+      onAnimationEnd={(e) => {
+        if (loop.stopping && loopsSettled(e.currentTarget)) dispatch({ type: "cycleEnd" });
+      }}
       {...(label ? { role: "img", "aria-label": label } : { "aria-hidden": true })}
     >
       {petals.map((p) => (
@@ -116,4 +102,29 @@ export function ReneMark({ size = 16, motion = "rest", tone = "ai", label, class
  */
 export function ReneIcon({ className }: { className?: string; "aria-hidden"?: boolean }) {
   return <ReneMark size={16} tone="current" className={className} />;
+}
+
+/**
+ * Sent (`extra-sent`): the four's one settle pulse, all petals together (a nod, not work), played once as it shows,
+ * beside « Envoyée dans Plane ». Less motion asked: the still four.
+ */
+export function ReneSent({ size = 16, className }: { size?: number; className?: string }) {
+  return <ReneMark size={Math.min(size, EIGHT_FROM_PX - 1)} className={cn("rene-sent", className)} />;
+}
+
+/**
+ * The launcher's hover (`extra-hover-wave`, the port's `reneHover`): spread `bind` on the host, pass `hover` to its
+ * mark. A mouse only: a touch is a press, not a hover. Leaving lets the wave finish its pass (ReneMark's clean stop).
+ */
+export function useReneHover(): {
+  hover: boolean;
+  bind: { onPointerEnter: (e: PointerEvent) => void; onPointerLeave: () => void };
+} {
+  const [hover, setHover] = useState(false);
+  const onPointerEnter = useCallback((e: PointerEvent) => {
+    if (e.pointerType === "mouse") setHover(true);
+  }, []);
+  const onPointerLeave = useCallback(() => setHover(false), []);
+  const bind = useMemo(() => ({ onPointerEnter, onPointerLeave }), [onPointerEnter, onPointerLeave]);
+  return { hover, bind };
 }

@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, PencilLine, X } from "lucide-react";
 import { useT } from "@/components/locale";
 import { InfoChip } from "@/components/kit/info-chip";
+import { ReneSent } from "@/components/kit/rene-mark";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { invalidateAfterWrite } from "@/lib/changes";
@@ -165,7 +166,9 @@ export function StoryCard({ storyId }: { storyId: number }) {
         )}
       </footer>
       {outcome?.status === "pushed" && (
-        <p className="text-xs text-ok">
+        <p className="flex items-center gap-1.5 text-xs text-ok">
+          {/* René's four nods once as the story lands in Plane (`extra-sent`) */}
+          <ReneSent />
           {outcome.plane_ref ? s.pushed(outcome.plane_ref) : outcome.plane_issue_id ? s.pushedId(outcome.plane_issue_id) : null}
         </p>
       )}
