@@ -22,7 +22,7 @@ from typing import Any, cast
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.activity.log import stage
-from app.activity.roles import is_admin
+from app.activity.roles import is_admin_here
 from app.activity.scope import acting_user
 from app.core.llm import LLMRouter
 from app.domain.activity import NewEvent
@@ -87,7 +87,7 @@ def plug_console(router: LLMRouter | None = None) -> None:
             store=catalog_store(),
             router=(lambda: router) if router is not None else get_llm_router,
             secrets=SecretBox.from_env,
-            admin=is_admin,
+            admin=is_admin_here,
             usage=usage,
             env=os.environ,
             model_file_title="René's model file",

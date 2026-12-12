@@ -30,6 +30,9 @@ EXPOSE 8000
 HEALTHCHECK --interval=10s --timeout=3s --start-period=10s --retries=5 \
   CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/live', timeout=2)"
 
+# X-Forwarded-For (the client's address, the sign-in's throttle) is trusted from Traefik only: uvicorn reads the
+# sources from FORWARDED_ALLOW_IPS (docker-compose.yml sets it; this default: Docker's default bridge pools).
+ENV FORWARDED_ALLOW_IPS=172.16.0.0/12,192.168.0.0/16
+
 # Traefik strips /api before forwarding; root-path keeps /api/docs and OpenAPI links correct.
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--root-path", "/api", \
-     "--proxy-headers", "--forwarded-allow-ips", "*"]
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--root-path", "/api", "--proxy-headers"]

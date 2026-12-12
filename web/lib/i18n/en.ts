@@ -1861,14 +1861,12 @@ export const en = {
   },
   auth: {
     title: "Sign in",
-    tagline: "the Product Owners' copilot at Cadenza",
+    tagline: BRAND.role.en, // the line under the name (lib/brand.ts)
     fiction: "Cadenza is a fictional SaaS company.",
     signIn: {
       form: "Sign in",
       username: "Username or email",
       password: "Password",
-      show: "Show",
-      hide: "Hide",
       showLabel: "Show the password",
       hideLabel: "Hide the password",
       forgot: "Forgot password?",

@@ -5,7 +5,10 @@
 # Outside the stack: the self-hosted model server, LM Studio on the Mac mini today (LOCAL_LLM_URL), and the Mistral API.
 #
 # Traefik is the ONLY HTTP entry point (port 80, bound to 127.0.0.1). Services opt in with labels.
-#   http://copilot.localhost        René UI         (/api/* -> copilot-api, prefix stripped)
+#   http://copilot.localhost        René UI         (/api/* -> copilot-api, prefix stripped), behind René's sign-in
+#                                                    (ADR-122; AUTH_GATE=off in .env lifts it; accounts: .env)
+#   http://copilot.localhost:8081   René again, without the sign-in (the loopback `ops` entry point): scripts,
+#                                   `make e2e`, the read-only proxy, health checks; everyone is `ops`, an admin
 #   http://mail.localhost           Mailpit UI + API
 #   http://plane.localhost          Plane (-> plane-proxy, which routes Plane's own services)
 #   http://storage.localhost        Silo console (S3 API stays internal: http://silo:9000)
@@ -99,13 +102,21 @@ services:
       - --providers.docker=true
       - --providers.docker.exposedbydefault=false
       - --providers.docker.network=po-copilot_default
+      - --providers.file.filename=/etc/traefik/dynamic.yml
       - --entrypoints.web.address=:80
+      # every router: a client's `Remote-*` headers deleted first (René's gate, infra/traefik/dynamic.yml)
+      - --entrypoints.web.http.middlewares=remote-strip@file
+      # loopback, no gate: René as `ops` (an admin) for scripts and health checks (production's `ops`, ADR-071)
+      - --entrypoints.ops.address=:8081
+      - --entrypoints.ops.http.middlewares=remote-strip@file,ops-identity@file
       - --api.dashboard=true
       - --ping=true
       - --log.level=INFO
       - --accesslog=true
-    ports: ["127.0.0.1:80:80"]
-    volumes: ["/var/run/docker.sock:/var/run/docker.sock:ro"]
+    ports: ["127.0.0.1:80:80", "127.0.0.1:8081:8081"]
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ./infra/traefik/dynamic.yml:/etc/traefik/dynamic.yml:ro
     healthcheck:
       test: ["CMD", "traefik", "healthcheck", "--ping"]
       interval: 10s
@@ -213,6 +224,13 @@ services:
       CLOSE_DEAD_RUNS_ON_START: "true"
       SMTP_HOST: mailpit
       SMTP_PORT: "1025"
+      # the .env's sign-in passwords stay out of the API's environment: `make migrate` hands them to
+      # `accounts ensure-env` on its stdin (ADR-122 review, 2026-12-12)
+      AUTH_ADMIN_PASSWORD: ""
+      AUTH_REVIEWER_PASSWORD: ""
+      # uvicorn trusts X-Forwarded-For (the client's address: the sign-in's throttle) from these sources only:
+      # Docker's default bridge pools, where Traefik is. Narrow it to the stack network's subnet when it is fixed.
+      FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-172.16.0.0/12,192.168.0.0/16}
     depends_on:
       postgres: { condition: service_healthy }
       mailpit: { condition: service_healthy }
@@ -232,8 +250,19 @@ services:
     labels:
       - traefik.enable=true
       - *traefik-net
+      # behind René's sign-in (ADR-122): the gate first, on the address as the browser sent it, then the prefix
+      - traefik.http.routers.copilot-api-pub.rule=Host(`copilot.localhost`) && PathPrefix(`/api`)
+      - traefik.http.routers.copilot-api-pub.entrypoints=web
+      - traefik.http.routers.copilot-api-pub.middlewares=rene-gate@file,copilot-api-strip
+      - traefik.http.routers.copilot-api-pub.service=copilot-api
+      # the sign-in alone, rate-limited per address before the gate (infra/traefik/dynamic.yml `sign-in-rate`)
+      - traefik.http.routers.copilot-sign-in.rule=Host(`copilot.localhost`) && Path(`/api/auth/sign-in`)
+      - traefik.http.routers.copilot-sign-in.entrypoints=web
+      - traefik.http.routers.copilot-sign-in.middlewares=sign-in-rate@file,rene-gate@file,copilot-api-strip
+      - traefik.http.routers.copilot-sign-in.service=copilot-api
+      # the loopback `ops` entry point, no gate (scripts, health checks): `ops`, an admin
       - traefik.http.routers.copilot-api.rule=Host(`copilot.localhost`) && PathPrefix(`/api`)
-      - traefik.http.routers.copilot-api.entrypoints=web
+      - traefik.http.routers.copilot-api.entrypoints=ops
       - traefik.http.routers.copilot-api.middlewares=copilot-api-strip
       - traefik.http.middlewares.copilot-api-strip.stripprefix.prefixes=/api
       - traefik.http.routers.copilot-api.service=copilot-api
@@ -257,8 +286,13 @@ services:
     labels:
       - traefik.enable=true
       - *traefik-net
+      # behind René's sign-in (ADR-122); `copilot-web` below: the loopback `ops` entry point, no gate
+      - traefik.http.routers.copilot-web-pub.rule=Host(`copilot.localhost`)
+      - traefik.http.routers.copilot-web-pub.entrypoints=web
+      - traefik.http.routers.copilot-web-pub.middlewares=rene-gate@file
+      - traefik.http.routers.copilot-web-pub.service=copilot-web
       - traefik.http.routers.copilot-web.rule=Host(`copilot.localhost`)
-      - traefik.http.routers.copilot-web.entrypoints=web
+      - traefik.http.routers.copilot-web.entrypoints=ops
       - traefik.http.services.copilot-web.loadbalancer.server.port=3000
     restart: unless-stopped
 
