@@ -1,10 +1,13 @@
 /**
- * The Flux page's endpoints (T7.6), as copilot-api answers them: `GET /feed` (app/screens/feed.py),
- * `GET /backlog` (app/backlog/routes.py) and `GET /system/links` (app/platform/system.py, TU.10). Kept apart from lib/api.ts
- * and lib/product.ts so the page stays one self-contained addition; `request` is the shared client.
+ * The Flux page's endpoints (T7.6), as copilot-api answers them: `GET /feed`, `GET /feed/counts` (app/screens/feed.py),
+ * `PUT /feed/seen` (app/screens/seen.py), `GET /backlog` (app/backlog/routes.py) and `GET /system/links`
+ * (app/platform/system.py, TU.10). Kept apart from lib/api.ts and lib/product.ts so the page stays one self-contained
+ * addition; `request` is the shared client. The inbox's pure rules are in lib/flux-inbox.ts.
  */
-import { request } from "./api";
-import type { Channel, FeedbackKind, RequestKind, Segment, SentimentView } from "./product";
+import { ApiError, request } from "./api";
+import type { AnalysisState, FeedView, KindFilter } from "./flux-inbox";
+import type { Channel, RequestKind, Segment, SentimentView } from "./product";
+import type { FeedbackKind } from "./product";
 
 // ── GET /feed ───────────────────────────────────────────────────────────────────────────────────────
 
@@ -53,6 +56,8 @@ export type FeedItem = {
   status: FeedbackStatus;
   /** Another person's analysis session holds it now; never the reader themself. */
   claimed_by: string | null;
+  /** The acting person opened it (the « ouvert » mark): absent from an older API, read as not opened. */
+  seen?: boolean;
 };
 
 /** `new`: never read, or a need undecided; `partial`: a need « plus tard »; `excluded`: « hors analyse ». */
@@ -64,34 +69,92 @@ export type FeedPage = {
   total: number;
   /** "unavailable": Plane did not answer, links through comments and intake tickets are missing. */
   backlog: "ok" | "unavailable";
+  /** The demo clock (`DEMO_NOW`): what the rows' relative times count from. Absent from an older API. */
+  now?: string;
+};
+
+/** `GET /feed/counts`: each view and each value of the « Filtres » menu, under the filters (the view left out). */
+export type FeedCounts = {
+  views: Record<FeedView, number>;
+  facets: {
+    channel: Record<Channel, number>;
+    kind: Record<KindFilter, number>;
+    segment: Record<Segment, number>;
+    analysis: Record<AnalysisState, number>;
+    linked: { true: number; false: number };
+    in_plane: { true: number; false: number };
+    s1: number;
+  };
 };
 
 export const PERIODS = [7, 30, 90] as const;
 export type Period = (typeof PERIODS)[number];
 
 export type FeedFilters = {
+  /** The quick view (« À lire », « Tous »…): its own condition, combined with the rest. */
+  view: FeedView;
   q: string;
   channels: Channel[];
-  kind: FeedbackKind | null;
+  /** Any of them (a feedback counts under every kind it carries; « mixed »: both kinds at once). */
+  kinds: KindFilter[];
+  /** René's state, any of them. */
+  analysis: AnalysisState[];
+  segments: Segment[];
   days: Period | null;
+  /** Backs a request (true) or none (false); null: either. */
+  linked: boolean | null;
+  /** Leads to a work item in Plane (true) or not (false); null: either. */
+  inPlane: boolean | null;
+  /** Behind a bug request code triages S1. */
+  s1: boolean;
   /** A Plane work item: only the feedback behind it. */
   backlogItem: { id: string; ref: string } | null;
 };
 
-export const NO_FILTERS: FeedFilters = { q: "", channels: [], kind: null, days: null, backlogItem: null };
+export const NO_FILTERS: FeedFilters = {
+  view: "all",
+  q: "",
+  channels: [],
+  kinds: [],
+  analysis: [],
+  segments: [],
+  days: null,
+  linked: null,
+  inPlane: null,
+  s1: false,
+  backlogItem: null,
+};
 
 export const FEED_PAGE_SIZE = 30;
 
-function feedQuery(filters: FeedFilters, cursor: string | null): string {
-  const params = new URLSearchParams({ limit: String(FEED_PAGE_SIZE) });
+/** The filters as the query string both `/feed` and `/feed/counts` read (the view: `/feed` only). */
+function filterParams(filters: FeedFilters, params: URLSearchParams): URLSearchParams {
   const q = filters.q.trim();
   if (q) params.set("q", q);
   filters.channels.forEach((c) => params.append("channel", c));
-  if (filters.kind) params.set("kind", filters.kind);
+  filters.kinds.forEach((k) => params.append("kind", k));
+  filters.analysis.forEach((s) => params.append("analysis", s));
+  filters.segments.forEach((s) => params.append("segment", s));
   if (filters.days) params.set("days", String(filters.days));
+  if (filters.linked !== null) params.set("linked", String(filters.linked));
+  if (filters.inPlane !== null) params.set("in_plane", String(filters.inPlane));
+  if (filters.s1) params.set("s1", "true");
   if (filters.backlogItem) params.set("backlog_item", filters.backlogItem.id);
+  return params;
+}
+
+function feedQuery(filters: FeedFilters, cursor: string | null): string {
+  const params = filterParams(filters, new URLSearchParams({ limit: String(FEED_PAGE_SIZE) }));
+  if (filters.view !== "all") params.set("view", filters.view);
   if (cursor) params.set("cursor", cursor);
   return params.toString();
+}
+
+/** The counts' key: the filters without the view (one call per filter change, not per view). */
+export function countsKey(filters: FeedFilters): Partial<FeedFilters> {
+  const key: Partial<FeedFilters> = { ...filters };
+  delete key.view;
+  return key;
 }
 
 // ── GET /backlog ────────────────────────────────────────────────────────────────────────────────────
@@ -150,6 +213,18 @@ export const flux = {
   toolLinks: () => request<ToolLinks>("/system/links"),
   /** One page of the feed, newest first; `cursor` is the previous page's `next_cursor`. */
   feed: (filters: FeedFilters, cursor: string | null) => request<FeedPage>(`/feed?${feedQuery(filters, cursor)}`),
+  /** Each view and each value of the « Filtres » menu, counted under the filters (the view left out). */
+  counts: (filters: FeedFilters) => request<FeedCounts>(`/feed/counts?${filterParams(filters, new URLSearchParams())}`),
+  /** Marks feedback opened (`seen`) or not for the person acting (« Marquer comme non lu »); 100 ids at most. */
+  markSeen: async (ids: number[], seen: boolean): Promise<void> => {
+    const response = await fetch("/api/feed/seen", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ids, seen }),
+      cache: "no-store",
+    });
+    if (!response.ok) throw new ApiError(response.status, `HTTP ${response.status}`);
+  },
   /** The Plane project's work items, most backed first; `refresh` reads Plane again instead of the cache. */
   backlog: async (refresh = false): Promise<BacklogView> => {
     const body = await request<BacklogView | BacklogError>(refresh ? "/backlog?refresh=true" : "/backlog", {

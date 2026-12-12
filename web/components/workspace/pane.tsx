@@ -17,6 +17,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { INFO_CHIP } from "@/components/kit/info-chip";
+import { Kbd } from "@/components/kit/kbd";
 
 /*
  * One pane of a workspace (Flux's feed and backlog, the console's question workbench): a slim header that stays put
@@ -87,6 +88,8 @@ type Props = {
   scrolls?: boolean;
   /** Extra classes on the body. */
   bodyClassName?: string;
+  /** Under the body, outside its scroll (a list's key hints). */
+  footer?: ReactNode;
   children: ReactNode;
 };
 
@@ -111,6 +114,7 @@ export function Pane({
   scrollerRef,
   scrolls = true,
   bodyClassName,
+  footer,
   children,
 }: Props) {
   const [scrolled, setScrolled] = useState(false);
@@ -170,7 +174,7 @@ export function Pane({
                   </TooltipTrigger>
                   <TooltipContent side="bottom">
                     {labels.collapse(title)}
-                    {shortcut && <Kbd>{shortcut}</Kbd>}
+                    {shortcut && <Kbd inverted>{shortcut}</Kbd>}
                   </TooltipContent>
                 </Tooltip>
               )}
@@ -191,6 +195,7 @@ export function Pane({
         >
           {children}
         </div>
+        {footer}
       </div>
     </section>
   );
@@ -282,20 +287,8 @@ function Rail({
       </TooltipTrigger>
       <TooltipContent side={RAIL_TIP[side]}>
         {labels.expand(title)}
-        {shortcut && <Kbd>{shortcut}</Kbd>}
+        {shortcut && <Kbd inverted>{shortcut}</Kbd>}
       </TooltipContent>
     </Tooltip>
-  );
-}
-
-/** A key, in the tooltip's inverted colours. */
-function Kbd({ children }: { children: ReactNode }) {
-  return (
-    <kbd
-      data-slot="kbd"
-      className="ml-1 inline-flex h-4 min-w-4 items-center justify-center rounded bg-background/20 px-1 font-mono text-[10px]"
-    >
-      {children}
-    </kbd>
   );
 }

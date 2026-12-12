@@ -62,6 +62,8 @@ OPEN: dict[tuple[str, str], str] = {
     ),
     ("POST", "/flux/sample/send"): "product: the PO's reviewed fictional feedback, sent; one at a time",
     ("DELETE", "/flux/sample"): "product: the PO's fictional feedback discarded, nothing sent",
+    # Flux as the PO's inbox: a person marks what they opened, for themself only (`feedback_seen`)
+    ("PUT", "/feed/seen"): "product: the reader's own « ouvert » marks, no change to the analysis",
     ("POST", "/changes"): "product: a PO's change",
     ("POST", "/changes/preview"): "product: a change previewed, nothing written",
     ("POST", "/changes/{entry_id}/undo"): "product: a PO's undo",

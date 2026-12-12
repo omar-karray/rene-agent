@@ -129,6 +129,10 @@ NeedAside = Literal["later", "excluded"]
 # decided, « sans suite » included, or nothing to decide), `excluded` (« hors analyse »: the PO took the
 # whole feedback out, `feedback.excluded_at`, distinct from `reading_frozen_at`).
 FeedbackStatus = Literal["new", "partial", "analysed", "excluded"]
+# The same state as the Flux inbox filters it (René's marks R0, R1, R2, R3, R4): `new` split in two, `unread`
+# (never read) and `pending` (read, a need still to decide). Derived like the status
+# (`states.analysis_state`), and its SQL twin (`facts.analysis_condition`) filters and counts it.
+AnalysisState = Literal["unread", "pending", "partial", "analysed", "excluded"]
 # Code's triage of a bug (ADR-042, `prioritization/rules/triage.py`) and, since rev 2, the PO's override
 # beside it (LB, ADR-119). Stored: `request.po_severity`.
 Severity = Literal["S1", "S2", "S3"]
@@ -150,6 +154,7 @@ NEED_ORIGINS: tuple[NeedOrigin, ...] = get_args(NeedOrigin)
 NEED_STATUSES: tuple[NeedStatus, ...] = get_args(NeedStatus)
 NEED_ASIDES: tuple[NeedAside, ...] = get_args(NeedAside)
 FEEDBACK_STATUSES: tuple[FeedbackStatus, ...] = get_args(FeedbackStatus)
+ANALYSIS_STATES: tuple[AnalysisState, ...] = get_args(AnalysisState)
 SEVERITIES: tuple[Severity, ...] = get_args(Severity)
 BUG_STATUSES: tuple[BugStatus, ...] = get_args(BugStatus)
 BUG_LIVES: tuple[BugLife, ...] = get_args(BugLife)

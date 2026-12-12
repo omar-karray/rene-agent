@@ -6,6 +6,7 @@ cannot read the needs two ways:
 - `open_need()`: the SQL twin of `needs.is_open` (resolution NULL or requestable);
 - `counts_under(kinds)`: the feedback that count under one of `kinds` (`needs.feedback_kinds`): its own kind,
   or an open need of that kind. Flux's kind filter and René's `count_feedback` use it;
+- `holds_mixed()`: the SQL twin of `needs.is_mixed` (open needs of both kinds), Flux's `kind=mixed`;
 - `kind_rows(conditions)`: one row per (feedback, kind it counts under), for a split by kind that agrees with
   the filter (a mixed feedback is in both groups);
 - `request_needs` (rows): the needs placed in requests, by (request, feedback), for `needs.evidence_kind`;
@@ -50,6 +51,17 @@ def counts_under(kinds: Collection[FeedbackKind]) -> ColumnElement[bool]:
         return own
     holding = select(FeedbackNeed.feedback_id).where(open_need(), FeedbackNeed.kind.in_(by_need))
     return or_(own, Feedback.id.in_(holding))
+
+
+def holds_mixed() -> ColumnElement[bool]:
+    """`needs.is_mixed` in SQL: the feedback holds an open need of every need kind (a feature asked and a
+    defect reported at once)."""
+    return and_(
+        *(
+            Feedback.id.in_(select(FeedbackNeed.feedback_id).where(open_need(), FeedbackNeed.kind == need))
+            for need in FEEDBACK_KIND_OF_NEED
+        )
+    )
 
 
 def _feedback_kind_of_need() -> ColumnElement[Any]:

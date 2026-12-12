@@ -157,6 +157,12 @@ def build_triage(
     return [_view(bug, t, rules) for bug, t in found]
 
 
+def feedback_behind(views: list[TriageView], severity: Severity) -> frozenset[int]:
+    """The bug reports behind every bug request code triages at `severity` (Flux's « Derrière un bug S1 »):
+    the reports its severity reads (`reports`, rule 5), never a set-aside one."""
+    return frozenset(i for view in views if view.severity == severity for i in view.reports)
+
+
 # ── SQL ─────────────────────────────────────────────────────────────────────────────────────────────
 
 

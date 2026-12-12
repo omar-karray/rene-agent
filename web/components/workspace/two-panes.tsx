@@ -34,15 +34,46 @@ export type TwoPaneWorkspaceDef<P extends string> = {
   panes: PanePair<P>;
   limits: SplitLimits;
   store: LayoutStore<TwoPaneLayout<P>>;
+  /** The fold, kept for the visit only (`persistFold: false`); null: stored with the split, per browser. */
+  foldStore: LayoutStore<P | null> | null;
+};
+
+export type TwoPaneOptions = {
+  /**
+   * false: the split is stored per browser, the fold lasts only for the visit (sessionStorage), so every new visit
+   * opens both panes (Flux, owner's pick 2026-12-12). Default true: both per browser.
+   */
+  persistFold?: boolean;
+  /** An older key whose split the new one starts from (a key's shape changed). */
+  legacyKey?: string;
 };
 
 export function defineTwoPaneWorkspace<P extends string>(
   key: string,
   panes: PanePair<P>,
   limits: SplitLimits,
+  { persistFold = true, legacyKey }: TwoPaneOptions = {},
 ): TwoPaneWorkspaceDef<P> {
-  const store = createLayoutStore(key, (raw) => parseLayout(raw, panes, limits), defaultLayout<P>(limits));
-  return { panes, limits, store };
+  // Without a stored fold the split's key never holds one: an old key's fold is dropped as it is read.
+  const parse = (raw: string | null) => {
+    const layout = parseLayout(raw, panes, limits);
+    return persistFold ? layout : { ...layout, collapsed: null };
+  };
+  const store = createLayoutStore(key, parse, defaultLayout<P>(limits), { legacyKey });
+  const foldStore = persistFold
+    ? null
+    : createLayoutStore<P | null>(`${key}.fold`, (raw) => parseFold(raw, panes), null, { storage: "session" });
+  return { panes, limits, store, foldStore };
+}
+
+/** A visit's fold, read back: one of the panes, else none. */
+function parseFold<P extends string>(raw: string | null, panes: PanePair<P>): P | null {
+  try {
+    const value: unknown = raw === null ? null : JSON.parse(raw);
+    return panes.find((pane) => pane === value) ?? null;
+  } catch {
+    return null;
+  }
 }
 
 export type TwoPaneWorkspace<P extends string> = {
@@ -66,6 +97,8 @@ export type TwoPaneWorkspace<P extends string> = {
 export function useTwoPaneWorkspace<P extends string>(def: TwoPaneWorkspaceDef<P>): TwoPaneWorkspace<P> {
   const { read, write, useLayout } = def.store;
   const layout = useLayout();
+  const fold = useFold(def.foldStore);
+  const collapsed = def.foldStore ? fold : layout.collapsed;
   const wide = useMediaQuery(WIDE_QUERY, true);
   const [preview, setPreview] = useState<number | null>(null); // the split while dragging, stored on release
   const [animated, setAnimated] = useState(false);
@@ -73,24 +106,36 @@ export function useTwoPaneWorkspace<P extends string>(def: TwoPaneWorkspaceDef<P
     (split: number) => write({ ...read(), split: clampShare(def.limits, split) }),
     [read, write, def.limits],
   );
+  // The layout as it stands (the split, the fold wherever it is kept), and where a new one goes.
+  const current = useCallback(
+    (): TwoPaneLayout<P> => ({ ...read(), collapsed: def.foldStore ? def.foldStore.read() : read().collapsed }),
+    [read, def.foldStore],
+  );
+  const store = useCallback(
+    (next: TwoPaneLayout<P>) => {
+      if (def.foldStore) def.foldStore.write(next.collapsed);
+      else write(next);
+    },
+    [write, def.foldStore],
+  );
   const toggle = useCallback(
     (pane: P) => {
       setAnimated(true);
-      write(toggleFold(read(), pane));
+      store(toggleFold(current(), pane));
     },
-    [read, write],
+    [current, store],
   );
   const reveal = useCallback(
     (pane: P) => {
       setAnimated(true);
-      write(revealPane(read(), pane));
+      store(revealPane(current(), pane));
     },
-    [read, write],
+    [current, store],
   );
   return {
     def,
     wide,
-    collapsed: wide ? layout.collapsed : null,
+    collapsed: wide ? collapsed : null,
     split: preview ?? layout.split,
     preview,
     setPreview,
@@ -99,6 +144,12 @@ export function useTwoPaneWorkspace<P extends string>(def: TwoPaneWorkspaceDef<P
     reveal,
     animated,
   };
+}
+
+/** The visit's fold, as a hook (no store: none, the layout's own is read). */
+const NO_FOLD = { useLayout: () => null };
+function useFold<P extends string>(foldStore: LayoutStore<P | null> | null): P | null {
+  return (foldStore ?? NO_FOLD).useLayout();
 }
 
 /** What a pane's column needs to show its fold button and its rail. */
@@ -232,7 +283,8 @@ export function TwoPanes<P extends string>({
   );
 }
 
-function isTyping(target: EventTarget | null): boolean {
+/** Whether a key goes to a field the PO types in (an input, a list's choices): a screen's shortcuts stay out of it. */
+export function isTyping(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
   return (
     target.isContentEditable ||

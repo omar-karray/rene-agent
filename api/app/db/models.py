@@ -544,6 +544,21 @@ class Feedback(Base):
     excluded_at: Mapped[datetime | None]
 
 
+class FeedbackSeen(Base):
+    """A feedback one person has opened (Flux as the PO's inbox, 0036): the row is the « ouvert » mark, its
+    absence « non ouvert ». A person's reading state, not a change to the analysis: written by
+    `PUT /feed/seen` only (`app/screens/seen.py`), never by `/changes`, with no change-log line. `person`
+    is the acting user (`activity.scope.acting_user`, the same id ADR-116's claims hold); `seen_at` is the
+    project's clock (rule 13, `DEMO_NOW`), never the database's: hence no server default. Baked with the
+    demo state."""
+
+    __tablename__ = "feedback_seen"
+
+    person: Mapped[str] = mapped_column(String(64), primary_key=True)
+    feedback_id: Mapped[int] = mapped_column(ForeignKey("feedback.id", ondelete="CASCADE"), primary_key=True)
+    seen_at: Mapped[datetime]
+
+
 class FeedbackClaim(Base):
     """A feedback taken by one person's analysis session (rev 2, LU, 0027, ADR-116): two readers on one
     feedback would replace each other's needs (`analysis/reading/store.py`), so a session claims it first.
