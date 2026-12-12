@@ -132,6 +132,10 @@
   --ai: #6550c4;
   --ai-foreground: #ffffff;
   --ai-muted: #f5f3fd;
+  /* The band under the customer's words René cites (the feedback panel's quote marks): 15 % of the violet, 30 % while
+     its need is hovered. */
+  --ai-mark: color-mix(in oklab, var(--ai) 15%, transparent);
+  --ai-mark-strong: color-mix(in oklab, var(--ai) 30%, transparent);
   /* The PO's bubble, light: a cool grey one step off the white window (1.13:1), the foreground on it at 17.6:1. */
   --bubble-user: #f1f1f3;
   /* The generators' ink: Tailwind's amber 700, 5.0:1 on white and 4.7:1 on its tint (AA), white text on it at 5.0:1. */
@@ -221,6 +225,8 @@
   --ai: #a898f5;
   --ai-foreground: #15112b;
   --ai-muted: #1e1a30;
+  --ai-mark: color-mix(in oklab, var(--ai) 20%, transparent);
+  --ai-mark-strong: color-mix(in oklab, var(--ai) 35%, transparent);
   /* The PO's bubble, dark: two steps lighter than the window (1.28:1; #26262a, 1.23:1, read too faint without a border),
      the foreground on it at 12.3:1. */
   --bubble-user: #29292e;
@@ -629,6 +635,34 @@ html.pane-resizing-rows * {
   .chip-shimmer {
     animation: none;
     background-image: none;
+  }
+}
+
+/* The customer's words René cites, marked in the message (components/kit/panel/quote-mark.tsx): a violet band on the
+   lower 55 % of the line, the words in the text's own ink (they stay the customer's). Deeper while its need is hovered
+   or focused; at zero width until a live reading reaches its quote, then it grows (240 ms). */
+.quote-mark {
+  color: inherit;
+  background-color: transparent;
+  background-image: linear-gradient(var(--ai-mark), var(--ai-mark));
+  background-repeat: no-repeat;
+  background-position: 0 85%;
+  background-size: 100% 55%;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  transition:
+    background-size 240ms ease-out,
+    background-image 150ms ease-out;
+}
+.quote-mark[data-linked] {
+  background-image: linear-gradient(var(--ai-mark-strong), var(--ai-mark-strong));
+}
+.quote-mark[data-hidden] {
+  background-size: 0 55%;
+}
+@media (prefers-reduced-motion: reduce) {
+  .quote-mark {
+    transition: none;
   }
 }
 

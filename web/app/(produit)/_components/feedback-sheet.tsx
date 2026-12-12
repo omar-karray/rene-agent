@@ -18,11 +18,17 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, ArrowUpRight, Check, ChevronRight, Copy, X } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, Check, ChevronRight, Copy, ExternalLink, MoreHorizontal, X } from "lucide-react";
 import { useLocale } from "@/components/locale";
 import { ObjectKey } from "@/components/object-key";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { api, type FeedbackFilter } from "@/lib/api";
@@ -33,11 +39,13 @@ import { EVIDENCE_PAGE_SIZE, requestPath, useRequestDetail, useStoryDetail, useT
 import type { FeedbackItem, GeneratedBy, Quote } from "@/lib/product";
 import { cn } from "@/lib/utils";
 import type { WhatIf } from "../priorisation/use-plan";
+import { ReneIcon } from "@/components/kit/rene-mark";
 import { AiChip, AiText } from "./ai";
 import { useChat, useChatSelection } from "./chat/chat-context";
 import { ErrorNote } from "./error-note";
 import { EVIDENCE_ANCHOR, EvidencePanel, Pager } from "./evidence-panel";
-import { FeedbackFacts, type FluxBacklog } from "./feedback-detail";
+import { FeedbackBody, FeedbackSkeleton, type PageStatus } from "./feedback-detail";
+import type { FluxBacklog } from "./feedback-route";
 import { FadeRow } from "./fade-row";
 import { CHIP, PanelChip } from "./object-chip";
 import { ObjectHover } from "./object-hover";
@@ -46,6 +54,7 @@ import { StoryPanel } from "./story-detail";
 import { SignalBadge } from "./status";
 import { Num, SectionLabel } from "./text";
 import { ThemePanel } from "./theme-detail";
+import { useAnalyseFeedback, useFeedbackLive } from "./use-feedback-live";
 import { OnUrlSearch } from "./url-param";
 
 /*
@@ -105,6 +114,8 @@ export type SheetView =
 export type PanelPage = {
   /** Flux: a feedback's own backlog links (comments and Intake tickets included), shown in its panel. */
   feedbackBacklog?: (feedbackId: number) => FluxBacklog | undefined;
+  /** Flux: the feedback's analysis state as its row says it (partial, out, another person's session). */
+  feedbackStatus?: (feedbackId: number) => PageStatus | undefined;
   /**
    * Priorisation (and a request's page): the lens the plan is shown under, so a request's place and « Pourquoi ? »
    * follow it; on Priorisation, the page's what-if, which the request panel's « Simuler » fields feed.
@@ -367,7 +378,7 @@ export function FeedbackSheetProvider({ children }: { children: ReactNode }) {
             }}
             onKeyDown={loopFocus}
             style={dock ? { maxWidth: `min(36rem, calc(100vw - ${dock}px))` } : undefined}
-            className="w-full gap-0 p-0 shadow-xl data-[side=right]:sm:max-w-xl"
+            className="gap-0 p-0 shadow-xl data-[side=right]:w-full data-[side=right]:sm:max-w-xl"
           >
             {top && (
               <PanelPageContext.Provider value={page}>
@@ -714,6 +725,9 @@ function SheetBody({
             <ArrowUpRight aria-hidden />
           </HeaderButton>
         )}
+        {/* A feedback's actions. « Marquer comme non lu » (Flux spec § 0.1) takes its place before them once the PO's
+            seen mark exists (a table and a migration not approved yet): no button until then. */}
+        {view.kind === "feedback" && <FeedbackActions id={view.id} t={t} />}
         <HeaderButton label={p.close} onClick={onClose}>
           <X aria-hidden />
         </HeaderButton>
@@ -781,10 +795,53 @@ function HeaderButton({
   );
 }
 
+/**
+ * « Plus d'actions » on a feedback: René's analysis of it in the chat (« Analyser », or « Réanalyser » once read) and
+ * its page in the tool it came from. Read from the same query as the panel's body.
+ */
+function FeedbackActions({ id, t }: { id: number; t: Dictionary }) {
+  const ft = t.feedback;
+  const query = useQuery({ queryKey: ["feedback", id], queryFn: () => api.feedback(id) });
+  const analyse = useAnalyseFeedback(id);
+  const url = query.data?.source.url ?? null;
+  if (!query.data || (!analyse && !url)) return null;
+  return (
+    <DropdownMenu modal={false}>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" size="icon-sm" className="shrink-0" aria-label={ft.moreActions}>
+              <MoreHorizontal aria-hidden />
+            </Button>
+          </DropdownMenuTrigger>
+        </TooltipTrigger>
+        <TooltipContent>{ft.moreActions}</TooltipContent>
+      </Tooltip>
+      <DropdownMenuContent align="end">
+        {analyse && (
+          <DropdownMenuItem onSelect={analyse}>
+            <ReneIcon aria-hidden />
+            {query.data.analysed ? ft.reanalyse : ft.analyse}
+          </DropdownMenuItem>
+        )}
+        {url && (
+          <DropdownMenuItem asChild>
+            <a href={url} target="_blank" rel="noreferrer">
+              <ExternalLink aria-hidden />
+              {ft.openSource}
+            </a>
+          </DropdownMenuItem>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
 function FeedbackView({ id, locale, t }: { id: number; locale: Locale; t: Dictionary }) {
   const sheet = useFeedbackSheet();
   const page = usePanelPageContext();
   const query = useQuery({ queryKey: ["feedback", id], queryFn: () => api.feedback(id) });
+  const live = useFeedbackLive(id, query.data ? { analysed: query.data.analysed, dataAt: query.dataUpdatedAt } : null);
   // On Flux, « Voir dans le backlog » closes the panel, which covers the backlog column, and shows the item there.
   const flux = page?.feedbackBacklog?.(id);
   const backlog = useMemo<FluxBacklog | undefined>(
@@ -798,9 +855,9 @@ function FeedbackView({ id, locale, t }: { id: number; locale: Locale; t: Dictio
       },
     [flux, sheet],
   );
-  if (query.isPending) return <Skeleton className="h-72 w-full rounded-lg" />;
+  if (query.isPending) return <FeedbackSkeleton />;
   if (query.isError) return <ErrorNote error={query.error} byStatus={{ 404: t.feedback.notFound }} />;
-  return <FeedbackFacts feedback={query.data} backlog={backlog} locale={locale} t={t} />;
+  return <FeedbackBody feedback={query.data} live={live} page={page?.feedbackStatus?.(id)} backlog={backlog} locale={locale} t={t} />;
 }
 
 /**
