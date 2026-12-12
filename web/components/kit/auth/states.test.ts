@@ -23,7 +23,7 @@ test("a try clears the last line and waits; its answer sets the line and keeps t
   assert.deepEqual(sent, { arrival: "expired", outcome: null, loading: true });
   assert.deepEqual(answered(sent, { ok: false, reason: "invalid" }), { arrival: "expired", outcome: "error", loading: false });
   assert.deepEqual(answered(sent, { ok: false, reason: "locked" }), { arrival: "expired", outcome: "locked", loading: false });
-  assert.deepEqual(answered(sent, { ok: true }), { arrival: "expired", outcome: null, loading: false });
+  assert.deepEqual(answered(sent, { ok: true }), { arrival: "expired", outcome: null, loading: true }, "accepted: it waits while the host leaves");
 });
 
 test("the return path: a path of this site only", () => {

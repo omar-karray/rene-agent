@@ -4,7 +4,8 @@
 #   /srv/rene/                    RENE_ROOT (owner deployer, 750)
 #     shared/                     RENE_SHARED: what outlives a release
 #       .env                      the stack's environment, secrets included (600)
-#       authelia/users.yml        Authelia's users (600); authelia/secrets/* its three secrets (600)
+#       authelia/                 beta.1's users file and secrets: read once by deploy.sh's import (ADR-122), kept
+#                                 for a rollback to beta.1; removed by the owner in the release after the seal
 #       seed/review, seed/generated, evals/assistant/sets   written from the console (the golden sets
 #                                 among the sets: copied from each release by deploy.sh, read-only in the console)
 #       backups/{daily,weekly,pre-deploy,golden}/<label>/   backup.sh
@@ -19,9 +20,10 @@ RENE_SHARED=${RENE_SHARED:-$RENE_ROOT/shared}
 RENE_PROJECT=po-copilot # `name:` in docker-compose.yml: the volumes are po-copilot_<name>
 OPS_URL=http://127.0.0.1:8081 # Traefik's loopback `ops` entry point (compose.prod.yml)
 # the services that write the data a restore replaces (stopped while it is replaced)
-WRITERS=(copilot-web copilot-api plane-api plane-worker plane-beat mailpit silo authelia)
-# the volumes a backup archives (beside both databases): silo holds our bucket and Plane's `uploads`
-VOLUMES=(mailpitdata silodata copilot-storage authelia-data)
+WRITERS=(copilot-web copilot-api plane-api plane-worker plane-beat mailpit silo)
+# the volumes a backup archives (beside both databases): silo holds our bucket and Plane's `uploads`. The sign-in's
+# accounts, sessions and attempts are tables of René's database (ADR-122): in copilot.dump already.
+VOLUMES=(mailpitdata silodata copilot-storage)
 # stopped while their volume is copied (a server with files open: Mailpit's SQLite, silo's objects), seconds
 STOP_FOR_COPY=(mailpit silo)
 

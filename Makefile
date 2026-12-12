@@ -10,7 +10,7 @@ WAIT_TIMEOUT ?= 900
 env_value = $(shell grep -m1 '^$(1)=' .env 2>/dev/null | cut -d= -f2-)
 
 .DEFAULT_GOAL := help
-.PHONY: help setup release auth-activity auth-activity-help prereqs env bootstrap wait status doctor console llm-check secrets-rotate storage-check connectors-check pii-check \
+.PHONY: help user-add user-passwd user-unlock users setup release auth-activity auth-activity-help prereqs env bootstrap wait status doctor console llm-check secrets-rotate storage-check connectors-check pii-check \
         up down restart ps logs build \
         migrate db-check embeddings-pull embeddings-reembed embeddings-parity \
         knowledge-index knowledge-check knowledge-eval \
@@ -88,8 +88,41 @@ build: ## Build our images
 
 # Explicit, never at container start: a failed migration stops this command with its error instead of
 # looping the API, and a restored demo dump is never migrated behind the PO's back (app/db/migrate.py).
-migrate: ## Apply Alembic migrations + LangGraph's checkpoint tables (idempotent; run after a pull)
+# The .env's two sign-in accounts reach `ensure-env` on its stdin, read here: the passwords are never in the API
+# container's environment (docker-compose.yml blanks them), and `ensure-env` refuses on a production stack.
+migrate: ## Apply Alembic migrations + LangGraph's checkpoint tables, then the .env's sign-in accounts when missing (idempotent)
 	$(COMPOSE) exec copilot-api python -m app.db.migrate
+	@grep -E '^AUTH_(ADMIN|REVIEWER)_(USERNAME|PASSWORD)=' .env 2>/dev/null \
+	  | $(COMPOSE) exec -T copilot-api python -m app.auth.accounts ensure-env
+
+# René's sign-in accounts (ADR-122) on the running stack. The password is asked twice in the terminal, never an
+# argument, never printed. NAME and EMAIL are optional; GROUP is admins or reviewers. The values travel as
+# exported variables the shell quotes (`$(value …)`: never expanded by make, never spliced into the recipe's
+# text), and ACCOUNT is checked against the username's characters before anything runs.
+user-add user-passwd user-unlock: export RENE_ACCOUNT = $(value ACCOUNT)
+user-add: export RENE_GROUP = $(or $(value GROUP),reviewers)
+user-add: export RENE_NAME = $(value NAME)
+user-add: export RENE_EMAIL = $(value EMAIL)
+define check_account
+	@[[ "$$RENE_ACCOUNT" =~ ^[A-Za-z0-9._@-]{1,64}$$ ]] \
+	  || { echo 'usage: make $@ ACCOUNT=<username> (1 to 64 of A-Z a-z 0-9 . _ @ -)'; exit 2; }
+endef
+
+user-add: ## Create a sign-in account: make user-add ACCOUNT=<username> GROUP=admins|reviewers [NAME="…"] [EMAIL=…]
+	$(check_account)
+	$(COMPOSE) exec copilot-api python -m app.auth.accounts add "$$RENE_ACCOUNT" --group "$$RENE_GROUP" \
+	  --name "$$RENE_NAME" --email "$$RENE_EMAIL"
+
+user-passwd: ## A new password for an account (asked twice; its sessions end): make user-passwd ACCOUNT=<username>
+	$(check_account)
+	$(COMPOSE) exec copilot-api python -m app.auth.accounts passwd "$$RENE_ACCOUNT"
+
+user-unlock: ## Lift an account's sign-in lock (its recent failures cleared): make user-unlock ACCOUNT=<username>
+	$(check_account)
+	$(COMPOSE) exec -T copilot-api python -m app.auth.accounts unlock "$$RENE_ACCOUNT"
+
+users: ## List the sign-in accounts (no password, no hash)
+	$(COMPOSE) exec -T copilot-api python -m app.auth.accounts list
 
 # Embeddings (ADR-055): EmbeddingGemma on the self-hosted model server by default (EMBEDDINGS_BACKEND=server),
 # in process as the fallback (EMBEDDINGS_BACKEND=local). The fallback's files are the only model download
@@ -197,15 +230,15 @@ release: ## Build René's images here (linux/arm64), push them, deploy HEAD: mak
 	@test -n "$(RENE_REGISTRY)" -o "$(STEP)" = ship || { echo "usage: make release RENE_REGISTRY=ghcr.io/<owner> HOST=<ssh-alias> [STEP=images|ship|all|load|offline]"; exit 2; }
 	RENE_REGISTRY=$(RENE_REGISTRY) bash infra/prod/release.sh $(or $(STEP),all) $(HOST)
 
-# Who signed in to the beta (infra/prod/auth-activity.sh): Authelia's record of every attempt, read on the server over
-# SSH, nothing deployed for it. René's Activity page has what people changed; the sign-ins stay with the gate.
+# Who signed in to the beta (infra/prod/auth-activity.sh): René's record of every attempt (`auth_attempt`, ADR-122), read on
+# the server over SSH, nothing deployed for it. René's Activity page has what people changed; the sign-ins stay with the gate.
 auth-activity: ## Who signed in to the beta, when, failures: make auth-activity HOST=<ssh-alias> [DAYS=7] [WHO=<user>] [LIMIT=50]
 	@if [ -z "$(HOST)" ]; then $(MAKE) --no-print-directory auth-activity-help; \
 	else ssh $(HOST) 'bash -s -- $(or $(DAYS),7) "$(WHO)" $(or $(LIMIT),50)' < infra/prod/auth-activity.sh; fi
 
 auth-activity-help: ## What make auth-activity shows, its options and examples
 	@printf '%s\n' \
-	  "make auth-activity: who signed in to the beta, and when (Authelia's own record, read over SSH, read-only)" \
+	  "make auth-activity: who signed in to the beta, and when (René's own record, auth_attempt, read over SSH, read-only)" \
 	  "" \
 	  "  make auth-activity HOST=<ssh-alias> [DAYS=7] [WHO=<user>] [LIMIT=50]" \
 	  "" \
@@ -216,7 +249,9 @@ auth-activity-help: ## What make auth-activity shows, its options and examples
 	  "" \
 	  "Prints, in UTC:" \
 	  "  1. one line per person: successful and failed sign-ins, first and last successful one" \
-	  "  2. the latest attempts, newest first: when, who, ok or FAILED, factor, IP" \
+	  "  2. the latest attempts, newest first: when, who, outcome (ok, invalid), IP" \
+	  "     who is <unknown> for a name no account has (what was typed is never kept); a lock shows as five invalid" \
+	  "     in a row (refusals are not recorded; rows older than 2026-12-12 may say locked or throttled)" \
 	  "" \
 	  "Reading the IP: 172.18.0.1 is the server itself (our own checks); an outside address is a real visit." \
 	  "Several accounts one second apart are a script checking them, not people." \

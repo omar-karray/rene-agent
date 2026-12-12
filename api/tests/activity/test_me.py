@@ -1,8 +1,8 @@
 """`GET /me` (app/activity/me.py): the signed-in person as the gate names them, for the account menu.
 
-The headers are the ones Traefik strips from clients and Authelia sets (tests/platform/test_prod_gate.py
-checks both lists); here, what the API makes of them, through the API's own app (the global `current_user`
-dependency included).
+The headers are the ones Traefik strips from clients and René's gate sets (tests/platform/test_prod_gate.py
+checks both lists, tests/auth/test_forward.py what the gate sends); here, what the API makes of them,
+through the API's own app (the global `current_user` dependency included).
 """
 
 from fastapi.testclient import TestClient
@@ -10,9 +10,7 @@ from fastapi.testclient import TestClient
 from app.core.settings import Settings, get_settings
 from app.main import app
 
-GATED = Settings(
-    auth_public_url="https://auth.rene.example.invalid/", web_public_url="https://app.rene.example.invalid"
-)
+GATED = Settings(web_public_url="https://app.rene.example.invalid", auth_cookie_domain="rene.example.invalid")
 PERSON = {
     "Remote-User": "reviewer-1",
     "Remote-Name": "Reviewer One",
@@ -30,7 +28,7 @@ def teardown_function() -> None:
     app.dependency_overrides.pop(get_settings, None)
 
 
-def test_without_a_gate_the_person_is_local_with_no_sign_out() -> None:
+def test_without_a_gate_the_person_is_local() -> None:
     # the other headers mean nothing without the gate's `Remote-User` (inside the stack's network)
     body = client(GATED).get("/me", headers={"Remote-Name": "someone"}).json()
     assert body == {
@@ -39,12 +37,11 @@ def test_without_a_gate_the_person_is_local_with_no_sign_out() -> None:
         "email": None,
         "groups": [],
         "gated": False,
-        "logout_url": None,
         "can_act": True,  # the local person keeps every right (ADR-107)
     }
 
 
-def test_the_gates_headers_name_the_person_and_the_sign_out_comes_back_to_rene() -> None:
+def test_the_gates_headers_name_the_person() -> None:
     body = client(GATED).get("/me", headers=PERSON).json()
     assert body == {
         "username": "reviewer-1",
@@ -52,8 +49,6 @@ def test_the_gates_headers_name_the_person_and_the_sign_out_comes_back_to_rene()
         "email": "reviewer-1@example.invalid",
         "groups": ["reviewers", "admins"],
         "gated": True,
-        # Authelia's portal page `/logout`, `rd` back to René (inside the session cookie's domain)
-        "logout_url": "https://auth.rene.example.invalid/logout?rd=https%3A%2F%2Fapp.rene.example.invalid%2F",
         "can_act": True,  # in `admins`
     }
 
@@ -80,11 +75,6 @@ def test_a_name_may_hold_a_comma() -> None:
     assert body["name"] == "One, Reviewer"
 
 
-def test_no_portal_configured_means_no_sign_out_link() -> None:
-    body = client(Settings(auth_public_url="")).get("/me", headers=PERSON).json()
-    assert body["gated"] is True and body["logout_url"] is None
-
-
 def test_a_header_sent_twice_is_refused() -> None:
     gated = client(GATED)
     for header in ("Remote-User", "Remote-Name", "Remote-Email", "Remote-Groups"):
@@ -100,3 +90,14 @@ def test_a_header_sent_twice_is_refused() -> None:
 def test_the_gates_headers_are_not_offered_in_the_openapi_schema() -> None:
     operation = client(GATED).get("/openapi.json").json()["paths"]["/me"]["get"]
     assert not operation.get("parameters")
+
+
+def test_the_name_and_e_mail_arrive_percent_encoded_in_utf8() -> None:
+    # app/auth/gate.py::remote_headers: ASCII on the way, decoded here
+    headers = {
+        **PERSON,
+        "Remote-Name": "H%C3%A9l%C3%A8ne Exemple",
+        "Remote-Email": "h%C3%A9l%C3%A8ne@example.invalid",
+    }
+    body = client(GATED).get("/me", headers=headers).json()
+    assert (body["name"], body["email"]) == ("Hélène Exemple", "hélène@example.invalid")

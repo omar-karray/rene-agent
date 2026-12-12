@@ -6,14 +6,20 @@
 type Line = { readonly fr: string; readonly en: string };
 
 const NAME = "René";
+/** What René is, without its name: the line under the name where the name is already shown (the sign-in). */
+const ROLE: Line = {
+  fr: "le copilote des Product Owners de Cadenza",
+  en: "the Product Owners' copilot at Cadenza",
+};
 
 /** Typed as plain strings (not `as const`), so a dictionary built from it keeps `string` values in both locales. */
-export const BRAND: { readonly name: string; readonly tagline: Line; readonly short: Line } = {
+export const BRAND: { readonly name: string; readonly role: Line; readonly tagline: Line; readonly short: Line } = {
   name: NAME,
+  role: ROLE,
   /** Full line: home, page descriptions. */
   tagline: {
-    fr: `${NAME}, le copilote des Product Owners de Cadenza`,
-    en: `${NAME}, the Product Owners' copilot at Cadenza`,
+    fr: `${NAME}, ${ROLE.fr}`,
+    en: `${NAME}, ${ROLE.en}`,
   },
   /** Short line: the header subtitle under the name. */
   short: {

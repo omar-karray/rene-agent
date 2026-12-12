@@ -12,7 +12,8 @@
 #   copilot.dump   pg_dump -Fc of René's database (pgvector included: the extension is in the dump)
 #   plane.dump     pg_dump -Fc of Plane's database (Postgres 15)
 #   <volume>.tar   silodata (our bucket and Plane's `uploads`), mailpitdata (the inbox channel), copilot-storage
-#                  (the `local` backend), authelia-data; silo and Mailpit are stopped for their copy (seconds)
+#                  (the `local` backend); silo and Mailpit are stopped for their copy (seconds). The sign-in's
+#                  accounts and sessions are in copilot.dump (ADR-122)
 #   manifest.txt   when, the release tag, DEMO_NOW, the images; SHA256SUMS the checksums
 #   offsite.txt    where the off-server copy is (offsite:<kind>/<label>), or why there is none
 # Off the server: the folder, encrypted by rclone (crypt) before it leaves, into an R2 bucket used only as a backup
@@ -114,7 +115,7 @@ main() {
   dest=$RENE_SHARED/backups/$kind/$label
   [[ "$kind" == golden && -e "$dest" ]] && mv -T "$dest" "$dest.previous.$(date -u +%Y%m%dT%H%M%SZ)"
   mkdir -p "$dest.part"
-  chmod 700 "$dest.part" # dumps hold password hashes and the Plane API token
+  chmod 700 "$dest.part" # dumps hold the sign-in's password hashes and the Plane API token
   trap 'rm -rf -- "$dest.part"' ERR
 
   dump_databases "$dest.part"
