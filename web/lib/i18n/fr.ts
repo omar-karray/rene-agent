@@ -1392,6 +1392,33 @@ export const fr = {
       answering: "Rédaction de la réponse…",
       checking: "Vérification des chiffres…",
     } satisfies Record<Phase, string>,
+    /**
+     * The assistant writing (the status row while the model thinks or writes the answer): `announce` first, then one
+     * phrase every 2.5 s. About writing only: a known step (a tool, the figures checked, a story's step, the queue)
+     * keeps its real label. Screen readers hear `announce` once, never the phrases.
+     */
+    writing: {
+      announce: `${BRAND.name} écrit…`,
+      phrases: [
+        "Je mets mes idées en ordre…",
+        "Je choisis les mots justes…",
+        "Je rédige au propre…",
+        "Je relis ma phrase…",
+        "Je resserre le propos…",
+        "J'aligne les arguments…",
+        "Je pèse chaque mot…",
+        "Je vais à l'essentiel…",
+        "Je clarifie la réponse…",
+        "Je structure la réponse…",
+        "Je trouve la bonne formule…",
+        "J'écarte le superflu…",
+        "Je soigne les détails…",
+        "Je polis la réponse…",
+        "Encore un instant…",
+      ] as readonly string[],
+    },
+    /** The empty conversation's entrance: the name, then this line in violet. */
+    heroLine: BRAND.line.fr,
     drafting: "Rédaction de la story…",
     draftSteps: {
       load_request: "lecture de la demande",

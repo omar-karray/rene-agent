@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useMemo, useRef, type FormEvent, type RefObject } from "react";
-import { ArrowUp, Loader2, Square } from "lucide-react";
+import { ArrowUp, Square } from "lucide-react";
+import { ReneHero } from "@/components/kit/rene-hero";
 import { useLocale } from "@/components/locale";
 import { Button } from "@/components/ui/button";
 import {
@@ -34,6 +35,7 @@ import { SlashList, useCommandSkill, useSkills, useSlashPicker } from "./skill-b
 import { ChipErrorLine, SkillChip, useSkillChip } from "./skill-chip";
 import { SubjectBar, useSubject } from "./subject-bar";
 import { TypingItem, TypingQueue, entryId, useTypingQueue } from "./typing";
+import { WRITING, WorkingRow, step, type WorkStatus } from "./writing-status";
 import { useReveal } from "./use-reveal";
 
 const STICK_PX = 48; // within this of the bottom, new lines keep the view at the bottom
@@ -135,7 +137,7 @@ export function ChatThread({
   const typing = useTypingQueue({ chat: assistant.chat, heard: shownHeard, threadId: assistant.threadId, rate, paused: reveal !== null });
   const streaming: Streaming | null = reveal && {
     ...reveal,
-    status: live?.retried ? t.chat.draft.retried : live && live.text !== "" ? liveLabel(live, t, entries) : null,
+    status: live?.retried ? step(t.chat.draft.retried) : live && live.text !== "" ? liveStatus(live, t, entries) : null,
   };
   const landed = reveal !== null && entries.some((e) => e.kind === "answer" && e.turn === reveal.turn);
   const draftAnswer = streaming && !landed && (streaming.text !== "" || streaming.held) ? streaming : null;
@@ -205,6 +207,8 @@ export function ChatThread({
       >
         {laid.length === 0 && !running ? (
           <div className="flex flex-col gap-4 pt-1">
+            {/* René on the empty new conversation: the four turns into the eight (`intro-turn`), once, then at rest */}
+            <ReneHero intro="turn" name={t.chat.title} tagline={t.chat.heroLine} size={40} className="pt-3 pb-1" />
             <p className="text-sm leading-relaxed text-muted-foreground">{t.chat.intro}</p>
             <div className="flex flex-col gap-1.5">
               <p className="text-xs font-medium text-muted-foreground">{t.chat.starters.title}</p>
@@ -387,22 +391,25 @@ function toolsAtWork(live: Live): boolean {
   return live.text === "" && phase !== "answering" && phase !== "checking";
 }
 
-/** What the running turn does now, in the PO's words; null while a tool runs (its row says so). */
-function liveLabel(live: Live, t: Dictionary, entries: readonly ChatEntry[]): string | null {
+/**
+ * What the running turn does now: the model only thinking or writing the answer is the writing wait (« René écrit… »
+ * and its phrases); a known step keeps its label in the PO's words; null while a tool runs (its row says so).
+ */
+function liveStatus(live: Live, t: Dictionary, entries: readonly ChatEntry[]): WorkStatus | null {
   const status = live.status;
-  if (status === null) return t.chat.phases.thinking;
+  if (status === null || status.phase === "thinking" || status.phase === "answering") return WRITING;
   if (status.phase === "tool" && status.tool === GUIDED_TOOL) {
     // no tool row: code's step; the feedback René reads now, once the step names it
-    return status.feedback_id ? t.flux.guided.reading(formatKey("feedback", status.feedback_id)) : t.flux.guided.working;
+    return step(status.feedback_id ? t.flux.guided.reading(formatKey("feedback", status.feedback_id)) : t.flux.guided.working);
   }
   if (status.phase === "tool" && status.tool === "draft_story") {
     // « Je rédige la story de REQ-m… », « … une autre story pour REQ-m… » (rev 2 layer 4b), from the call's arguments
     const call = entries.findLast((e) => e.kind === "tool" && e.turn === live.turn && e.name === "draft_story");
     const head = (call?.kind === "tool" && draftingLine(call.args, t.chat.storyLines)) || t.chat.drafting;
-    return [head, status.step && t.chat.draftSteps[status.step]].filter(Boolean).join(" · ");
+    return step([head, status.step && t.chat.draftSteps[status.step]].filter(Boolean).join(" · "));
   }
   if (status.phase === "tool") return null;
-  return t.chat.phases[status.phase];
+  return step(t.chat.phases[status.phase]);
 }
 
 /** The live turn's answer is in the thread: nothing more to say of it until `done` (no « Réflexion… » after it). */
@@ -420,15 +427,10 @@ function streamedEntry(turn: number): Extract<ChatEntry, { kind: "answer" }> {
  * answer itself is drawn (`Entry` with `streaming`), in its final look, what the turn does in its footer's place.
  */
 function LiveTurn({ live, t, entries }: { live: Live; t: Dictionary; entries: readonly ChatEntry[] }) {
-  const line = live.retried ? t.chat.draft.retried : liveLabel(live, t, entries);
+  const status = live.retried ? step(t.chat.draft.retried) : liveStatus(live, t, entries);
   return (
     <div className="flex flex-col gap-2" aria-busy>
-      {line && (
-        <p className="flex items-center gap-2 text-xs text-muted-foreground">
-          <Loader2 className="size-3.5 animate-spin" aria-hidden />
-          {line}
-        </p>
-      )}
+      {status && <WorkingRow status={status} turn={live.turn} t={t} className="text-xs" />}
     </div>
   );
 }
