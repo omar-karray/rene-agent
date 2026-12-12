@@ -1,7 +1,7 @@
 // The account menu's person (lib/account.ts): the gate's answer read defensively, the role, the avatar's letters.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { actionTitle, initials, parseAccount, READ_ONLY_TITLE, roleOf, signOutKind } from "./account.ts";
+import { actionTitle, initials, isAdmin, parseAccount, READ_ONLY_TITLE, roleOf, signOutKind } from "./account.ts";
 
 test("without the sign-in the person is the local session", () => {
   const local = { username: "local", name: null, email: null, groups: [], gated: false, can_act: true };
@@ -63,4 +63,16 @@ test("« Se déconnecter »: ends a signed-in person's session, only shows the v
   assert.equal(signOutKind(undefined), null);
   assert.equal(signOutKind(parseAccount({ gated: false })), "show");
   assert.equal(signOutKind(parseAccount({ gated: true, username: "lou" })), "end");
+});
+
+test("an admin is in the admins group, or the local session of an ungated stack; nobody else", () => {
+  const person = (groups: string[], gated = true, can_act = false) =>
+    parseAccount({ username: "x", groups, gated, can_act });
+  assert.equal(isAdmin(person(["admins"], true, true)), true);
+  assert.equal(isAdmin(person(["reviewers", "admins"], true, true)), true);
+  assert.equal(isAdmin(person(["reviewers"])), false);
+  assert.equal(isAdmin(person([])), false); // a member
+  assert.equal(isAdmin(parseAccount({ username: "local", groups: [], gated: false, can_act: true })), true); // AUTH_GATE=off
+  assert.equal(isAdmin(parseAccount({ username: "local", groups: [], gated: false, can_act: false })), false); // anonymous behind the gate
+  assert.equal(isAdmin(parseAccount({ username: "ops", groups: ["admins"], gated: false, can_act: true })), true);
 });

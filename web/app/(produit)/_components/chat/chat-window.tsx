@@ -3,7 +3,6 @@
 import {
   useEffect,
   useLayoutEffect,
-  useRef,
   useState,
   useSyncExternalStore,
   type CSSProperties,
@@ -11,14 +10,19 @@ import {
   type PointerEvent,
 } from "react";
 import { GripVertical, Maximize2, MessageSquarePlus, Minimize2, Minus, PanelLeft, PictureInPicture2 } from "lucide-react";
+import { currentViewport as viewport, track } from "@/components/float-window/pointer";
+import { ResizeHandles } from "@/components/float-window/resize-handles";
+import { usePillDrag } from "@/components/float-window/use-pill-drag";
+import { useViewport } from "@/components/float-window/use-viewport";
 import { ReneMark, useReneHover } from "@/components/kit/rene-mark";
 import { useLocale } from "@/components/locale";
 import { Button } from "@/components/ui/button";
+import { arrowStep } from "@/lib/float-window";
 import type { Dictionary } from "@/lib/i18n/fr";
 import { DICTIONARIES } from "@/lib/i18n/locale";
 import { cn } from "@/lib/utils";
 import { useFeedbackSheet } from "../feedback-sheet";
-import { useChat, useViewport } from "./chat-context";
+import { useChat } from "./chat-context";
 import { ChatHistory, ChatTitle, HistoryButton, useThreadTitle } from "./chat-history";
 import { ChatThread } from "./chat-thread";
 import {
@@ -30,54 +34,12 @@ import {
   resizeRect,
   type Edges,
   type Layout,
-  type Point,
   type Rect,
   type Size,
 } from "./geometry";
 
 const noSubscribe = () => () => {};
 const isMac = () => /Mac|iPhone|iPad/.test(navigator.platform);
-const KEY_STEP = 24; // px per arrow key on a move or resize handle; ×4 with Shift
-const viewport = () => ({ width: window.innerWidth, height: window.innerHeight });
-
-/** Arrow keys as a (dx, dy) step, or null for any other key. */
-function arrowStep(e: KeyboardEvent<HTMLElement>): [number, number] | null {
-  const step = e.shiftKey ? KEY_STEP * 4 : KEY_STEP;
-  const delta: Record<string, [number, number]> = {
-    ArrowRight: [step, 0],
-    ArrowLeft: [-step, 0],
-    ArrowDown: [0, step],
-    ArrowUp: [0, -step],
-  };
-  return delta[e.key] ?? null;
-}
-
-/** Follows a pointer from `e` until it is released: `onMove(dx, dy)` on each move, `onEnd` once. */
-function track(e: PointerEvent<HTMLElement>, onMove: (dx: number, dy: number) => void, onEnd: () => void) {
-  const x = e.clientX;
-  const y = e.clientY;
-  const move = (ev: globalThis.PointerEvent) => onMove(ev.clientX - x, ev.clientY - y);
-  const end = () => {
-    window.removeEventListener("pointermove", move);
-    window.removeEventListener("pointerup", end);
-    window.removeEventListener("pointercancel", end);
-    onEnd();
-  };
-  window.addEventListener("pointermove", move);
-  window.addEventListener("pointerup", end);
-  window.addEventListener("pointercancel", end);
-}
-
-/** The floating window's resize handles: four edges, four corners (the bottom-right one also takes the keyboard). */
-const HANDLES: { edges: Edges; className: string }[] = [
-  { edges: { n: true }, className: "inset-x-3 top-0 h-1.5 cursor-ns-resize" },
-  { edges: { s: true }, className: "inset-x-3 bottom-0 h-1.5 cursor-ns-resize" },
-  { edges: { w: true }, className: "inset-y-3 left-0 w-1.5 cursor-ew-resize" },
-  { edges: { e: true }, className: "inset-y-3 right-0 w-1.5 cursor-ew-resize" },
-  { edges: { n: true, w: true }, className: "top-0 left-0 size-3 cursor-nwse-resize" },
-  { edges: { n: true, e: true }, className: "top-0 right-0 size-3 cursor-nesw-resize" },
-  { edges: { s: true, w: true }, className: "bottom-0 left-0 size-3 cursor-nesw-resize" },
-];
 
 /**
  * René as a window, in two states: the launcher pill (bottom left until the PO drags it elsewhere) and the open
@@ -261,27 +223,7 @@ export function ChatWindow() {
           )}
         </div>
         {where.kind === "window" && (
-          <>
-            {HANDLES.map((h) => (
-              <div
-                key={h.className}
-                aria-hidden
-                onPointerDown={(e) => startResize(e, h.edges)}
-                className={cn("absolute", h.className)}
-              />
-            ))}
-            <div
-              role="button"
-              tabIndex={0}
-              aria-label={t.chat.resize}
-              title={t.chat.resize}
-              onPointerDown={(e) => startResize(e, { s: true, e: true })}
-              onKeyDown={resizeByKey}
-              className="group absolute right-0 bottom-0 size-4 cursor-nwse-resize rounded-br-2xl outline-none focus-visible:ring-2 focus-visible:ring-ai/60"
-            >
-              <span className="absolute right-1 bottom-1 size-1.5 rounded-full bg-border opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" />
-            </div>
-          </>
+          <ResizeHandles label={t.chat.resize} onResize={startResize} onKey={resizeByKey} ring="focus-visible:ring-ai/60" />
         )}
         {where.kind === "docked" && (
           <div
@@ -413,14 +355,12 @@ function useShortcut(): string | null {
   return useSyncExternalStore(noSubscribe, () => (isMac() ? "⌘K" : "Ctrl K"), () => null);
 }
 
-const DRAG_THRESHOLD = 4; // px a pointer travels before a press on the pill becomes a drag (a click opens it)
-
 /**
  * The reduced state: one pill, bottom left until the PO drags it anywhere on screen (by the pill itself, or with the
  * arrow keys once focused; kept on screen and left of an open feedback sheet). Idle, it says « Demander à René » with
  * its shortcut, or « René · <title> » once a conversation is going (the title cut to the pill's width, whole on hover),
  * so the PO sees which conversation the pill reopens; while a turn streams, « Réponse en cours… » with a pulsing violet dot; with an answer unread,
- * « Nouvelle réponse » and a dot. A press that moves less than `DRAG_THRESHOLD` is a click: it opens the window.
+ * « Nouvelle réponse » and a dot. A press that barely moves is a click: it opens the window (`usePillDrag`).
  * René's four plays the wave while a turn streams, and the hover wave while a mouse is over the pill (the owner's
  * picks, 2026-12-12: `waiting-small-wave`, `extra-hover-wave`).
  */
@@ -429,11 +369,14 @@ function Launcher({ t, size, onSize }: { t: Dictionary; size: Size; onSize: (siz
   const keys = useShortcut();
   const sheetOpen = useFeedbackSheet()?.shown ?? false;
   const view = useViewport();
-  const dragged = useRef(false);
-  const [dragging, setDragging] = useState(false);
   const pointer = useReneHover(); // a mouse over the pill: René's four plays the hover wave
   const launcher = chat?.launcher;
   const title = useThreadTitle(chat?.assistant.threadId ?? null);
+  const drag = usePillDrag({
+    moveTo: (to, transient) => chat?.setPrefs({ pill: pillPos(to, size, view, sheetOpen) }, { transient }),
+    commit: () => chat?.setPrefs({}),
+    onOpen: () => chat?.setMode("open"),
+  });
   useLayoutEffect(() => {
     const el = launcher?.current;
     if (!el) return;
@@ -442,52 +385,18 @@ function Launcher({ t, size, onSize }: { t: Dictionary; size: Size; onSize: (siz
     return () => observer.disconnect();
   }, [launcher, onSize]);
   if (!chat || !launcher) return null;
-  const { assistant, unread, setMode, setPrefs, prefs } = chat;
+  const { assistant, unread, prefs } = chat;
   const running = assistant.running;
   const state = running ? t.chat.streaming : unread ? t.chat.unread : null;
   const label = running ? t.chat.launcherStreaming : unread ? t.chat.launcherUnread : t.chat.launcher;
   // Never placed yet: the classes put it bottom left (as the server rendered it); placed, it is kept in view.
   const at = prefs.pill ? pillPos(prefs.pill, size, view, sheetOpen) : null;
-  const moveTo = (to: Point, transient: boolean) =>
-    setPrefs({ pill: pillPos(to, size, view, sheetOpen) }, { transient });
-
-  function startDrag(e: PointerEvent<HTMLButtonElement>) {
-    if (e.button !== 0) return;
-    const from = e.currentTarget.getBoundingClientRect();
-    dragged.current = false;
-    track(
-      e,
-      (dx, dy) => {
-        if (!dragged.current && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
-        dragged.current = true;
-        setDragging(true);
-        moveTo({ x: from.x + dx, y: from.y + dy }, true);
-      },
-      () => {
-        if (dragged.current) setPrefs({});
-        setDragging(false);
-      },
-    );
-  }
-
-  function moveByKey(e: KeyboardEvent<HTMLButtonElement>) {
-    const step = arrowStep(e);
-    if (!step) return;
-    e.preventDefault();
-    const from = e.currentTarget.getBoundingClientRect();
-    moveTo({ x: from.x + step[0], y: from.y + step[1] }, false);
-  }
 
   return (
     <button
       ref={launcher}
       type="button"
-      onPointerDown={startDrag}
-      onClick={() => {
-        if (dragged.current) dragged.current = false; // the end of a drag, not a click
-        else setMode("open");
-      }}
-      onKeyDown={moveByKey}
+      {...drag.handlers}
       {...pointer.bind}
       aria-expanded={false}
       aria-controls="chat-window"
@@ -500,7 +409,7 @@ function Launcher({ t, size, onSize }: { t: Dictionary; size: Size; onSize: (siz
         !at && "bottom-4 left-4",
         "shadow-[0_6px_20px_-8px_rgb(0_0_0/0.25)] outline-none hover:shadow-[0_10px_24px_-8px_rgb(0_0_0/0.3)] dark:shadow-[0_8px_24px_-8px_rgb(0_0_0/0.8)]",
         "focus-visible:ring-3 focus-visible:ring-ai/40",
-        dragging
+        drag.dragging
           ? "cursor-grabbing shadow-[0_14px_32px_-10px_rgb(0_0_0/0.35)]"
           : "transition-[box-shadow,transform] hover:-translate-y-px motion-reduce:transition-none motion-reduce:hover:translate-y-0",
       )}
