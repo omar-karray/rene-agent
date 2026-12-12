@@ -10,6 +10,8 @@ cannot read the needs two ways:
 - `kind_rows(conditions)`: one row per (feedback, kind it counts under), for a split by kind that agrees with
   the filter (a mixed feedback is in both groups);
 - `request_needs` (rows): the needs placed in requests, by (request, feedback), for `needs.evidence_kind`;
+- `bug_reports_query(...)`: a bug request's reports, one row per evidence row, as triage reads them
+  (`GET /triage`, a run's outcome, the bug sheet's facts);
 - `evidence_kind_sql(...)`: the SQL twin of `needs.evidence_kind`, for the counts the catalog makes in SQL;
 - `need_views` (rows): the needs of some feedback or some requests, as the API shows them (`NeedView`).
 
@@ -25,7 +27,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql.expression import Subquery
 
 from app.analysis.views import NeedView, cited_sections, grounding_reason
-from app.db.models import Feedback, FeedbackNeed
+from app.db.models import Account, CustomerRequest, Evidence, Feedback, FeedbackNeed, RequestKind
 from app.domain.needs import ANSWERED, FEEDBACK_KIND_OF_NEED, NeedFacts
 from app.domain.vocabulary import REQUESTABLE, FeedbackKind, NeedKind, Resolution
 
@@ -88,6 +90,35 @@ def request_needs_query(request_ids: Collection[int] | None = None) -> Select[*t
     ).where(FeedbackNeed.request_id.is_not(None))
     if request_ids is not None:
         query = query.where(FeedbackNeed.request_id.in_(sorted(request_ids)))
+    return query
+
+
+def bug_reports_query(request_ids: Collection[int] | None = None) -> Select[*tuple[Any, ...]]:
+    """The reports of bug requests (all, or those of `request_ids`): one row per evidence row, with what
+    triage reads of the feedback (request id, feedback id, kind, account, segment, urgency, received,
+    flagged), by request then feedback. Read from `evidence`: every other table joins onto it, so the FROM
+    never depends on which column comes first. A bug request with no evidence has no row, and no severity
+    to count."""
+    query: Select[*tuple[Any, ...]] = (
+        select(
+            Evidence.request_id,
+            Feedback.id,
+            Feedback.kind,
+            Feedback.account_id,
+            Account.segment,
+            Feedback.urgency,
+            Feedback.received_at,
+            Feedback.suspicious_instruction,
+        )
+        .select_from(Evidence)
+        .join(CustomerRequest, CustomerRequest.id == Evidence.request_id)
+        .join(Feedback, Feedback.id == Evidence.feedback_id)
+        .outerjoin(Account, Account.id == Feedback.account_id)
+        .where(CustomerRequest.kind == RequestKind.BUG)
+        .order_by(Evidence.request_id, Feedback.id)
+    )
+    if request_ids is not None:
+        query = query.where(Evidence.request_id.in_(sorted(request_ids)))
     return query
 
 

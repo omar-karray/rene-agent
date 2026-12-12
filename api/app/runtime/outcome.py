@@ -34,13 +34,11 @@ from typing import Any, Protocol, cast
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.analysis.need_reader import RequestFeedback, open_need, request_needs
+from app.analysis.need_reader import RequestFeedback, bug_reports_query, open_need, request_needs
 from app.bugs.alarm import SeverityNow, new_s1
 from app.core.llm import RETRY_PROMPT
 from app.db.models import (
-    Account,
     CustomerRequest,
-    Evidence,
     Feedback,
     FeedbackNeed,
     LlmCall,
@@ -110,7 +108,7 @@ class SqlOutcomeSource:
                 .select_from(Feedback)
                 .where(Feedback.processed_at.is_not(None), Feedback.id.in_(with_open_need), ~themed.exists())
             )
-            reports = (await session.execute(_BUG_REPORTS)).tuples().all()
+            reports = (await session.execute(bug_reports_query())).tuples().all()
             placed = await request_needs(session)
         return DataState(
             themes=themes or 0,
@@ -125,7 +123,7 @@ class SqlOutcomeSource:
             CustomerRequest.kind == RequestKind.BUG, CustomerRequest.po_severity.is_not(None)
         )
         async with self._sessions() as session:
-            reports = (await session.execute(_BUG_REPORTS)).tuples().all()
+            reports = (await session.execute(bug_reports_query())).tuples().all()
             placed = await request_needs(session)
             theirs = (await session.execute(overrides)).tuples().all()
         triaged = triage_bugs(reports, placed, self._rules, self._clock())
@@ -141,26 +139,6 @@ class SqlOutcomeSource:
                 )
             )
         return count or 0
-
-
-# A bug request's reports, as triage reads them (the same columns as `GET /triage`); a bug request with no
-# evidence has no row here and no severity to count.
-_BUG_REPORTS = (
-    select(
-        Evidence.request_id,
-        Feedback.id,
-        Feedback.kind,
-        Feedback.account_id,
-        Account.segment,
-        Feedback.urgency,
-        Feedback.received_at,
-        Feedback.suspicious_instruction,
-    )
-    .join(CustomerRequest, CustomerRequest.id == Evidence.request_id)
-    .join(Feedback, Feedback.id == Evidence.feedback_id)
-    .outerjoin(Account, Account.id == Feedback.account_id)
-    .where(CustomerRequest.kind == RequestKind.BUG)
-)
 
 
 def bug_severities(
@@ -180,8 +158,9 @@ def triage_bugs(
     rules: TriageRules,
     now: datetime,
 ) -> dict[int, Triage]:
-    """Each bug request's triage, from its evidence rows (`_BUG_REPORTS`) and the needs placed in it: each
-    report's kind is its needs' in that request (`needs.evidence_kind`), as `GET /triage` reads it."""
+    """Each bug request's triage, from its evidence rows (`need_reader.bug_reports_query`) and the needs
+    placed in it: each report's kind is its needs' in that request (`needs.evidence_kind`), as `GET /triage`
+    reads it."""
     by_request: dict[int, list[Report]] = defaultdict(list)
     for request, feedback, kind, account, segment, urgency, at, flag in rows:
         by_request[request].append(
