@@ -95,7 +95,7 @@ test("links, code spans and unchecked keys stay as written", () => {
 // René's « after » lines (rev 2 layer 2): a line the thread holds sits at its place between the turns, and the same line
 // heard live is not shown twice below the thread.
 function told(id: number): Heard {
-  return { id, type: "story.deleted", refs: ["US-9"], operation: null, status: null, proposed: false, planeRef: null, at: "" };
+  return { id, type: "story.deleted", refs: ["US-9"], operation: null, status: null, proposed: false, planeRef: null, kind: "story", priority: null, at: "" };
 }
 
 test("a kept line is its own row between the turns", () => {

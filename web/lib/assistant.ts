@@ -122,6 +122,7 @@ export type AssistantEvent = Sequenced &
         summary: ToolSummary;
         ms: number;
         story_id?: number;
+        bug_sheet_id?: number; // a bug's sheet René drafted (rev 2 layer 4b): the chat shows its card
         proposal_id?: number; // a change René proposed (ADR-063): the chat shows its card
         preview?: PreviewView; // a priority proposal's or a simulation's moves, computed by code (René v2.3)
         error?: string;
@@ -167,6 +168,7 @@ export type ChatEntry =
       summary: ToolSummary | null;
       ms?: number;
       story_id?: number;
+      bug_sheet_id?: number;
       proposal_id?: number;
       preview?: PreviewView;
       error?: string;
@@ -456,10 +458,10 @@ export function reduce(state: ChatState, action: ChatAction): ChatState {
       return { ...seen, entries: [...state.entries, chip] };
     }
     case "tool_result": {
-      const { id, summary, ms, story_id, proposal_id, preview, error } = action;
+      const { id, summary, ms, story_id, bug_sheet_id, proposal_id, preview, error } = action;
       const entries = state.entries.map((e) =>
         e.kind === "tool" && e.id === id && e.turn === turn
-          ? { ...e, summary, ms, story_id, proposal_id, preview, error }
+          ? { ...e, summary, ms, story_id, bug_sheet_id, proposal_id, preview, error }
           : e,
       );
       return { ...seen, entries };
@@ -652,7 +654,7 @@ function writeKey(key: string | null, value: string | null): void {
  */
 function writeOf(event: AssistantEvent): WriteKind | null {
   if (event.type !== "tool_result" || event.error) return null;
-  if (event.story_id !== undefined) return "story";
+  if (event.story_id !== undefined || event.bug_sheet_id !== undefined) return "story"; // a bug's sheet is a story row
   if (event.name === "decide_proposal" && event.proposal_id !== undefined) return "proposal";
   return null;
 }

@@ -3,7 +3,9 @@
  */
 
 import type { ChangeOperation } from "../changes";
+import { bugHeardLine, isBugEvent } from "../bug-lines.ts";
 import { keyList, type Heard, type HeardWords } from "../heard.ts"; // with its extension: `node --test` loads it
+import { BUG_EN } from "./bug-en.ts";
 
 const OPERATIONS: Record<ChangeOperation, string> = {
   rename: "rename",
@@ -34,6 +36,7 @@ const keys = (h: Heard) => keyList(h.refs, "and");
 const change = (h: Heard) => (h.operation ? OPERATIONS[h.operation] : "change");
 
 function line(h: Heard): string {
+  if (isBugEvent(h)) return bugHeardLine(h, BUG_EN); // a bug's sheet: its own lines (§5.2)
   const story = h.refs[0] ?? "";
   switch (h.type) {
     case "change.applied":

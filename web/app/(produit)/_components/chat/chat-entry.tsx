@@ -48,6 +48,7 @@ import { GuidedStep, type OnGuided } from "./guided-step";
 import { AnswerMarkdown, RefChips, useRefWords } from "./refs";
 import { MovesList } from "./moves-list";
 import { ProposalCard } from "./proposal-card";
+import { BugSheetCard } from "./bug-sheet-card";
 import { StoryCard } from "./story-card";
 import { Typed, TypingItem, cardId } from "./typing";
 import type { RevealView } from "./use-reveal";
@@ -75,6 +76,7 @@ const TOOL_ICONS: Record<string, LucideIcon> = {
   get_bug_triage: Bug,
   get_method: Scale, // lane C1: the rules and numbers the code applies
   draft_story: FileText,
+  draft_bug_sheet: Bug, // a bug's sheet (rev 2 layer 4b): its card follows
   propose_rename: PencilLine, // a change René proposes (ADR-063): its card follows
   decide_proposal: CheckCheck, // the PO's typed « oui » / « non », read by code
   simulate_ranking: FlaskConical, // a what-if on the plan (René v2.3): its moves follow, nothing changes
@@ -316,6 +318,7 @@ export function ToolGroup({ tools, working }: { tools: readonly ToolEntry[]; wor
       {tools.map((entry) => (
         <TypingItem key={entry.id} id={cardId(entry.id)}>
           {entry.story_id !== undefined && <StoryCard storyId={entry.story_id} />}
+          {entry.bug_sheet_id !== undefined && <BugSheetCard sheetId={entry.bug_sheet_id} />}
           {entry.proposal_id != null && <ProposalCard proposalId={entry.proposal_id} preview={entry.preview} />}
           {/* A simulation changes nothing: its moves alone, labelled so, with no card and no button. */}
           {entry.proposal_id == null && entry.preview && !entry.error && <MovesList preview={entry.preview} simulation />}

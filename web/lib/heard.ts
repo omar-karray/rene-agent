@@ -38,6 +38,10 @@ export type Heard = {
   proposed: boolean;
   /** A sent story's work item (« CAD-12 »). */
   planeRef: string | null;
+  /** A story event tells a story or a bug's sheet (rev 2 layer 4b: `refs` then starts with its request). */
+  kind: "story" | "bug";
+  /** The priority a bug's sheet was sent with (« urgent »), as Plane names it. */
+  priority: string | null;
   at: string;
 };
 
@@ -83,7 +87,7 @@ export function afterEntryOf(raw: unknown): AfterEntry | null {
 /** The stream's `Heard` (snake case, as `api/app/activity/heard.py` sends it) → the web's; malformed → null. */
 export function heardOf(raw: unknown): Heard | null {
   if (typeof raw !== "object" || raw === null) return null;
-  const { id, type, refs, operation, status, proposed, plane_ref, at } = raw as Record<string, unknown>;
+  const { id, type, refs, operation, status, proposed, plane_ref, kind, priority, at } = raw as Record<string, unknown>;
   if (typeof id !== "number" || !isType(type) || !Array.isArray(refs)) return null;
   return {
     id,
@@ -93,6 +97,8 @@ export function heardOf(raw: unknown): Heard | null {
     status: status === "rejected" || status === "stale" ? status : null,
     proposed: proposed === true,
     planeRef: text(plane_ref),
+    kind: kind === "bug" ? "bug" : "story",
+    priority: text(priority),
     at: typeof at === "string" ? at : "",
   };
 }

@@ -19,7 +19,10 @@ from app.assistant.tools.env import ToolEnv
 from app.assistant.tools.live import ChatProposals, SqlAssistantData, StoriesDrafts
 from app.assistant.tools.sets.names import ToolSetName
 from app.assistant.tools.sets.registry import TOOLSETS
+from app.assistant.tools.writes.bug_sheet import ChatBugSheets
 from app.backlog.routes import get_snapshot_cache
+from app.bugs.context import BugsContext
+from app.bugs.routes import get_bugs_context
 from app.changes.graph import ChangesContext
 from app.changes.routes import get_changes, get_changes_context
 from app.console.assignments import live_router
@@ -90,6 +93,7 @@ async def get_assistant_context(
     llm: Router,
     stories: Annotated[StoriesContext, Depends(get_stories_context)],
     changes: Annotated[ChangesContext, Depends(get_changes_context)],
+    bugs: Annotated[BugsContext, Depends(get_bugs_context)],
 ) -> AssistantContext:
     """The context every turn of this request runs in: the model router, the tools on the live stack, the
     shared checkpointer, the run log, the global tool set and the context budget."""
@@ -103,6 +107,7 @@ async def get_assistant_context(
             changes=ChatProposals(changes) if writes else None,
             activity=get_activity_log(),  # the digest and `get_activity` (ADR-064)
             activity_zone=ZoneInfo(settings.demo_timezone),
+            bug_sheets=ChatBugSheets(bugs),  # rev 2 layer 4b (LB.2): a bug's sheet on its card
         ),
         checkpointer=await shared_checkpointer(),
         runs=SqlRuns(),

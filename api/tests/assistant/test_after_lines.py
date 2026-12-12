@@ -76,6 +76,8 @@ def test_the_line_carries_what_the_stream_sends() -> None:
         "proposed": False,
         "plane_ref": "CAD-12",
         "at": "2026-12-11T09:03:00Z",
+        "kind": "story",
+        "priority": None,
     }
     assert line["at"] == "2026-12-11T09:03:00+00:00"
 
@@ -145,6 +147,8 @@ def test_the_history_holds_the_line_of_a_story_sent_from_the_stories_page(
         "proposed": False,
         "plane_ref": "CAD-12",
         "at": None,
+        "kind": "story",
+        "priority": None,
     }
 
 

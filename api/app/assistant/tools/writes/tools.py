@@ -16,6 +16,7 @@ Descriptions are French, short, and say when to use the tool; their examples are
 """
 
 from app.assistant.tools.tool import Tool
+from app.assistant.tools.writes.bug_sheet import DraftBugSheetArgs, draft_bug_sheet
 from app.assistant.tools.writes.bugs import ProposeBugChangeArgs, propose_bug_change
 from app.assistant.tools.writes.create import ProposeCreateArgs, propose_create
 from app.assistant.tools.writes.feedback import ProposeFeedbackChangeArgs, propose_feedback_change
@@ -174,6 +175,20 @@ SKILL_TOOLS: dict[str, Tool] = {
             ),
             propose_bug_change,
             returns=None,
+        ),
+        # Rev 2 layer 4b, lane B (LB.2): a bug's sheet, drafted for the PO's card; the send is the PO's click.
+        Tool(
+            ToolSpec(
+                "draft_bug_sheet",
+                "Rédige la fiche d'un bug REQ-<n> (ou rend celle qui attend déjà) : titre, impact, "
+                "étapes pour reproduire tirées des mots exacts des clients, attendu et constaté ; la "
+                "gravité et les comptes sont ceux du code. Elle attend la validation de la PO : rien ne "
+                "part dans Plane sans son clic sur la fiche. Quand la PO demande la fiche d'un bug ; "
+                "jamais pour une fonctionnalité (draft_story).",
+                DraftBugSheetArgs,
+            ),
+            draft_bug_sheet,
+            returns=None,  # its card is the sheet; the focus stays on the bug
         ),
     )
 }

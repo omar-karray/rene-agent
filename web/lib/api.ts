@@ -18,6 +18,7 @@ import { formatKey } from "./keys";
 import { parseHealth, type HealthReport, type LlmHealth, type StorageBackend, type StorageHealth } from "./health";
 import type { PlanView, PreviewRequest, PreviewView, RationaleView } from "./plan";
 import type { SampleView } from "./sample";
+import type { SheetAction, SheetDeletion, SheetEdit, SheetOutcome, SheetView } from "./bugs";
 import type {
   BatchReport,
   BatchRequest,
@@ -230,4 +231,16 @@ export const api = {
   sendSample: (text: string) => request<SampleView>("/flux/sample/send", jsonBody("POST", { text })),
   /** « Annuler »: nothing is sent. */
   cancelSample: () => request<SampleView>("/flux/sample", { method: "DELETE" }),
+
+  /** A bug sheet (rev 2 layer 4b): the sheet as stored, code's facts, and what is sent or would be. */
+  bugSheet: (sheetId: number) => request<SheetView>(`/bugs/sheets/${sheetId}`),
+  /** The PO's decision; `sheet` (the edits) comes with `approve` and `edit`. Approve is the only path to Plane. */
+  resumeBugSheet: (sheetId: number, action: SheetAction, sheet?: SheetEdit) =>
+    request<SheetOutcome>(`/bugs/sheets/${sheetId}/resume`, jsonBody("POST", sheet ? { action, sheet } : { action })),
+  /** « Réessayer l'envoi »: the failed send of an approved sheet; 409 when none to retry. */
+  retryBugSheetSend: (sheetId: number) => request<SheetOutcome>(`/bugs/sheets/${sheetId}/send`, { method: "POST" }),
+  /** « Supprimer »: a draft or rejected sheet only (a soft delete); « Annuler » brings it back. */
+  deleteBugSheet: (sheetId: number) => request<SheetDeletion>(`/bugs/sheets/${sheetId}`, { method: "DELETE" }),
+  restoreBugSheet: (sheetId: number) =>
+    request<SheetDeletion>(`/bugs/sheets/${sheetId}/restore`, { method: "POST" }),
 };

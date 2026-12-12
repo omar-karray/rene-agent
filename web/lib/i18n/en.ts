@@ -10,6 +10,7 @@ import { GUIDED_EN } from "./guided-en";
 import { HEARD_EN } from "./heard-en";
 import { MODEL_MENU_EN } from "./model-menu-en";
 import { SKILL_CHIP_EN } from "./skill-chip-en";
+import { BUG_EN } from "./bug-en";
 import { SKILL_SWITCH_EN } from "./skill-switch-en";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -1191,6 +1192,7 @@ export const en = {
         get_method: "Reading the method",
         simulate_ranking: "Ranking simulation",
         draft_story: "Story draft",
+        draft_bug_sheet: "Bug sheet",
         propose_rename: "Rename proposal",
         propose_priority: "Priority proposal",
         propose_merge: "Merge proposal",
@@ -1366,6 +1368,8 @@ export const en = {
       rejecting: "Rejecting…",
       loading: "Loading the story…",
     },
+    // A bug's sheet (rev 2 layer 4b, lane B): its lines (§5.2) and its card, in their own file (`bug-lines.ts`).
+    bug: BUG_EN,
   },
   objects: {
     panel: {

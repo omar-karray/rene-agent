@@ -65,6 +65,7 @@ import { HEARD_FR } from "./heard-fr";
 import type { SignInWords } from "../../components/kit/auth/words";
 import { MODEL_MENU_FR } from "./model-menu-fr";
 import { SKILL_CHIP_FR } from "./skill-chip-fr";
+import { BUG_FR } from "./bug-fr";
 import { SKILL_SWITCH_FR } from "./skill-switch-fr";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;
@@ -1387,6 +1388,7 @@ export const fr = {
         get_method: "Lecture de la méthode",
         simulate_ranking: "Simulation du classement",
         draft_story: "Brouillon de story",
+        draft_bug_sheet: "Fiche du bug",
         propose_rename: "Proposition de renommage",
         propose_priority: "Proposition de priorité",
         propose_merge: "Proposition de fusion",
@@ -1577,6 +1579,8 @@ export const fr = {
       rejecting: "Rejet…",
       loading: "Chargement de la story…",
     },
+    // A bug's sheet (rev 2 layer 4b, lane B): its lines (§5.2) and its card, in their own file (`bug-lines.ts`).
+    bug: BUG_FR,
   },
   /*
    * The chain's objects at their own address (TU.3): a theme (/themes/[id]), a request (/demandes/[id]), the chain

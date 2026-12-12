@@ -36,7 +36,7 @@ def test_a_command_starts_the_skill_binds_its_tools_and_the_next_turn_keeps_it()
     focus = asyncio.run(read_focus(chat.saver, THREAD))
     assert focus.skill == "point"
     assert [t["function"]["name"] for t in chat.model.tools[0]] == list(SKILLS["point"].tools)
-    assert "« Point du jour » (/point, version 3)" in chat.system_seen(0)
+    assert "« Point du jour » (/point, version 4)" in chat.system_seen(0)
     assert "la PO a lancé la compétence « Point du jour »" in chat.screen_seen(0)
     chat.ask("Et ensuite ?")
     assert [t["function"]["name"] for t in chat.model.tools[2]] == list(SKILLS["point"].tools)

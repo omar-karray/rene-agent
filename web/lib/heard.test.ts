@@ -7,7 +7,19 @@ import { HEARD_EN } from "./i18n/heard-en.ts";
 import { HEARD_FR } from "./i18n/heard-fr.ts";
 
 function heard(type: HeardType, refs: string[], over: Partial<Heard> = {}): Heard {
-  return { id: 1, type, refs, operation: null, status: null, proposed: false, planeRef: null, at: "", ...over };
+  return {
+    id: 1,
+    type,
+    refs,
+    operation: null,
+    status: null,
+    proposed: false,
+    planeRef: null,
+    kind: "story",
+    priority: null,
+    at: "",
+    ...over,
+  };
 }
 
 // Each kind and outcome the server sends, with its French line and its English twin.
@@ -83,6 +95,61 @@ for (const [event, fr, en] of CASES) {
   });
 }
 
+// A bug's sheet tells the story events (`kind: "bug"`, its request as its key): its own lines (lib/bug-lines.ts, §5.2).
+const BUG_CASES: [Heard, string, string][] = [
+  [
+    heard("story.drafted", ["REQ-34"], { kind: "bug" }),
+    "La fiche du bug REQ-34 est prête : elle attend votre validation.",
+    "The sheet of bug REQ-34 is ready: it awaits your approval.",
+  ],
+  [
+    heard("story.pushed", ["REQ-34"], { kind: "bug", planeRef: "CAD-12", priority: "urgent" }),
+    "C'est envoyé : le bug REQ-34 est dans Plane, CAD-12 (priorité urgente).",
+    "Sent: bug REQ-34 is in Plane, CAD-12 (priority urgent).",
+  ],
+  [
+    heard("story.pushed", ["REQ-34"], { kind: "bug" }),
+    "C'est envoyé : le bug REQ-34 est dans Plane.",
+    "Sent: bug REQ-34 is in Plane.",
+  ],
+  [
+    heard("story.rejected", ["REQ-34"], { kind: "bug" }),
+    "Fiche du bug REQ-34 rejetée : rien n'a été envoyé dans Plane.",
+    "Sheet of bug REQ-34 rejected: nothing was sent to Plane.",
+  ],
+  [
+    heard("story.push_failed", ["REQ-34"], { kind: "bug" }),
+    "L'envoi du bug REQ-34 dans Plane n'a pas abouti, mais rien n'est perdu : vous pouvez le relancer avec « Réessayer l'envoi ».",
+    "Sending bug REQ-34 to Plane did not go through, but nothing is lost: you can try again with « Retry sending ».",
+  ],
+  [
+    heard("story.edited", ["REQ-34"], { kind: "bug" }),
+    "C'est noté : la fiche du bug REQ-34 est modifiée, elle attend votre validation.",
+    "Noted: the sheet of bug REQ-34 is edited, it awaits your approval.",
+  ],
+  [
+    heard("story.deleted", ["REQ-34"], { kind: "bug" }),
+    "C'est fait : la fiche du bug REQ-34 est supprimée. Vous pouvez la remettre avec « Annuler ».",
+    "Done: the sheet of bug REQ-34 is deleted. You can bring it back with « Undo ».",
+  ],
+  [
+    heard("story.restored", ["REQ-34"], { kind: "bug" }),
+    "C'est annulé : la fiche du bug REQ-34 est de retour.",
+    "Undone: the sheet of bug REQ-34 is back.",
+  ],
+];
+
+test("a bug's sheet event: its own line in French and English, never the story's", () => {
+  for (const [event, fr, en] of BUG_CASES) {
+    assert.equal(HEARD_FR.line(event), fr, event.type);
+    assert.equal(HEARD_EN.line(event), en, event.type);
+  }
+  const storyTypes = HEARD_TYPES.filter((type) => type.startsWith("story."));
+  assert.deepEqual(new Set(BUG_CASES.map(([e]) => e.type)), new Set(storyTypes));
+  // A change event never carries the bug kind; if it did, it keeps its change line.
+  assert.equal(HEARD_FR.line(heard("change.applied", ["REQ-34"], { operation: "rename", kind: "bug" })), "C'est fait : renommage (REQ-34).");
+});
+
 test("every kind the stream sends has its case", () => {
   assert.deepEqual(new Set(CASES.map(([e]) => e.type)), new Set(HEARD_TYPES));
 });
@@ -106,8 +173,15 @@ test("an after event is parsed from the stream's data; anything malformed is dro
     status: null,
     proposed: false,
     planeRef: "CAD-12",
+    kind: "story",
+    priority: null,
     at: "2026-12-11T09:00:00Z",
   });
+  // A bug's sheet (rev 2 layer 4b): its kind, and the priority it was sent with.
+  const bug = parseHeard(JSON.stringify({ id: 42, type: "story.pushed", refs: ["REQ-34"], plane_ref: "CAD-13", kind: "bug", priority: "urgent", at: "" }));
+  assert.equal(bug?.kind, "bug");
+  assert.equal(bug?.priority, "urgent");
+  assert.equal(parseHeard(JSON.stringify({ id: 43, type: "story.pushed", refs: [], kind: "epic", at: "" }))?.kind, "story");
   assert.equal(parseHeard("{"), null);
   assert.equal(parseHeard(JSON.stringify({ id: 1, type: "settings.changed", refs: [] })), null);
   assert.equal(parseHeard(JSON.stringify({ id: "1", type: "story.pushed", refs: [] })), null);

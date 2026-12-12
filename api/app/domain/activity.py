@@ -52,8 +52,9 @@ KEYS_SHOWN = 4  # keys listed in one line (« renommages appliqués : REQ-34, TH
 RUN_ENDS: tuple[ActivityType, ...] = ("run.finished", "run.failed", "run.interrupted")
 RUN_EVENTS: tuple[ActivityType, ...] = ("run.started", *RUN_ENDS)
 # Chat turns and the guided analysis's steps (one run per click of the PO, P7) write no run event: they would
-# flood the feed (ADR-064); what the PO decides there is in the feed already, as `change.applied`.
-QUIET_GRAPHS = frozenset({"assistant", "guided_analysis"})
+# flood the feed (ADR-064); what the PO decides there is in the feed already, as `change.applied`. A bug's
+# sheet too (one run per decision, rev 2 layer 4b): its `story.*` events of kind `bug` tell it.
+QUIET_GRAPHS = frozenset({"assistant", "guided_analysis", "bug_sheet"})
 NOTICE_GRAPHS = ("ingest", "analyze", "prioritize")  # the run ends the open chat is told about at once
 TOP_SHOWN = 3  # a prioritization's first requests, by key
 
@@ -582,12 +583,22 @@ def _proposal_line(events: Sequence[Event]) -> str:
     return f"proposition {PROPOSAL_DONE.get(str(events[0].data.get('status', '')), 'décidée')} : {keys}"
 
 
+def is_bug_sheet(event: Event) -> bool:
+    """A story event told by a bug's sheet (rev 2, LB, `app/bugs/store.py`): `data.kind = bug`, the bug
+    request as its only key."""
+    return event.data.get("kind") == "bug"
+
+
 def _story_line(events: Sequence[Event]) -> str:
     """Stories of one type: « story US-7 validée par la PO (REQ-34) », « stories US-7, US-9 envoyées dans
-    Plane »."""
+    Plane »; a bug's sheet: « fiche du bug REQ-34 envoyée dans Plane »."""
+    done, where = STORY_DONE[events[0].type]
+    if all(is_bug_sheet(e) for e in events):
+        bugs = _refs(events)
+        noun = "fiches des bugs" if len(bugs) > 1 else "fiche du bug"
+        return f"{noun} {_keys(bugs)} {done}{'s' if len(bugs) > 1 else ''} {where}"
     stories = _stories(events)
     requests = [r for r in _refs(events) if r not in stories]
-    done, where = STORY_DONE[events[0].type]
     done += "s" if len(stories) > 1 else ""
     noun = "stories" if len(stories) > 1 else "story"
     return f"{noun} {_keys(stories)} {done} {where}" + (f" ({_keys(requests)})" if requests else "")
@@ -656,6 +667,8 @@ def _group(event: Event) -> tuple[str, ...]:
         return (event.type, str(event.data.get("provider", "")), str(event.data.get("model", "")))
     if event.type == "analysis.reset":
         return (event.type, str(event.id))
+    if event.type in STORY_DONE and is_bug_sheet(event):  # a bug's sheet (rev 2, LB): its own line
+        return (event.type, "bug")
     return (event.type,)
 
 

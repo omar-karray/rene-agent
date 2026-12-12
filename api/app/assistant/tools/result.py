@@ -65,6 +65,7 @@ class ToolResult:
     # A priority proposal's what-if, computed by code when proposed (`PreviewView` as JSON: the cut line
     # before and after, the features that move): the chat's card shows it under the proposal (TV.1).
     preview: dict[str, Any] | None = None
+    bug_sheet_id: int | None = None  # a bug's sheet the PO decides on from the chat (its card, LB.2)
 
     def figures(self) -> set[Decimal]:
         """The numbers this result lets an answer write (`figures`)."""

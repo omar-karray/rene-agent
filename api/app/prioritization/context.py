@@ -28,6 +28,7 @@ from app.db.session import get_sessionmaker
 from app.prioritization.evidence.store import EvidenceStore, SqlEvidenceStore
 from app.prioritization.judging.store import JudgmentStore, SqlJudgmentStore
 from app.prioritization.overrides.store import OverrideStore, SqlOverrideStore
+from app.prioritization.rules.triage import BugDecisions
 from app.runtime.calls import CallSink, SqlCallSink
 from app.runtime.outcome import OutcomeSource, SqlOutcomeSource
 from app.seed.world import World, load_world
@@ -81,6 +82,13 @@ class SqlRunStore:
         return None if kept is None else (run_id, kept)
 
 
+class BugDecisionReader(Protocol):
+    """What the plan's bug lane reads beside triage (rev 2, LB): the PO's severities, the bugs out of it
+    (`app/bugs/lane.py`)."""
+
+    async def decisions(self) -> BugDecisions: ...
+
+
 @dataclass(frozen=True)
 class PrioritizationContext:
     router: LLMRouter
@@ -94,6 +102,7 @@ class PrioritizationContext:
     outcome: OutcomeSource | None = None  # the end-of-run summary (TC.9); None: none kept (tests)
     run_id: int = 0  # set by the run before the graph starts
     log_call: Callable[[str], None] = field(default=lambda line: None)
+    bugs: BugDecisionReader | None = None  # rev 2, LB: the PO's severities, fixed bugs; None: triage alone
 
 
 def live_context(
@@ -118,4 +127,18 @@ def live_context(
         calls=SqlCallSink(sessions),
         outcome=SqlOutcomeSource(sessions, world.strategy.triage, clock),
         log_call=log_call,
+        bugs=live_bug_decisions(settings, sessions, world, clock),
     )
+
+
+def live_bug_decisions(
+    settings: Settings,
+    sessions: async_sessionmaker[AsyncSession],
+    world: World,
+    clock: Callable[[], datetime],
+) -> BugDecisionReader:
+    """The bug lane's reader on Postgres and the Plane mirror (imported here: `app.bugs` reads the stories'
+    stores, which import this module's callers)."""
+    from app.bugs.lane import SqlBugDecisions
+
+    return SqlBugDecisions.live(settings, sessions, world.strategy.triage, clock)
