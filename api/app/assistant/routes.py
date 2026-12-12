@@ -401,6 +401,7 @@ class SkillView(BaseModel):
     command: str  # « /organiser »
     version: int
     mode: str  # the short name René's switch line says (« Je passe en mode Analyse. », rev 2 L6.5)
+    holds_subject: bool  # the subject is the skill's work: the chips cannot change it while it runs
 
 
 def skill_view(skill: Skill) -> SkillView:
@@ -412,6 +413,7 @@ def skill_view(skill: Skill) -> SkillView:
         command=skill.command,
         version=skill.version,
         mode=skill.mode,
+        holds_subject=skill.holds_subject,
     )
 
 
@@ -455,7 +457,8 @@ async def get_focus(thread_id: str, hub: Hub, ctx: Ctx, threads: Threads) -> Foc
 
 @router.put("/threads/{thread_id}/focus")
 async def set_focus(thread_id: str, body: FocusEdit, hub: Hub, ctx: Ctx, threads: Threads) -> FocusView:
-    """Sets the focus from the chips; the next turn reads it. 422 when an object does not exist."""
+    """Sets the focus from the chips; the next turn reads it. 422 when an object does not exist; 409 when a
+    turn runs, or when the thread's skill holds its subject and the edit changes it (`holds_subject`)."""
     await _owned(hub, threads, thread_id)
     if not thread_id.startswith(CHAT_PREFIX) or not await _exists(hub, ctx, thread_id):
         raise HTTPException(status_code=404, detail=f"unknown thread {thread_id}")
@@ -464,6 +467,11 @@ async def set_focus(thread_id: str, body: FocusEdit, hub: Hub, ctx: Ctx, threads
         raise HTTPException(status_code=409, detail="a turn of this thread is running: stop it or wait")
     try:
         primary = None if body.primary is None else body.primary.object_ref()
+        current = await read_focus(ctx.checkpointer, thread_id)
+        skill = skill_named(current.skill)
+        if skill is not None and skill.holds_subject and primary != current.primary:
+            held = f"the subject belongs to the skill {skill.name}: leave it first"
+            raise HTTPException(status_code=409, detail=held)
         focus = await write_focus(ctx, thread_id, primary, [r.object_ref() for r in body.working_set])
     except FocusError as e:
         raise HTTPException(status_code=422, detail=str(e)) from e

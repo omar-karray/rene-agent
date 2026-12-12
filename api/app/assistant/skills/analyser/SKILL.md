@@ -5,6 +5,7 @@ description: Le code lit un à un les retours pas encore lus et propose où rang
 version: 3
 tools: [get_items, list_items, search, propose_need_change, propose_feedback_change]
 mode: Analyse
+holds_subject: true  # the feedback analysed / the request drafted: the chips cannot change it (owner, 2026-12-12)
 loads_on: [analyse, reanalyse]
 # René's router names the action (rev 2 L6.2, `assistant/actions.py`); code opens the session itself on it.
 ends_on: [analysis_done, analysis_stopped]

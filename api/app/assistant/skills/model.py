@@ -92,6 +92,7 @@ class FrontMatter(BaseModel):
     ends_on: list[EndEvent] = Field(default_factory=list)
     entry_line: str | None = Field(default=None, min_length=10, max_length=120)
     end_lines: dict[EndEvent, str] = Field(default_factory=dict)
+    holds_subject: bool = False
 
     @field_validator("entry_line")
     @classmethod
@@ -167,6 +168,9 @@ class Skill:
     ends_on: tuple[EndEvent, ...] = ()
     entry_line: str | None = None  # its entry on a subject (`{mode}`, `{sujet}`); None: the generic one
     end_lines: tuple[tuple[EndEvent, str], ...] = ()  # its exit per end event (`{mode}`, `{ref}`)
+    # The subject is the skill's work (the feedback analysed, the request whose story is drafted): the PO's
+    # chips cannot change it while the skill runs (owner, 2026-12-12); leaving the skill frees it.
+    holds_subject: bool = False
 
     def end_line(self, event: EndEvent) -> str | None:
         """Its own exit line for `event`, unformatted; None: the generic one."""
@@ -207,6 +211,7 @@ def parse_skill(text: str) -> Skill:
         ends_on=tuple(dict.fromkeys(front.ends_on)),
         entry_line=front.entry_line,
         end_lines=tuple(front.end_lines.items()),
+        holds_subject=front.holds_subject,
     )
 
 

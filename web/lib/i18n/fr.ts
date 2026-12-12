@@ -1288,6 +1288,7 @@ export const fr = {
       choose: (label: string) => `Parler de « ${label} », ouvert à l'écran`,
       dismiss: (label: string) => `Ne plus envoyer « ${label} » avec vos messages, jusqu'au prochain objet ouvert`,
       failed: "Le sujet n'a pas pu être changé.",
+      held: (mode: string) => `Lié au mode ${mode} : il se libère quand vous quittez ce mode.`,
       types: {
         feedback: "Retour",
         request: "Demande",

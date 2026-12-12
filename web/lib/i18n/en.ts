@@ -1112,6 +1112,7 @@ export const en = {
       choose: (label: string) => `Talk about “${label}”, open on screen`,
       dismiss: (label: string) => `Stop sending “${label}” with your messages, until the next item you open`,
       failed: "The subject could not be changed.",
+      held: (mode: string) => `Tied to the ${mode} mode: it is freed when you leave that mode.`,
       types: {
         feedback: "Feedback",
         request: "Request",

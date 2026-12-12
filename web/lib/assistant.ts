@@ -250,6 +250,9 @@ export type SkillView = {
   version: number;
   /** The short name René's switch line says (« Analyse »; rev 2 L6.5). Absent from an older API: the title. */
   mode?: string;
+  /** The subject is the skill's work (owner, 2026-12-12): the chips cannot change it while it runs. Absent from an
+   * older API: not held. */
+  holds_subject?: boolean;
 };
 
 /** Where a request goes when a hypothetical change is applied to the plan, computed by code (`ranking.preview`). */
