@@ -1676,7 +1676,7 @@ export const fr = {
       evidence: (key: string) => `Preuves de ${key}`,
       moreActions: "Plus d'actions",
       moreActionsOn: (key: string) => `Plus d'actions sur ${key}`,
-      // René's state line over what he wrote of a request or a theme (its description, its summary)
+      // The assistant's state line over what it wrote of a request or a theme (its description, its summary)
       summary: `Synthèse de ${BRAND.name}`,
       details: "Détails",
       changes: (n: number) => (n === 0 ? "aucune modification" : plural(n, "modification", "modifications")),
