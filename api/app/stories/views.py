@@ -21,6 +21,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from app.domain.vocabulary import Channel, Segment
 from app.screens.provenance import GeneratedBy
 from app.stories.estimation.scale import Estimate
 from app.stories.model import NeedRef, UserStory
@@ -77,8 +78,9 @@ class StoryOutcome(BaseModel):
 
 
 class StoryListItem(BaseModel):
-    """A row of `GET /stories`. The tabs: « À valider » (`waiting`), « Envoyées » (`pushed`), « À renvoyer »
-    (`approved` with `push_error`), « Rejetées », « Toutes »."""
+    """A row of `GET /stories`. The views: « Pour vous » (`waiting`, and `approved` with `push_error`),
+    « Envoyées » (`pushed`), « Rejetées », « Toutes »; the counts and filters are the screen's, on these
+    rows."""
 
     story_id: int
     request_id: int
@@ -88,11 +90,16 @@ class StoryListItem(BaseModel):
     points: int | None
     invest_passed: bool | None
     push_error: str | None = None
-    batch_run_id: int | None = None  # « Lot du … » grouping
+    batch_run_id: int | None = None  # « lot RUN-412 », a fact of the row and a filter
+    drafted_at: datetime | None = None  # when the current text was drafted (its run's start): the row's time
+    request_title: str | None = None  # the request's shown title (the PO's when they set one)
+    plane_issue_id: str | None = None  # once sent: Plane's id
+    plane_ref: str | None = None  # « CAD-104 » once sent, from the backlog snapshot; None while unknown
+    split_suggested: bool = False  # code's rule on the points (`estimation.scale.split_suggested`)
 
 
 class NeedCited(BaseModel):
-    """A need the story rests on, as the evidence block shows it."""
+    """A need the story rests on, as « Pourquoi » shows it: one evidence card per need."""
 
     ref: NeedRef
     need_id: int
@@ -100,6 +107,10 @@ class NeedCited(BaseModel):
     statement: str  # René's words (violet)
     quotes: list[str]  # the customer's, verbatim (neutral)
     module: str | None = None
+    channel: Channel | None = None
+    account_id: str | None = None  # None: the sender matched no account
+    account_name: str | None = None
+    segment: Segment | None = None
 
 
 class ProblemView(BaseModel):
@@ -111,7 +122,8 @@ class ProblemView(BaseModel):
 
 
 class EvidenceCounts(BaseModel):
-    """Code's counts beside the story."""
+    """Code's counts beside the story (`basis.cited.tally_evidence`): retours, accounts, accounts per
+    segment."""
 
     feedback: int
     accounts: int
@@ -142,6 +154,7 @@ class StoryView(BaseModel):
     problem: ProblemView | None = None
     counts: EvidenceCounts | None = None
     new_since_draft: int | None = None  # « N nouveaux retours depuis la rédaction » (S5); None: not computed
+    new_feedback_ids: list[int] = []  # those retours, by feedback id
     invest: InvestVerdict | None = None
     invest_failure: str | None = None
     estimate: Estimate | None = None

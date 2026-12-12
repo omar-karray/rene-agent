@@ -440,31 +440,36 @@ html[data-locale-pending] .product-shell {
   }
 }
 
-/* ── Flux workspace (app/(produit)/flux) ────────────────────────────────────────────────────────────
-   From 768 px the Flux page is an app view: the shell is exactly the viewport, the footer steps aside, and only the
-   panes scroll, so a wheel over the title or a gap never scrolls the page to an empty bottom. A phone scrolls the
-   page as usual (flux-screen.tsx says why). */
+/* ── Flux workspace (app/(produit)/flux), and Stories' (`app-view`) ─────────────────────────────────────
+   From 768 px the Flux page (and Stories) is an app view: the shell is exactly the viewport, the footer steps aside,
+   and only the panes scroll, so a wheel over the title or a gap never scrolls the page to an empty bottom. A phone
+   scrolls the page as usual (flux-screen.tsx says why). */
 @media (min-width: 768px) {
-  html.flux-view {
+  html.flux-view,
+  html.app-view {
     overflow: hidden;
     overscroll-behavior: none;
   }
-  html.flux-view .product-shell {
+  html.flux-view .product-shell,
+  html.app-view .product-shell {
     flex: none; /* its flex-1 (basis 0) would otherwise win over the height in the body's column */
     height: 100dvh;
     min-height: 0;
   }
   /* main and footer sit inside the chat's dock wrapper (chat-context.tsx, ChatDockSpace), which must shrink too */
-  html.flux-view .product-shell > .chat-dock-space {
+  html.flux-view .product-shell > .chat-dock-space,
+  html.app-view .product-shell > .chat-dock-space {
     min-height: 0;
   }
-  html.flux-view .product-shell > .chat-dock-space > main {
+  html.flux-view .product-shell > .chat-dock-space > main,
+  html.app-view .product-shell > .chat-dock-space > main {
     display: flex;
     flex-direction: column;
     min-height: 0;
     padding-block: 1.25rem;
   }
-  html.flux-view .product-shell > .chat-dock-space > footer {
+  html.flux-view .product-shell > .chat-dock-space > footer,
+  html.app-view .product-shell > .chat-dock-space > footer {
     display: none;
   }
 }

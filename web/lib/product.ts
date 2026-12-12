@@ -398,8 +398,17 @@ export type StoryListItem = {
   points: number | null;
   invest_passed: boolean | null;
   push_error?: string | null;
-  /** The batch that drafted it (« Lot … » grouping); null: drafted alone. */
+  /** The batch that drafted it (« lot RUN-412 », a fact of the row and a filter); null: drafted alone. */
   batch_run_id?: number | null;
+  /** When its current text was drafted (the drafting run's start): the row's time. */
+  drafted_at?: string | null;
+  /** Its request's shown title (the PO's when they set one). */
+  request_title?: string | null;
+  /** Once sent: Plane's id, and the work item's reference from the backlog snapshot (null while Plane is unread). */
+  plane_issue_id?: string | null;
+  plane_ref?: string | null;
+  /** Code's rule on the points (api/app/stories/estimation/scale.py `split_suggested`). */
+  split_suggested?: boolean;
 };
 
 /** A need the story rests on, as the evidence block shows it (`stories/views.NeedCited`). */
@@ -413,6 +422,11 @@ export type NeedCited = {
   /** The customer's, verbatim (neutral, quoted). */
   quotes: string[];
   module?: string | null;
+  channel?: Channel | null;
+  /** The account it came from; null: the sender matched no account. */
+  account_id?: string | null;
+  account_name?: string | null;
+  segment?: Segment | null;
 };
 
 /** « Problème traité » : « problème 2 sur 3 du thème ». */
@@ -451,6 +465,8 @@ export type StoryView = {
   counts?: EvidenceCounts | null;
   /** « N nouveaux retours depuis la rédaction »; null: not computed. */
   new_since_draft?: number | null;
+  /** Those retours, by feedback id. */
+  new_feedback_ids?: number[];
   invest: InvestVerdict | null;
   invest_failure: string | null;
   estimate: Estimate | null;

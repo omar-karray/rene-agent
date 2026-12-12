@@ -15,6 +15,8 @@ fake (`tests/stories/support/fakes.py`). What a draft reads of the request is `b
 - Activity (ADR-064): `story.drafted` (actor `rene`, or `pipeline` in a batch), `story.approved`,
   `story.rejected`, `story.edited`, `story.deleted` and `story.restored` (actor `po`), `story.pushed` and
   `story.push_failed`, each staged in the write's transaction.
+- `list_stories` reads each row's request title (the PO's when they set one) and when its current text was
+  drafted (the drafting run's start), for the Stories list's rows.
 - `rejected_request_ids`: the requests whose latest live story the PO rejected (the batch skips them, S3/S5).
 - A bug's sheet shares the table (`kind = bug`, ADR-123) and is never a story here: every read and write keeps
   `STORIES` (`get_story` answers None for a sheet's id); the sheet's own store is `bugs/store.py`.
@@ -35,9 +37,10 @@ from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.activity.log import stage
+from app.changes.shown import request_title
 from app.core.clock import now
 from app.db import runs
-from app.db.models import Run, Story, StoryKind, StoryStatus
+from app.db.models import CustomerRequest, Run, Story, StoryKind, StoryStatus
 from app.db.story_kinds import STORIES
 from app.domain.activity import NewEvent
 from app.domain.keys import format_key
@@ -103,6 +106,8 @@ class StoryRow(BaseModel):
     plane_issue_id: str | None = None  # the work item it was pushed as
     push_error: str | None = None  # approved, the push failed: « Validée, envoi à reprendre »
     batch_run_id: int | None = None
+    drafted_at: datetime | None = None  # the start of the run that wrote the current text
+    request_title: str | None = None  # the request's shown title (`changes.shown.request_title`)
 
 
 class StoriesStore(Protocol):
@@ -407,13 +412,19 @@ class SqlStoriesStore:
     async def list_stories(
         self, status: Status | None = None, request_id: int | None = None
     ) -> list[StoryRow]:
-        query = select(Story).where(STORIES, Story.thread_id.is_not(None), LIVE).order_by(Story.id.desc())
+        query = (
+            select(Story, Run.started_at, request_title())
+            .join(CustomerRequest, CustomerRequest.id == Story.request_id)
+            .outerjoin(Run, Run.id == Story.drafted_run_id)
+            .where(STORIES, Story.thread_id.is_not(None), LIVE)
+            .order_by(Story.id.desc())
+        )
         if status is not None:
             query = query.where(Story.status == status)
         if request_id is not None:
             query = query.where(Story.request_id == request_id)
         async with self._sessions() as session:
-            rows = (await session.execute(query)).scalars().all()
+            rows = (await session.execute(query)).tuples().all()
         return [
             StoryRow(
                 id=row.id,
@@ -426,8 +437,10 @@ class SqlStoriesStore:
                 plane_issue_id=row.plane_issue_id,
                 push_error=row.push_error,
                 batch_run_id=row.batch_run_id,
+                drafted_at=drafted_at,
+                request_title=shown_title,
             )
-            for row in rows
+            for row, drafted_at, shown_title in rows
             if row.request_id is not None  # a live story always has one (`live_has_request`)
         ]
 

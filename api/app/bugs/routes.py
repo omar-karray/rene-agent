@@ -4,7 +4,10 @@ send, delete and restore. The graph and its rules are `app/bugs/`; this module m
 - `POST /bugs/sheets {request_id}`: the bug's sheet, drafted and paused at the PO's review (201), or the one
   already waiting. 404 for no such request; 422 for a feature or a bug with no need to rest on; 409 once the
   bug's sheet is in Plane (`sheet_id`, `plane_issue_id`). Nothing is written to Plane.
-- `GET /bugs/sheets?request_id=`: the request's live sheets, newest first.
+- `GET /bugs/sheets?request_id=`: the live sheets, newest first, one request's or every request's (the Stories
+  list shows them beside the stories): whether each waits for the PO, code's severity as drafted and the
+  PO's now, the accounts, when it was drafted; once sent, its work item's reference and its life from the
+  mirror. The views' counts and the filters are the screen's.
 - `GET /bugs/sheets/{id}`: the sheet as stored, code's facts now (severity, the PO's, the accounts), and
   while it waits exactly what Plane would receive (`preview`); once sent, its work item (`plane_ref`,
   `plane_url`) and its life read from the mirror (`life`: sent, fixed with the accounts to tell, reopened).
@@ -40,6 +43,7 @@ from app.bugs.runner import (
     NotWaiting,
     SheetNotFound,
     delete_sheet,
+    list_sheets,
     provenance,
     restore_sheet,
     resume_sheet,
@@ -49,8 +53,8 @@ from app.bugs.runner import (
     start_sheet,
     waiting_sheet,
 )
-from app.bugs.store import SheetRecord, SheetRow, SqlSheetStore
-from app.bugs.views import SheetDecision, SheetDeletion, SheetOutcome, SheetView
+from app.bugs.store import SheetRecord, SqlSheetStore
+from app.bugs.views import SheetDecision, SheetDeletion, SheetListItem, SheetOutcome, SheetView
 from app.connectors.plane import PlaneClient
 from app.core.clock import now
 from app.core.llm import LLMOutputError, LLMUnavailable
@@ -125,8 +129,27 @@ async def draft_sheet(body: SheetRequest, ctx: Ctx) -> SheetOutcome | JSONRespon
 
 
 @router.get("/sheets")
-async def sheets(request_id: int, ctx: Ctx) -> list[SheetRow]:
-    return await ctx.store.sheets_of(request_id)
+async def sheets(ctx: Ctx, cache: Cache, request_id: int | None = None) -> list[SheetListItem]:
+    """The live sheets, newest first, one request's or all; a sent one with its work item's reference and its
+    life, read from the backlog mirror (Plane is read only when a row was sent)."""
+    rows = await list_sheets(ctx, request_id)
+    sent = [i for row in rows if (i := row.plane_issue_id)]
+    if not sent:
+        return rows
+    mirror = await cache.within(PLANE_WAIT_S)
+    if mirror is None:  # Plane unreadable: the ids, no reference, no life (nothing guessed)
+        return rows
+    items = {item.id: item for item in mirror.items if item.id in sent}
+    shown = []
+    for row in rows:
+        item = items.get(row.plane_issue_id or "")
+        if item is not None:
+            facts = await ctx.facts.facts(row.request_id)
+            row = row.model_copy(
+                update={"plane_ref": item.ref, "life": life_view(life_of(item, facts), facts)}
+            )
+        shown.append(row)
+    return shown
 
 
 @router.get("/sheets/{sheet_id}")

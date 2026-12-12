@@ -51,7 +51,7 @@ from app.stories.basis.model import StoryInput
 from app.stories.batch.report import build_report, lines, report_of_run, run_stats
 from app.stories.context import StoriesContext
 from app.stories.delivery.plane import feedback_links, plane_payload, preview
-from app.stories.estimation.scale import Estimate
+from app.stories.estimation.scale import Estimate, split_suggested
 from app.stories.graphs.story import (
     StoryState,
     build_graph,
@@ -407,6 +407,10 @@ async def list_stories(
             invest_passed=row.invest_passed,
             push_error=row.push_error,
             batch_run_id=row.batch_run_id,
+            drafted_at=row.drafted_at,
+            request_title=row.request_title,
+            plane_issue_id=row.plane_issue_id,
+            split_suggested=row.points is not None and split_suggested(row.points),
         )
         for row in await context.store.list_stories(status, request_id)
     ]

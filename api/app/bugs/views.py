@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict
 from app.bugs.facts import BugFacts
 from app.bugs.model import BugSheet, SheetEdit
 from app.connectors.plane import Priority
-from app.domain.vocabulary import BugLife
+from app.domain.vocabulary import BugLife, Severity
 from app.screens.provenance import GeneratedBy
 from app.stories.store import Status
 
@@ -77,6 +77,27 @@ class SheetView(BaseModel):
     life: LifeView | None = None  # once sent, when Plane can be read
     generated_by: GeneratedBy | None = None
     deleted_at: datetime | None = None
+
+
+class SheetListItem(BaseModel):
+    """A row of `GET /bugs/sheets`: what the Stories list shows of a bug sheet, beside the stories (same
+    views: `waiting` and a failed send are « Pour vous »). `severity` is code's triage when drafted,
+    `severity_po` the PO's now; `life` once sent and the mirror can be read."""
+
+    sheet_id: int
+    request_id: int
+    title: str
+    status: Status
+    waiting: bool
+    push_error: str | None = None
+    drafted_at: datetime | None = None
+    request_title: str | None = None
+    severity: Severity | None = None
+    severity_po: Severity | None = None
+    accounts: int = 0
+    plane_issue_id: str | None = None
+    plane_ref: str | None = None
+    life: LifeView | None = None
 
 
 class SheetDeletion(BaseModel):

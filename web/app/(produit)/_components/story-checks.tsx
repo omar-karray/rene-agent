@@ -1,87 +1,46 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { Fold } from "@/components/kit/panel/fold";
 import type { Tone } from "@/lib/health";
 import type { Dictionary } from "@/lib/i18n/fr";
-import type { Estimate, GeneratedBy, InvestLevel, InvestVerdict, StoryView } from "@/lib/product";
-import { AiBlock, AiChip } from "./ai";
-import { FeedbackRefs } from "./feedback-sheet";
+import type { Estimate, InvestCriterion, InvestLevel, InvestVerdict, StoryView } from "@/lib/product";
+import { checkStrip } from "@/lib/stories";
+import { cn } from "@/lib/utils";
+import { AiBlock } from "./ai";
+import { ReviewSection } from "./review-parts";
 import { SignalBadge, StatusPill } from "./status";
-import { Num, SectionLabel } from "./text";
+import { Num } from "./text";
 
 /**
- * « Contrôles »: what the agent checked before the story reached the PO, read before approving (T7.3). INVEST as the
- * critic judged it, the relative estimate with the comparisons that explain it, and the evidence. Everything is as
- * the API stored it: levels, points, `passed`, `split_suggested` are code's (api/app/stories/review/invest.py,
- * estimation.py); this column only shows them. What the model wrote (the levels and their reasons, the points and
- * the comparisons that explain them) carries its violet chip and rule; code's verdicts stay neutral.
+ * « Contrôles » (design-2/stories/spec.md, board 3, 7): what the agent checked before the story reached the PO, in one
+ * strip. The six INVEST letters with code's verdict beside them; only the fragile and KO criteria open, with René's
+ * « Piste »; the OK ones folded. Then the estimate, a big neutral number with René's reason, the split suggestion when
+ * code says so, and the comparisons folded. Levels, points, `passed` and `split_suggested` are code's
+ * (api/app/stories/review/invest.py, estimation/scale.py); René's words carry his violet rule.
  */
 export function StoryChecks({ view, edited, t }: { view: StoryView; edited: boolean; t: Dictionary }) {
   const c = t.stories.checks;
   return (
-    <aside className="flex min-w-0 flex-col gap-4" aria-labelledby="story-checks">
-      <div className="flex flex-col gap-0.5">
-        <SectionLabel id="story-checks">{c.title}</SectionLabel>
-        <p className="text-xs text-muted-foreground">{c.hint}</p>
-      </div>
-      <Block title={c.invest.title} by={view.invest && promptOf(view.generated_by, view.invest.prompt)}>
+    <ReviewSection id={`story-checks-${view.story_id}`} title={t.stories.sections.checks}>
+      <div className="flex flex-col gap-4">
         {view.invest ? (
-          <InvestCheck verdict={view.invest} edited={edited} t={t} />
+          <InvestStrip verdict={view.invest} edited={edited} t={t} />
         ) : (
           <Missing failure={view.invest_failure} failed={c.invest.failed} none={c.invest.none} t={t} />
         )}
-      </Block>
-      <Block title={c.estimate.title} by={view.estimate && promptOf(view.generated_by, view.estimate.prompt)}>
         {view.estimate ? (
-          <EstimateCheck estimate={view.estimate} edited={edited} t={t} />
+          <EstimateBlock estimate={view.estimate} edited={edited} t={t} />
         ) : (
           <Missing failure={view.estimate_failure} failed={c.estimate.failed} none={c.estimate.none} t={t} />
         )}
-      </Block>
-      <Block title={c.evidence.title}>
-        {view.story.evidence_ids.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{c.evidence.none}</p>
-        ) : (
-          <div className="flex flex-col gap-2">
-            <p className="text-xs text-muted-foreground">{c.evidence.hint(view.story.evidence_ids.length)}</p>
-            <FeedbackRefs ids={view.story.evidence_ids} />
-          </div>
-        )}
-      </Block>
-    </aside>
-  );
-}
-
-/** The drafting run, narrowed to the one prompt that wrote this check (its stored ref). */
-function promptOf(by: GeneratedBy | null | undefined, prompt: string): GeneratedBy {
-  return by ? { ...by, prompts: [prompt] } : { provider: null, model: null, run_id: null, at: null, prompts: [prompt] };
-}
-
-/** `by`: the model wrote this check; undefined or null: nothing of the model's to show. */
-function Block({ title, by, children }: { title: string; by?: GeneratedBy | null; children: ReactNode }) {
-  return (
-    <section className="flex flex-col gap-3 rounded-xl border bg-background p-4">
-      <div className="flex items-center justify-between gap-2">
-        <h3 className="text-sm font-semibold">{title}</h3>
-        {by && <AiChip by={by} />}
       </div>
-      {children}
-    </section>
+    </ReviewSection>
   );
 }
 
 /** A step that left nothing: its failure (the PO's words, the server's detail under it), or a story from before it. */
-function Missing({
-  failure,
-  failed,
-  none,
-  t,
-}: {
-  failure: string | null;
-  failed: string;
-  none: string;
-  t: Dictionary;
-}) {
+function Missing({ failure, failed, none, t }: { failure: string | null; failed: string; none: string; t: Dictionary }) {
   if (!failure) return <p className="text-sm text-muted-foreground">{none}</p>;
   return (
     <div className="rounded-md border border-warn-line bg-warn-subtle px-3 py-2 text-sm text-warn">
@@ -94,20 +53,40 @@ function Missing({
 }
 
 const LEVEL_TONE: Record<InvestLevel, Tone> = { ok: "ok", fragile: "warn", ko: "bad" };
+const LETTER_LOOK: Record<InvestLevel, string> = {
+  ok: "border-border text-foreground",
+  fragile: "border-warn-line bg-warn-subtle text-warn",
+  ko: "border-bad-dot/40 bg-bad-subtle text-bad",
+};
 
 /** `edited`: the PO changed the words on screen (not sent yet); the verdict, like a stale one, is about the draft. */
-function InvestCheck({ verdict, edited, t }: { verdict: InvestVerdict; edited: boolean; t: Dictionary }) {
+function InvestStrip({ verdict, edited, t }: { verdict: InvestVerdict; edited: boolean; t: Dictionary }) {
   const i = t.stories.checks.invest;
+  const { open, ok } = checkStrip(verdict.criteria);
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-col gap-1">
-        <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
-          <SignalBadge signal={verdict.passed ? "ok" : "attention"}>
-            {verdict.passed ? t.stories.list.invest.passed : t.stories.list.invest.review}
-          </SignalBadge>
-          <span>{verdict.passed ? i.passed(verdict.revisions) : i.notPassed(verdict.revisions)}</span>
-        </p>
-        <p className="text-xs text-muted-foreground">{i.rule}</p>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <ol className="flex gap-1" aria-label={i.title}>
+          {verdict.criteria.map((c) => (
+            <li
+              key={c.key}
+              title={`${i.names[c.key]} · ${i.levels[c.level]}`}
+              className={cn(
+                "flex size-7 items-center justify-center rounded-md border font-mono text-sm font-semibold",
+                LETTER_LOOK[c.level],
+              )}
+            >
+              <span aria-hidden>{i.letters[c.key]}</span>
+              <span className="sr-only">{`${i.names[c.key]} : ${i.levels[c.level]}`}</span>
+            </li>
+          ))}
+        </ol>
+        <SignalBadge signal={verdict.passed ? "ok" : "attention"} title={t.stories.row.facts.investTitle[verdict.passed ? "passed" : "review"]}>
+          {t.stories.row.facts.invest[verdict.passed ? "passed" : "review"]}
+        </SignalBadge>
+        <span className="text-xs text-muted-foreground">
+          {verdict.passed ? i.passed(verdict.revisions) : i.notPassed(verdict.revisions)}
+        </span>
       </div>
       {(verdict.stale || edited) && <Caveat>{i.stale}</Caveat>}
       {verdict.revise_failure && (
@@ -118,107 +97,69 @@ function InvestCheck({ verdict, edited, t }: { verdict: InvestVerdict; edited: b
           </span>
         </Caveat>
       )}
-      <AiBlock>
-      <ol className="flex flex-col divide-y">
-        {verdict.criteria.map((c) => (
-          <li key={c.key} className="flex gap-3 py-2 first:pt-0 last:pb-0">
-            <span aria-hidden className="w-4 shrink-0">
-              <Num className="text-base font-semibold">{i.letters[c.key]}</Num>
-            </span>
-            <div className="flex min-w-0 flex-1 flex-col gap-1">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-sm font-medium">{i.names[c.key]}</span>
-                <StatusPill tone={LEVEL_TONE[c.level]} label={i.levels[c.level]} />
-              </div>
-              <p className="text-sm text-muted-foreground" lang="fr">
-                {c.reason}
-              </p>
-              {c.fix && (
-                <p className="text-sm">
-                  <span className="font-medium">{i.fix}</span> <span lang="fr">{c.fix}</span>
-                </p>
-              )}
-            </div>
-          </li>
-        ))}
-      </ol>
-      </AiBlock>
+      {open.length > 0 && (
+        <AiBlock>
+          <ul className="flex flex-col gap-3">
+            {open.map((c) => (
+              <Criterion key={c.key} criterion={c} t={t} />
+            ))}
+          </ul>
+        </AiBlock>
+      )}
+      {ok.length > 0 && (
+        <Fold label={t.stories.strip.okFolded(ok.length)} summary={ok.map((c) => i.letters[c.key]).join(" ")}>
+          <AiBlock>
+            <ul className="flex flex-col gap-3">
+              {ok.map((c) => (
+                <Criterion key={c.key} criterion={c} t={t} />
+              ))}
+            </ul>
+          </AiBlock>
+        </Fold>
+      )}
     </div>
   );
 }
 
-function EstimateCheck({ estimate, edited, t }: { estimate: Estimate; edited: boolean; t: Dictionary }) {
-  const e = t.stories.checks.estimate;
+function Criterion({ criterion: c, t }: { criterion: InvestCriterion; t: Dictionary }) {
+  const i = t.stories.checks.invest;
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex items-baseline gap-2">
-        <Num className="text-4xl leading-none font-semibold">{estimate.points}</Num>
-        <span className="text-sm">
-          {e.unit(estimate.points)} <span className="text-muted-foreground">{e.relative}</span>
-        </span>
+    <li className="flex flex-col gap-1">
+      <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
+        <Num className="w-4">{i.letters[c.key]}</Num>
+        {i.names[c.key]}
+        <StatusPill tone={LEVEL_TONE[c.level]} label={i.levels[c.level]} />
+      </p>
+      <p className="pl-6 text-sm text-muted-foreground" lang="fr">
+        {c.reason}
+      </p>
+      {c.fix && (
+        <p className="pl-6 text-sm">
+          <span className="font-medium">{i.fix}</span> <span lang="fr">{c.fix}</span>
+        </p>
+      )}
+    </li>
+  );
+}
+
+function EstimateBlock({ estimate, edited, t }: { estimate: Estimate; edited: boolean; t: Dictionary }) {
+  const e = t.stories.checks.estimate;
+  const s = t.stories.strip;
+  return (
+    <div className="flex flex-col gap-3 border-t pt-4">
+      <div className="flex items-start gap-4">
+        <div className="flex shrink-0 flex-col items-center">
+          <Num className="text-4xl leading-none font-semibold">{estimate.points}</Num>
+          <span className="mt-1 text-xs text-muted-foreground">{e.unit(estimate.points)}</span>
+        </div>
+        <div className="flex min-w-0 flex-col gap-1">
+          <p className="text-xs text-muted-foreground">{e.relative}</p>
+          <AiBlock>
+            <p className="text-sm">{estimate.rationale}</p>
+          </AiBlock>
+        </div>
       </div>
       {(estimate.stale || edited) && <Caveat>{e.stale}</Caveat>}
-      <AiBlock className="flex flex-col gap-3">
-      <p className="text-sm">{estimate.rationale}</p>
-
-      {estimate.comparisons.length > 0 && (
-        <div className="flex flex-col gap-1.5">
-          <h4 className="text-xs font-medium text-muted-foreground">{e.comparisons}</h4>
-          <div className="overflow-x-auto rounded-lg border">
-            <table className="w-full text-sm">
-              <thead className="border-b bg-muted/40 text-left text-xs text-muted-foreground">
-                <tr>
-                  <th scope="col" className="px-2 py-1.5 font-medium">
-                    {e.columns.relation}
-                  </th>
-                  <th scope="col" className="px-2 py-1.5 font-medium">
-                    {e.columns.reference}
-                  </th>
-                  <th scope="col" className="px-2 py-1.5 text-right font-medium">
-                    {e.columns.points}
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y">
-                {/* In the order the API gives: the model's, over references ordered by similarity. */}
-                {estimate.comparisons.map((c) => (
-                  <tr key={c.reference_id} className="align-top">
-                    <td className="px-2 py-1.5 whitespace-nowrap">{e.relations[c.relation]}</td>
-                    <td className="px-2 py-1.5">
-                      <p>
-                        <Num className="text-xs text-muted-foreground">{c.reference_id}</Num>{" "}
-                        <span lang="fr">{c.title}</span>
-                      </p>
-                      <p className="text-xs text-muted-foreground" lang="fr">
-                        {c.why}
-                      </p>
-                    </td>
-                    <td className="px-2 py-1.5 text-right">
-                      <Num>{c.points}</Num>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-
-      {estimate.drivers.length > 0 && (
-        <div className="flex flex-col gap-1.5">
-          <h4 className="text-xs font-medium text-muted-foreground">{e.drivers}</h4>
-          <ul className="flex flex-col gap-1.5">
-            {estimate.drivers.map((d, index) => (
-              <li key={index} className="flex gap-2 text-sm">
-                <SignalBadge signal="neutral">{e.areas[d.area]}</SignalBadge>
-                <span lang="fr">{d.why}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-      </AiBlock>
-
       {estimate.split_suggested && (
         <div className="flex flex-col gap-1.5 rounded-md border border-warn-line bg-warn-subtle px-3 py-2 text-sm text-warn">
           <p className="font-medium">{e.split(estimate.split_threshold)}</p>
@@ -232,6 +173,44 @@ function EstimateCheck({ estimate, edited, t }: { estimate: Estimate; edited: bo
             </ol>
           )}
         </div>
+      )}
+      {(estimate.comparisons.length > 0 || estimate.drivers.length > 0) && (
+        <Fold label={e.comparisons} summary={s.comparisonsCount(estimate.comparisons.length)}>
+          <AiBlock className="flex flex-col gap-3">
+            {estimate.comparisons.length > 0 && (
+              <ul className="flex flex-col divide-y rounded-lg border text-sm">
+                {/* In the order the API gives: the model's, over references ordered by similarity. */}
+                {estimate.comparisons.map((c) => (
+                  <li key={c.reference_id} className="flex items-start gap-3 px-3 py-2">
+                    <span className="w-28 shrink-0 text-xs text-muted-foreground">{e.relations[c.relation]}</span>
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <span>
+                        <Num className="text-xs text-muted-foreground">{c.reference_id}</Num> <span lang="fr">{c.title}</span>
+                      </span>
+                      <span className="text-xs text-muted-foreground" lang="fr">
+                        {c.why}
+                      </span>
+                    </span>
+                    <Num className="shrink-0">{c.points}</Num>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {estimate.drivers.length > 0 && (
+              <div className="flex flex-col gap-1.5">
+                <h4 className="text-xs font-medium text-muted-foreground">{e.drivers}</h4>
+                <ul className="flex flex-col gap-1.5">
+                  {estimate.drivers.map((d, index) => (
+                    <li key={index} className="flex gap-2 text-sm">
+                      <SignalBadge signal="neutral">{e.areas[d.area]}</SignalBadge>
+                      <span lang="fr">{d.why}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </AiBlock>
+        </Fold>
       )}
     </div>
   );

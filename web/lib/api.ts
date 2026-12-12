@@ -19,7 +19,7 @@ import { formatKey } from "./keys";
 import { parseHealth, type HealthReport, type LlmHealth, type StorageBackend, type StorageHealth } from "./health";
 import type { PlanView, PreviewRequest, PreviewView, RationaleView } from "./plan";
 import type { SampleView } from "./sample";
-import type { SheetAction, SheetDeletion, SheetEdit, SheetOutcome, SheetView } from "./bugs";
+import type { SheetAction, SheetDeletion, SheetEdit, SheetListItem, SheetOutcome, SheetView } from "./bugs";
 import type {
   BatchReport,
   BatchRequest,
@@ -246,6 +246,8 @@ export const api = {
 
   /** A bug sheet (rev 2 layer 4b): the sheet as stored, code's facts, and what is sent or would be. */
   bugSheet: (sheetId: number) => request<SheetView>(`/bugs/sheets/${sheetId}`),
+  /** Every live bug sheet, newest first (the Stories list shows them beside the stories). */
+  bugSheets: () => request<SheetListItem[]>("/bugs/sheets"),
   /** The PO's decision; `sheet` (the edits) comes with `approve` and `edit`. Approve is the only path to Plane. */
   resumeBugSheet: (sheetId: number, action: SheetAction, sheet?: SheetEdit) =>
     request<SheetOutcome>(`/bugs/sheets/${sheetId}/resume`, jsonBody("POST", sheet ? { action, sheet } : { action })),
