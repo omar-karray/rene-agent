@@ -21,6 +21,7 @@ test("nothing stored, or anything unreadable, reads as the default folds", () =>
 test("the plan opens with « Pas cet horizon », « Non classées » and « Sortis de la voie » folded, the rest open", () => {
   for (const id of ["wont", "unscored", "bugs_out"] as const) assert.ok(isBlockFolded(DEFAULT_PLAN_BLOCKS, id), id);
   for (const id of ["must", "should", "could"] as const) assert.ok(!isBlockFolded(DEFAULT_PLAN_BLOCKS, id), id);
+  assert.ok(!isBlockFolded(DEFAULT_PLAN_BLOCKS, "cards_wont"), "the cards' « Pas cet horizon » column opens");
 });
 
 test("a stored fold is kept, in page order, once, and an unknown id is dropped", () => {

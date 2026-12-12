@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, type HTMLAttributes, type ReactNode } from "react";
+import { createContext, useContext, type HTMLAttributes, type KeyboardEvent, type ReactNode } from "react";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { GripVertical } from "lucide-react";
@@ -15,7 +15,39 @@ import { useBoard } from "./board";
  * read when it takes the focus. While dragged, the card stays in its place, faded (the lifted copy follows the pointer).
  * `moved`: the look of a card a pending change moved (« Ranked card · Moved »): a dashed info line around it, and
  * `data-moved` for the app's card to take the info wash (`group-data-[moved]/board-item:bg-info-subtle`).
+ * `onOpen`: what a click (one that did not drag) or Enter on the part that drags does, when the card opens something
+ * (a side panel, a page). Enter never picks a card up (`BOARD_KEYS`), so it stays the card's; a click on a control
+ * inside the card (a button, a link) is the control's.
  */
+
+type OpenEvent = { target: EventTarget | null; currentTarget: EventTarget | null };
+
+/** A click or a key from a control inside the card belongs to that control, not to the card. */
+const fromControl = (event: OpenEvent) =>
+  typeof Element !== "undefined" &&
+  event.target instanceof Element &&
+  event.target !== event.currentTarget &&
+  event.target.closest("button, a, input, textarea, select, [role='dialog']") !== null;
+
+/**
+ * The part that drags, opening its card: a click while no card is dragged, Enter while it is not itself dragged (the
+ * library's own key handler runs first: Space still picks up, Enter drops a dragged card). Not from a control inside.
+ */
+export function cardOpener(
+  onOpen: () => void,
+  state: { dragging: boolean; isDragging: boolean },
+  libraryKeyDown?: (event: KeyboardEvent) => void,
+) {
+  return {
+    onClick: (event: OpenEvent) => {
+      if (!state.dragging && !fromControl(event)) onOpen();
+    },
+    onKeyDown: (event: KeyboardEvent) => {
+      libraryKeyDown?.(event);
+      if (event.key === "Enter" && !state.dragging && !state.isDragging && !event.defaultPrevented && !fromControl(event)) onOpen();
+    },
+  };
+}
 
 /** The focus ring of the part that drags (the kit's buttons' ring). */
 export const ITEM_FOCUS = "outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
@@ -30,6 +62,7 @@ export function BoardItem({
   id,
   drag = "card",
   moved = false,
+  onOpen,
   className,
   children,
 }: {
@@ -38,6 +71,8 @@ export function BoardItem({
   drag?: "card" | "handle";
   /** A pending change moved it (the app's what-if): the moved look. */
   moved?: boolean;
+  /** A click that did not drag, or Enter on the part that drags: the app opens the card. */
+  onOpen?: () => void;
   className?: string;
   children: ReactNode;
 }) {
@@ -47,7 +82,9 @@ export function BoardItem({
     attributes: { roleDescription: board.roleDescription },
     transition: board.reduced ? null : undefined,
   });
-  const grip: Grip = { ref: setActivatorNodeRef, ...attributes, ...listeners, "aria-label": board.itemName(id) };
+  const libraryKeyDown = listeners?.onKeyDown as ((event: KeyboardEvent) => void) | undefined;
+  const open = onOpen ? cardOpener(onOpen, { dragging: board.activeId !== null, isDragging }, libraryKeyDown) : {};
+  const grip: Grip = { ref: setActivatorNodeRef, ...attributes, ...listeners, ...open, "aria-label": board.itemName(id) };
   const whole = drag === "card";
   return (
     <li

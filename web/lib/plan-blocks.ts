@@ -5,10 +5,14 @@
  * runs them as they are (plan-blocks.test.ts); the screen stores the state through `lib/layout-store.ts`.
  */
 
-/** A foldable group: a MoSCoW category, the requests not ranked, the bugs out of the lane. */
-export type PlanFoldId = "must" | "should" | "could" | "wont" | "unscored" | "bugs_out";
+/**
+ * A foldable group: a MoSCoW category, the requests not ranked, the bugs out of the lane; and in the cards view
+ * « Pas cet horizon » as a column (`cards_wont`: open by default, as the boards show it, where the table's group starts
+ * folded).
+ */
+export type PlanFoldId = "must" | "should" | "could" | "wont" | "unscored" | "bugs_out" | "cards_wont";
 
-export const PLAN_FOLD_IDS: readonly PlanFoldId[] = ["must", "should", "could", "wont", "unscored", "bugs_out"];
+export const PLAN_FOLD_IDS: readonly PlanFoldId[] = ["must", "should", "could", "wont", "unscored", "bugs_out", "cards_wont"];
 
 /** Versioned: v1 held the stacked blocks (features, bugs), meaningless now; a browser that had it starts over. */
 export const PLAN_BLOCKS_KEY = "po-copilot.plan-folds.v2";

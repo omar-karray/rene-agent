@@ -461,11 +461,18 @@ export function movesById(preview: PreviewView | null | undefined): Map<number, 
   return new Map((preview?.moves ?? []).map((m) => [m.request_id, m]));
 }
 
-/** What the PO is trying on one request: only the fields she set, before they are compared with the plan. */
-export type Draft = { impact_level?: ImpactLevel; effort_points?: number; moscow?: Moscow };
+/** The values the PO may try on one request (the panel's « Simuler » fields). */
+export type DraftValues = { impact_level?: ImpactLevel; effort_points?: number; moscow?: Moscow };
+
+/**
+ * What the PO is trying on one request: only the fields they set, before they are compared with the plan. `sprint`: a
+ * pin tried by dropping a card on another column of the cards view (« Mettre dans le prochain sprint », « Pas ce
+ * sprint »).
+ */
+export type Draft = DraftValues & { sprint?: SprintChange };
 
 /** The value a field shows now: the PO's override when set, else the plan's. */
-export function currentOf(item: FeatureItem): Required<Draft> {
+export function currentOf(item: FeatureItem): Required<DraftValues> {
   return {
     impact_level: item.override?.impact_level ?? item.impact.level,
     effort_points: item.override?.effort_points ?? item.effort.points,
@@ -474,8 +481,9 @@ export function currentOf(item: FeatureItem): Required<Draft> {
 }
 
 /**
- * The preview's `changes`: each draft with the fields equal to what the plan shows dropped, and the drafts left empty
- * dropped. Requests no longer in the plan are dropped too. Equality only.
+ * The preview's `changes`: each draft with the fields equal to what the plan shows dropped (a pin equal to the PO's
+ * pin now, `none` when there is none), and the drafts left empty dropped. Requests no longer in the plan are dropped
+ * too. Equality only.
  */
 export function changeInputs(drafts: ReadonlyMap<number, Draft>, features: readonly FeatureItem[]): ChangeInput[] {
   const byId = new Map(features.map((f) => [f.request_id, f]));
@@ -488,6 +496,7 @@ export function changeInputs(drafts: ReadonlyMap<number, Draft>, features: reado
     if (draft.impact_level !== undefined && draft.impact_level !== now.impact_level) input.impact_level = draft.impact_level;
     if (draft.effort_points !== undefined && draft.effort_points !== now.effort_points) input.effort_points = draft.effort_points;
     if (draft.moscow !== undefined && draft.moscow !== now.moscow) input.moscow = draft.moscow;
+    if (draft.sprint !== undefined && draft.sprint !== (pinOf(item) ?? "none")) input.sprint = draft.sprint;
     if (Object.keys(input).length > 1) inputs.push(input);
   }
   return inputs;

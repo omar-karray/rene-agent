@@ -315,5 +315,6 @@ function triedWords(change: ChangeInput, item: FeatureItem, locale: Locale, t: D
     words.push(w.field(w.effort, formatNumber(now.effort_points, locale), formatNumber(change.effort_points, locale)));
   }
   if (change.moscow) words.push(w.field(w.moscow, t.plan.category[now.moscow], t.plan.category[change.moscow]));
+  if (change.sprint) words.push(t.plan.pin.actions[change.sprint]);
   return words;
 }

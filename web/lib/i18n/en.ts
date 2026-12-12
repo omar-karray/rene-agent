@@ -505,6 +505,52 @@ export const en = {
     wontHint: "Beyond the horizon's capacity, or proposed as Won't: to review at the next horizon.",
     cutLine: (points: string) => `Next-sprint line · ${points} points above`,
     nextSprintBadge: "Next sprint",
+    /* The plan's second body, « Cards » (design-2/priorisation-cards, C1 « Horizon »): columns along time. */
+    view: { label: "Plan layout", table: "Table", cards: "Cards" },
+    cards: {
+      label: "The plan as cards",
+      next: "Next sprint",
+      then: "Then",
+      thenSprints: (from: number, to: number) =>
+        to === from ? `sprint ${from}` : to === from + 1 ? `sprints ${from} and ${to}` : `sprints ${from} to ${to}`,
+      nextNote: "The plan's line: what fits in one sprint.",
+      thenNote: "The rest of the horizon, in plan order: Must, then Should, then Could.",
+      wontNote: "Beyond the capacity, or proposed as Won't.",
+      budget: (points: string) => `capacity ${points} points`,
+      reserve: (share: string) => `Bug reserve · ${share} per sprint`,
+      s1Now: (n: number) => `${n} S1 to handle now`,
+      seeBugs: "See the bugs",
+      ghost: (key: string, position: number) => `${key} was here · no. ${position}`,
+      dropNote: (change: string) => `Drop: propose « ${change} »`,
+      dropWont: "Not this horizon (Won't ceiling)",
+      dropCeiling: (category: string) => `The model's ceiling: ${category}`,
+      rankIsCode: "Code computes the rank: drop the card on another column to propose a change.",
+      unchanged: "This drop would change nothing in the plan: the card goes back.",
+      fold: (column: string) => `Fold « ${column} »`,
+      unfold: (column: string) => `Show « ${column} »`,
+      nextColumn: "Next column",
+      openCard: (key: string, title: string) => `${key} · ${title}`,
+      bugNotes: {
+        S1: "To handle now, whatever the reserve holds.",
+        S2: "In the reserve, by accounts affected.",
+        S3: "In the reserve, after the S2.",
+      } satisfies Record<Severity, string>,
+      board: {
+        roleDescription: "draggable card",
+        instructions:
+          "To move the card, press Space. The left and right arrows carry it from column to column; Space or Enter drops it, Escape puts it back. Without lifting it, Enter opens the request.",
+        pickedUp: (item: string, position: number, total: number, column: string) =>
+          `${item} picked up: no. ${position} of ${total} in ${column}.`,
+        overPosition: (item: string, position: number, total: number, column: string) =>
+          `${item}: no. ${position} of ${total} in ${column}.`,
+        overColumn: (item: string, column: string) => `${item} over ${column}: drop to propose the change.`,
+        overRefused: (item: string, column: string, refusal: string) => `${item} over ${column}, which does not take it. ${refusal}`,
+        moved: (item: string, column: string) => `${item} dropped on ${column}: the simulation opens, nothing is saved.`,
+        refused: (item: string, refusal: string) => `${item} goes back. ${refusal}`,
+        cancelled: (item: string, position: number, total: number, column: string) =>
+          `${item} goes back: no. ${position} of ${total} in ${column}.`,
+      },
+    },
     pin: {
       label: "Next sprint",
       marker: {

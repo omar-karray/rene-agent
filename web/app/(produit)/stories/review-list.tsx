@@ -42,7 +42,9 @@ import {
   type RowFact,
   type StoryLayout,
 } from "@/lib/stories";
+import type { RowPhase } from "@/lib/live-changes";
 import { cn } from "@/lib/utils";
+import { LiveText, phaseClass, useLiveList, useLiveRow } from "../_components/live/live-text";
 import { ReviewMark } from "../_components/review-parts";
 import { SignalBadge } from "../_components/status";
 import { AppliedFilters, FiltersButton, SearchBox, ViewBar } from "./review-filters";
@@ -53,7 +55,13 @@ import { AppliedFilters, FiltersButton, SearchBox, ViewBar } from "./review-filt
  * groups (« En rédaction », « À valider », « À renvoyer »). A row in Flux's look: the state mark and its time, the title,
  * the key (or « Bug »), the request, the facts on the right (code's, neutral; the warning ones in their ink); the one the
  * pane shows carries the 2 px rule. Also the board's cards (B) and the layout switch, which share the row's parts.
+ *
+ * Live (`_components/live/`): a story René drafts, or one restored, fades in with its title typed; a deleted one fades
+ * out at its place; one the PO edits flashes, theirs. Keyed by the story's key (« US-7 »), as the stream names it.
  */
+
+/** An item's live key: a story's own (« US-7 »); a bug's sheet is named by its request on the stream, never here. */
+export const liveKeyOf = (item: ReviewItem) => (item.kind === "story" ? formatKey("story", item.row.story_id) : itemKey(item));
 
 const LAYOUT = createLayoutStore<StoryLayout>(STORY_LAYOUT_KEY, parseStoryLayout, DEFAULT_STORY_LAYOUT);
 
@@ -217,11 +225,7 @@ function ListBody({ state, total, groups, view, onView, filters, onFilters, sele
               <span className="font-mono tabular-nums">{items.length}</span>
             </h3>
           )}
-          <ul className="divide-y border-b">
-            {items.map((item) => (
-              <ReviewRow key={itemKey(item)} item={item} now={now} open={selected === itemKey(item)} onOpen={() => onSelect(item)} />
-            ))}
-          </ul>
+          <ReviewRows items={items} now={now} selected={selected} onSelect={onSelect} />
         </section>
       ))}
     </div>
@@ -248,14 +252,53 @@ function RowsSkeleton() {
   );
 }
 
+/** A group's rows, following live changes: a row comes in fading, goes fading out at its place. */
+function ReviewRows({
+  items,
+  now,
+  selected,
+  onSelect,
+}: {
+  items: readonly ReviewItem[];
+  now: Date;
+  selected: string | null;
+  onSelect: (item: ReviewItem) => void;
+}) {
+  const rows = useLiveList(items, liveKeyOf);
+  return (
+    <ul className="divide-y border-b">
+      {rows.map(({ key, item, phase }) => (
+        <ReviewRow key={key} item={item} now={now} open={selected === itemKey(item)} onOpen={() => onSelect(item)} phase={phase} />
+      ))}
+    </ul>
+  );
+}
+
 /** A row: the state and its time, the title, then the key (or « Bug »), the request and the facts. */
-export function ReviewRow({ item, now, open, onOpen }: { item: ReviewItem; now: Date; open: boolean; onOpen: () => void }) {
+export function ReviewRow({
+  item,
+  now,
+  open,
+  onOpen,
+  phase = "steady",
+}: {
+  item: ReviewItem;
+  now: Date;
+  open: boolean;
+  onOpen: () => void;
+  /** A live change brings it (fades in) or takes it (fades out, at its place). */
+  phase?: RowPhase;
+}) {
   const t = useT();
+  const live = item.kind === "story" ? liveKeyOf(item) : null;
+  const changed = useLiveRow(live);
   return (
     <li
       className={cn(
         "relative border-l-2 border-l-transparent transition-colors",
         open ? "border-l-foreground bg-muted/50" : "hover:bg-muted/40",
+        changed,
+        phaseClass(phase),
       )}
     >
       <button
@@ -274,12 +317,18 @@ export function ReviewRow({ item, now, open, onOpen }: { item: ReviewItem; now: 
           )}
         </span>
         <span lang="fr" className="line-clamp-2 text-sm leading-5 font-medium text-foreground">
-          {item.row.title}
+          <ItemTitle item={item} />
         </span>
         <ItemLine item={item} t={t} />
       </button>
     </li>
   );
+}
+
+/** An item's title, following live changes when it is a story (René's typed in, the PO's flashed). */
+export function ItemTitle({ item }: { item: ReviewItem }) {
+  if (item.kind !== "story") return <>{item.row.title}</>;
+  return <LiveText live={{ target: liveKeyOf(item) }} text={item.row.title} lang="fr" />;
 }
 
 /** Line 3, shared by the row and the board's card: the key or « Bug », the request, severity, the facts on the right. */
