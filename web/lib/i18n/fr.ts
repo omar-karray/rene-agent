@@ -419,6 +419,7 @@ export const fr = {
     via: {
       request: "demande rapprochée de cet élément",
       story: `story poussée par ${BRAND.name}`,
+      bug: BUG_FR.backlogVia,
       comment: "commentaire sous cet élément",
       intake: "arrivé comme ticket Intake",
     } satisfies Record<Via, string>,

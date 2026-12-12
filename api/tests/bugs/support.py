@@ -286,7 +286,8 @@ class Lane:
 
 
 class FakeBugSheets:
-    """The chat tool's port (`BugSheets`): a waiting sheet per bug request a test knows; the drafts asked."""
+    """The chat tool's port (`BugSheets`): a waiting sheet per bug request a test knows; the drafts asked. A
+    test decides a sheet on its card (`decide`, `delete`), as the PO's click does outside René's turn."""
 
     def __init__(self, *cards: BugSheetCard) -> None:
         self.cards = {c.request_id: c for c in cards}
@@ -295,6 +296,17 @@ class FakeBugSheets:
     async def draft(self, request_id: int) -> BugSheetCard:
         self.asked.append(request_id)
         return self.cards[request_id]
+
+    async def card(self, sheet_id: int) -> BugSheetCard | None:
+        return next((c for c in self.cards.values() if c.sheet_id == sheet_id), None)
+
+    def decide(self, request_id: int, status: str, plane_issue_id: str | None = None) -> None:
+        self.cards[request_id] = self.cards[request_id].model_copy(
+            update={"status": status, "waiting": False, "plane_issue_id": plane_issue_id}
+        )
+
+    def delete(self, request_id: int) -> None:
+        del self.cards[request_id]
 
 
 def card(request_id: int = 14, **changes: Any) -> BugSheetCard:

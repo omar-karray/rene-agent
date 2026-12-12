@@ -70,6 +70,11 @@ class BugSheets(Protocol):
         in Plane; `NotABug`, `NoNeedToShow`, `RequestNotFound`, `LLMUnavailable`, `LLMOutputError`."""
         ...
 
+    async def card(self, sheet_id: int) -> BugSheetCard | None:
+        """Where the sheet stands (read again at the PO's next message, `graph/story_turn.watch`); None: no
+        such sheet, or the PO deleted it."""
+        ...
+
 
 class ChatBugSheets:
     """`BugSheets` on the graph itself, through its runner (`bugs/runner.py`)."""

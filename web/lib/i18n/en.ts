@@ -344,6 +344,7 @@ export const en = {
     via: {
       request: "request matched to this item",
       story: `story pushed by ${BRAND.name}`,
+      bug: BUG_EN.backlogVia,
       comment: "comment under this item",
       intake: "arrived as an Intake ticket",
     },

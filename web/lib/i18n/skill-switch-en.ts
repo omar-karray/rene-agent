@@ -16,5 +16,8 @@ export const SKILL_SWITCH_EN: SwitchWords = {
     story_pushed: (mode, ref) => `The story is sent${ref ? ` (${ref})` : ""}: leaving ${mode} mode.`,
     story_rejected: (mode) => `The story is rejected: leaving ${mode} mode.`,
     story_deleted: (mode) => `The story is deleted: leaving ${mode} mode.`,
+    bug_pushed: (mode, ref) => `The bug sheet is sent${ref ? ` (${ref})` : ""}: leaving ${mode} mode.`,
+    bug_rejected: (mode) => `The bug sheet is rejected: leaving ${mode} mode.`,
+    bug_deleted: (mode) => `The bug sheet is deleted: leaving ${mode} mode.`,
   },
 };

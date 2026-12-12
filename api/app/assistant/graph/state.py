@@ -111,6 +111,7 @@ class AssistantState(TypedDict, total=False):
     # at the next one, so code sees one sent, rejected or deleted on its card and ends the story skill
     # (`graph/story_turn.watch`, rev 2 layer 4b).
     stories_waiting: list[int]
+    sheets_waiting: list[int]  # the same for the bugs' sheets (ADR-123): their send, reject or delete ends it
     writable: dict[str, list[int]]  # what a write may name in this turn, by type (`ToolEnv.writable`)
     customer_read: bool  # a tool of this turn returned customer words: later ids do not join `writable`
     nudged: bool  # the turn's first tool turn called no tool: reminded once to (`views.NUDGE`)

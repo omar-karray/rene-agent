@@ -2,6 +2,7 @@
  * René's bug lines and the bug sheet card in English: the twin of `bug-fr.ts` (the product dictionary's `chat.bug`).
  */
 
+import { BRAND } from "../brand.ts";
 import type { BugWords } from "../bug-lines.ts"; // with its extension: `node --test` loads it
 
 export const BUG_EN: BugWords = {
@@ -43,6 +44,7 @@ export const BUG_EN: BugWords = {
   sendFailed: (request) =>
     `Sending bug ${request} to Plane did not go through, but nothing is lost: you can try again with « Retry sending ».`,
   notWaiting: "This sheet no longer awaits a decision.",
+  backlogVia: `bug sheet sent by ${BRAND.name}`,
   card: {
     label: (request) => `Sheet of bug ${request}`,
     loading: "Loading the bug sheet…",

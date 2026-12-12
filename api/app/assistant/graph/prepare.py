@@ -280,8 +280,9 @@ async def prepare(state: AssistantState, runtime: Context) -> AssistantState:
     # The screen the message was sent from goes with it: the PO's history shows « depuis REQ-12 ».
     sent = {"index": turn, "text": question, "at": entry["at"], "context": entry["context"]}
     await ctx.emit({"type": "user", **sent})
-    # The stories the conversation watches, read again: one sent, rejected or deleted on its card since her
-    # last message ends « Rédiger les stories » (rev 2 layer 4b), before anything else of the turn.
+    # The stories and bugs' sheets the conversation watches, read again: one sent, rejected or deleted on its
+    # card since her last message ends « Rédiger les stories » (rev 2 layer 4b), before anything else of the
+    # turn.
     current, ended, still_open = await watch_stories(ctx, state, focus_of(state), turn)
     entry_and_end = [entry, *ended]
     # A step of the guided analysis (TC.37): code runs it in `guide`, no model call, nothing else read. The PO
@@ -290,7 +291,7 @@ async def prepare(state: AssistantState, runtime: Context) -> AssistantState:
         skill_of_step = CLEANUP_SKILL if step.flow == "cleanup" else GUIDED_SKILL  # rev 2 layer 4b
         focus, started_entries = await _start_skill(ctx, turn, current, skill_of_step)
         guided = _guided_turn(state, turn, [*entry_and_end, *started_entries], step, focus)
-        return {**guided, "stories_waiting": still_open}
+        return {**guided, **still_open.state()}
     proposal_notes, decided, targets = await proposals(ctx, question, turn)
     notes.extend(proposal_notes)
     seen = merge_refs(seen, targets)
@@ -348,7 +349,7 @@ async def prepare(state: AssistantState, runtime: Context) -> AssistantState:
             **_turn_start(state, turn, notes, seen, asked),
             "messages": [*_dangling(state.get("messages", [])), HumanMessage(question)],
             "entries": [*entry_and_end, *told, *decided],
-            "stories_waiting": still_open,
+            **still_open.state(),
             "focus": before.to_state(),  # a skill her command started holds for the next message
             "focus_block": block,
             "focus_cut": cut,
@@ -379,7 +380,7 @@ async def prepare(state: AssistantState, runtime: Context) -> AssistantState:
         **_aware(awareness),
         "messages": [*_dangling(state.get("messages", [])), HumanMessage(question), *fetched],
         "entries": [*entry_and_end, *told, *decided, *chips],
-        "stories_waiting": still_open,
+        **still_open.state(),
         # what the focus holds is citable: a tool showed it, or the PO put it there (checked by the API); so
         # is what code wrote in the other blocks: the activity lines (a run's key too) and the screen's
         # stories with their requests (ADR-072). A section: only once a tool of the turn renders it.

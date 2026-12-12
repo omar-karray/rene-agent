@@ -159,11 +159,16 @@ test("a skill's own entry line names its subject, in French and English", () => 
   assert.equal(switchLine({ ...change, pinned: true }, null, [STORY], SKILL_SWITCH_FR), "Je reste en Story (épinglée).");
 });
 
-test("the story skill's end lines, by end event, in French and English", () => {
+test("the story skill's end lines, by end event, a story's and a bug sheet's, in French and English", () => {
   const cases: [string, string | null, string, string][] = [
     ["story_pushed", "CAD-4", "La story est envoyée (CAD-4) : je quitte le mode Story.", "The story is sent (CAD-4): leaving Story mode."],
     ["story_rejected", null, "La story est rejetée : je quitte le mode Story.", "The story is rejected: leaving Story mode."],
     ["story_deleted", null, "La story est supprimée : je quitte le mode Story.", "The story is deleted: leaving Story mode."],
+    // a bug's sheet drafted in /story ends it the same way, with its own words (ADR-123)
+    ["bug_pushed", "CAD-9", "La fiche du bug est envoyée (CAD-9) : je quitte le mode Story.", "The bug sheet is sent (CAD-9): leaving Story mode."],
+    ["bug_pushed", null, "La fiche du bug est envoyée : je quitte le mode Story.", "The bug sheet is sent: leaving Story mode."],
+    ["bug_rejected", "REQ-14", "La fiche du bug est rejetée : je quitte le mode Story.", "The bug sheet is rejected: leaving Story mode."],
+    ["bug_deleted", null, "La fiche du bug est supprimée : je quitte le mode Story.", "The bug sheet is deleted: leaving Story mode."],
   ];
   for (const [event, ref, fr, en] of cases) {
     const change = skillChangeOf(ENDED(event, ref))!;

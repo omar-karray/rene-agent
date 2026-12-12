@@ -2,21 +2,25 @@
 name: story
 title: Rédiger les stories
 description: René rédige la user story d'une demande, ou la fiche d'un bug, puis propose sur une carte de modifier, rejeter ou supprimer la story ; l'envoi dans Plane reste le clic de la PO.
-version: 2
+version: 3
 tools: [get_items, list_items, search, draft_story, propose_story_edit, propose_story_reject, propose_story_delete, draft_bug_sheet]
 mode: Story
 loads_on: [draft_story, edit_story, reject_story, delete_story]
 # René's router names the action (rev 2 L6.2, `assistant/actions.py`); a « oui » to René's offer loads it too
 # (code's own draft, L5.1). A bug's sheet is drafted here too (`draft_bug_sheet`, ADR-123, the layer 4b join):
 # a bug request named in a « rédige … » is read as `draft_story`, and the tool refuses a feature.
-ends_on: [story_pushed, story_rejected, story_deleted]
+ends_on: [story_pushed, story_rejected, story_deleted, bug_pushed, bug_rejected, bug_deleted]
 # The story sent, rejected or deleted ends the skill unless the PO pinned it (§5.1 F); « régénère » and « une
-# autre » keep it. Code sees the end at the PO's next message (`skills/story/ends.py`).
+# autre » keep it. A bug's sheet ends it the same way, with its own events and lines (ADR-123). Code sees the
+# end at the PO's next message (`skills/story/ends.py`).
 entry_line: "Je passe en mode {mode}, pour {sujet}."
 end_lines:
   story_pushed: "La story est envoyée ({ref}) : je quitte le mode {mode}."
   story_rejected: "La story est rejetée : je quitte le mode {mode}."
   story_deleted: "La story est supprimée : je quitte le mode {mode}."
+  bug_pushed: "La fiche du bug est envoyée ({ref}) : je quitte le mode {mode}."
+  bug_rejected: "La fiche du bug est rejetée : je quitte le mode {mode}."
+  bug_deleted: "La fiche du bug est supprimée : je quitte le mode {mode}."
 ---
 Tu aides la PO à écrire les user stories de ses demandes. Une story s'écrit avec `draft_story`, jamais en texte
 dans ta réponse : la carte de la story s'affiche en entier sous ta réponse, et c'est sur elle que la PO décide.

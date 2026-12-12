@@ -42,9 +42,16 @@ def test_the_shipped_skills_declare_their_actions_and_ends_in_their_own_files() 
     assert (ORGANISER.mode, ORGANISER.loads_on, ORGANISER.ends_on) == ("Organisation", organise, ())
     # Point: started and left by the PO only (a question loads nothing; `/point` is the way in)
     assert (POINT.mode, POINT.loads_on, POINT.ends_on) == ("Point du jour", (), ())
-    # Story (rev 2 layer 4b): its four actions; sent, rejected or deleted ends it
+    # Story (rev 2 layer 4b): its four actions; a story or a bug's sheet sent, rejected or deleted ends it
     assert (STORY.mode, set(STORY.loads_on)) == ("Story", STORY_ACTIONS)
-    assert STORY.ends_on == ("story_pushed", "story_rejected", "story_deleted")
+    assert STORY.ends_on == (
+        "story_pushed",
+        "story_rejected",
+        "story_deleted",
+        "bug_pushed",
+        "bug_rejected",
+        "bug_deleted",
+    )
 
 
 def test_an_action_loads_one_shipped_skill_at_most() -> None:

@@ -145,12 +145,16 @@ def test_the_oracles_story_facts_are_stories_only() -> None:
     assert STORY_ONLY in sql(story_facts())
 
 
-def test_the_backlog_links_follow_pushed_stories_only() -> None:
+def test_the_backlog_links_read_pushed_stories_and_sent_sheets_apart() -> None:
     session = Recording()
     asyncio.run(SqlLinkReader(session).link_rows())  # type: ignore[arg-type]
     on_story = [s for s in session.statements if "story.plane_issue_id" in s]
-    assert len(on_story) == 2  # the requests a pushed story ties to Plane, and the pushed stories
-    assert all(STORY_ONLY in s for s in on_story)
+    # the requests a pushed story or a sent sheet ties to Plane, then the pushed stories, then the sent sheets
+    assert len(on_story) == 3
+    requests, stories, sheets = on_story
+    assert STORY_ONLY in requests and SHEET_ONLY in requests
+    assert STORY_ONLY in stories and SHEET_ONLY not in stories  # a sheet is never a « story » link
+    assert SHEET_ONLY in sheets and STORY_ONLY not in sheets
 
 
 def test_a_request_s_effort_reads_stories_points_only() -> None:

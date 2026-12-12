@@ -61,8 +61,18 @@ class SkillError(ValueError):
 
 # The events that end a skill by itself (rev 2 L6.3), each sent by the code that sees it happen: the guided
 # analysis's queue gone through, or its « Arrêter »; the story sent, rejected or deleted (rev 2 layer 4b,
-# `skills/story/ends.py`). Added, never renamed (a thread's entries keep them).
-EndEvent = Literal["analysis_done", "analysis_stopped", "story_pushed", "story_rejected", "story_deleted"]
+# `skills/story/ends.py`), and a bug's sheet the same (ADR-123). Added, never renamed (a thread's entries keep
+# them).
+EndEvent = Literal[
+    "analysis_done",
+    "analysis_stopped",
+    "story_pushed",
+    "story_rejected",
+    "story_deleted",
+    "bug_pushed",
+    "bug_rejected",
+    "bug_deleted",
+]
 LINE_FIELDS = frozenset(
     {"mode", "sujet", "ref"}
 )  # what a skill's own line may name (`entry_line`, `end_lines`)

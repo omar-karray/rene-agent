@@ -243,6 +243,8 @@ const CASES: Case[] = [
     "Sending bug REQ-34 to Plane did not go through, but nothing is lost: you can try again with « Retry sending ».",
   ],
   ["not waiting", (w) => w.notWaiting, "Cette fiche n'attend plus de décision.", "This sheet no longer awaits a decision."],
+  // Flux: a feedback whose bug's sheet was sent leads to that work item (`via: bug`, ADR-123)
+  ["backlog via", (w) => w.backlogVia, "fiche du bug envoyée par René", "bug sheet sent by René"],
 ];
 
 for (const [name, line, fr, en] of CASES) {

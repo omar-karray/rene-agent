@@ -45,6 +45,8 @@ export type BugWords = {
   restored: (request: string) => string;
   sendFailed: (request: string) => string;
   notWaiting: string;
+  /** Why a feedback leads to a work item (Flux's backlog refs, `via: bug`): its bug's sheet was sent there. */
+  backlogVia: string;
   // ── The card ───────────────────────────────────────────────────────────────────────────────────────────────
   card: {
     label: (request: string) => string;

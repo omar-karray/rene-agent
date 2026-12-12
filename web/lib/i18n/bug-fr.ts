@@ -4,6 +4,7 @@
  * English twin is `bug-en.ts`; `lib/bug-lines.test.ts` walks both, line by line.
  */
 
+import { BRAND } from "../brand.ts";
 import type { BugWords } from "../bug-lines.ts"; // with its extension: `node --test` loads it
 
 export const BUG_FR: BugWords = {
@@ -49,6 +50,7 @@ export const BUG_FR: BugWords = {
   sendFailed: (request) =>
     `L'envoi du bug ${request} dans Plane n'a pas abouti, mais rien n'est perdu : vous pouvez le relancer avec « Réessayer l'envoi ».`,
   notWaiting: "Cette fiche n'attend plus de décision.",
+  backlogVia: `fiche du bug envoyée par ${BRAND.name}`,
   card: {
     label: (request) => `Fiche du bug ${request}`,
     loading: "Chargement de la fiche du bug…",
