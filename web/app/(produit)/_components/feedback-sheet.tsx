@@ -49,7 +49,7 @@ import type { FluxBacklog } from "./feedback-route";
 import { FadeRow } from "./fade-row";
 import { CHIP, PanelChip } from "./object-chip";
 import { ObjectHover } from "./object-hover";
-import { RequestPanel } from "./request-detail";
+import { RequestActions, RequestPanel } from "./request-detail";
 import { StoryPanel } from "./story-detail";
 import { SignalBadge } from "./status";
 import { Num, SectionLabel } from "./text";
@@ -734,6 +734,8 @@ function SheetBody({
             « Marquer comme non lu » sets it back), then « Plus d'actions ». */}
         {view.kind === "feedback" && <SeenToggle key={view.id} id={view.id} t={t} />}
         {view.kind === "feedback" && <FeedbackActions id={view.id} t={t} />}
+        {/* A request's « Plus d'actions »: its edits (merge, move, « Pas une demande »), « Voir dans Priorisation ». */}
+        {view.kind === "request" && <RequestActions key={view.id} id={view.id} />}
         <HeaderButton label={p.close} onClick={onClose}>
           <X aria-hidden />
         </HeaderButton>

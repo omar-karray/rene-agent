@@ -13,6 +13,8 @@ import { Flag } from "lucide-react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Callout } from "./callout";
 import { EvidenceItem } from "./evidence-item";
+import { Fold } from "./fold";
+import { Quote } from "./quote";
 import { QuoteMark } from "./quote-mark";
 import { markRanges, piecesOf } from "./quote-ranges";
 import { MARK_STATES, STATE_LOOK, StateMark } from "./state-mark";
@@ -99,6 +101,42 @@ test("the evidence item's quote is a button only when the panel can scroll to it
 
 test("the evidence item being written has the agent's border", () => {
   assert.match(tag(render(<EvidenceItem n={1} statement="s" writing />), 'data-slot="evidence-item"'), /border-ai\/40/);
+});
+
+test("the evidence item without a number: one column, its source line first, then the statement", () => {
+  const html = render(<EvidenceItem source={<span>FB-465 · E-mail</span>} statement="Le SSO SAML" quote="« le SSO »" />);
+  assert.doesNotMatch(html, /bg-ai-muted/, "no number: no violet badge");
+  assert.match(tag(html, 'data-slot="evidence-item"'), /grid-cols-1/);
+  assert.ok(html.indexOf("FB-465") < html.indexOf("Le SSO SAML"), "the source before the statement");
+  assert.match(tag(render(<EvidenceItem n={1} statement="s" />), 'data-slot="evidence-item"'), /grid-cols-\[18px/);
+});
+
+test("the callout's footer shows under its sentence, folded or not", () => {
+  const html = render(
+    <Callout icon={Flag} title="t" more="long" moreLabel="m" footer={<span>FB-895</span>}>
+      Une phrase.
+    </Callout>,
+  );
+  assert.ok(html.indexOf("Une phrase.") < html.indexOf("FB-895"));
+});
+
+test("the quote: the source's words on a neutral rule, never violet, its cite line under them", () => {
+  const html = render(<Quote cite={<span>FB-797 · E-mail</span>} lang="fr">« on ne peut pas »</Quote>);
+  assert.match(tag(html, 'data-slot="quote"'), /border-l-2 border-border/);
+  assert.match(html, /<blockquote class="text-sm leading-5" lang="fr">« on ne peut pas »<\/blockquote>/);
+  assert.match(html, /<figcaption[^>]*>.*FB-797/);
+  assert.doesNotMatch(html, /text-ai|border-ai/);
+});
+
+test("the fold: closed, its label and summary, not its content", () => {
+  const html = render(<Fold label="Détails" summary="2 modifications">Le contenu</Fold>);
+  assert.match(tag(html, "aria-expanded"), /aria-expanded="false"/);
+  assert.match(html, /Détails/);
+  assert.match(html, /2 modifications/);
+  assert.doesNotMatch(html, /Le contenu/);
+  const open = render(<Fold label="Détails" summary="2 modifications" defaultOpen>Le contenu</Fold>);
+  assert.match(open, /Le contenu/);
+  assert.doesNotMatch(open, /2 modifications/, "open: the summary gives way to the content");
 });
 
 test("the callout: its tone's box and ink, its sentence, closed with « Why? »", () => {

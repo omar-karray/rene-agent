@@ -1674,6 +1674,18 @@ export const fr = {
       openTheme: (label: string) => `Ouvrir le thème « ${label} »`,
       openRequest: (title: string) => `Ouvrir la demande « ${title} »`,
       evidence: (key: string) => `Preuves de ${key}`,
+      moreActions: "Plus d'actions",
+      moreActionsOn: (key: string) => `Plus d'actions sur ${key}`,
+      // René's state line over what he wrote of a request or a theme (its description, its summary)
+      summary: `Synthèse de ${BRAND.name}`,
+      details: "Détails",
+      changes: (n: number) => (n === 0 ? "aucune modification" : plural(n, "modification", "modifications")),
+      flaggedBody: {
+        request: (n: number) =>
+          `${n > 1 ? `${n} de ses retours contiennent` : "Un de ses retours contient"} des instructions adressées à l'IA. ${BRAND.name} les a lus comme des données, sans les suivre.`,
+        theme: (n: number) =>
+          `${n > 1 ? `${n} retours de ce thème contiennent` : "Un retour de ce thème contient"} des instructions adressées à l'IA. ${BRAND.name} les a lus comme des données, sans les suivre.`,
+      },
     },
     chain: {
       label: "Ce dont il fait partie",
@@ -1706,6 +1718,7 @@ export const fr = {
       draftHint: "Ouvre Stories avec cette demande choisie ; la rédaction démarre quand vous la lancez.",
       bugNoStory: "Un bug part en triage, pas en user story.",
       openPlan: "Voir dans Priorisation",
+      route: "Où en est la demande",
     },
     evidence: {
       title: "Preuves",

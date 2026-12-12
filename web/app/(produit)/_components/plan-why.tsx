@@ -81,7 +81,8 @@ export function PlanWhy({
   const p = t.plan.panel;
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-3 rounded-lg border p-3">
+      {/* The rank, unboxed: the panel's first fact under René's description (design-2/object-panels/spec.md). */}
+      <div className="flex flex-col gap-3">
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <Num className="text-xl font-semibold">
             {p.place(item.position, outOf)}

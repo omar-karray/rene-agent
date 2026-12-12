@@ -8,11 +8,15 @@ import { cn } from "@/lib/utils";
  * item is `linked`: hovered or focused, the same words light up in the source), where it went (tags and chips), then
  * its route lines, quiet. `writing`: a live reading is writing it, the card's border in the agent's violet.
  *
+ * Without a number, the card is a source cited as evidence (an object's panel lists them): `source` says which one
+ * first (its key, who, when), then what the agent read in it and its words.
+ *
  * The card reports its own hover and focus (`onLink`), and a click on its quote (`onQuote`): the panel scrolls the
  * source to the words. The quote is a button only then.
  */
 export function EvidenceItem({
   n,
+  source,
   statement,
   quote,
   quoteNote,
@@ -26,9 +30,11 @@ export function EvidenceItem({
   className,
   children,
 }: {
-  /** Its number as shown, from 1. */
-  n: number;
-  statement: ReactNode;
+  /** Its number as shown, from 1; none: the card has no number column. */
+  n?: number;
+  /** The source's line above the statement (its key, who, when): a card per source. */
+  source?: ReactNode;
+  statement?: ReactNode;
   /** The source's words, already in their quotation marks; none: `quoteNote` says why, or nothing shows. */
   quote?: ReactNode;
   quoteNote?: ReactNode;
@@ -56,21 +62,31 @@ export function EvidenceItem({
       onFocus={onLink && (() => onLink(true))}
       onBlur={onLink && ((e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && onLink(false))}
       className={cn(
-        "grid grid-cols-[18px_minmax(0,1fr)] gap-x-2.5 rounded-lg border p-3 transition-colors",
+        "grid gap-x-2.5 rounded-lg border p-3 transition-colors",
+        n !== undefined ? "grid-cols-[18px_minmax(0,1fr)]" : "grid-cols-1",
         writing ? "border-ai/40" : linked && "border-foreground/20",
         className,
       )}
     >
-      <span
-        aria-hidden
-        className="mt-px flex size-[18px] items-center justify-center rounded-full bg-ai-muted text-[11px] leading-none font-semibold text-ai tabular-nums"
-      >
-        {n}
-      </span>
+      {n !== undefined && (
+        <span
+          aria-hidden
+          className="mt-px flex size-[18px] items-center justify-center rounded-full bg-ai-muted text-[11px] leading-none font-semibold text-ai tabular-nums"
+        >
+          {n}
+        </span>
+      )}
       <div className="flex min-w-0 flex-col gap-2">
-        <p className="text-sm leading-5 font-medium" lang={lang}>
-          {statement}
-        </p>
+        {source && (
+          <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-xs leading-4 text-muted-foreground">
+            {source}
+          </div>
+        )}
+        {statement && (
+          <p className="text-sm leading-5 font-medium" lang={lang}>
+            {statement}
+          </p>
+        )}
         {quote ? (
           onQuote ? (
             <button

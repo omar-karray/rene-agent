@@ -1445,6 +1445,17 @@ export const en = {
       openTheme: (label: string) => `Open the theme “${label}”`,
       openRequest: (title: string) => `Open the request “${title}”`,
       evidence: (key: string) => `Evidence for ${key}`,
+      moreActions: "More actions",
+      moreActionsOn: (key: string) => `More actions on ${key}`,
+      summary: `${BRAND.name}'s summary`,
+      details: "Details",
+      changes: (n: number) => (n === 0 ? "no change" : plural(n, "change", "changes")),
+      flaggedBody: {
+        request: (n: number) =>
+          `${n > 1 ? `${n} of its feedback items hold` : "One of its feedback items holds"} instructions aimed at the AI. ${BRAND.name} read them as data and did not follow them.`,
+        theme: (n: number) =>
+          `${n > 1 ? `${n} feedback items of this theme hold` : "One feedback item of this theme holds"} instructions aimed at the AI. ${BRAND.name} read them as data and did not follow them.`,
+      },
     },
     chain: {
       label: "What it belongs to",
@@ -1477,6 +1488,7 @@ export const en = {
       draftHint: "Opens Stories with this request picked; drafting starts when you launch it.",
       bugNoStory: "A bug goes to triage, not to a user story.",
       openPlan: "See in Prioritization",
+      route: "Where the request stands",
     },
     evidence: {
       title: "Evidence",
