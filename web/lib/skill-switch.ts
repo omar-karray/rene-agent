@@ -27,6 +27,13 @@ export type SkillChange = {
   reason: SkillReason;
   /** René's line in French (the transcript's); null for the PO's own change. The web writes its own. */
   line: string | null;
+  /**
+   * A skill's own line (rev 2 layer 4b, map §1.5), present only when it has one: the key it loads for (« Je passe en
+   * mode Story, pour REQ-12. »), the end event and the key that end names (« La story est envoyée (CAD-4) … »).
+   */
+  subject?: string;
+  ended_on?: string;
+  ref?: string | null;
 };
 
 /** The thread's entry for a change (`GET /assistant/threads/{id}`); `at` is null for one the stream just sent. */
@@ -41,12 +48,21 @@ const REASONS: readonly string[] = ["start", "auto", "end", "leave", "pin"];
 /** A change read from the API, or null when it is not one (a field missing or of another kind). */
 export function skillChangeOf(raw: unknown): SkillChange | null {
   if (typeof raw !== "object" || raw === null) return null;
-  const { name, pinned, by, reason, line } = raw as Record<string, unknown>;
+  const { name, pinned, by, reason, line, subject, ended_on, ref } = raw as Record<string, unknown>;
   if (name !== null && typeof name !== "string") return null;
   if (typeof pinned !== "boolean" || typeof by !== "string" || !BY.includes(by)) return null;
   if (typeof reason !== "string" || !REASONS.includes(reason)) return null;
   if (line !== null && typeof line !== "string") return null;
-  return { name, pinned, by: by as SkillBy, reason: reason as SkillReason, line };
+  return {
+    name,
+    pinned,
+    by: by as SkillBy,
+    reason: reason as SkillReason,
+    line,
+    ...(typeof subject === "string" ? { subject } : {}),
+    ...(typeof ended_on === "string" ? { ended_on } : {}),
+    ...(typeof ref === "string" ? { ref } : {}),
+  };
 }
 
 /** A thread's `skill` entry, read; null when malformed (the thread drops it, as it drops a malformed « after » line). */
@@ -113,6 +129,10 @@ export type SwitchWords = {
   leaveUnknown: string;
   /** The skills' short names in this locale, by skill name; missing: the API's `mode` (French), else the title. */
   modes: Record<string, string>;
+  /** A skill's own entry line on its subject (a key), by skill name; missing: `switch` (rev 2 layer 4b). */
+  entries: Record<string, (mode: string, subject: string) => string>;
+  /** A skill's own end line, by end event (`ended_on`), naming its key when it has one; missing: `leave`. */
+  ends: Record<string, (mode: string, ref: string | null) => string>;
 };
 
 /** The French end line the API writes (`END_LINE`), to know which skill a change left when the thread does not say. */
@@ -131,12 +151,16 @@ export function switchLine(change: SkillChange, before: string | null, skills: r
   const named = (name: string | null) => (name === null ? undefined : skills.find((s) => s.name === name));
   if (change.reason === "end") {
     const left = named(before) ?? skills.find((s) => change.line === API_END_LINE(s.mode ?? s.title));
+    const own = change.ended_on !== undefined ? w.ends[change.ended_on] : undefined;
+    if (left && own) return own(modeOf(left, w), change.ref ?? null);
     return left ? w.leave(modeOf(left, w)) : w.leaveUnknown;
   }
   if (change.reason !== "auto") return null;
   const skill = named(change.name);
   if (skill === undefined) return change.line; // a skill this list does not know: the API's own line
-  return change.pinned ? w.stay(modeOf(skill, w)) : w.switch(modeOf(skill, w));
+  if (change.pinned) return w.stay(modeOf(skill, w));
+  const own = change.subject !== undefined ? w.entries[skill.name] : undefined;
+  return own ? own(modeOf(skill, w), change.subject ?? "") : w.switch(modeOf(skill, w));
 }
 
 /** Every skill entry's line in a thread, walked in order so an end knows the skill it left. */

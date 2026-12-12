@@ -39,7 +39,7 @@ from typing import Annotated, Literal, get_args
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 
-from app.activity.roles import require_admin
+from app.activity.roles import LiveSettings, require_admin
 from app.connectors.check import connectors_check
 from app.console.privacy import pii_check
 from app.core.checks import CheckLine, passed
@@ -128,10 +128,10 @@ async def last_checks(board: Board) -> dict[CheckName, CheckReport | None]:
     return {name: board.last.get(name) for name in CHECKS}
 
 
-async def require_admin_to_write_check(name: CheckName, request: Request) -> None:
+async def require_admin_to_write_check(name: CheckName, request: Request, settings: LiveSettings) -> None:
     """A check that only reads is anyone's; one that writes or calls a model is an admin's (ADR-107)."""
     if name not in READ_ONLY_CHECKS:
-        await require_admin(request)
+        await require_admin(request, settings)
 
 
 @router.post("/checks/{name}", dependencies=[Depends(require_admin_to_write_check)])

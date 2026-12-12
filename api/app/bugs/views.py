@@ -1,0 +1,86 @@
+"""What the bug sheet API answers and takes (plan LB.2 to LB.6): the PO's decision, a sheet as the card shows
+it, and an invocation's outcome."""
+
+from datetime import datetime
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict
+
+from app.bugs.facts import BugFacts
+from app.bugs.model import BugSheet, SheetEdit
+from app.connectors.plane import Priority
+from app.domain.vocabulary import BugLife
+from app.screens.provenance import GeneratedBy
+from app.stories.store import Status
+
+SheetAction = Literal["approve", "reject", "regenerate", "edit"]
+
+
+class SheetDecision(BaseModel):
+    """The PO's decision at the review: `approve` (sent to Plane, with their words when given), `reject`,
+    `regenerate` (a new draft, waits again), or `edit` (their words saved, the sheet waits again)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    action: SheetAction
+    sheet: SheetEdit | None = None
+
+
+class SendPreview(BaseModel):
+    """Exactly what Plane would receive if the PO approved the sheet now."""
+
+    name: str
+    description_html: str
+    labels: list[str]
+    priority: Priority
+    external_id: str
+
+
+class LifeView(BaseModel):
+    """Its life once sent (LB.4), read from the Plane mirror; the accounts to tell once fixed (LB.6)."""
+
+    stage: BugLife
+    fixed_at: datetime | None = None
+    new_reports: int = 0
+    accounts: list[str] = []  # the reporting accounts: whom the PO may tell it is fixed
+
+
+class SheetOutcome(BaseModel):
+    """One invocation of the graph: where the sheet stands after it."""
+
+    run_id: int
+    sheet_id: int
+    request_id: int
+    status: Status
+    waiting: bool  # paused at the PO's review
+    sheet: BugSheet
+    plane_issue_id: str | None = None
+    plane_ref: str | None = None  # « CAD-12 », once sent
+    priority: Priority | None = None  # sent with
+    push_error: str | None = None
+
+
+class SheetView(BaseModel):
+    """`GET /bugs/sheets/{id}`: the sheet as stored, code's facts now, and what is sent or would be."""
+
+    sheet_id: int
+    request_id: int | None
+    status: Status
+    waiting: bool
+    sheet: BugSheet
+    facts: BugFacts | None  # None: the request is gone or no longer a bug
+    preview: SendPreview | None = None  # while it waits
+    plane_issue_id: str | None = None
+    plane_ref: str | None = None
+    plane_url: str | None = None
+    push_error: str | None = None
+    life: LifeView | None = None  # once sent, when Plane can be read
+    generated_by: GeneratedBy | None = None
+    deleted_at: datetime | None = None
+
+
+class SheetDeletion(BaseModel):
+    sheet_id: int
+    request_id: int | None
+    status: Status
+    deleted_at: datetime | None

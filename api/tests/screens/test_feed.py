@@ -9,7 +9,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from app.backlog.links import LinkRows
+from app.backlog.links import LinkedRequest, LinkRows
 from app.backlog.links import get_link_reader as links_dependency
 from app.backlog.routes import get_snapshot_cache
 from app.backlog.snapshot import SnapshotCache
@@ -165,6 +165,26 @@ def test_without_plane_the_feed_answers_with_the_links_the_database_holds(reader
         {"id": "w-1", "ref": "CAD-1", "title": None, "via": ["request"]}
     ]
     assert body["items"][2]["backlog_refs"] == []  # a comment's parent needs Plane
+
+
+def test_a_feedback_behind_a_bug_s_sent_sheet_leads_to_its_work_item_through_the_bug(
+    reader: FakeReader,
+) -> None:
+    """ADR-123: the sheet René sent for the bug request of feedback 2 links it to that item, as a « bug »."""
+    sent = LinkedRequest(
+        id=14,
+        title="Page blanche",
+        kind="bug",
+        plane_issue_id=None,
+        sheets=((101, "w-4"),),
+        feedback_ids=(2,),
+    )
+    app.dependency_overrides[links_dependency] = lambda: FakeLinks(LinkRows(requests=(sent,)))
+
+    second = get("/feed")["items"][1]
+    assert second["id"] == 2
+    assert second["backlog_refs"] == [{"id": "w-4", "ref": "CAD-4", "title": "Ticket 4", "via": ["bug"]}]
+    assert [i["id"] for i in get("/feed?backlog_item=w-4")["items"]] == [2]
 
 
 def test_an_empty_database_is_an_empty_feed(reader: FakeReader) -> None:

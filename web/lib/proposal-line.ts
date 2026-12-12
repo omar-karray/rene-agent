@@ -30,11 +30,12 @@ export function decisionOf(press: CardPress): Decision | null {
   }
 }
 
-/** The answer a press gives the guided analysis's card; null for « Ignorer », gone from that card. */
+/**
+ * The answer a press gives a guided card (the analysis's, the cleanup's). « Ignorer » is gone from the analysis's card;
+ * the cleanup's offers it (rev 2 layer 4b), so it is passed on as the others.
+ */
 export function answerOf(press: CardPress): CardAnswer | null {
   switch (press.button) {
-    case "reject":
-      return null;
     case "edit":
       return { action: "edit", title: press.title };
     case "edit_need":
@@ -61,7 +62,8 @@ export type CardButton = "apply" | "edit" | "later" | "excluded" | "reread" | "r
  */
 export function cardButtons(operation: ChangeOperation, guided: boolean): CardButton[] {
   if (guided) return ["apply", "edit", "later", "excluded", "reread"];
-  if (operation === "release") return ["later", "excluded", "reject"];
+  // A need taken out of its request, or a request deleted (LT 5b): its needs' fate is the PO's choice at the click.
+  if (operation === "release" || operation === "delete") return ["later", "excluded", "reject"];
   return operation === "rename" || operation === "create" ? ["apply", "edit", "reject"] : ["apply", "reject"];
 }
 
@@ -123,11 +125,13 @@ export type ProposalLineWords = {
   release: (need: string, from: string | null, choice: NeedAside | null) => string;
   merge: (absorbed: string, into: string, needs: number) => string;
   move: (request: string, from: string | null, to: string) => string;
-  delete: (request: string, needs: number, choice: NeedAside | null) => string;
+  /** LT 5b: the card asks the needs' fate, the PO answers it with its buttons. */
+  delete: (request: string, needs: number) => string;
   exclude: (feedback: string) => string;
   include: (feedback: string) => string;
-  create_theme: (theme: string, requests: number) => string;
-  merge_theme: (absorbed: string, into: string, requests: number) => string;
+  /** §4.1 B: its label, and the requests it takes by key (their count when the diff lacks them). */
+  create_theme: (label: string, members: string | null, requests: number) => string;
+  merge_theme: (absorbed: string, into: string) => string;
   delete_theme: (theme: string) => string;
   edit_need: (need: string) => string;
   split_need: (need: string) => string;
@@ -137,7 +141,15 @@ export type ProposalLineWords = {
   bug_status: (request: string) => string;
   bug_severity: (request: string) => string;
   reclassify: (request: string) => string;
+  /** The keys a line lists: « REQ-34 et REQ-35 ». */
+  and: string;
 };
+
+/** « REQ-34 », « REQ-34 et REQ-35 », « REQ-34, REQ-35 et REQ-36 ». */
+function keysListed(keys: readonly string[], and: string): string {
+  if (keys.length <= 1) return keys[0] ?? "";
+  return `${keys.slice(0, -1).join(", ")} ${and} ${keys[keys.length - 1]}`;
+}
 
 /**
  * « Ignorer » said as its result where it could be taken for « Sans suite »: on a need taken out of its request it
@@ -173,17 +185,21 @@ export function proposalLine(operation: ChangeOperation, detail: ChangeDetail, w
     case "move":
       return subject && destination ? w.move(subject, source, destination) : null;
     case "delete":
-      return subject ? w.delete(subject, detail.needs ?? 0, detail.choice ?? null) : null;
+      return detail.subject ? w.delete(detail.subject.key, detail.needs ?? 0) : null;
     case "exclude":
       return feedback ? w.exclude(feedback) : null;
     case "include":
       return feedback ? w.include(feedback) : null;
     case "create_theme":
-      return subject ? w.create_theme(subject, detail.requests ?? 0) : null;
+      return detail.subject
+        ? w.create_theme(detail.subject.title, detail.members?.length ? keysListed(detail.members, w.and) : null, detail.requests ?? 0)
+        : null;
     case "merge_theme":
-      return subject && destination ? w.merge_theme(subject, destination, detail.requests ?? 0) : null;
+      return detail.subject && detail.destination
+        ? w.merge_theme(detail.subject.key, detail.destination.key)
+        : null;
     case "delete_theme":
-      return subject ? w.delete_theme(subject) : null;
+      return subject ? w.delete_theme(subject) : null; // « TH-x « … » »: its key and its label
     case "edit_need":
       return need ? w.edit_need(need) : null;
     case "split_need":

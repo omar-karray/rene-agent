@@ -11,7 +11,7 @@ One A record on the parent, every other name a CNAME to it: a new server IP is o
 |---|---|---|
 | `rene.json` | A `<SERVER_IPV4>` | the parent: redirects to `app.` |
 | `app.rene.json` | CNAME `rene.is-a.dev` | René (UI, `/api`, `/console`) |
-| `auth.rene.json` | CNAME `rene.is-a.dev` | Authelia's sign-in portal |
+| `auth.rene.json` | CNAME `rene.is-a.dev` | Authelia's sign-in portal until v2.0.0-beta.1; unused since ADR-122 (René's own sign-in is `app.`'s `/connexion`), may be dropped |
 | `plane.rene.json` | CNAME `rene.is-a.dev` | Plane |
 | `mail.rene.json` | CNAME `rene.is-a.dev` | Mailpit |
 | `traefik.rene.json` | CNAME `rene.is-a.dev` | Traefik dashboard (admins only) |

@@ -45,6 +45,7 @@ import {
   type CardPress,
   type MenuButton,
 } from "@/lib/proposal-line";
+import { factsOfProposal, organiseLine } from "@/lib/organise-lines";
 import { cn } from "@/lib/utils";
 import { AiBlock, AiChip, AiMark, AiText } from "../ai";
 import { ErrorNote } from "../error-note";
@@ -94,6 +95,7 @@ export function ProposalCard({
   preview,
   onDecide,
   decidable = true,
+  offered,
   steps,
 }: {
   proposalId: number;
@@ -102,6 +104,11 @@ export function ProposalCard({
   onDecide?: (answer: CardAnswer) => Promise<unknown>;
   /** False: the card shows, without its answers (a chat entry the guided session moved past, TC.37). */
   decidable?: boolean;
+  /**
+   * Another guided loop's answers (rev 2 layer 4b: the backlog's cleanup, `lib/cleanup.ts`): they go to `onDecide`, and
+   * the card looks as René's own (Appliquer, Modifier a title), not as the analysis's need card.
+   */
+  offered?: CardButton[];
   /** The guided step bar (kit `StepBar`): where the session stands and its own controls, at the card's bottom. */
   steps?: ReactNode;
 }) {
@@ -111,7 +118,7 @@ export function ProposalCard({
   const openRef = useOpenRef();
   const proposal = useProposal(proposalId);
   const [editing, setEditing] = useState<Editing | null>(null);
-  const guided = onDecide !== undefined;
+  const guided = onDecide !== undefined && offered === undefined;
   const kind: ChatCardKind = guided ? "guided" : "proposal";
   // René writes the card (typing.tsx): its frame at its final size at once, its texts filling in order; the PO decides
   // only once it is whole, so its answers wait, disabled, and focus cannot land on them before.
@@ -145,7 +152,14 @@ export function ProposalCard({
   if (view.status !== "waiting" && writing) {
     return (
       <TypingWhole>
-        <ProposalCard proposalId={proposalId} preview={preview} onDecide={onDecide} decidable={decidable} steps={steps} />
+        <ProposalCard
+          proposalId={proposalId}
+          preview={preview}
+          onDecide={onDecide}
+          decidable={decidable}
+          offered={offered}
+          steps={steps}
+        />
       </TypingWhole>
     );
   }
@@ -166,7 +180,7 @@ export function ProposalCard({
     : rename || view.operation === "create"
       ? ["title"]
       : [];
-  const buttons = cardButtons(view.operation, guided).filter((b) => b !== "edit" || edits.length > 0);
+  const buttons = (offered ?? cardButtons(view.operation, guided)).filter((b) => b !== "edit" || edits.length > 0);
   // « Ignorer » on a need taken out of its request reads as its result, so it is never taken for « Sans suite »
   const keepIn = keepInLabel(view.operation, view.detail, p.keepIn);
   // A refusal the card says calmly (422: a choice or a need's words not taken); any other error as one.
@@ -263,7 +277,7 @@ export function ProposalCard({
       )}
 
       {view.status === "applied" && <Applied view={view} />}
-      {view.status === "rejected" && <p className="text-xs text-muted-foreground">{p.rejected}</p>}
+      {view.status === "rejected" && <p className="text-xs text-muted-foreground">{t.chat.organise.ignored}</p>}
       {view.status === "stale" && <p className="text-xs text-warn">{rename ? p.stale : p.staleChange}</p>}
       {view.status === "done" && <p className="text-xs text-muted-foreground">{p.done}</p>}
       {view.status === "replaced" &&
@@ -905,11 +919,12 @@ function Applied({ view }: { view: ProposalView }) {
   const entry = history.data?.find((e) => e.id === view.entry_id);
   const rename = view.operation === "rename";
   const { choice, need, source } = view.detail;
-  const said = rename
-    ? p.applied(view.applied ?? "")
-    : view.operation === "release" && choice && need && source
+  // The « C'est fait » line of the conversation map (§4.1 C, §2.2 D; rev 2 layer 4b), as a page's change says it.
+  const done = organiseLine(factsOfProposal(view), t.chat.organise);
+  const said =
+    view.operation === "release" && choice && need && source
       ? p.released[choice](need.statement, source.key)
-      : p.appliedChange;
+      : (done ?? (rename ? p.applied(view.applied ?? "") : p.appliedChange));
   return (
     <div className="flex flex-col gap-2">
       <p className="flex flex-wrap items-center gap-2 text-xs text-ok">

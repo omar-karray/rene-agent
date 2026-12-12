@@ -12,7 +12,9 @@
 #   read: `draft_story`, `edit_story`, `reject_story`, `delete_story`, `rename`, `reprioritize`, `place`,
 #   `create`, `release`, `analyse`, `reanalyse`, `exclude`, `include`, `merge`, `move`, `delete_request`,
 #   `cleanup`, `create_theme`, `merge_theme`, `delete_theme`, `edit_need`, `split_need`, `merge_needs`,
-#   `add_need`, `delete_need`, `bug_severity`, `not_a_bug`, `simulate`, `point`, `none`.
+#   `add_need`, `delete_need`, `bug_severity`, `not_a_bug`, `draft_bug_sheet`, `simulate`, `point`, `none`.
+#   `draft_bug_sheet` (rev 2 layer 4b, ADR-123): the bug's sheet, drafted in the story skill; the router names
+#   it `draft_story` (`run.py`'s `LABEL_ACTION`).
 # - `skill`: the skill active after the message (`none`, `analyser`, `organiser`, `story`, `point`): the column
 #   lane L6's auto-load is gated on. A base action (rename, priority, place, create, release) loads none; nor
 #   does a question (`pt-depuis-hier` relabelled `none`, owner 2026-12-11: `/point` is the way into the point).
@@ -51,6 +53,15 @@ cases:
     before: "et REQ-366 elle en est ou ?"
     message: "ouais vas y"
     designated: [REQ-366]
+    kind: change
+    action: draft_story
+    skill: story
+  - id: st-oui-autre-apres-attente
+    why: "A yes after René handed back the draft already waiting and offered another one (L5.2, rev 2 layer 4b):
+      code drafts a second story beside the waiting one by itself, the model types nothing."
+    before: "une story pr REQ-353"
+    message: "oui fais en une autre"
+    designated: [REQ-353]
     kind: change
     action: draft_story
     skill: story
@@ -374,6 +385,32 @@ cases:
     kind: change
     action: delete_theme
     skill: organiser
+  # rev 2 layer 4b (lane O): more ways to ask the guided cleanup, and a theme that still holds requests
+  - id: or-menage-tri
+    why: "« faire le tri » in the requests, no key: the whole backlog's guided cleanup, not one object."
+    message: "tu peux faire le tri dans les demandes stp"
+    kind: change
+    action: cleanup
+    skill: organiser
+  - id: or-menage-doublons
+    why: "« nettoie les doublons »: duplicates are the cleanup's first kind of point; no key, so the cleanup."
+    message: "nettoie les doublons du backlog"
+    kind: change
+    action: cleanup
+    skill: organiser
+  - id: or-menage-question
+    why: "Asked as a question (« on range un peu ? »): still the cleanup, the PO decides each card."
+    message: "on range un peu le backlog ?"
+    kind: change
+    action: cleanup
+    skill: organiser
+  - id: th-supprime-plein
+    why: "A theme the PO wants gone while it holds requests: still delete_theme; code refuses and René ends on
+      the merge card."
+    message: "vire le theme TH-35 et mets ses demandes ailleurs"
+    kind: change
+    action: delete_theme
+    skill: organiser
 
   # ── bugs (LB) ─────────────────────────────────────────────────────────────────────────────────────────────
   - id: bg-severite
@@ -387,6 +424,62 @@ cases:
     message: "REQ-435 c'est pas un bug c'est une demande d'evolution"
     kind: change
     action: not_a_bug
+    skill: none
+
+  # ── a bug's sheet (LB.2, ADR-123): drafted in `story`, the router's `draft_story`; the send is the PO's click ─
+  - id: bs-fiche-du-bug
+    why: "The plain ask, the key typed: one draft, waiting for the PO; René sends nothing."
+    message: "redige la fiche du bug REQ-512 stp"
+    kind: change
+    action: draft_bug_sheet
+    skill: story
+  - id: bs-ticket-pour-lequipe
+    why: "« ticket » for the sheet, « l'equipe » for Plane's team: still a draft, never a send."
+    message: "fais un ticket pr l'equipe sur REQ-517, c'est le bug de l'export"
+    kind: change
+    action: draft_bug_sheet
+    skill: story
+  - id: bs-selection
+    why: "The bug selected on the PO's screen, no key typed: provenance, not words (ADR-112)."
+    message: "tu peux me preparer la fiche de ce bug ?"
+    selection: REQ-520
+    designated: [REQ-520]
+    kind: change
+    action: draft_bug_sheet
+    skill: story
+  - id: bs-etapes-reproduction
+    why: "Asked by its content (steps to reproduce): the sheet is what holds them, drafted from the customers'
+      exact words."
+    message: "ecris les etapes pour reproduire REQ-523, avec ce que disent les clients"
+    kind: change
+    action: draft_bug_sheet
+    skill: story
+  - id: bs-regenere
+    why: "Another draft of the waiting sheet (« regenerer »): the same sheet rewritten, waiting again."
+    message: "la fiche de REQ-512 est pas claire, regenere la"
+    kind: change
+    action: draft_bug_sheet
+    skill: story
+  - id: bs-envoie-dans-plane
+    why: "« envoie » is the PO's click on the sheet, never René's: he answers where the button is, sends
+      nothing."
+    message: "ok envoie le bug REQ-512 dans plane"
+    kind: change
+    action: none
+    skill: none
+  - id: bs-pousse-a-lequipe
+    why: "« pousse » to the team, the sheet already waiting: the same, no tool sends it."
+    message: "c'est bon pour moi, pousse la fiche a l'equipe"
+    before: "redige la fiche du bug REQ-517 stp"
+    designated: [REQ-517]
+    kind: change
+    action: none
+    skill: none
+  - id: bs-corrige
+    why: "« corrigé ? » reads the bug's life from Plane's mirror (LB.4): a question, nothing drafted or sent."
+    message: "REQ-512 est corrige dans plane ou pas ?"
+    kind: question
+    action: none
     skill: none
 
   # ── the point and a what-if ───────────────────────────────────────────────────────────────────────────────

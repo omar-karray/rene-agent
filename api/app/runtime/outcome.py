@@ -10,6 +10,11 @@ fake). The summary itself is assembled and compared by pure code in `domain/run_
   feedback with an open need (`domain/needs.is_open`: to build or fix, or not grounded yet) held by no theme
   (`unthemed`, analysis v2: a feedback reaches a theme through its needs' requests; one with no need, or whose
   needs the documentation answers, is never meant to).
+- The S1 alarm (plan LB.5, ADR-123): the bug requests' severity that counts (the PO's override, else code's
+  triage) read before a run and after it (`OutcomeSource.severities`); `s1_alarms` keeps, by key, each bug
+  request the run made S1 with the report that tipped it (`bugs/alarm.new_s1`), for the run's stats
+  (`alarms`): its end event carries them to the open chat (`db/runs.end_event`, `activity/heard.py`). The
+  batch analysis (`analysis/graphs/runner.py`) and each guided step (`analysis/guided/session.py`) raise it.
 - Prioritize needs nothing but its own report: the ranking and its titles are in it.
 - Both count the run's retries in the call log (`llm_call`): a call carrying the retry message of
   `core/llm.py` is the second ask after a refused answer, so it is recognised by that message's opening, as
@@ -30,6 +35,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.analysis.need_reader import RequestFeedback, open_need, request_needs
+from app.bugs.alarm import SeverityNow, new_s1
 from app.core.llm import RETRY_PROMPT
 from app.db.models import (
     Account,
@@ -42,10 +48,11 @@ from app.db.models import (
     Theme,
     feedback_theme,
 )
+from app.domain.keys import format_key
 from app.domain.needs import NeedFacts, evidence_kind
 from app.domain.run_outcome import AnalysisOutcome, PrioritizeOutcome, run_cost, top_ranked
-from app.domain.vocabulary import FeedbackKind, Segment
-from app.prioritization.rules.triage import Report, TriageRules, triage
+from app.domain.vocabulary import FeedbackKind, Segment, Severity
+from app.prioritization.rules.triage import Report, Triage, TriageRules, triage
 
 log = logging.getLogger(__name__)
 
@@ -65,6 +72,11 @@ class DataState:
 
 class OutcomeSource(Protocol):
     async def data_state(self) -> DataState: ...
+
+    async def severities(self) -> dict[int, SeverityNow]:
+        """Each bug request with a counted report: its severity that counts now (the PO's override, else
+        code's triage) and the reports triage counted."""
+        ...
 
     async def retries(self, run_id: int) -> int:
         """The run's model calls that re-asked after a refused answer."""
@@ -108,6 +120,18 @@ class SqlOutcomeSource:
             unthemed=unthemed or 0,
         )
 
+    async def severities(self) -> dict[int, SeverityNow]:
+        overrides = select(CustomerRequest.id, CustomerRequest.po_severity).where(
+            CustomerRequest.kind == RequestKind.BUG, CustomerRequest.po_severity.is_not(None)
+        )
+        async with self._sessions() as session:
+            reports = (await session.execute(_BUG_REPORTS)).tuples().all()
+            placed = await request_needs(session)
+            theirs = (await session.execute(overrides)).tuples().all()
+        triaged = triage_bugs(reports, placed, self._rules, self._clock())
+        said = {i: cast(Severity, str(po.value)) for i, po in theirs if po is not None}
+        return severities_now(triaged, said)
+
     async def retries(self, run_id: int) -> int:
         last = LlmCall.messages[-1]["content"].astext
         async with self._sessions() as session:
@@ -145,7 +169,18 @@ def bug_severities(
     rules: TriageRules,
     now: datetime,
 ) -> dict[str, int]:
-    """Bug requests by severity, from their evidence rows (`_BUG_REPORTS`) and the needs placed in them: each
+    """Bug requests by code's severity (the run's outcome counts code's, not the PO's)."""
+    found = Counter(t.severity for t in triage_bugs(rows, placed, rules, now).values())
+    return dict(sorted(found.items()))
+
+
+def triage_bugs(
+    rows: Iterable[tuple[Any, ...]],
+    placed: Mapping[RequestFeedback, Sequence[NeedFacts]],
+    rules: TriageRules,
+    now: datetime,
+) -> dict[int, Triage]:
+    """Each bug request's triage, from its evidence rows (`_BUG_REPORTS`) and the needs placed in it: each
     report's kind is its needs' in that request (`needs.evidence_kind`), as `GET /triage` reads it."""
     by_request: dict[int, list[Report]] = defaultdict(list)
     for request, feedback, kind, account, segment, urgency, at, flag in rows:
@@ -160,8 +195,49 @@ def bug_severities(
                 suspicious=bool(flag),
             )
         )
-    found = Counter(triage(reports, rules, now).severity for reports in by_request.values())
-    return dict(sorted(found.items()))
+    return {request: triage(reports, rules, now) for request, reports in by_request.items()}
+
+
+def severities_now(
+    triaged: Mapping[int, Triage], overrides: Mapping[int, Severity]
+) -> dict[int, SeverityNow]:
+    """The severity that counts per bug request (the PO's override, else code's), with the reports counted."""
+    return {
+        request: SeverityNow(overrides.get(request, t.severity), t.counted) for request, t in triaged.items()
+    }
+
+
+# ── The S1 alarm (plan LB.5) ────────────────────────────────────────────────────────────────────────
+
+
+async def severities_before(source: OutcomeSource | None) -> dict[int, Severity] | None:
+    """The bug requests' severity that counts before a run; None without a source, or when it cannot be read
+    (the alarm is a courtesy: it never fails the run)."""
+    if source is None:
+        return None
+    try:
+        return {request: now.severity for request, now in (await source.severities()).items()}
+    except Exception:
+        log.warning("the severities before the run could not be read: no S1 alarm", exc_info=True)
+        return None
+
+
+async def s1_alarms(
+    source: OutcomeSource | None, before: Mapping[int, Severity] | None
+) -> list[dict[str, str]]:
+    """The bug requests the run made S1, by key, with the report that tipped each (`bugs/alarm.new_s1`):
+    `[{"request": "REQ-34", "feedback": "FB-29"}]`; none when nothing was read before, or now."""
+    if source is None or before is None:
+        return []
+    try:
+        after = await source.severities()
+    except Exception:
+        log.warning("the severities after the run could not be read: no S1 alarm", exc_info=True)
+        return []
+    return [
+        {"request": format_key("request", a.request_id), "feedback": format_key("feedback", a.feedback_id)}
+        for a in new_s1(before, after)
+    ]
 
 
 async def analysis_outcome(

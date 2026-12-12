@@ -26,7 +26,7 @@ def test_point_du_jour_s_method_reaches_the_answer_call_which_lists_the_drafts_b
     chat = Chat(STOP, STOP, answer_json("Rien de nouveau."))  # no tool: the reminder, then the answer
     chat.ask("/point")
     answer_system = str(chat.model.seen[-1][0].content)
-    assert "« Point du jour » (/point, version 3)" in answer_system
+    assert "« Point du jour » (/point, version 4)" in answer_system
     assert "chacune par sa clé, `[US-<n>](US-<n>)`" in answer_system
 
     plain = Chat(STOP, STOP, answer_json("Bonjour."))

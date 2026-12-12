@@ -86,9 +86,16 @@ class Settings(BaseSettings):
     digest_to: str = "po@cadenza.test"
     digest_from: str = "copilot@cadenza.test"
     web_public_url: str = "http://copilot.localhost"  # the product as a browser opens it: the digest's links
-    # the gate's sign-in portal as a browser opens it (Authelia, production only): the account menu's sign-out
-    # link (`GET /me`, app/activity/me.py); empty = no gate, no sign-out
-    auth_public_url: str = ""
+    # René's own sign-in gate (ADR-122, app/auth/): `off` lets every request through unsigned, as the stack
+    # was before it (everyone `local`); the sign-in then answers 409 `gate_off`
+    auth_gate: Literal["on", "off"] = "on"
+    # the session cookie's domain: the parent name in production (one sign-in for app., plane., mail.); empty
+    # locally, where browsers refuse a cookie on `localhost` itself: host-only, René's name only
+    auth_cookie_domain: str = ""
+    # the session's limits (Authelia's, kept); a short inactivity shows the « session expirée » view
+    auth_session_hours: int = 12
+    auth_inactivity_minutes: int = 120
+    auth_remember_days: int = 30
     # the chat models' context length in tokens when their catalog entry declares none (ADR-061,
     # `app/assistant/memory/budget.py`): every call of a chat turn is fitted in it, older history and results
     # cut first; empty = a model with no `context` in the catalog gets 8192 (LM Studio's default load)

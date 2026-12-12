@@ -40,7 +40,10 @@ from app.domain.needs import NeedFacts, feedback_kinds
 from app.domain.vocabulary import FeedbackKind, NeedKind, Resolution
 
 if TYPE_CHECKING:
+    from sqlalchemy import Select
+
     from app.assistant.tools.live import SqlAssistantData
+    from app.db.models import StoryStatus
 
 # `{req.id}` in a question: a bound field, filled by code. An object René keys also shows `key` (`REQ-34`,
 # ADR-060): how the PO names it, with the chat's `@` picker.
@@ -996,6 +999,17 @@ def cites_of(names: Sequence[str], bound: Mapping[str, Bound]) -> list[Cite]:
 # ── Loading the state (I/O, in copilot-api) ─────────────────────────────────────────────────────────
 
 
+def story_facts() -> Select[int, int | None, StoryStatus]:
+    """The stories the oracles read: live ones (a deleted story is gone, ADR-114), the PO's stories only (a
+    bug's sheet is a row of the same table, ADR-123)."""
+    from sqlalchemy import select
+
+    from app.db.models import Story
+    from app.db.story_kinds import STORIES
+
+    return select(Story.id, Story.request_id, Story.status).where(STORIES, Story.deleted_at.is_(None))
+
+
 async def load_facts(data: SqlAssistantData) -> Facts:  # pragma: no cover  (runs on the live stack)
     """The state the run reads, once, through the readers the screens and the chat's tools use."""
     from sqlalchemy import func, select
@@ -1014,7 +1028,6 @@ async def load_facts(data: SqlAssistantData) -> Facts:  # pragma: no cover  (run
         FeedbackNeed,
         KnowledgeChunk,
         Run,
-        Story,
         feedback_theme,
     )
     from app.db.models import CustomerRequest as RequestRow
@@ -1076,8 +1089,7 @@ async def load_facts(data: SqlAssistantData) -> Facts:  # pragma: no cover  (run
             )
         ).all()
         evidence = (await s.execute(select(Evidence.request_id, Evidence.feedback_id))).all()
-        live_stories = select(Story.id, Story.request_id, Story.status).where(Story.deleted_at.is_(None))
-        stories = (await s.execute(live_stories)).all()  # a deleted story is gone (ADR-114)
+        stories = (await s.execute(story_facts())).all()
         accounts = (await s.scalars(select(Account))).all()
         sections = (
             await s.execute(

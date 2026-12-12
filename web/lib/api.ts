@@ -13,11 +13,13 @@ import type {
   TargetType,
 } from "./changes";
 import { parseAccount, type Account } from "./account";
+import { leaveOnUnauthorized } from "./auth";
 import type { CardAnswer, GuidedStart, GuidedView } from "./guided";
 import { formatKey } from "./keys";
 import { parseHealth, type HealthReport, type LlmHealth, type StorageBackend, type StorageHealth } from "./health";
 import type { PlanView, PreviewRequest, PreviewView, RationaleView } from "./plan";
 import type { SampleView } from "./sample";
+import type { SheetAction, SheetDeletion, SheetEdit, SheetOutcome, SheetView } from "./bugs";
 import type {
   BatchReport,
   BatchRequest,
@@ -30,6 +32,7 @@ import type {
   RequestDetail,
   RunStatus,
   StoryAction,
+  StoryDeletion,
   StoryListItem,
   StoryOutcome,
   StoryStatus,
@@ -59,6 +62,8 @@ export type RequestOptions = RequestInit & {
 
 export async function request<T>(path: string, { dataStatuses = [], ...init }: RequestOptions = {}): Promise<T> {
   const response = await fetch(`/api${path}`, { cache: "no-store", ...init });
+  // the session ended (René's sign-in, ADR-122): its « expired » view, with the way back to this page
+  if (typeof window !== "undefined") leaveOnUnauthorized(response.status, window.location, (href) => window.location.assign(href));
   const body: unknown = await response.json().catch(() => undefined);
   const isData = response.ok || dataStatuses.includes(response.status);
   // A 503 without JSON is Traefik saying the API is gone, not the API's own report.
@@ -163,6 +168,14 @@ export const api = {
   /** The PO's decision; `story` (the edits) comes with `approve` only. Approve is the only path to Plane. */
   resumeStory: (storyId: number, action: StoryAction, story?: UserStory) =>
     request<StoryOutcome>(`/stories/${storyId}/resume`, jsonBody("POST", story ? { action, story } : { action })),
+  /**
+   * René's card on a story, applied by the PO (rev 2 layer 4b, ADR-114): `edit` saves the words and waits at the review
+   * again, nothing sent; 409 when the story no longer waits. The delete is soft, `restore` undoes it.
+   */
+  editStory: (storyId: number, story: UserStory) =>
+    request<StoryOutcome>(`/stories/${storyId}/resume`, jsonBody("POST", { action: "edit", story })),
+  deleteStory: (storyId: number) => request<StoryDeletion>(`/stories/${storyId}`, { method: "DELETE" }),
+  restoreStory: (storyId: number) => request<StoryDeletion>(`/stories/${storyId}/restore`, { method: "POST" }),
   /** « Réessayer l'envoi »: the failed push of an approved story, from the node that failed; 409 when none to retry. */
   pushStory: (storyId: number) => request<StoryOutcome>(`/stories/${storyId}/push`, { method: "POST" }),
   /** Drafts the top N of the plan in the background, one review each: 202 with its run id; 409 while a run is open. */
@@ -230,4 +243,16 @@ export const api = {
   sendSample: (text: string) => request<SampleView>("/flux/sample/send", jsonBody("POST", { text })),
   /** « Annuler »: nothing is sent. */
   cancelSample: () => request<SampleView>("/flux/sample", { method: "DELETE" }),
+
+  /** A bug sheet (rev 2 layer 4b): the sheet as stored, code's facts, and what is sent or would be. */
+  bugSheet: (sheetId: number) => request<SheetView>(`/bugs/sheets/${sheetId}`),
+  /** The PO's decision; `sheet` (the edits) comes with `approve` and `edit`. Approve is the only path to Plane. */
+  resumeBugSheet: (sheetId: number, action: SheetAction, sheet?: SheetEdit) =>
+    request<SheetOutcome>(`/bugs/sheets/${sheetId}/resume`, jsonBody("POST", sheet ? { action, sheet } : { action })),
+  /** « Réessayer l'envoi »: the failed send of an approved sheet; 409 when none to retry. */
+  retryBugSheetSend: (sheetId: number) => request<SheetOutcome>(`/bugs/sheets/${sheetId}/send`, { method: "POST" }),
+  /** « Supprimer »: a draft or rejected sheet only (a soft delete); « Annuler » brings it back. */
+  deleteBugSheet: (sheetId: number) => request<SheetDeletion>(`/bugs/sheets/${sheetId}`, { method: "DELETE" }),
+  restoreBugSheet: (sheetId: number) =>
+    request<SheetDeletion>(`/bugs/sheets/${sheetId}/restore`, { method: "POST" }),
 };

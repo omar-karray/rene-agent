@@ -13,8 +13,8 @@ PO again (or ends): a step. The step is a `run` row of its own (graph `guided_an
 graph runs and closed after, whatever happens (an error, a cancellation), so what it read is recorded as read
 by that run, its model calls are in the call log, and the console lists it. A second step of the same session
 while one runs is refused (`Busy`). Steps of different people's sessions wait for one another on the model
-(`_Gates.model`: one model job at a time on the model server), never refuse. The model is the one the console
-assigns to the analysis (`analyze`), pinned for the step.
+(`runtime.guided.steps`: one model job at a time on the model server), never refuse. The model is the one
+the console assigns to the analysis (`analyze`), pinned for the step.
 
 **A step outlives the request that started it.** It runs in a task of its own, awaited through
 `asyncio.shield`, as a story draft is: a chat turn stopped, a connection dropped, leave it to finish to the
@@ -37,14 +37,11 @@ passed over because another person held them, and how many feedback a new sessio
 (`unread`, the default scope) and the partial ones (`partial`).
 """
 
-import asyncio
 import logging
 import time
-from collections import defaultdict
 from collections.abc import Sequence
-from dataclasses import dataclass, field, replace
-from typing import Any, Literal, cast
-from weakref import WeakKeyDictionary
+from dataclasses import replace
+from typing import Any, cast
 
 from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.runnables import RunnableConfig
@@ -68,7 +65,14 @@ from app.analysis.guided.graph import (
 from app.analysis.guided.queue import Note, Progress, Scope, progress, queue_of
 from app.analysis.guided.states import FeedbackFacts, status_counts
 from app.runtime.calls import CallLog
+from app.runtime.guided.status import Status, status_of, waiting_for
+from app.runtime.guided.steps import Busy, exclusive, gates_here, is_running, waits_for_model
+from app.runtime.outcome import s1_alarms, severities_before
 from app.runtime.recorder import StepRecorder
+
+# The shared guided loop (`app/runtime/guided/`, rev 2 layer 4b): read from here by the chat's port, the
+# Flux panel's routes and their tests, as before it moved.
+__all__ = ["Busy", "Status", "is_running", "status_of", "waiting_for", "waits_for_model"]
 
 log = logging.getLogger(__name__)
 
@@ -77,46 +81,13 @@ SEEN_SHOWN = 8  # the last feedback taken, listed under the panel's current one
 # supersteps) is enough, this leaves room.
 RECURSION_LIMIT = 200
 
-Status = Literal["idle", "waiting", "paused", "running", "crashed", "done"]
 Given = GuidedState | Command[Any] | None  # a new session's input, a resume, or None: on from the checkpoint
+_gates_here = gates_here  # the locks of this event loop (`runtime.guided.steps`)
 
 
 def session_of(username: str, owner: str) -> str:
     """The thread of `username`'s session: the owner keeps the one from before rev 2 (ADR-116)."""
     return SESSION if username == owner else f"{SESSION}:{username}"
-
-
-class Busy(RuntimeError):
-    """A step of this guided session is running."""
-
-
-@dataclass
-class _Gates:
-    """The locks of one event loop (the API's; each test's `asyncio.run` has its own): one step at a time per
-    session, one model job at a time for all of them."""
-
-    model: asyncio.Lock = field(default_factory=asyncio.Lock)
-    steps: defaultdict[str, asyncio.Lock] = field(default_factory=lambda: defaultdict(asyncio.Lock))
-    holder: str | None = None  # the session whose step holds the model now
-
-
-_gates: WeakKeyDictionary[asyncio.AbstractEventLoop, _Gates] = WeakKeyDictionary()
-
-
-def _gates_here() -> _Gates:
-    return _gates.setdefault(asyncio.get_running_loop(), _Gates())
-
-
-def is_running(session: str) -> bool:
-    """Whether a step of this session runs now, in this process."""
-    return _gates_here().steps[session].locked()
-
-
-def waits_for_model(session: str) -> bool:
-    """Whether a step of this session waits for the model, which another person's step holds (« Le modèle
-    termine l'analyse d'un autre utilisateur »)."""
-    gates = _gates_here()
-    return is_running(session) and gates.model.locked() and gates.holder != session
 
 
 class PauseView(BaseModel):
@@ -191,24 +162,6 @@ def _config(ctx: GuidedContext, callbacks: list[BaseCallbackHandler] | None = No
     if callbacks:
         config["callbacks"] = callbacks
     return config
-
-
-def waiting_for(snapshot: StateSnapshot) -> dict[str, Any] | None:
-    """What the paused graph waits for: the interrupt's payload (`kind`: `proposal` or `paused`); None when it
-    does not wait."""
-    return dict(snapshot.interrupts[0].value) if snapshot.interrupts else None
-
-
-def status_of(snapshot: StateSnapshot, running: bool = False) -> Status:
-    """Where the session stands: waiting on the PO, or ended, or stopped with a node still to run (a step that
-    runs now, or one that died)."""
-    if not snapshot.values:
-        return "idle"
-    if (waiting := waiting_for(snapshot)) is not None:
-        return "waiting" if waiting["kind"] == "proposal" else "paused"
-    if snapshot.next:
-        return "running" if running else "crashed"
-    return "done"
 
 
 def view_of(
@@ -289,6 +242,7 @@ async def _step_once(ctx: GuidedContext, given: Given) -> GuidedView:
     if ctx.analysis.calls is not None:
         callbacks.append(CallLog(run_id, ctx.analysis.calls))
     stepped = replace(ctx, analysis=replace(ctx.analysis, router=llm, run_id=run_id))
+    before = await severities_before(ctx.analysis.outcome)  # a decision may make a bug S1 (LB.5)
     started = time.perf_counter()
 
     def steps() -> list[dict[str, object]]:
@@ -307,39 +261,19 @@ async def _step_once(ctx: GuidedContext, given: Given) -> GuidedView:
     view = await session_view(ctx, run_id, stepping=True)
     stats = view.model_dump(mode="json", include={"status", "feedback_id", "proposal_id", "tally"})
     seconds = round(time.perf_counter() - started, 2)
+    if alarms := await s1_alarms(ctx.analysis.outcome, before):
+        stats["alarms"] = alarms  # a quiet run, but its alarm is told (`db/runs.end_event`)
     await ctx.analysis.runs.finish_run(run_id, stats | {"seconds": seconds, "steps": steps()})
     return view
 
 
 async def _exclusive(ctx: GuidedContext, given: Given) -> GuidedView:
     """The step, alone in its session, after any other session's model job, in a task the caller's
-    cancellation does not reach (`asyncio.shield`)."""
+    cancellation does not reach (`runtime.guided.steps.exclusive`). Refused first in the analysis's own
+    words, as the panel's 409 says them."""
     if is_running(ctx.session):
         raise Busy("a step of the guided analysis is running")
-    gates = _gates_here()
-    lock = gates.steps[ctx.session]
-    await lock.acquire()  # free (checked above, no await since): taken at once
-
-    async def held() -> GuidedView:
-        try:
-            async with gates.model:
-                gates.holder = ctx.session
-                try:
-                    return await _step_once(ctx, given)
-                finally:
-                    gates.holder = None
-        finally:
-            lock.release()
-
-    task = asyncio.get_running_loop().create_task(held(), name=f"guided step {ctx.session}")
-    task.add_done_callback(_retrieved)
-    return await asyncio.shield(task)
-
-
-def _retrieved(task: "asyncio.Task[GuidedView]") -> None:
-    """A step whose caller left: its error is logged here rather than lost."""
-    if not task.cancelled() and (error := task.exception()) is not None:
-        log.error("a guided step ended in error after its caller left: %r", error)
+    return await exclusive(ctx.session, lambda: _step_once(ctx, given))
 
 
 async def _snapshot(ctx: GuidedContext) -> StateSnapshot:

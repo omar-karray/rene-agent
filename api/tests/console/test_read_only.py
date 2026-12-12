@@ -37,6 +37,9 @@ GUARDS: set[Callable[..., Any]] = {require_admin, require_admin_to_write, requir
 
 # The writes a reviewer keeps, each with its reason. Everything else that is not a read must be guarded.
 OPEN: dict[tuple[str, str], str] = {
+    # ── René's sign-in (ADR-122): anyone signs in and out, before any role is known; Origin-checked.
+    ("POST", "/auth/sign-in"): "the sign-in itself",
+    ("POST", "/auth/sign-out"): "the sign-out itself",
     # ── René's chat: reviewers test the assistant (in the app and on the console's assistant page). The model
     # chosen for a turn is that turn's only (ADR-062), never a global setting.
     ("POST", "/assistant/threads"): "chat",
@@ -76,6 +79,12 @@ OPEN: dict[tuple[str, str], str] = {
     # ── Neither: their own protection, or no change.
     ("POST", "/webhooks/plane"): "Plane's webhook: its own HMAC signature, from inside the stack (no gate)",
     ("POST", "/console/providers/{provider}/check"): "a server's health asked: no write, no model call",
+    # ── Rev 2 layer 4b (ADR-123): a bug's sheet, the PO's own decisions, as a story's.
+    ("POST", "/bugs/sheets"): "product: a bug's sheet drafted",
+    ("POST", "/bugs/sheets/{sheet_id}/resume"): "product: the PO's review of a sheet (the interrupt, rule 4)",
+    ("POST", "/bugs/sheets/{sheet_id}/send"): "product: a failed send to Plane, sent again",
+    ("DELETE", "/bugs/sheets/{sheet_id}"): "product: the PO deletes a draft or a rejected sheet (soft)",
+    ("POST", "/bugs/sheets/{sheet_id}/restore"): "product: the delete's undo",
 }
 
 

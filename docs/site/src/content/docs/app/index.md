@@ -69,7 +69,7 @@ The header is the same on every screen, from left to right:
 - **The gear**, named « Réglages » (Settings), opens the settings screen.
 - **The language menu**, « Langue », with « Français » and « English ».
 - **The theme menu**, « Thème », with « Clair » (light), « Sombre » (dark) and « Système » (follow the computer).
-- **The account menu**, an avatar at the right end. Signed in, it shows the person's initials and is named « Ouvrir le menu du compte (&lt;name&gt;) » (Open the account menu). It opens the person's name, e-mail address and role (« Administrateur » or « Relecteur », Administrator or Reviewer), then « Réglages » (Settings) and « Se déconnecter » (Sign out). On a machine without sign-in it shows a person icon and opens « Session locale » (Local session), with no sign-out. The account menu is described on [Settings and system status](/app/settings/#the-header-menus).
+- **The account menu**, an avatar at the right end. Signed in, it shows the person's initials and is named « Ouvrir le menu du compte (&lt;name&gt;) » (Open the account menu). It opens the person's name, e-mail address and role (« Administrateur » or « Relecteur », Administrator or Reviewer), then « Réglages » (Settings) and « Se déconnecter » (Sign out). On a machine without sign-in it shows a person icon and opens « Session locale » (Local session); its « Se déconnecter » (Sign out) opens a preview of René's sign-in page. The account menu is described on [Settings and system status](/app/settings/#the-header-menus).
 
 The header stays at the top while the page scrolls. Every screen ends on a footer line that credits the product's author. The menus are described on [Settings and system status](/app/settings/).
 

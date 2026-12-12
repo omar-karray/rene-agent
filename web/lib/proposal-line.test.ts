@@ -25,11 +25,11 @@ const W: ProposalLineWords = {
   release: (need, from, choice) => `release ${need} ${from} ${choice}`,
   merge: (a, b, n) => `merge ${a} ${b} ${n}`,
   move: (r, from, to) => `move ${r} ${from} ${to}`,
-  delete: (r, n, choice) => `delete ${r} ${n} ${choice}`,
+  delete: (r, n) => `delete ${r} ${n}`,
   exclude: (f) => `exclude ${f}`,
   include: (f) => `include ${f}`,
-  create_theme: (t, n) => `create_theme ${t} ${n}`,
-  merge_theme: (a, b, n) => `merge_theme ${a} ${b} ${n}`,
+  create_theme: (label, members, n) => `create_theme ${label} ${members} ${n}`,
+  merge_theme: (a, b) => `merge_theme ${a} ${b}`,
   delete_theme: (t) => `delete_theme ${t}`,
   edit_need: (n) => `edit_need ${n}`,
   split_need: (n) => `split_need ${n}`,
@@ -39,6 +39,7 @@ const W: ProposalLineWords = {
   bug_status: (r) => `bug_status ${r}`,
   bug_severity: (r) => `bug_severity ${r}`,
   reclassify: (r) => `reclassify ${r}`,
+  and: "and",
 };
 
 const EMPTY: ChangeDetail = { before: "", after: "", subject: null, source: null, destination: null, need: null, needs: null };
@@ -53,17 +54,27 @@ test("a need placed is named by its feedback, the requests by key and title", ()
   assert.equal(proposalLine("place", { ...detail, destination: null }, W), null);
 });
 
-test("a need set aside says the PO's choice, a request deleted its needs' fate", () => {
+test("a need set aside says the PO's choice; a request deleted asks its needs' fate, by key (LT 5b)", () => {
   const release = { ...EMPTY, need: NEED, source: REQ_11, feedback: "FB-102", choice: "later" as const };
   assert.equal(proposalLine("release", release, W), "release FB-102 REQ-11 « Export Gantt PDF » later");
   const deleted = { ...EMPTY, subject: REQ_12, needs: 2, choice: "excluded" as const };
-  assert.equal(proposalLine("delete", deleted, W), "delete REQ-12 « SSO SAML » 2 excluded");
+  assert.equal(proposalLine("delete", deleted, W), "delete REQ-12 2");
+});
+
+test("a theme's cards: a new one by its label and its requests' keys, a merge by keys, a delete by key and label", () => {
+  const theme = { key: "TH-3", title: "Impression" };
+  const created = { ...EMPTY, subject: theme, requests: 2, members: ["REQ-11", "REQ-12"] };
+  assert.equal(proposalLine("create_theme", created, W), "create_theme Impression REQ-11 and REQ-12 2");
+  assert.equal(proposalLine("create_theme", { ...created, members: null }, W), "create_theme Impression null 2");
+  const merged = { ...EMPTY, subject: theme, destination: { key: "TH-1", title: "Exports" }, requests: 3 };
+  assert.equal(proposalLine("merge_theme", merged, W), "merge_theme TH-3 TH-1");
+  assert.equal(proposalLine("delete_theme", { ...EMPTY, subject: theme }, W), "delete_theme TH-3 « Impression »");
 });
 
 test("a feedback, a theme and a bug are said by key", () => {
   assert.equal(proposalLine("exclude", { ...EMPTY, feedback: "FB-101" }, W), "exclude FB-101");
   const theme = { key: "TH-3", title: "Impression" };
-  assert.equal(proposalLine("create_theme", { ...EMPTY, subject: theme, requests: 1 }, W), "create_theme TH-3 « Impression » 1");
+  assert.equal(proposalLine("create_theme", { ...EMPTY, subject: theme, requests: 1 }, W), "create_theme Impression null 1");
   assert.equal(proposalLine("bug_severity", { ...EMPTY, subject: REQ_11 }, W), "bug_severity REQ-11 « Export Gantt PDF »");
   assert.equal(proposalLine("rename", { ...EMPTY, subject: REQ_11 }, W), null); // a rename has its own form
 });
@@ -90,6 +101,7 @@ test("the guided card offers Valider · Modifier · Plus tard · Sans suite · R
 
 test("a card taking a need out of its request offers « Plus tard » and « Sans suite », the PO's choice at the click", () => {
   assert.deepEqual(cardButtons("release", false), ["later", "excluded", "reject"]);
+  assert.deepEqual(cardButtons("delete", false), ["later", "excluded", "reject"]); // a request deleted: its needs' (LT 5b)
   assert.deepEqual(decisionOf({ button: "later" }), { action: "apply", choice: "later" });
   assert.deepEqual(decisionOf({ button: "excluded" }), { action: "apply", choice: "excluded" });
 });
@@ -104,7 +116,7 @@ test("René's other cards keep Appliquer, Modifier where there is a title, Ignor
   assert.equal(decisionOf({ button: "reread" }), null); // the guided analysis's alone
 });
 
-test("the guided card's answers go to the session as they are; « Ignorer » is not one of them", () => {
+test("a guided card's answers go to its session as they are (« Ignorer »: the cleanup's card offers it)", () => {
   assert.deepEqual(answerOf({ button: "later" }), { action: "later" });
   assert.deepEqual(answerOf({ button: "excluded" }), { action: "excluded" });
   assert.deepEqual(answerOf({ button: "reread" }), { action: "reread" });
@@ -115,7 +127,7 @@ test("the guided card's answers go to the session as they are; « Ignorer » is 
     kind: "bug",
   });
   assert.deepEqual(answerOf({ button: "edit_need", kind: "feature" }), { action: "edit_need", kind: "feature" });
-  assert.equal(answerOf({ button: "reject" }), null);
+  assert.deepEqual(answerOf({ button: "reject" }), { action: "reject" });
 });
 
 test("« Modifier le besoin » sends the PO's sentence when it differs, the kind when picked, or says why not", () => {

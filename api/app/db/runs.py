@@ -28,7 +28,9 @@ or `failed`), `run.interrupted` when a dead run is closed. Each carries the pers
 acting user when it opened, `app/activity/scope.py`), read back from its `run.started` for the others, so a
 run closed by the start-up sweep is still theirs. A chat turn (graph `assistant`) writes none: one per
 message would flood the feed, and the conversation is its own record. The run is also the task's current
-run from its opening to its close: the events its graph writes carry its id.
+run from its opening to its close: the events its graph writes carry its id. A run that raised the S1 alarm
+(its stats' `alarms`, `runtime/outcome.s1_alarms`, plan LB.5) tells it with its end, by key, even a quiet
+one (a guided analysis step): the open chat hears it (`activity/heard.py`).
 """
 
 import asyncio
@@ -116,7 +118,7 @@ async def finish_run(sessions: async_sessionmaker[AsyncSession], run_id: int, st
         async with sessions() as session, session.begin():
             closed = await session.execute(finish_statement(run_id, stats).returning(Run.graph))
             graph = closed.scalar_one_or_none()
-            if graph is not None and graph not in QUIET_GRAPHS:
+            if graph is not None and (graph not in QUIET_GRAPHS or stats.get("alarms")):
                 launcher = (await launchers(session, [run_id])).get(run_id)
                 await stage(session, end_event(run_id, graph, stats, launcher))
     finally:
@@ -148,6 +150,8 @@ def end_event(run_id: int, graph: str, stats: dict[str, Any], launcher: str | No
     error = stats.get("error")
     failed = bool(error) or stats.get("failed") is True
     data: dict[str, Any] = {"graph": graph, **summary(stats)}
+    if alarms := stats.get("alarms"):
+        data["alarms"] = alarms  # keys only: the bug requests it made S1, each with its report
     if error:
         data["error"] = str(error).split(":", 1)[0][:80]
     kind: EventType = "run.failed" if failed else "run.finished"

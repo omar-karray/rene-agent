@@ -1,15 +1,18 @@
 """Who acts, and in which run (René v2 P4, ADR-064): the two facts every event records beside the fact itself.
 
-**Who.** In production a gate signs the person in and passes their name in the `Remote-User` header; Traefik
-strips that header from incoming requests, so only the gate can set it (`docs/PRODUCTION_NOTES.md`,
+**Who.** Behind the gate (René's own, ADR-122, `app/auth/`) the person signs in and Traefik's forward-auth
+passes their name in the `Remote-User` header; Traefik strips that header from incoming requests, so only the
+gate can set it (`docs/PRODUCTION_NOTES.md`,
 ARCHITECTURE « Who did it »). Without a gate the person is `local`. One dependency reads the header,
 `current_user`, applied to every route (`app/main.py`).
 
 **The trust boundary.** The API cannot tell who wrote a header: it trusts `Remote-User` because the only way
 in from outside is Traefik, whose entry points strip every `Remote-*` header a client sends before the gate's
-forward-auth sets its own (`infra/prod/traefik/dynamic.yml`, checked by `tests/platform/test_prod_gate.py`).
-Inside the stack's network the header is not checked (Plane's webhooks and the health checks come from there,
-without one). What the API does on its side: a request carrying the header twice, or a value with a comma
+forward-auth sets its own (`infra/prod/traefik/dynamic.yml`, checked by `tests/platform/test_prod_gate.py`);
+the loopback `ops` entry point sets `ops` instead. Inside the stack's network the header is not checked
+(Plane's webhooks and the health checks come from there, without one); with the gate on, such a request is
+anonymous: it reads, but writes nothing (`app/auth/guard.py`) and is no admin (`roles.py`).
+What the API does on its side: a request carrying the header twice, or a value with a comma
 (two headers folded into one), means something in front let a client's header through: it is refused (400),
 never guessed.
 
@@ -28,17 +31,23 @@ graph passing a name and an id down. Outside a request (`make analysis`, the sta
   `assistant.turn.run_turn`. What the turn does (a story drafted, a guided step, a typed « oui ») is recorded
   in that conversation, so its own digest and its live lines leave it out: it said it already. Outside a turn
   (a page, a card's button, a run) there is none, unless the event names one.
+- `carried` (rev 2 layer 4b): a fresh context holding only the acting user and the conversation, for a task
+  that must start as a root graph (a story's or a bug sheet's draft, `stories/inflight.py`,
+  `assistant/tools/writes/bug_sheet.py`): its events still name who asked and where.
 """
 
-from contextvars import ContextVar
+from contextvars import Context, ContextVar
 from typing import Annotated
 
 from fastapi import Depends, HTTPException, Request
 
-REMOTE_USER = "Remote-User"  # set by the gate (Authelia) through Traefik's forward-auth, nobody else
+REMOTE_USER = (
+    "Remote-User"  # set by the gate (René's, `app/auth/`) through Traefik's forward-auth, nobody else
+)
 # set beside it by the same gate, stripped from clients by the same middleware (the account menu, `me.py`)
 REMOTE_NAME, REMOTE_EMAIL, REMOTE_GROUPS = "Remote-Name", "Remote-Email", "Remote-Groups"
 LOCAL = "local"  # the person without a gate (the column's default)
+OPS = "ops"  # the loopback `ops` entry point's own name for its requests (Traefik's `ops-identity`)
 SYSTEM = "system"  # no person: what the API saw by itself (a backlog changed in Plane)
 USERNAME_CHARS = 64  # `activity_event.username`
 
@@ -111,3 +120,12 @@ def current_thread() -> str | None:
 def enter_thread(thread_id: str) -> None:
     """The conversation this task now works for (a chat turn's task): the events written in it carry it."""
     _thread.set(thread_id)
+
+
+def carried() -> Context:
+    """A fresh context (no run, no graph's config) carrying this task's acting user and conversation."""
+    fresh = Context()
+    fresh.run(act_as, acting_user())
+    if (thread := current_thread()) is not None:
+        fresh.run(enter_thread, thread)
+    return fresh

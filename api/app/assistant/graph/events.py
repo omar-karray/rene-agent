@@ -69,6 +69,12 @@ def tool_chip(call_id: str, name: str, result: ToolResult, ms: int, error: str |
         chip["proposal_id"] = result.proposal_id
     if result.preview is not None:  # a priority proposal's moves, computed by code: its card shows them
         chip["preview"] = result.preview
+    if result.story_line is not None:  # the line code writes under a story card (rev 2 layer 4b)
+        chip["story_line"] = result.story_line
+    if result.story_proposal is not None:  # René's card on a story: edit, reject, delete (rev 2 layer 4b)
+        chip["story_proposal"] = result.story_proposal
+    if result.bug_sheet_id is not None:  # a bug's sheet waiting for the PO (LB.2): its card
+        chip["bug_sheet_id"] = result.bug_sheet_id
     if error is not None:
         chip["error"] = error
     return chip
