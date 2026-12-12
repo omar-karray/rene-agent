@@ -17,7 +17,16 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from app.changes.service import UndoState
-from app.domain.vocabulary import ChangeActor, ChangeVia, ProposalStatus, Segment, Severity
+from app.domain.vocabulary import (
+    BugLife,
+    BugStatus,
+    ChangeActor,
+    ChangeVia,
+    ProposalStatus,
+    Segment,
+    Severity,
+    StoryStatus,
+)
 from app.prioritization.judging.explain import WhyLines
 from app.prioritization.overrides.model import Override
 from app.prioritization.rules.factors import EffortSource
@@ -180,15 +189,31 @@ class FeatureItem(BaseModel):
     generated_by: GeneratedBy | None = None  # the run and prompts behind its judgment
 
 
+class BugSheetState(BaseModel):
+    """Where a bug's sheet stands (rev 2, the plan's bugs view): its latest live sheet, its status on the
+    story graph's pattern, and once sent, its work item and its life read from the Plane mirror."""
+
+    id: int
+    status: StoryStatus
+    plane_ref: str | None = None  # « CAD-214 », once sent and read in the mirror
+    life: BugLife | None = None  # once sent, when the mirror has its work item
+    new_reports: int = 0  # reports since the fix (`reopened`)
+
+
 class BugItem(BaseModel):
-    """One row of the « Bugs » lane, in severity order, inside the reserve."""
+    """One row of the « Bugs » lane, in severity order, inside the reserve; or, in `PlanView.bugs_out`, a bug
+    out of it (fixed in Plane, or « ne sera pas corrigé »)."""
 
     position: int
     request_id: int
     key: str
     title: str
     theme_id: int | None = None
-    severity: Severity
+    severity: Severity  # the effective one: the PO's when they set one, else code's
+    code_severity: Severity  # code's triage, before the PO's
+    severity_po: Severity | None = None  # the PO's (`request.po_severity`), set through the change log
+    status: BugStatus = "to_triage"  # `request.bug_status`; NULL reads « à trier »
+    sheet: BugSheetState | None = None  # None: no live sheet
     now: bool  # S1: « à traiter maintenant »
     blocking: bool
     large: bool
@@ -218,6 +243,7 @@ class PlanView(BaseModel):
     cut_line: int  # features above the line, from the top of `features`
     features: list[FeatureItem]
     bugs: list[BugItem]
+    bugs_out: list[BugItem] = []  # out of the lane: fixed in Plane (not reopened), or « ne sera pas corrigé »
     unscored: list[NotRanked]
     not_judged: int  # « nouvelles demandes non évaluées : n »
     stale_judgments: int  # judged on needs that have changed since (fingerprint)

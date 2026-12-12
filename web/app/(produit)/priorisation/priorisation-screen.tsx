@@ -1,53 +1,40 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Play, RefreshCw } from "lucide-react";
 import { useLocale } from "@/components/locale";
-import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import type { Dictionary } from "@/lib/i18n/fr";
-import { DICTIONARIES, formatDateTime, type Locale } from "@/lib/i18n/locale";
-import { formatKey } from "@/lib/keys";
+import type { ChangeView } from "@/lib/changes";
+import { DICTIONARIES } from "@/lib/i18n/locale";
 import {
   changeInputs,
   draftsOf,
   MAX_CHANGES,
   movesById,
   type Draft,
-  type PlanView,
   type PreviewRequest,
   type WhatIfAsked,
 } from "@/lib/plan";
 import { receiveSimulations } from "@/lib/plan-handoff";
-import { cn } from "@/lib/utils";
-import { AiChip } from "../_components/ai";
 import { ErrorNote } from "../_components/error-note";
 import { usePanelPage, type PanelPage } from "../_components/feedback-sheet";
-import { SignalBadge } from "../_components/status";
 import { PageHeader } from "../_components/text";
-import { HorizonCard } from "./horizon-card";
-import { LensExplainer, useStrategy } from "./lens-explainer";
-import { PlanControls } from "./plan-controls";
-import { BugsBlock, FeaturesBlock, usePlanBlocks } from "./plan-blocks";
-import { PrioritizeProgress, usePrioritizeRun } from "./prioritize-run";
-import { QuadrantChart } from "./quadrant-chart";
-import { usePlan, usePlanPreview, type WhatIf } from "./use-plan";
-import { WhatIfBar } from "./what-if-bar";
+import { useStrategy } from "./lens-explainer";
+import { PlanToolbar } from "./plan-controls";
+import { PlanFrame, PlanFrameError, PlanFrameLoading } from "./plan-frame";
+import { RunStatus, usePrioritizeRun } from "./prioritize-run";
+import { usePlan, usePlanPreview, useTrialPlan, type WhatIf } from "./use-plan";
+import { APPLIED_SHOWN_MS } from "./what-if-bar";
 
 /**
- * Priorisation (/priorisation, TV.1 review §7.5; TU.12's clarity pass): the plan over the horizon. Top to bottom: the
- * run that judged it and what waits (new requests not assessed, assessments older than their feedback), « Relancer la
- * priorisation » and its progress; the plan's three settings, each saying what it changes (the lens, the horizon, the
- * next-sprint line); the simulation, when the PO tries something, as a mode with its banner; the horizon sentence and
- * its capacity bar; then the plan, stacked: the features in plan order with the next-sprint line and the requests not
- * ranked, then the bugs by severity in their reserve, each block foldable and its fold remembered; the value/effort
- * chart as the other tab.
+ * Priorisation (/priorisation, rev 2 « Tableau », design-2/priorisation): the plan of the next sprints, read and decided
+ * by the PO. Code ranks every request and bug, René explains and proposes, and the page shows where each one stands
+ * against the capacity. Top to bottom: the header (one line), the toolbar (the lens, the horizon, « ? », the run's
+ * status and « Relancer la priorisation »), then the plan's frame: its capacity head, the simulation docked under it
+ * while the PO tries something, the view bar (features, bugs, not ranked) and the table.
  *
- * A request's title or « Pourquoi ? » opens its side panel (`?request=`): its place, why, René's explanation and the
- * « Simuler » fields, which write into this page's simulation (lent through `usePanelPage`). René's own simulation
- * opens here too, from the chat's « Voir sur le plan » (`lib/plan-handoff.ts`), and the page's can go back to him
- * (« Demander à René »). Nothing is saved until « Appliquer », through the change log. Every number is the API's.
+ * A row opens its request in the side panel (`?request=`): its place, why, René's explanation and the « Simuler »
+ * fields, which write into this page's simulation (lent through `usePanelPage`). René's own simulation opens here
+ * too, from the chat's « Voir sur le plan » (`lib/plan-handoff.ts`). Nothing is saved until « Appliquer », through the
+ * change log. Every number is the API's.
  */
 export function PriorisationScreen() {
   const locale = useLocale();
@@ -55,26 +42,31 @@ export function PriorisationScreen() {
   const [lens, setLens] = useState<string | null>(null);
   const [horizon, setHorizon] = useState<number | null>(null);
   const [drafts, setDrafts] = useState<ReadonlyMap<number, Draft>>(new Map());
-  const [applied, setApplied] = useState<number | null>(null);
+  const [applied, setApplied] = useState<ChangeView[] | null>(null);
   const [fromChat, setFromChat] = useState(false);
+  const [staleOnly, setStaleOnly] = useState(false);
 
   const plan = usePlan(lens);
   const strategy = useStrategy();
-  const selectedLens = strategy.data?.lenses.find((l) => l.id === lens) ?? null;
   const run = usePrioritizeRun();
 
   const features = plan.data?.features;
   const changes = useMemo(() => (features ? changeInputs(drafts, features) : []), [drafts, features]);
-  const trialHorizon = horizon !== null && horizon !== plan.data?.horizon.default_sprints;
+  const trialHorizon = horizon !== null && horizon !== plan.data?.horizon.default_sprints ? horizon : null;
   const body = useMemo<PreviewRequest | null>(
-    () =>
-      changes.length > 0 || trialHorizon
-        ? { lens, horizon_sprints: trialHorizon ? horizon : null, changes }
-        : null,
-    [changes, trialHorizon, lens, horizon],
+    () => (changes.length > 0 || trialHorizon !== null ? { lens, horizon_sprints: trialHorizon, changes } : null),
+    [changes, trialHorizon, lens],
   );
   const preview = usePlanPreview(body);
   const shownPreview = body ? preview.data : undefined;
+  const trialPlan = useTrialPlan(lens, trialHorizon);
+
+  // « Annuler » stays for a moment after « Appliquer »; the request's history keeps it after.
+  useEffect(() => {
+    if (applied === null) return;
+    const timer = setTimeout(() => setApplied(null), APPLIED_SHOWN_MS);
+    return () => clearTimeout(timer);
+  }, [applied]);
 
   // René's simulation from the chat (« Voir sur le plan »): it replaces the page's, lens and horizon included.
   const openAsked = useCallback((asked: WhatIfAsked) => {
@@ -117,27 +109,38 @@ export function PriorisationScreen() {
     setHorizon(null);
     setFromChat(false);
   };
+  const startRun = () => run.start.mutate();
+  const running = run.start.isPending || run.running;
 
   return (
-    <div className="flex flex-col gap-6">
-      <PageHeader
-        title={t.screens.priorisation.title}
-        subtitle={t.screens.priorisation.subtitle}
-        actions={
-          <>
-            <Button variant="outline" onClick={() => plan.refetch()} disabled={plan.isFetching}>
-              <RefreshCw className={cn(plan.isFetching && "animate-spin")} aria-hidden />
-              {t.plan.reload}
-            </Button>
-            <Button onClick={() => run.start.mutate()} disabled={run.start.isPending || run.running} title={t.plan.runHint}>
-              <Play aria-hidden />
-              {t.plan.run}
-            </Button>
-          </>
+    <div className="flex flex-col gap-4">
+      <PageHeader title={t.screens.priorisation.title} subtitle={t.screens.priorisation.subtitle} />
+      <PlanToolbar
+        lenses={strategy.data?.lenses ?? []}
+        lens={lens}
+        onLens={setLens}
+        horizon={(trialHorizon !== null ? trialPlan.data?.horizon : null) ?? plan.data?.horizon ?? null}
+        trial={horizon}
+        onTrial={(sprints) => {
+          setApplied(null);
+          setHorizon(sprints);
+        }}
+        strategy={strategy.data}
+        status={
+          <RunStatus
+            plan={plan.data}
+            run={run}
+            staleOnly={staleOnly}
+            onStaleOnly={setStaleOnly}
+            locale={locale}
+            t={t}
+          />
         }
-      >
-        {plan.data && <RunLine plan={plan.data} locale={locale} t={t} />}
-      </PageHeader>
+        onRun={startRun}
+        running={running}
+        locale={locale}
+        t={t}
+      />
 
       {run.start.isError && (
         <ErrorNote
@@ -153,145 +156,45 @@ export function PriorisationScreen() {
           tone="warn"
         />
       )}
-      {run.runId !== null && (
-        <PrioritizeProgress
-          runId={run.runId}
-          summary={run.summary}
-          elapsed={run.elapsed}
-          lost={run.lost}
+      {strategy.isError && <ErrorNote error={strategy.error} byStatus={{ 500: t.strategy.unavailable }} tone="warn" />}
+
+      {plan.isPending ? (
+        <PlanFrameLoading t={t} />
+      ) : plan.isError ? (
+        <PlanFrameError error={plan.error} onRetry={() => void plan.refetch()} t={t} />
+      ) : (
+        <PlanFrame
+          plan={plan.data}
+          reloading={plan.isPlaceholderData}
+          trial={trialHorizon !== null ? (trialPlan.data ?? null) : null}
+          simulation={
+            body
+              ? {
+                  changes,
+                  trialHorizon,
+                  fromChat,
+                  preview: shownPreview,
+                  previewError: preview.error,
+                  moves: movesById(shownPreview),
+                  onDrop: drop,
+                  onDiscard: discard,
+                  onApplied: (entries) => {
+                    setDrafts(new Map());
+                    setFromChat(false);
+                    setApplied(entries);
+                  },
+                }
+              : null
+          }
+          applied={applied}
+          onAppliedDone={() => setApplied(null)}
+          staleOnly={staleOnly}
+          onRun={startRun}
+          running={running}
           locale={locale}
           t={t}
         />
       )}
-
-      <PlanControls
-        lenses={strategy.data?.lenses ?? []}
-        lens={lens}
-        onLens={setLens}
-        horizon={(trialHorizon ? shownPreview?.horizon : null) ?? plan.data?.horizon ?? null}
-        trial={horizon}
-        onTrial={(sprints) => {
-          setApplied(null);
-          setHorizon(sprints);
-        }}
-        locale={locale}
-        t={t}
-      />
-
-      {strategy.isError && <ErrorNote error={strategy.error} byStatus={{ 500: t.strategy.unavailable }} tone="warn" />}
-      {selectedLens && strategy.data && <LensExplainer lens={selectedLens} strategy={strategy.data} locale={locale} t={t} />}
-
-      {plan.isPending ? (
-        <Skeleton className="h-96 w-full rounded-xl" />
-      ) : plan.isError ? (
-        <ErrorNote error={plan.error} />
-      ) : (
-        <div className={cn("flex flex-col gap-6 transition-opacity", plan.isPlaceholderData && "opacity-60")} aria-busy={plan.isPlaceholderData}>
-          {applied !== null && (
-            <p role="status" className="text-sm text-ok">
-              {t.plan.whatIf.applied(applied)}
-            </p>
-          )}
-          {body && (
-            <WhatIfBar
-              plan={plan.data}
-              changes={changes}
-              trialHorizon={trialHorizon ? horizon : null}
-              fromChat={fromChat}
-              preview={shownPreview}
-              previewPending={preview.isFetching}
-              previewError={preview.error}
-              onDrop={drop}
-              onDiscard={discard}
-              onApplied={(count) => {
-                setDrafts(new Map());
-                setFromChat(false);
-                setApplied(count);
-              }}
-              locale={locale}
-              t={t}
-            />
-          )}
-          <HorizonCard plan={plan.data} trial={trialHorizon ? (shownPreview?.horizon ?? null) : null} locale={locale} t={t} />
-          <PlanTabs plan={plan.data} simulating={body !== null} moves={movesById(shownPreview)} locale={locale} t={t} />
-        </div>
-      )}
     </div>
-  );
-}
-
-/** The header's line: who judged the plan (René's chip with the run), and what waits for a new run. */
-function RunLine({ plan, locale, t }: { plan: PlanView; locale: Locale; t: Dictionary }) {
-  if (!plan.run) return <span>{t.plan.noRun}</span>;
-  const date = formatDateTime(plan.run.judged_at, locale) ?? "";
-  const by = { provider: plan.run.provider, model: plan.run.model, run_id: plan.run.run_id, at: plan.run.judged_at, prompts: [] };
-  return (
-    <span className="flex flex-wrap items-center gap-2">
-      <AiChip by={by} showRun />
-      <span>{t.plan.judged(formatKey("run", plan.run.run_id), date)}</span>
-      {plan.not_judged > 0 && <SignalBadge signal="attention">{t.plan.notJudged(plan.not_judged)}</SignalBadge>}
-      {plan.stale_judgments > 0 && <SignalBadge signal="attention">{t.plan.staleJudgments(plan.stale_judgments)}</SignalBadge>}
-    </span>
-  );
-}
-
-/**
- * The plan and the value/effort chart as two tabs. The plan is one frame, full width: the features block, then the
- * bugs block, each foldable (the page scrolls; the features table no longer shares the width). While a simulation
- * runs, the frame is dashed like the banner, so the ghost moves read as the simulation's.
- */
-function PlanTabs({
-  plan,
-  simulating,
-  moves,
-  locale,
-  t,
-}: {
-  plan: PlanView;
-  simulating: boolean;
-  moves: ReturnType<typeof movesById>;
-  locale: Locale;
-  t: Dictionary;
-}) {
-  const blocks = usePlanBlocks();
-  return (
-    <Tabs defaultValue="plan" className="gap-4">
-      <TabsList variant="line" aria-label={t.plan.tabs.label}>
-        <TabsTrigger value="plan">{t.plan.tabs.plan}</TabsTrigger>
-        <TabsTrigger value="value_effort">{t.plan.tabs.valueEffort}</TabsTrigger>
-      </TabsList>
-      <TabsContent value="plan">
-        <div
-          className={cn("flex flex-col divide-y rounded-xl border bg-background", simulating && "border-dashed border-info-line")}
-        >
-          <FeaturesBlock
-            plan={plan}
-            moves={moves}
-            folded={blocks.folded("features")}
-            onToggle={() => blocks.toggle("features")}
-            locale={locale}
-            t={t}
-          />
-          <BugsBlock
-            plan={plan}
-            folded={blocks.folded("bugs")}
-            onToggle={() => blocks.toggle("bugs")}
-            locale={locale}
-            t={t}
-          />
-        </div>
-      </TabsContent>
-      <TabsContent value="value_effort">
-        {plan.value_effort && plan.features.length > 0 ? (
-          <div className="rounded-xl border bg-background p-4">
-            <QuadrantChart items={plan.features} lines={plan.value_effort} locale={locale} t={t} />
-          </div>
-        ) : (
-          <p className="rounded-xl border border-dashed bg-background p-5 text-sm text-muted-foreground">
-            {t.plan.valueEffortEmpty}
-          </p>
-        )}
-      </TabsContent>
-    </Tabs>
   );
 }
