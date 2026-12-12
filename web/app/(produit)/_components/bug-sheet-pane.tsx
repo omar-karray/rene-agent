@@ -16,6 +16,7 @@ import {
   outcomeSheetView,
   sheetEdited,
   sheetEditOf,
+  sheetReviewDraft,
   withoutStep,
   withStepAction,
   type BugLife,
@@ -27,13 +28,15 @@ import {
 import { invalidateAfterWrite } from "@/lib/changes";
 import type { Dictionary } from "@/lib/i18n/fr";
 import { formatKey } from "@/lib/keys";
-import { stateOf, storyCommand } from "@/lib/stories";
+import { sheetKey } from "@/lib/live-changes";
+import { stateOf } from "@/lib/stories";
 import { cn } from "@/lib/utils";
 import { AiBlock, AiChip, AiText } from "./ai";
 import { BacklogKey } from "./backlog-key";
 import { useChat, useChatSelection } from "./chat/chat-context";
 import { ErrorNote } from "./error-note";
 import { FeedbackRef, FeedbackRefs } from "./feedback-sheet";
+import { LiveText } from "./live/live-text";
 import { PanelChip } from "./object-chip";
 import { PlanePreviewCard } from "./plane-preview";
 import { DecisionBar, DeletedLine, MoreChoices, PaneHeader, ReviewMark, ReviewSection } from "./review-parts";
@@ -105,7 +108,7 @@ function SheetPane({ view, onClose }: { view: SheetView; onClose?: () => void })
     <PaneHeader
       title={s.pane.bugTitle(request ?? "")}
       copyText={request ?? undefined}
-      onReview={chat && request ? () => chat.ask(storyCommand(request)) : undefined}
+      onReview={chat && request ? () => chat.compose(sheetReviewDraft(request)) : undefined}
       onClose={onClose}
     />
   );
@@ -192,7 +195,7 @@ function SheetPane({ view, onClose }: { view: SheetView; onClose?: () => void })
       <div className="scroll-thin min-h-0 flex-1 overflow-y-auto">
         <div className="flex flex-col gap-6 p-4">
           <h3 className="text-lg leading-[26px] font-semibold" lang="fr">
-            {view.sheet.title}
+            {request ? <LiveText live={{ target: sheetKey(request) }} text={view.sheet.title} /> : view.sheet.title}
           </h3>
           <SheetMeta view={view} t={t} />
           <div className="flex min-w-0 flex-wrap items-center gap-2 text-xs text-muted-foreground">

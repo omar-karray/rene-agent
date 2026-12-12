@@ -157,8 +157,8 @@ export function PoChip({ className, title }: { className?: string; title?: strin
 /**
  * A short text the model wrote inline (a theme's name, a request's title): René's mark before it (`AiMark`). For a
  * long block, use `AiBlock`. Pass `lang="fr"` for generated content (French in both locales); a UI label keeps the
- * page's language. `po`: the PO set this text themselves (ADR-063, a `generated_label` / `generated_title` non-null):
- * the PO's mark instead of René's (owner, 2026-12-12: whoever wrote the final words).
+ * page's language. `po`: the PO wrote this text themselves (lib/written-by.ts `titleByPo`; René's accepted rename stays
+ * his): the PO's mark instead of René's (owner, 2026-12-12: whoever wrote the final words).
  *
  * `live` (its object's key, and which of its texts): the text follows a change as it lands (lib/live-changes.ts):
  * René's words are rewritten as he writes them (the old erased, the new typed at the chat's pace, violet, his mark
@@ -170,20 +170,23 @@ export function AiText({
   className,
   lang,
   po = false,
+  poTitle,
   live,
 }: {
   children: ReactNode;
   className?: string;
   lang?: string;
   po?: boolean;
+  /** What the PO did, for the PO's mark's tooltip (« Reformulé par vous » on a need); a rename by default. */
+  poTitle?: string;
   live?: LiveRef;
 }) {
   if (live && typeof children === "string") {
-    return <LiveAiText text={children} live={live} className={className} lang={lang} po={po} />;
+    return <LiveAiText text={children} live={live} className={className} lang={lang} po={po} poTitle={poTitle} />;
   }
   return (
     <span className={cn("inline", className)}>
-      {po ? <PoMark className="mr-1 -mt-0.5" /> : <AiMark className="mr-1 -mt-0.5" />}
+      {po ? <PoMark className="mr-1 -mt-0.5" title={poTitle} /> : <AiMark className="mr-1 -mt-0.5" />}
       <span lang={lang}>{children}</span>
     </span>
   );
@@ -196,12 +199,14 @@ function LiveAiText({
   className,
   lang,
   po,
+  poTitle,
 }: {
   text: string;
   live: LiveRef;
   className?: string;
   lang?: string;
   po: boolean;
+  poTitle?: string;
 }) {
   const play = useLivePlay(live.target, live.field ?? "title", text, !po);
   return (
@@ -209,7 +214,7 @@ function LiveAiText({
       {playMark(play, !po) === "rene" ? (
         <AiMark className="mr-1 -mt-0.5" writing={play.view?.writing ?? false} />
       ) : (
-        <PoMark className="mr-1 -mt-0.5" />
+        <PoMark className="mr-1 -mt-0.5" title={poTitle} />
       )}
       <LiveWords play={play} text={text} lang={lang} />
     </span>

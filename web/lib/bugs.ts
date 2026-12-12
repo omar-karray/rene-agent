@@ -207,3 +207,13 @@ export function cleanEdit(edit: SheetEdit): SheetEdit {
     module: named === "" ? null : named,
   };
 }
+
+/**
+ * What « Revoir avec René » puts in the composer for a bug's sheet: the bug's key, no command. No skill or command is
+ * a sheet's own: the story skill drafts sheets too, but its command (`/story`) says stories, and a sheet is not one.
+ * The key makes the bug the conversation's subject once sent (the pane already selects it); the PO writes the rest
+ * and sends it themselves, nothing is sent alone.
+ */
+export function sheetReviewDraft(requestKey: string): string {
+  return `${requestKey} `;
+}

@@ -68,7 +68,11 @@ export function FlaggedCallout({
 export function ObjectDetails({ type, id, t }: { type: TargetType; id: number; t: Dictionary }) {
   const history = useHistory(targetKey(type, id));
   return (
-    <Fold label={t.objects.panel.details} summary={history.data ? t.objects.panel.changes(history.data.length) : undefined}>
+    <Fold
+      label={t.objects.panel.details}
+      summary={history.data ? t.objects.panel.changes(history.data.length) : undefined}
+      className="launcher-clear [--clear-pad:0px]"
+    >
       <ChangeHistory type={type} id={id} framed={false} />
     </Fold>
   );

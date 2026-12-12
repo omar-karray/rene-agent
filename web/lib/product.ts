@@ -7,6 +7,7 @@
  */
 
 import type { BugItem, FeatureItem, NotRankedReason } from "./plan";
+import type { WrittenBy } from "./written-by";
 
 export const CHANNELS = ["email", "intake", "comment", "inapp"] as const;
 export type Channel = (typeof CHANNELS)[number];
@@ -41,6 +42,8 @@ export type RequestSummary = {
   status: RequestStatus;
   matched_ref: string | null;
   generated_by?: GeneratedBy | null; // title and description
+  /** Who wrote the title shown (lib/written-by.ts); null: the analysis's own. */
+  title_by?: WrittenBy | null;
 };
 
 export type Quote = { feedback_id: number; text: string; channel: Channel; segment: Segment | null };
@@ -72,6 +75,8 @@ export type Theme = {
   generated_by?: GeneratedBy | null;
   /** The generated label, when the PO set her own (`label` is then hers, ADR-063); null otherwise. */
   generated_label?: string | null;
+  /** Who wrote the label shown (lib/written-by.ts): the PO's column also holds the assistant's accepted rename. */
+  title_by?: WrittenBy | null;
 };
 
 /** A theme's request of one kind, when it has one (TU.8: at most one feature and one bug request per theme). */
@@ -96,6 +101,8 @@ export type CustomerRequest = {
   generated_by?: GeneratedBy | null;
   /** The generated title, when the PO set her own (`title` is then hers, ADR-063); null otherwise. */
   generated_title?: string | null;
+  /** Who wrote the title shown (lib/written-by.ts): the PO's column also holds the assistant's accepted rename. */
+  title_by?: WrittenBy | null;
 };
 
 // ── One feedback and lists of them (T7.1, app/screens/feedback.py): the side sheet ──────────────────
@@ -151,8 +158,10 @@ export type NeedView = {
   /** Its place in the reading, from 0. */
   position: number;
   kind: "feature" | "bug";
-  /** René's words: AI-written. */
+  /** The sentence shown: René's (AI-written), or the PO's when they corrected it. */
   statement: string;
+  /** Who wrote it (lib/written-by.ts); null: the analysis's own. */
+  statement_by?: WrittenBy | null;
   /** The customer's own words, verbatim (the reading checks they are copies of the text). */
   quotes: string[];
   module: string | null;
@@ -278,6 +287,8 @@ export type RequestNeed = {
   feedback_id: number;
   position: number;
   statement: string;
+  /** Who wrote the sentence shown, René or the PO (lib/written-by.ts). */
+  statement_by?: WrittenBy | null;
   /** The feedback is flagged as an instruction to an AI: its words are never shown here. */
   flagged: boolean;
 };

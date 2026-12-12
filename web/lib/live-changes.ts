@@ -282,7 +282,9 @@ export function draftsOfProposal(view: ProposalView): LiveDraft[] {
  */
 /**
  * A story heard on the stream (the Stories lane's rows): drafted or restored, its row comes in, its title typed (René
- * drafted it); deleted, its row goes; edited, its title is the PO's. `refs` starts with its key (« US-7 »).
+ * drafted it); deleted, its row goes; edited, its title is the PO's. `refs` starts with its key (« US-7 »). A bug's
+ * sheet has no key of its own: its event names its request first, and its title plays under `sheetKey` (the sheet
+ * pane's title), never as the request's.
  */
 const STORY_KINDS: Partial<Record<Heard["type"], Pick<LiveDraft, "kind" | "field" | "writer">>> = {
   "story.drafted": { kind: "added", field: "title", writer: "rene" },
@@ -293,9 +295,16 @@ const STORY_KINDS: Partial<Record<Heard["type"], Pick<LiveDraft, "kind" | "field
 
 function draftsOfStory(heard: Heard): LiveDraft[] {
   const shape = STORY_KINDS[heard.type];
-  const key = heard.refs[0];
-  if (!shape || key === undefined || !key.startsWith("US-")) return []; // a bug's sheet names its request first
+  const first = heard.refs[0];
+  if (!shape || first === undefined) return [];
+  const key = heard.kind === "bug" ? (first.startsWith("REQ-") ? sheetKey(first) : null) : first.startsWith("US-") ? first : null;
+  if (key === null) return [];
   return [{ ...shape, keys: [key], entryId: null, before: shape.kind === "added" ? "" : null, after: null, undo: false, operation: "create" }];
+}
+
+/** The live key of a bug's sheet, from its request's (« REQ-263 » → « REQ-263/sheet »): its pane's title plays it. */
+export function sheetKey(requestKey: string): string {
+  return `${requestKey}/sheet`;
 }
 
 export function draftsOfHeard(heard: Heard, proposal?: Pick<ProposalView, "applied" | "after"> | null): LiveDraft[] {

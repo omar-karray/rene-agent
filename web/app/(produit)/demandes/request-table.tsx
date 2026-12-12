@@ -6,6 +6,7 @@ import type { Dictionary } from "@/lib/i18n/fr";
 import { useStories } from "@/lib/objects";
 import type { BugTriage, CustomerRequest, StoryListItem } from "@/lib/product";
 import type { RequestSort, SortKey } from "@/lib/requests";
+import { titleByPo } from "@/lib/written-by";
 import { cn } from "@/lib/utils";
 import { formatKey } from "@/lib/keys";
 import type { RowPhase } from "@/lib/live-changes";
@@ -197,7 +198,7 @@ function RequestRow({
             className={TITLE_LINK}
           >
             {/* René's title carries his mark; the PO's own (ADR-063) the PO's. A change plays here as it lands. */}
-            <AiText lang="fr" po={request.generated_title != null} live={{ target: key }}>
+            <AiText lang="fr" po={titleByPo(request)} live={{ target: key }}>
               {request.title}
             </AiText>
           </PanelLink>

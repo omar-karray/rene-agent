@@ -2,6 +2,7 @@
 
 import { EvidenceItem } from "@/components/kit/panel/evidence-item";
 import type { Dictionary } from "@/lib/i18n/fr";
+import { formatKey } from "@/lib/keys";
 import type { NeedCited, StoryView } from "@/lib/product";
 import { AiBlock, AiText } from "./ai";
 import { FeedbackRef, FeedbackRefs } from "./feedback-sheet";
@@ -87,7 +88,11 @@ function NeedCard({ need, t }: { need: NeedCited; t: Dictionary }) {
           {need.module && <span className="ml-auto">{t.stories.pane.module(need.module)}</span>}
         </>
       }
-      statement={<AiText lang="fr">{need.statement}</AiText>}
+      statement={
+        <AiText lang="fr" live={{ target: formatKey("feedback", need.ref.feedback_id), field: "statement" }}>
+          {need.statement}
+        </AiText>
+      }
       quote={quote ? <span lang="fr">«&nbsp;{quote}&nbsp;»</span> : undefined}
     />
   );

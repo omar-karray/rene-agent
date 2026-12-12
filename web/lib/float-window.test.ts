@@ -1,7 +1,22 @@
 // The floating windows' shared geometry (lib/float-window.ts): René's window and the activity window.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { arrowStep, clampSize, cornerPos, EDGE, MARGIN, openFrom, pillPos, resizeRect, SHEET_WIDTH } from "./float-window.ts";
+import {
+  arrowStep,
+  BOTTOM_BAND,
+  clampSize,
+  clearance,
+  cornerPos,
+  EDGE,
+  launcherSafe,
+  MARGIN,
+  NO_LAUNCHER,
+  openFrom,
+  pillPos,
+  resizeRect,
+  SAFE_GAP,
+  SHEET_WIDTH,
+} from "./float-window.ts";
 
 const VIEW = { width: 1440, height: 900 };
 
@@ -39,4 +54,29 @@ test("arrow keys step 24 px, 96 with Shift; other keys none", () => {
   assert.deepEqual(arrowStep({ key: "ArrowLeft", shiftKey: false }), [-24, 0]);
   assert.deepEqual(arrowStep({ key: "ArrowDown", shiftKey: true }), [0, 96]);
   assert.equal(arrowStep({ key: "Enter", shiftKey: false }), null);
+});
+
+test("the pill in its corner: the bottom bars keep clear of its right edge and its height", () => {
+  const pill = { ...cornerPos({ width: 200, height: 40 }, VIEW, "bottom-left"), width: 200, height: 40 };
+  assert.deepEqual(launcherSafe(pill, VIEW), { start: MARGIN + 200 + SAFE_GAP, end: 0, block: 40 + MARGIN + SAFE_GAP });
+});
+
+test("a pill moved to the bottom right asks the bars to keep their right end clear", () => {
+  const pill = { ...cornerPos({ width: 200, height: 40 }, VIEW, "bottom-right"), width: 200, height: 40 };
+  assert.deepEqual(launcherSafe(pill, VIEW), { start: 0, end: 200 + MARGIN + SAFE_GAP, block: 40 + MARGIN + SAFE_GAP });
+});
+
+test("a pill moved up the screen, out of the bottom band, covers no bar", () => {
+  const pill = { x: MARGIN, y: 900 - 40 - BOTTOM_BAND - 1, width: 200, height: 40 };
+  assert.deepEqual(launcherSafe(pill, VIEW), NO_LAUNCHER);
+});
+
+test("a bar under the pill keeps clear of it on the pill's side; a bar it does not touch keeps its padding", () => {
+  const pill = { x: 16, y: 744, width: 200, height: 40 };
+  const bar = { x: 24, y: 726, width: 976, height: 54 };
+  assert.deepEqual(clearance(bar, pill), { start: 16 + 200 + SAFE_GAP - 24, end: 0 });
+  assert.deepEqual(clearance({ ...bar, x: 448, width: 576 }, pill), { start: 0, end: 0 }); // the sheet, right of the pill
+  assert.deepEqual(clearance({ ...bar, y: 300 }, pill), { start: 0, end: 0 }); // higher up the page
+  const right = { x: 808, y: 744, width: 200, height: 40 };
+  assert.deepEqual(clearance(bar, right), { start: 0, end: 24 + 976 - 808 + SAFE_GAP });
 });

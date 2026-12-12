@@ -8,6 +8,7 @@ import { ApiError, request } from "./api";
 import type { AnalysisState, FeedView, KindFilter } from "./flux-inbox";
 import type { Channel, RequestKind, Resolution, Segment, SentimentView } from "./product";
 import type { FeedbackKind } from "./product";
+import type { WrittenBy } from "./written-by";
 
 // ── GET /feed ───────────────────────────────────────────────────────────────────────────────────────
 
@@ -37,6 +38,8 @@ export type FeedNeed = {
   position: number;
   /** René's sentence (AI-written), or the PO's when they corrected it. */
   statement: string;
+  /** Who wrote it (lib/written-by.ts); null: the analysis's own. */
+  statement_by?: WrittenBy | null;
   state: NeedStatus;
   /** Grounding's verdict; `exists` or `shipped`: the documentation answers it, it waits on no one. */
   resolution: Resolution | null;

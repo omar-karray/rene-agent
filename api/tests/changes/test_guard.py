@@ -23,7 +23,7 @@ broke it.
 
 import ast
 import asyncio
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager
 from functools import cache
 from pathlib import Path
@@ -174,6 +174,9 @@ class Result:
     def all(self) -> list[tuple[Any, ...]]:
         return self._rows
 
+    def __iter__(self) -> Iterator[tuple[Any, ...]]:
+        return iter(self._rows)
+
 
 class Session:
     """Answers each `execute` with the next recorded rows; `get` with the objects it holds by class."""
@@ -205,7 +208,8 @@ def test_the_catalog_shows_the_pos_label_and_keeps_the_generated_one() -> None:
             [
                 (12, "Exports", "Exports et impressions", "Résumé", "Problème", ["Problème", "Autre"], 3),
                 (13, "Imports", None, "R", "P", None, 3),
-            ]
+            ],
+            [],  # the change log's standing entries (who wrote each title): none
         ]
     )
     themes = asyncio.run(SqlCatalogReader(sessions(session)).themes())
@@ -218,7 +222,7 @@ def test_the_catalog_shows_the_pos_label_and_keeps_the_generated_one() -> None:
 
 def test_the_catalog_shows_the_pos_title_and_keeps_the_generated_one() -> None:
     row = (34, "Export PDF", "Export PDF et PNG", "Desc", "feature", "new", 1, 3, 2, 0, 0, None, None)
-    session = Session([[row, (35, "Import Jira", None, *row[3:])]])
+    session = Session([[row, (35, "Import Jira", None, *row[3:])], []])
     requests = asyncio.run(SqlCatalogReader(sessions(session)).requests())
     assert "request.po_title" in session.statements[0]
     assert [(r.title, r.generated_title) for r in requests] == [

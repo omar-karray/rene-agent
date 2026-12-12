@@ -163,7 +163,7 @@ export function DecisionBar({ note = true, children }: { note?: boolean; childre
   return (
     <div
       data-slot="decision-bar"
-      className="sticky bottom-0 z-[2] flex shrink-0 items-center justify-end gap-2 border-t bg-background px-4 py-3 [&>button]:shrink-0"
+      className="launcher-clear sticky bottom-0 z-[2] flex shrink-0 items-center justify-end gap-2 border-t bg-background py-3 [&>button]:shrink-0"
     >
       {note && (
         <p className="line-clamp-2 min-w-0 flex-1 text-xs text-muted-foreground @max-[35rem]/review:hidden">

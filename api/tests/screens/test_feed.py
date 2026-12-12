@@ -112,6 +112,7 @@ def test_a_row_has_the_account_excerpt_renes_reading_themes_request_and_backlog_
             {
                 "position": 0,
                 "statement": "Exporter le Gantt en PDF",
+                "statement_by": None,  # the analysis's own sentence
                 "state": "placed",
                 "resolution": None,
                 "request": {"id": 10, "title": "Export PDF", "kind": "feature"},

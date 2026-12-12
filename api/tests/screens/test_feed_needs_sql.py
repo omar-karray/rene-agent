@@ -7,7 +7,9 @@ from datetime import UTC, datetime
 import pytest
 from sqlalchemy import Connection, create_engine, insert, text
 
+from app.changes.written_by import Written
 from app.db.models import CustomerRequest, FeedbackNeed
+from app.domain.changes import need_key
 from app.screens.feed import FeedNeed, feed_need, feed_needs_query, need_rows
 
 AT = datetime(2026, 12, 4, tzinfo=UTC)
@@ -90,3 +92,16 @@ def test_a_need_carries_its_facts_the_pos_words_and_its_requests_title_as_shown(
     assert shown[2].request is not None and shown[2].request.title == "Export PDF en échec"  # the PO's title
     assert found[2][0].kind == "bug"
     assert (shown[3].resolution, shown[3].request) == ("exists", None)
+
+
+def test_a_need_says_who_wrote_its_sentence_from_the_log_read_once_for_the_page(db: Connection) -> None:
+    """The PO's corrected sentence carries « po »; René's accepted rewording would carry « rene »; the
+    analysis's own sentence, None (`changes/written_by.py` derives it; here the log's entries are given)."""
+    ids = [
+        row.id
+        for row in db.execute(text("SELECT id FROM feedback_need WHERE feedback_id = 2 ORDER BY position"))
+    ]
+    renes = Written(need_key(ids[1]), "rene", "Masquer les week-ends", "Masquer les week-ends", True)
+    found = need_rows(db.execute(feed_needs_query([2])).all(), {need_key(ids[1]): [renes]})
+
+    assert [feed_need(n).statement_by for n in found[2]] == ["po", "rene", None]

@@ -12,6 +12,7 @@ import { agoOf, looseRequests, needChipState, needChips, type Density, type Need
 import { formatDateMinute, formatDayMonth } from "@/lib/i18n/locale";
 import { formatKey } from "@/lib/keys";
 import { cn } from "@/lib/utils";
+import { statementByPo } from "@/lib/written-by";
 import { AiText } from "../_components/ai";
 import { LiveSwap } from "../_components/live/live-text";
 import { BacklogKey } from "../_components/backlog-key";
@@ -497,7 +498,7 @@ function NeedCard({
                   )}
                 </p>
                 <p className="text-sm leading-snug text-foreground">
-                  <AiText lang="fr" live={feedback ? { target: feedback, field: "statement" } : undefined}>
+                  <AiText lang="fr" po={statementByPo(need)} poTitle={t.ai.rewordedByYou} live={feedback ? { target: feedback, field: "statement" } : undefined}>
                     {need.statement}
                   </AiText>
                 </p>

@@ -31,20 +31,26 @@ import { Num, SectionLabel } from "./text";
  * Merge, move, « Pas une demande » and place (ADR-065) live in analysis-edit.tsx; their lines read here too.
  */
 
-/** A request's or a theme's heading: its title, « Renommer », and what was generated when the PO set her own. */
+/**
+ * A request's or a theme's heading: its title, « Renommer », and what was generated when a title stands in its place.
+ * Whoever wrote the words shown carries the mark (lib/written-by.ts): the assistant's accepted rename stays his.
+ */
 export function NamedHeading({
   type,
   id,
   shown,
   generated,
+  byPo,
   children,
 }: {
   type: TargetType;
   id: number;
   /** The title every screen shows (hers when set). */
   shown: string;
-  /** The generated title when the PO set her own; null: the title shown is the generated one. */
+  /** The generated title when another stands in its place; null: the title shown is the generated one. */
   generated: string | null | undefined;
+  /** The PO wrote the title shown (`title_by` « po »): their words, plain, « fixé par la PO ». */
+  byPo: boolean;
   /** What follows the title (the model's description or summary). */
   children?: ReactNode;
 }) {
@@ -52,10 +58,10 @@ export function NamedHeading({
   const c = t.changes;
   const [editing, setEditing] = useState(false);
   const own = generated != null;
-  // René's name or title carries his mark (and his rule); the PO's own (ADR-063) neither.
+  // The assistant's words (the analysis's, or his rename the PO applied) carry his mark and rule; the PO's neither.
   const title = (
     <h1 className="text-2xl font-semibold tracking-tight" lang="fr">
-      {!own && <AiMark className="mr-2 -mt-1 size-4" />}
+      {!byPo && <AiMark className="mr-2 -mt-1 size-4" />}
       {shown}
     </h1>
   );
@@ -65,7 +71,7 @@ export function NamedHeading({
         <RenameForm type={type} id={id} shown={shown} onDone={() => setEditing(false)} t={t} />
       ) : (
         <div className="flex flex-wrap items-start gap-x-3 gap-y-1">
-          {own ? title : <AiBlock>{title}</AiBlock>}
+          {byPo ? title : <AiBlock>{title}</AiBlock>}
           <Button variant="ghost" size="sm" className="mt-0.5" onClick={() => setEditing(true)} aria-label={c.renameLabel[type]}>
             <Pencil aria-hidden />
             {c.rename}
@@ -74,12 +80,14 @@ export function NamedHeading({
       )}
       {own && (
         <p className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-          <span
-            title={c.fixedByPoHint}
-            className="inline-flex h-4 items-center rounded border bg-background px-1 text-[10px] leading-none font-medium"
-          >
-            {c.fixedByPo}
-          </span>
+          {byPo && (
+            <span
+              title={c.fixedByPoHint}
+              className="inline-flex h-4 items-center rounded border bg-background px-1 text-[10px] leading-none font-medium"
+            >
+              {c.fixedByPo}
+            </span>
+          )}
           <AiText lang="fr">{c.generated[type](generated)}</AiText>
         </p>
       )}

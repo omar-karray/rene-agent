@@ -10,6 +10,7 @@ import { evidenceCards, type EvidenceCard } from "@/lib/object-panels";
 import { useRequestEvidence } from "@/lib/objects";
 import type { RequestNeed } from "@/lib/product";
 import { cn } from "@/lib/utils";
+import { statementByPo } from "@/lib/written-by";
 import { AiText } from "./ai";
 import { PlaceNeed } from "./analysis-edit";
 import { ErrorNote } from "./error-note";
@@ -143,7 +144,7 @@ function EvidenceCardView({
                 {need.flagged || flagged ? (
                   <span className="pt-0.5 text-xs font-normal text-muted-foreground">{t.changes.needs.flagged}</span>
                 ) : (
-                  <AiText lang="fr" className="min-w-0 pt-0.5">
+                  <AiText lang="fr" po={statementByPo(need)} poTitle={t.ai.rewordedByYou} className="min-w-0 pt-0.5">
                     {need.statement}
                   </AiText>
                 )}

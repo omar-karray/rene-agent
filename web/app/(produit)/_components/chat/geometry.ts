@@ -6,11 +6,17 @@
  * hides the window: the window sits above the sheet, the sheet above the page. The pill is the PO's to place anywhere
  * on screen, kept left of the sheet while it is open; a floating window opens from the pill (`openFrom`) and goes back
  * into it, wherever the window was moved meanwhile.
+ *
+ * One side effect lives here, beside the geometry it reads: `publishLauncher`, the pill's footprint on the page, so
+ * the sticky bars and panel feet (`.launcher-clear`, globals.css) keep clear of it.
  */
 
 import {
   clamp,
   clampPos,
+  clearance,
+  launcherSafe,
+  NO_LAUNCHER,
   clampSize as clampSizeWithin,
   cornerPos,
   expandedSize,
@@ -176,5 +182,54 @@ export function parsePrefs(raw: string | null, legacy: string | null = null): Wi
     mode: old.mode === "open" ? "open" : "closed",
     size: readSize(old.size) ?? DEFAULT_SIZE,
     expanded: old.expanded === true,
+  };
+}
+
+// ── The launcher's footprint ────────────────────────────────────────────────────────────────────────
+
+/** What keeps clear of the pill: every sticky bottom bar and panel foot carries this class (globals.css). */
+export const CLEAR_CLASS = "launcher-clear";
+
+/**
+ * Publishes where the pill sits (`pill`: its element; null: no pill, the window is open or docked): on the document,
+ * `--launcher-safe-inline-start` / `-end` and `--launcher-safe-block` (`launcherSafe`, zero when the pill covers no
+ * bottom bar); on each `.launcher-clear` element, `--clear-start` / `--clear-end`, the room it must leave for the
+ * pill where they overlap (`clearance`), zero elsewhere. The class reads them: no page knows the pill.
+ */
+export function publishLauncher(pill: HTMLElement | null, viewport: Viewport): void {
+  const rect = pill?.getBoundingClientRect() ?? null;
+  const safe = rect ? launcherSafe(rect, viewport) : NO_LAUNCHER;
+  const root = document.documentElement.style;
+  root.setProperty("--launcher-safe-inline-start", `${safe.start}px`);
+  root.setProperty("--launcher-safe-inline-end", `${safe.end}px`);
+  root.setProperty("--launcher-safe-block", `${safe.block}px`);
+  for (const el of document.querySelectorAll<HTMLElement>(`.${CLEAR_CLASS}`)) {
+    const room = rect && safe !== NO_LAUNCHER ? clearance(el.getBoundingClientRect(), rect) : { start: 0, end: 0 };
+    el.style.setProperty("--clear-start", `${room.start}px`);
+    el.style.setProperty("--clear-end", `${room.end}px`);
+  }
+}
+
+/**
+ * Keeps the footprint current while the pill shows: now, then on each scroll (a panel foot scrolled under it),
+ * resize and page change (a bar that mounts), one measure per frame; cleared when the pill goes.
+ */
+export function followLauncher(pill: HTMLElement, viewport: Viewport): () => void {
+  let frame = 0;
+  const measure = () => {
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(() => publishLauncher(pill, viewport));
+  };
+  publishLauncher(pill, viewport);
+  window.addEventListener("scroll", measure, { capture: true, passive: true });
+  window.addEventListener("resize", measure);
+  const pages = new MutationObserver(measure); // children only: the styles written here are not changes it hears
+  pages.observe(document.body, { childList: true, subtree: true });
+  return () => {
+    cancelAnimationFrame(frame);
+    window.removeEventListener("scroll", measure, { capture: true });
+    window.removeEventListener("resize", measure);
+    pages.disconnect();
+    publishLauncher(null, viewport);
   };
 }

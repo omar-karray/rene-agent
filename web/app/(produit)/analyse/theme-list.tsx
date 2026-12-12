@@ -8,6 +8,7 @@ import { api } from "@/lib/api";
 import type { Dictionary } from "@/lib/i18n/fr";
 import { CHANNELS, themeRequest, type BugTriage, type Theme } from "@/lib/product";
 import { formatKey } from "@/lib/keys";
+import { titleByPo } from "@/lib/written-by";
 import type { RowPhase } from "@/lib/live-changes";
 import { cn } from "@/lib/utils";
 import { AiBlock, AiChip, AiText } from "../_components/ai";
@@ -161,7 +162,7 @@ function ThemeCard({
               className="rounded underline-offset-4 outline-none after:absolute after:inset-0 after:rounded-xl after:content-[''] hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
             >
               {/* René's name carries his mark; the PO's own label (ADR-063) the PO's. A change plays as it lands. */}
-              <AiText lang="fr" po={theme.generated_label != null} live={{ target: key }}>
+              <AiText lang="fr" po={titleByPo(theme)} live={{ target: key }}>
                 {theme.label}
               </AiText>
             </PanelLink>
