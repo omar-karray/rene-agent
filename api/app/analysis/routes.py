@@ -71,8 +71,14 @@ def get_context_factory(
 Hub = Annotated[TraceHub, Depends(get_trace_hub)]
 
 
-@router.post("/analysis/run", status_code=202, dependencies=[AdminOnly])  # a console action (ADR-107)
-async def analysis_run(
+AnalysisStarter = Callable[[], Awaitable[int]]
+
+
+class AnalysisRefused(Exception):
+    """Why an analysis cannot start now: another analysis, a prioritization, a reset or a story batch runs."""
+
+
+def get_analysis_starter(
     llm: Router,
     hub: Hub,
     runner: Annotated[GraphRunner, Depends(get_analysis_runner)],
@@ -81,31 +87,48 @@ async def analysis_run(
     batch: Annotated[GraphRunner, Depends(get_batch_runner)],
     make_context: Annotated[Callable[..., AnalysisContext], Depends(get_context_factory)],
     after: Annotated[AfterAnalysis, Depends(get_after_analysis)],
-) -> Started:
+) -> AnalysisStarter:
+    """The one way to start `analyze` in the background: this route and Flux's test feedback (« Lancer
+    l'analyse », `seedgen/sample.py`) both use it, so the same runner, refusals, trace and chained
+    prioritization. The starter returns the run id once the run row exists, or raises `AnalysisRefused`."""
+
+    async def start() -> int:
+        if runner.busy:
+            raise AnalysisRefused("an analysis is already running")
+        if prioritize.busy:
+            raise AnalysisRefused("a prioritize run is running: analyze once it is done")
+        if reset.busy:
+            raise AnalysisRefused("a reset is running: analyze once it is done")
+        if batch.busy:  # a story batch drafts on the model from requests this run would rewrite
+            raise AnalysisRefused("a story batch is drafting: analyze once it is done")
+        context = make_context(llm)
+
+        async def run(on_started: Callable[[int], None]) -> AnalysisReport:
+            report = await run_analysis(context, pipeline.GRAPH, trace=hub, on_started=on_started)
+            try:  # the analysis stands whatever happens next: its run is closed and its trace has ended
+                chained = await after(report.run_id, report.model_dump(mode="json"))
+            except Exception:
+                log.exception("analysis run %s: the prioritization after it did not start", report.run_id)
+            else:
+                if chained is not None:
+                    log.info(
+                        "analysis run %s changed requests: prioritization run %s", report.run_id, chained
+                    )
+            return report
+
+        return await runner.launch(run)
+
+    return start
+
+
+@router.post("/analysis/run", status_code=202, dependencies=[AdminOnly])  # a console action (ADR-107)
+async def analysis_run(start: Annotated[AnalysisStarter, Depends(get_analysis_starter)]) -> Started:
     """Starts `analyze` on the active provider; follow it at `GET /runs/{run_id}/trace`. A run that changed
     requests starts a prioritization when it ends (its own run, followed the same way)."""
-    if runner.busy:
-        raise HTTPException(status_code=409, detail="an analysis is already running")
-    if prioritize.busy:
-        raise HTTPException(status_code=409, detail="a prioritize run is running: analyze once it is done")
-    if reset.busy:
-        raise HTTPException(status_code=409, detail="a reset is running: analyze once it is done")
-    if batch.busy:  # a story batch drafts on the model from requests this run would rewrite
-        raise HTTPException(status_code=409, detail="a story batch is drafting: analyze once it is done")
-    context = make_context(llm)
-
-    async def run(on_started: Callable[[int], None]) -> AnalysisReport:
-        report = await run_analysis(context, pipeline.GRAPH, trace=hub, on_started=on_started)
-        try:  # the analysis stands whatever happens next: its run is closed and its trace has ended
-            chained = await after(report.run_id, report.model_dump(mode="json"))
-        except Exception:
-            log.exception("analysis run %s: the prioritization after it did not start", report.run_id)
-        else:
-            if chained is not None:
-                log.info("analysis run %s changed requests: prioritization run %s", report.run_id, chained)
-        return report
-
-    return Started(run_id=await runner.launch(run))
+    try:
+        return Started(run_id=await start())
+    except AnalysisRefused as e:
+        raise HTTPException(status_code=409, detail=str(e)) from e
 
 
 @router.get("/analysis/run")

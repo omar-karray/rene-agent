@@ -168,13 +168,17 @@ async def context(state: SeedgenState, runtime: Context) -> SeedgenState:
         a: canon_customer(ctx.canon, a).model_dump(mode="json")
         for a in sorted({s.account_id for s in slots if s.account_id})
     }
-    authors = {
-        str(s.index): GenContact(name=s.author.name, role=s.author.role, email=s.author.email).model_dump()
-        for s in slots
-        if s.author is not None
-    }
+    authors = {str(s.index): signer.model_dump() for s in slots if (signer := slot_author(s)) is not None}
     ctx.progress.step("context", len(slots), len(slots))
     return {"contexts": contexts, "customers": customers, "authors": authors}
+
+
+def slot_author(slot: Slot) -> GenContact | None:
+    """Who signs the slot's item when code imposes a canon contact; None: the model invents them (in the
+    draft) or the slot's new company names them (`invent_companies`)."""
+    if slot.author is None:
+        return None
+    return GenContact(name=slot.author.name, role=slot.author.role, email=slot.author.email)
 
 
 def needs_companies(state: SeedgenState) -> Literal["invent_companies", "draft"]:

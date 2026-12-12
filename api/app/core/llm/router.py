@@ -31,7 +31,7 @@ import httpx
 from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.messages import BaseMessage
 
-from app.core.llm.calls import Check, Masker, StreamEvent, Structured, T, ToolSpec, ToolTurn
+from app.core.llm.calls import Check, Masker, Redactor, StreamEvent, Structured, T, ToolSpec, ToolTurn
 from app.core.llm.client import LLMClient, needs_redactor
 from app.core.llm.config import (
     DEFAULT_SAMPLING,
@@ -342,18 +342,35 @@ class LLMRouter:
         if (why := self.model_refusal(name, chosen)) is not None:
             raise LLMUnavailable(why)
         if (name, chosen, sampling) not in self._clients:
-            base = self.configs[name]
-            config = replace(
-                base,
-                model=chosen,
-                quirks=tuple(base.model_quirks.get(chosen, ())),
-                limits=base.model_limits.get(chosen, ModelLimits()),
-            )
+            config = self._model_config(name, chosen)
             masker = self._cloud_masker() if config.cloud else None
             self._clients[name, chosen, sampling] = LLMClient(
                 config, self._models.get(name), masker=masker, gate=self._gate(name), sampling=sampling
             )
         return self._clients[name, chosen, sampling]
+
+    def gated_client(self, name: str, model: str, *, redactor: Redactor | None) -> LLMClient:
+        """A client of `name` on `model`, at the provider's gate, whose every message goes through `redactor`
+        instead of the PII masker: the feedback generator's, with its run's canon guard (ADR-050, ADR-109).
+        One per run, never kept (the guard is the run's). A cloud provider still gets none without a redactor
+        (rule 12: `LLMClient` refuses); a model this router's scope may not run gets none either."""
+        if name not in self.configs:
+            raise LLMUnavailable(f"unknown provider {name!r}: not in the catalog")
+        if (why := self.model_refusal(name, model)) is not None:
+            raise LLMUnavailable(why)
+        return LLMClient(
+            self._model_config(name, model), self._models.get(name), redactor=redactor, gate=self._gate(name)
+        )
+
+    def _model_config(self, name: str, model: str) -> ProviderConfig:
+        """`name`'s configuration on `model`, with that model's quirks and limits from the catalog."""
+        base = self.configs[name]
+        return replace(
+            base,
+            model=model,
+            quirks=tuple(base.model_quirks.get(model, ())),
+            limits=base.model_limits.get(model, ModelLimits()),
+        )
 
     def locked(self, name: str) -> bool:
         """True while the app refuses this provider (a cloud one without a masker). Since TT.1 the router

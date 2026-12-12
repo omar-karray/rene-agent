@@ -159,6 +159,15 @@ export const GUIDED_KEY = ["analysis-guided"] as const;
 export const GUIDED_TOOL = "guided_analysis";
 
 /**
+ * What the chat is sent to start the guided analysis on some feedback (their keys, space-separated): the skill's
+ * command. With no session, one starts on them; while one runs, they join its queue (`analysis/guided/queue.py`,
+ * `arrivals`): nothing waits. The feed's « Analyser » and the panel's button send it; a PO may type it too.
+ */
+export function analyseCommand(feedbackKeys: string): string {
+  return `/analyser ${feedbackKeys}`;
+}
+
+/**
  * What a guided turn did: `open` is the command `/analyser` (or an answer to René's question at a start); `dismiss`,
  * « Non » to that question (nothing moves); the others are the PO's answers, typed or pressed.
  */

@@ -7,8 +7,7 @@ import { useT } from "@/components/locale";
 import { Button } from "@/components/ui/button";
 import { TwoPanes, useTwoPaneWorkspace } from "@/components/workspace/two-panes";
 import { flux, NO_FILTERS, type BacklogItem, type FeedFilters, type FeedItem } from "@/lib/flux";
-import { analyseCommand, isRunning, othersBusy } from "@/lib/sample";
-import { useChat } from "../_components/chat/chat-context";
+import { isRunning, othersBusy } from "@/lib/sample";
 import { useFeedbackSheet, usePanelPage, type PanelPage } from "../_components/feedback-sheet";
 import { PageHeader } from "../_components/text";
 import { BacklogColumn } from "./backlog-column";
@@ -33,10 +32,10 @@ import { InfoChip } from "@/components/kit/info-chip";
  * marks a feedback seen when it opens it), René's state on his line, quick views and the « Filtres » menu, a keyboard
  * cursor (j/k, o, u, x, a, /, ?) and the selection bar (feed-column.tsx).
  *
- * « Recevoir un retour client » (ADR-109), always in the header: the generator agent writes one fictional customer
- * feedback, the PO reviews it in a modal (sample-dialog.tsx), which then follows it to its channel and its read: the
- * page behind never changes. Once it is found, the modal closes, the new row is on top of the feed, and René's chat is
- * sent `/analyser FB-…` (`ChatApi.ask`): a session starts on it, or, while one runs, it joins that session's queue.
+ * « Recevoir un retour client » (ADR-109), always in the header: one fictional customer feedback to test with, written
+ * by the generator agent or by the tester, reviewed in a centred modal (sample-dialog.tsx), which then follows it to
+ * its channel and its read, and to the analysis run when « Lancer l'analyse » was chosen: the page behind never
+ * changes, and nothing is sent to the assistant's chat. Once found, the new row is on top of the feed.
  *
  * The header is every page's (`PageHeader`, TU.10), with the two tools behind the page as quiet links on its right. No
  * count tiles: each pane's header already counts its side, and the workspace keeps the viewport's height.
@@ -93,7 +92,6 @@ export function FluxScreen() {
   const current = selected?.id === selectedId ? selected : null;
   const [tab, setTab] = useState<PaneId>("feed");
   const [scroll, setScroll] = useState<ScrollRequest | null>(null);
-  const chat = useChat();
   const workspace = useTwoPaneWorkspace(FLUX_WORKSPACE);
   const revealPane = workspace.reveal;
 
@@ -121,9 +119,7 @@ export function FluxScreen() {
     [revealPane],
   );
 
-  const sample = useSampleFlow({
-    onFound: (feedbackKey) => chat?.ask(analyseCommand(feedbackKey)), // the new row is on top; René reads it in the chat
-  });
+  const sample = useSampleFlow();
 
   const showInBacklog = useCallback(
     (id: string) => {
@@ -178,7 +174,7 @@ export function FluxScreen() {
               size="sm"
               title={othersBusy(sample.view) ? t.flux.sample.othersBusy : t.flux.sample.receiveHint}
               disabled={othersBusy(sample.view) || isRunning(sample.view?.step) || sample.starting}
-              onClick={sample.receive}
+              onClick={sample.openModal}
             >
               <MailPlus className="text-gen" aria-hidden />
               {t.flux.sample.receive}
