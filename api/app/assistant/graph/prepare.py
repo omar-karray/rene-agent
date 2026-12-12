@@ -30,6 +30,7 @@ from typing import Any, cast
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMessage
 
 from app.assistant.answers.answer import wire
+from app.assistant.cleanup.moves import SKILL as CLEANUP_SKILL
 from app.assistant.graph.binding import SKILL_SETS, UNSURE, active_skill, bound_tools
 from app.assistant.graph.events import tell_skill
 from app.assistant.graph.guide import guided_step, skill_context
@@ -280,7 +281,8 @@ async def prepare(state: AssistantState, runtime: Context) -> AssistantState:
     # A step of the guided analysis (TC.37): code runs it in `guide`, no model call, nothing else read. The PO
     # asked it: the thread is in the skill from here.
     if (step := guided_step(state, ctx.toolset)) is not None:
-        focus, started_entries = await _start_skill(ctx, turn, focus_of(state), GUIDED_SKILL)
+        skill_of_step = CLEANUP_SKILL if step.flow == "cleanup" else GUIDED_SKILL  # rev 2 layer 4b
+        focus, started_entries = await _start_skill(ctx, turn, focus_of(state), skill_of_step)
         return _guided_turn(state, turn, [entry, *started_entries], step, focus)
     proposal_notes, decided, targets = await proposals(ctx, question, turn)
     notes.extend(proposal_notes)
@@ -306,7 +308,7 @@ async def prepare(state: AssistantState, runtime: Context) -> AssistantState:
     # Inside « Analyser les retours », a free question: René answers, the session waits; he is told where it
     # stands, and what it shows is citable (TC.37).
     skill = active_skill({"focus": before.to_state()}, ctx.toolset)
-    skill_notes, skill_refs = await skill_context(ctx.guided, skill)
+    skill_notes, skill_refs = await skill_context(ctx.guided, skill, ctx.cleanup)
     notes += skill_notes
     seen = merge_refs(seen, skill_refs)
     # Her short « oui » asks for the story René offered on the turn before, for that request only (owner rule

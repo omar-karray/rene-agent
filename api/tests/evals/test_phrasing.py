@@ -136,7 +136,7 @@ def test_the_skill_column_replays_with_the_labelled_reads_all_but_the_story_skil
     code resolved (`designated`), the analysis active before when its `before` is `/analyser`: the skill the
     thread is in after the message is the set's `skill` label, but for the story skill's 13 cases (layer 4b:
     its actions are reserved, no skill declares them yet). Layer 5's trigger (kind and object types) passed
-    32 of the 48 others; the action passes them all."""
+    32 of the 48 others; the action passes them all, and the 4 organise cases of rev 2 layer 4b (lane O)."""
     labels = {c["id"]: c["skill"] for c in raw}
     missed = []
     for case in run.load_cases(PHRASING):
@@ -147,4 +147,4 @@ def test_the_skill_column_replays_with_the_labelled_reads_all_but_the_story_skil
             missed.append(case.id)
     stories = [c["id"] for c in raw if c["skill"] == "story"]
     assert sorted(missed) == sorted(stories) and len(stories) == 13
-    assert len(raw) - len(missed) == 48
+    assert len(raw) - len(missed) == 52

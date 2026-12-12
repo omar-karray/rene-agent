@@ -9,6 +9,7 @@
  * files whole, or are types.
  */
 import type { NeedKind } from "./changes";
+import type { CleanupStep } from "./cleanup";
 import { formatKey } from "./keys.ts"; // with its extension: `node --test` loads it
 
 /**
@@ -182,11 +183,13 @@ export type GuidedButton = {
   scope?: GuidedScope;
   named?: number[];
   again?: boolean;
+  /** Which guided loop it moves (rev 2 layer 4b): the analysis (absent), or the backlog's cleanup (`lib/cleanup.ts`). */
+  flow?: "analysis" | "cleanup";
 };
 
-/** The answers a guided card gives (the proposal it answers is the entry's). */
+/** The answers a guided card gives (the proposal it answers is the entry's); « Ignorer »: the cleanup's card only. */
 export type CardAnswer =
-  | { action: "apply" | "later" | "excluded" | "reread" }
+  | { action: "apply" | "later" | "excluded" | "reread" | "reject" }
   | { action: "edit"; title: string }
   | { action: "edit_need"; statement?: string; kind?: NeedKind; need?: number };
 
@@ -269,6 +272,8 @@ export type GuidedAsked = {
 
 /** A guided entry's data (`answer.guided`): the move, a refusal and its detail, the story, the session after it. */
 export type GuidedStep = {
+  /** The analysis's step (absent, or `analysis`); the cleanup's carries `cleanup` (`CleanupStep`, rev 2 layer 4b). */
+  flow?: "analysis";
   move: GuidedMove;
   refused: GuidedRefusal | null;
   /** `title`: the title's problem (`empty`, `too_long`, `unchanged`, `not_editable`); `busy`: the API's reason. */
@@ -287,6 +292,9 @@ export type GuidedStep = {
   remaining?: number | null;
   view: Omit<GuidedView, "seen"> | null;
 };
+
+/** What an answer's `guided` carries: a step of the analysis, or of the backlog's cleanup (rev 2 layer 4b). */
+export type GuidedEntry = GuidedStep | CleanupStep;
 
 /** The feedback René reads right now in a guided step (the chat's live status), for the feedback panel to wait on it. */
 export const GUIDED_READING_KEY = ["analysis-guided", "reading"] as const;

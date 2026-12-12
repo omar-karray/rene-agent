@@ -7,7 +7,7 @@ import { HEARD_EN } from "./i18n/heard-en.ts";
 import { HEARD_FR } from "./i18n/heard-fr.ts";
 
 function heard(type: HeardType, refs: string[], over: Partial<Heard> = {}): Heard {
-  return { id: 1, type, refs, operation: null, status: null, proposed: false, planeRef: null, at: "", ...over };
+  return { id: 1, type, refs, operation: null, status: null, proposed: false, planeRef: null, detail: null, at: "", ...over };
 }
 
 // Each kind and outcome the server sends, with its French line and its English twin.
@@ -29,13 +29,13 @@ const CASES: [Heard, string, string][] = [
   ],
   [
     heard("proposal.decided", ["BES-5"], { operation: "place", status: "rejected" }),
-    "Proposition ignorée : rien n'a changé (BES-5).",
-    "Proposal ignored: nothing changed (BES-5).",
+    "Entendu, je laisse tout en l'état : rien n'a changé (BES-5).",
+    "Understood, I leave everything as it is: nothing changed (BES-5).",
   ],
   [
     heard("proposal.decided", ["REQ-34"], { operation: "rename", status: "stale" }),
-    "Proposition périmée : REQ-34 a changé entre-temps, rien n'a été appliqué.",
-    "Proposal stale: REQ-34 changed meanwhile, nothing was applied.",
+    "La proposition sur REQ-34 était périmée (l'analyse a changé entre-temps) : rien n'a été appliqué.",
+    "The proposal on REQ-34 was stale (the analysis changed meanwhile): nothing was applied.",
   ],
   [
     heard("story.drafted", ["US-7", "REQ-34"]),
@@ -106,6 +106,7 @@ test("an after event is parsed from the stream's data; anything malformed is dro
     status: null,
     proposed: false,
     planeRef: "CAD-12",
+    detail: null,
     at: "2026-12-11T09:00:00Z",
   });
   assert.equal(parseHeard("{"), null);
@@ -145,4 +146,117 @@ test("keys read as a list", () => {
   assert.equal(keyList(["REQ-1"], "et"), "REQ-1");
   assert.equal(keyList(["REQ-1", "REQ-2"], "and"), "REQ-1 and REQ-2");
   assert.equal(keyList([], "et"), "");
+});
+
+// Rev 2 layer 4b: a change the feed kept the detail of (keys, counts, choice, priority codes; never a title) says its
+// own « C'est fait » line (conversation map §4.1 C, §2.2 D), the one a card applied in the chat says; without it, the
+// generic line above.
+const changed = (operation: Heard["operation"], detail: Heard["detail"], type: HeardType = "change.applied") =>
+  heard(type, [], { operation, detail });
+
+const DONE: [Heard, string, string][] = [
+  [
+    changed("merge", { subject: "REQ-35", destination: "REQ-34", needs: 1, total: 4 }),
+    "C'est fait : REQ-35 est fusionnée dans REQ-34, qui regroupe maintenant 4 besoins.",
+    "Done: REQ-35 is merged into REQ-34, which now holds 4 needs.",
+  ],
+  [
+    changed("move", { subject: "REQ-35", source: "TH-1", destination: "TH-2" }),
+    "C'est fait : REQ-35 est maintenant dans le thème TH-2.",
+    "Done: REQ-35 is now in the theme TH-2.",
+  ],
+  [
+    changed("delete", { subject: "REQ-36", needs: 2, choice: "later" }),
+    "C'est fait : REQ-36 est supprimée ; ses 2 besoins reviendront avec les besoins en attente.",
+    "Done: REQ-36 is deleted; its 2 needs will come back with the waiting needs.",
+  ],
+  [
+    changed("delete", { subject: "REQ-36", needs: 1, choice: "excluded" }),
+    "C'est fait : REQ-36 est supprimée ; son besoin est classé sans suite.",
+    "Done: REQ-36 is deleted; its need is closed with no follow-up.",
+  ],
+  [
+    changed("place", { need_feedback: "FB-102", source: "REQ-11", destination: "REQ-12" }),
+    "C'est fait : le besoin de FB-102 passe de REQ-11 à REQ-12.",
+    "Done: the need of FB-102 moves from REQ-11 to REQ-12.",
+  ],
+  [
+    changed("create", { subject: "REQ-40", needs: 1 }),
+    "C'est fait : la demande REQ-40 est créée, avec 1 besoin.",
+    "Done: the request REQ-40 is created, with 1 need.",
+  ],
+  [
+    changed("create_theme", { subject: "TH-5", requests: 2, members: ["REQ-34", "REQ-35"] }),
+    "C'est fait : le thème TH-5 est créé, avec REQ-34 et REQ-35.",
+    "Done: the theme TH-5 is created, with REQ-34 and REQ-35.",
+  ],
+  [
+    changed("merge_theme", { subject: "TH-13", destination: "TH-12", requests: 1, total: 3 }),
+    "C'est fait : TH-13 est fusionné dans TH-12, qui regroupe maintenant 3 demandes.",
+    "Done: TH-13 is merged into TH-12, which now holds 3 requests.",
+  ],
+  [
+    changed("delete_theme", { subject: "TH-14" }),
+    "C'est fait : le thème TH-14 est supprimé.",
+    "Done: the theme TH-14 is deleted.",
+  ],
+  [
+    changed("reprioritize", { subject: "REQ-34", priority_before: {}, priority_after: { moscow: "must", impact_level: "high" } }),
+    "C'est fait : REQ-34 passe en Must · Impact fort.",
+    "Done: REQ-34 moves to Must · high impact.",
+  ],
+  [
+    changed("reprioritize", { subject: "REQ-34", priority_before: {}, priority_after: { sprint: "in" } }),
+    "C'est fait : REQ-34 est épinglée au prochain sprint, elle reste au-dessus de la ligne.",
+    "Done: REQ-34 is pinned to the next sprint, it stays above the line.",
+  ],
+  [
+    changed("reprioritize", { subject: "REQ-34", priority_before: {}, priority_after: { sprint: "out" } }),
+    "C'est fait : REQ-34 est écartée de ce sprint, elle reste sous la ligne.",
+    "Done: REQ-34 is kept out of this sprint, it stays below the line.",
+  ],
+  [
+    changed("reprioritize", { subject: "REQ-34", priority_before: { sprint: "in" }, priority_after: {} }),
+    "C'est fait : l'épingle de REQ-34 est retirée ; le code replace la ligne du prochain sprint.",
+    "Done: the pin on REQ-34 is removed; code places the next sprint's line again.",
+  ],
+  [
+    changed("merge", { subject: "REQ-35", destination: "REQ-34", needs: 2, total: 4 }, "change.undone"),
+    "C'est annulé : REQ-35 est de retour, avec ses 2 besoins.",
+    "Undone: REQ-35 is back, with its 2 needs.",
+  ],
+  [
+    changed("reprioritize", { subject: "REQ-34", priority_before: { effort_points: 5 }, priority_after: {} }, "change.undone"),
+    "C'est annulé : REQ-34 retrouve sa priorité d'avant (5 points).",
+    "Undone: REQ-34 gets its earlier priority back (5 points).",
+  ],
+  [
+    // an undone change with no line of its own: the generic one, by its keys
+    heard("change.undone", ["REQ-35", "TH-2"], { operation: "move", detail: { subject: "REQ-35", destination: "TH-2" } }),
+    "C'est annulé : déplacement (REQ-35 et TH-2).",
+    "Undone: move (REQ-35 and TH-2).",
+  ],
+];
+
+for (const [event, fr, en] of DONE) {
+  test(`${event.type} ${event.operation} with its detail: the « C'est fait » line in French and English`, () => {
+    assert.equal(HEARD_FR.line(event), fr);
+    assert.equal(HEARD_EN.line(event), en);
+  });
+}
+
+test("the feed's detail is kept field by field, by type; none, or nothing usable, is null", () => {
+  const parsed = parseHeard(
+    JSON.stringify({
+      id: 7,
+      type: "change.applied",
+      refs: ["REQ-35", "REQ-34"],
+      operation: "merge",
+      detail: { subject: "REQ-35", destination: "REQ-34", needs: 1, total: "4", members: ["REQ-1", 3], choice: "maybe" },
+      at: "",
+    }),
+  );
+  assert.deepEqual(parsed?.detail, { subject: "REQ-35", destination: "REQ-34", needs: 1, members: ["REQ-1"] });
+  assert.equal(parseHeard(JSON.stringify({ id: 8, type: "change.applied", refs: [], detail: { total: "x" } }))?.detail, null);
+  assert.equal(parseHeard(JSON.stringify({ id: 9, type: "change.applied", refs: [] }))?.detail, null);
 });

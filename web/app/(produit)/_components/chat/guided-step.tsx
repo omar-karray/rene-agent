@@ -20,12 +20,15 @@ import {
   tallyItems,
   type CardAnswer,
   type GuidedButton,
+  type GuidedEntry,
   type GuidedStep as Step,
   type PraiseLine,
 } from "@/lib/guided";
+import { isCleanup } from "@/lib/cleanup";
 import { ObjectKey } from "@/components/object-key";
 import { AiText } from "../ai";
 import { Num } from "../text";
+import { CleanupStep } from "./cleanup-step";
 import { ProposalCard } from "./proposal-card";
 
 import { Typed, TypedChip, TypedKeys, TypingScope, useWritten } from "./typing";
@@ -48,6 +51,18 @@ type Aside = "skip" | "stop" | "resume";
 const ASIDE_ICONS = { skip: SkipForward, stop: Pause, resume: Play } as const;
 
 /**
+ * A guided step in René's chat: the analysis's (`AnalysisStep`), or the backlog's cleanup (`flow: "cleanup"`, rev 2
+ * layer 4b, `CleanupStep`). The same thread entry, answered the same way (`OnGuided`); each loop draws its own.
+ */
+export function GuidedStep({ step, onGuided, latest = true }: { step: GuidedEntry; onGuided?: OnGuided; latest?: boolean }) {
+  return isCleanup(step) ? (
+    <CleanupStep step={step} onGuided={onGuided} latest={latest} />
+  ) : (
+    <AnalysisStep step={step} onGuided={onGuided} latest={latest} />
+  );
+}
+
+/**
  * A step of « Analyser les retours » in René's chat (TC.37, rev 2 layer 4a), drawn from its data: why code refused it,
  * or René's story (what the PO's answer did, each feedback read and what it held), his question with its two answers,
  * « Retour 2 sur 5 » with the feedback's key, its notes and where the session stands (a pause and the feedback left, a
@@ -59,7 +74,7 @@ const ASIDE_ICONS = { skip: SkipForward, stop: Pause, resume: Play } as const;
  * only while it is the thread's latest entry); an older one is the thread's memory, its card without buttons. « Non »
  * to a question (`dismiss`) moved nothing: its entry says so, and nothing else.
  */
-export function GuidedStep({ step, onGuided, latest = true }: { step: Step; onGuided?: OnGuided; latest?: boolean }) {
+function AnalysisStep({ step, onGuided, latest = true }: { step: Step; onGuided?: OnGuided; latest?: boolean }) {
   const t = useT();
   const w = t.chat.guided;
   const live = useQuery({ queryKey: GUIDED_KEY, queryFn: api.guided, enabled: onGuided !== undefined });

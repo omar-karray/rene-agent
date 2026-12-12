@@ -374,6 +374,32 @@ cases:
     kind: change
     action: delete_theme
     skill: organiser
+  # rev 2 layer 4b (lane O): more ways to ask the guided cleanup, and a theme that still holds requests
+  - id: or-menage-tri
+    why: "« faire le tri » in the requests, no key: the whole backlog's guided cleanup, not one object."
+    message: "tu peux faire le tri dans les demandes stp"
+    kind: change
+    action: cleanup
+    skill: organiser
+  - id: or-menage-doublons
+    why: "« nettoie les doublons »: duplicates are the cleanup's first kind of point; no key, so the cleanup."
+    message: "nettoie les doublons du backlog"
+    kind: change
+    action: cleanup
+    skill: organiser
+  - id: or-menage-question
+    why: "Asked as a question (« on range un peu ? »): still the cleanup, the PO decides each card."
+    message: "on range un peu le backlog ?"
+    kind: change
+    action: cleanup
+    skill: organiser
+  - id: th-supprime-plein
+    why: "A theme the PO wants gone while it holds requests: still delete_theme; code refuses and René ends on
+      the merge card."
+    message: "vire le theme TH-35 et mets ses demandes ailleurs"
+    kind: change
+    action: delete_theme
+    skill: organiser
 
   # ── bugs (LB) ─────────────────────────────────────────────────────────────────────────────────────────────
   - id: bg-severite

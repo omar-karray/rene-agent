@@ -22,10 +22,11 @@
 from collections.abc import Mapping, Sequence
 from typing import Literal, get_args
 
-from pydantic import BaseModel
-
 from app.analysis.guided.states import FeedbackFacts, feedback_status
 from app.analysis.requests.place import Placement
+from app.runtime.guided.queue import Progress, progress, tally_with
+
+__all__ = ["Progress", "progress"]  # the shared loop's (`app/runtime/guided/queue.py`), read from here too
 
 # What a session walks (L4.3): the new feedback, or the partial ones; named feedback are their own scope.
 Scope = Literal["new", "partial"]
@@ -77,12 +78,6 @@ def queue_of(
     return ids
 
 
-class Progress(BaseModel):
-    total: int  # feedback queued when the session started
-    taken: int  # of them, taken so far (the current one included)
-    left: int  # not taken yet
-
-
 def arrivals(facts: Sequence[FeedbackFacts], queue: Sequence[int]) -> list[int]:
     """The new feedback the queue does not hold yet (arrived, or turned new, since it was loaded), oldest
     first, each once."""
@@ -99,14 +94,9 @@ def put_next(queue: Sequence[int], cursor: int, feedback_id: int) -> list[int]:
     return [*queue[:cursor], feedback_id, *rest]
 
 
-def progress(queue: Sequence[int], cursor: int) -> Progress:
-    taken = min(cursor, len(queue))
-    return Progress(total=len(queue), taken=taken, left=len(queue) - taken)
-
-
 def counted(tally: Mapping[str, int], outcome: Outcome, n: int = 1) -> dict[str, int]:
     """The tally with `n` more of `outcome`; every outcome present, zero or more."""
-    return {o: tally.get(o, 0) + (n if o == outcome else 0) for o in OUTCOMES}
+    return tally_with(tally, outcome, OUTCOMES, n)
 
 
 def notes_of(placement: Placement, *, read_failed: bool, proposals: int, kept: bool = False) -> list[Note]:
