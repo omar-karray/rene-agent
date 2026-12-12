@@ -16,6 +16,7 @@ import { SKILL_CHIP_EN } from "./skill-chip-en";
 import { BUG_EN } from "./bug-en";
 import { SKILL_SWITCH_EN } from "./skill-switch-en";
 import { STORY_LINES_EN } from "./story-lines-en";
+import { REVIEW_EN } from "./review-en";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -741,39 +742,13 @@ export const en = {
     },
   },
   stories: {
-    pick: "Request",
-    pickPlaceholder: "Pick a request…",
-    bugOption: "bug, in triage: no story",
-    draft: "Draft the story",
-    drafting: "Drafting…",
-    draftHint:
-      "Drafting, INVEST critique, revision if needed, estimate: 3 to 7 model calls, about a minute. Nothing is written to Plane at this step.",
+    ...REVIEW_EN,
     progress: {
       draft: "Drafting the story",
       regenerate: "Redrafting the story",
       steps: ["Drafting", "INVEST critique", "revision if needed", "estimate"],
       elapsed: (duration: string) => `${duration} elapsed`,
       note: "About a minute on the local model, up to two if the critique asks for revisions. The steps run on the server; the story opens here as soon as it is ready.",
-    },
-    list: {
-      label: "Stories",
-      tabs: { waiting: "To review", resend: "To send again", sent: "Sent", rejected: "Rejected", all: "All" },
-      batch: (run: string, n: number) => `Batch ${run} · ${plural(n, "story", "stories")}`,
-      alone: "Drafted one by one",
-      columns: { title: "Story", request: "Request", status: "Status", points: "Points", invest: "INVEST" },
-      invest: { passed: "passed", review: "to revisit", none: "—" },
-      investTitle: {
-        passed: "INVEST passed: no blocking criterion",
-        review: "INVEST to revisit: at least one blocking criterion",
-        none: "No INVEST verdict",
-      },
-      empty: {
-        waiting: "No story is waiting for your approval.",
-        resend: "No push to Plane to retry.",
-        sent: "No story approved or sent to Plane yet.",
-        rejected: "No rejected story.",
-        all: "No story yet: pick a request and have the first one drafted.",
-      },
     },
     statusShort: { draft: "Draft", approved: "Approved", pushed: "Sent", rejected: "Rejected" },
     request: "Request",
@@ -806,14 +781,12 @@ export const en = {
     add: "Add",
     remove: "Remove",
     none: "None.",
-    edited: "Edited: your changes will be sent with the approval.",
     actions: { approve: "Approve and send to Plane", regenerate: "Regenerate", reject: "Reject" },
-    working: { approve: "Sending to Plane…", regenerate: "Redrafting…", reject: "Rejecting…" },
+    working: { approve: "Sending to Plane…" },
     pushed: (ref: string) => `Sent to Plane: ${ref}`,
     pushedId: (id: string) => `Sent to Plane (Plane's internal id: ${id})`,
     exportKey: "Exported copy:",
     rejected: "Story rejected: nothing was sent to Plane.",
-    notWaiting: "This story is no longer waiting for a decision.",
     fieldEdited: "edited",
     state: {
       waiting: "To review",
@@ -826,25 +799,10 @@ export const en = {
     },
     /** A deleted story whose request was deleted after it (rev 2, ADR-114). */
     noRequest: "No request",
-    one: "One request",
     basis: {
-      problem: "Problem solved",
-      problemOf: (index: number, of: number) => `problem ${index} of ${of} of the theme`,
-      needs: "The needs behind the story",
-      needsHint: `${BRAND.name}'s statement, then the customer's words, feedback by feedback.`,
-      needsNone: "Story drafted before needs were cited: its evidence is in the checks.",
-      quotes: "The customer",
-      module: (module: string) => `module ${module}`,
-      counts: (feedback: number, accounts: number) =>
-        `${plural(feedback, "piece of feedback", "pieces of feedback")} · ${plural(accounts, "account", "accounts")}`,
-      newSince: (n: number) => `${plural(n, "new piece of feedback", "new pieces of feedback")} since it was drafted`,
-      rank: (rank: number, run: string) => `no. ${rank} of the plan (${run}) when it was drafted`,
-      planNow: "In the plan today",
       parent: "Parent story",
     },
     plane: {
-      title: "Plane preview",
-      hint: "Exactly what Plane will receive on approval. No customer quote goes there.",
       name: "Title",
       labels: "Labels",
       priority: "Priority",
@@ -871,7 +829,6 @@ export const en = {
       conflict: "A batch, a prioritization or an analysis is already running: wait for it to finish.",
       running: (done: number, total: number) => `Drafting: ${done} of ${total}`,
       status: { running: "running", done: "done", failed: "failed", stopped: "stopped" },
-      heading: (run: string, status: string) => `Batch ${run} · ${status}`,
       summary: (drafted: number, skipped: number, failed: number) =>
         `${drafted} drafted · ${skipped} skipped · ${failed} failed`,
       outcome: { drafted: "Drafted", skipped: "Skipped", failed: "Failed" },
@@ -889,8 +846,6 @@ export const en = {
       lost: "This batch's progress no longer answers: reload the page in a moment.",
     },
     checks: {
-      title: "Checks",
-      hint: "What the agent checked before submitting the story to you.",
       invest: {
         title: "INVEST",
         letters: { independent: "I", negotiable: "N", valuable: "V", estimable: "E", small: "S", testable: "T" },
@@ -909,7 +864,6 @@ export const en = {
           revisions === 0
             ? "Not passed: at least one criterion is still KO."
             : `Not passed after ${plural(revisions, "revision", "revisions")}: at least one criterion is still KO.`,
-        rule: "Passed = no KO criterion. A fragile criterion is flagged to you with a fix, not revised.",
         fix: "Fix:",
         stale: "Critiqued before your edits: the verdict is about the text the agent drafted.",
         reviseFailed: "The agent's last revision failed: the verdict is about the text shown.",
@@ -917,11 +871,9 @@ export const en = {
         none: "No INVEST critique for this story (drafted before this check existed).",
       },
       estimate: {
-        title: "Estimate",
         unit: (points: number) => (points === 1 ? "point" : "points"),
         relative: "relative to the reference stories",
         comparisons: "Compared with the reference stories",
-        columns: { relation: "This story is…", reference: "Reference story", points: "Points" },
         relations: { plus_petite: "smaller than", comparable: "comparable to", plus_grosse: "bigger than" },
         drivers: "What drives the cost",
         areas: {
@@ -937,15 +889,8 @@ export const en = {
         failed: "The estimate failed: the story reaches you without points.",
         none: "No estimate for this story (drafted before this check existed).",
       },
-      evidence: {
-        title: "Evidence",
-        hint: (n: number) => `${plural(n, "customer feedback", "customer feedback items")} behind it. Click to read.`,
-        none: "No evidence.",
-      },
     },
     errors: {
-      draftBug: "This request is a bug: it goes to severity triage, not into a user story.",
-      draftNotFound: "This request no longer exists, or has no evidence.",
       notFound: "No story with this number.",
       conflict: "This story is no longer waiting for a decision: it was already approved, rejected or sent.",
       invalid: "The edited story was refused: check that no field is empty or too short.",
@@ -1034,7 +979,6 @@ export const en = {
     computed: "computed",
     computedTitle: "Computed by code from the data, with no model.",
     po: "set by the PO",
-    draft: "Draft written by the model: read it and correct it before approving.",
     providers: { local: "Self-hosted server", mistral: "Mistral (cloud)" } as Record<string, string>,
     /** Where a model runs, in a model menu: « Mac mini », « Mistral · small ». The API's label wins (`hostName`). */
     hosts: { local: "Mac mini", mistral: "Mistral" },

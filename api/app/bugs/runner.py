@@ -34,7 +34,7 @@ from app.bugs.facts import PRIORITY_OF, BugFacts
 from app.bugs.graph import SheetState, build_graph, failure_reason
 from app.bugs.model import BugSheet, with_edit
 from app.bugs.store import GRAPH_NAME, MODEL_GRAPH, SheetRecord
-from app.bugs.views import SendPreview, SheetDecision, SheetOutcome
+from app.bugs.views import SendPreview, SheetDecision, SheetListItem, SheetOutcome
 from app.connectors.plane import PlaneError
 from app.runtime.calls import CallLog
 from app.runtime.recorder import StepRecorder
@@ -175,6 +175,33 @@ async def waiting_sheet(context: BugsContext, sheet_id: int) -> tuple[SheetRecor
         return record, False
     snapshot = await _graph(context).aget_state(_config(record.thread_id))
     return record, bool(snapshot.interrupts)
+
+
+async def list_sheets(context: BugsContext, request_id: int | None = None) -> list[SheetListItem]:
+    """The live sheets, newest first (one request's, or all); only a draft can wait for the PO: its thread is
+    asked whether it does (a draft whose run failed does not)."""
+    graph = _graph(context)
+
+    async def waiting(thread_id: str, status: str) -> bool:
+        return status == "draft" and bool((await graph.aget_state(_config(thread_id))).interrupts)
+
+    return [
+        SheetListItem(
+            sheet_id=row.id,
+            request_id=row.request_id,
+            title=row.title,
+            status=row.status,
+            waiting=await waiting(row.thread_id, row.status),
+            push_error=row.push_error,
+            drafted_at=row.drafted_at,
+            request_title=row.request_title,
+            severity=row.severity,
+            severity_po=row.severity_po,
+            accounts=row.accounts,
+            plane_issue_id=row.plane_issue_id,
+        )
+        for row in await context.store.sheets_of(request_id)
+    ]
 
 
 def outcome_of(record: SheetRecord, waiting: bool) -> SheetOutcome:

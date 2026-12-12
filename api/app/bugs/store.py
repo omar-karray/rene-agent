@@ -10,6 +10,9 @@ Activity (ADR-064): a sheet tells the story events (`story.drafted`, `approved`,
 `data.kind = bug` and the bug request as its only key (« la fiche du bug REQ-m »), never a story key: René's
 after-lines and the feed say « bug », not « story ». A send keeps Plane's id, its key and the priority sent.
 
+Lists (`sheets_of`): one request's sheets or every request's, each row with what the Stories list shows of it:
+the request's shown title, when the text was drafted, code's severity as drafted, the PO's now, the accounts.
+
 Runs: one per invocation of the graph, `bug_sheet`, on the model the console chose for `stories` (one model
 for what René drafts for the backlog).
 """
@@ -23,14 +26,15 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.activity.log import stage
+from app.changes.shown import request_title
 from app.connectors.plane import Priority
 from app.core.clock import now
 from app.db import runs
-from app.db.models import Story, StoryKind, StoryStatus
+from app.db.models import CustomerRequest, Run, Story, StoryKind, StoryStatus
 from app.db.story_kinds import SHEETS
 from app.domain.activity import NewEvent
 from app.domain.keys import format_key
-from app.domain.vocabulary import ActivityActor
+from app.domain.vocabulary import ActivityActor, Severity
 from app.screens.provenance import RunRow, load_runs
 from app.stories.store import EVENT_OF, Status, Told
 
@@ -54,7 +58,7 @@ class SheetRecord(BaseModel):
 
 
 class SheetRow(BaseModel):
-    """A sheet in a list: enough to pick one."""
+    """A sheet in a list: enough to pick one, and what the Stories list shows of it."""
 
     model_config = ConfigDict(frozen=True)
 
@@ -65,6 +69,11 @@ class SheetRow(BaseModel):
     status: Status
     plane_issue_id: str | None = None
     push_error: str | None = None
+    drafted_at: datetime | None = None  # the start of the run that wrote the current text
+    request_title: str | None = None  # the bug request's shown title
+    severity: Severity | None = None  # code's triage when the sheet was drafted (the payload's)
+    severity_po: Severity | None = None  # the PO's override now (`request.po_severity`)
+    accounts: int = 0  # the reporting accounts the sheet names
 
 
 class SentSheet(BaseModel):
@@ -117,8 +126,8 @@ class SheetStore(Protocol):
         """A sheet with a thread, by id: a deleted one too; None for no such row or a story's row."""
         ...
 
-    async def sheets_of(self, request_id: int) -> list[SheetRow]:
-        """The request's live sheets, newest first."""
+    async def sheets_of(self, request_id: int | None = None) -> list[SheetRow]:
+        """The live sheets, newest first: one request's, or every request's (None)."""
         ...
 
     async def sent(self) -> list[SentSheet]:
@@ -269,25 +278,35 @@ class SqlSheetStore:
             deleted_at=row.deleted_at,
         )
 
-    async def sheets_of(self, request_id: int) -> list[SheetRow]:
+    async def sheets_of(self, request_id: int | None = None) -> list[SheetRow]:
         query = (
-            select(Story)
-            .where(SHEETS, LIVE, Story.thread_id.is_not(None), Story.request_id == request_id)
+            select(Story, Run.started_at, request_title(), CustomerRequest.po_severity)
+            .join(CustomerRequest, CustomerRequest.id == Story.request_id)
+            .outerjoin(Run, Run.id == Story.drafted_run_id)
+            .where(SHEETS, LIVE, Story.thread_id.is_not(None))
             .order_by(Story.id.desc())
         )
+        if request_id is not None:
+            query = query.where(Story.request_id == request_id)
         async with self._sessions() as session:
-            rows = (await session.execute(query)).scalars().all()
+            rows = (await session.execute(query)).tuples().all()
         return [
             SheetRow(
                 id=row.id,
-                request_id=request_id,
+                request_id=row.request_id,
                 thread_id=row.thread_id or "",
                 title=str(row.payload.get("title", "")),
                 status=row.status.value,
                 plane_issue_id=row.plane_issue_id,
                 push_error=row.push_error,
+                drafted_at=drafted_at,
+                request_title=shown_title,
+                severity=row.payload.get("severity"),
+                severity_po=None if po_severity is None else po_severity.value,
+                accounts=len(row.payload.get("accounts") or ()),
             )
-            for row in rows
+            for row, drafted_at, shown_title, po_severity in rows
+            if row.request_id is not None  # a live sheet always has one (`live_has_request`)
         ]
 
     async def sent(self) -> list[SentSheet]:

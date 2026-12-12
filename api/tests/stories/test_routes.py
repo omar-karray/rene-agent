@@ -21,7 +21,18 @@ from app.stories.basis.model import BacklogLink, StoryInput
 from app.stories.drafting.draft import Drafted
 from app.stories.review.critic import PROMPT as CRITIC_PROMPT
 from app.stories.routes import get_stories_context
-from tests.stories.support.graph import PROBLEMS, QUOTE_11, StandInDrafter, World, answer, passing, request
+from tests.stories.support.graph import (
+    PROBLEMS,
+    QUOTE_11,
+    STATEMENT_11,
+    STATEMENT_12,
+    StandInDrafter,
+    World,
+    answer,
+    need,
+    passing,
+    request,
+)
 from tests.stories.support.review import critique
 
 
@@ -88,6 +99,39 @@ def test_a_draft_answers_201_and_waits_for_the_po(client: TestClient, world: Wor
     assert (stored["status"], stored["waiting"], stored["request_id"]) == ("draft", True, 7)
     assert stored["problem"] == {"index": 1, "of": 2, "text": PROBLEMS[0]}
     assert (stored["ranking_run_id"], stored["rank"]) == (21, 2)
+
+
+def test_a_story_shows_the_needs_it_cites_their_accounts_and_codes_counts(
+    client: TestClient, world: World
+) -> None:
+    world.basis.accounts = {11: ("ACC-03", "Atelier Morvan"), 12: ("ACC-03", "Atelier Morvan")}
+    draft(client)
+    body = client.get("/stories/1").json()
+
+    assert [(n["feedback_key"], n["statement"], n["channel"], n["account_name"]) for n in body["needs"]] == [
+        ("FB-12", STATEMENT_12, "email", "Atelier Morvan"),
+        ("FB-11", STATEMENT_11, "email", "Atelier Morvan"),
+    ]  # in the order the story cites them
+    assert body["needs"][1]["quotes"] == [QUOTE_11]
+    assert body["counts"] == {
+        "feedback": 2,
+        "accounts": 1,
+        "segments": {"smb": 1},
+    }  # one account, counted once
+    assert (body["new_since_draft"], body["new_feedback_ids"]) == (0, [])
+
+
+def test_a_waiting_story_counts_the_retours_its_request_gained_since_the_draft(
+    client: TestClient, world: World
+) -> None:
+    draft(client)
+    gained = request(needs=(*request().needs, need(13, "Un nouveau besoin", "Un nouveau retour client.")))
+    world.basis.requests[7] = gained
+    body = client.get("/stories/1").json()
+    assert (body["new_since_draft"], body["new_feedback_ids"]) == (1, [13])
+
+    client.post("/stories/1/resume", json={"action": "approve"})
+    assert client.get("/stories/1").json()["new_since_draft"] is None  # sent: Plane is the record
 
 
 def test_a_waiting_story_shows_exactly_what_plane_will_receive(client: TestClient, world: World) -> None:
@@ -319,10 +363,27 @@ def test_the_story_list_newest_first_with_a_status_filter(client: TestClient, wo
         (1, "pushed", False),
     ]
     assert {"story_id", "request_id", "title", "status", "waiting", "points", "invest_passed"} <= set(rows[0])
+    assert rows[0]["drafted_at"] is not None and rows[0]["split_suggested"] is False
     assert [r["story_id"] for r in client.get("/stories", params={"status": "pushed"}).json()] == [1]
     assert [r["story_id"] for r in client.get("/stories", params={"request_id": 8}).json()] == [2]
     assert client.get("/stories", params={"request_id": 404}).json() == []
     assert client.get("/stories", params={"status": "done"}).status_code == 422
+
+
+def test_the_list_names_a_sent_storys_work_item_and_its_request(
+    client: TestClient, world: World, backlog: Backlog
+) -> None:
+    world.store.request_titles[7] = "Export PDF du Gantt complet"
+    draft(client)
+    [waiting] = client.get("/stories").json()
+    assert (waiting["request_title"], waiting["plane_ref"]) == ("Export PDF du Gantt complet", None)
+    assert backlog.reads == 0  # nothing sent: the list never waits on Plane
+
+    client.post("/stories/1/resume", json={"action": "approve"})
+    [sent] = client.get("/stories").json()
+    assert (sent["plane_issue_id"], sent["plane_ref"]) == ("wi-1", "CAD-31")
+    backlog.down = True
+    assert client.get("/stories").json()[0]["plane_ref"] is None  # Plane unreadable: the id only
 
 
 def test_a_pushed_story_names_its_work_item_and_links_it(client: TestClient, backlog: Backlog) -> None:

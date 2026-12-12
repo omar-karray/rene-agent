@@ -27,7 +27,7 @@ import type {
   UnrankedReason,
 } from "../product";
 import type { SampleError } from "../sample";
-import type { StoryState, StoryTab } from "../stories";
+import type { StoryState } from "../stories";
 import type { FocusType, Page, Phase, RecordType, RefType, SectionType } from "../assistant";
 import type {
   ChangeActor,
@@ -72,6 +72,7 @@ import { SKILL_CHIP_FR } from "./skill-chip-fr";
 import { BUG_FR } from "./bug-fr";
 import { SKILL_SWITCH_FR } from "./skill-switch-fr";
 import { STORY_LINES_FR } from "./story-lines-fr";
+import { REVIEW_FR } from "./review-fr";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;
 
@@ -866,45 +867,13 @@ export const fr = {
     },
   },
   stories: {
-    pick: "Demande",
-    pickPlaceholder: "Choisir une demande…",
-    bugOption: "bug, en triage : pas de story",
-    draft: "Rédiger la story",
-    drafting: "Rédaction en cours…",
-    draftHint:
-      "Rédaction, critique INVEST, révision si besoin, estimation : 3 à 7 appels au modèle, environ une minute. Rien n'est écrit dans Plane à cette étape.",
+    ...REVIEW_FR,
     progress: {
       draft: "Rédaction de la story",
       regenerate: "Nouvelle rédaction de la story",
       steps: ["Rédaction", "critique INVEST", "révision si besoin", "estimation"],
       elapsed: (duration: string) => `${duration} écoulées`,
       note: "Environ une minute sur le modèle local, jusqu'à deux si la critique demande des révisions. Les étapes s'enchaînent côté serveur ; la story s'ouvre ici dès qu'elle est prête.",
-    },
-    list: {
-      label: "Stories",
-      tabs: {
-        waiting: "À valider",
-        resend: "À renvoyer",
-        sent: "Envoyées",
-        rejected: "Rejetées",
-        all: "Toutes",
-      } satisfies Record<StoryTab, string>,
-      batch: (run: string, n: number) => `Lot ${run} · ${plural(n, "story", "stories")}`,
-      alone: "Rédigées une à une",
-      columns: { title: "Story", request: "Demande", status: "Statut", points: "Points", invest: "INVEST" },
-      invest: { passed: "validée", review: "à revoir", none: "—" },
-      investTitle: {
-        passed: "INVEST validée : aucun critère bloquant",
-        review: "INVEST à revoir : au moins un critère bloquant",
-        none: "Pas de verdict INVEST",
-      },
-      empty: {
-        waiting: "Aucune story n'attend votre validation.",
-        resend: "Aucun envoi dans Plane à reprendre.",
-        sent: "Aucune story validée ou envoyée dans Plane pour l'instant.",
-        rejected: "Aucune story rejetée.",
-        all: "Aucune story pour l'instant : choisissez une demande et faites rédiger la première.",
-      },
     },
     statusShort: {
       draft: "Brouillon",
@@ -942,22 +911,16 @@ export const fr = {
     add: "Ajouter",
     remove: "Retirer",
     none: "Aucun.",
-    edited: "Modifiée : vos corrections partiront avec la validation.",
     actions: {
       approve: "Valider et envoyer dans Plane",
       regenerate: "Régénérer",
       reject: "Rejeter",
     } satisfies Record<StoryAction, string>,
-    working: {
-      approve: "Envoi dans Plane…",
-      regenerate: "Nouvelle rédaction…",
-      reject: "Rejet…",
-    } satisfies Record<StoryAction, string>,
+    working: { approve: "Envoi dans Plane…" },
     pushed: (ref: string) => `Envoyée dans Plane : ${ref}`,
     pushedId: (id: string) => `Envoyée dans Plane (identifiant interne de Plane : ${id})`,
     exportKey: "Copie exportée :",
     rejected: "Story rejetée : rien n'a été envoyé dans Plane.",
-    notWaiting: "Cette story n'attend plus de décision.",
     fieldEdited: "modifié",
     state: {
       waiting: "À valider",
@@ -970,25 +933,10 @@ export const fr = {
     } satisfies Record<StoryState, string>,
     /** A deleted story whose request was deleted after it (rev 2, ADR-114). */
     noRequest: "Sans demande",
-    one: "Une demande",
     basis: {
-      problem: "Problème traité",
-      problemOf: (index: number, of: number) => `problème ${index} sur ${of} du thème`,
-      needs: "Les besoins derrière la story",
-      needsHint: `L'énoncé de ${BRAND.name}, puis les mots du client, retour par retour.`,
-      needsNone: "Story rédigée avant que les besoins soient cités : ses preuves sont dans les contrôles.",
-      quotes: "Le client",
-      module: (module: string) => `module ${module}`,
-      counts: (feedback: number, accounts: number) =>
-        `${plural(feedback, "retour", "retours")} · ${plural(accounts, "compte", "comptes")}`,
-      newSince: (n: number) => `${plural(n, "nouveau retour", "nouveaux retours")} depuis la rédaction`,
-      rank: (rank: number, run: string) => `n° ${rank} du plan (${run}) quand elle a été rédigée`,
-      planNow: "Dans le plan aujourd'hui",
       parent: "Story parente",
     },
     plane: {
-      title: "Aperçu Plane",
-      hint: "Exactement ce que Plane recevra à la validation. Aucune citation client n'y part.",
       name: "Titre",
       labels: "Étiquettes",
       priority: "Priorité",
@@ -1026,7 +974,6 @@ export const fr = {
         failed: "en échec",
         stopped: "arrêté",
       } satisfies Record<BatchStatus, string>,
-      heading: (run: string, status: string) => `Lot ${run} · ${status}`,
       summary: (drafted: number, skipped: number, failed: number) =>
         `${plural(drafted, "rédigée", "rédigées")} · ${plural(skipped, "sautée", "sautées")} · ${failed} en échec`,
       outcome: { drafted: "Rédigée", skipped: "Sautée", failed: "Échec" } satisfies Record<BatchItemOutcome, string>,
@@ -1044,8 +991,6 @@ export const fr = {
       lost: "Le suivi de ce lot ne répond plus : rechargez la page dans un moment.",
     },
     checks: {
-      title: "Contrôles",
-      hint: "Ce que l'agent a vérifié avant de vous soumettre la story.",
       invest: {
         title: "INVEST",
         letters: {
@@ -1071,7 +1016,6 @@ export const fr = {
           revisions === 0
             ? "Pas validée : au moins un critère reste KO."
             : `Pas validée après ${plural(revisions, "révision", "révisions")} : au moins un critère reste KO.`,
-        rule: "Validée = aucun critère KO. Un critère fragile vous est signalé avec une piste, sans révision.",
         fix: "Piste :",
         stale: "Critiquée avant vos modifications : le verdict porte sur le texte rédigé par l'agent.",
         reviseFailed: "La dernière révision de l'agent a échoué : le verdict porte sur le texte affiché.",
@@ -1079,11 +1023,9 @@ export const fr = {
         none: "Pas de critique INVEST pour cette story (rédigée avant ce contrôle).",
       },
       estimate: {
-        title: "Estimation",
         unit: (points: number) => (points > 1 ? "points" : "point"),
         relative: "relative aux stories de référence",
         comparisons: "Comparée aux stories de référence",
-        columns: { relation: "Cette story est…", reference: "Story de référence", points: "Points" },
         relations: {
           plus_petite: "plus petite que",
           comparable: "comparable à",
@@ -1103,15 +1045,8 @@ export const fr = {
         failed: "L'estimation a échoué : la story vous arrive sans points.",
         none: "Pas d'estimation pour cette story (rédigée avant ce contrôle).",
       },
-      evidence: {
-        title: "Preuves",
-        hint: (n: number) => `${plural(n, "retour client", "retours clients")} à l'appui. Cliquez pour lire.`,
-        none: "Aucune preuve.",
-      },
     },
     errors: {
-      draftBug: "Cette demande est un bug : elle part en triage par gravité, pas en user story.",
-      draftNotFound: "Cette demande n'existe plus, ou n'a aucune preuve.",
       notFound: "Aucune story avec ce numéro.",
       conflict: "Cette story n'attend plus de décision : elle a déjà été validée, rejetée ou envoyée.",
       invalid: "La story modifiée a été refusée : vérifiez qu'aucun champ n'est vide ou trop court.",
@@ -1201,7 +1136,6 @@ export const fr = {
     computed: "calculé",
     computedTitle: "Calculé par le code à partir des données, sans modèle.",
     po: "fixé par la PO",
-    draft: "Brouillon écrit par le modèle : relisez-le et corrigez-le avant de valider.",
     providers: { local: "Serveur auto-hébergé", mistral: "Mistral (cloud)" } as Record<string, string>,
     /** Where a model runs, in a model menu: « Mac mini », « Mistral · small ». The API's label wins (`hostName`). */
     hosts: { local: "Mac mini", mistral: "Mistral" },

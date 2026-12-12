@@ -2,7 +2,9 @@
 for the tests of every S phase. `tests/stories/test_packages_contract.py` checks they keep their Protocols'
 signatures.
 
-- `MemoryBasisStore`: the requests a test sets, as a draft reads them; `RequestNotFound` otherwise.
+- `MemoryBasisStore`: the requests a test sets, as a draft reads them; `RequestNotFound` otherwise. The cited
+  needs are read back from those requests' needs, each need's id `100 * feedback + position`, its account the
+  one a test sets in `accounts` (by feedback id), else none.
 - `MemoryStoriesStore`: story rows with their basis, runs (open until finished, of the graph they were opened
   for), push errors and soft deletes (a deleted row leaves the lists; `request_gone` stands for its request
   deleted after it); the activity it would stage is kept in `events` (type, story id).
@@ -11,16 +13,16 @@ signatures.
 - `MemoryExports`: storage keys and bytes.
 """
 
-from collections.abc import Collection
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
 
 from app.connectors.plane import Label, NewWorkItem, PlaneConflict, PlaneError, Project, WorkItem
 from app.screens.provenance import RunRow
-from app.stories.basis.model import RequestForDraft
+from app.stories.basis.model import CitedNeed, RequestForDraft
 from app.stories.estimation.scale import Estimate
-from app.stories.model import StoryBasis, UserStory
+from app.stories.model import NeedRef, StoryBasis, UserStory
 from app.stories.review.invest import InvestVerdict
 from app.stories.store import GRAPH_NAME, RequestNotFound, Status, StepFailure, StoryRecord, StoryRow
 
@@ -31,11 +33,34 @@ PROJECT = Project(id="p-cad", identifier="CAD", name="Cadenza")
 @dataclass
 class MemoryBasisStore:
     requests: dict[int, RequestForDraft] = field(default_factory=dict)
+    accounts: dict[int, tuple[str, str]] = field(default_factory=dict)  # feedback id → (account id, name)
 
     async def request_for_draft(self, request_id: int) -> RequestForDraft:
         if request_id not in self.requests:
             raise RequestNotFound(f"request {request_id} does not exist")
         return self.requests[request_id]
+
+    async def cited_needs(self, refs: Sequence[NeedRef]) -> list[CitedNeed]:
+        needs = {c.need.ref: c.need for r in self.requests.values() for c in r.needs}
+        cited = []
+        for ref in dict.fromkeys(refs):
+            if (need := needs.get(ref)) is None:
+                continue
+            account = self.accounts.get(ref.feedback_id)
+            cited.append(
+                CitedNeed(
+                    need_id=100 * ref.feedback_id + ref.position,
+                    ref=ref,
+                    statement=need.statement,
+                    quotes=need.quotes,
+                    module=need.module,
+                    channel=need.channel,
+                    account_id=None if account is None else account[0],
+                    account_name=None if account is None else account[1],
+                    segment=need.segment if account is not None else None,
+                )
+            )
+        return cited
 
 
 @dataclass
@@ -44,6 +69,7 @@ class MemoryStoriesStore:
     runs: dict[int, RunRow] = field(default_factory=dict)
     stats: dict[int, dict[str, Any]] = field(default_factory=dict)
     events: list[tuple[str, int]] = field(default_factory=list)
+    request_titles: dict[int, str] = field(default_factory=dict)  # the shown titles `list_stories` joins
 
     async def create_story(
         self,
@@ -171,6 +197,8 @@ class MemoryStoriesStore:
                 plane_issue_id=r.plane_issue_id,
                 push_error=r.push_error,
                 batch_run_id=r.batch_run_id,
+                drafted_at=None if (run := self.runs.get(r.drafted_run_id or 0)) is None else run.started_at,
+                request_title=self.request_titles.get(r.request_id),
             )
             for r in reversed(self._live())
             if r.request_id is not None  # a live story has one (`_live`): told to the type checker
