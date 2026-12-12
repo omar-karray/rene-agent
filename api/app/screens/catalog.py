@@ -22,6 +22,9 @@
   written once, by `name_themes` in the run that created it (`first_run_id`; a later run only adds members and
   moves the centroid, `last_run_id`); a request's title and description by `write_requests` in its
   `first_run_id` (null when none was recorded). The runs of a page are read in one query.
+- `title_by` (owner, 2026-12-12: whoever wrote the final words): who wrote the title or label shown, « rene »
+  (René's card applied as he wrote it), « po » (the PO's own, or René's card edited first) or null (the
+  analysis's own, no change), derived from the change log (`app/changes/written_by.py`), one query per read.
 
 The reader returns rows; counting and quote selection are plain Python here (hard rule 1), so the offline
 tests fake the reader and still exercise them.
@@ -40,13 +43,15 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.analysis.need_reader import evidence_kind_sql, need_views, request_need_counts
 from app.analysis.views import NeedView
+from app.changes.written_by import read_written, written_by
 from app.core.clock import now
 from app.core.settings import get_settings
 from app.db.models import Account, CustomerRequest, Evidence, Feedback, FeedbackKind, Theme, feedback_theme
 from app.db.session import get_sessionmaker
-from app.domain.changes import shown
+from app.domain.changes import request_key, shown, theme_key
 from app.domain.requests import matched_ref
 from app.domain.trends import trend, weekly
+from app.domain.vocabulary import WrittenBy
 from app.prioritization.rules.scoring import ScoringRules, sentiment_class
 from app.screens.provenance import GeneratedBy, RunRow, generated_by, load_runs
 from app.seed.world import load_world
@@ -78,6 +83,7 @@ class ThemeRow(_Row):
     id: int
     label: str  # as shown: the PO's own label when she set one (`domain.changes.shown`)
     generated_label: str | None = None  # the generated label, when the PO's stands in its place
+    title_by: WrittenBy | None = None  # who wrote the label (`changes/written_by.py`); None: the analysis
     summary: str
     user_problem: str  # the first of `user_problems`
     user_problems: list[str] | None = None  # 1-4 customer problems; None for a theme named before v2
@@ -103,6 +109,7 @@ class RequestRow(_Row):
     id: int
     title: str  # as shown: the PO's own title when she set one (`domain.changes.shown`)
     generated_title: str | None = None  # the generated title, when the PO's stands in its place
+    title_by: WrittenBy | None = None  # who wrote the title (`changes/written_by.py`); None: the analysis
     description: str
     kind: RequestKind
     status: RequestStatus
@@ -139,6 +146,7 @@ class CatalogReader(Protocol):
 class RequestLink(BaseModel):
     id: int
     title: str
+    title_by: WrittenBy | None = None  # who wrote the title: « rene », « po », None (the analysis's own)
     kind: RequestKind
     status: RequestStatus
     matched_ref: str | None  # the Plane work item it matches, e.g. "CAD-7"; None: a new need
@@ -174,6 +182,7 @@ class ThemeView(BaseModel):
     id: int
     label: str  # the PO's own label when she set one, else the generated one
     generated_label: str | None = None  # the generated label, when the PO's stands in its place (ADR-063)
+    title_by: WrittenBy | None = None  # who wrote the label: « rene », « po », None (the analysis's own)
     summary: str
     user_problem: str  # the first of `user_problems`, kept for older readers
     # Every customer problem the analysis named (1-4); left out: the single `user_problem` (named before v2).
@@ -199,6 +208,7 @@ class RequestView(BaseModel):
     id: int
     title: str  # the PO's own title when she set one, else the generated one
     generated_title: str | None = None  # the generated title, when the PO's stands in its place (ADR-063)
+    title_by: WrittenBy | None = None  # who wrote the title: « rene », « po », None (the analysis's own)
     description: str
     kind: RequestKind
     status: RequestStatus
@@ -260,6 +270,7 @@ def request_view(row: RequestRow, runs: Mapping[int, RunRow]) -> RequestView:
         id=row.id,
         title=row.title,
         generated_title=row.generated_title,
+        title_by=row.title_by,
         description=row.description,
         kind=row.kind,
         status=row.status,
@@ -277,6 +288,7 @@ def request_link(row: RequestRow, runs: Mapping[int, RunRow]) -> RequestLink:
     return RequestLink(
         id=row.id,
         title=row.title,
+        title_by=row.title_by,
         kind=row.kind,
         status=row.status,
         matched_ref=matched_ref(row.backlog_match),
@@ -331,6 +343,7 @@ def build_themes(
                 id=theme.id,
                 label=theme.label,
                 generated_label=theme.generated_label,
+                title_by=theme.title_by,
                 summary=theme.summary,
                 user_problem=theme.user_problem,
                 user_problems=theme.user_problems or [],
@@ -362,28 +375,29 @@ class SqlCatalogReader:
 
     async def themes(self) -> list[ThemeRow]:
         async with self._sessions() as session:
-            rows = await session.execute(
-                select(
-                    Theme.id,
-                    Theme.label,
-                    Theme.po_label,
-                    Theme.summary,
-                    Theme.user_problem,
-                    Theme.user_problems,
-                    Theme.first_run_id,
-                ).order_by(Theme.id)
-            )
+            query = select(
+                Theme.id,
+                Theme.label,
+                Theme.po_label,
+                Theme.summary,
+                Theme.user_problem,
+                Theme.user_problems,
+                Theme.first_run_id,
+            ).order_by(Theme.id)
+            rows = list((await session.execute(query)).tuples())
+            written = await read_written(session)
             return [
                 ThemeRow(
                     id=i,
                     label=shown(own, label),
                     generated_label=None if own is None else label,
+                    title_by=written_by(written.get(theme_key(i), []), label, own),
                     summary=s,
                     user_problem=p,
                     user_problems=ps,
                     first_run_id=r,
                 )
-                for i, label, own, s, p, ps, r in rows.tuples()
+                for i, label, own, s, p, ps, r in rows
             ]
 
     async def members(self) -> list[MemberRow]:
@@ -465,13 +479,15 @@ class SqlCatalogReader:
             .order_by(CustomerRequest.id)
         )
         async with self._sessions() as session:
-            rows = (await session.execute(query)).tuples()
+            rows = list((await session.execute(query)).tuples())
+            written = await read_written(session)
             return [
                 RequestRow.model_validate(
                     {
                         "id": i,
                         "title": shown(own, title),
                         "generated_title": None if own is None else title,
+                        "title_by": written_by(written.get(request_key(i), []), title, own),
                         "description": d,
                         "kind": k,
                         "status": s,
@@ -492,7 +508,7 @@ class SqlCatalogReader:
 
     async def needs_of_request(self, request_id: int) -> list[NeedView]:
         async with self._sessions() as session:
-            return await need_views(session, request_ids=[request_id])
+            return await need_views(session, request_ids=[request_id], written=await read_written(session))
 
 
 def get_catalog_reader() -> CatalogReader:

@@ -9,6 +9,7 @@ import { api } from "@/lib/api";
 import { isSection, keyTypeOf, refLabel, type Ref } from "@/lib/assistant";
 import type { Dictionary } from "@/lib/i18n/fr";
 import { DICTIONARIES, formatDate, type Locale } from "@/lib/i18n/locale";
+import { titleByPo } from "@/lib/written-by";
 import { formatKey } from "@/lib/keys";
 import { AiText, PoChip } from "./ai";
 import { useTriage } from "./bug-triage";
@@ -162,7 +163,7 @@ function RequestCard({ id, t }: { id: number; t: Dictionary }) {
       <Head value={value}>
         <RequestKindBadge kind={request.kind} bug={triage?.get(id)} t={t} />
       </Head>
-      <Title text={request.title} po={request.generated_title != null} target={formatKey("request", id)} />
+      <Title text={request.title} po={titleByPo(request)} target={formatKey("request", id)} />
       <p className="flex flex-col gap-0.5 text-muted-foreground">
         <RequestBacklogState request={request} t={t} />
         <span>
@@ -187,7 +188,7 @@ function ThemeCard({ id, t }: { id: number; t: Dictionary }) {
   return (
     <>
       <Head value={value}>{theme.trend.spike && <SignalBadge signal="attention">{t.themes.rising}</SignalBadge>}</Head>
-      <Title text={theme.label} po={theme.generated_label != null} target={formatKey("theme", id)} />
+      <Title text={theme.label} po={titleByPo(theme)} target={formatKey("theme", id)} />
       <p className="text-muted-foreground">{t.themes.volume(theme.size, theme.accounts)}</p>
     </>
   );

@@ -35,6 +35,7 @@ import { api, type FeedbackFilter } from "@/lib/api";
 import type { Dictionary } from "@/lib/i18n/fr";
 import { DICTIONARIES, formatDate, type Locale } from "@/lib/i18n/locale";
 import { formatKey } from "@/lib/keys";
+import { titleByPo } from "@/lib/written-by";
 import { EVIDENCE_PAGE_SIZE, requestPath, useRequestDetail, useStoryDetail, useThemeDetail } from "@/lib/objects";
 import type { FeedbackItem, GeneratedBy, Quote } from "@/lib/product";
 import { cn } from "@/lib/utils";
@@ -622,9 +623,9 @@ function useViewTitle(view: SheetView, lens: string | null): { text: string; po:
   const theme = useThemeDetail(view.kind === "theme" ? view.id : null);
   const request = useRequestDetail(view.kind === "request" ? view.id : null, lens);
   const story = useStoryDetail(view.kind === "story" ? view.id : null);
-  if (view.kind === "theme" && theme.data) return { text: theme.data.label, po: theme.data.generated_label != null };
+  if (view.kind === "theme" && theme.data) return { text: theme.data.label, po: titleByPo(theme.data) };
   if (view.kind === "request" && request.data) {
-    return { text: request.data.title, po: request.data.generated_title != null };
+    return { text: request.data.title, po: titleByPo(request.data) };
   }
   if (view.kind === "story" && story.data) return { text: story.data.story.title, po: false };
   return null;

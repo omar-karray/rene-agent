@@ -5,6 +5,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError } from "@/lib/api";
 import { DICTIONARIES } from "@/lib/i18n/locale";
 import { useThemeDetail } from "@/lib/objects";
+import { titleByPo } from "@/lib/written-by";
 import { AiBlock, AiChip } from "../../../_components/ai";
 import { useTriage } from "../../../_components/bug-triage";
 import { ChangeHistory, NamedHeading } from "../../../_components/changes";
@@ -62,7 +63,7 @@ export function ThemeScreen({ id }: { id: string }) {
           </p>
           {/* Named by the model (name_themes), French in both locales: its thin violet rule. The label is the PO's
               own once she renames it (ADR-063): plain, marked, the generated one beside it. */}
-          <NamedHeading type="theme" id={theme.id} shown={theme.label} generated={theme.generated_label}>
+          <NamedHeading type="theme" id={theme.id} shown={theme.label} generated={theme.generated_label} byPo={titleByPo(theme)}>
             <AiBlock>
               <p className="text-muted-foreground">{theme.summary}</p>
             </AiBlock>

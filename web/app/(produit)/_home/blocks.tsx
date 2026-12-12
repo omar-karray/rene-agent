@@ -8,12 +8,14 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { bugsToHandle, DASHBOARD_LINKS, risingThemes, storiesToReview } from "@/lib/dashboard";
 import type { BugNews } from "@/lib/home";
 import type { Dictionary } from "@/lib/i18n/fr";
+import { formatKey } from "@/lib/keys";
 import type { StoryListItem, Theme } from "@/lib/product";
+import { titleByPo } from "@/lib/written-by";
 import { useStories } from "@/lib/objects";
 import { cn } from "@/lib/utils";
 import { Sparkline } from "../analyse/sparkline";
 import { AiText } from "../_components/ai";
-import { useThemes } from "../_components/catalog";
+import { useRefName, useThemes } from "../_components/catalog";
 import { ErrorNote } from "../_components/error-note";
 import { PanelLink, type SheetView } from "../_components/feedback-sheet";
 import { SIGNAL_TEXT, SignalBadge } from "../_components/status";
@@ -166,6 +168,7 @@ export function BugsBlock({ bugs, t }: { bugs: readonly BugNews[] | undefined; t
 /** Severity, then René's title over its key and what changed since the last visit; the accounts it touches. */
 function BugLine({ bug, t }: { bug: BugNews; t: Dictionary }) {
   const d = t.dashboard.bugs;
+  const by = useRefName({ type: "request", id: bug.request_id }); // who wrote its title, from the catalogue
   return (
     <Line to={{ kind: "request", id: bug.request_id }}>
       <span className="flex w-10 shrink-0">
@@ -175,7 +178,9 @@ function BugLine({ bug, t }: { bug: BugNews; t: Dictionary }) {
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="truncate font-medium">
-          <AiText lang="fr">{bug.title}</AiText>
+          <AiText lang="fr" po={by.byPo ?? false} live={{ target: formatKey("request", bug.request_id) }}>
+            {bug.title}
+          </AiText>
         </span>
         <span className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
           <ObjectKey type="request" id={bug.request_id} className="shrink-0 whitespace-nowrap" />
@@ -240,7 +245,7 @@ function ThemeLine({ theme, t }: { theme: Theme; t: Dictionary }) {
   return (
     <Line to={{ kind: "theme", id: theme.id }} label={t.objects.panel.openTheme(theme.label)}>
       <span className="min-w-0 flex-1 truncate font-medium">
-        <AiText lang="fr" po={theme.generated_label != null}>
+        <AiText lang="fr" po={titleByPo(theme)} live={{ target: formatKey("theme", theme.id) }}>
           {theme.label}
         </AiText>
       </span>
@@ -302,7 +307,9 @@ function StoryLine({ story, t }: { story: StoryListItem; t: Dictionary }) {
     <Line to={{ kind: "story", id: story.story_id }}>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="truncate font-medium">
-          <AiText lang="fr">{story.title}</AiText>
+          <AiText lang="fr" live={{ target: formatKey("story", story.story_id) }}>
+            {story.title}
+          </AiText>
         </span>
         <span className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
           <ObjectKey type="story" id={story.story_id} className="shrink-0 whitespace-nowrap" />

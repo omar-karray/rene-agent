@@ -7,6 +7,7 @@ import type { Dictionary } from "@/lib/i18n/fr";
 import type { CustomerRequest } from "@/lib/product";
 import { cn } from "@/lib/utils";
 import { formatKey } from "@/lib/keys";
+import { titleByPo } from "@/lib/written-by";
 import type { RowPhase } from "@/lib/live-changes";
 import { AiBlock, AiText } from "../_components/ai";
 import { PanelLink } from "../_components/feedback-sheet";
@@ -187,7 +188,7 @@ function RequestCard({
             aria-label={t.objects.panel.openRequest(request.title)}
             className="rounded underline-offset-4 outline-none after:absolute after:inset-0 after:rounded-xl after:content-[''] hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
           >
-            <AiText lang="fr" po={request.generated_title != null} live={{ target: key }}>
+            <AiText lang="fr" po={titleByPo(request)} live={{ target: key }}>
               {request.title}
             </AiText>
           </PanelLink>

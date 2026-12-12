@@ -65,6 +65,45 @@ export function pillPos(wanted: Point | null, size: Size, viewport: Viewport, sh
 }
 
 /**
+ * What a pill covers of the page's bottom edge, for the sticky bars and panel feet to keep clear of it (px, from the
+ * viewport's edges): `start` / `end`, the room to leave on the side it sits (its far edge plus a gap), `block`, its
+ * height from the bottom (plus the gap). A pill moved up the screen, away from the bottom band, covers no bar: zero.
+ */
+export type LauncherSafe = { start: number; end: number; block: number };
+export const NO_LAUNCHER: LauncherSafe = { start: 0, end: 0, block: 0 };
+/** A pill whose bottom is this close to the viewport's sits over the bottom bars. */
+export const BOTTOM_BAND = 72;
+/** The room kept between the pill and what clears it. */
+export const SAFE_GAP = 12;
+
+export function launcherSafe(pill: Rect, viewport: Viewport): LauncherSafe {
+  const bottom = pill.y + pill.height;
+  if (viewport.height - bottom > BOTTOM_BAND) return NO_LAUNCHER;
+  const block = Math.ceil(viewport.height - pill.y + SAFE_GAP);
+  const left = pill.x + pill.width / 2 < viewport.width / 2;
+  return left
+    ? { start: Math.ceil(pill.x + pill.width + SAFE_GAP), end: 0, block }
+    : { start: 0, end: Math.ceil(viewport.width - pill.x + SAFE_GAP), block };
+}
+
+/** The room one bar or panel foot must leave on each side so the pill covers none of it (px; 0: it does not). */
+export type Clearance = { start: number; end: number };
+
+/**
+ * What `bar` (its rectangle on screen) must keep clear of the pill: nothing when they do not overlap; else, on the
+ * side the pill sits on (by their centres), from the bar's edge to the pill's far edge plus the gap. Its own padding
+ * never moves its rectangle, so applying it does not change the answer.
+ */
+export function clearance(bar: Rect, pill: Rect): Clearance {
+  const across = bar.x < pill.x + pill.width && bar.x + bar.width > pill.x;
+  const down = bar.y < pill.y + pill.height && bar.y + bar.height > pill.y;
+  if (!across || !down) return { start: 0, end: 0 };
+  return pill.x + pill.width / 2 <= bar.x + bar.width / 2
+    ? { start: Math.ceil(pill.x + pill.width + SAFE_GAP - bar.x), end: 0 }
+    : { start: 0, end: Math.ceil(bar.x + bar.width - pill.x + SAFE_GAP) };
+}
+
+/**
  * Where a window of this size opens from the pill. On each axis, the pill's place between the two edges (0 at the
  * left or top, 1 at the right or bottom) picks the window's point that lands on the pill's same point: at the left
  * edge the left edges meet, at the right edge the right edges meet, in between it is proportional. So the window

@@ -12,7 +12,7 @@ from typing import Any
 from pydantic import BaseModel
 
 from app.domain.needs import NeedFacts, is_mixed
-from app.domain.vocabulary import NeedKind, Resolution
+from app.domain.vocabulary import NeedKind, Resolution, WrittenBy
 
 
 class NeedView(BaseModel):
@@ -20,7 +20,11 @@ class NeedView(BaseModel):
     feedback_id: int
     position: int
     kind: NeedKind
-    statement: str  # René's words (AI-written: the violet of the UI)
+    # René's words (AI-written: the violet of the UI). The screens' readers (`need_views(written=…)`) give the
+    # sentence shown instead (the PO's correction first, as the feed does) and who wrote it (`statement_by`,
+    # `changes/written_by.py`; None: the analysis's own).
+    statement: str
+    statement_by: WrittenBy | None = None
     quotes: list[str]  # the customer's own words, verbatim
     module: str | None
     request_id: int | None  # the request it backs; None while open, or answered by the documentation

@@ -22,7 +22,8 @@ import type { Dictionary } from "@/lib/i18n/fr";
 import type { Locale } from "@/lib/i18n/locale";
 import type { FeedbackDetail, NeedView } from "@/lib/product";
 import { cn } from "@/lib/utils";
-import { AiChip } from "./ai";
+import { statementByPo } from "@/lib/written-by";
+import { AiChip, PoMark } from "./ai";
 import { FeedbackBacklogRefs, NeedRoute, RequestRoute, type FluxBacklog } from "./feedback-route";
 import { PanelChip } from "./object-chip";
 
@@ -325,7 +326,12 @@ function NeedCard({
     <EvidenceItem
       n={i + 1}
       lang="fr"
-      statement={<Typed text={need.statement} shown={shown(statementField(i))} />}
+      statement={
+        <>
+          {statementByPo(need) && <PoMark className="mr-1 -mt-0.5" title={t.ai.rewordedByYou} />}
+          <Typed text={need.statement} shown={shown(statementField(i))} />
+        </>
+      }
       quote={
         first && (
           <span className="flex flex-col gap-1" lang="fr">

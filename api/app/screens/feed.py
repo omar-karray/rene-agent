@@ -84,8 +84,10 @@ from app.backlog.links import BacklogIndex, BacklogRef, LinkReader, get_link_rea
 from app.backlog.routes import get_snapshot_cache
 from app.backlog.snapshot import PLANE_WAIT_S, SnapshotCache
 from app.changes.shown import request_title, theme_label
+from app.changes.written_by import Written, read_written, written_by
 from app.db.models import Account, CustomerRequest, Evidence, Feedback, FeedbackNeed, Theme, feedback_theme
 from app.db.session import get_sessionmaker
+from app.domain.changes import need_key, shown
 from app.domain.needs import NeedFacts, feedback_kinds, is_mixed
 from app.domain.vocabulary import (
     ANALYSIS_STATES,
@@ -100,6 +102,7 @@ from app.domain.vocabulary import (
     NeedStatus,
     Resolution,
     Segment,
+    WrittenBy,
 )
 from app.prioritization.rules.scoring import sentiment_class
 from app.screens.catalog import Now, Rules, excerpt
@@ -134,6 +137,7 @@ class NeedRow(_Row):
     position: int  # its place in the reading, from 0
     kind: NeedKind
     statement: str  # the PO's sentence when they corrected it (`po_statement`), else René's
+    statement_by: WrittenBy | None = None  # who wrote it (`changes/written_by.py`); None: the analysis's own
     resolution: Resolution | None  # grounding's verdict; None: not grounded yet
     later: bool  # « Plus tard » (`later_at`)
     excluded: bool  # « Sans suite » (`excluded_at`)
@@ -279,6 +283,7 @@ class FeedNeed(BaseModel):
 
     position: int  # from 0, in reading order
     statement: str
+    statement_by: WrittenBy | None = None  # « rene », « po », None: the analysis's own words
     state: NeedStatus
     resolution: Resolution | None
     request: RequestLink | None  # set exactly when `state` is `placed`
@@ -361,6 +366,7 @@ def feed_need(need: NeedRow) -> FeedNeed:
     return FeedNeed(
         position=need.position,
         statement=need.statement,
+        statement_by=need.statement_by,
         state=need_status(standing),
         resolution=need.resolution,
         request=need.request,
@@ -748,7 +754,9 @@ def feed_needs_query(ids: Sequence[int]) -> Select[*tuple[Any, ...]]:
             FeedbackNeed.feedback_id,
             FeedbackNeed.position,
             FeedbackNeed.kind,
-            func.coalesce(FeedbackNeed.po_statement, FeedbackNeed.statement),  # the PO's words, if theirs
+            FeedbackNeed.id,
+            FeedbackNeed.statement,
+            FeedbackNeed.po_statement,  # the PO's words, shown in place of René's when set
             FeedbackNeed.resolution,
             FeedbackNeed.later_at.is_not(None),
             FeedbackNeed.excluded_at.is_not(None),
@@ -762,11 +770,14 @@ def feed_needs_query(ids: Sequence[int]) -> Select[*tuple[Any, ...]]:
     )
 
 
-def need_rows(rows: Iterable[Sequence[Any]]) -> dict[int, tuple[NeedRow, ...]]:
-    """`feed_needs_query`'s rows, by feedback, in its order. The columns' StrEnums are read as their values
-    (their CHECKs hold the vocabulary)."""
+def need_rows(
+    rows: Iterable[Sequence[Any]], written: Mapping[str, list[Written]] | None = None
+) -> dict[int, tuple[NeedRow, ...]]:
+    """`feed_needs_query`'s rows, by feedback, in its order: each sentence as shown (the PO's first) and who
+    wrote it (`written`, the change log's words; None: not read). The columns' StrEnums are read as their
+    values (their CHECKs hold the vocabulary)."""
     found: dict[int, list[NeedRow]] = defaultdict(list)
-    for fid, position, kind, statement, resolution, later, excluded, rid, title, rkind in rows:
+    for fid, position, kind, nid, generated, own, resolution, later, excluded, rid, title, rkind in rows:
         link = {"id": rid, "title": title, "kind": str(rkind)}
         request = None if rid is None else RequestLink.model_validate(link)
         found[fid].append(
@@ -774,7 +785,10 @@ def need_rows(rows: Iterable[Sequence[Any]]) -> dict[int, tuple[NeedRow, ...]]:
                 {
                     "position": position,
                     "kind": str(kind),
-                    "statement": statement,
+                    "statement": shown(own, generated),
+                    "statement_by": None
+                    if written is None
+                    else written_by(written.get(need_key(nid), []), generated, own),
                     "resolution": None if resolution is None else str(resolution),
                     "later": bool(later),
                     "excluded": bool(excluded),
@@ -786,7 +800,8 @@ def need_rows(rows: Iterable[Sequence[Any]]) -> dict[int, tuple[NeedRow, ...]]:
 
 
 async def _needs_of(session: AsyncSession, ids: Sequence[int]) -> dict[int, tuple[NeedRow, ...]]:
-    return need_rows((await session.execute(feed_needs_query(ids))).all())
+    rows = (await session.execute(feed_needs_query(ids))).all()
+    return need_rows(rows, await read_written(session))  # who wrote each sentence: one query for the page
 
 
 def get_feed_reader() -> FeedReader:

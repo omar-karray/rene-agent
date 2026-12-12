@@ -67,6 +67,9 @@ ProposalStatus = Literal["waiting", "applied", "rejected", "stale", "done", "rep
 # Who made a change, and through what: the PO (on a screen, or by accepting René's proposal in the chat), René
 # (never alone: always a proposal the PO accepted), or the automated pipeline (a run).
 ChangeActor = Literal["po", "rene", "pipeline"]
+# Who wrote the words shown (a title, a label, a need's statement), derived from the change log
+# (`changes/written_by.py`); None beside it: the analysis's own words.
+WrittenBy = Literal["rene", "po"]
 ChangeVia = Literal["chat", "screen", "run"]
 BenchMode = Literal["alone", "conversation"]
 BenchStatus = Literal["running", "done", "failed", "stopped"]

@@ -38,6 +38,7 @@ import type { Dictionary } from "@/lib/i18n/fr";
 import { DICTIONARIES } from "@/lib/i18n/locale";
 import { formatKey } from "@/lib/keys";
 import type { RequestNeed } from "@/lib/product";
+import { statementByPo } from "@/lib/written-by";
 import { AiText } from "./ai";
 import { useRequests, useThemes } from "./catalog";
 import { ErrorNote } from "./error-note";
@@ -419,7 +420,9 @@ export function RequestNeeds({
                   {need.flagged ? (
                     <span className="text-xs text-muted-foreground">{n.flagged}</span>
                   ) : (
-                    <AiText lang="fr">{need.statement}</AiText>
+                    <AiText lang="fr" po={statementByPo(need)} poTitle={t.ai.rewordedByYou}>
+                      {need.statement}
+                    </AiText>
                   )}
                 </span>
                 <Button variant="ghost" size="xs" onClick={() => setPlacing(need)} aria-label={n.placeLabel(key)}>

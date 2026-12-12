@@ -19,7 +19,7 @@ Customer words (the quotes) are returned as data; nothing here calls a model.
 """
 
 from collections import defaultdict
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from typing import Any, cast
 
 from sqlalchemy import ColumnElement, Select, and_, case, func, literal, or_, select, union
@@ -27,7 +27,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql.expression import Subquery
 
 from app.analysis.views import NeedView, cited_sections, grounding_reason
+from app.changes.written_by import Written, written_by
 from app.db.models import Account, CustomerRequest, Evidence, Feedback, FeedbackNeed, RequestKind
+from app.domain.changes import shown
+from app.domain.keys import format_key
 from app.domain.needs import ANSWERED, FEEDBACK_KIND_OF_NEED, NeedFacts
 from app.domain.vocabulary import REQUESTABLE, FeedbackKind, NeedKind, Resolution
 
@@ -163,14 +166,19 @@ def evidence_kind_sql(counts: Subquery) -> ColumnElement[Any]:
     )
 
 
-def _need_view(row: Any) -> NeedView:
+def _need_view(row: Any, written: Mapping[str, list[Written]] | None = None) -> NeedView:
+    statement, by = row.statement, None
+    if written is not None:  # the screens' read: the sentence shown (the PO's first), who wrote it
+        statement = shown(row.po_statement, row.statement)
+        by = written_by(written.get(format_key("need", row.id), []), row.statement, row.po_statement)
     return NeedView.model_validate(
         {
             "id": row.id,
             "feedback_id": row.feedback_id,
             "position": row.position,
             "kind": str(row.kind),
-            "statement": row.statement,
+            "statement": statement,
+            "statement_by": by,
             "quotes": list(row.quotes or []),
             "module": row.module,
             "request_id": row.request_id,
@@ -187,9 +195,11 @@ async def need_views(
     *,
     feedback_ids: Collection[int] | None = None,
     request_ids: Collection[int] | None = None,
+    written: Mapping[str, list[Written]] | None = None,
 ) -> list[NeedView]:
     """The needs of these feedback, or placed in these requests (both: either), by feedback then position.
-    Neither given: none (the reader is always bounded by what the PO opened)."""
+    Neither given: none (the reader is always bounded by what the PO opened). `written` (the change log's
+    words, `changes/written_by.read_written`): the screens' read, with the PO's sentence and its writer."""
     wanted = []
     if feedback_ids:
         wanted.append(FeedbackNeed.feedback_id.in_(sorted(feedback_ids)))
@@ -204,6 +214,7 @@ async def need_views(
             FeedbackNeed.position,
             FeedbackNeed.kind,
             FeedbackNeed.statement,
+            FeedbackNeed.po_statement,
             FeedbackNeed.quotes,
             FeedbackNeed.module,
             FeedbackNeed.request_id,
@@ -215,7 +226,7 @@ async def need_views(
         .where(or_(*wanted))
         .order_by(FeedbackNeed.feedback_id, FeedbackNeed.position)
     )
-    return [_need_view(row) for row in (await session.execute(query)).all()]
+    return [_need_view(row, written) for row in (await session.execute(query)).all()]
 
 
 def own_kind(kind: Any) -> FeedbackKind | None:

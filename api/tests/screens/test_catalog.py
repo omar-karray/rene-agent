@@ -111,7 +111,14 @@ def test_each_theme_carries_its_request_and_its_plane_ref(reader: FakeReader) ->
     body = themes()
 
     assert [{k: v for k, v in r.items() if k != "generated_by"} for r in body[0]["requests"]] == [
-        {"id": 1, "title": "Demande 1", "kind": "feature", "status": "matched", "matched_ref": "CAD-7"}
+        {
+            "id": 1,
+            "title": "Demande 1",
+            "title_by": None,
+            "kind": "feature",
+            "status": "matched",
+            "matched_ref": "CAD-7",
+        }
     ]
     assert [r["kind"] for r in body[1]["requests"]] == ["bug"]
     assert body[2]["requests"] == []
@@ -145,6 +152,7 @@ def test_the_list_holds_every_request_with_its_kind(reader: FakeReader) -> None:
         "id": 3,
         "title": "Demande 3",
         "generated_title": None,  # the PO has not set her own title
+        "title_by": None,  # the analysis's own title: no change
         "description": "Description.",
         "kind": "feature",
         "status": "new",
@@ -271,3 +279,18 @@ def test_matched_ref_falls_back_to_the_item_id() -> None:
 def test_an_excerpt_is_cut_on_a_word() -> None:
     assert excerpt("  court\n texte ") == "court texte"
     assert excerpt("un deux trois", limit=8) == "un deux…"
+
+
+def test_who_wrote_a_title_is_served_with_it(reader: FakeReader) -> None:
+    """René's accepted rename stands in the PO's column: `title_by` says whose words they are (rene), beside a
+    title the PO typed (po); the theme card's request link says it too."""
+    reader.request_rows = [
+        request_row(1, 1, title="Exporter vers la compta", generated_title="Demande 1", title_by="rene"),
+        request_row(2, 2, title="Mon titre", generated_title="Demande 2", title_by="po"),
+    ]
+
+    listed = {r["id"]: r for r in TestClient(app).get("/requests").json()}
+    by_theme = {t["id"]: t for t in themes()}
+
+    assert (listed[1]["title_by"], listed[2]["title_by"]) == ("rene", "po")
+    assert by_theme[1]["requests"][0]["title_by"] == "rene"

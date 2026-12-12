@@ -18,6 +18,7 @@ import {
   remember,
   rewriteView,
   SETTLE_MS,
+  sheetKey,
   startRewrite,
   stepRewrite,
   type LiveEntry,
@@ -329,11 +330,14 @@ test("FLIP: each row's shift from its old top", () => {
   assert.deepEqual([...shifts], [["a", -40], ["b", 40]]);
 });
 
-test("a story heard: drafted comes in typed by René, deleted goes, edited is the PO's; a bug's sheet is not a story row", () => {
+test("a story heard: drafted comes in typed by René, deleted goes, edited is the PO's; a bug's sheet plays as its sheet", () => {
   const drafted = draftsOfHeard(heard({ type: "story.drafted", refs: ["US-14", "REQ-208"], operation: null }))[0];
   assert.deepEqual([drafted.kind, drafted.keys[0], drafted.writer, drafted.before], ["added", "US-14", "rene", ""]);
   assert.equal(draftsOfHeard(heard({ type: "story.deleted", refs: ["US-14"], operation: null }))[0].kind, "removed");
   assert.equal(draftsOfHeard(heard({ type: "story.edited", refs: ["US-14"], operation: null }))[0].writer, "po");
-  assert.deepEqual(draftsOfHeard(heard({ type: "story.drafted", refs: ["REQ-263"], operation: null, kind: "bug" })), []);
+  const sheet = draftsOfHeard(heard({ type: "story.drafted", refs: ["REQ-263"], operation: null, kind: "bug" }))[0];
+  assert.deepEqual([sheet.keys, sheet.writer], [[sheetKey("REQ-263")], "rene"]); // never the request's own title
+  const edited = draftsOfHeard(heard({ type: "story.edited", refs: ["REQ-263"], operation: null, kind: "bug" }))[0];
+  assert.deepEqual([edited.keys[0], edited.writer, edited.kind], ["REQ-263/sheet", "po", "rewrite"]);
   assert.deepEqual(draftsOfHeard(heard({ type: "story.pushed", refs: ["US-14"], operation: null })), []);
 });

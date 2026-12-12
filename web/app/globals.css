@@ -324,6 +324,17 @@ html[data-locale-pending] .product-shell {
   }
 }
 
+/*
+ * Keeps clear of the assistant's launcher pill (chat/geometry.ts `publishLauncher`): every sticky bottom bar and panel
+ * foot carries it, in place of its inline padding. `--clear-pad` is its own padding (1rem by default; `[--clear-pad:0]`
+ * for a foot with none); where the pill covers it, the side it sits on widens to the pill's far edge (`--clear-start` /
+ * `--clear-end`, set on the element). Docked, open or gone, both are zero.
+ */
+@utility launcher-clear {
+  padding-inline-start: max(var(--clear-pad, 1rem), var(--clear-start, 0px));
+  padding-inline-end: max(var(--clear-pad, 1rem), var(--clear-end, 0px));
+}
+
 /* Rendered Markdown (console: docs, journal, tasks). `.md` = block, `.md-inline` = one line of inline Markdown. */
 @layer components {
   .md {

@@ -29,6 +29,7 @@ import {
   clampDock,
   clampPos,
   DOCK_MIN,
+  followLauncher,
   PILL_FALLBACK,
   pillPos,
   resizeRect,
@@ -384,6 +385,12 @@ function Launcher({ t, size, onSize }: { t: Dictionary; size: Size; onSize: (siz
     observer.observe(el);
     return () => observer.disconnect();
   }, [launcher, onSize]);
+  // Its footprint, for the sticky bars and panel feet to keep clear of it (geometry.ts, `followLauncher`).
+  const placed = chat?.prefs.pill ?? null;
+  useLayoutEffect(() => {
+    const el = launcher?.current;
+    return el ? followLauncher(el, view) : undefined;
+  }, [launcher, view, placed, size, sheetOpen]);
   if (!chat || !launcher) return null;
   const { assistant, unread, prefs } = chat;
   const running = assistant.running;

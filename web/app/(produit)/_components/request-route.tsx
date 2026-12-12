@@ -6,6 +6,7 @@ import { ReneIcon } from "@/components/kit/rene-mark";
 import { ObjectKey } from "@/components/object-key";
 import { Button } from "@/components/ui/button";
 import type { Dictionary } from "@/lib/i18n/fr";
+import { formatKey } from "@/lib/keys";
 import type { PlanPlace } from "@/lib/plan";
 import { STORY_TONE, backlogLine } from "@/lib/object-panels";
 import type { RequestDetail } from "@/lib/product";
@@ -129,7 +130,7 @@ function Stories({ request, t }: { request: RequestDetail; t: Dictionary }) {
             <Tag tone={STORY_TONE[state]} className="self-center">
               {t.stories.state[state]}
             </Tag>
-            <AiText lang="fr" className="min-w-0">
+            <AiText lang="fr" className="min-w-0" live={{ target: formatKey("story", story.story_id) }}>
               {story.title}
             </AiText>
             {story.plane && story.plane.id !== named && <PlaneRef item={story.plane} t={t} className="text-xs" />}

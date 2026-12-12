@@ -1159,6 +1159,7 @@ export const fr = {
     you: "Vous",
     renamedByYou: "Renommé par vous",
     changedByYou: "Modifié par vous",
+    rewordedByYou: "Reformulé par vous",
     providers: { local: "Serveur auto-hébergé", mistral: "Mistral (cloud)" } as Record<string, string>,
     /** Where a model runs, in a model menu: « Mac mini », « Mistral · small ». The API's label wins (`hostName`). */
     hosts: { local: "Mac mini", mistral: "Mistral" },
