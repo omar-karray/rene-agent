@@ -18,11 +18,10 @@ import {
   type Revealed,
   type RevealedNeed,
 } from "@/lib/feedback-panel";
-import { GUIDED_KEY, GUIDED_READING_KEY } from "@/lib/guided";
+import { analyseCommand, GUIDED_KEY, GUIDED_READING_KEY } from "@/lib/guided";
 import { formatKey } from "@/lib/keys";
 import { DEFAULT_RATE } from "@/lib/reveal";
 import { useRunTrace } from "@/lib/run-trace";
-import { analyseCommand } from "@/lib/sample";
 import { useChat } from "./chat/chat-context";
 import { useReducedMotion } from "./chat/use-reveal";
 

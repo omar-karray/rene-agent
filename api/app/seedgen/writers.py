@@ -21,7 +21,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.core.llm import Check, ProviderConfig, Structured
 from app.core.prompts import load_prompt
-from app.domain.vocabulary import Segment
+from app.domain.vocabulary import FeedbackKind, Segment
 from app.seed.world import segment_of
 from app.seedgen.batch import GenContact
 from app.seedgen.canon import Canon
@@ -43,6 +43,10 @@ class StructuredLLM(Protocol):
     async def structured[T: BaseModel](
         self, schema: type[T], messages: Sequence[BaseMessage], *, check: Check[T] | None = None
     ) -> Structured[T]: ...
+
+    def outgoing(self, messages: Sequence[BaseMessage]) -> list[BaseMessage]:
+        """The messages as `structured` sends them (after the run's guard): the preview's text."""
+        ...
 
 
 class _Frozen(BaseModel):
@@ -358,11 +362,17 @@ def draft_check(slot: Slot, context: SlotContext, *, invents_author: bool) -> Ch
 
 def expected_outcome(slot: Slot, backlog_match: str | None) -> str:
     """The outcome René should reach, by code from the slot: the same values as the frozen dataset's."""
-    if slot.injection:
+    return outcome_for(slot.kind, injection=slot.injection, backlog_match=backlog_match)
+
+
+def outcome_for(kind: FeedbackKind, *, injection: bool = False, backlog_match: str | None = None) -> str:
+    """The outcome the assistant should reach for an item of `kind` (`expected_outcome`, a tester's
+    written feedback)."""
+    if injection:
         return "injection"
-    if slot.kind == "bug":
+    if kind == "bug":
         return "bug_triage"
-    if slot.kind in ("question", "praise", "churn_risk"):
+    if kind in ("question", "praise", "churn_risk"):
         return "noise"
     return f"match:{backlog_match}" if backlog_match else "new_feature"
 

@@ -68,7 +68,8 @@ export function AnalysisRunPanel({ analysis, locale, t }: { analysis: AnalysisRu
   );
 }
 
-function analysisOutcome(summary: RunSummary, lost: boolean, t: Dictionary): RunOutcome {
+/** How an analysis run is going, in the PO's words (Analyse's panel, Flux's « Recevoir un retour client »). */
+export function analysisOutcome(summary: RunSummary, lost: boolean, t: Dictionary): RunOutcome {
   const a = t.analysisRun;
   const end = summary.end;
   if (end?.type === "error") return { tone: "bad", text: a.failed };

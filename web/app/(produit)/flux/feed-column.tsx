@@ -18,9 +18,8 @@ import {
   toAnalyse,
   toggleChecked,
 } from "@/lib/flux-inbox";
-import { GUIDED_READING_KEY } from "@/lib/guided";
+import { analyseCommand, GUIDED_READING_KEY } from "@/lib/guided";
 import { formatKey } from "@/lib/keys";
-import { analyseCommand } from "@/lib/sample";
 import { cn } from "@/lib/utils";
 import { Pane } from "@/components/workspace/pane";
 import { useMediaQuery } from "@/lib/layout-store";

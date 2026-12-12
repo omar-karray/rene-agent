@@ -18,7 +18,17 @@ import type { CardAnswer, GuidedStart, GuidedView } from "./guided";
 import { formatKey } from "./keys";
 import { parseHealth, type HealthReport, type LlmHealth, type StorageBackend, type StorageHealth } from "./health";
 import type { PlanView, PreviewRequest, PreviewView, RationaleView } from "./plan";
-import type { SampleView } from "./sample";
+import {
+  previewQuery,
+  writeBody,
+  type After,
+  type GeneratorModel,
+  type SampleOptions,
+  type SamplePreview,
+  type SampleSettings,
+  type SampleView,
+  type WriteDraft,
+} from "./sample";
 import type { SheetAction, SheetDeletion, SheetEdit, SheetListItem, SheetOutcome, SheetView } from "./bugs";
 import type {
   BatchReport,
@@ -237,10 +247,24 @@ export const api = {
 
   /** « Recevoir un retour client » (ADR-109): the flow, one at a time for the whole API; no model call. */
   sample: () => request<SampleView>("/flux/sample"),
-  /** The generator writes one feedback (another one from the review: « Régénérer »). 409 busy, 503 no cloud model. */
-  startSample: () => request<SampleView>("/flux/sample", { method: "POST" }),
-  /** « Valider et envoyer »: the PO's text, then the delivery and the read, in the background. 409, 422. */
-  sendSample: (text: string) => request<SampleView>("/flux/sample/send", jsonBody("POST", { text })),
+  /** The modal's options: the models offered (verified for JSON), today's default, a first draw, « Écrire »'s lists. */
+  sampleOptions: () => request<SampleOptions>("/flux/sample/options"),
+  /** « Tirer à nouveau »: other settings, drawn by code. */
+  drawSample: () => request<SampleSettings>("/flux/sample/draw"),
+  /** « Ce qui est envoyé au modèle »: the planned item and the prompt as the call sends it; no model call. 422, 503. */
+  previewSample: (settings: SampleSettings, model: GeneratorModel) =>
+    request<SamplePreview>(`/flux/sample/preview?${previewQuery(settings, model)}`),
+  /** « Générer » (« Régénérer » from the review): the generator writes it on the chosen model. 409 busy, 503 no model. */
+  startSample: (settings: SampleSettings, model: GeneratorModel) =>
+    request<SampleView>(
+      "/flux/sample",
+      jsonBody("POST", { settings, provider: model.provider, model: model.model }),
+    ),
+  /** « Écrire »: the tester's own feedback goes to the same review; no model. 409 busy, 422 refused. */
+  writeSample: (draft: WriteDraft) => request<SampleView>("/flux/sample/write", jsonBody("POST", writeBody(draft))),
+  /** « Valider et envoyer »: the text, then the delivery, the read and, with `analyse`, the analysis. 409, 422. */
+  sendSample: (text: string, after: After) =>
+    request<SampleView>("/flux/sample/send", jsonBody("POST", { text, after })),
   /** « Annuler »: nothing is sent. */
   cancelSample: () => request<SampleView>("/flux/sample", { method: "DELETE" }),
 

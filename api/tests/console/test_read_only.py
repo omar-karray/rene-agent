@@ -58,9 +58,13 @@ OPEN: dict[tuple[str, str], str] = {
     # Flux's « Recevoir un retour client » (ADR-109): fictional data only, through the generator's own
     # functions (whose console routes stay an admin's); one flow at a time for the whole API.
     ("POST", "/flux/sample"): (
-        "product: one fictional feedback for the PO to analyse with René; one at a time"
+        "product: one fictional feedback written by the generator, for testing René; one at a time"
     ),
-    ("POST", "/flux/sample/send"): "product: the PO's reviewed fictional feedback, sent; one at a time",
+    ("POST", "/flux/sample/write"): "product: the tester's own fictional feedback, no model; one at a time",
+    ("POST", "/flux/sample/send"): (
+        "product: the reviewed fictional feedback, sent; then left unread or analysed (the analysis "
+        "starter's own refusals); one at a time"
+    ),
     ("DELETE", "/flux/sample"): "product: the PO's fictional feedback discarded, nothing sent",
     # Flux as the PO's inbox: a person marks what they opened, for themself only (`feedback_seen`)
     ("PUT", "/feed/seen"): "product: the reader's own « ouvert » marks, no change to the analysis",

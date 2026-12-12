@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  analyseCommand,
   askChoices,
   askLine,
   askOpen,
@@ -562,4 +563,9 @@ test("a refused need edit says so; a named refusal with no key says « ce retour
 
 test("an edited need of a new request names which need (`need`)", () => {
   assert.equal(saidOf({ action: "edit_need", statement: "Exporter", need: 42 }, FR), "Modifier le besoin : « Exporter »");
+});
+
+test("the chat is sent the skill's command on the feedback the PO asked for (the feed's « Analyser », the panel)", () => {
+  assert.equal(analyseCommand("FB-501"), "/analyser FB-501");
+  assert.equal(analyseCommand("FB-501 FB-502"), "/analyser FB-501 FB-502");
 });
