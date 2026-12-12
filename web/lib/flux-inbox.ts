@@ -1,13 +1,13 @@
 /**
  * Flux as the PO's inbox (design-2/flux/spec.md, the owner's picks of 2026-12-12): the pure rules behind the feed's
- * views, its « Filtres » menu and chips, the row's two marks, its relative time, the keyboard's cursor and selection,
- * and the layout the PO picks. No clock, no DOM, no fetch: the callers pass the time and the rows. `node --test` runs
+ * views, its « Filtres » menu and chips, the row's two marks and its need chips, its relative time, the keyboard's
+ * cursor and selection, and the layout the PO picks. No clock, no DOM, no fetch: the callers pass the time and the rows. `node --test` runs
  * this file as is: its imports name their files whole, or are types.
  */
 import type { MarkState } from "../components/kit/panel/state-mark";
 import { feedbackState, type ReneState } from "./feedback-panel.ts"; // with its extension: `node --test` loads it
-import type { FeedFilters, FeedItem, Period } from "./flux";
-import type { Channel, FeedbackKind, Segment } from "./product";
+import type { FeedFilters, FeedItem, FeedNeed, Period, RequestLink } from "./flux";
+import type { Channel, FeedbackKind, Resolution, Segment } from "./product";
 
 // ── Views and filters (spec § 3) ────────────────────────────────────────────────────────────────────
 
@@ -113,6 +113,51 @@ const MARK_OF: Record<ReneState, MarkState> = {
 export function rowMark(item: Pick<FeedItem, "reading" | "status" | "claimed_by">, live: boolean): MarkState {
   if (live) return "live";
   return MARK_OF[feedbackState({ analysed: item.reading.analysed, needs: [], status: item.status, claimedBy: item.claimed_by })];
+}
+
+// ── René's line: one chip per need (owner, 2026-12-12) ──────────────────────────────────────────────
+
+/**
+ * Where a need stands, as its chip says it: `placed` (its request's key), `to_decide` (open, waiting on the PO),
+ * `later` (« plus tard »), `excluded` (« sans suite »), `answered` (open, but the documentation answers it: it waits on
+ * no one, `domain.needs.is_open`).
+ */
+export type NeedChipState = "placed" | "to_decide" | "later" | "excluded" | "answered";
+
+/** Resolutions the documentation answers (the panel's rule too, `feedback-panel.ts`). */
+const ANSWERED: ReadonlySet<Resolution> = new Set(["exists", "shipped"]);
+
+export function needChipState(need: Pick<FeedNeed, "state" | "resolution">): NeedChipState {
+  if (need.state !== "open") return need.state;
+  return need.resolution !== null && ANSWERED.has(need.resolution) ? "answered" : "to_decide";
+}
+
+/** At most this many need chips on René's line, then « +N »: the line stays one line. */
+export const NEED_CHIPS_MAX = 3;
+
+/** The chips René's line shows, the needs behind « +N », and the need count (said from 2 needs on; else null). */
+export type NeedChips = { shown: FeedNeed[]; hidden: FeedNeed[]; count: number | null };
+
+const NO_CHIPS: NeedChips = { shown: [], hidden: [], count: null };
+
+/**
+ * The needs as chips, in reading order (by position): none for a feedback René has not read, nor for a flagged one
+ * (rule 11: its words were kept out, no quote either); `max` at most, the rest behind « +N ».
+ */
+export function needChips(item: Pick<FeedItem, "reading">, max = NEED_CHIPS_MAX): NeedChips {
+  const r = item.reading;
+  if (!r.analysed || r.suspicious_instruction || r.needs.length === 0) return NO_CHIPS;
+  const needs = [...r.needs].sort((a, b) => a.position - b.position);
+  return { shown: needs.slice(0, max), hidden: needs.slice(max), count: needs.length >= 2 ? needs.length : null };
+}
+
+/**
+ * The requests the row still lists apart, on its right: those no need names (a flagged feedback's, a reading from
+ * before analysis v2). A request a need names is in that need's chip: never shown twice.
+ */
+export function looseRequests(item: Pick<FeedItem, "reading" | "requests">): RequestLink[] {
+  const named = new Set(item.reading.needs.flatMap((n) => (n.request ? [n.request.id] : [])));
+  return item.requests.filter((r) => !named.has(r.id));
 }
 
 /** Whether René reads this row now: a guided step on it in the chat, or a run while it is still unread (the panel's). */

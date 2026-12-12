@@ -92,8 +92,12 @@ export type PanelObject = (typeof PANEL_OBJECTS)[number];
 const PANEL_PARAMS = [...PANEL_OBJECTS, "evidence"] as const;
 type PanelParam = (typeof PANEL_PARAMS)[number];
 
+/** A need of a feedback to bring into view: its position in the reading (Flux's need chips). */
+export type NeedFocus = { need: number };
+
 export type SheetView =
-  | { kind: "feedback"; id: number }
+  /** `focus`: scrolled to that need's card (a need chip clicked on Flux's row). */
+  | { kind: "feedback"; id: number; focus?: NeedFocus }
   /** `focus: "feedback"`: scrolled to the theme's feedback list (« Voir les n retours »). */
   | { kind: "theme"; id: number; focus?: "feedback" }
   /** A feature request (« demande »). `focus: "why"`: scrolled to « Pourquoi ce rang ? ». */
@@ -737,7 +741,7 @@ function SheetBody({
       <div className="scroll-thin flex-1 overflow-y-auto p-5">
         <PanelTrail views={trail} onBackTo={onBackTo} t={t} />
         {view.kind === "feedback" ? (
-          <FeedbackView id={view.id} locale={locale} t={t} />
+          <FeedbackView id={view.id} focus={view.focus ?? null} locale={locale} t={t} />
         ) : view.kind === "theme" ? (
           <ThemePanel key={view.id} id={view.id} focus={view.focus ?? null} />
         ) : view.kind === "request" ? (
@@ -868,7 +872,7 @@ function FeedbackActions({ id, t }: { id: number; t: Dictionary }) {
   );
 }
 
-function FeedbackView({ id, locale, t }: { id: number; locale: Locale; t: Dictionary }) {
+function FeedbackView({ id, focus, locale, t }: { id: number; focus: NeedFocus | null; locale: Locale; t: Dictionary }) {
   const sheet = useFeedbackSheet();
   const page = usePanelPageContext();
   const query = useQuery({ queryKey: ["feedback", id], queryFn: () => api.feedback(id) });
@@ -888,7 +892,17 @@ function FeedbackView({ id, locale, t }: { id: number; locale: Locale; t: Dictio
   );
   if (query.isPending) return <FeedbackSkeleton />;
   if (query.isError) return <ErrorNote error={query.error} byStatus={{ 404: t.feedback.notFound }} />;
-  return <FeedbackBody feedback={query.data} live={live} page={page?.feedbackStatus?.(id)} backlog={backlog} locale={locale} t={t} />;
+  return (
+    <FeedbackBody
+      feedback={query.data}
+      live={live}
+      page={page?.feedbackStatus?.(id)}
+      backlog={backlog}
+      needFocus={focus}
+      locale={locale}
+      t={t}
+    />
+  );
 }
 
 /**

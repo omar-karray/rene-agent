@@ -4,7 +4,7 @@
  * name through `BRAND`. The English twin is `inbox-en.ts` (typed against this one through `Dictionary`).
  */
 import { BRAND } from "../brand";
-import type { AnalysisState, Density, FeedView, InboxLayout } from "../flux-inbox";
+import type { AnalysisState, Density, FeedView, InboxLayout, NeedChipState } from "../flux-inbox";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;
 
@@ -51,8 +51,22 @@ export const INBOX_FR = {
   inPlane: "Dans Plane",
   notInPlane: "Pas dans Plane",
   s1: "Derrière un bug S1",
-  /** René's R1 on the row: the first need still to decide. */
-  pendingNeed: (need: string) => `Besoin à décider : ${need}`,
+  /** René's line on the row: one chip per need, where it stands (owner, 2026-12-12). */
+  needs: {
+    /** Said from 2 needs on (« 2 besoins »). */
+    count: (n: number) => `${n} besoins`,
+    /** A chip's words; a placed need shows its request's key, an answered one grounding's verdict. */
+    states: { to_decide: "à décider", later: "plus tard", excluded: "sans suite" } as Record<Exclude<NeedChipState, "placed" | "answered">, string>,
+    /** The hover card's head: which need of how many. */
+    nth: (n: number, of: number) => `Besoin ${n} sur ${of}`,
+    /** A chip's name for screen readers (« Besoin 2 : à décider »). */
+    label: (n: number, state: string) => `Besoin ${n} : ${state}`,
+    /** What a click on a chip does, under its card. */
+    open: "Cliquer pour l'ouvrir dans le panneau",
+    /** « +1 »: the needs past the third. */
+    more: (n: number) => `+${n}`,
+    moreLabel: (n: number) => plural(n, "autre besoin", "autres besoins"),
+  },
   unopened: "Non ouvert",
   opened: "Ouvert",
   markRead: "Marquer comme lu",

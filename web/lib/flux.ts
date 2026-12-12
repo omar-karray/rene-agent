@@ -6,7 +6,7 @@
  */
 import { ApiError, request } from "./api";
 import type { AnalysisState, FeedView, KindFilter } from "./flux-inbox";
-import type { Channel, RequestKind, Segment, SentimentView } from "./product";
+import type { Channel, RequestKind, Resolution, Segment, SentimentView } from "./product";
 import type { FeedbackKind } from "./product";
 
 // ── GET /feed ───────────────────────────────────────────────────────────────────────────────────────
@@ -22,6 +22,28 @@ export type BacklogRef = {
   via: Via[];
 };
 
+/** A request as a row links it: its id, its title as shown (the PO's if theirs), its kind. */
+export type RequestLink = { id: number; title: string; kind: RequestKind };
+
+/**
+ * A need's state, by code (`analysis/guided/states.py`'s `need_status`): `placed` in a request, `later` (« plus tard »),
+ * `excluded` (« sans suite »), else `open`.
+ */
+export type NeedStatus = "open" | "placed" | "later" | "excluded";
+
+/** One need of a row and where it stands (`FeedNeed`): which need went where. */
+export type FeedNeed = {
+  /** Its place in the reading, from 0: the panel's need cards carry it too. */
+  position: number;
+  /** René's sentence (AI-written), or the PO's when they corrected it. */
+  statement: string;
+  state: NeedStatus;
+  /** Grounding's verdict; `exists` or `shipped`: the documentation answers it, it waits on no one. */
+  resolution: Resolution | null;
+  /** The request it is in: set exactly when `state` is `placed`. */
+  request: RequestLink | null;
+};
+
 /** What René read in the feedback at extraction, as stored: AI-produced. */
 export type Reading = {
   analysed: boolean;
@@ -32,8 +54,9 @@ export type Reading = {
   mixed: boolean;
   urgency: number | null;
   sentiment: SentimentView | null;
-  /** Empty for a flagged feedback: its needs were kept out of naming and scoring. */
-  needs: string[];
+  /** In reading order. Empty for a flagged feedback (its needs were kept out of naming and scoring), and for a
+   * reading from before analysis v2. */
+  needs: FeedNeed[];
   key_quote: string | null;
   suspicious_instruction: boolean;
 };
@@ -49,8 +72,9 @@ export type FeedItem = {
   excerpt: string;
   reading: Reading;
   themes: { id: number; label: string }[];
-  /** Analysis v2: one feedback can back several requests (a bug need and a feature need). Empty: none yet. */
-  requests: { id: number; title: string; kind: RequestKind }[];
+  /** Analysis v2: one feedback can back several requests (a bug need and a feature need). Empty: none yet. Each
+   * placed need names its own (`reading.needs`). */
+  requests: RequestLink[];
   backlog_refs: BacklogRef[];
   /** Where it stands in the analysis, by code (`analysis/guided/states.py`). */
   status: FeedbackStatus;

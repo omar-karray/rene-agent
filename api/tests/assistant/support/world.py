@@ -319,7 +319,6 @@ def feed_row(i: int, days_ago: int) -> FeedRow:
         kind="feature_request",
         urgency=2,
         sentiment=-0.2,
-        needs=("export",),
         suspicious=False,
         internal_author=False,
         analysed=True,

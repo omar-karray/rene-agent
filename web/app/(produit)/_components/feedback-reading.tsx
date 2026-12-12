@@ -38,6 +38,9 @@ import { PanelChip } from "./object-chip";
  * chip comes last. Failed: the state says so, « Réessayer », and a reading that existed stays under it.
  */
 
+/** The attribute a need's card carries, its position in the reading: what Flux's need chips scroll the panel to. */
+export const NEED_CARD = "data-need-position";
+
 /** The panel's state line: René's state, or the live overlay (reading now, or failed). */
 export type PanelState = ReneState | Extract<LivePhase, "live" | "failed">;
 
@@ -256,7 +259,7 @@ function Needs({
     <ol className="flex flex-col gap-2">
       {f.reading.needs.map((need, i) =>
         reveal && !reveal.reached.has(statementField(i)) ? null : (
-          <li key={need.id}>
+          <li key={need.id} {...{ [NEED_CARD]: need.position }}>
             <NeedCard
               need={need}
               i={i}

@@ -102,11 +102,11 @@ export function FluxScreen() {
   const scrollTo = useCallback((id: string) => setScroll((s) => ({ id, n: (s?.n ?? 0) + 1 })), []);
 
   const openFeedback = useCallback(
-    (item: FeedItem) => {
+    (item: FeedItem, need?: number) => {
       setSelected(item);
       const first = item.backlog_refs[0];
       if (first) scrollTo(first.id);
-      sheet?.open({ kind: "feedback", id: item.id });
+      sheet?.open({ kind: "feedback", id: item.id, ...(need === undefined ? {} : { focus: { need } }) });
     },
     [scrollTo, sheet],
   );

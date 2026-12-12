@@ -1,19 +1,21 @@
 "use client";
 
-import type { MouseEvent, Ref } from "react";
+import { useId, type MouseEvent, type ReactElement, type Ref } from "react";
 import { ArrowRight, Flag } from "lucide-react";
+import { Tooltip as TooltipPrimitive } from "radix-ui";
 import { useLocale, useT } from "@/components/locale";
 import { ObjectKey } from "@/components/object-key";
-import { StateGlyph, StateMark, type MarkState } from "@/components/kit/panel/state-mark";
+import { STATE_LOOK, StateGlyph, StateMark, type MarkState } from "@/components/kit/panel/state-mark";
 import { Checkbox } from "@/components/ui/checkbox";
-import type { FeedItem } from "@/lib/flux";
-import { agoOf, type Density } from "@/lib/flux-inbox";
+import type { FeedItem, FeedNeed } from "@/lib/flux";
+import { agoOf, looseRequests, needChipState, needChips, type Density, type NeedChipState } from "@/lib/flux-inbox";
 import { formatDateMinute, formatDayMonth } from "@/lib/i18n/locale";
 import { formatKey } from "@/lib/keys";
 import { cn } from "@/lib/utils";
 import { AiText } from "../_components/ai";
 import { BacklogKey } from "../_components/backlog-key";
 import { PANEL_TRIGGER } from "../_components/feedback-sheet";
+import { HOVER_CARD, OPEN_DELAY_MS } from "../_components/object-hover";
 import { Num } from "../_components/text";
 import { ChannelIcon } from "./channel-icon";
 
@@ -21,11 +23,17 @@ import { ChannelIcon } from "./channel-icon";
  * One feedback of the feed, as a mail in an inbox (design-2/flux/spec.md § 0 and § 4, the owner's pick « A · Courrier »).
  * Two states that never mix: the left gutter is the PO's (a neutral dot and medium text while they have not opened it;
  * on hover, and once a row is checked, its checkbox), René's line is René's (his mark first: R0 not read in the info
- * ink, R1 a need to decide, R2 partial, R3 his reading in the AI style, R4 out, R5 another person's session, and the
- * live mark while he reads it now). « Signalé » is an overlay on the first line whatever the state.
+ * ink, R1 a need to decide, R2 partial, R3 his reading, R4 out, R5 another person's session, and the live mark while he
+ * reads it now). « Signalé » is an overlay on the first line whatever the state.
+ * René's line, once he has read it (owner, 2026-12-12): his mark, the need count from 2 needs on, the kind and urgency,
+ * then one chip per need saying where it stands (its request's key, « à décider », « plus tard », « sans suite »), 3 at
+ * most then « +N ». A chip's card says the need's sentence; a click opens the panel on that need's card. A request a
+ * need names sits in its chip, never again on the right; the Plane link stays there. Flagged: no chip (no quote either).
+ * The row is one button stretched over the whole row (its `after`), so the chips can be buttons of their own above it.
  * Customer text is data (rule 11): every string from the API is a React text node. Ids and times are code's, in Plex
  * Mono; the time is relative to the demo clock (the page's `now`), the exact date in its title.
- * Comfortable: three lines (who and when, the words, René). Compact: one 36 px line, the key in the tooltip.
+ * Comfortable: three lines (who and when, the words, René). Compact: one 36 px line (no reading sentence: the count and
+ * the chips), the key and the exact time in the tooltip.
  * States: hover tint; the keyboard's cursor (j/k) a ring; open (its panel shows it) a neutral rule on the left;
  * checked a tint and its box on.
  */
@@ -44,7 +52,8 @@ type Props = {
   checked: boolean;
   /** Some row is checked: every row shows its box. */
   selecting: boolean;
-  onOpen: () => void;
+  /** Opens it in the panel; `need`: on that need's card (a chip clicked, by its position). */
+  onOpen: (need?: number) => void;
   /** Its box clicked; `range`: with Shift. */
   onCheck: (range: boolean) => void;
   buttonRef?: Ref<HTMLButtonElement>;
@@ -52,6 +61,8 @@ type Props = {
 
 export function FeedRow({ item, now, density, mark, open, cursor, checked, selecting, onOpen, onCheck, buttonRef }: Props) {
   const t = useT();
+  const locale = useLocale();
+  const reneId = useId();
   const i = t.flux.inbox;
   const unseen = !item.seen;
   const key = formatKey("feedback", item.id);
@@ -96,29 +107,44 @@ export function FeedRow({ item, now, density, mark, open, cursor, checked, selec
           }}
         />
       </span>
-      <button
-        ref={buttonRef}
-        type="button"
-        data-feed-row={item.id}
-        aria-haspopup="dialog"
-        aria-current={open || undefined}
-        title={compact ? key : undefined}
-        onClick={onOpen}
-        {...{ [PANEL_TRIGGER]: "" }}
-        className={cn(
-          "w-full pr-4 pl-7 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
-          cursor && "ring-2 ring-ring ring-inset",
-          compact ? "flex h-9 items-center gap-2 text-xs" : "flex flex-col gap-1.5 py-3",
+      <div className={cn("pr-4 pl-7", compact ? "flex h-9 items-center gap-2 text-xs" : "flex flex-col gap-1.5 py-3")}>
+        <button
+          ref={buttonRef}
+          type="button"
+          data-feed-row={item.id}
+          aria-haspopup="dialog"
+          aria-current={open || undefined}
+          aria-describedby={compact ? undefined : reneId}
+          title={compact ? `${key} · ${formatDateMinute(item.received_at, locale) ?? ""}` : undefined}
+          onClick={() => onOpen()}
+          {...{ [PANEL_TRIGGER]: "" }}
+          className={cn(
+            // Stretched over the whole row: a click anywhere but on a chip opens it.
+            "text-left outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset",
+            cursor && "after:ring-2 after:ring-ring after:ring-inset",
+            // Compact: the words give way to the chips down to 4 rem; past that the line is clipped, never overflows
+            // (the stretched `after` belongs to the row, it is not clipped).
+            compact ? "flex min-w-0 flex-1 items-center gap-2 overflow-hidden" : "flex min-w-0 flex-col gap-1.5",
+          )}
+        >
+          <span className="sr-only">{unseen ? i.unopened : i.opened}</span>
+          {compact ? <CompactLine item={item} mark={mark} /> : <ComfortableLines item={item} now={now} />}
+        </button>
+        {compact ? (
+          <CompactTail item={item} now={now} onOpen={onOpen} />
+        ) : (
+          <span id={reneId} className="flex min-h-[18px] min-w-0 items-center gap-x-2 text-xs">
+            <ReneLine item={item} mark={mark} onOpen={onOpen} />
+            <Links item={item} />
+          </span>
         )}
-      >
-        <span className="sr-only">{unseen ? i.unopened : i.opened}</span>
-        {compact ? <CompactLine item={item} now={now} mark={mark} /> : <ComfortableLines item={item} now={now} mark={mark} />}
-      </button>
+      </div>
     </li>
   );
 }
 
-function ComfortableLines({ item, now, mark }: { item: FeedItem; now: Date; mark: MarkState }) {
+/** Who and when, then the words: the button's own lines (René's line sits under them, outside the button). */
+function ComfortableLines({ item, now }: { item: FeedItem; now: Date }) {
   const unseen = !item.seen;
   return (
     <>
@@ -132,38 +158,48 @@ function ComfortableLines({ item, now, mark }: { item: FeedItem; now: Date; mark
       <span lang="fr" className={cn("line-clamp-2 text-sm leading-5 text-foreground", unseen && "font-medium")}>
         {item.excerpt}
       </span>
-      <span className="flex min-h-4 min-w-0 items-center gap-x-2 text-xs">
-        <span className="flex min-w-0">
-          <ReneLine item={item} mark={mark} />
-        </span>
-        <Links item={item} />
-      </span>
     </>
   );
 }
 
-function CompactLine({ item, now, mark }: { item: FeedItem; now: Date; mark: MarkState }) {
+/** The compact line's button part: the channel, the account, René's mark, the words, the flag. */
+function CompactLine({ item, mark }: { item: FeedItem; mark: MarkState }) {
   const t = useT();
   const unseen = !item.seen;
-  const first = item.requests[0];
   return (
     <>
       <ChannelIcon channel={item.channel} className="text-muted-foreground" />
-      <span className={cn("w-37 shrink-0 truncate", unseen ? "font-medium text-foreground" : "text-muted-foreground")}>
+      <span className={cn("w-37 shrink-0 truncate @max-[40rem]/feed:w-28", unseen ? "font-medium text-foreground" : "text-muted-foreground")}>
         {item.account?.name ?? t.flux.feed.noAccount}
       </span>
       <span title={markLabel(item, mark, t)} className="flex shrink-0">
         <StateGlyph state={mark} size={12} />
         <span className="sr-only">{markLabel(item, mark, t)}</span>
       </span>
-      <span lang="fr" className={cn("min-w-0 flex-1 truncate text-sm text-foreground", unseen && "font-medium")}>
+      <span lang="fr" className={cn("min-w-16 flex-1 truncate text-sm text-foreground", unseen && "font-medium")}>
         {item.excerpt}
       </span>
       {item.reading.suspicious_instruction && <FlaggedPill />}
-      {first && (
-        <span className="shrink-0 @max-[35rem]/feed:hidden">
-          <RequestChip id={first.id} />
+    </>
+  );
+}
+
+/** The compact line's end, above the row's button: the need count and chips (else a request apart), then the time. */
+function CompactTail({ item, now, onOpen }: { item: FeedItem; now: Date; onOpen: (need?: number) => void }) {
+  const chips = needChips(item);
+  const loose = looseRequests(item)[0];
+  return (
+    <>
+      {chips.shown.length > 0 ? (
+        <span className="flex shrink-0 items-center gap-1.5 @max-[35rem]/feed:hidden">
+          <NeedChips item={item} onOpen={onOpen} compact />
         </span>
+      ) : (
+        loose && (
+          <span className="shrink-0 @max-[35rem]/feed:hidden">
+            <RequestKeyChip id={loose.id} />
+          </span>
+        )
       )}
       <span className="shrink-0 text-muted-foreground">
         <Ago at={item.received_at} now={now} />
@@ -258,38 +294,198 @@ function readingParts(item: FeedItem, t: ReturnType<typeof useT>): string[] {
   ].filter((p): p is string => p !== null);
 }
 
-/** René's line: his mark first, then his reading (R3), the need to decide (R1), or the state's words. */
-function ReneLine({ item, mark }: { item: FeedItem; mark: MarkState }) {
+/** The marks that keep their words on the line even with chips: they say something of the feedback no chip says. */
+const WORDED: ReadonlySet<MarkState> = new Set(["out", "claimed"]);
+
+/**
+ * René's line. Not read yet, being read now, a failed reading, or a flagged feedback: as before (his mark and its
+ * words, or his reading). Read: his mark, the need count, the kind and urgency, then a chip per need.
+ */
+function ReneLine({ item, mark, onOpen }: { item: FeedItem; mark: MarkState; onOpen: (need?: number) => void }) {
   const t = useT();
-  if (mark === "done") {
-    return (
-      <AiText className="block min-w-0 truncate">
-        <span className="sr-only">{t.feedback.reading} — </span>
-        {readingParts(item, t).join(" · ")}
-      </AiText>
-    );
+  const r = item.reading;
+  const asBefore = mark === "unread" || mark === "live" || mark === "failed" || !r.analysed || r.suspicious_instruction;
+  if (asBefore) {
+    if (mark === "done") {
+      return (
+        <AiText className="block min-w-0 truncate">
+          <span className="sr-only">{t.feedback.reading} — </span>
+          {readingParts(item, t).join(" · ")}
+        </AiText>
+      );
+    }
+    return <StateMark state={mark} label={markLabel(item, mark, t)} size={12} className="min-w-0 max-w-full [&>span:last-child]:truncate" />;
   }
-  const need = item.reading.needs[0];
-  if (mark === "to_decide" && need) {
-    return (
-      <span className="flex min-w-0 items-center gap-1.5 text-foreground">
-        <StateGlyph state="to_decide" size={12} />
-        {/* the need is René's words: AI text, plain (it reads as the state's own sentence) */}
-        <span className="truncate">{t.flux.inbox.pendingNeed(need)}</span>
-      </span>
-    );
-  }
-  return <StateMark state={mark} label={markLabel(item, mark, t)} size={12} className="min-w-0 max-w-full [&>span:last-child]:truncate" />;
+  const chips = needChips(item);
+  const words = [
+    WORDED.has(mark) ? markLabel(item, mark, t) : null,
+    chips.count !== null ? t.flux.inbox.needs.count(chips.count) : null,
+    r.kind ? t.feedback.kinds[r.kind] : null,
+    r.urgency !== null ? t.flux.feed.urgency(r.urgency) : null,
+  ].filter((p): p is string => p !== null);
+  return (
+    <span className="flex min-w-0 items-center gap-1.5">
+      <StateGlyph state={mark} size={12} />
+      <span className="sr-only">{markLabel(item, mark, t)} — </span>
+      {words.length > 0 && <span className={cn("min-w-0 truncate", STATE_LOOK[mark].labelInk)}>{words.join(" · ")}</span>}
+      {chips.shown.length > 0 && (
+        <span className="ml-1 flex shrink-0 items-center gap-1.5">
+          <NeedChips item={item} onOpen={onOpen} />
+        </span>
+      )}
+    </span>
+  );
 }
 
-/** The requests it backs, then the work items it leads to. */
+/**
+ * One chip per need, in reading order, 3 at most then « +N » (`needChips`). `compact`: the count leads them (the
+ * compact line has no reading sentence), and a state chip is its mark alone (its words in its name and its card), so
+ * the customer's words keep their room.
+ */
+function NeedChips({ item, onOpen, compact = false }: { item: FeedItem; onOpen: (need?: number) => void; compact?: boolean }) {
+  const t = useT();
+  const chips = needChips(item);
+  const total = item.reading.needs.length;
+  return (
+    <>
+      {compact && chips.count !== null && <span className="text-muted-foreground">{t.flux.inbox.needs.count(chips.count)}</span>}
+      {chips.shown.map((need) => (
+        <NeedChip key={need.position} need={need} total={total} compact={compact} onOpen={() => onOpen(need.position)} />
+      ))}
+      {chips.hidden.length > 0 && <MoreNeeds needs={chips.hidden} total={total} onOpen={() => onOpen(chips.hidden[0].position)} />}
+    </>
+  );
+}
+
+/** A chip's box: the row's request chip, interactive (the row's button lies under it). */
+const CHIP =
+  "relative z-[1] inline-flex h-[18px] shrink-0 cursor-pointer items-center gap-1 rounded-md border px-1.5 text-[11px] whitespace-nowrap transition-colors outline-none hover:border-foreground/40 hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/50";
+
+/** The kit's mark for each need state that has one; a placed need shows its request's key, an answered one its verdict. */
+const NEED_MARK: Partial<Record<NeedChipState, MarkState>> = { to_decide: "to_decide", later: "partial", excluded: "out" };
+
+/** The words a need's state goes by, on its chip and in its card. */
+function useNeedWords(): (need: FeedNeed) => string {
+  const t = useT();
+  return (need) => {
+    const state = needChipState(need);
+    if (state === "placed") return need.request ? formatKey("request", need.request.id) : "";
+    if (state === "answered") return need.resolution ? t.feedback.resolutions[need.resolution] : "";
+    return t.flux.inbox.needs.states[state];
+  };
+}
+
+function NeedChip({ need, total, compact, onOpen }: { need: FeedNeed; total: number; compact: boolean; onOpen: () => void }) {
+  const t = useT();
+  const wordsOf = useNeedWords();
+  const state = needChipState(need);
+  const mark = NEED_MARK[state];
+  const words = wordsOf(need);
+  return (
+    <NeedCard needs={[need]} total={total}>
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        aria-label={t.flux.inbox.needs.label(need.position + 1, words)}
+        data-need-chip={state}
+        onClick={onOpen}
+        {...{ [PANEL_TRIGGER]: "" }}
+        className={cn(
+          CHIP,
+          state === "placed" && "bg-muted/60",
+          state === "to_decide" && "border-dashed border-foreground/40 text-foreground",
+          (state === "later" || state === "excluded" || state === "answered") && "text-muted-foreground",
+        )}
+      >
+        {state === "placed" && need.request ? (
+          <ObjectKey type="request" id={need.request.id} />
+        ) : (
+          <>
+            {mark && <StateGlyph state={mark} size={12} />}
+            {!(compact && mark) && <span>{words}</span>}
+          </>
+        )}
+      </button>
+    </NeedCard>
+  );
+}
+
+/** « +1 »: the needs past the third; its card lists them, a click opens the panel on the first of them. */
+function MoreNeeds({ needs, total, onOpen }: { needs: FeedNeed[]; total: number; onOpen: () => void }) {
+  const t = useT();
+  const i = t.flux.inbox.needs;
+  return (
+    <NeedCard needs={needs} total={total}>
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        aria-label={i.moreLabel(needs.length)}
+        onClick={onOpen}
+        {...{ [PANEL_TRIGGER]: "" }}
+        className={cn(CHIP, "font-mono text-muted-foreground tabular-nums")}
+      >
+        {i.more(needs.length)}
+      </button>
+    </NeedCard>
+  );
+}
+
+/**
+ * A need chip's card, on hover and on keyboard focus, as every object chip's (object-hover.tsx): which need of how
+ * many and where it stands, its sentence (René's, or the PO's), the request's title for a placed need; what a click
+ * does under it. « +N »: one block per need it holds.
+ */
+function NeedCard({ needs, total, children }: { needs: FeedNeed[]; total: number; children: ReactElement }) {
+  const t = useT();
+  const i = t.flux.inbox.needs;
+  const wordsOf = useNeedWords();
+  return (
+    <TooltipPrimitive.Root delayDuration={OPEN_DELAY_MS}>
+      <TooltipPrimitive.Trigger asChild>{children}</TooltipPrimitive.Trigger>
+      <TooltipPrimitive.Portal>
+        <TooltipPrimitive.Content side="bottom" align="start" sideOffset={6} collisionPadding={8} className={HOVER_CARD}>
+          {needs.map((need) => {
+            const state = needChipState(need);
+            const mark = NEED_MARK[state];
+            return (
+              <div key={need.position} className="flex flex-col gap-1 [&+&]:border-t [&+&]:pt-1.5">
+                <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground">
+                  <span>{i.nth(need.position + 1, total)}</span>
+                  {state === "placed" && need.request ? (
+                    <ObjectKey type="request" id={need.request.id} className="text-[11px]" />
+                  ) : mark ? (
+                    <StateMark state={mark} label={wordsOf(need)} size={12} />
+                  ) : (
+                    <span>{wordsOf(need)}</span>
+                  )}
+                </p>
+                <p className="text-sm leading-snug text-foreground">
+                  <AiText lang="fr">{need.statement}</AiText>
+                </p>
+                {state === "placed" && need.request && (
+                  <p lang="fr" className="font-medium text-foreground">
+                    {need.request.title}
+                  </p>
+                )}
+              </div>
+            );
+          })}
+          <p className="border-t pt-1.5 text-muted-foreground">{i.open}</p>
+        </TooltipPrimitive.Content>
+      </TooltipPrimitive.Portal>
+    </TooltipPrimitive.Root>
+  );
+}
+
+/** The requests no need names (a flagged feedback's), then the work items it leads to. */
 function Links({ item }: { item: FeedItem }) {
   const t = useT();
-  if (item.requests.length === 0 && item.backlog_refs.length === 0) return null;
+  const loose = looseRequests(item);
+  if (loose.length === 0 && item.backlog_refs.length === 0) return null;
   return (
     <span className="ml-auto flex shrink-0 items-center gap-2">
-      {item.requests.map((r) => (
-        <RequestChip key={r.id} id={r.id} />
+      {loose.map((r) => (
+        <RequestKeyChip key={r.id} id={r.id} />
       ))}
       {item.backlog_refs.length > 0 && (
         <span className="inline-flex items-center gap-1 text-muted-foreground">
@@ -306,7 +502,7 @@ function Links({ item }: { item: FeedItem }) {
   );
 }
 
-function RequestChip({ id }: { id: number }) {
+function RequestKeyChip({ id }: { id: number }) {
   return (
     <span className="inline-flex h-[18px] items-center rounded-md border bg-muted/60 px-1.5 text-[11px]">
       <ObjectKey type="request" id={id} />
