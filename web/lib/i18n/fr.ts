@@ -1329,6 +1329,21 @@ export const fr = {
     /** The assistant's story lines (`lib/story-lines.ts`, rev 2 layer 4b): a card's line, a draft at work, his cards. */
     storyLines: STORY_LINES_FR,
     /**
+     * The chat's cards (owner's picks, 2026-12-11): the « Autres choix » menu and what each choice does, the « Modifier »
+     * form's helper line and keys. The answers' own labels stay in `changes.proposal`.
+     */
+    cards: {
+      more: "Autres choix",
+      hints: {
+        later: "Mettre le besoin de côté : il reviendra avec les besoins en attente.",
+        excluded: "Classer le besoin sans suite : il ne vous sera plus proposé.",
+        reread: `${BRAND.name} relit le retour et refait sa proposition ; rien ne change d'ici là.`,
+      },
+      bounds: (min: number, max: number) => `${min} à ${max} caractères.`,
+      count: (n: number, max: number) => `${n} / ${max}`,
+      keysHint: "Entrée pour valider · Échap pour annuler",
+    },
+    /**
      * « Analyser les retours » in the chat (TC.37, rev 2 layer 4a): every line code says of a guided step, drawn from
      * its data (no model: neutral ink, no chip), verbatim from the conversation map §3.10 (`guided-fr.ts`).
      */

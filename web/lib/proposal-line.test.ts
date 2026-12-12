@@ -8,6 +8,7 @@ import {
   STATEMENT,
   answerOf,
   cardButtons,
+  cardLayout,
   cardRefusal,
   decisionOf,
   keepInLabel,
@@ -182,4 +183,14 @@ test("« Ignorer » on a need taken out of its request reads as its result: the 
   assert.equal(keepInLabel("release", { ...EMPTY, need: NEED, source: REQ_11 }, keep), "Laisser dans REQ-11");
   assert.equal(keepInLabel("release", { ...EMPTY, need: NEED }, keep), null); // no request named: « Ignorer »
   assert.equal(keepInLabel("place", { ...EMPTY, need: NEED, source: REQ_11 }, keep), null);
+});
+
+test("cardLayout: three answers at most; the guided card keeps its yes answers and puts « not like this » in the menu", () => {
+  assert.deepEqual(cardLayout(cardButtons("place", true)), { visible: ["apply", "edit"], menu: ["later", "excluded", "reread"] });
+  // No title or need to write: Modifier is gone, the menu holds the same three.
+  assert.deepEqual(cardLayout(["apply", "later", "excluded", "reread"]), { visible: ["apply"], menu: ["later", "excluded", "reread"] });
+  // Three answers or fewer: all visible, no menu.
+  assert.deepEqual(cardLayout(cardButtons("release", false)), { visible: ["later", "excluded", "reject"], menu: [] });
+  assert.deepEqual(cardLayout(cardButtons("rename", false)), { visible: ["apply", "edit", "reject"], menu: [] });
+  assert.deepEqual(cardLayout(cardButtons("move", false)), { visible: ["apply", "reject"], menu: [] });
 });
