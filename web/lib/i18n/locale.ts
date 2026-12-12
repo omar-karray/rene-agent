@@ -115,6 +115,13 @@ export function formatDateMinute(iso: string | null, locale: Locale): string | n
   return date.toLocaleString(INTL_LOCALE[locale], { dateStyle: "medium", timeStyle: "short" });
 }
 
+/** ISO 8601 → "9 déc." (fr) or "9 Dec" (en): a row's date once it is older than yesterday; browser time zone. */
+export function formatDayMonth(iso: string, locale: Locale): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleDateString(INTL_LOCALE[locale], { day: "numeric", month: "short" });
+}
+
 /** ISO 8601 → "12 nov. 2026" (fr) or "12 Nov 2026" (en), browser time zone; null when unreadable. */
 export function formatDate(iso: string | null, locale: Locale): string | null {
   if (!iso) return null;

@@ -35,27 +35,46 @@ does, and its needs are not returned: they were kept out of naming and scoring.
 
 The work items come from the cached Plane snapshot, waited on at most `PLANE_WAIT_S`: without it the feed
 still answers, with the links our database holds (`backlog: "unavailable"`).
+
+**Flux as the PO's inbox** (design-2/flux/spec.md § 3 and § 6). Each row also says whether the acting person
+has opened it (`seen`, `app/screens/seen.py`), and the page says what time it is on the demo clock (`now`), so
+« il y a 2 h » is counted against `DEMO_NOW`, not the browser's clock. More filters, combined with the ones
+above and counted by `total` under the same conditions:
+- `view`: the inbox's quick views, « À lire » (`to_read`: not opened by the acting person), « Non analysés »
+  (`unanalysed`: never read, a need to decide, or one « plus tard »; « hors analyse » is not), « Analysés »,
+  « Signalés » (`flagged`: `suspicious_instruction`), « Tous » (`all`);
+- `analysis` (repeatable): René's state, `unread`, `pending`, `partial`, `analysed`, `excluded`, by the SQL
+  twin of `analysis.guided.states` (`facts.analysis_condition`), so pages and counts never diverge;
+- `kind=mixed` beside the kinds (open needs of both kinds); `segment` (repeatable), `theme`, `account`;
+- `flagged`, `seen`, `linked` (backs a request: an `evidence` row), `in_plane` (leads to a work item: the
+  `BacklogIndex` ids, so it degrades with `backlog: "unavailable"`), `s1` (behind a bug request code triages
+  S1: `screens.triage`, computed in Python, then `Feedback.id IN (...)`).
+
+`GET /feed/counts` counts the views and every facet of the « Filtres » menu under the same filters, the view
+left out (the web asks it once per filter change, not per view): `count(*) FILTER (WHERE ...)` per value, one
+statement per facet, never rows counted in Python. A facet is counted without its own filter, so checking
+« E-mail » still shows how many « Ticket Intake » there are.
 """
 
 import base64
 import binascii
 from collections import defaultdict
-from collections.abc import Sequence
-from dataclasses import dataclass
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from typing import Annotated, Any, Literal, Protocol
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict
-from sqlalchemy import ColumnElement, Select, func, literal_column, select, tuple_
+from sqlalchemy import ColumnElement, Select, func, literal_column, not_, or_, select, true, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import InstrumentedAttribute
 
 from app.activity.scope import acting_user
 from app.analysis.guided.claims import SqlClaimStore
-from app.analysis.guided.facts import facts_in
+from app.analysis.guided.facts import analysis_condition, facts_in
 from app.analysis.guided.states import feedback_status
-from app.analysis.need_reader import counts_under, facts_of, kind_rows
+from app.analysis.need_reader import counts_under, facts_of, holds_mixed, kind_rows
 from app.backlog.links import BacklogIndex, BacklogRef, LinkReader, get_link_reader
 from app.backlog.routes import get_snapshot_cache
 from app.backlog.snapshot import PLANE_WAIT_S, SnapshotCache
@@ -63,10 +82,23 @@ from app.changes.shown import request_title, theme_label
 from app.db.models import Account, CustomerRequest, Evidence, Feedback, FeedbackNeed, Theme, feedback_theme
 from app.db.session import get_sessionmaker
 from app.domain.needs import NeedFacts, feedback_kinds, is_mixed
-from app.domain.vocabulary import Channel, FeedbackKind, FeedbackStatus, Resolution, Segment
+from app.domain.vocabulary import (
+    ANALYSIS_STATES,
+    CHANNELS,
+    FEEDBACK_KINDS,
+    SEGMENTS,
+    AnalysisState,
+    Channel,
+    FeedbackKind,
+    FeedbackStatus,
+    Resolution,
+    Segment,
+)
 from app.prioritization.rules.scoring import sentiment_class
 from app.screens.catalog import Now, Rules, excerpt
 from app.screens.feedback import RequestLink, SentimentView, ThemeLink
+from app.screens.seen import Marks, seen_condition
+from app.screens.triage import SqlTriageReader, build_triage, feedback_behind, get_triage_rules
 
 router = APIRouter(tags=["feed"])
 
@@ -130,10 +162,26 @@ class Cursor:
         return cls(received_at, feedback_id)
 
 
+# The inbox's quick views (spec § 3): « À lire », « Non analysés », « Analysés », « Signalés », « Tous »
+FeedView = Literal["to_read", "unanalysed", "analysed", "flagged", "all"]
+FEED_VIEWS: tuple[FeedView, ...] = ("to_read", "unanalysed", "analysed", "flagged", "all")
+MIXED = "mixed"  # `kind=mixed`: open needs of both kinds (`needs.is_mixed`), beside the stored kinds
+KindParam = FeedbackKind | Literal["mixed"]
+
+
+@dataclass(frozen=True)
+class Membership:
+    """A filter on a set of feedback ids code computed (in Plane, behind an S1 bug): in it, or out of it."""
+
+    ids: frozenset[int]
+    member: bool
+
+
 @dataclass(frozen=True)
 class FeedFilters:
     channels: tuple[Channel, ...] = ()
     kinds: tuple[FeedbackKind, ...] = ()
+    mixed: bool = False  # or a mixed feedback (with `kinds`: any of them)
     since: datetime | None = None
     q: str | None = None
     ids: frozenset[int] | None = None  # the feedback behind a work item; None: no such filter
@@ -144,6 +192,16 @@ class FeedFilters:
         None  # René's counts: holding a need grounding resolved so (`known_limit`)
     )
     subject: str | None = None  # René's count by subject: every word in the text, French stems (lane E3b)
+    # Flux as the PO's inbox (spec § 3): its segment filter is repeatable (`segment` above is René's count's)
+    segments: tuple[Segment, ...] = ()
+    analysis: tuple[AnalysisState, ...] = ()  # René's state, any of them
+    flagged: bool | None = None  # `suspicious_instruction`
+    linked: bool | None = None  # backs a request (an `evidence` row)
+    in_plane: Membership | None = None  # leads to a work item (`BacklogIndex.feedback_in_plane`)
+    s1: Membership | None = None  # behind a bug request code triages S1
+    view: FeedView | None = None
+    reader: str | None = None  # the person `seen` and the « À lire » view read for (`acting_user`)
+    seen: bool | None = None  # opened by `reader`
 
 
 def period_start(at: datetime, days: int | None) -> datetime | None:
@@ -178,6 +236,10 @@ class FeedReader(Protocol):
 
     async def claimed(self, ids: Sequence[int], at: datetime) -> dict[int, str]:
         """The feedback among `ids` a person's guided session analyses now: id → that person (ADR-116)."""
+        ...
+
+    async def tally_cases(self, filters: FeedFilters, cases: "Cases") -> dict[str, int]:
+        """How many feedback matching `filters` fall in each case (`tally_query`), by the case's key."""
         ...
 
 
@@ -217,6 +279,7 @@ class FeedItem(BaseModel):
     status: FeedbackStatus
     # Another person's guided session analyses it now (ADR-116): their name; None: free, or the reader's own
     claimed_by: str | None = None
+    seen: bool = False  # the acting person opened it (the « ouvert » mark, `app/screens/seen.py`)
     themes: list[ThemeLink]
     requests: list[RequestLink]  # by id; empty: none yet
     backlog_refs: list[BacklogRef]
@@ -227,6 +290,29 @@ class FeedPage(BaseModel):
     next_cursor: str | None  # None: the last page
     total: int  # rows matching the filters, all pages
     backlog: Literal["ok", "unavailable"]  # unavailable: comment and intake links to Plane are missing
+    now: datetime  # the demo clock (`DEMO_NOW`, rule 13): what « il y a 2 h » counts from
+
+
+class BoolCount(BaseModel):
+    true: int
+    false: int
+
+
+class FeedFacets(BaseModel):
+    """The « Filtres » menu's counts, each facet without its own filter (`facet_cases`)."""
+
+    channel: dict[Channel, int]
+    kind: dict[KindParam, int]  # a feedback counts under every kind it carries: the kinds add up to more
+    segment: dict[Segment, int]
+    analysis: dict[AnalysisState, int]
+    linked: BoolCount
+    in_plane: BoolCount
+    s1: int
+
+
+class FeedCounts(BaseModel):
+    views: dict[FeedView, int]
+    facets: FeedFacets
 
 
 # ── Assembly (pure) ─────────────────────────────────────────────────────────────────────────────────
@@ -239,6 +325,7 @@ def feed_item(
     refs: Sequence[BacklogRef],
     neutral_band: float,
     claimed_by: str | None = None,
+    seen: bool = False,
 ) -> FeedItem:
     flagged = row.suspicious
     return FeedItem(
@@ -263,6 +350,7 @@ def feed_item(
         ),
         status=row.status,
         claimed_by=claimed_by,
+        seen=seen,
         themes=sorted(themes, key=lambda t: t.id),
         requests=sorted(requests, key=lambda r: r.id),
         backlog_refs=list(refs),
@@ -282,8 +370,12 @@ def _conditions(filters: FeedFilters) -> list[ColumnElement[bool]]:
     conditions: list[ColumnElement[bool]] = []
     if filters.channels:
         conditions.append(Feedback.channel.in_(filters.channels))
-    if filters.kinds:
+    if filters.kinds and filters.mixed:
+        conditions.append(or_(counts_under(filters.kinds), holds_mixed()))
+    elif filters.kinds:
         conditions.append(counts_under(filters.kinds))  # its own kind, or an open need's
+    elif filters.mixed:
+        conditions.append(holds_mixed())
     if filters.since is not None:
         conditions.append(Feedback.received_at >= filters.since)
     if filters.q:
@@ -305,7 +397,53 @@ def _conditions(filters: FeedFilters) -> list[ColumnElement[bool]]:
         conditions.append(Feedback.id.in_(resolved))
     if filters.subject:
         conditions.append(mentions(filters.subject))
+    return conditions + _inbox_conditions(filters)
+
+
+def _inbox_conditions(filters: FeedFilters) -> list[ColumnElement[bool]]:
+    """Flux as the PO's inbox (spec § 3): each a condition on `feedback`, the other tables as subqueries."""
+    conditions: list[ColumnElement[bool]] = []
+    if filters.segments:
+        conditions.append(
+            Feedback.account_id.in_(select(Account.id).where(Account.segment.in_(filters.segments)))
+        )
+    if filters.analysis:
+        conditions.append(or_(*(analysis_condition(state) for state in filters.analysis)))
+    if filters.flagged is not None:
+        conditions.append(_flagged() if filters.flagged else not_(_flagged()))
+    if filters.linked is not None:
+        conditions.append(_linked() if filters.linked else not_(_linked()))
+    for membership in (filters.in_plane, filters.s1):
+        if membership is not None:
+            within = Feedback.id.in_(sorted(membership.ids))
+            conditions.append(within if membership.member else not_(within))
+    if filters.seen is not None:
+        opened = seen_condition(filters.reader or "")
+        conditions.append(opened if filters.seen else not_(opened))
+    if filters.view is not None:
+        conditions.append(view_condition(filters.view, filters.reader or ""))
     return conditions
+
+
+def _flagged() -> ColumnElement[bool]:
+    return Feedback.suspicious_instruction.is_(True)
+
+
+def _linked() -> ColumnElement[bool]:
+    return Feedback.id.in_(select(Evidence.feedback_id))
+
+
+def view_condition(view: FeedView, person: str) -> ColumnElement[bool]:
+    """One quick view of the inbox, for `person` (« À lire » is theirs)."""
+    if view == "to_read":
+        return not_(seen_condition(person))
+    if view == "unanalysed":  # R0, R1, R2: « hors analyse » is not waiting on anyone
+        return or_(*(analysis_condition(state) for state in ("unread", "pending", "partial")))
+    if view == "analysed":
+        return analysis_condition("analysed")
+    if view == "flagged":
+        return _flagged()
+    return true()
 
 
 def mentions(subject: str) -> ColumnElement[bool]:
@@ -387,6 +525,66 @@ def grouped_count_query(filters: FeedFilters, by: CountGroup) -> Select[Any]:
     return query.where(*_conditions(filters)).group_by(column).order_by(n.desc(), column)
 
 
+# ── Counts of the inbox (`GET /feed/counts`) ───────────────────────────────────────────────────────
+
+Cases = Mapping[str, ColumnElement[bool]]  # a key → the condition it counts
+Facet = Literal["channel", "kind", "segment", "analysis", "linked", "in_plane", "s1"]
+FACETS: tuple[Facet, ...] = ("channel", "kind", "segment", "analysis", "linked", "in_plane", "s1")
+
+
+def tally_query(filters: FeedFilters, cases: Cases) -> Select[Any]:
+    """One row: per case, how many feedback match `filters` and the case (`count(*) FILTER (WHERE …)`)."""
+    counts: list[ColumnElement[Any]] = [func.count().filter(condition) for condition in cases.values()]
+    return select(*counts).select_from(Feedback).where(*_conditions(filters))
+
+
+def view_cases(person: str) -> dict[str, ColumnElement[bool]]:
+    return {view: view_condition(view, person) for view in FEED_VIEWS}
+
+
+def without(filters: FeedFilters, facet: Facet) -> FeedFilters:
+    """The filters minus `facet`'s own: a facet's values are counted as if none of them were checked."""
+    cleared: dict[Facet, dict[str, Any]] = {
+        "channel": {"channels": ()},
+        "kind": {"kinds": (), "mixed": False},
+        "segment": {"segments": ()},
+        "analysis": {"analysis": ()},
+        "linked": {"linked": None},
+        "in_plane": {"in_plane": None},
+        "s1": {"s1": None},
+    }
+    return replace(filters, **cleared[facet])
+
+
+def facet_cases(facet: Facet, in_plane: frozenset[int], s1: frozenset[int]) -> dict[str, ColumnElement[bool]]:
+    """A facet's values, each as the condition its checkbox adds (`_conditions`), by the value's key."""
+    if facet == "channel":
+        return {c: Feedback.channel == c for c in CHANNELS}
+    if facet == "kind":
+        return {k: counts_under((k,)) for k in FEEDBACK_KINDS} | {MIXED: holds_mixed()}
+    if facet == "segment":
+        return {s: Feedback.account_id.in_(select(Account.id).where(Account.segment == s)) for s in SEGMENTS}
+    if facet == "analysis":
+        return {state: analysis_condition(state) for state in ANALYSIS_STATES}
+    if facet == "linked":
+        return {"true": _linked(), "false": not_(_linked())}
+    if facet == "in_plane":
+        within = Feedback.id.in_(sorted(in_plane))
+        return {"true": within, "false": not_(within)}
+    return {"true": Feedback.id.in_(sorted(s1))}
+
+
+def feed_counts(views: Mapping[str, int], facets: Mapping[Facet, Mapping[str, int]]) -> FeedCounts:
+    """The counts as `/feed/counts` answers them (vocabularies validated)."""
+    return FeedCounts.model_validate(
+        {
+            "views": dict(views),
+            "facets": {facet: dict(facets[facet]) for facet in FACETS if facet != "s1"}
+            | {"s1": facets["s1"]["true"]},
+        }
+    )
+
+
 class SqlFeedReader:
     def __init__(self, sessions: async_sessionmaker[AsyncSession]) -> None:
         self._sessions = sessions
@@ -444,6 +642,13 @@ class SqlFeedReader:
     async def count(self, filters: FeedFilters) -> int:
         async with self._sessions() as session:
             return int((await session.execute(count_query(filters))).scalar_one())
+
+    async def tally_cases(self, filters: FeedFilters, cases: Cases) -> dict[str, int]:
+        if not cases:
+            return {}
+        async with self._sessions() as session:
+            row = (await session.execute(tally_query(filters, cases))).one()
+        return {key: int(n) for key, n in zip(cases, row, strict=True)}
 
     async def tally(self, filters: FeedFilters, by: CountGroup | None) -> FeedCount:
         """René's `count_feedback`: the total `/feed` shows for these filters (its own `count_query`), the
@@ -510,49 +715,163 @@ Links = Annotated[LinkReader, Depends(get_link_reader)]
 Cache = Annotated[SnapshotCache, Depends(get_snapshot_cache)]
 
 
+@dataclass(frozen=True)
+class FeedParams:
+    """The filters `/feed` and `/feed/counts` read from the query string, as given."""
+
+    channel: tuple[Channel, ...]
+    kind: tuple[KindParam, ...]
+    days: int | None
+    q: str | None
+    backlog_item: str | None
+    theme: int | None
+    segment: tuple[Segment, ...]
+    account: str | None
+    analysis: tuple[AnalysisState, ...]
+    flagged: bool | None
+    seen: bool | None
+    linked: bool | None
+    in_plane: bool | None
+    s1: bool | None
+    view: FeedView | None
+
+
+def feed_params(
+    channel: Annotated[list[Channel] | None, Query()] = None,
+    kind: Annotated[list[KindParam] | None, Query()] = None,
+    days: Annotated[int | None, Query(ge=1, le=MAX_DAYS)] = None,
+    q: Annotated[str | None, Query(max_length=MAX_QUERY_CHARS)] = None,
+    backlog_item: Annotated[str | None, Query(max_length=64)] = None,
+    theme: Annotated[int | None, Query(ge=1)] = None,
+    segment: Annotated[list[Segment] | None, Query()] = None,
+    account: Annotated[str | None, Query(max_length=16)] = None,
+    analysis: Annotated[list[AnalysisState] | None, Query()] = None,
+    flagged: bool | None = None,
+    seen: bool | None = None,
+    linked: bool | None = None,
+    in_plane: bool | None = None,
+    s1: bool | None = None,
+    view: FeedView | None = None,
+) -> FeedParams:
+    return FeedParams(
+        channel=tuple(channel or ()),
+        kind=tuple(kind or ()),
+        days=days,
+        q=(q or "").strip() or None,
+        backlog_item=backlog_item,
+        theme=theme,
+        segment=tuple(segment or ()),
+        account=account,
+        analysis=tuple(analysis or ()),
+        flagged=flagged,
+        seen=seen,
+        linked=linked,
+        in_plane=in_plane,
+        s1=s1,
+        view=view,
+    )
+
+
+Params = Annotated[FeedParams, Depends(feed_params)]
+
+
+def feed_filters(
+    params: FeedParams,
+    at: datetime,
+    person: str,
+    index: BacklogIndex,
+    s1_ids: frozenset[int] | None,
+) -> FeedFilters:
+    """The reader's filters from the query string: the demo clock's period, the work items' and the triage's
+    ids resolved by the caller (`s1_ids` is None when `s1` is not asked)."""
+    in_plane = index.feedback_in_plane() if params.in_plane is not None else frozenset[int]()
+    return FeedFilters(
+        channels=params.channel,
+        kinds=tuple(k for k in params.kind if k != MIXED),  # type: ignore[misc]  # `mixed` is apart
+        mixed=MIXED in params.kind,
+        since=period_start(at, params.days),
+        q=params.q,
+        ids=frozenset(index.feedback_of(params.backlog_item)) if params.backlog_item else None,
+        theme_id=params.theme,
+        account_id=params.account,
+        segments=params.segment,
+        analysis=params.analysis,
+        flagged=params.flagged,
+        linked=params.linked,
+        in_plane=None if params.in_plane is None else Membership(in_plane, params.in_plane),
+        s1=None if params.s1 is None or s1_ids is None else Membership(s1_ids, params.s1),
+        view=params.view,
+        reader=person if params.seen is not None or params.view == "to_read" else None,  # none read: none set
+        seen=params.seen,
+    )
+
+
+class S1Feedback(Protocol):
+    async def __call__(self, at: datetime) -> frozenset[int]:
+        """The bug reports behind every bug request code triages S1 at `at` (`GET /triage`'s own reading)."""
+        ...
+
+
+class SqlS1Feedback:
+    """Reads the triage only when called: `/feed` asks it for the `s1` filter alone."""
+
+    async def __call__(self, at: datetime) -> frozenset[int]:
+        reader = SqlTriageReader(get_sessionmaker())
+        views = build_triage(await reader.bugs(), await reader.reports(), get_triage_rules(), at)
+        return feedback_behind(views, "S1")
+
+
+def get_s1_feedback() -> S1Feedback:
+    return SqlS1Feedback()
+
+
+S1 = Annotated[S1Feedback, Depends(get_s1_feedback)]
+
+
 @router.get("/feed")
 async def feed(
     reader: Reader,
     links: Links,
     cache: Cache,
     rules: Rules,
+    marks: Marks,
+    behind_s1: S1,
     at: Now,
-    channel: Annotated[list[Channel] | None, Query()] = None,
-    kind: Annotated[list[FeedbackKind] | None, Query()] = None,
-    days: Annotated[int | None, Query(ge=1, le=MAX_DAYS)] = None,
-    q: Annotated[str | None, Query(max_length=MAX_QUERY_CHARS)] = None,
-    backlog_item: Annotated[str | None, Query(max_length=64)] = None,
+    params: Params,
     cursor: str | None = None,
     limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = DEFAULT_LIMIT,
 ) -> FeedPage:
-    """Every feedback, newest first, with René's reading and the work items it leads to."""
+    """Every feedback, newest first, with René's reading, the work items it leads to and the acting person's
+    « ouvert » mark."""
     try:
         after = Cursor.decode(cursor) if cursor else None
     except ValueError as e:
         raise HTTPException(status_code=422, detail=str(e)) from e
     snapshot = await cache.within(PLANE_WAIT_S)
     index = BacklogIndex(snapshot, await links.link_rows())
-    filters = FeedFilters(
-        channels=tuple(channel or ()),
-        kinds=tuple(kind or ()),
-        since=period_start(at, days),
-        q=(q or "").strip() or None,
-        ids=frozenset(index.feedback_of(backlog_item)) if backlog_item else None,
-    )
+    me = acting_user()
+    s1_ids = await behind_s1(at) if params.s1 is not None else None
+    filters = feed_filters(params, at, me, index, s1_ids)
     backlog: Literal["ok", "unavailable"] = "ok" if snapshot is not None else "unavailable"
     if filters.ids is not None and not filters.ids:
-        return FeedPage(items=[], next_cursor=None, total=0, backlog=backlog)
+        return FeedPage(items=[], next_cursor=None, total=0, backlog=backlog, now=at)
     rows = await reader.page(filters, after, limit + 1)  # one more says whether a next page exists
     shown = rows[:limit]
     ids = [r.id for r in shown]
     themes = await reader.themes_of(ids) if ids else {}
     requests = await reader.requests_of(ids) if ids else {}
-    me = acting_user()
     others = {i: who for i, who in (await reader.claimed(ids, at)).items() if who != me}
+    opened = await marks.among(me, ids)
     band = rules.confidence.neutral_band
     items = [
         feed_item(
-            r, themes.get(r.id, []), requests.get(r.id, []), index.refs_of(r.id), band, others.get(r.id)
+            r,
+            themes.get(r.id, []),
+            requests.get(r.id, []),
+            index.refs_of(r.id),
+            band,
+            others.get(r.id),
+            seen=r.id in opened,
         )
         for r in shown
     ]
@@ -562,4 +881,29 @@ async def feed(
         next_cursor=Cursor(last.received_at, last.id).encode() if last else None,
         total=await reader.count(filters),
         backlog=backlog,
+        now=at,
     )
+
+
+@router.get("/feed/counts")
+async def feed_view_counts(
+    reader: Reader,
+    links: Links,
+    cache: Cache,
+    behind_s1: S1,
+    at: Now,
+    params: Params,
+) -> FeedCounts:
+    """The inbox's counts under the filters, the view left out: each quick view, and each value of the
+    « Filtres » menu's facets, every one a SQL count."""
+    index = BacklogIndex(await cache.within(PLANE_WAIT_S), await links.link_rows())
+    s1_ids = await behind_s1(at)
+    me = acting_user()
+    filters = replace(feed_filters(params, at, me, index, s1_ids), view=None)
+    in_plane = index.feedback_in_plane()
+    views = await reader.tally_cases(filters, view_cases(me))
+    facets = {
+        facet: await reader.tally_cases(without(filters, facet), facet_cases(facet, in_plane, s1_ids))
+        for facet in FACETS
+    }
+    return feed_counts(views, facets)

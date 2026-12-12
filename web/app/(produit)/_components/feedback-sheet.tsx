@@ -18,7 +18,7 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, ArrowUpRight, Check, ChevronRight, Copy, ExternalLink, MoreHorizontal, X } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, Check, ChevronRight, Copy, ExternalLink, Mail, MailOpen, MoreHorizontal, X } from "lucide-react";
 import { useLocale } from "@/components/locale";
 import { ObjectKey } from "@/components/object-key";
 import { Button } from "@/components/ui/button";
@@ -55,6 +55,7 @@ import { SignalBadge } from "./status";
 import { Num, SectionLabel } from "./text";
 import { ThemePanel } from "./theme-detail";
 import { useAnalyseFeedback, useFeedbackLive } from "./use-feedback-live";
+import { useMarkSeen } from "./use-seen";
 import { OnUrlSearch } from "./url-param";
 
 /*
@@ -725,8 +726,9 @@ function SheetBody({
             <ArrowUpRight aria-hidden />
           </HeaderButton>
         )}
-        {/* A feedback's actions. « Marquer comme non lu » (Flux spec § 0.1) takes its place before them once the PO's
-            seen mark exists (a table and a migration not approved yet): no button until then. */}
+        {/* A feedback's actions: the PO's « ouvert » mark first (Flux spec § 0.1: opening it here marks it opened,
+            « Marquer comme non lu » sets it back), then « Plus d'actions ». */}
+        {view.kind === "feedback" && <SeenToggle key={view.id} id={view.id} t={t} />}
         {view.kind === "feedback" && <FeedbackActions id={view.id} t={t} />}
         <HeaderButton label={p.close} onClick={onClose}>
           <X aria-hidden />
@@ -792,6 +794,35 @@ function HeaderButton({
       </TooltipTrigger>
       <TooltipContent>{label}</TooltipContent>
     </Tooltip>
+  );
+}
+
+/**
+ * The PO's « ouvert » mark on the feedback shown (Flux spec § 0.1): the panel opening it marks it opened for the person
+ * (`PUT /feed/seen`), once per feedback shown; « Marquer comme non lu » sets it back (and « Marquer comme lu » again),
+ * the panel staying open.
+ */
+function SeenToggle({ id, t }: { id: number; t: Dictionary }) {
+  const { mark } = useMarkSeen();
+  const [seen, setSeen] = useState(true);
+  useEffect(() => {
+    void mark([id], true);
+  }, [id, mark]);
+  const i = t.flux.inbox;
+  const label = seen ? i.markUnread : i.markRead;
+  return (
+    <Button
+      variant="ghost"
+      size="xs"
+      className="shrink-0 text-muted-foreground hover:text-foreground"
+      onClick={() => {
+        void mark([id], !seen);
+        setSeen(!seen);
+      }}
+    >
+      {seen ? <Mail aria-hidden /> : <MailOpen aria-hidden />}
+      {label}
+    </Button>
   );
 }
 

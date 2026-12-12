@@ -62,6 +62,7 @@ import type { Locale } from "./locale";
 import type { NoticeGraph, NoticeOutcome } from "../activity";
 import { formatKey } from "../keys";
 import { GUIDED_FR } from "./guided-fr";
+import { INBOX_FR } from "./inbox-fr";
 import { CLEANUP_FR } from "./cleanup-fr";
 import { HEARD_FR } from "./heard-fr";
 import { ORGANISE_FR } from "./organise-fr";
@@ -2019,6 +2020,7 @@ export const fr = {
     },
   },
   flux: {
+    inbox: INBOX_FR,
     tabs: { label: "Colonne affichée", feed: "Retours", backlog: "Backlog Plane" },
     // The two tools behind the page, each in a new tab (TU.10): a button is hidden when the API has no URL for it.
     tools: {
@@ -2032,12 +2034,8 @@ export const fr = {
       label: "Retours clients",
       search: "Rechercher dans le texte des retours",
       searchPlaceholder: "Rechercher…",
-      channels: "Canaux",
-      period: "Période",
       allTime: "Toute la période",
       lastDays: (days: number) => `${days} derniers jours`,
-      kind: "Type",
-      allKinds: "Tous les types",
       total: (n: number) => plural(n, "retour", "retours"),
       behind: (ref: string) => `Derrière ${ref}`,
       clearBehind: (ref: string) => `Retirer le filtre ${ref}`,

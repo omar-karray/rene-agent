@@ -7,6 +7,7 @@ import type { NeedAside } from "../changes";
 import type { Dictionary } from "./fr";
 import { formatKey } from "../keys";
 import { GUIDED_EN } from "./guided-en";
+import { INBOX_EN } from "./inbox-en";
 import { CLEANUP_EN } from "./cleanup-en";
 import { HEARD_EN } from "./heard-en";
 import { ORGANISE_EN } from "./organise-en";
@@ -1769,6 +1770,7 @@ export const en = {
     },
   },
   flux: {
+    inbox: INBOX_EN,
     tabs: { label: "Column shown", feed: "Feedback", backlog: "Plane backlog" },
     tools: {
       label: "Open the tools",
@@ -1781,12 +1783,8 @@ export const en = {
       label: "Customer feedback",
       search: "Search the feedback text",
       searchPlaceholder: "Search…",
-      channels: "Channels",
-      period: "Period",
       allTime: "All time",
       lastDays: (days: number) => `Last ${days} days`,
-      kind: "Type",
-      allKinds: "All types",
       total: (n: number) => plural(n, "feedback", "feedback"),
       behind: (ref: string) => `Behind ${ref}`,
       clearBehind: (ref: string) => `Remove the ${ref} filter`,

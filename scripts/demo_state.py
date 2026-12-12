@@ -120,6 +120,7 @@ RESTARTED = ("silo", "mailpit", "plane-api", "plane-worker", "plane-beat", "copi
 COPILOT_TABLES = (
     "feedback",
     "feedback_need",  # the needs René read in each feedback (ADR-057), with their vectors
+    "feedback_seen",  # who opened which feedback (Flux's « ouvert » mark, 0036): some seen, some not
     "theme",
     "request",
     "run",
