@@ -14,7 +14,7 @@ import type { CardSize } from "@/lib/plan-cards";
 import type { PlanRow } from "@/lib/plan-rows";
 import { cn } from "@/lib/utils";
 import { SheetMark, StatusTag } from "../priorisation/bugs-view";
-import { MoveMark, ProposalMark, rowOpener, useComposeAbout, useProposalChange } from "../priorisation/plan-row";
+import { MoveMark, ProposalMark, TitleMark, rowOpener, useComposeAbout, useProposalChange } from "../priorisation/plan-row";
 import { SeverityBadge } from "./bug-triage";
 import { LiveText, phaseClass, useLiveRow } from "./live/live-text";
 import { CategoryBadge, MovementChip } from "./plan-parts";
@@ -107,6 +107,7 @@ export function PlanCard({
       </div>
       {crossed && <CrossingChip crossed={crossed} t={t} />}
       <p lang="fr" className={cn("min-w-0 text-sm leading-5", comfortable ? "line-clamp-2" : "truncate")} title={item.title}>
+        <TitleMark requestId={item.request_id} />
         {lifted ? item.title : <LiveText live={{ target: key }} text={item.title} lang="fr" />}
       </p>
       {comfortable && (

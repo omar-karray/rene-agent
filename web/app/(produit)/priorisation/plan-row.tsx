@@ -14,6 +14,9 @@ import { pinOf } from "@/lib/plan";
 import type { PlanColumn } from "@/lib/plan-columns";
 import type { MoveChip, PlanRow } from "@/lib/plan-rows";
 import { cn } from "@/lib/utils";
+import { titleByPo } from "@/lib/written-by";
+import { PoMark } from "../_components/ai";
+import { useRequests } from "../_components/catalog";
 import { useChat } from "../_components/chat/chat-context";
 import { LiveText, phaseClass, useLiveRow } from "../_components/live/live-text";
 import { MovementChip } from "../_components/plan-parts";
@@ -90,6 +93,7 @@ export function FeatureRow({
           <Flag className="size-3.5 shrink-0 text-warn" aria-label={t.plan.flags.suspicious_evidence_excluded} />
         )}
         <span className="truncate" lang="fr" title={item.title}>
+          <TitleMark requestId={item.request_id} />
           <LiveText live={{ target: key }} text={item.title} lang="fr" />
         </span>
       </span>
@@ -353,4 +357,11 @@ function useHoverOpen() {
     trigger: { onPointerEnter: show, onPointerLeave: hide, onFocus: show, onBlur: hide },
     content: { onPointerEnter: keep, onPointerLeave: hide, onFocus: keep },
   };
+}
+
+/** The PO's mark before a plan title they wrote (`title_by`, read from the requests list the app already holds).
+ * The assistant's titles stay quiet here: the plan is a table of numbers, validated without marks. */
+export function TitleMark({ requestId }: { requestId: number }) {
+  const { data } = useRequests();
+  return titleByPo(data?.find((r) => r.id === requestId)) ? <PoMark className="mr-1 -mt-0.5" /> : null;
 }
