@@ -5,6 +5,7 @@ description: René rédige la user story d'une demande, ou la fiche d'un bug, pu
 version: 3
 tools: [get_items, list_items, search, draft_story, propose_story_edit, propose_story_reject, propose_story_delete, draft_bug_sheet]
 mode: Story
+holds_subject: true  # the feedback analysed / the request drafted: the chips cannot change it (owner, 2026-12-12)
 loads_on: [draft_story, edit_story, reject_story, delete_story]
 # René's router names the action (rev 2 L6.2, `assistant/actions.py`); a « oui » to René's offer loads it too
 # (code's own draft, L5.1). A bug's sheet is drafted here too (`draft_bug_sheet`, ADR-123, the layer 4b join):

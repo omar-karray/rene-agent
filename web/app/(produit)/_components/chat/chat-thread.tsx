@@ -289,7 +289,7 @@ export function ChatThread({
             onPick={(option) => {
               // A thread exists: the picked object is the subject at once (the message's key would make it so).
               const key = parseKey(option.ref);
-              if (assistant.threadId === null || key === null || key.type === "run" || subject.busy) return;
+              if (assistant.threadId === null || key === null || key.type === "run" || subject.busy || subject.heldBy !== null) return;
               subject.choose({ type: key.type, id: key.id });
             }}
             t={t}
