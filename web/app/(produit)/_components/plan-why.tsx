@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useState, type KeyboardEvent, type ReactNode } from "react";
-import { FlaskConical, RotateCcw, Sparkles } from "lucide-react";
+import { FlaskConical, RotateCcw } from "lucide-react";
+import { ReneMark } from "@/components/kit/rene-mark";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -269,7 +270,7 @@ function Rationale({ item, t }: { item: FeatureItem; t: Dictionary }) {
             disabled={explain.isPending}
             title={p.explainHint}
           >
-            <Sparkles aria-hidden />
+            <ReneMark size={16} tone="current" motion={explain.isPending ? "working" : "rest"} />
             {explain.isPending
               ? p.explaining
               : rationale

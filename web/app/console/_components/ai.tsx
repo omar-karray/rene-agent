@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Sparkles } from "lucide-react";
+import { ReneMark } from "@/components/kit/rene-mark";
 import { shortModel } from "@/lib/health";
 import { cn } from "@/lib/utils";
 
@@ -21,7 +21,7 @@ export function AiLabel({ children, className, title }: { children: ReactNode; c
         className,
       )}
     >
-      <Sparkles className="size-3" aria-hidden />
+      <ReneMark size={12} tone="current" />
       {children}
     </span>
   );
@@ -37,11 +37,11 @@ export function ModelChip({ provider, model, className }: { provider: string | n
   );
 }
 
-/** A short text the model wrote (a theme's name): a violet spark before it. Generated content is French. */
+/** A short text the model wrote (a theme's name): René's mark before it, in violet. Generated content is French. */
 export function AiText({ children, className }: { children: ReactNode; className?: string }) {
   return (
     <span className={cn("inline", className)}>
-      <Sparkles className="mr-1 -mt-0.5 inline size-3 text-ai" aria-label="written by the model" role="img" />
+      <ReneMark size={12} label="written by the model" className="mr-1 -mt-0.5 inline" />
       <span lang="fr">{children}</span>
     </span>
   );

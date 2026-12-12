@@ -692,3 +692,182 @@ html.pane-resizing-rows * {
     stroke-dasharray: none;
   }
 }
+
+/* René's mark (components/kit/rene-mark.tsx, rene-hero.tsx; the port spec: brand/motion/SPEC.md). Each petal is one
+   <path> of two arcs that moves only by a scale about its own base (its inline transform-origin, in viewBox units:
+   `transform-box: view-box`) or by its opacity, so every frame is still two arcs. Never scale a petal about the centre
+   in a loop: its base would leave the inner circle. `--k` is the petal's index in its group, clockwise from the top. */
+.rene-petal {
+  transform-box: view-box;
+  animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
+  animation-fill-mode: both;
+}
+/* René working, the eight (G · relay with a soft landing, 3.6 s a turn): both groups run one keyframe set, the
+   diagonals half a turn behind; each petal 60 ms after its clockwise neighbour. A group falls to the short petal
+   (0.5405), rises to a 3 % overshoot, lands 1 % under and home while the other group falls: never still. */
+@keyframes rene-ov-g {
+  0% {
+    transform: scale(1);
+    animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+  }
+  32% {
+    transform: scale(0.5405);
+    animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  60% {
+    transform: scale(1.03);
+    animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+  }
+  80% {
+    transform: scale(0.99);
+    animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+.rene-think-g .rene-petal {
+  animation-name: rene-ov-g;
+  animation-duration: 3.6s;
+  animation-iteration-count: infinite;
+}
+.rene-think-g .rene-petal.cross {
+  animation-delay: calc(var(--k, 0) * 60ms);
+}
+.rene-think-g .rene-petal.diag {
+  animation-delay: calc(var(--k, 0) * 60ms - 1.8s);
+}
+/* René waiting on the PO, the eight (B · ease + stagger, 3.6 s a turn): the cross shortens and returns (half the turn),
+   then the diagonals (54 %), each with a soft overshoot; the change travels round the mark, 60 ms a petal. */
+@keyframes rene-soft-cross {
+  0% {
+    transform: scale(1);
+    animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+  }
+  24% {
+    transform: scale(0.5405);
+    animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  40% {
+    transform: scale(1.03);
+    animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+  }
+  50%,
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes rene-soft-diag {
+  0%,
+  46% {
+    transform: scale(1);
+    animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+  }
+  72% {
+    transform: scale(0.5405);
+    animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  90% {
+    transform: scale(1.03);
+    animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+.rene-think-b .rene-petal {
+  animation-duration: 3.6s;
+  animation-iteration-count: infinite;
+  animation-delay: calc(var(--k, 0) * 60ms);
+}
+.rene-think-b .rene-petal.cross {
+  animation-name: rene-soft-cross;
+}
+.rene-think-b .rene-petal.diag {
+  animation-name: rene-soft-diag;
+}
+/* The four at chip sizes (12–20 px): the slow wave, each petal dims to 45 % and back in turn, 2 s a turn (a petal
+   shortening by 2 px reads as a flicker). */
+@keyframes rene-wave {
+  0% {
+    opacity: 1;
+  }
+  30% {
+    opacity: 0.45;
+  }
+  60%,
+  100% {
+    opacity: 1;
+  }
+}
+.rene-wave .rene-petal {
+  animation-name: rene-wave;
+  animation-duration: 2s;
+  animation-iteration-count: infinite;
+  animation-delay: calc((var(--k, 0) / 4 - 1) * 2s);
+}
+/* The hero, once (~2.7 s): the petals arrive in turn (scale about the centre, on their <g>), the name rises, the line
+   fades in, one trade beat (the cross shortens about its bases and returns), then rest on Even 3.2. */
+@keyframes rene-arrive {
+  0% {
+    transform: scale(0.45);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+@keyframes rene-one-beat {
+  0% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(0.5405);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes rene-up {
+  0% {
+    transform: translateY(8px);
+    opacity: 0;
+  }
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+}
+@keyframes rene-fade {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+.rene-hero .rene-arrive {
+  transform-box: view-box;
+  animation: rene-arrive 0.5s cubic-bezier(0.45, 0, 0.55, 1) both;
+}
+.rene-hero .rene-petal.cross {
+  animation-name: rene-one-beat;
+  animation-duration: 1s;
+  animation-delay: 1.7s;
+}
+.rene-hero .rene-name {
+  animation: rene-up 0.6s cubic-bezier(0.45, 0, 0.55, 1) 0.8s both;
+}
+.rene-hero .rene-line {
+  animation: rene-fade 0.7s cubic-bezier(0.45, 0, 0.55, 1) 1.1s both;
+}
+/* Less motion asked: no loop, no entrance; the eight and the four at rest, everything visible. */
+@media (prefers-reduced-motion: reduce) {
+  .rene-petal,
+  .rene-arrive,
+  .rene-hero .rene-name,
+  .rene-hero .rene-line {
+    animation: none !important;
+  }
+}
