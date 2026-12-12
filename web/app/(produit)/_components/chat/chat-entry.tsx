@@ -53,10 +53,11 @@ import { BugSheetCard } from "./bug-sheet-card";
 import { StoryCard } from "./story-card";
 import { StoryProposalCard } from "./story-proposal-card";
 import { Typed, TypingItem, cardId } from "./typing";
+import { WorkingRow, type WorkStatus } from "./writing-status";
 import type { RevealView } from "./use-reveal";
 
 /** An answer being let out (use-reveal.ts), and what the turn does meanwhile, in its footer's place. */
-export type Streaming = RevealView & { status: string | null };
+export type Streaming = RevealView & { status: WorkStatus | null };
 
 const TOOL_ICONS: Record<string, LucideIcon> = {
   get_items: FileSearch, // tool set v2 (ADR-068)
@@ -465,28 +466,18 @@ function Answer({
           />
         </Body>
       )}
-      {streaming ? <StreamFooter status={streaming.status} /> : <AnswerFooter entry={entry} by={by} took={took} copied={copied} copy={copy} locale={locale} t={t} />}
+      {streaming ? <StreamFooter status={streaming.status} turn={streaming.turn} t={t} /> : <AnswerFooter entry={entry} by={by} took={took} copied={copied} copy={copy} locale={locale} t={t} />}
     </div>
   );
 }
 
 /**
- * The footer's row while the answer is let out: what the turn does (« Vérification… »), at the height of the footer
- * that replaces it, so nothing below moves when the answer is whole.
+ * The footer's row while the answer is let out: René writing (his phrases) or the step the turn is on
+ * (« Vérification… »), at the height of the footer that replaces it, so nothing below moves when the answer is whole.
  */
-function StreamFooter({ status }: { status: string | null }) {
-  return (
-    <p className="flex min-h-6 items-center gap-2 text-[11px] text-muted-foreground">
-      {status && (
-        <>
-          <Loader2 className="size-3 shrink-0 animate-spin motion-reduce:animate-none" aria-hidden />
-          <span className="truncate" title={status}>
-            {status}
-          </span>
-        </>
-      )}
-    </p>
-  );
+function StreamFooter({ status, turn, t }: { status: WorkStatus | null; turn: number; t: Dictionary }) {
+  if (status === null) return <p className="h-6" />;
+  return <WorkingRow status={status} turn={turn} t={t} className="text-[11px]" />;
 }
 
 function AnswerFooter({

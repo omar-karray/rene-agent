@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, Sparkles } from "lucide-react";
+import { ReneMark } from "@/components/kit/rene-mark";
 import { Fragment } from "react";
 import {
   DropdownMenu,
@@ -184,7 +185,8 @@ export function ModelPicker({ graph, view, className }: { graph: GraphModel; vie
                   : "bg-ai-muted text-ai ring-ai/15 hover:bg-ai/10 focus-visible:ring-ai/60 data-[state=open]:bg-ai/10",
               )}
             >
-              <Sparkles className="size-3 shrink-0" aria-hidden />
+              {/* a generator is outside René: its amber chip keeps the generators' spark (components/generated.tsx) */}
+              {only ? <Sparkles className="size-3 shrink-0" aria-hidden /> : <ReneMark size={12} tone="current" />}
               <span className="truncate">{label}</span>
               <ChevronDown className="size-3 shrink-0 opacity-70" aria-hidden />
             </button>

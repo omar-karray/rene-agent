@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, PencilLine, RefreshCw, RotateCcw, Send, Trash2, Undo2, X } from "lucide-react";
 import { useT } from "@/components/locale";
 import { InfoChip } from "@/components/kit/info-chip";
+import { ReneSent } from "@/components/kit/rene-mark";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -314,7 +315,13 @@ export function BugSheetCard({ sheetId }: { sheetId: number }) {
           )}
         </footer>
       )}
-      {line && <p className={cn("text-xs", TONES[line.tone])}>{line.text}</p>}
+      {line && (
+        <p className={cn("flex items-center gap-1.5 text-xs", TONES[line.tone])}>
+          {/* the sent nod, once, when the PO's click just sent the sheet to Plane (the sealed `extra-sent`) */}
+          {done !== null && line.tone === "ok" && <ReneSent />}
+          {line.text}
+        </p>
+      )}
       {error && (
         <ErrorNote
           error={error}

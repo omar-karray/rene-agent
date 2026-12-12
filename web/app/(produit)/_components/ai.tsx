@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Sparkles } from "lucide-react";
+import { ReneMark } from "@/components/kit/rene-mark";
 import { useLocale } from "@/components/locale";
 import { ObjectKey } from "@/components/object-key";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -62,7 +62,7 @@ export function AiChip({
             className,
           )}
         >
-          <Sparkles className="size-3" aria-hidden />
+          <ReneMark size={12} tone="current" />
           {t.label}
           {family && <span className="font-normal opacity-80">· {family}</span>}
           {showRun && runId !== null && <span className="font-normal tabular-nums opacity-80">· {formatKey("run", runId)}</span>}
@@ -70,7 +70,7 @@ export function AiChip({
       </PopoverTrigger>
       <PopoverContent className="flex flex-col gap-2.5">
         <p className="flex items-center gap-1.5 font-medium text-ai">
-          <Sparkles className="size-3.5" aria-hidden />
+          <ReneMark size={14} tone="current" />
           {t.title}
         </p>
         {by ? (
@@ -126,12 +126,12 @@ export function AiBlock({ children, className, lang = "fr" }: { children: ReactN
 }
 
 /**
- * René's mark: the small violet spark beside what René named or wrote inline, named for screen readers. `AiText` puts
+ * René's mark: the four petals, small and violet, beside what René named or wrote inline, named for screen readers. `AiText` puts
  * it before a sentence-long text; a chip puts it before its title (object-chip.tsx `KeyTitle`).
  */
 export function AiMark({ className }: { className?: string }) {
   const t = DICTIONARIES[useLocale()].ai;
-  return <Sparkles className={cn("inline size-3 shrink-0 text-ai", className)} aria-label={t.written} role="img" />;
+  return <ReneMark size={12} label={t.written} className={cn("inline", className)} />;
 }
 
 /**

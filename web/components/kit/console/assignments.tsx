@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import { Sparkles } from "lucide-react";
+import { ReneMark } from "../rene-mark";
 import { useState, type ReactNode } from "react";
 import { useCanAct } from "@/app/console/_components/can-act";
 import { cn } from "@/lib/utils";
@@ -177,7 +177,7 @@ function ModelMark({ current: c }: { current: CurrentModel }) {
   return (
     <div className="flex flex-wrap items-center gap-1.5">
       <span className="inline-flex h-5 max-w-full min-w-0 items-center gap-1 rounded-full bg-ai-muted px-2 text-[11px] font-medium text-ai ring-1 ring-ai/15 ring-inset">
-        <Sparkles className="size-3 shrink-0" aria-hidden />
+        <ReneMark size={12} tone="current" />
         <span className="truncate">
           {c.providerLabel} · <span className="font-mono">{c.model || COMMON.notSet}</span>
         </span>

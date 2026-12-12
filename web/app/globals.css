@@ -692,3 +692,239 @@ html.pane-resizing-rows * {
     stroke-dasharray: none;
   }
 }
+
+/* René's mark (components/kit/rene-mark.tsx, rene-hero.tsx; the port: brand/motion/port/rene-motion.css, SPEC.md §6).
+   The owner's sealed set (2026-12-12), and only it. Each petal is one <path> of two arcs that moves only by a scale
+   about its own base (its inline transform-origin, in viewBox units: `transform-box: view-box`) or by its opacity, so
+   every frame is still two arcs. `--k` is the petal's index in its group, clockwise from the top. Every loop's
+   keyframes start and end at rest, so a loop stopped at the end of its cycle lands on the mark (rene-loop.ts). */
+.rene-petal {
+  transform-box: view-box;
+  animation-fill-mode: both;
+}
+/* René working or waiting, the eight (`waiting-b` · ease + stagger, 3.6 s a turn): the cross shortens to 0.5405 and
+   returns with a 3 % overshoot (half the turn), then the diagonals (54 %); each petal 60 ms after its clockwise
+   neighbour, so the change travels round the mark. Longhands, so the stagger's delay is never reset. */
+@keyframes rene-soft-cross {
+  0% {
+    transform: scale(1);
+    animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+  }
+  24% {
+    transform: scale(0.5405);
+    animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  40% {
+    transform: scale(1.03);
+    animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+  }
+  50%,
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes rene-soft-diag {
+  0%,
+  46% {
+    transform: scale(1);
+    animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+  }
+  72% {
+    transform: scale(0.5405);
+    animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  90% {
+    transform: scale(1.03);
+    animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+.rene-think-b .rene-petal.cross,
+.rene-think-b .rene-petal.diag {
+  animation-duration: 3.6s;
+  animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
+  animation-iteration-count: infinite;
+  animation-fill-mode: both;
+}
+.rene-think-b .rene-petal.cross {
+  animation-name: rene-soft-cross;
+}
+.rene-think-b .rene-petal.diag {
+  animation-name: rene-soft-diag;
+}
+.rene-think-b .rene-petal {
+  animation-delay: calc(var(--k, 0) * 60ms);
+}
+/* René working or waiting, the four (12–20 px; `waiting-small-wave` · the slow wave, 2 s a turn): each petal dims to
+   45 % and back in turn, a quarter of a turn apart. */
+@keyframes rene-wave {
+  0% {
+    opacity: 1;
+  }
+  30% {
+    opacity: 0.45;
+  }
+  60%,
+  100% {
+    opacity: 1;
+  }
+}
+.rene-wave .rene-petal,
+.rene-hover-wave.rene-play .rene-petal {
+  animation-name: rene-wave;
+  animation-duration: 2s;
+  animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
+  animation-iteration-count: infinite;
+  animation-fill-mode: both;
+}
+.rene-wave .rene-petal {
+  animation-delay: calc((var(--k, 0) / 4 - 1) * 2s);
+}
+/* The launcher's hover (`extra-hover-wave`, the four): the same wave while `rene-play` is on, with positive delays so
+   it starts at rest; on leaving, the pass finishes and rests before the class goes (ReneMark's clean stop). */
+.rene-hover-wave.rene-play .rene-petal {
+  animation-delay: calc(var(--k, 0) * 500ms);
+}
+/* Sent (`extra-sent`, the four, 0.7 s once): all petals together shorten to 0.7, spring to 1.06 and settle. */
+@keyframes rene-sent {
+  0% {
+    transform: scale(1);
+    animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+  }
+  28% {
+    transform: scale(0.7);
+    animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  62% {
+    transform: scale(1.06);
+    animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+.rene-sent .rene-petal {
+  animation: rene-sent 700ms both;
+}
+/* The intros, once (rene-hero.tsx). A petal grows out of its base (scale 0 → overshoot → 1, fading in); the whole
+   mark's turn is on its wrapper <g>, about the centre. */
+@keyframes rene-in-grow {
+  0% {
+    transform: scale(0);
+    opacity: 0;
+    animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  55% {
+    transform: scale(1.04);
+    opacity: 1;
+    animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+@keyframes rene-in-relay {
+  0% {
+    transform: scale(0);
+    opacity: 0;
+    animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  50% {
+    transform: scale(1.03);
+    opacity: 1;
+    animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+  }
+  75% {
+    transform: scale(0.99);
+    opacity: 1;
+    animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+@keyframes rene-in-show {
+  0% {
+    opacity: 0;
+    animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+  }
+  100% {
+    opacity: 1;
+  }
+}
+@keyframes rene-in-spin {
+  0% {
+    transform: rotate(-90deg) scale(0.72);
+    animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  100% {
+    transform: rotate(0deg) scale(1);
+  }
+}
+@keyframes rene-in-up {
+  0% {
+    transform: translateY(8px);
+    opacity: 0;
+  }
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+}
+@keyframes rene-in-fade {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+.rene-intro .rene-in-wrap {
+  transform-box: view-box;
+  transform-origin: 32px 32px;
+}
+/* `intro-relay` (main, at rest from 1.44 s): the cross grows in, the diagonals 0.36 s later, 60 ms a petal. */
+.rene-in-relay .rene-petal.cross {
+  animation: rene-in-relay 900ms both;
+  animation-delay: calc(var(--k, 0) * 60ms);
+}
+.rene-in-relay .rene-petal.diag {
+  animation: rene-in-relay 900ms both;
+  animation-delay: calc(360ms + var(--k, 0) * 60ms);
+}
+/* `intro-turn` (secondary, at rest from 1.35 s): the diagonals show and the mark turns 90° in, the cross grows from
+   0.45 s, 60 ms a petal. */
+.rene-in-turn .rene-petal.cross {
+  animation: rene-in-grow 600ms both;
+  animation-delay: calc(450ms + var(--k, 0) * 60ms);
+}
+.rene-in-turn .rene-petal.diag {
+  animation: rene-in-show 250ms both;
+}
+.rene-in-turn .rene-in-wrap {
+  animation: rene-in-spin 900ms both;
+}
+/* The intro's words: the name rises, the line fades in after it. */
+.rene-in-name {
+  animation: rene-in-up 600ms cubic-bezier(0.4, 0, 0.2, 1) 450ms both;
+}
+.rene-in-line {
+  animation: rene-in-fade 600ms cubic-bezier(0.37, 0, 0.63, 1) 750ms both;
+}
+/* Less motion asked: every loop and every once at rest (the text beside the mark says what René does); an intro is a
+   single 300 ms fade of the still mark, its words there at once. */
+@media (prefers-reduced-motion: reduce) {
+  .rene-petal,
+  .rene-in-wrap,
+  .rene-in-name,
+  .rene-in-line {
+    animation: none !important;
+  }
+  .rene-intro {
+    animation: rene-in-fade 300ms linear both;
+  }
+}

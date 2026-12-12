@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef } from "react";
-import { Sparkles } from "lucide-react";
+import { ReneIcon } from "@/components/kit/rene-mark";
 import { useLocale } from "@/components/locale";
 import { ObjectKey } from "@/components/object-key";
 import { Button } from "@/components/ui/button";
@@ -255,7 +255,7 @@ export function RequestStories({ request, t }: { request: RequestDetail; t: Dict
         {/* No write here: Stories opens with this request picked, the PO launches the draft there. */}
         <Button asChild size="sm" className="w-fit">
           <Link href={`/stories?draft=${request.id}`}>
-            <Sparkles aria-hidden />
+            <ReneIcon />
             {r.draft}
           </Link>
         </Button>
