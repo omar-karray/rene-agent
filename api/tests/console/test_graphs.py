@@ -95,7 +95,10 @@ def test_graphs_are_described_by_langgraph_itself() -> None:
     views = {g["name"]: g for g in TestClient(app).get("/console/graphs").json()}
     # René's graphs in pipeline order, then the owner's tools: the feedback generator (TC.7), question sets
     rene = ["ingest", "analyze", "prioritize", "stories", "draft_stories", "assistant", "changes"]
-    assert list(views) == [*rene, "seedgen", "questiongen"]
+    # Rev 2 layer 4b (ADR-123): the bug sheet graph, listed after them until the lead orders the registry.
+    assert list(views) == [*rene, "seedgen", "questiongen", "bug_sheet"]
+    sheet = {(e["source"], e["target"], e["conditional"]) for e in views["bug_sheet"]["edges"]}
+    assert {("review", "approve", True), ("approve", "send_to_plane", False)} <= sheet
     batch = {(e["source"], e["target"], e["conditional"]) for e in views["draft_stories"]["edges"]}
     assert {("draft_each", "draft_each", True), ("select_requests", "report", True)} <= batch
     chat = {(e["source"], e["target"], e["conditional"]) for e in views["assistant"]["edges"]}

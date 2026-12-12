@@ -70,6 +70,7 @@ class ToolResult:
     # `writes/story_cards.py`), which the chat shows and the PO decides on with the story's own routes.
     story_line: dict[str, Any] | None = None
     story_proposal: dict[str, Any] | None = None
+    bug_sheet_id: int | None = None  # a bug's sheet the PO decides on from the chat (its card, LB.2)
 
     def figures(self) -> set[Decimal]:
         """The numbers this result lets an answer write (`figures`)."""

@@ -98,7 +98,9 @@ async def tool_call(state: AssistantState, runtime: Context) -> AssistantState:
         "entries": [{"kind": "tool", "turn": state["turn"], "args": shown_args, **chip}],
         "seen": cast(dict[str, list[int]], result.refs),
         "rounds": state.get("rounds", 0) + (0 if by_code else 1),  # code's call takes none of the model's
-        "drafted": state.get("drafted", False) or result.story_id is not None,
+        "drafted": state.get("drafted", False)
+        or result.story_id is not None
+        or result.bug_sheet_id is not None,
         # René's card on a story is a proposal too: one change at a time (rev 2 layer 4b)
         "proposed": state.get("proposed", False)
         or result.proposal_id is not None

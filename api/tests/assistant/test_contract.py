@@ -81,6 +81,8 @@ from tests.assistant.support.chat import DEMO_NOW, ENV, STOP, WIDE_WINDOW, Memor
 from tests.assistant.support.knowledge import section_id
 from tests.assistant.support.proposing import change_world
 from tests.assistant.support.world import FakeData, FakeDrafts, card
+from tests.bugs.support import FakeBugSheets
+from tests.bugs.support import card as bug_card
 from tests.retrieval.support.knowledge import indexed, make_repo, searcher
 from tests.support import paths
 from tests.support.fakes import ScriptedToolModel, answer_json, tool_call
@@ -198,6 +200,7 @@ def tool_env(knowledge: Knowledge, **turn: Any) -> ToolEnv:
         changes=proposals(),
         thread_id=THREAD,
         activity=FakeActivityLog(events=list(EVENTS), reports=dict(RUNS)),
+        bug_sheets=FakeBugSheets(bug_card(14)),
         **turn,
     )
 
@@ -502,6 +505,9 @@ SKILL_CALLS: list[tuple[str | None, str, dict[str, Any]]] = [
     ("story", "propose_story_edit", {"story": "US-7", "criteres": []}),  # out of bounds: refused
     ("story", "propose_story_reject", {"story": "US-7"}),
     ("story", "propose_story_delete", {"story": "US-7"}),
+    # Rev 2 layer 4b (ADR-123): a bug's sheet, and a feature refused (its story is `draft_story`'s).
+    (None, "draft_bug_sheet", {"request": "REQ-14"}),
+    (None, "draft_bug_sheet", {"request": "REQ-11"}),
 ]
 
 
