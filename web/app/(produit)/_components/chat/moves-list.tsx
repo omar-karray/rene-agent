@@ -10,12 +10,13 @@ import type { Dictionary } from "@/lib/i18n/fr";
 import { formatNumber } from "@/lib/i18n/locale";
 import type { WhatIfAsked } from "@/lib/plan";
 import { handOffSimulation } from "@/lib/plan-handoff";
+import { trialHorizon } from "@/lib/simulation-lines";
 import { useChat } from "./chat-context";
 import { RefChip } from "./refs";
 
 /**
- * What a priority change does to the plan (René v2.3), as code computed it (`ranking.preview`): the cut line before and
- * after, then each request that moves, its position before → after and whether it enters or leaves the next sprint.
+ * What a priority change does to the plan (René v2.3), as code computed it (`ranking.preview`): a trial horizon, the
+ * next sprint's line before and after (in the conversation map's words, §2.2 B), then each request that moves, its position before → after and whether it enters or leaves the next sprint.
  * Shown under a priority proposal's card (what applying would do) and alone after « Simuler le classement » (a
  * simulation: nothing changed). When the PO's pinned-in points would exceed the sprint's, it says so (ADR-092). Every
  * number here is code's: neutral ink, never René's violet. A simulation offers « Voir sur le plan » (TU.12): the same
@@ -26,11 +27,14 @@ export function MovesList({ preview, simulation = false }: { preview: PreviewVie
   const locale = useLocale();
   const m = t.chat.moves;
   const capacity = preview.horizon.next_sprint_points;
+  // Another horizon than the strategy's (« et sur 2 sprints ? »): said first, as the conversation map says it (§2.2 B).
+  const trial = trialHorizon(preview.horizon);
   return (
     <section aria-label={m.label} className="flex flex-col gap-1.5 text-xs">
       <p className="text-muted-foreground">
-        {simulation ? m.simulation : m.proposed}{" "}
-        <span className="tabular-nums">· {m.cutLine(preview.cut_line_before, preview.cut_line_after)}</span>
+        {simulation ? m.simulation : m.proposed}
+        {trial && <span className="tabular-nums"> {m.horizon(trial.sprints, formatNumber(trial.points, locale, 1))}</span>}{" "}
+        <span className="tabular-nums">{m.cutLine(preview.cut_line_before, preview.cut_line_after)}</span>
       </p>
       {preview.moves.length === 0 ? (
         <p className="text-muted-foreground">{m.none}</p>

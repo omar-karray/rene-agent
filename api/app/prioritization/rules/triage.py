@@ -26,8 +26,8 @@ Computed when read, never stored: nothing to bake.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
-from dataclasses import dataclass
+from collections.abc import Collection, Iterable, Mapping
+from dataclasses import dataclass, replace
 from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -76,6 +76,7 @@ class Triage:
     first: datetime | None  # earliest counted report; None when nothing counts
     last: datetime | None
     trend: Trend
+    account_ids: tuple[str, ...] = ()  # the reporting accounts, sorted: whom to tell once it is fixed (LB.6)
 
 
 def triage(reports: Iterable[Report], rules: TriageRules, now: datetime) -> Triage:
@@ -100,9 +101,32 @@ def triage(reports: Iterable[Report], rules: TriageRules, now: datetime) -> Tria
         first=min(dates, default=None),
         last=max(dates, default=None),
         trend=trend(dates, now),
+        account_ids=tuple(sorted(segment_of)),
     )
 
 
 def sort_key(request_id: int, t: Triage) -> tuple[str, int, int]:
     """Most severe first, then the widest (most accounts), then the oldest request."""
     return (t.severity, -t.account_count, request_id)
+
+
+@dataclass(frozen=True)
+class BugDecisions:
+    """What the plan's bug lane reads beside code's triage (rev 2, LB.1, LB.4): the PO's severities, and the
+    bugs out of the plan: fixed in Plane (and not reopened) or « ne sera pas corrigé »."""
+
+    overrides: Mapping[int, Severity]  # the PO's severities (`request.po_severity`)
+    out: Collection[int]
+
+
+NO_DECISIONS = BugDecisions(overrides={}, out=())
+
+
+def bug_lane(triages: Mapping[int, Triage], decisions: BugDecisions) -> dict[int, Triage]:
+    """The bugs the plan holds, each at the PO's severity when they set one (`sort_key` then orders the lane
+    by it); a bug out of the plan is left out. Pure."""
+    return {
+        request_id: replace(t, severity=decisions.overrides.get(request_id, t.severity))
+        for request_id, t in triages.items()
+        if request_id not in decisions.out
+    }

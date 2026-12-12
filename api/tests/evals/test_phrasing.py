@@ -129,14 +129,12 @@ def test_no_message_is_copied_from_the_seed_the_intent_cases_or_the_prompt(raw: 
 # ── The skill column, replayed offline with each case's labelled read (rev 2 L6.2) ────────────────────
 
 
-def test_the_skill_column_replays_with_the_labelled_reads_all_but_the_story_skill_s(
-    run: ModuleType, raw: list[dict[str, Any]]
-) -> None:
+def test_the_skill_column_replays_with_the_labelled_reads(run: ModuleType, raw: list[dict[str, Any]]) -> None:
     """Each case read as labelled (its kind, its action as the router names it, high confidence), the objects
     code resolved (`designated`), the analysis active before when its `before` is `/analyser`: the skill the
-    thread is in after the message is the set's `skill` label, but for the story skill's 13 cases (layer 4b:
-    its actions are reserved, no skill declares them yet). Layer 5's trigger (kind and object types) passed
-    32 of the 48 others; the action passes them all."""
+    thread is in after the message is the set's `skill` label, every case's. Layer 5's trigger (kind and
+    object types) passed 32 of the 48 cases then; the action passes them all, the 4 organise cases of rev 2
+    layer 4b (lane O) and the story skill's (« Rédiger les stories » ships in 4b, `skills/story/`)."""
     labels = {c["id"]: c["skill"] for c in raw}
     missed = []
     for case in run.load_cases(PHRASING):
@@ -145,6 +143,6 @@ def test_the_skill_column_replays_with_the_labelled_reads_all_but_the_story_skil
         after, _ = load_skill(before, skill_to_load(case.expected_action, True, named, SHIPPED.values()))
         if (after.skill or "none") != labels[case.id]:
             missed.append(case.id)
-    stories = [c["id"] for c in raw if c["skill"] == "story"]
-    assert sorted(missed) == sorted(stories) and len(stories) == 13
-    assert len(raw) - len(missed) == 48
+    assert missed == []
+    assert sum(c["skill"] == "story" for c in raw) == 14
+    assert len(raw) == 66

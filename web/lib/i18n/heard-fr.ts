@@ -6,7 +6,18 @@
  */
 
 import type { ChangeOperation } from "../changes";
+import { bugHeardLine, isBugEvent } from "../bug-lines.ts";
 import { keyList, type Heard, type HeardWords } from "../heard.ts"; // with its extension: `node --test` loads it
+import { BUG_FR } from "./bug-fr.ts";
+import { factsOfHeard, organiseLine, undoneLine } from "../organise-lines.ts";
+import { ORGANISE_FR } from "./organise-fr.ts";
+
+/** A change's own « C'est fait » / « C'est annulé » line (§4.1 C, §2.2 D), when the feed kept its detail (rev 2 layer 4b). */
+function told(h: Heard, undone: boolean): string | null {
+  if (h.operation === null || h.detail === null) return null;
+  const facts = factsOfHeard(h.operation, h.detail);
+  return undone ? undoneLine(facts, ORGANISE_FR) : organiseLine(facts, ORGANISE_FR);
+}
 
 const OPERATIONS: Record<ChangeOperation, string> = {
   rename: "renommage",
@@ -37,16 +48,17 @@ const keys = (h: Heard) => keyList(h.refs, "et");
 const change = (h: Heard) => (h.operation ? OPERATIONS[h.operation] : "modification");
 
 function line(h: Heard): string {
+  if (isBugEvent(h)) return bugHeardLine(h, BUG_FR); // a bug's sheet: its own lines (§5.2)
   const story = h.refs[0] ?? "";
   switch (h.type) {
     case "change.applied":
-      return `C'est fait : ${change(h)} (${keys(h)})${h.proposed ? ", comme je l'avais proposé" : ""}.`;
+      return told(h, false) ?? `C'est fait : ${change(h)} (${keys(h)})${h.proposed ? ", comme je l'avais proposé" : ""}.`;
     case "change.undone":
-      return `C'est annulé : ${change(h)} (${keys(h)}).`;
+      return told(h, true) ?? `C'est annulé : ${change(h)} (${keys(h)}).`;
     case "proposal.decided":
       return h.status === "stale"
-        ? `Proposition périmée : ${keys(h)} a changé entre-temps, rien n'a été appliqué.`
-        : `Proposition ignorée : rien n'a changé (${keys(h)}).`;
+        ? `La proposition sur ${keys(h)} était périmée (l'analyse a changé entre-temps) : rien n'a été appliqué.`
+        : `Entendu, je laisse tout en l'état : rien n'a changé (${keys(h)}).`;
     case "story.drafted":
       return `La story ${story} est prête : elle attend votre validation.`;
     case "story.rejected":

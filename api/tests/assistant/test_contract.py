@@ -81,6 +81,8 @@ from tests.assistant.support.chat import DEMO_NOW, ENV, STOP, WIDE_WINDOW, Memor
 from tests.assistant.support.knowledge import section_id
 from tests.assistant.support.proposing import change_world
 from tests.assistant.support.world import FakeData, FakeDrafts, card
+from tests.bugs.support import FakeBugSheets
+from tests.bugs.support import card as bug_card
 from tests.retrieval.support.knowledge import indexed, make_repo, searcher
 from tests.support import paths
 from tests.support.fakes import ScriptedToolModel, answer_json, tool_call
@@ -198,6 +200,7 @@ def tool_env(knowledge: Knowledge, **turn: Any) -> ToolEnv:
         changes=proposals(),
         thread_id=THREAD,
         activity=FakeActivityLog(events=list(EVENTS), reports=dict(RUNS)),
+        bug_sheets=FakeBugSheets(bug_card(14)),
         **turn,
     )
 
@@ -497,6 +500,14 @@ SKILL_CALLS: list[tuple[str | None, str, dict[str, Any]]] = [
         "propose_bug_change",
         {"op": "severity", "request": "REQ-14", "severity": "S1", "note": "Bloquant"},
     ),
+    # « Rédiger les stories » (rev 2 layer 4b): René's cards on the waiting draft US-7 of REQ-12
+    ("story", "propose_story_edit", {"story": "US-7", "titre": "Se connecter par le SSO de son entreprise"}),
+    ("story", "propose_story_edit", {"story": "US-7", "criteres": []}),  # out of bounds: refused
+    ("story", "propose_story_reject", {"story": "US-7"}),
+    ("story", "propose_story_delete", {"story": "US-7"}),
+    # Rev 2 layer 4b (ADR-123): a bug's sheet, and a feature refused (its story is `draft_story`'s).
+    (None, "draft_bug_sheet", {"request": "REQ-14"}),
+    (None, "draft_bug_sheet", {"request": "REQ-11"}),
 ]
 
 
@@ -506,7 +517,7 @@ def skill_results(knowledge: Knowledge) -> list[dict[str, Any]]:
     for skill, tool_name, args in SKILL_CALLS:
         tool = SKILL_TOOLS[tool_name]
         env = tool_env(knowledge).with_turn(
-            writable={"request": [11, 12, 14], "theme": [1, 2], "feedback": [101, 102, 208]},
+            writable={"request": [11, 12, 14], "theme": [1, 2], "feedback": [101, 102, 208], "story": [7]},
             drafted=False,
             on_step=_no_step,
             skill=skill,

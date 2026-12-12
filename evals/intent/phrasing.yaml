@@ -54,6 +54,15 @@ cases:
     kind: change
     action: draft_story
     skill: story
+  - id: st-oui-autre-apres-attente
+    why: "A yes after René handed back the draft already waiting and offered another one (L5.2, rev 2 layer 4b):
+      code drafts a second story beside the waiting one by itself, the model types nothing."
+    before: "une story pr REQ-353"
+    message: "oui fais en une autre"
+    designated: [REQ-353]
+    kind: change
+    action: draft_story
+    skill: story
   - id: st-on-pourrait-avoir
     why: "A question's form that asks for an action (« on pourrait avoir … ? »): a change, not a question."
     message: "on pourrait avoir une story pour l'export des factures ? c'est REQ-372"
@@ -371,6 +380,32 @@ cases:
   - id: th-supprime-vide
     why: "An empty theme deleted; a theme with requests would be refused and the merge proposed."
     message: "supprime le theme TH-33 il sert plus a rien"
+    kind: change
+    action: delete_theme
+    skill: organiser
+  # rev 2 layer 4b (lane O): more ways to ask the guided cleanup, and a theme that still holds requests
+  - id: or-menage-tri
+    why: "« faire le tri » in the requests, no key: the whole backlog's guided cleanup, not one object."
+    message: "tu peux faire le tri dans les demandes stp"
+    kind: change
+    action: cleanup
+    skill: organiser
+  - id: or-menage-doublons
+    why: "« nettoie les doublons »: duplicates are the cleanup's first kind of point; no key, so the cleanup."
+    message: "nettoie les doublons du backlog"
+    kind: change
+    action: cleanup
+    skill: organiser
+  - id: or-menage-question
+    why: "Asked as a question (« on range un peu ? »): still the cleanup, the PO decides each card."
+    message: "on range un peu le backlog ?"
+    kind: change
+    action: cleanup
+    skill: organiser
+  - id: th-supprime-plein
+    why: "A theme the PO wants gone while it holds requests: still delete_theme; code refuses and René ends on
+      the merge card."
+    message: "vire le theme TH-35 et mets ses demandes ailleurs"
     kind: change
     action: delete_theme
     skill: organiser

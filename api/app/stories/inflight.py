@@ -9,8 +9,10 @@ registry keeps working unchanged until its import switch):
 - a request with a draft **waiting** for the PO returns that story instead of drafting another.
 
 The task runs in a fresh `contextvars.Context`, so the story graph starts as a root graph with its own
-thread, never as a subgraph of a caller's run (René's reason, kept). Only the acting user is carried over
-(`activity/scope.py`): the draft's run and events still name the person who asked for it.
+thread, never as a subgraph of a caller's run (René's reason, kept). Only the acting user and the
+conversation are carried over (`activity/scope.py`): the draft's run and events still name the person who
+asked for it, and a draft René wrote in a chat turn is recorded in that conversation, so its own « after »
+lines leave it out (it said it already, rev 2 layer 4b).
 """
 
 import asyncio
@@ -18,7 +20,7 @@ import contextvars
 from collections.abc import Awaitable, Callable
 from functools import partial
 
-from app.activity.scope import act_as, acting_user
+from app.activity.scope import act_as, acting_user, current_thread, enter_thread
 from app.stories.views import StoryOutcome
 
 
@@ -37,6 +39,8 @@ class InFlight:
         if task is None or task.done() or task.get_loop() is not loop:
             fresh = contextvars.Context()
             fresh.run(act_as, acting_user())
+            if (thread := current_thread()) is not None:
+                fresh.run(enter_thread, thread)
             task = loop.create_task(_run(start), context=fresh)
             self._tasks[request_id] = task
             task.add_done_callback(partial(self._forget, request_id))

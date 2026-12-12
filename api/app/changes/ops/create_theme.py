@@ -41,6 +41,7 @@ from app.domain.changes import (
     sorted_ids,
     theme_key,
 )
+from app.domain.keys import format_key
 from app.domain.vocabulary import ChangeOperation
 
 MAX_PROBLEMS = 4  # a theme's user problems, as the themes stage names them (`theme.user_problems`)
@@ -116,6 +117,7 @@ class CreateTheme(Defaults):
             after=key,
             subject=Named(key=key, title=str(after[key]["title"])),
             requests=len(after[key][REQUESTS]),
+            members=tuple(format_key("request", int(i)) for i in after[key][REQUESTS]),
         )
 
 

@@ -24,6 +24,7 @@ from pydantic import BaseModel
 
 import app.prioritization
 import app.stories
+from app.bugs.lane import SqlBugDecisions
 from app.connectors.plane import PlaneClient
 from app.core.storage import Storage
 from app.prioritization import context as prioritization_context
@@ -241,6 +242,12 @@ PROTOCOLS: list[tuple[type, type, type]] = [
     (basis_store.BasisStore, stories_fakes.MemoryBasisStore, basis_store.SqlBasisStore),
     (stories_plane.PlanePort, stories_fakes.FakePlane, PlaneClient),
     (stories_export.ExportSink, stories_fakes.MemoryExports, Storage),
+    # Rev 2 layer 4b (ADR-123): the plan's bug lane decisions, read from `app/bugs/lane.py`.
+    (
+        prioritization_context.BugDecisionReader,
+        prioritization_fakes.MemoryBugDecisions,
+        SqlBugDecisions,
+    ),
 ]
 
 

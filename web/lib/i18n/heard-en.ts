@@ -3,7 +3,18 @@
  */
 
 import type { ChangeOperation } from "../changes";
+import { bugHeardLine, isBugEvent } from "../bug-lines.ts";
 import { keyList, type Heard, type HeardWords } from "../heard.ts"; // with its extension: `node --test` loads it
+import { BUG_EN } from "./bug-en.ts";
+import { factsOfHeard, organiseLine, undoneLine } from "../organise-lines.ts";
+import { ORGANISE_EN } from "./organise-en.ts";
+
+/** A change's own « C'est fait » / « C'est annulé » line (§4.1 C, §2.2 D), when the feed kept its detail (rev 2 layer 4b). */
+function told(h: Heard, undone: boolean): string | null {
+  if (h.operation === null || h.detail === null) return null;
+  const facts = factsOfHeard(h.operation, h.detail);
+  return undone ? undoneLine(facts, ORGANISE_EN) : organiseLine(facts, ORGANISE_EN);
+}
 
 const OPERATIONS: Record<ChangeOperation, string> = {
   rename: "rename",
@@ -34,16 +45,17 @@ const keys = (h: Heard) => keyList(h.refs, "and");
 const change = (h: Heard) => (h.operation ? OPERATIONS[h.operation] : "change");
 
 function line(h: Heard): string {
+  if (isBugEvent(h)) return bugHeardLine(h, BUG_EN); // a bug's sheet: its own lines (§5.2)
   const story = h.refs[0] ?? "";
   switch (h.type) {
     case "change.applied":
-      return `Done: ${change(h)} (${keys(h)})${h.proposed ? ", as I proposed" : ""}.`;
+      return told(h, false) ?? `Done: ${change(h)} (${keys(h)})${h.proposed ? ", as I proposed" : ""}.`;
     case "change.undone":
-      return `Undone: ${change(h)} (${keys(h)}).`;
+      return told(h, true) ?? `Undone: ${change(h)} (${keys(h)}).`;
     case "proposal.decided":
       return h.status === "stale"
-        ? `Proposal stale: ${keys(h)} changed meanwhile, nothing was applied.`
-        : `Proposal ignored: nothing changed (${keys(h)}).`;
+        ? `The proposal on ${keys(h)} was stale (the analysis changed meanwhile): nothing was applied.`
+        : `Understood, I leave everything as it is: nothing changed (${keys(h)}).`;
     case "story.drafted":
       return `Story ${story} is ready: it awaits your approval.`;
     case "story.rejected":

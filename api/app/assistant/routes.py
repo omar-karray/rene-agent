@@ -39,7 +39,8 @@ for the thread (an `EventSource` then stops reconnecting). The events:
 `tool_call{id, name, args}`, `tool_result{id, name, summary{count, ids, links?, labels?}, ms, story_id?,
 proposal_id?, preview?, error?}`, `token{text}` (a draft, not checked yet), `reset{reason}`, `answer{text,
 refs, provider, model, seconds, fallback, dropped_links?, tools?, guided?, at}` (`guided`: a step of the
-guided analysis code ran, TC.37), `usage{input_tokens, output_tokens,
+guided analysis code ran, TC.37; with `flow: cleanup`, a step of the backlog's guided cleanup, rev 2 layer
+4b), `usage{input_tokens, output_tokens,
 calls, context_tokens, context_window}` (after a
 model's answer, never after a fallback), `skill{name, pinned, by: po|rene, reason: start|auto|end|leave|pin,
 line, left}` (the thread's skill changed in the turn, or René stayed in a pinned one; `line`: René's, in

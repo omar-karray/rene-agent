@@ -248,8 +248,9 @@ V2_TOOLS: dict[str, Tool] = {
 # a tool on one request reads `ref` as `request`, and a refused call is told in French (ADR-100); v2.7, rev 2
 # layer 3 (ADR-112): the base proposals `propose_place` and `propose_create`, the skills' new proposals, no
 # wording gate, a need's number beside its feedback, and a search over requests or themes writable; v2.8,
-# rev 2 layer 5: `propose_feedback_change` (exclude, include) joins the base proposals.
-V2_REVISION = "v2.8"
+# rev 2 layer 5: `propose_feedback_change` (exclude, include) joins the base proposals; v2.9, rev 2 layer 4b:
+# `draft_story`'s `autre` (another story beside the waiting one) and the story skill's three cards.
+V2_REVISION = "v2.9"
 V2 = ToolSet(
     "v2",
     V2_REVISION,

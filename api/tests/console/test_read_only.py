@@ -79,6 +79,12 @@ OPEN: dict[tuple[str, str], str] = {
     # ── Neither: their own protection, or no change.
     ("POST", "/webhooks/plane"): "Plane's webhook: its own HMAC signature, from inside the stack (no gate)",
     ("POST", "/console/providers/{provider}/check"): "a server's health asked: no write, no model call",
+    # ── Rev 2 layer 4b (ADR-123): a bug's sheet, the PO's own decisions, as a story's.
+    ("POST", "/bugs/sheets"): "product: a bug's sheet drafted",
+    ("POST", "/bugs/sheets/{sheet_id}/resume"): "product: the PO's review of a sheet (the interrupt, rule 4)",
+    ("POST", "/bugs/sheets/{sheet_id}/send"): "product: a failed send to Plane, sent again",
+    ("DELETE", "/bugs/sheets/{sheet_id}"): "product: the PO deletes a draft or a rejected sheet (soft)",
+    ("POST", "/bugs/sheets/{sheet_id}/restore"): "product: the delete's undo",
 }
 
 

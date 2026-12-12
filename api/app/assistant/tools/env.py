@@ -5,10 +5,14 @@ the focus, the activity mark).
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from datetime import UTC, tzinfo
+from typing import TYPE_CHECKING
 
 from app.activity.log import ActivityLog
 from app.assistant.memory.focus import NO_FOCUS, Focus
 from app.assistant.tools.ports import AssistantData, OnStep, Proposals, StoryDrafts
+
+if TYPE_CHECKING:  # the bug sheet's port lives with its tool, which imports this module
+    from app.assistant.tools.writes.bug_sheet import BugSheets
 
 # The objects a write may name, by type: a request (a story, a proposal), a theme, a feedback (its needs).
 Writable = Mapping[str, frozenset[int]]
@@ -50,6 +54,8 @@ class ToolEnv:
     activity: ActivityLog | None = None
     activity_zone: tzinfo = UTC
     activity_from: int | None = None
+    # Rev 2 layer 4b (LB.2): a bug's sheet, drafted for the PO's card; None: not available (a tool test).
+    bug_sheets: "BugSheets | None" = None
 
     @property
     def draftable(self) -> frozenset[int]:

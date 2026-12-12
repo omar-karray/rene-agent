@@ -18,6 +18,7 @@ from langgraph.graph.message import add_messages
 from langgraph.runtime import Runtime
 from pydantic import BaseModel, ConfigDict
 
+from app.assistant.cleanup.port import CleanupSession
 from app.assistant.guided.port import GuidedSession
 from app.assistant.memory.budget import ContextBudget
 from app.assistant.refs import RecordType
@@ -46,6 +47,7 @@ WRITABLE_TYPES: tuple[RecordType, ...] = (
     "request",
     "theme",
     "feedback",
+    "story",  # René's cards on a story: edit, reject, delete (rev 2 layer 4b)
 )  # what a write may name: a story's request, a proposal's request or theme, a need's feedback (rev 2)
 
 
@@ -101,6 +103,14 @@ class AssistantState(TypedDict, total=False):
     # short « oui » to the next message asks for that request's story, and nothing else.
     offered_draft: int | None
     confirmed_draft: int | None  # this turn: the request the PO's « oui » asked a story for
+    # Rev 2 layer 4b (L5.2): the offer was for another story beside the one waiting (code's line under the
+    # waiting draft's card), so the « oui » drafts a new one; this turn's « oui » to such an offer.
+    offered_another: bool
+    confirmed_another: bool
+    # The stories still open at the PO's last message (waiting, or approved with a send to retry): read again
+    # at the next one, so code sees one sent, rejected or deleted on its card and ends the story skill
+    # (`graph/story_turn.watch`, rev 2 layer 4b).
+    stories_waiting: list[int]
     writable: dict[str, list[int]]  # what a write may name in this turn, by type (`ToolEnv.writable`)
     customer_read: bool  # a tool of this turn returned customer words: later ids do not join `writable`
     nudged: bool  # the turn's first tool turn called no tool: reminded once to (`views.NUDGE`)
@@ -129,6 +139,10 @@ class AssistantState(TypedDict, total=False):
     # René's question at the last guided step (`guided.moves.Asked`, rev 2 layer 4a: which scope, read again,
     # « plus tard » or « sans suite »), kept for the PO's next answer; cleared by the next step
     guided_asked: dict[str, Any] | None
+    # The card the thread's last step of the guided cleanup showed (LT 5c, rev 2 layer 4b), kept across turns
+    # while the cleanup waits on it (a card, or stopped over it): a typed « oui » inside « Organiser les
+    # demandes » answers it; cleared once the cleanup ends
+    cleanup_shown: int | None
     next: Literal["tools", "agent", "answer", "guide"]  # `guide`: `read_intent`'s analysis read (rev 2 L6.2)
     # What the PO and René are talking about (`memory/focus.py`, ADR-061), kept across turns; read it with
     # `focus_of(state)`.
@@ -189,6 +203,9 @@ class AssistantContext:
     # The guided analysis the Flux panel shows (TC.37): « Analyser les retours » drives it by code. None: no
     # session here (a test of something else): the command says so.
     guided: GuidedSession | None = None
+    # The guided cleanup of the backlog (LT 5c, rev 2 layer 4b): « Organiser les demandes » drives it by code.
+    # None: no session here (a test of something else): its steps say so.
+    cleanup: CleanupSession | None = None
     # René's read tool set (ADR-068, ADR-084): the six general tools, `v2`, the only one since TC.35
     # (ADR-110). The product passes the set the `ASSISTANT_TOOLS` setting resolves to (`dependencies.py`).
     toolset: ToolSet = V2
