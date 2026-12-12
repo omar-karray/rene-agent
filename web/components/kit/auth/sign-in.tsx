@@ -21,6 +21,8 @@ export type SignInBrand = {
   tagline: string;
   /** The line's ink when the product gives it one (a class, e.g. its accent); the muted ink otherwise. */
   taglineClassName?: string;
+  /** A class for the name, beside the kit's own (an entrance the product plays on it). */
+  nameClassName?: string;
   /** A logo or mark beside the name, before it on the same line (decorative: aria-hidden); text only when absent. */
   mark?: ReactNode;
   /** A small line at the foot of the screen (a fiction notice, a legal line). */
@@ -112,7 +114,7 @@ function Wordmark({ brand }: { brand: SignInBrand }) {
     <div className="flex flex-col gap-2.5" data-wordmark>
       <div className="flex items-center gap-2.5">
         {brand.mark}
-        <h1 className="text-[2.25rem] leading-none font-semibold tracking-[-0.03em]">{brand.name}</h1>
+        <h1 className={cn("text-[2.25rem] leading-none font-semibold tracking-[-0.03em]", brand.nameClassName)}>{brand.name}</h1>
       </div>
       <p className={cn("text-base text-muted-foreground", brand.taglineClassName)}>{brand.tagline}</p>
     </div>

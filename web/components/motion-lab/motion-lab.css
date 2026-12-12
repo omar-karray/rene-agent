@@ -1,0 +1,29 @@
+/* The motion lab's own rules (/kit-preview/motion only: imported by its page, never by a product page). The port's
+   rene-motion.css beside this file is the designer's, unchanged. */
+
+/* « Simulate reduced motion »: the port's @media (prefers-reduced-motion: reduce) block on a class, so the owner sees it
+   without changing the OS setting (same selectors, plus today's hero and the tool row's hammer: globals.css). */
+.motion-lab-reduced .rene-petal,
+.motion-lab-reduced .rene-breath,
+.motion-lab-reduced .rene-turn,
+.motion-lab-reduced .rene-in-wrap,
+.motion-lab-reduced .rene-in-name,
+.motion-lab-reduced .rene-in-line,
+.motion-lab-reduced .rene-arrive,
+.motion-lab-reduced .rene-hero .rene-name,
+.motion-lab-reduced .rene-hero .rene-line,
+.motion-lab-reduced .tool-tap {
+  animation: none !important;
+}
+.motion-lab-reduced .rene-intro {
+  animation: rene-in-fade 300ms linear both;
+}
+
+/* Port defect, restored for the lab only (reported to the designer): in rene-motion.css, `.rene-think-b .rene-petal.cross`
+   and `.diag` set the `animation` shorthand, which resets `animation-delay` and outranks `.rene-think-b .rene-petal`'s
+   stagger, so « waiting-b · ease + stagger » would play with no stagger. final.html and globals.css keep the 60 ms
+   step; this puts it back so the owner watches the B the designer recommends. */
+.motion-lab .rene-think-b .rene-petal.cross,
+.motion-lab .rene-think-b .rene-petal.diag {
+  animation-delay: calc(var(--k, 0) * 60ms);
+}

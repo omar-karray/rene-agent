@@ -163,6 +163,13 @@ test("the line under the name: the muted ink by default, the host's class when i
   assert.doesNotMatch(opening, /text-muted-foreground/, "the host's ink replaces the muted one");
 });
 
+test("the name keeps the kit's look and takes the host's class beside it (an entrance)", () => {
+  assert.doesNotMatch(tag(render(), "<h1"), /undefined/);
+  const opening = tag(render("ready", { brand: { ...PLACEHOLDER_BRAND, nameClassName: "brand-entrance" } }), "<h1");
+  assert.match(opening, /font-semibold/);
+  assert.match(opening, /brand-entrance/);
+});
+
 test("the brand's slots: a mark beside the name (before it, same row), no foot line without a notice, the aside top right", () => {
   const html = render("ready", {
     brand: { name: "Acme", tagline: "Line", mark: <span data-mark>logo</span> },
