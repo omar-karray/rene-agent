@@ -1,8 +1,9 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { Pause, Play, SkipForward } from "lucide-react";
 import { useT } from "@/components/locale";
+import { StepBar, type StepControl } from "@/components/kit/card/step-bar";
+import { VoiceRule } from "@/components/kit/card/voice-rule";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import {
@@ -12,6 +13,7 @@ import {
   askOpen,
   movedLine,
   notesShown,
+  passedItems,
   refusalLine,
   saidOf,
   stateLines,
@@ -30,13 +32,15 @@ import { AiText } from "../ai";
 import { Num } from "../text";
 import { CleanupStep } from "./cleanup-step";
 import { ProposalCard } from "./proposal-card";
+import { asideControls, type Aside } from "./step-controls";
 
 import { Typed, TypedChip, TypedKeys, TypingScope, useWritten } from "./typing";
 
 /*
  * Its places, in the order René writes them (typing.tsx; lib/typing.ts `fieldKey`): what the PO's answer did (000), the
- * story (001.n), the question (002), where the session stands (003: the place in the queue; 004.n the notes; 005.n its
- * lines; 006.n the tally), then the card (007). Its answers open once all of it is written.
+ * story (001.n), the question (002), the notes (004.n), where the session stands (005.n its lines; 006.n the tally,
+ * 006.1n the cards passed without the PO), then the card (007: its step bar last, in its footer, 007.900.n), or the
+ * step bar alone when no card shows (008.n). Its answers open once all of it is written.
  */
 
 /**
@@ -45,10 +49,6 @@ import { Typed, TypedChip, TypedKeys, TypingScope, useWritten } from "./typing";
  * code hears as the answer it waits for (a typed « oui », « les nouveaux »).
  */
 export type OnGuided = (button: GuidedButton | null, said: string) => Promise<void>;
-
-type Aside = "skip" | "stop" | "resume";
-
-const ASIDE_ICONS = { skip: SkipForward, stop: Pause, resume: Play } as const;
 
 /**
  * A guided step in René's chat: the analysis's (`AnalysisStep`), or the backlog's cleanup (`flow: "cleanup"`, rev 2
@@ -65,10 +65,11 @@ export function GuidedStep({ step, onGuided, latest = true }: { step: GuidedEntr
 /**
  * A step of « Analyser les retours » in René's chat (TC.37, rev 2 layer 4a), drawn from its data: why code refused it,
  * or René's story (what the PO's answer did, each feedback read and what it held), his question with its two answers,
- * « Retour 2 sur 5 » with the feedback's key, its notes and where the session stands (a pause and the feedback left, a
- * crash, a wait for the model, the end), then the need's card (P3's card, with Valider · Modifier · Plus tard · Sans
- * suite · Réanalyser) and « Passer » / « Arrêter ». All of it is code's (conversation map §3.10): neutral ink, no model
- * chip; the card keeps René's words violet, as everywhere.
+ * its notes and where the session stands (a pause and the feedback left, a crash, a wait for the model, the end), then
+ * the need's card (P3's card: Valider · Modifier · « Autres choix ») with the step bar in its footer (the owner's pick,
+ * 2026-12-12): the dots, « Retour 2 sur 5 », the feedback's key, « Proposition 1 sur 2 », « Passer » / « Arrêter ». With
+ * no card on screen, the bar stands alone in its place. All of it is code's: René's lines carry his rule (`VoiceRule`,
+ * neutral ink, no model chip); the card keeps René's words violet, as everywhere.
  *
  * Only an entry that still shows where the session stands offers its answers (`stepButtons`, `askOpen`: a question,
  * only while it is the thread's latest entry); an older one is the thread's memory, its card without buttons. « Non »
@@ -95,115 +96,145 @@ function AnalysisStep({ step, onGuided, latest = true }: { step: Step; onGuided?
   const told = refusalLine(step, w) ?? movedLine(step, w);
   const story = storyLines(step, w);
   const state = stateLines(step, w);
+  // René asked, or the PO said « Non »: the question is the step, no place in the queue (as the API's text).
+  const placed = view !== null && !asked && !dismissed;
   // René's question about the card on screen (a typed « non »): the card is the entry above, its answers here.
-  const showsCard = view !== null && proposalId !== null && (view.status === "waiting" || view.status === "paused");
+  const showsCard = placed && proposalId !== null && (view.status === "waiting" || view.status === "paused");
   // The PO answers what they can read: the buttons wait, calmly disabled, until René has written the step.
   const written = useWritten();
+  const controls = dismissed ? [] : asideControls(buttons.aside, w, press);
+  const bar = (at: string, placement: "footer" | "below") => (
+    <Progress step={placed ? step : null} at={at} controls={controls} placement={placement} disabled={!written} />
+  );
+  const lines = told !== null || story.length > 0 || asked !== null || (placed && hasWhere(step, state));
   return (
     <div className="flex flex-col gap-2 text-sm">
-      {told && (
-        <p
-          role={step.refused ? "status" : undefined}
-          // « Non »: René's whole answer, said as his lines are; an older entry's move, a quiet note.
-          className={step.refused ? "text-xs text-warn" : dismissed ? undefined : "text-xs text-muted-foreground"}
-        >
-          <Typed at="000" text={told} />
-        </p>
-      )}
-      {story.length > 0 && (
-        <div className="flex flex-col gap-1">
-          {story.map((line, i) =>
-            typeof line === "string" ? (
-              <p key={i}>
-                <TypedKeys at={`001.${String(i).padStart(3, "0")}`} text={line} />
-              </p>
-            ) : (
-              <Praise key={i} line={line} at={`001.${String(i).padStart(3, "0")}`} />
-            ),
+      {lines && (
+        <VoiceRule className="flex flex-col gap-2">
+          {told && (
+            <p
+              role={step.refused ? "status" : undefined}
+              // « Non »: René's whole answer, said as his lines are; an older entry's move, a quiet note.
+              className={step.refused ? "text-xs text-warn" : dismissed ? undefined : "text-xs text-muted-foreground"}
+            >
+              <Typed at="000" text={told} />
+            </p>
           )}
-        </div>
-      )}
-      {asked && (
-        <div className="flex flex-col gap-2">
-          <p>
-            <TypedKeys at="002" text={askLine(asked, w)} />
-          </p>
-          {choices.length > 0 && (
-            <div className="flex flex-wrap gap-2">
-              {choices.map((choice, i) => (
-                <Button
-                  key={choice.id}
-                  size="xs"
-                  variant={i === 0 ? "default" : "outline"}
-                  disabled={!written}
-                  onClick={() => void onGuided?.(choice.button, choice.said)}
-                >
-                  {choice.label}
-                </Button>
-              ))}
+          {story.length > 0 && (
+            <div className="flex flex-col gap-1">
+              {story.map((line, i) =>
+                typeof line === "string" ? (
+                  <p key={i}>
+                    <TypedKeys at={`001.${String(i).padStart(3, "0")}`} text={line} />
+                  </p>
+                ) : (
+                  <Praise key={i} line={line} at={`001.${String(i).padStart(3, "0")}`} />
+                ),
+              )}
             </div>
           )}
-        </div>
+          {asked && (
+            <p>
+              <TypedKeys at="002" text={askLine(asked, w)} />
+            </p>
+          )}
+          {placed && <Where step={step} lines={state} />}
+        </VoiceRule>
       )}
-      {/* René asked, or the PO said « Non »: the question is the step, no place in the queue (as the API's text). */}
-      {view && !asked && !dismissed && <Where step={step} lines={state} />}
-      {showsCard && !asked && !dismissed && (
-        <TypingScope at="007">
-          <ProposalCard proposalId={proposalId} onDecide={onGuided ? decide : undefined} decidable={buttons.decide} />
-        </TypingScope>
-      )}
-      {buttons.aside.length > 0 && !dismissed && (
+      {choices.length > 0 && (
         <div className="flex flex-wrap gap-2">
-          {buttons.aside.map((action) => {
-            const Icon = ASIDE_ICONS[action];
-            return (
-              <Button
-                key={action}
-                size="xs"
-                variant={action === "resume" ? "default" : "outline"}
-                disabled={!written}
-                onClick={() => press(action)}
-              >
-                <Icon aria-hidden />
-                {w.said[action]}
-              </Button>
-            );
-          })}
+          {choices.map((choice, i) => (
+            <Button
+              key={choice.id}
+              size="xs"
+              variant={i === 0 ? "default" : "outline"}
+              disabled={!written}
+              onClick={() => void onGuided?.(choice.button, choice.said)}
+            >
+              {choice.label}
+            </Button>
+          ))}
         </div>
+      )}
+      {showsCard ? (
+        <TypingScope at="007">
+          <ProposalCard
+            proposalId={proposalId}
+            onDecide={onGuided ? decide : undefined}
+            decidable={buttons.decide}
+            steps={bar("900", "footer")}
+          />
+        </TypingScope>
+      ) : (
+        bar("008", "below")
       )}
     </div>
   );
 }
 
+/** Whether `Where` says anything: notes, the session's lines, its tally. */
+function hasWhere(step: Step, lines: string[]): boolean {
+  const view = step.view;
+  if (!view) return false;
+  const tally = view.status === "done" && (tallyItems(view.tally).length > 0 || passedItems(view.tally).length > 0);
+  return notesShown(step).length > 0 || lines.length > 0 || tally;
+}
+
 /**
- * Where the session stands after the step: its place in the queue and the feedback, the notes the story did not say,
- * then a pause (with the feedback left after « Arrêter »), a crash, a wait for the model, the end and its tally.
+ * The step bar (kit `StepBar`): where the session stands, the dots for the feedback of the queue, « Retour 2 sur 5 », the
+ * feedback's key, « Proposition 1 sur 2 », and the session's controls on the right. In the card's footer, or alone below
+ * the step when no card shows; nothing at all when there is nothing to place and no control. `at`: its texts' place.
+ */
+function Progress({
+  step,
+  at,
+  controls,
+  placement,
+  disabled,
+}: {
+  step: Step | null;
+  at: string;
+  controls: StepControl[];
+  placement: "footer" | "below";
+  disabled: boolean;
+}) {
+  const w = useT().chat.guided;
+  const view = step?.view ?? null;
+  const placed = view !== null && view.status !== "done" && (view.progress !== null || view.feedback_id !== null);
+  if (!placed && controls.length === 0) return null;
+  const progress = placed ? view.progress : null;
+  const key = (n: number) => `${at}.${String(n).padStart(3, "0")}`;
+  return (
+    <StepBar
+      placement={placement}
+      position={progress && progress.taken > 0 ? { current: progress.taken, total: progress.total } : null}
+      progress={progress ? <Typed at={key(0)} text={w.progress(progress.taken, progress.total)} /> : undefined}
+      item={placed && view.feedback_id !== null ? <TypedChip at={key(1)} value={{ type: "feedback", id: view.feedback_id }} /> : undefined}
+      step={placed && view.steps > 1 && view.step > 0 ? <Typed at={key(2)} text={w.step(view.step, view.steps)} /> : undefined}
+      controls={controls}
+      labels="icons"
+      disabled={disabled}
+    />
+  );
+}
+
+/**
+ * Where the session stands after the step: the notes the story did not say, then a pause (with the feedback left after
+ * « Arrêter »), a crash, a wait for the model, the end and « Vos décisions » (only the PO's: `tallyItems`), with the
+ * cards passed over without them on their own line (`passedItems`). Its place in the queue is the step bar's.
  */
 function Where({ step, lines }: { step: Step; lines: string[] }) {
   const t = useT();
   const w = t.chat.guided;
   const view = step.view;
   if (!view) return null;
+  if (!hasWhere(step, lines)) return null;
   const notes = notesShown(step);
-  const items = view.status === "done" ? tallyItems(view.tally) : [];
-  const placed = view.status !== "done" && (view.progress !== null || view.feedback_id !== null);
+  const done = view.status === "done";
+  const items = done ? tallyItems(view.tally) : [];
+  const passed = done ? passedItems(view.tally) : [];
   return (
     <div className="flex flex-col gap-1.5">
-      {placed && (
-        <p className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-          {view.progress && (
-            <Num>
-              <Typed at="003.000" text={w.progress(view.progress.taken, view.progress.total)} />
-            </Num>
-          )}
-          {view.feedback_id !== null && <TypedChip at="003.001" value={{ type: "feedback", id: view.feedback_id }} />}
-          {view.steps > 1 && view.step > 0 && (
-            <Num>
-              <Typed at="003.002" text={`· ${w.step(view.step, view.steps)}`} />
-            </Num>
-          )}
-        </p>
-      )}
       {notes.length > 0 && (
         <ul className="flex flex-col gap-0.5 text-xs text-muted-foreground">
           {notes.map((note, i) => (
@@ -214,23 +245,33 @@ function Where({ step, lines }: { step: Step; lines: string[] }) {
         </ul>
       )}
       {lines.map((line, i) => (
-        <p key={i} className={view.status === "done" ? undefined : "text-xs"}>
+        <p key={i} className={done ? undefined : "text-xs"}>
           <TypedKeys at={`005.${String(i).padStart(3, "0")}`} text={line} />
         </p>
       ))}
-      {items.length > 0 && (
-        <p className="flex flex-wrap gap-x-2 text-xs text-muted-foreground">
-          <span className="font-medium text-foreground">
-            <Typed at="006.000" text={w.tallyLabel} />
-          </span>
-          {items.map(({ outcome, n }, i) => (
-            <Num key={outcome}>
-              <Typed at={`006.${String(i + 1).padStart(3, "0")}`} text={(i > 0 ? "· " : "") + w.tally[outcome](n)} />
-            </Num>
-          ))}
-        </p>
-      )}
+      <Tally label={w.tallyLabel} items={items} at="006.000" />
+      <Tally label={w.passedLabel} items={passed} at="006.100" />
     </div>
+  );
+}
+
+/** A label and its counts on one muted line (« Vos décisions  1 appliquée · 2 gardés pour plus tard »). */
+function Tally({ label, items, at }: { label: string; items: ReturnType<typeof tallyItems>; at: string }) {
+  const w = useT().chat.guided;
+  if (items.length === 0) return null;
+  const [head, base] = at.split(".");
+  const key = (n: number) => `${head}.${String(Number(base) + n).padStart(3, "0")}`;
+  return (
+    <p className="flex flex-wrap gap-x-2 text-xs text-muted-foreground">
+      <span className="font-medium text-foreground">
+        <Typed at={key(0)} text={label} />
+      </span>
+      {items.map(({ outcome, n }, i) => (
+        <Num key={outcome}>
+          <Typed at={key(i + 1)} text={(i > 0 ? "· " : "") + w.tally[outcome](n)} />
+        </Num>
+      ))}
+    </p>
   );
 }
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { X } from "lucide-react";
+import { VoiceRule } from "@/components/kit/card/voice-rule";
 import { Button } from "@/components/ui/button";
 import type { Heard } from "@/lib/heard";
 import type { Dictionary } from "@/lib/i18n/fr";
@@ -9,18 +10,21 @@ import { TypedKeys, TypingItem, afterId } from "./typing";
 /*
  * René's « after » lines (rev 2 layer 2, L7.2; conversation map §7): what the PO did elsewhere than in this
  * conversation (a page, the Flux panel, the Stories page), told by code the moment the server records it, in the PO's
- * locale. Code wrote them, so neutral ink, no violet and no model chip. Live, the thread shows them once René's turn is
+ * locale. Code wrote them, but they are René's voice: his violet rule (`VoiceRule`, the owner's pick S3), neutral ink,
+ * no model chip (only a model's words carry one). Live, the thread shows them once René's turn is
  * over (`AfterLines`, each one dismissable until the thread is read again); a reload reads them again from the feed and
  * shows each at its place between the messages (`AfterLine`, an entry of the thread, kept). René's next turn reads the
  * same events as notes.
  */
 
-/** One « after » line, as its text. */
+/** One « after » line, as its text in René's rule. */
 export function AfterLine({ heard, t }: { heard: Heard; t: Dictionary }) {
   return (
-    <p className="min-w-0 flex-1 text-sm leading-relaxed">
-      <TypedKeys at="000" text={t.chat.heard.line(heard)} />
-    </p>
+    <VoiceRule className="min-w-0 flex-1">
+      <p className="text-sm leading-relaxed">
+        <TypedKeys at="000" text={t.chat.heard.line(heard)} />
+      </p>
+    </VoiceRule>
   );
 }
 
@@ -41,6 +45,7 @@ export function AfterLines({
       {heard.map((after) => (
         <TypingItem key={after.id} id={afterId(after.id)}>
         <li className="flex items-start gap-1">
+          {/* the dismiss × outside the rule: the PO's control, not René's words */}
           <AfterLine heard={after} t={t} />
           <Button
             type="button"

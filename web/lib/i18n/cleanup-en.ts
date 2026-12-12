@@ -118,6 +118,11 @@ export const CLEANUP_EN: CleanupWords = {
   card: (at: number, of: number, line: string) => `Point ${at} of ${of} · ${line}`,
   stopped: (left: number) => `I'll stop here: ${plural(left, "point is", "points are")} left. « Resume » goes back where you were.`,
   done,
+  hints: {
+    skip: "Skip this point: it comes back at the next cleanup.",
+    stop: "Stop the cleanup: « Resume » comes back where you were.",
+    resume: "Resume the cleanup at the point where you left it.",
+  },
   crashed: "The cleanup stopped on an error on my side: nothing is lost. « Resume » starts again from the same point.",
   refused: {
     not_on_screen: "This card is no longer the one on screen: the cleanup moved on since. Here is the current point.",

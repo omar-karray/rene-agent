@@ -86,6 +86,11 @@ export const BUG_FR: BugWords = {
     removeStep: "Retirer l'étape",
     removeStepLabel: (n) => `Retirer l'étape ${n}`,
     openPlane: (ref) => `Ouvrir ${ref} dans Plane`,
+    hints: {
+      regenerate: `${BRAND.name} rédige la fiche à nouveau à partir des mêmes retours ; rien ne part d'ici là.`,
+      reject: "Écarter la fiche : rien ne part dans Plane.",
+      delete: "Supprimer la fiche : « Annuler » la rétablit.",
+    },
     errors: {
       notFound: "Cette fiche est introuvable : elle a peut-être été supprimée.",
       editRefused: "Modification refusée : les mots des clients ne se modifient pas, et chaque texte doit rester lisible.",

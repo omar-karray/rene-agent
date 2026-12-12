@@ -2,8 +2,10 @@
 
 import { useState, type FormEvent, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, PencilLine, RefreshCw, RotateCcw, Send, Trash2, Undo2, X } from "lucide-react";
+import { Check, RefreshCw, RotateCcw, Trash2, Undo2, X } from "lucide-react";
 import { useT } from "@/components/locale";
+import { ActionRow, type MenuAction } from "@/components/kit/card/action-row";
+import { Note } from "@/components/kit/card/note";
 import { InfoChip } from "@/components/kit/info-chip";
 import { ReneSent } from "@/components/kit/rene-mark";
 import { Button } from "@/components/ui/button";
@@ -36,6 +38,7 @@ import { cn } from "@/lib/utils";
 import { AiBlock, AiChip } from "../ai";
 import { ErrorNote } from "../error-note";
 import { FeedbackRefs } from "../feedback-sheet";
+import { ChatCard, ChatCardLoading } from "./chat-card";
 import { RefChip } from "./refs";
 import { AtEnd, Typed, useTypingHold, useWriting, useWritten } from "./typing";
 
@@ -80,9 +83,12 @@ const TONES = { ok: "text-ok", warn: "text-warn", plain: "text-muted-foreground"
 /**
  * A bug's sheet René drafted (`draft_bug_sheet`, rev 2 layer 4b), read from `GET /bugs/sheets/{id}` and shown whole,
  * from the story card's pattern: the model's words in violet (title, impact, steps, expected, actual, module), code's
- * facts plain (severity, accounts, evidence). « Valider et envoyer dans Plane » resumes the graph's interrupt, the
- * only path to Plane (AGENTS.md rule 4); « Modifier » edits the texts and step actions in place (the customers'
- * quotes stay as they are), and the sheet waits again.
+ * facts plain (severity, accounts, evidence). The kit's card (`ChatCard`): waiting, an outline card with its answers in
+ * the footer band (`ActionRow`): « Valider et envoyer dans Plane », the only high-contrast one, resumes the graph's
+ * interrupt, the only path to Plane (AGENTS.md rule 4); « Modifier » edits the texts and step actions in place (the
+ * customers' quotes stay as they are), and the sheet waits again; « Régénérer », « Rejeter » and « Supprimer » behind
+ * « Autres choix », each with what it does. Decided, sent or deleted: head and body only, its line last with the one
+ * answer it still offers (« Réessayer l'envoi », « Supprimer », « Annuler »).
  */
 export function BugSheetCard({ sheetId }: { sheetId: number }) {
   const t = useT();
@@ -141,15 +147,7 @@ export function BugSheetCard({ sheetId }: { sheetId: number }) {
   useTypingHold("000", writing && sheet.isPending);
   if (sheet.isPending) {
     if (!writing) return <p className="text-xs text-muted-foreground">{c.loading}</p>;
-    return (
-      <article aria-busy aria-label={c.loading} className="flex flex-col gap-3 rounded-lg border bg-background p-3 text-sm">
-        <span className="chip-shimmer block h-4 w-3/4 rounded-sm" />
-        {[100, 92, 96, 60].map((width) => (
-          <span key={width} className="chip-shimmer block h-3.5 rounded-sm" style={{ width: `${width}%` }} />
-        ))}
-        <span className="chip-shimmer block h-8 w-44 rounded-md" />
-      </article>
-    );
+    return <ChatCardLoading label={c.loading} />;
   }
   if (sheet.isError) return <ErrorNote error={sheet.error} byStatus={{ 404: c.errors.notFound }} />;
 
@@ -169,22 +167,70 @@ export function BugSheetCard({ sheetId }: { sheetId: number }) {
   const pending = (action: SheetAction) => decide.isPending && decide.variables?.action === action;
   const error = decide.error ?? retry.error ?? remove.error ?? restore.error;
 
+  const answerable = waiting && !deleted && !editing;
+  // A decided sheet's one answer left, beside its line: a failed send tried again, a rejected one deleted, a deleted one back.
+  const after = pushFailed ? (
+    <Button size="xs" variant="outline" disabled={busy || !written} onClick={() => retry.mutate()}>
+      <RotateCcw aria-hidden />
+      {retry.isPending ? c.retrying : c.retry}
+    </Button>
+  ) : deleted ? (
+    <Button size="xs" variant="outline" disabled={busy} onClick={() => restore.mutate()}>
+      <Undo2 aria-hidden />
+      {c.restore}
+    </Button>
+  ) : deletable && !waiting ? (
+    <Button size="xs" variant="ghost" disabled={busy || !written} onClick={() => remove.mutate()}>
+      <Trash2 aria-hidden />
+      {c.delete}
+    </Button>
+  ) : null;
+  const menu: MenuAction[] = [
+    { id: "regenerate", label: c.regenerate, description: c.hints.regenerate, icon: RefreshCw, onSelect: () => decide.mutate({ action: "regenerate" }) },
+    { id: "reject", label: c.reject, description: c.hints.reject, icon: X, onSelect: () => decide.mutate({ action: "reject" }) },
+    ...(deletable
+      ? [{ id: "delete", label: c.delete, description: c.hints.delete, icon: Trash2, onSelect: () => remove.mutate() }]
+      : []),
+  ];
+  const menuPending = pending("regenerate") ? c.regenerating : pending("reject") ? c.rejecting : null;
+
   return (
-    <article
+    <ChatCard
+      kind={waiting && !deleted ? "draft" : "decided"}
       aria-label={c.label(request)}
-      className={cn("flex flex-col gap-3 rounded-lg border bg-background p-3 text-sm", deleted && "opacity-70")}
+      className={cn(deleted && "opacity-70")}
+      head={
+        // The title whole on its line; under it who wrote it and where it stands.
+        <div className="flex min-w-0 flex-col gap-1">
+          <h3 className="font-semibold leading-snug" lang="fr">
+            <Typed at={at(0)} text={body.title} />
+          </h3>
+          <AtEnd>
+            <span className="flex flex-wrap items-center gap-1.5">
+              <AiChip by={generated_by} />
+              <InfoChip>{t.stories.statuses[status]}</InfoChip>
+            </span>
+          </AtEnd>
+        </div>
+      }
+      footer={
+        answerable && (
+          <ActionRow
+            disabled={busy || !written}
+            actions={[
+              {
+                id: "approve",
+                label: pending("approve") ? c.approving : c.approve,
+                tone: "primary",
+                onSelect: () => decide.mutate({ action: "approve" }),
+              },
+              { id: "edit", label: c.edit, onSelect: () => setEditing(sheetEditOf(body)) },
+            ]}
+            menu={{ label: menuPending ?? t.chat.cards.more, items: menu }}
+          />
+        )
+      }
     >
-      <header className="flex flex-wrap items-start justify-between gap-2">
-        <h3 className="font-semibold leading-snug" lang="fr">
-          <Typed at={at(0)} text={body.title} />
-        </h3>
-        <AtEnd>
-          <span className="flex items-center gap-1.5">
-            <AiChip by={generated_by} />
-            <InfoChip>{t.stories.statuses[status]}</InfoChip>
-          </span>
-        </AtEnd>
-      </header>
       <AtEnd>
         <div className="flex flex-wrap items-center gap-1.5">
           <InfoChip>{c.severityCode(facts?.severity ?? body.severity)}</InfoChip>
@@ -261,66 +307,22 @@ export function BugSheetCard({ sheetId }: { sheetId: number }) {
         <FeedbackRefs ids={body.evidence_ids} />
       </section>
 
-      {waiting && !editing && !deleted && (
+      {answerable && (
         <AtEnd>
-          <p className="rounded-md bg-muted/60 px-2 py-1.5 text-xs">
-            {preview ? askedToSendLine(w, request, body.steps.length, preview.priority) : w.ready(request)}
-          </p>
+          <Note align="start">{preview ? askedToSendLine(w, request, body.steps.length, preview.priority) : w.ready(request)}</Note>
         </AtEnd>
       )}
-      {!editing && (
-        <footer className="flex flex-wrap items-center gap-2">
-          {waiting && !deleted && (
-            <>
-              <Button size="sm" disabled={busy || !written} onClick={() => decide.mutate({ action: "approve" })}>
-                <Send aria-hidden />
-                {pending("approve") ? c.approving : c.approve}
-              </Button>
-              <Button size="sm" variant="outline" disabled={busy || !written} onClick={() => setEditing(sheetEditOf(body))}>
-                <PencilLine aria-hidden />
-                {c.edit}
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={busy || !written}
-                onClick={() => decide.mutate({ action: "regenerate" })}
-              >
-                <RefreshCw aria-hidden className={cn(pending("regenerate") && "animate-spin")} />
-                {pending("regenerate") ? c.regenerating : c.regenerate}
-              </Button>
-              <Button size="sm" variant="ghost" disabled={busy || !written} onClick={() => decide.mutate({ action: "reject" })}>
-                <X aria-hidden />
-                {pending("reject") ? c.rejecting : c.reject}
-              </Button>
-            </>
+      {(line || after) && (
+        <div className="flex flex-wrap items-center gap-2">
+          {line && (
+            <p className={cn("flex items-center gap-1.5 text-xs", TONES[line.tone])}>
+              {/* the sent nod, once, when the PO's click just sent the sheet to Plane (the sealed `extra-sent`) */}
+              {done !== null && line.tone === "ok" && <ReneSent />}
+              {line.text}
+            </p>
           )}
-          {pushFailed && (
-            <Button size="sm" variant="outline" disabled={busy || !written} onClick={() => retry.mutate()}>
-              <RotateCcw aria-hidden />
-              {retry.isPending ? c.retrying : c.retry}
-            </Button>
-          )}
-          {deletable && (
-            <Button size="sm" variant="ghost" disabled={busy || !written} onClick={() => remove.mutate()}>
-              <Trash2 aria-hidden />
-              {c.delete}
-            </Button>
-          )}
-          {deleted && (
-            <Button size="sm" variant="outline" disabled={busy} onClick={() => restore.mutate()}>
-              <Undo2 aria-hidden />
-              {c.restore}
-            </Button>
-          )}
-        </footer>
-      )}
-      {line && (
-        <p className={cn("flex items-center gap-1.5 text-xs", TONES[line.tone])}>
-          {/* the sent nod, once, when the PO's click just sent the sheet to Plane (the sealed `extra-sent`) */}
-          {done !== null && line.tone === "ok" && <ReneSent />}
-          {line.text}
-        </p>
+          {after && <span className="ml-auto">{after}</span>}
+        </div>
       )}
       {error && (
         <ErrorNote
@@ -331,7 +333,7 @@ export function BugSheetCard({ sheetId }: { sheetId: number }) {
           }}
         />
       )}
-    </article>
+    </ChatCard>
   );
 }
 

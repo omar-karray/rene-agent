@@ -8,10 +8,14 @@ import type { CardLook } from "@/components/kit/card/card-frame";
  *
  * - `guided`: the need's card of « Analyser les retours » (guided-step.tsx).
  * - `proposal`: every other card René writes in the chat (a rename, a move, a merge, a new request…).
+ * - `draft`: a story, a bug sheet, or René's change on a story, that waits on the PO: its answers in the footer band.
+ * - `decided`: the same once decided, sent or past: head and body only (its outcome line in the body).
  */
 export const CHAT_CARD_LOOKS = {
   guided: { look: "outline", footer: true },
   proposal: { look: "raised", footer: false },
+  draft: { look: "outline", footer: true },
+  decided: { look: "outline", footer: false },
 } as const satisfies Record<string, { look: CardLook; footer: boolean }>;
 
 export type ChatCardKind = keyof typeof CHAT_CARD_LOOKS;

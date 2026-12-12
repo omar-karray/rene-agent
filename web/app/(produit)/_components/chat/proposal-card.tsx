@@ -8,6 +8,7 @@ import { ObjectKey } from "@/components/object-key";
 import { ActionRow, type ActionTone, type CardAction } from "@/components/kit/card/action-row";
 import { CardFrame } from "@/components/kit/card/card-frame";
 import { Note } from "@/components/kit/card/note";
+import { VoiceRule } from "@/components/kit/card/voice-rule";
 import { InfoChip } from "@/components/kit/info-chip";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -189,11 +190,22 @@ export function ProposalCard({
   // A new request exists once applied: until then its key names nothing to open. A need (BES-n) has no panel yet.
   const exists = (view.operation !== "create" || view.status === "applied") && target.type !== "need";
   const open = answerable && editing !== null;
+  // René's « C'est fait » line (the conversation map's §4.1 C, §2.2 D), in his rule under the card: what was done.
+  const done = view.status === "applied" ? doneLine(view, t) : null;
 
   return (
     <Framed
       kind={kind}
       steps={steps}
+      after={
+        done && (
+          <VoiceRule className="text-sm leading-relaxed">
+            <p lang="fr">
+              <TypedKeys at="004" text={done} />
+            </p>
+          </VoiceRule>
+        )
+      }
       head={
         <>
           <h3 className={cn("flex min-w-0 flex-wrap items-baseline gap-x-2 font-semibold", view.status === "replaced" && "text-muted-foreground")}>
@@ -299,18 +311,20 @@ export function ProposalCard({
 
 /**
  * The kit's card in this kind's look (`CHAT_CARD_LOOKS`), with the step bar in its footer band when the look has one,
- * else just below the card.
+ * else just below the card; then `after`, René's line on what the card did.
  */
 function Framed({
   kind,
   head,
   steps,
+  after,
   children,
   ...props
 }: {
   kind: ChatCardKind;
   head: ReactNode;
   steps?: ReactNode;
+  after?: ReactNode;
   children: ReactNode;
   "aria-busy"?: boolean;
   "aria-label"?: string;
@@ -321,11 +335,13 @@ function Framed({
       {children}
     </CardFrame>
   );
-  if (footer || steps == null) return card;
+  const below = footer ? null : steps;
+  if (below == null && !after) return card;
   return (
     <div className="flex flex-col gap-2">
       {card}
-      {steps}
+      {below}
+      {after}
     </div>
   );
 }
@@ -907,9 +923,18 @@ function Segmented<V extends string | null>({
 }
 
 /**
+ * René's « C'est fait » line for an applied card (the conversation map §4.1 C, §2.2 D; rev 2 layer 4b), as a page's
+ * change says it; none for a need taken out of its request (the card says where it went) or an operation it does not tell.
+ */
+function doneLine(view: ProposalView, t: Dictionary): string | null {
+  if (view.operation === "release" && view.detail.choice) return null;
+  return organiseLine(factsOfProposal(view), t.chat.organise);
+}
+
+/**
  * What was applied and, while the change can still be undone, its « Annuler » (via the chat). A rename says the title
  * applied; a need taken out of its request, where it went (the PO's choice, §3.10 H); the other operations say
- * « Appliquée » (the card above still shows what they did).
+ * « Appliquée » (the card above still shows what they did; René's line under the card says it in words).
  */
 function Applied({ view }: { view: ProposalView }) {
   const t = useT();
@@ -919,12 +944,12 @@ function Applied({ view }: { view: ProposalView }) {
   const entry = history.data?.find((e) => e.id === view.entry_id);
   const rename = view.operation === "rename";
   const { choice, need, source } = view.detail;
-  // The « C'est fait » line of the conversation map (§4.1 C, §2.2 D; rev 2 layer 4b), as a page's change says it.
-  const done = organiseLine(factsOfProposal(view), t.chat.organise);
   const said =
     view.operation === "release" && choice && need && source
       ? p.released[choice](need.statement, source.key)
-      : (done ?? (rename ? p.applied(view.applied ?? "") : p.appliedChange));
+      : rename
+        ? p.applied(view.applied ?? "")
+        : p.appliedChange;
   return (
     <div className="flex flex-col gap-2">
       <p className="flex flex-wrap items-center gap-2 text-xs text-ok">

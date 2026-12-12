@@ -83,6 +83,8 @@ export type BugWords = {
     removeStep: string;
     removeStepLabel: (n: number) => string;
     openPlane: (ref: string) => string;
+    /** « Autres choix » on a waiting sheet: what each choice does, one line. */
+    hints: { regenerate: string; reject: string; delete: string };
     errors: { notFound: string; editRefused: string; notDeletable: string; notRetryable: string };
   };
 };

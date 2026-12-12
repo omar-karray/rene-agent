@@ -43,6 +43,7 @@ import { DICTIONARIES, formatDateTime, formatLatency, formatTime, type Locale } 
 import { renderable } from "@/lib/reveal";
 import { storyLineOf, storyLineText } from "@/lib/story-lines";
 import { cn } from "@/lib/utils";
+import { VoiceRule } from "@/components/kit/card/voice-rule";
 import { AiBlock, AiChip } from "../ai";
 import { AfterLine } from "./after-lines";
 import { GuidedStep, type OnGuided } from "./guided-step";
@@ -174,16 +175,15 @@ export function Entry({
 
 /**
  * René's switch line (rev 2 L6.5): his code changed the thread's skill, or stayed in a pinned one. Code wrote it, in the
- * PO's locale, so neutral ink like the « after » lines, a short rule before it; never a message bubble, no model chip.
+ * PO's locale: René's rule (`VoiceRule`) like the « after » lines, muted ink; never a message bubble, no model chip.
  */
 function SwitchLine({ line }: { line: string }) {
   return (
-    <p role="status" className="flex items-center gap-2 text-sm leading-relaxed text-muted-foreground">
-      <span aria-hidden className="h-4 w-0.5 shrink-0 rounded-full bg-border" />
-      <span>
+    <VoiceRule>
+      <p role="status" className="text-sm leading-relaxed text-muted-foreground">
         <Typed at="000" text={line} />
-      </span>
-    </p>
+      </p>
+    </VoiceRule>
   );
 }
 
@@ -436,14 +436,14 @@ function Answer({
   const took = entry.seconds !== null ? formatLatency(entry.seconds * 1000, locale) : undefined;
   // A fallback is code's: the tools' results, laid out without the model, its warning first. So is a clarifying
   // question (a number that names several objects), and a step of the guided analysis (TC.37), drawn from its data:
-  // no violet, no chip, and no warning either, nothing failed.
+  // no violet, no chip, and no warning either, nothing failed; René's rule all the same (`VoiceRule`): he says it.
   // Code's own answer after its draft on a « oui » (rev 2 L5.1): the card's line, written in the PO's locale.
   const storyLine = storyLineOf(entry.story_line);
   const byCode = entry.fallback || entry.clarify === true || entry.guided !== undefined || storyLine !== null;
   const by = byCode
     ? null
     : { provider: entry.provider, model: entry.model, run_id: entry.run_id ?? null, at: entry.at, prompts: ANSWER_PROMPTS };
-  const Body = byCode ? "div" : AiBlock;
+  const Body = byCode ? VoiceRule : AiBlock;
   return (
     <div className="group flex flex-col gap-2">
       {entry.fallback && (

@@ -80,6 +80,11 @@ export const BUG_EN: BugWords = {
     removeStep: "Remove the step",
     removeStepLabel: (n) => `Remove step ${n}`,
     openPlane: (ref) => `Open ${ref} in Plane`,
+    hints: {
+      regenerate: `${BRAND.name} drafts the sheet again from the same feedback; nothing is sent meanwhile.`,
+      reject: "Set the sheet aside: nothing goes to Plane.",
+      delete: "Delete the sheet: « Undo » brings it back.",
+    },
     errors: {
       notFound: "This sheet cannot be found: it may have been deleted.",
       editRefused: "Edit refused: the customers' words cannot change, and every text must stay readable.",

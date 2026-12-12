@@ -1270,6 +1270,8 @@ export const fr = {
     log: `Conversation avec ${BRAND.name}`,
     placeholder: `Posez une question à ${BRAND.name}…`,
     send: "Envoyer",
+    /** Send waits while a card waits on the PO's decision: its reason, beside the button and in its tooltip. */
+    sendWaits: "Répondez d'abord à la carte",
     stop: "Arrêter la réponse",
     hint: "@ un objet · / une compétence · Entrée pour envoyer · Maj+Entrée pour aller à la ligne · Échap pour arrêter ou réduire",
     /** The same keys where the conversation cannot be reduced (the console's fixed panel). */
@@ -1630,6 +1632,8 @@ export const fr = {
       openEditorLabel: (key: string) => `Ouvrir ${key} dans le panneau latéral`,
       approve: "Valider tel quel",
       reject: "Rejeter",
+      /** « Autres choix »: what « Rejeter » does, one line. */
+      rejectHint: "Écarter ce brouillon : rien ne part dans Plane.",
       approving: "Envoi dans Plane…",
       rejecting: "Rejet…",
       loading: "Chargement de la story…",

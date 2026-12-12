@@ -104,9 +104,31 @@ export const OUTCOMES: readonly GuidedOutcome[] = [
   "replaced",
 ];
 
-/** The tally as the chat lists it: the outcomes that happened, in a fixed order. */
-export function tallyItems(tally: GuidedView["tally"]): { outcome: GuidedOutcome; n: number }[] {
-  return OUTCOMES.map((outcome) => ({ outcome, n: tally[outcome] ?? 0 })).filter((item) => item.n > 0);
+/**
+ * The outcomes code counts without the PO deciding the card (owner's check, 2026-12-12): `stale`, a card passed over
+ * because the analysis changed under it or another person took its feedback; `replaced`, a card René's own replaced,
+ * counted beside the PO's answer to his (one click, two counts). Neither is one of « Vos décisions ».
+ */
+const PASSED: readonly GuidedOutcome[] = ["stale", "replaced"];
+
+type TallyItem = { outcome: GuidedOutcome; n: number };
+
+const items = (tally: GuidedView["tally"], kept: (outcome: GuidedOutcome) => boolean): TallyItem[] =>
+  OUTCOMES.filter(kept)
+    .map((outcome) => ({ outcome, n: tally[outcome] ?? 0 }))
+    .filter((item) => item.n > 0);
+
+/** « Vos décisions » as the chat lists it: what the PO decided (here, on the Flux panel, or on a page), in a fixed order. */
+export function tallyItems(tally: GuidedView["tally"]): TallyItem[] {
+  return items(tally, (outcome) => !PASSED.includes(outcome));
+}
+
+/**
+ * The cards passed over without the PO's decision, said on their own line (« Sans votre décision : 1 périmée »). A
+ * « remplacée » is not said: the PO's answer to René's card is counted in their decisions already.
+ */
+export function passedItems(tally: GuidedView["tally"]): TallyItem[] {
+  return items(tally, (outcome) => outcome === "stale");
 }
 
 /**
@@ -426,6 +448,10 @@ export type GuidedWords = {
   };
   tally: Record<GuidedOutcome, (n: number) => string>;
   tallyLabel: string;
+  /** The cards passed over without the PO's decision (`passedItems`). */
+  passedLabel: string;
+  /** The step bar's controls, what each does (their tooltips). */
+  hints: { skip: string; stop: string; resume: string };
   /** A card's own lines: the card that replaced it, and a decision the API refused (422), said calmly. */
   card: {
     replacedBy: (what: string) => string;

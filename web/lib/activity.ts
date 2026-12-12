@@ -21,6 +21,20 @@ export type RunNotice = {
   at: string;
 };
 
+/**
+ * The run ends the product's chat tells (the owner, 2026-12-12: a run notice is the console's, not the chat's). Ingest
+ * and the batch analysis are pipeline runs, started from the console's Pipeline page (or a schedule): the PO meets
+ * their result as new feedback in Flux and in « Analyser les retours », whose steps the chat already tells; a chip
+ * after each would be noise. A prioritize run is the PO's own act (Priorisation's « Relancer la priorisation »): the ranking they
+ * read changed, so its chip stays and asks René what moved. The console keeps every run (Runs, Activity).
+ */
+export const CHAT_NOTICE_GRAPHS: readonly NoticeGraph[] = ["prioritize"];
+
+/** Whether the chat shows this notice (`CHAT_NOTICE_GRAPHS`). */
+export function toldInChat(notice: RunNotice): boolean {
+  return CHAT_NOTICE_GRAPHS.includes(notice.graph);
+}
+
 /** Same origin: Traefik routes /api to the API. Without `after` the stream starts at the latest event (no backlog). */
 export const ACTIVITY_STREAM_URL = "/api/activity/stream";
 
