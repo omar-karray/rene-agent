@@ -27,7 +27,11 @@ import { InfoChip } from "@/components/kit/info-chip";
  *   its rail counts them), so closing the panel shows where it led;
  * - a work item chosen on the right keeps only the feedback behind it on the left, under a dismissible chip (a
  *   folded feed unfolds to show the result).
- * Esc closes the panel, then clears the chosen feedback, then the work-item filter.
+ * Esc closes the panel, then clears the checked rows, then the chosen feedback, then the work-item filter.
+ *
+ * The feed is the PO's inbox (design-2/flux/spec.md, owner's picks 2026-12-12): each row's « ouvert » mark (the panel
+ * marks a feedback seen when it opens it), René's state on his line, quick views and the « Filtres » menu, a keyboard
+ * cursor (j/k, o, u, x, a, /, ?) and the selection bar (feed-column.tsx).
  *
  * « Recevoir un retour client » (ADR-109), always in the header: the generator agent writes one fictional customer
  * feedback, the PO reviews it in a modal (sample-dialog.tsx), which then follows it to its channel and its read: the
@@ -39,7 +43,8 @@ import { InfoChip } from "@/components/kit/info-chip";
  *
  * Layout (the shared two-pane workspace, `components/workspace/two-panes.tsx`; globals.css, « Flux workspace »):
  * - ≥ 1100 px, a two-pane workspace that fills the viewport: the document never scrolls, each pane does. A divider
- *   sets the split (default 7/5); either pane folds to a rail (`[` and `]`). Split and fold persist per browser.
+ *   sets the split (default 7/5); either pane folds to a rail (`[` and `]`). The split persists per browser, the fold
+ *   only for the visit: « Retours » is open on every arrival (workspace.ts).
  * - 768–1099 px, the same full-height frame with one pane at a time under tabs.
  * - < 768 px (phones), tabs too, but the page scrolls as usual: one scroll for the thumb, the browser's bars can
  *   collapse, and the pane header sticks under the top bar.
@@ -74,6 +79,13 @@ export function FluxScreen() {
   const root = useRef<HTMLDivElement>(null);
   const [filters, setFilters] = useState<FeedFilters>(NO_FILTERS);
   const [selected, setSelected] = useState<FeedItem | null>(null);
+  // The rows checked in the feed (its selection bar); a new filter starts a new selection.
+  const [checked, setChecked] = useState<Set<number>>(() => new Set());
+  const [checkedFor, setCheckedFor] = useState(filters);
+  if (checkedFor !== filters) {
+    setCheckedFor(filters);
+    if (checked.size > 0) setChecked(new Set());
+  }
   const sheet = useFeedbackSheet();
   // The row of the feedback the panel shows (back and forward included), else the last one opened (the panel closed).
   const shownId = sheet?.view?.kind === "feedback" ? sheet.view.id : null;
@@ -90,11 +102,11 @@ export function FluxScreen() {
   const scrollTo = useCallback((id: string) => setScroll((s) => ({ id, n: (s?.n ?? 0) + 1 })), []);
 
   const openFeedback = useCallback(
-    (item: FeedItem) => {
+    (item: FeedItem, need?: number) => {
       setSelected(item);
       const first = item.backlog_refs[0];
       if (first) scrollTo(first.id);
-      sheet?.open({ kind: "feedback", id: item.id });
+      sheet?.open({ kind: "feedback", id: item.id, ...(need === undefined ? {} : { focus: { need } }) });
     },
     [scrollTo, sheet],
   );
@@ -123,10 +135,12 @@ export function FluxScreen() {
   );
 
   // The panel shows the feed's own backlog links for the feedback opened from its row (comments and Intake tickets
-  // included); « Voir dans le backlog » there closes the panel and shows the item.
+  // included); « Voir dans le backlog » there closes the panel and shows the item. Its row's state (partial, out,
+  // another person's session) leads René's line in the panel too.
   const panelPage = useMemo<PanelPage>(
     () => ({
       feedbackBacklog: (id) => (current?.id === id ? { refs: current.backlog_refs, onShow: showInBacklog } : undefined),
+      feedbackStatus: (id) => (current?.id === id ? { status: current.status, claimedBy: current.claimed_by } : undefined),
     }),
     [current, showInBacklog],
   );
@@ -145,7 +159,8 @@ export function FluxScreen() {
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     // Portaled popovers (a select's list) bubble through React but are not inside the screen: theirs to handle.
     if (event.key !== "Escape" || !root.current?.contains(event.target as Node)) return;
-    if (selected) setSelected(null);
+    if (checked.size > 0) setChecked(new Set());
+    else if (selected) setSelected(null);
     else if (filters.backlogItem) setFilters((f) => ({ ...f, backlogItem: null }));
     else return;
     event.preventDefault();
@@ -193,7 +208,10 @@ export function FluxScreen() {
                 filters={filters}
                 onFilters={setFilters}
                 selectedId={selectedId}
+                panelOpen={shownId !== null}
                 onSelect={openFeedback}
+                checked={checked}
+                onChecked={setChecked}
                 {...fold}
               />
             ),

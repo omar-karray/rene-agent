@@ -188,6 +188,11 @@ class BacklogIndex:
         item = self._items.get(item_id)
         return set(item.feedback) if item else set()
 
+    def feedback_in_plane(self) -> frozenset[int]:
+        """Every feedback that leads to a work item, whatever the link (its `refs_of` is not empty): Flux's
+        « Dans Plane ». Without Plane only the links our database holds count, as for `refs_of`."""
+        return frozenset(self._by_feedback)
+
     def feedback_via(self, item_id: str, via: Via) -> list[int]:
         """The feedback behind a work item through one link, by id (`intake`: the ticket it arrived as)."""
         item = self._items.get(item_id)

@@ -10,12 +10,17 @@ to HTTP.
   beside the waiting ones (rev 2, ADR-114: a request may hold several).
 - `GET /stories?status=draft|approved|pushed|rejected&request_id=`: light rows, newest first, for the
   stories screen; `request_id` keeps the stories of one request (a request's page lists them). An approved
-  story with a `push_error` is « Validée, envoi à reprendre ».
+  story with a `push_error` is « Validée, envoi à reprendre ». Each row carries what the list shows and
+  filters on: its request's title, when its text was drafted, whether code suggests a split, and once sent
+  its work item's reference (`plane_ref`, from the backlog snapshot; Plane is read only when a row was sent).
+  The views' counts and the filters are the screen's, on these rows.
 - `GET /stories/{id}`: the story as stored, its verdict and estimate (or why there is none), whether it waits
-  for the PO, who wrote it (`generated_by`), the theme problem it solves, and, while it waits, exactly what
-  Plane would receive (`plane_preview`: labels, priority, parent). Once pushed, the work item's reference
-  (`plane_ref`) and page (`plane_url`), from the backlog snapshot (`app/backlog/work_items.py`; null while
-  Plane cannot be read). Plane is not read for a story not pushed.
+  for the PO, who wrote it (`generated_by`), the theme problem it solves, the needs it cites with their
+  channel and account and code's counts of them (`needs`, `counts`), the retours its request gained since the
+  draft while it waits (`new_since_draft`, `new_feedback_ids`; `stories/evidence.py`), and, while it waits,
+  exactly what Plane would receive (`plane_preview`: labels, priority, parent). Once pushed, the work item's
+  reference (`plane_ref`) and page (`plane_url`), from the backlog snapshot (`app/backlog/work_items.py`; null
+  while Plane cannot be read). Plane is not read for a story not pushed.
 - `POST /stories/{id}/resume {action, story?}`: `approve` (as drafted, or with the PO's edited story),
   `reject`, `regenerate`, or `edit` with the PO's story (rev 2, ADR-114: saved, and the story waits again;
   nothing is sent). Only a waiting story can be decided (409 otherwise, a deleted one included): the push to
@@ -73,6 +78,7 @@ from app.stories.basis.store import SqlBasisStore
 from app.stories.context import StoriesContext
 from app.stories.drafting.draft import StoryDrafter
 from app.stories.estimation.estimate import StoryEstimator
+from app.stories.evidence import cited_evidence, new_since_draft
 from app.stories.graphs.runner import (
     DraftInProgress,
     ModelBusy,
@@ -209,11 +215,17 @@ async def draft_story(body: DraftRequest, ctx: Ctx) -> StoryOutcome:
 
 @router.get("")
 async def stories(
-    ctx: Ctx, status: Status | None = None, request_id: int | None = None
+    ctx: Ctx,
+    cache: Annotated[SnapshotCache, Depends(get_snapshot_cache)],
+    status: Status | None = None,
+    request_id: int | None = None,
 ) -> list[StoryListItem]:
     """The stories, newest first, optionally of one status and/or of one request; `waiting` says which wait
-    for the PO. An unknown request has no story: an empty list, not a 404."""
-    return await list_stories(ctx, status, request_id)
+    for the PO, `plane_ref` names a sent one's work item. An unknown request has no story: an empty list, not
+    a 404."""
+    rows = await list_stories(ctx, status, request_id)
+    refs = await snapshot_refs(cache, [i for row in rows if (i := row.plane_issue_id)])
+    return [row.model_copy(update={"plane_ref": refs.get(row.plane_issue_id or "")}) for row in rows]
 
 
 BatchRunner = Annotated[GraphRunner, Depends(get_batch_runner)]
@@ -286,13 +298,19 @@ async def get_story(
     preview = None
     if waiting and story_input is not None:
         preview = await plane_preview(ctx, record, story_input)
+    needs, counts = await cited_evidence(ctx, record)
+    since = await new_since_draft(ctx, record, waiting)
     return StoryView(
         story_id=record.id,
         request_id=record.request_id,
         status=record.status,
         waiting=waiting,
         story=record.story,
+        needs=needs,
         problem=problem,
+        counts=counts,
+        new_since_draft=None if since is None else since.retours,
+        new_feedback_ids=[] if since is None else list(since.new_feedback),
         invest=None if isinstance(invest, StepFailure) else invest,
         invest_failure=invest.failure if isinstance(invest, StepFailure) else None,
         estimate=None if isinstance(estimate, StepFailure) else estimate,

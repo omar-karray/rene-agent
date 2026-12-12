@@ -47,6 +47,17 @@ export type BugWords = {
   notWaiting: string;
   /** Why a feedback leads to a work item (Flux's backlog refs, `via: bug`): its bug's sheet was sent there. */
   backlogVia: string;
+  // ── The plan's bugs view (rev 2, Priorisation): where a bug's sheet stands, its row's action ─────────────────
+  sheetState: {
+    none: string;
+    waiting: string;
+    sent: (planeRef: string | null) => string;
+    fixed: string;
+    back: (reports: number) => string;
+  };
+  draftSheet: string;
+  /** What « Rédiger la fiche » puts in the composer, for the PO to send. */
+  draftAsk: (request: string) => string;
   // ── The card ───────────────────────────────────────────────────────────────────────────────────────────────
   card: {
     label: (request: string) => string;
@@ -83,6 +94,8 @@ export type BugWords = {
     removeStep: string;
     removeStepLabel: (n: number) => string;
     openPlane: (ref: string) => string;
+    /** « Autres choix » on a waiting sheet: what each choice does, one line. */
+    hints: { regenerate: string; reject: string; delete: string };
     errors: { notFound: string; editRefused: string; notDeletable: string; notRetryable: string };
   };
 };

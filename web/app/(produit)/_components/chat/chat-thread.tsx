@@ -5,6 +5,7 @@ import { ArrowUp, Square } from "lucide-react";
 import { ReneHero } from "@/components/kit/rene-hero";
 import { useLocale } from "@/components/locale";
 import { Button } from "@/components/ui/button";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import {
   MAX_QUESTION_CHARS,
   type Assistant,
@@ -15,6 +16,7 @@ import {
   type RefOption,
 } from "@/lib/assistant";
 import type { RunNotice } from "@/lib/activity";
+import { composerSend } from "@/lib/card-wait";
 import type { Heard } from "@/lib/heard";
 import { useChatModel } from "@/lib/chat-model";
 import { segments, unheard, withoutRepeats } from "@/lib/chat-view";
@@ -23,6 +25,7 @@ import { usableChoice } from "@/lib/health";
 import type { Dictionary } from "@/lib/i18n/fr";
 import { DICTIONARIES } from "@/lib/i18n/locale";
 import { formatKey, parseKey } from "@/lib/keys";
+import { setWritingRate } from "@/lib/live-store";
 import { switchLines } from "@/lib/skill-switch";
 import { draftingLine } from "@/lib/story-lines";
 import { Entry, ToolGroup, type Streaming } from "./chat-entry";
@@ -36,10 +39,12 @@ import { ChipErrorLine, SkillChip, useSkillChip } from "./skill-chip";
 import { SubjectBar, useSubject } from "./subject-bar";
 import { TypingItem, TypingQueue, entryId, useTypingQueue } from "./typing";
 import { WRITING, WorkingRow, step, type WorkStatus } from "./writing-status";
+import { useCardWaiting } from "./use-card-wait";
 import { useReveal } from "./use-reveal";
 
 const STICK_PX = 48; // within this of the bottom, new lines keep the view at the bottom
 const HINT_ID = "chat-composer-hint"; // the keys, described to the textarea
+const WAITS_ID = "chat-composer-waits"; // why « Envoyer » waits, described to the button
 const NO_NOTICES: readonly RunNotice[] = []; // one array: the scroll effect does not rerun at every render
 const NO_HEARD: readonly Heard[] = [];
 
@@ -82,7 +87,8 @@ export type ChatThreadProps = {
  * René's conversation (T7.5): the thread (questions with the screen they were sent from, a turn's tool calls in one
  * row, the violet answers with their provenance chip and folded sources, story cards, the turn's draft as it streams),
  * the subject bar (ADR-061, amended) and the composer (the input frame with the model menu, the tokens and send or
- * stop, the keys below). One component, two frames: René's window in the product
+ * stop, the keys below). While a card waits on the PO's decision (`useCardWaiting`), the composer still takes their
+ * words, but « Envoyer » and Enter wait, the reason beside the button: the card is answered first (the owner, 2026-12-12). One component, two frames: René's window in the product
  * (chat-window.tsx: pill, docked or floating; it keeps the thread mounted in every state, so the scroll stays) and
  * the console's Assistant page (a fixed panel beside the event stream). It speaks the product locale in both
  * (ADR-025, addendum).
@@ -128,6 +134,8 @@ export function ChatThread({
   // The answer being let out, at the model's pace: its entry once it landed, a draft entry before (same key: the
   // same element carries on, nothing is drawn again).
   const { view: reveal, rate } = useReveal(assistant.chat, assistant.threadId);
+  // The pages type René's rewrites at the pace he last wrote at here (live-text.tsx).
+  useEffect(() => setWritingRate(rate), [rate]);
   // Everything else René says in a live turn (a guided step, a card, a switch or « after » line), written in order at
   // the same pace once the free answer is out (typing.tsx).
   const shownHeard = useMemo(
@@ -154,6 +162,8 @@ export function ChatThread({
   const commandSkill = useCommandSkill(assistant.threadId);
   const skillChip = useSkillChip(assistant, t);
   const modelChip = useModelChip(running, t);
+  const cardWaits = useCardWaiting(entries, !readOnly);
+  const sendable = composerSend(draft, running, cardWaits);
 
   /** Sends `text` as the PO's message; false when nothing was sent (empty, or a turn still running). */
   function send(text: string): boolean {
@@ -178,10 +188,16 @@ export function ChatThread({
     await assistant.send(said, context, llm.data ? usableChoice(llm.data, choice) : choice, button);
   }
 
-  function submit(e: FormEvent) {
-    e.preventDefault();
+  /** The composer's own send (its button, Enter): not while a card waits; the words stay in the field then. */
+  function sendDraft() {
+    if (!sendable.can) return;
     send(draft);
     setDraft("");
+  }
+
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    sendDraft();
   }
 
   const keys = fixed ? t.chat.hintFixed : t.chat.hint;
@@ -270,24 +286,21 @@ export function ChatThread({
           <Composer
             value={draft}
             onChange={setDraft}
-            onSend={() => {
-              send(draft);
-              setDraft("");
-            }}
+            onSend={sendDraft}
             busy={running}
             composerRef={composerRef}
             onPick={(option) => {
               // A thread exists: the picked object is the subject at once (the message's key would make it so).
               const key = parseKey(option.ref);
-              if (assistant.threadId === null || key === null || key.type === "run" || subject.busy) return;
+              if (assistant.threadId === null || key === null || key.type === "run" || subject.busy || subject.heldBy !== null) return;
               subject.choose({ type: key.type, id: key.id });
             }}
             t={t}
           />
           {/* One row inside the frame, as in Claude Code: the model and the skill on the left; the tokens, then send or stop. */}
-          <div className="flex items-center gap-2 px-2 pb-2">
+          <div className="@container/composer flex items-center gap-2 px-2 pb-2">
             <div className="flex min-w-0 flex-1 items-center gap-1.5">
-              {/* The model keeps its words; the skill's title is the one cut when the window is narrow. */}
+              {/* Near the window's minimum the skill chip keeps its icon and chevron, the model chip its name (skill-icons.tsx). */}
               {modelChip && (
                 <div className="flex shrink-0">
                   <ModelChip chip={modelChip} t={t} />
@@ -296,21 +309,17 @@ export function ChatThread({
               <SkillChip chip={skillChip} t={t} />
             </div>
             <TokenControl entries={entries} />
+            {sendable.blocked && (
+              <span id={WAITS_ID} className="min-w-0 shrink truncate text-[11px] text-muted-foreground">
+                {t.chat.sendWaits}
+              </span>
+            )}
             {running ? (
               <Button type="button" size="icon-sm" variant="outline" onClick={() => void assistant.stop()} aria-label={t.chat.stop} title={t.chat.stop}>
                 <Square className="fill-current" aria-hidden />
               </Button>
             ) : (
-              <Button
-                type="submit"
-                size="icon-sm"
-                disabled={!draft.trim()}
-                aria-label={t.chat.send}
-                title={t.chat.send}
-                className="bg-ai text-ai-foreground hover:bg-ai/90 focus-visible:border-ai focus-visible:ring-ai/40 disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100"
-              >
-                <ArrowUp aria-hidden />
-              </Button>
+              <SendButton label={t.chat.send} waits={sendable.blocked ? t.chat.sendWaits : null} disabled={!sendable.can} />
             )}
           </div>
         </div>
@@ -322,6 +331,39 @@ export function ChatThread({
         </p>
       </form>
     </RefLinks>
+  );
+}
+
+/**
+ * « Envoyer »: René's violet. While a card waits it is disabled, its tooltip says why (the span holds the tooltip: a
+ * disabled button hears no pointer), and the button is described by the reason written beside it.
+ */
+function SendButton({ label, waits, disabled }: { label: string; waits: string | null; disabled: boolean }) {
+  const button = (
+    <Button
+      type="submit"
+      size="icon-sm"
+      disabled={disabled}
+      aria-label={label}
+      aria-describedby={waits ? WAITS_ID : undefined}
+      title={waits ? undefined : label}
+      className="bg-ai text-ai-foreground hover:bg-ai/90 focus-visible:border-ai focus-visible:ring-ai/40 disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100"
+    >
+      <ArrowUp aria-hidden />
+    </Button>
+  );
+  if (!waits) return button;
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span className="inline-flex shrink-0" data-slot="send-waits">
+          {button}
+        </span>
+      </TooltipTrigger>
+      <TooltipContent side="top" align="end">
+        {waits}
+      </TooltipContent>
+    </Tooltip>
   );
 }
 
@@ -376,7 +418,7 @@ function Composer({
           if (slash.onKeyDown(e) || picker.onKeyDown(e)) return;
           if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
             e.preventDefault();
-            if (!busy) onSend(); // while an answer runs, Enter waits: the button is Stop
+            if (!busy) onSend(); // while an answer runs, Enter waits (the button is Stop); so it does while a card waits
           }
         }}
         className="scroll-thin block max-h-45 min-h-10 w-full resize-none field-sizing-content bg-transparent px-3 pt-2.5 pb-1 text-sm outline-none placeholder:text-muted-foreground"

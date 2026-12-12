@@ -5,15 +5,16 @@ import { useQueryClient } from "@tanstack/react-query";
 import { CircleAlert, CircleCheck, CirclePause, X } from "lucide-react";
 import { ObjectKey } from "@/components/object-key";
 import { Button } from "@/components/ui/button";
-import { ACTIVITY_STREAM_URL, parseNotice, type NoticeOutcome, type RunNotice } from "@/lib/activity";
+import { ACTIVITY_STREAM_URL, parseNotice, toldInChat, type NoticeOutcome, type RunNotice } from "@/lib/activity";
 import { parseHeard, type Heard } from "@/lib/heard";
 import type { Dictionary } from "@/lib/i18n/fr";
 import { cn } from "@/lib/utils";
 
 /*
  * A run's end, in the open conversation (René v2 P4, ADR-064, D5): `GET /activity/stream` pushes it, the chat shows
- * a chip written by code (« Analyse terminée · voir »), and the PO's click sends a ready-made question. René never
- * starts a turn by himself: a notice only waits for that click. UI only: never stored in the thread's checkpoint.
+ * a chip written by code (« Classement mis à jour · voir »), and the PO's click sends a ready-made question. René never
+ * starts a turn by himself: a notice only waits for that click. UI only: never stored in the thread's checkpoint. Only
+ * the runs the PO starts are told (`toldInChat`): ingest and the batch analysis are the console's (the owner, 2026-12-12).
  */
 
 export const MAX_NOTICES = 3;
@@ -52,7 +53,7 @@ export function useRunNotices(threadId: string | null, onNotice?: () => void) {
     const receive = (message: Event) => {
       const raw = data(message);
       const notice = raw === null ? null : parseNotice(raw);
-      if (!notice) return;
+      if (!notice || !toldInChat(notice)) return;
       setNotices((current) =>
         current.some((n) => n.id === notice.id) ? current : [...current, notice].slice(-MAX_NOTICES),
       );

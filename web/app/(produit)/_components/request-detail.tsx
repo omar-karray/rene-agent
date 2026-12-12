@@ -2,14 +2,19 @@
 
 import Link from "next/link";
 import { useEffect, useRef } from "react";
+import { ListOrdered } from "lucide-react";
+import { Tag } from "@/components/kit/panel/tag";
 import { ReneIcon } from "@/components/kit/rene-mark";
 import { useLocale } from "@/components/locale";
 import { ObjectKey } from "@/components/object-key";
 import { Button } from "@/components/ui/button";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError } from "@/lib/api";
 import type { Dictionary } from "@/lib/i18n/fr";
 import { DICTIONARIES } from "@/lib/i18n/locale";
+import { formatKey } from "@/lib/keys";
+import { flaggedFeedback } from "@/lib/object-panels";
 import { useRequestDetail } from "@/lib/objects";
 import { placeOf } from "@/lib/plan";
 import type { BugTriage, CustomerRequest, RequestDetail, RequestKind } from "@/lib/product";
@@ -17,28 +22,32 @@ import { storyState, type StoryState } from "@/lib/stories";
 import { cn } from "@/lib/utils";
 import { IsolatedTag } from "./request-tags";
 import { usePlan } from "../priorisation/use-plan";
-import { AiBlock, AiChip, AiText } from "./ai";
-import { RequestEditMenu, RequestGone, RequestNeeds } from "./analysis-edit";
+import { AiText } from "./ai";
+import { LiveText } from "./live/live-text";
+import { RequestEditMenu, RequestGone } from "./analysis-edit";
 import { BacklogSentence } from "./backlog-key";
-import { SeverityBadge, TriageFacts } from "./bug-triage";
+import { SeverityBadge } from "./bug-triage";
 import { useCreatedItem } from "./catalog";
-import { ChangeHistory } from "./changes";
 import { ErrorNote } from "./error-note";
-import { EvidencePanel } from "./evidence-panel";
-import { PlaneRef } from "./feedback-detail";
+import { PlaneRef } from "./feedback-route";
 import { PanelLink, SheetLink, usePanelPageContext } from "./feedback-sheet";
+import { FlaggedCallout, ObjectDetails, ObjectPanelSkeleton, ReneWrote } from "./object-panel-parts";
+import { PanelChip } from "./object-chip";
 import { PlanWhy } from "./plan-why";
+import { RequestEvidenceCards } from "./request-evidence";
+import { RequestPanelRoute } from "./request-route";
 import { SignalBadge, type Signal } from "./status";
-import { SectionLabel } from "./text";
 
 /*
- * A « demande » in the side panel (TU.6): a feature request, what the Priorisation page ranks and what becomes a user
- * story, condensed from its page (/demandes/[id]). In reading order: the chain it sits in, what it is (its title and
- * description are the model's, violet with the run that wrote them; a bug's severity, « signal isolé »), its
- * priority (a feature's rank and RICE formula, all computed; or why it is not ranked; or a bug's severity facts),
- * « Pourquoi ce rang ? » (the factors, the model's explanation, the ids it cited, the PO's MoSCoW ceiling and note),
- * where it stands in the backlog, its stories, then its five newest pieces of evidence and a link to all of them on
- * its page. On Priorisation, the rank follows the lens and trial capacity the page shows (`usePanelPage`).
+ * A « demande » in the side panel (TU.6), in the feedback panel's direction (design-2/object-panels/spec.md): what
+ * the Priorisation page ranks and what becomes a user story. Top to bottom, under the header (its title, René's, and
+ * « Plus d'actions »: merge, move, « Pas une demande »): one meta line (its kind or a bug's severity, its theme or
+ * « signal isolé », the feedback and accounts behind it), the flag as a calm callout when some of its feedback spoke
+ * to the AI, René's description under his state line, its route (a bug's place, the backlog item, the stories), a
+ * feature's rank and « Pourquoi ce rang ? » (plan-why.tsx: the place, the formula, René's explanation, the factors,
+ * the ceiling, the what-if, the PO's correction), its evidence as cards (each feedback with the needs René read in it and
+ * its quote), and « Détails », folded (the change history). On Priorisation, the rank follows the lens and the what-if
+ * the page shows (`usePanelPage`). The page (/demandes/[id]) keeps its own sections; the pieces below are shared.
  */
 
 const STORY_SIGNAL: Record<StoryState, Signal> = {
@@ -113,40 +122,36 @@ export function RequestPanel({ id, focus }: { id: number; focus: "why" | null })
   // The plan under the page's lens (already in the cache on Priorisation): the request's place, why, and on
   // Priorisation the « Simuler » fields of the page's what-if.
   const plan = usePlan(lens);
-  const why = useRef<HTMLElement>(null);
+  const why = useRef<HTMLDivElement>(null);
   const ready = detail.isSuccess && !plan.isPending;
   useEffect(() => {
     if (ready && focus === "why") why.current?.scrollIntoView({ block: "start" });
   }, [ready, focus]);
 
-  if (detail.isPending) return <Skeleton className="h-96 w-full rounded-lg" />;
+  if (detail.isPending) return <ObjectPanelSkeleton />;
   if (detail.isError) {
     const notFound = <ErrorNote error={detail.error} byStatus={{ 404: t.objects.request.notFound }} />;
     return detail.error instanceof ApiError && detail.error.status === 404 ? <RequestGone id={id} fallback={notFound} /> : notFound;
   }
   const request = detail.data;
-  const priority = request.priority;
+  const needs = request.needs ?? [];
   const place = placeOf(plan.data, id);
   const feature = place?.lane === "feature" ? place.item : null;
+  // A feature while the plan loads: its rank's place, so the route does not say « not ranked » first.
+  const rankComing = plan.isPending && request.kind === "feature";
   return (
-    <div className="flex flex-col gap-7">
-      <div className="flex flex-col gap-4">
-        <RequestHeading request={request} t={t} />
-      </div>
-
-      <section ref={why} aria-labelledby="panel-priority" className="flex scroll-mt-4 flex-col gap-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <SectionLabel id="panel-priority">{t.objects.request.priority}</SectionLabel>
-          {!page?.plan?.whatIf && (
-            <SheetLink
-              href={`/priorisation?request=${id}`}
-              className="text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
-            >
-              {t.objects.request.openPlan}
-            </SheetLink>
-          )}
-        </div>
-        {feature && plan.data ? (
+    <div className="flex flex-col gap-6">
+      <RequestMeta request={request} t={t} />
+      <FlaggedCallout of="request" ids={flaggedFeedback(needs)} t={t} />
+      {/* Written by the model (write_requests), French in both locales; the title is the panel's title. */}
+      <ReneWrote by={request.generated_by} t={t}>
+        <p className="text-sm leading-relaxed">
+          <LiveText live={{ target: formatKey("request", request.id), field: "summary" }} text={request.description} />
+        </p>
+      </ReneWrote>
+      <RequestPanelRoute request={request} place={place} ranked={feature !== null || rankComing} t={t} />
+      {feature && plan.data ? (
+        <div ref={why} className="scroll-mt-4">
           <PlanWhy
             item={feature}
             outOf={plan.data.features.length}
@@ -155,69 +160,63 @@ export function RequestPanel({ id, focus }: { id: number; focus: "why" | null })
             locale={locale}
             t={t}
           />
-        ) : priority?.state === "triaged" ? (
-          // Its severity badge is in the heading: here, why it has no rank and the facts behind the severity.
-          <div className="flex flex-col gap-2 rounded-lg border p-3">
-            <p className="text-sm text-muted-foreground">{t.plan.panel.bugLane(priority.triage.severity)}</p>
-            <TriageFacts bug={priority.triage} t={t} />
-          </div>
-        ) : place?.lane === "unscored" ? (
-          <p className="text-sm text-muted-foreground">{t.plan.reasons[place.item.reason]}</p>
-        ) : place?.lane === "bug" ? (
-          <p className="text-sm text-muted-foreground">{t.plan.panel.bugLane(place.item.severity)}</p>
-        ) : priority?.state === "unranked" ? (
-          <p className="text-sm text-muted-foreground">{t.objects.request.unranked[priority.reason]}</p>
-        ) : plan.isPending ? (
-          <Skeleton className="h-24 w-full rounded-lg" />
-        ) : (
-          <p className="text-sm text-muted-foreground">{t.plan.panel.notInPlan}</p>
-        )}
-        {plan.isError && <ErrorNote error={plan.error} tone="warn" />}
-      </section>
-
-      <section aria-labelledby="panel-backlog" className="flex flex-col gap-2">
-        <SectionLabel id="panel-backlog">{t.objects.request.backlog}</SectionLabel>
-        <RequestBacklog request={request} t={t} />
-      </section>
-
-      <section aria-labelledby="panel-stories" className="flex flex-col gap-2">
-        <SectionLabel id="panel-stories">{t.objects.request.stories}</SectionLabel>
-        <RequestStories request={request} t={t} />
-      </section>
-
-      <RequestNeeds requestId={request.id} needs={request.needs ?? []} t={t} framed={false} />
-
-      {/* Every piece of evidence, a page at a time, in place (owner, 2026-12-08: no « Voir les n preuves » step). */}
-      <EvidencePanel requestId={request.id} inPanel pageSize={10} />
-
-      <ChangeHistory type="request" id={request.id} framed={false} />
+        </div>
+      ) : (
+        rankComing && <Skeleton className="h-24 w-full rounded-lg" />
+      )}
+      {plan.isError && <ErrorNote error={plan.error} tone="warn" />}
+      <RequestEvidenceCards requestId={request.id} needs={needs} locale={locale} t={t} />
+      <ObjectDetails type="request" id={request.id} t={t} />
     </div>
   );
 }
 
 /**
- * The request's kind (the same chip as in every list), then its description (the model's; the title is the panel's),
- * with the run that wrote them.
+ * One line, no title (the feedback panel's meta line): its kind (a bug by its severity), how many feedback and accounts
+ * back it (the API's counts), and the theme that carries it or « signal isolé ».
  */
-function RequestHeading({ request, t }: { request: RequestDetail; t: Dictionary }) {
+function RequestMeta({ request, t }: { request: RequestDetail; t: Dictionary }) {
   const triaged = request.priority.state === "triaged" ? request.priority.triage : undefined;
   return (
-    <header className="flex flex-col gap-2">
-      <p className="flex flex-wrap items-center gap-2 text-xs">
-        <RequestKindBadge kind={request.kind} bug={triaged} t={t} />
-        {request.theme === null && <IsolatedTag t={t} />}
-        <RequestEditMenu
-          request={{ id: request.id, title: request.title, theme_id: request.theme?.id ?? null }}
-          t={t}
-          className="ml-auto h-6"
-        />
-      </p>
-      {/* Written by the model (write_requests), French in both locales; the title is the panel's title. */}
-      <AiBlock>
-        <p className="text-sm text-muted-foreground">{request.description}</p>
-      </AiBlock>
-      <AiChip by={request.generated_by} showRun className="w-fit" />
-    </header>
+    <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted-foreground">
+      {triaged ? <SeverityBadge bug={triaged} t={t} /> : <Tag tone="neutral">{t.catalogue[request.kind]}</Tag>}
+      <span className="tabular-nums">{t.themes.volume(request.evidence_count, request.accounts)}</span>
+      {request.theme ? (
+        <PanelChip type="theme" id={request.theme.id} fallback={request.theme.label} className="ml-1 max-w-72 min-w-0 shrink" />
+      ) : (
+        <IsolatedTag t={t} />
+      )}
+    </p>
+  );
+}
+
+/**
+ * The request's actions in the panel's header (« Plus d'actions »): merge, move, « Pas une demande », and away from
+ * Priorisation's what-if, « Voir dans Priorisation ». Read from the same query as the panel's body.
+ */
+export function RequestActions({ id }: { id: number }) {
+  const t = DICTIONARIES[useLocale()];
+  const page = usePanelPageContext();
+  const detail = useRequestDetail(id, page?.plan?.lens ?? null);
+  if (!detail.data) return null;
+  const request = detail.data;
+  return (
+    <RequestEditMenu
+      request={{ id: request.id, title: request.title, theme_id: request.theme?.id ?? null }}
+      t={t}
+      icon
+      className="shrink-0"
+      extra={
+        !page?.plan?.whatIf && (
+          <DropdownMenuItem asChild>
+            <SheetLink href={`/priorisation?request=${id}`}>
+              <ListOrdered aria-hidden />
+              {t.objects.request.openPlan}
+            </SheetLink>
+          </DropdownMenuItem>
+        )
+      }
+    />
   );
 }
 

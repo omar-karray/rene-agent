@@ -26,6 +26,8 @@ import {
   type Selection,
   type ThreadFocus,
 } from "@/lib/assistant";
+import { currentViewport } from "@/components/float-window/pointer";
+import { useViewport } from "@/components/float-window/use-viewport";
 import type { RunNotice } from "@/lib/activity";
 import type { Heard } from "@/lib/heard";
 import { GUIDED_KEY, GUIDED_READING_KEY, GUIDED_TOOL } from "@/lib/guided";
@@ -42,7 +44,6 @@ import {
   parsePrefs,
   type ChatMode,
   type Layout,
-  type Viewport,
   type WindowPrefs,
 } from "./geometry";
 
@@ -61,7 +62,6 @@ const LEGACY_PREFS_KEY = "po-copilot.chat-window"; // v1: open | minimised (a st
 export const CLOSE_MS = 160; // the window shrinking into the pill: globals.css, `.chat-pop-out`
 
 const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-const currentViewport = () => ({ width: window.innerWidth, height: window.innerHeight });
 
 type ChatApi = {
   assistant: Assistant;
@@ -179,19 +179,8 @@ function subscribePrefs(listener: () => void) {
   return () => prefsListeners.delete(listener);
 }
 
-// The viewport as a stable string snapshot ("1440x900"): a new object per read would re-render forever.
-function subscribeViewport(listener: () => void) {
-  window.addEventListener("resize", listener);
-  return () => window.removeEventListener("resize", listener);
-}
-const viewportKey = () => `${window.innerWidth}x${window.innerHeight}`;
-
-/** The viewport, following resizes (the server assumes 1440 × 900). */
-export function useViewport(): Viewport {
-  const key = useSyncExternalStore(subscribeViewport, viewportKey, () => "1440x900");
-  const [width, height] = key.split("x").map(Number);
-  return useMemo(() => ({ width, height }), [width, height]);
-}
+/** The viewport, following resizes: shared with the activity window (`components/float-window`). */
+export { useViewport };
 
 /** The product top bar's height (layout.tsx, `data-product-header`): the docked panel starts below it. */
 const TOP_FALLBACK = 57;

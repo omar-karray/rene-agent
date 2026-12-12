@@ -87,6 +87,9 @@ export type ModelGroup = { place: ModelPlace; heading: string; options: readonly
 
 export type ModelMenuView = {
   label: string;
+  /** The label's two parts: the model's name (« gemma-4 », kept when the composer is narrow) and where it runs. */
+  name: string;
+  where: string | null;
   ariaLabel: string;
   /** The full model id, for the chip's tooltip; null when unknown. */
   title: string | null;
@@ -122,6 +125,8 @@ export function modelMenu(input: ModelMenuInput, w: ModelMenuWords, n: ModelMenu
   if (health === "failed") {
     return {
       label: w.unknown,
+      name: w.unknown,
+      where: null,
       ariaLabel: w.chipLabel(w.unknown),
       title: null,
       value: DEFAULT_VALUE,
@@ -163,6 +168,8 @@ export function modelMenu(input: ModelMenuInput, w: ModelMenuWords, n: ModelMenu
     : host(llm, llm.chat_default, n);
   return {
     label,
+    name: model ? modelFamily(model) : n.chips[active],
+    where: model ? n.chips[active] : null,
     ariaLabel: w.chipLabel(label),
     title: model,
     value,

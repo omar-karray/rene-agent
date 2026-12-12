@@ -178,6 +178,12 @@ export const GUIDED_FR = {
     replaced: (n: number) => plural(n, "remplacée", "remplacées"),
   },
   tallyLabel: "Vos décisions",
+  passedLabel: "Sans votre décision",
+  hints: {
+    skip: "Passer au retour suivant : ses besoins restants sont gardés pour plus tard.",
+    stop: "Arrêter la session : « Reprendre » revient où vous en étiez.",
+    resume: "Reprendre la session où vous l'aviez laissée.",
+  },
   card: {
     replacedBy: (what: string) => `Remplacée par la proposition suivante : ${what}. Rien n'a été appliqué ici.`,
     refusedChoice: "Ce choix ne s'applique pas à cette proposition : rien n'a été appliqué.",

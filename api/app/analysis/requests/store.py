@@ -2,10 +2,11 @@
 
 `tests/analysis/support/fakes.py` holds the in-memory fake with the same semantics, for graph tests.
 
-Reads: the **open** needs (a vector, no request, not set aside by the PO (« Pas une demande », ADR-065), and a
-grounding resolution that asks for something to build or fix: `vocabulary.REQUESTABLE`; a need not grounded
-yet waits), each with what its feedback adds (flag, account, Plane comment id), all of them or only some, by
-id or by feedback (`place.py`, the guided analysis); and the saved requests with their needs' vectors.
+Reads: the **open** needs (a vector, no request, not set aside by the PO, neither « Sans suite » (ADR-065)
+nor « Plus tard » (layer 4a), and a grounding resolution that asks for something to build or fix:
+`vocabulary.REQUESTABLE`; a need not grounded yet waits), each with what its feedback adds (flag, account,
+Plane comment id), all of them or only some, by id or by feedback (`place.py`, the guided analysis); and the
+saved requests with their needs' vectors.
 Writes, in one transaction:
 the new requests (centroid, kind, backlog check), each need's `request_id`, the backlog checks of saved
 requests that had none, the centroids of the requests that grew, and the `evidence` rows of every request
@@ -14,6 +15,11 @@ changes reuse (`recenter_request`, `rewrite_evidence`).
 
 Idempotency comes from the data, as for themes (ADR-022): a need is placed once (`request_id IS NULL` is both
 what is read and what the update requires), so a re-run with nothing new groups, writes and matches nothing.
+
+A run is steady against the PO deciding while it works (owner, 2026-12-12; run 4403 failed on a need set
+aside « Plus tard » mid-run): the save locks the needs it was given and keeps only those still open
+(`STILL_OPEN`); a need the PO placed or set aside since stays theirs, a new request left with none is not
+written, and one that lost some is centred on those it keeps.
 """
 
 from collections import defaultdict
@@ -42,6 +48,14 @@ from app.db.models import (
 from app.domain.vocabulary import NEED_KINDS, REQUESTABLE, NeedKind
 
 SAVED_PREFIX = "request-"
+
+# A need still free to place: in no request, set aside neither « Sans suite » nor « Plus tard ». What a run
+# reads and, again, what its save requires (the PO may decide in between).
+STILL_OPEN = (
+    FeedbackNeed.request_id.is_(None),
+    FeedbackNeed.excluded_at.is_(None),
+    FeedbackNeed.later_at.is_(None),
+)
 
 
 def saved_key(request_id: int) -> str:
@@ -87,11 +101,13 @@ class RequestStore(Protocol):
         joins: Mapping[int, Sequence[int]],
         matches: Mapping[str, BacklogMatch],
         run_id: int,
-    ) -> list[int]:
+    ) -> list[int | None]:
         """New requests (with their centroid and backlog check, `matches` by their key), each need's
         `request_id` (new and joined), the checks of saved requests (`matches` by `saved_key`) that had none,
         the centroid of each joined request, then `evidence` of every touched request rewritten from its needs
-        (`evidence.derived_evidence`): one transaction. Returns the new request ids, in order."""
+        (`evidence.derived_evidence`): one transaction. Only the needs still open at the save are placed (the
+        PO may have decided some since the read). Returns the new request ids in `new`'s order, None for one
+        not written because none of its needs was still open."""
         ...
 
 
@@ -99,15 +115,25 @@ def status_of(match: BacklogMatch | None) -> RequestStatus:
     return RequestStatus.MATCHED if match is not None and match.work_item_id else RequestStatus.NEW
 
 
+def given_needs(new: Sequence[WrittenRequest], joins: Mapping[int, Sequence[int]]) -> set[int]:
+    """Every need id a save was given: those of the new requests and those joining saved ones."""
+    return {n for r in new for n in r.need_ids} | {n for ids in joins.values() for n in ids}
+
+
 def placed_needs(
-    new: Sequence[WrittenRequest], ids: Sequence[int], joins: Mapping[int, Sequence[int]]
+    new: Sequence[WrittenRequest],
+    ids: Sequence[int | None],
+    joins: Mapping[int, Sequence[int]],
+    still_open: Collection[int],
 ) -> dict[int, list[int]]:
-    """Request id → the need ids it takes in this save (new requests by their new ids, then the joins)."""
+    """Request id → the need ids it takes in this save (new requests by their new ids, then the joins), only
+    those `still_open`; a new request not written (None) takes none."""
     placed: dict[int, list[int]] = defaultdict(list)
     for request, request_id in zip(new, ids, strict=True):
-        placed[request_id] += request.need_ids
+        if request_id is not None:
+            placed[request_id] += [n for n in request.need_ids if n in still_open]
     for request_id, need_ids in joins.items():
-        placed[request_id] += need_ids
+        placed[request_id] += [n for n in need_ids if n in still_open]
     return {r: sorted(set(n)) for r, n in placed.items() if n}
 
 
@@ -145,8 +171,7 @@ class SqlRequestStore:
             )
             .join(Feedback, Feedback.id == FeedbackNeed.feedback_id)
             .where(
-                FeedbackNeed.request_id.is_(None),
-                FeedbackNeed.excluded_at.is_(None),  # « Pas une demande »: never grouped again (ADR-065)
+                *STILL_OPEN,
                 FeedbackNeed.embedding.is_not(None),
                 FeedbackNeed.resolution.in_(sorted(REQUESTABLE)),
             )
@@ -228,10 +253,27 @@ class SqlRequestStore:
         joins: Mapping[int, Sequence[int]],
         matches: Mapping[str, BacklogMatch],
         run_id: int,
-    ) -> list[int]:
-        ids: list[int] = []
+    ) -> list[int | None]:
+        ids: list[int | None] = []
         async with self._sessions() as session, session.begin():
+            given = given_needs(new, joins)
+            # Locked to the end of the transaction: a decision of the PO's waits for this save,
+            # or was made before it.
+            still_open = set(
+                (
+                    await session.execute(
+                        select(FeedbackNeed.id)
+                        .where(FeedbackNeed.id.in_(sorted(given)), *STILL_OPEN)
+                        .with_for_update()
+                    )
+                ).scalars()
+            )
+            shrunk: list[int] = []
             for request in new:
+                kept = [n for n in request.need_ids if n in still_open]
+                if not kept:
+                    ids.append(None)
+                    continue
                 match = matches.get(request.key)
                 row = CustomerRequest(
                     title=request.title,
@@ -246,11 +288,13 @@ class SqlRequestStore:
                 session.add(row)
                 await session.flush()
                 ids.append(row.id)
-            placed = placed_needs(new, ids, joins)
+                if len(kept) < len(request.need_ids):
+                    shrunk.append(row.id)
+            placed = placed_needs(new, ids, joins, still_open)
             for request_id, need_ids in placed.items():
                 await session.execute(
                     update(FeedbackNeed)
-                    .where(FeedbackNeed.id.in_(need_ids), FeedbackNeed.request_id.is_(None))
+                    .where(FeedbackNeed.id.in_(need_ids), *STILL_OPEN)
                     .values(request_id=request_id)
                 )
             for key, match in matches.items():
@@ -264,7 +308,7 @@ class SqlRequestStore:
                             backlog_match=match.model_dump(mode="json"),
                         )
                     )
-            for request_id in joins:
+            for request_id in [*joins, *shrunk]:
                 await recenter_request(session, request_id)
             await rewrite_evidence(session, sorted(placed))
         return ids

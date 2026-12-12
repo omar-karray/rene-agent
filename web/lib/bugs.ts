@@ -92,6 +92,27 @@ export type SheetOutcome = {
   push_error?: string | null;
 };
 
+/**
+ * `GET /bugs/sheets`: a sheet as the Stories list shows it, beside the stories. `severity` is code's triage when the
+ * sheet was drafted, `severity_po` the PO's now; `life` once sent and the Plane mirror could be read.
+ */
+export type SheetListItem = {
+  sheet_id: number;
+  request_id: number;
+  title: string;
+  status: StoryStatus;
+  waiting: boolean;
+  push_error?: string | null;
+  drafted_at?: string | null;
+  request_title?: string | null;
+  severity?: Severity | null;
+  severity_po?: Severity | null;
+  accounts: number;
+  plane_issue_id?: string | null;
+  plane_ref?: string | null;
+  life?: LifeView | null;
+};
+
 export type SheetDeletion = {
   sheet_id: number;
   request_id: number | null;

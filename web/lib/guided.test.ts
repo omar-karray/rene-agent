@@ -19,6 +19,7 @@ import {
   stateLines,
   stepButtons,
   storyLines,
+  passedItems,
   tallyItems,
   type CardAnswer,
   type GuidedAsked,
@@ -59,9 +60,21 @@ test("the tally lists only what happened, in a fixed order", () => {
   assert.deepEqual(tallyItems({ stale: 1, applied: 2, rejected: 0, skipped: 3 }), [
     { outcome: "applied", n: 2 },
     { outcome: "skipped", n: 3 },
-    { outcome: "stale", n: 1 },
   ]);
   assert.deepEqual(tallyItems({}), []);
+});
+
+test("« Vos décisions » counts only the PO's: a card passed over is said apart, a replaced one not at all", () => {
+  // the analysis changed under a card, or another person took its feedback: code passed it, the PO decided nothing
+  assert.deepEqual(tallyItems({ stale: 2 }), []);
+  assert.deepEqual(passedItems({ stale: 2 }), [{ outcome: "stale", n: 2 }]);
+  // René's card replaced the session's, and the PO validated his: one click, one decision (not « 1 remplacée » beside)
+  assert.deepEqual(tallyItems({ applied: 1, replaced: 1 }), [{ outcome: "applied", n: 1 }]);
+  assert.deepEqual(passedItems({ applied: 1, replaced: 1 }), []);
+  // « déjà faite par vous »: the PO made the change on a page, their decision
+  assert.deepEqual(tallyItems({ done: 1 }), [{ outcome: "done", n: 1 }]);
+  assert.equal(FR.passedLabel, "Sans votre décision");
+  assert.equal(EN.passedLabel, "Without your decision");
 });
 
 test("only a quiet pause resumes by itself, and never once the PO asked to stop", () => {
@@ -126,12 +139,11 @@ test("a finished entry, or a refusal with no session, offers nothing", () => {
 
 // ── Rev 2 layer 4a: the tally, the card's answers, René's question ──────────────────────────────────
 
-test("the tally lists « plus tard », « sans suite » and « remplacée » after the outcomes before them", () => {
+test("the tally lists « plus tard » and « sans suite » after the outcomes before them", () => {
   assert.deepEqual(tallyItems({ excluded: 1, applied: 1, replaced: 2, later: 3 }), [
     { outcome: "applied", n: 1 },
     { outcome: "later", n: 3 },
     { outcome: "excluded", n: 1 },
-    { outcome: "replaced", n: 2 },
   ]);
   assert.equal(FR.tally.later(1), "1 gardé pour plus tard");
   assert.equal(FR.tally.later(2), "2 gardés pour plus tard");

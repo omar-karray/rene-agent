@@ -74,6 +74,34 @@ function DropdownMenuRadioItem({
   )
 }
 
+/** An on/off setting (`menuitemcheckbox`): a small switch on the right shows its state; choosing it keeps the menu open. */
+function DropdownMenuSwitchItem({
+  className,
+  children,
+  onSelect,
+  ...props
+}: React.ComponentProps<typeof DropdownMenuPrimitive.CheckboxItem>) {
+  return (
+    <DropdownMenuPrimitive.CheckboxItem
+      data-slot="dropdown-menu-switch-item"
+      className={cn(ITEM, "group/switch pr-12", className)}
+      onSelect={(e) => {
+        e.preventDefault()
+        onSelect?.(e)
+      }}
+      {...props}
+    >
+      {children}
+      <span
+        aria-hidden
+        className="pointer-events-none absolute right-2 flex h-4 w-7 items-center rounded-full border bg-muted p-px transition-colors group-data-[state=checked]/switch:border-foreground/70 group-data-[state=checked]/switch:bg-foreground"
+      >
+        <span className="size-3 rounded-full bg-background shadow-sm transition-transform group-data-[state=checked]/switch:translate-x-3" />
+      </span>
+    </DropdownMenuPrimitive.CheckboxItem>
+  )
+}
+
 function DropdownMenuLabel({ className, ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.Label>) {
   return (
     <DropdownMenuPrimitive.Label
@@ -103,5 +131,6 @@ export {
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
+  DropdownMenuSwitchItem,
   DropdownMenuTrigger,
 }

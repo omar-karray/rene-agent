@@ -9,7 +9,8 @@ import { api } from "@/lib/api";
 import { isSection, keyTypeOf, refLabel, type Ref } from "@/lib/assistant";
 import type { Dictionary } from "@/lib/i18n/fr";
 import { DICTIONARIES, formatDate, type Locale } from "@/lib/i18n/locale";
-import { AiText } from "./ai";
+import { formatKey } from "@/lib/keys";
+import { AiText, PoChip } from "./ai";
 import { useTriage } from "./bug-triage";
 import { useBacklogItem, useKnowledgeSection, useRequests, useStoryCatalog, useThemes } from "./catalog";
 import { PANEL_TRIGGER, useFeedbackSheet, useOpenPanel } from "./feedback-sheet";
@@ -24,7 +25,7 @@ import { Num } from "./text";
  * feedback: its channel, date and account (a company, never a person) and the first words of its text, fetched only
  * once the card opens (`GET /feedback/{id}`, the panel's own cache entry). A flagged feedback (its words were
  * addressed to an AI) says so and shows no extract, as the evidence rows do. Customer words are data: plain, never
- * René's violet. René's titles carry his mark; the PO's own (ADR-063) carry « fixé par la PO ».
+ * René's violet. René's titles carry his mark; the PO's own (ADR-063) the PO's mark and « Vous ».
  *
  * Radix's tooltip, not its hover card: it opens on keyboard focus too. The chip stays the click target; in the card,
  * the key opens the object in the side panel too (owner, 2026-12-08). No card for the object the panel already shows:
@@ -32,7 +33,10 @@ import { Num } from "./text";
  */
 
 /** How long the pointer rests on a chip before its card opens (the app's plain tooltips wait 200 ms). */
-const OPEN_DELAY_MS = 350;
+export const OPEN_DELAY_MS = 350;
+/** The card's box: every chip's hover card looks the same (Flux's need chips borrow it). */
+export const HOVER_CARD =
+  "z-[70] flex w-72 max-w-[calc(100vw-1rem)] flex-col gap-1.5 rounded-lg border bg-popover p-3 text-xs text-popover-foreground shadow-md data-[state=delayed-open]:animate-in data-[state=delayed-open]:fade-in-0 data-closed:animate-out data-closed:fade-out-0";
 /** The length of a feedback's extract, in characters. */
 const EXTRACT_CHARS = 200;
 
@@ -59,7 +63,7 @@ export function ObjectHover({
           align="start"
           sideOffset={6}
           collisionPadding={8}
-          className="z-[70] flex w-72 max-w-[calc(100vw-1rem)] flex-col gap-1.5 rounded-lg border bg-popover p-3 text-xs text-popover-foreground shadow-md data-[state=delayed-open]:animate-in data-[state=delayed-open]:fade-in-0 data-closed:animate-out data-closed:fade-out-0"
+          className={HOVER_CARD}
         >
           {/* Mounted only while open: a feedback's text is fetched when its card opens, not when its chip renders. */}
           <CardBody value={value} />
@@ -122,14 +126,17 @@ function Head({ value, children }: { value: Ref; children?: ReactNode }) {
   );
 }
 
-/** A René-named title, whole: his mark, or « fixé par la PO » when the words are hers. */
-function Title({ text, po, t }: { text: string; po: boolean; t: Dictionary }) {
+/**
+ * A René-named title, whole: his mark, or the PO's mark and their « Vous » chip when the words are theirs. It follows
+ * a change as it lands (`AiText live`, its object's key).
+ */
+function Title({ text, po, target }: { text: string; po: boolean; target: string }) {
   return (
     <p className="text-sm leading-snug font-medium text-foreground">
-      <AiText lang="fr" po={po}>
+      <AiText lang="fr" po={po} live={{ target }}>
         {text}
       </AiText>
-      {po && <span className="ml-1.5 text-[11px] font-normal text-muted-foreground">· {t.ai.po}</span>}
+      {po && <PoChip className="ml-1.5 align-middle" />}
     </p>
   );
 }
@@ -155,7 +162,7 @@ function RequestCard({ id, t }: { id: number; t: Dictionary }) {
       <Head value={value}>
         <RequestKindBadge kind={request.kind} bug={triage?.get(id)} t={t} />
       </Head>
-      <Title text={request.title} po={request.generated_title != null} t={t} />
+      <Title text={request.title} po={request.generated_title != null} target={formatKey("request", id)} />
       <p className="flex flex-col gap-0.5 text-muted-foreground">
         <RequestBacklogState request={request} t={t} />
         <span>
@@ -180,7 +187,7 @@ function ThemeCard({ id, t }: { id: number; t: Dictionary }) {
   return (
     <>
       <Head value={value}>{theme.trend.spike && <SignalBadge signal="attention">{t.themes.rising}</SignalBadge>}</Head>
-      <Title text={theme.label} po={theme.generated_label != null} t={t} />
+      <Title text={theme.label} po={theme.generated_label != null} target={formatKey("theme", id)} />
       <p className="text-muted-foreground">{t.themes.volume(theme.size, theme.accounts)}</p>
     </>
   );
@@ -202,7 +209,7 @@ function StoryCard({ id, t }: { id: number; t: Dictionary }) {
       <Head value={value}>
         <span>{t.stories.statusShort[story.status]}</span>
       </Head>
-      <Title text={story.title} po={false} t={t} />
+      <Title text={story.title} po={false} target={formatKey("story", id)} />
       <p className="text-muted-foreground">
         {t.stories.request} <ObjectKey type="request" id={story.request_id} />
       </p>

@@ -1,116 +1,94 @@
 "use client";
 
+import { EvidenceItem } from "@/components/kit/panel/evidence-item";
 import type { Dictionary } from "@/lib/i18n/fr";
-import { formatKey } from "@/lib/keys";
-import { placeOf } from "@/lib/plan";
-import type { Locale } from "@/lib/i18n/locale";
-import type { StoryView } from "@/lib/product";
-import { SEGMENTS, type Segment } from "@/lib/product";
-import { usePlan } from "../priorisation/use-plan";
+import type { NeedCited, StoryView } from "@/lib/product";
 import { AiBlock, AiText } from "./ai";
-import { FeedbackRef } from "./feedback-sheet";
-import { CategoryBadge, FactorChips } from "./plan-parts";
+import { FeedbackRef, FeedbackRefs } from "./feedback-sheet";
+import { ReviewSection } from "./review-parts";
 import { SIGNAL_TEXT } from "./status";
-import { Num, SectionLabel } from "./text";
+import { Num } from "./text";
 
 /*
- * Why the story exists (review §8.6): the theme problem it solves (René's words, violet, « problème 2 sur 3 du
- * thème »), the needs it rests on (René's statement in violet, the customer's verbatim quotes neutral and quoted, each
- * feedback key opening the evidence side panel), code's counts beside them, and where its request stands in the plan
- * (the same factor chips as Priorisation). A story drafted before TV.1 has no needs: its evidence is in the checks.
+ * « Pourquoi » (design-2/stories/spec.md, board 3, 8): why the story exists. The theme problem it solves (René's words,
+ * violet, « problème 2 sur 3 du thème »), then one evidence card per need it cites (René's statement, the customer's
+ * verbatim quote, neutral, the channel, the feedback key that opens it, the account), with code's counts in the head.
+ * « 1 nouveau retour depuis la rédaction » when code finds feedback its request gained after the draft. A story drafted
+ * before the needs were cited shows its feedback keys instead.
  */
-export function StoryBasis({ view, locale, t }: { view: StoryView; locale: Locale; t: Dictionary }) {
-  const b = t.stories.basis;
+export function StoryBasis({ view, t }: { view: StoryView; t: Dictionary }) {
+  const w = t.stories.why;
   const needs = view.needs ?? [];
   const counts = view.counts;
-  const segments = counts ? SEGMENTS.filter((s) => counts.segments[s]) : [];
+  const newIds = view.new_feedback_ids ?? [];
   return (
-    <div className="flex flex-col gap-5">
-      {view.problem && (
-        <section aria-labelledby={`story-problem-${view.story_id}`} className="flex flex-col gap-1.5">
-          <SectionLabel id={`story-problem-${view.story_id}`}>{b.problem}</SectionLabel>
-          <AiBlock>
-            <p className="text-sm">{view.problem.text}</p>
-          </AiBlock>
-          <Num className="text-xs text-muted-foreground">{b.problemOf(view.problem.index, view.problem.of)}</Num>
-        </section>
-      )}
-
-      <section aria-labelledby={`story-needs-${view.story_id}`} className="flex flex-col gap-2">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <SectionLabel id={`story-needs-${view.story_id}`}>{b.needs}</SectionLabel>
-          {counts && (
-            <span className="text-xs text-muted-foreground">
-              <Num>{b.counts(counts.feedback, counts.accounts)}</Num>
-              {segments.length > 0 &&
-                ` · ${segments.map((s) => `${t.common.segments[s as Segment]} ${counts.segments[s]}`).join(" · ")}`}
-            </span>
-          )}
-        </div>
-        {view.new_since_draft != null && view.new_since_draft > 0 && (
-          <p className={`text-xs ${SIGNAL_TEXT.attention}`}>{b.newSince(view.new_since_draft)}</p>
+    <ReviewSection
+      id={`story-why-${view.story_id}`}
+      title={t.stories.sections.why}
+      meta={counts && <Num>{t.stories.sections.whyCounts(counts.feedback, counts.accounts)}</Num>}
+    >
+      <div className="flex flex-col gap-3">
+        {view.problem && (
+          <div className="flex flex-col gap-1">
+            <p className="text-xs text-muted-foreground">{w.problem(view.problem.index, view.problem.of)}</p>
+            <AiBlock>
+              <p className="text-sm">{view.problem.text}</p>
+            </AiBlock>
+          </div>
         )}
         {needs.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{b.needsNone}</p>
+          <div className="flex flex-col gap-2">
+            <p className="text-sm text-muted-foreground">{w.none}</p>
+            <FeedbackRefs ids={view.story.evidence_ids} />
+          </div>
         ) : (
-          <>
-            <p className="text-xs text-muted-foreground">{b.needsHint}</p>
-            <ul className="flex flex-col divide-y rounded-lg border">
-              {needs.map((need) => (
-                <li key={need.need_id} className="flex flex-col gap-1.5 p-3">
-                  <p className="flex flex-wrap items-center gap-2">
-                    <FeedbackRef id={need.ref.feedback_id} />
-                    {need.module && <span className="text-xs text-muted-foreground">{b.module(need.module)}</span>}
-                  </p>
-                  <p className="text-sm">
-                    <AiText lang="fr">{need.statement}</AiText>
-                  </p>
-                  {need.quotes.length > 0 && (
-                    <div className="flex flex-col gap-1">
-                      <span className="sr-only">{b.quotes}</span>
-                      {need.quotes.map((quote) => (
-                        <blockquote key={quote} lang="fr" className="border-l-2 border-border pl-3 text-sm text-muted-foreground">
-                          « {quote} »
-                        </blockquote>
-                      ))}
-                    </div>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </>
+          <ul className="flex flex-col gap-2">
+            {needs.map((need) => (
+              <li key={need.need_id}>
+                <NeedCard need={need} t={t} />
+              </li>
+            ))}
+          </ul>
         )}
-      </section>
-
-      <PlanPlace view={view} locale={locale} t={t} />
-    </div>
+        {view.new_since_draft != null && view.new_since_draft > 0 && (
+          <p className={`flex flex-wrap items-center gap-2 text-xs ${SIGNAL_TEXT.attention}`}>
+            {w.newSince(view.new_since_draft)}
+            <FeedbackRefs ids={newIds} />
+          </p>
+        )}
+      </div>
+    </ReviewSection>
   );
 }
 
-/** Where its request stood when drafted (`story.basis`), and where it stands in the plan today. */
-function PlanPlace({ view, locale, t }: { view: StoryView; locale: Locale; t: Dictionary }) {
-  const b = t.stories.basis;
-  const plan = usePlan(null);
-  const place = view.request_id == null ? null : placeOf(plan.data, view.request_id);
-  const feature = place?.lane === "feature" ? place.item : null;
-  if (view.rank == null && !feature) return null;
+/** One cited need as the panels' evidence card: its source line, René's statement, the customer's words. */
+function NeedCard({ need, t }: { need: NeedCited; t: Dictionary }) {
+  const quote = need.quotes[0];
   return (
-    <section className="flex flex-col gap-1.5 text-sm">
-      {view.rank != null && view.ranking_run_id != null && (
-        <p className="text-xs text-muted-foreground">
-          <Num>{b.rank(view.rank, formatKey("run", view.ranking_run_id))}</Num>
-        </p>
-      )}
-      {feature && plan.data && (
-        <div className="flex flex-col gap-1.5">
-          <p className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-            {b.planNow} ·{" "}
-            <Num className="text-foreground">{t.plan.panel.place(feature.position, plan.data.features.length)}</Num>
-            <CategoryBadge category={feature.moscow.category} t={t} />
-          </p>
-          <FactorChips item={feature} locale={locale} t={t} />
-        </div>
-      )}
-    </section>
+    <EvidenceItem
+      lang="fr"
+      source={
+        <>
+          <FeedbackRef id={need.ref.feedback_id} />
+          {need.channel && (
+            <>
+              <span>{t.common.channels[need.channel]}</span>
+              <span aria-hidden>·</span>
+            </>
+          )}
+          {need.account_name ? (
+            <span>
+              <span className="font-medium text-foreground">{need.account_name}</span>
+              {need.segment && ` ${t.common.segments[need.segment]}`}
+            </span>
+          ) : (
+            <span>{t.stories.why.noAccount}</span>
+          )}
+          {need.module && <span className="ml-auto">{t.stories.pane.module(need.module)}</span>}
+        </>
+      }
+      statement={<AiText lang="fr">{need.statement}</AiText>}
+      quote={quote ? <span lang="fr">«&nbsp;{quote}&nbsp;»</span> : undefined}
+    />
   );
 }

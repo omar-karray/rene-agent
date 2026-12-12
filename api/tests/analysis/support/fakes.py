@@ -32,7 +32,7 @@ from app.analysis.reading.store import (
 from app.analysis.requests.evidence import EvidenceRow, PlacedNeed, derived_evidence
 from app.analysis.requests.match import BacklogItem, BacklogMatch, BacklogUnavailable
 from app.analysis.requests.model import OpenNeed, WrittenRequest, unit_mean
-from app.analysis.requests.store import SavedRequest, parse_saved_key, placed_needs
+from app.analysis.requests.store import SavedRequest, given_needs, parse_saved_key, placed_needs
 from app.analysis.themes.members import Member, member_changes
 from app.analysis.themes.model import NeedQuote, ThemeGroup, ThemeName, UnthemedRequest, nearest_quotes
 from app.core.embeddings import Embedder, FakeEmbedder, Vector
@@ -446,12 +446,16 @@ class StoredRequest:
 class MemoryRequestStore:
     """`RequestStore`'s contract in memory: needs and requests, `request_id` set on save, evidence derived
     from the needs. `unrequestable`: need ids whose grounding resolution asks for nothing (or none yet);
-    `excluded`: those the PO set aside (« Pas une demande », ADR-065), never open again."""
+    `excluded`: those the PO set aside (« Pas une demande », ADR-065), never open again; `later`: those set
+    aside « Plus tard » (layer 4a), not placed by a run. `before_save`: what the PO does while a run works,
+    applied when its save starts (the SQL store re-checks the needs it was given then)."""
 
     needs: list[OpenNeed] = field(default_factory=list)
     rows: list[StoredRequest] = field(default_factory=list)
     unrequestable: set[int] = field(default_factory=set)
     excluded: set[int] = field(default_factory=set)
+    later: set[int] = field(default_factory=set)
+    before_save: Callable[["MemoryRequestStore"], None] | None = None
     evidence: list[EvidenceRow] = field(default_factory=list)
     saves: int = 0
     serial: int = 0  # the last request id given
@@ -477,6 +481,7 @@ class MemoryRequestStore:
                 if n.request_id is None
                 and n.id not in self.unrequestable
                 and n.id not in self.excluded
+                and n.id not in self.later
                 and (not ids or n.id in set(ids))
                 and (not feedback_ids or n.feedback_id in set(feedback_ids))
             ),
@@ -511,11 +516,25 @@ class MemoryRequestStore:
         joins: Mapping[int, Sequence[int]],
         matches: Mapping[str, BacklogMatch],
         run_id: int,
-    ) -> list[int]:
+    ) -> list[int | None]:
         self.saves += 1
-        ids: list[int] = []
+        if self.before_save is not None:
+            self.before_save(self)
+        given = given_needs(new, joins)
+        still_open = {
+            n.id
+            for n in self.needs
+            if n.id in given and n.request_id is None and n.id not in self.excluded | self.later
+        }
+        ids: list[int | None] = []
+        shrunk: list[int] = []
         for request in new:
+            if not any(n in still_open for n in request.need_ids):
+                ids.append(None)
+                continue
             ids.append(self.next_id())
+            if not set(request.need_ids) <= still_open:
+                shrunk.append(self.serial)
             self.rows.append(
                 StoredRequest(
                     ids[-1],
@@ -528,7 +547,7 @@ class MemoryRequestStore:
                     request.recovered,
                 )
             )
-        placed = placed_needs(new, ids, joins)
+        placed = placed_needs(new, ids, joins, still_open)
         owner = {n: r for r, need_ids in placed.items() for n in need_ids}
         self.needs = [
             replace(n, request_id=owner[n.id]) if n.id in owner and n.request_id is None else n
@@ -537,7 +556,7 @@ class MemoryRequestStore:
         for key, match in matches.items():
             if (request_id := parse_saved_key(key)) is not None and self.row(request_id).match is None:
                 self.row(request_id).match = match
-        for request_id in joins:
+        for request_id in [*joins, *shrunk]:
             self.row(request_id).centroid = unit_mean(
                 [n.vector for n in self.needs if n.request_id == request_id]
             )

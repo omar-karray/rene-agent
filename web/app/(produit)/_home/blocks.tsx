@@ -296,7 +296,7 @@ export function StoriesBlock({ t }: { t: Dictionary }) {
 /** René's title over the story's key and its INVEST verdict; its estimate in points. */
 function StoryLine({ story, t }: { story: StoryListItem; t: Dictionary }) {
   const d = t.dashboard.stories;
-  const l = t.stories.list;
+  const l = t.stories.row.facts;
   const verdict = story.invest_passed === null ? "none" : story.invest_passed ? "passed" : "review";
   return (
     <Line to={{ kind: "story", id: story.story_id }}>
@@ -308,7 +308,7 @@ function StoryLine({ story, t }: { story: StoryListItem; t: Dictionary }) {
           <ObjectKey type="story" id={story.story_id} className="shrink-0 whitespace-nowrap" />
           {verdict !== "none" && (
             <span title={l.investTitle[verdict]} className={cn(verdict === "review" && SIGNAL_TEXT.attention)}>
-              {l.columns.invest} {l.invest[verdict]}
+              {l.invest[verdict]}
             </span>
           )}
         </span>

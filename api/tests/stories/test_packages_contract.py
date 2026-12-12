@@ -29,6 +29,7 @@ from app.connectors.plane import PlaneClient
 from app.core.storage import Storage
 from app.prioritization import context as prioritization_context
 from app.prioritization import views as prioritization_views
+from app.prioritization.bug_states import SqlBugStates
 from app.prioritization.evidence import store as evidence_store
 from app.prioritization.judging import store as judgment_store
 from app.prioritization.overrides import store as override_store
@@ -248,6 +249,8 @@ PROTOCOLS: list[tuple[type, type, type]] = [
         prioritization_fakes.MemoryBugDecisions,
         SqlBugDecisions,
     ),
+    # Rev 2, Priorisation's bugs view: each bug's status and sheet (`app/prioritization/bug_states.py`).
+    (prioritization_context.BugStateReader, prioritization_fakes.MemoryBugStates, SqlBugStates),
 ]
 
 

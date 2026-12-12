@@ -51,6 +51,15 @@ export const BUG_FR: BugWords = {
     `L'envoi du bug ${request} dans Plane n'a pas abouti, mais rien n'est perdu : vous pouvez le relancer avec « Réessayer l'envoi ».`,
   notWaiting: "Cette fiche n'attend plus de décision.",
   backlogVia: `fiche du bug envoyée par ${BRAND.name}`,
+  sheetState: {
+    none: "pas encore de fiche",
+    waiting: "fiche en attente de votre validation",
+    sent: (planeRef) => (planeRef ? `dans Plane · ${planeRef}` : "dans Plane"),
+    fixed: "corrigé",
+    back: (reports) => `semble revenu · ${reports} ${reports > 1 ? "signalements" : "signalement"}`,
+  },
+  draftSheet: "Rédiger la fiche",
+  draftAsk: (request) => `Rédige la fiche du bug ${request}.`,
   card: {
     label: (request) => `Fiche du bug ${request}`,
     loading: "Chargement de la fiche du bug…",
@@ -86,6 +95,11 @@ export const BUG_FR: BugWords = {
     removeStep: "Retirer l'étape",
     removeStepLabel: (n) => `Retirer l'étape ${n}`,
     openPlane: (ref) => `Ouvrir ${ref} dans Plane`,
+    hints: {
+      regenerate: `${BRAND.name} rédige la fiche à nouveau à partir des mêmes retours ; rien ne part d'ici là.`,
+      reject: "Écarter la fiche : rien ne part dans Plane.",
+      delete: "Supprimer la fiche : « Annuler » la rétablit.",
+    },
     errors: {
       notFound: "Cette fiche est introuvable : elle a peut-être été supprimée.",
       editRefused: "Modification refusée : les mots des clients ne se modifient pas, et chaque texte doit rester lisible.",

@@ -122,6 +122,11 @@ export const CLEANUP_FR: CleanupWords = {
   card: (at: number, of: number, line: string) => `Point ${at} sur ${of} · ${line}`,
   stopped: (left: number) => `Je m'arrête là : il reste ${plural(left, "point", "points")}. « Reprendre » revient où vous en étiez.`,
   done,
+  hints: {
+    skip: "Passer ce point : il reviendra au prochain ménage.",
+    stop: "Arrêter le ménage : « Reprendre » revient où vous en étiez.",
+    resume: "Reprendre le ménage au point où vous l'aviez laissé.",
+  },
   crashed: "Le ménage s'est interrompu sur une erreur de mon côté : rien n'est perdu. « Reprendre » repart du même point.",
   refused: {
     not_on_screen: "Cette carte n'est plus celle à l'écran : le ménage a avancé depuis. Voici le point en cours.",

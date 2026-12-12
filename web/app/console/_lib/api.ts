@@ -1,4 +1,5 @@
 /** Typed client for the console endpoints of copilot-api (same origin: Traefik routes /api to the API). */
+import type { ActivityActor, ActivityEvent } from "@/lib/activity";
 import { jsonBody, request } from "@/lib/api";
 
 export type Status = "ok" | "degraded" | "down" | "planned";
@@ -380,22 +381,8 @@ export type ProviderCheck = {
   } | null;
 };
 
-/** What happened, and who did it (René v2 P4, ADR-064): one event of `activity_event`, as the console lists it. */
-export type ActivityActor = "po" | "rene" | "pipeline" | "system";
-export type ActivityEvent = {
-  id: number;
-  at: string;
-  type: string;
-  actor: ActivityActor;
-  /** The signed-in person the gate passed (`Remote-User`), `local` without a gate; a run's events carry its launcher. */
-  username: string;
-  run_id: number | null;
-  thread_id: string | null;
-  /** Typed keys: « RUN-281 », « REQ-34 », « CAD-17 »… */
-  refs: string[];
-  /** Counts and details written by code. */
-  data: Record<string, unknown>;
-};
+// One event of the feed, as the console and the activity window list it (lib/activity.ts).
+export type { ActivityActor, ActivityEvent };
 export type ActivityPage = {
   events: ActivityEvent[];
   /** The cursor of the next (older) page; null: this is the last one. */

@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { PersonChip, PersonMark } from "@/components/kit/person-mark";
 import { ReneMark } from "@/components/kit/rene-mark";
 import { useLocale } from "@/components/locale";
 import { ObjectKey } from "@/components/object-key";
@@ -12,6 +13,7 @@ import { DICTIONARIES, formatDateTime, type Locale } from "@/lib/i18n/locale";
 import { formatKey } from "@/lib/keys";
 import type { GeneratedBy } from "@/lib/product";
 import { cn } from "@/lib/utils";
+import { LiveWords, playMark, useLivePlay, type LiveRef } from "./live/live-text";
 
 /*
  * AI provenance, hard rule 1 made visible: the model reads and writes, code computes. Whatever the model wrote (a
@@ -127,41 +129,89 @@ export function AiBlock({ children, className, lang = "fr" }: { children: ReactN
 
 /**
  * René's mark: the four petals, small and violet, beside what René named or wrote inline, named for screen readers. `AiText` puts
- * it before a sentence-long text; a chip puts it before its title (object-chip.tsx `KeyTitle`).
+ * it before a sentence-long text; a chip puts it before its title (object-chip.tsx `KeyTitle`). `writing`: René is
+ * writing it now (a live rewrite): the four's slow wave.
  */
-export function AiMark({ className }: { className?: string }) {
+export function AiMark({ className, writing = false }: { className?: string; writing?: boolean }) {
   const t = DICTIONARIES[useLocale()].ai;
-  return <ReneMark size={12} label={t.written} className={cn("inline", className)} />;
+  return <ReneMark size={12} label={t.written} motion={writing ? "working" : "rest"} className={cn("inline", className)} />;
+}
+
+/**
+ * The PO's mark (kit `PersonMark`): beside words the PO wrote (their own title, ADR-063), at the place and size of
+ * René's, in neutral ink; its tooltip says who (« Renommé par vous »). `title`: what the PO did, when the caller knows
+ * better than a rename.
+ */
+export function PoMark({ className, title, size = 12 }: { className?: string; title?: string; size?: number }) {
+  const t = DICTIONARIES[useLocale()].ai;
+  const said = title ?? t.renamedByYou;
+  return <PersonMark label={said} title={said} size={size} className={className} />;
+}
+
+/** « Vous »: the PO's chip, in René's chip's shape (kit `PersonChip`), neutral. */
+export function PoChip({ className, title }: { className?: string; title?: string }) {
+  const t = DICTIONARIES[useLocale()].ai;
+  return <PersonChip word={t.you} title={title ?? t.changedByYou} className={className} />;
 }
 
 /**
  * A short text the model wrote inline (a theme's name, a request's title): René's mark before it (`AiMark`). For a
  * long block, use `AiBlock`. Pass `lang="fr"` for generated content (French in both locales); a UI label keeps the
- * page's language. `po`: the PO set this text herself (ADR-063, a `generated_label` / `generated_title` non-null), so it
- * carries no mark.
+ * page's language. `po`: the PO set this text themselves (ADR-063, a `generated_label` / `generated_title` non-null):
+ * the PO's mark instead of René's (owner, 2026-12-12: whoever wrote the final words).
+ *
+ * `live` (its object's key, and which of its texts): the text follows a change as it lands (lib/live-changes.ts):
+ * René's words are rewritten as he writes them (the old erased, the new typed at the chat's pace, violet, his mark
+ * waving), then settle; the PO's appear at once under a neutral highlight with the PO's mark. `children` must then be
+ * the text itself.
  */
 export function AiText({
   children,
   className,
   lang,
   po = false,
+  live,
 }: {
   children: ReactNode;
   className?: string;
   lang?: string;
   po?: boolean;
+  live?: LiveRef;
 }) {
-  if (po) {
-    return (
-      <span lang={lang} className={cn("inline", className)}>
-        {children}
-      </span>
-    );
+  if (live && typeof children === "string") {
+    return <LiveAiText text={children} live={live} className={className} lang={lang} po={po} />;
   }
   return (
     <span className={cn("inline", className)}>
-      <AiMark className="mr-1 -mt-0.5" />
+      {po ? <PoMark className="mr-1 -mt-0.5" /> : <AiMark className="mr-1 -mt-0.5" />}
       <span lang={lang}>{children}</span>
+    </span>
+  );
+}
+
+/** `AiText` following its object's changes (`live`): the play now, then the text as it settles. */
+function LiveAiText({
+  text,
+  live,
+  className,
+  lang,
+  po,
+}: {
+  text: string;
+  live: LiveRef;
+  className?: string;
+  lang?: string;
+  po: boolean;
+}) {
+  const play = useLivePlay(live.target, live.field ?? "title", text, !po);
+  return (
+    <span className={cn("inline", className)}>
+      {playMark(play, !po) === "rene" ? (
+        <AiMark className="mr-1 -mt-0.5" writing={play.view?.writing ?? false} />
+      ) : (
+        <PoMark className="mr-1 -mt-0.5" />
+      )}
+      <LiveWords play={play} text={text} lang={lang} />
     </span>
   );
 }

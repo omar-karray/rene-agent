@@ -12,8 +12,18 @@
  * `generated_by`). The helpers below only group, filter and compare what the API gave: never a score, a rank or a
  * capacity computed here. They import types only, so `node --test` runs them as they are (plan.test.ts).
  */
+import type { BugLife, BugStatus } from "./bugs";
 import type { ChangeActor, ChangeVia, ProposalStatus, UndoRefusal } from "./changes";
-import type { GeneratedBy, ImpactLevel, Moscow, MoscowReason, Quadrant, Segment, Severity } from "./product";
+import type {
+  GeneratedBy,
+  ImpactLevel,
+  Moscow,
+  MoscowReason,
+  Quadrant,
+  Segment,
+  Severity,
+  StoryStatus,
+} from "./product";
 
 // ── Closed vocabularies (rules/factors.py, rules/plan.py, rules/scoring.py) ──────────────────────────
 
@@ -196,13 +206,33 @@ export type FeatureItem = {
   generated_by?: GeneratedBy | null;
 };
 
+/** Where a bug's latest live sheet stands (`views.BugSheetState`). */
+export type BugSheetState = {
+  id: number;
+  status: StoryStatus;
+  /** « CAD-214 », once sent and read in the mirror. */
+  plane_ref?: string | null;
+  /** Once sent, when the mirror has its work item. */
+  life?: BugLife | null;
+  /** Reports since the fix (`reopened`). */
+  new_reports?: number;
+};
+
 export type BugItem = {
   position: number;
   request_id: number;
   key: string;
   title: string;
   theme_id?: number | null;
+  /** The effective one: the PO's when they set one, else code's. */
   severity: Severity;
+  /** Code's triage, before the PO's. Absent from an older API. */
+  code_severity?: Severity;
+  severity_po?: Severity | null;
+  /** The PO's decision before sending; « à trier » when nothing is decided. */
+  status?: BugStatus;
+  /** null: no live sheet. */
+  sheet?: BugSheetState | null;
   /** S1: « à traiter maintenant ». */
   now: boolean;
   blocking: boolean;
@@ -232,6 +262,8 @@ export type PlanView = {
   cut_line: number;
   features: FeatureItem[];
   bugs: BugItem[];
+  /** Out of the lane: fixed in Plane (not reopened), or « ne sera pas corrigé ». Absent from an older API. */
+  bugs_out?: BugItem[];
   unscored: PlanNotRanked[];
   /** « nouvelles demandes non évaluées : n ». */
   not_judged: number;

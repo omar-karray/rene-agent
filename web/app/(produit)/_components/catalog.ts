@@ -69,9 +69,9 @@ export function useStoryCatalog(enabled = true) {
  * A ref's words from the catalogue and who wrote them. `byRene`: René named or wrote them (a theme's name, a request's
  * or a story's title), so they carry his mark; false when the PO set her own (ADR-063: `generated_label` /
  * `generated_title` non-null), for what René did not write (a work item's title, a section's heading), and while the
- * catalogue is not loaded: a mark is never guessed.
+ * catalogue is not loaded: a mark is never guessed. `byPo`: the PO set them (the same fields say so): the PO's mark.
  */
-export type RefName = { title: string | null; byRene: boolean };
+export type RefName = { title: string | null; byRene: boolean; byPo?: boolean };
 
 export function useRefName(ref: Ref | null): RefName {
   const requests = useRequests(ref?.type === "request");
@@ -81,11 +81,19 @@ export function useRefName(ref: Ref | null): RefName {
   const section = useKnowledgeSection(ref);
   if (ref?.type === "request") {
     const request = requests.data?.find((r) => r.id === ref.id);
-    return { title: request?.title ?? null, byRene: request !== undefined && request.generated_title == null };
+    return {
+      title: request?.title ?? null,
+      byRene: request !== undefined && request.generated_title == null,
+      byPo: request !== undefined && request.generated_title != null,
+    };
   }
   if (ref?.type === "theme") {
     const theme = themes.data?.find((th) => th.id === ref.id);
-    return { title: theme?.label ?? null, byRene: theme !== undefined && theme.generated_label == null };
+    return {
+      title: theme?.label ?? null,
+      byRene: theme !== undefined && theme.generated_label == null,
+      byPo: theme !== undefined && theme.generated_label != null,
+    };
   }
   if (ref?.type === "story") {
     const story = stories.data?.find((s) => s.story_id === ref.id);

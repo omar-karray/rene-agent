@@ -7,6 +7,7 @@ import type { NeedAside } from "../changes";
 import type { Dictionary } from "./fr";
 import { formatKey } from "../keys";
 import { GUIDED_EN } from "./guided-en";
+import { INBOX_EN } from "./inbox-en";
 import { CLEANUP_EN } from "./cleanup-en";
 import { HEARD_EN } from "./heard-en";
 import { ORGANISE_EN } from "./organise-en";
@@ -15,6 +16,7 @@ import { SKILL_CHIP_EN } from "./skill-chip-en";
 import { BUG_EN } from "./bug-en";
 import { SKILL_SWITCH_EN } from "./skill-switch-en";
 import { STORY_LINES_EN } from "./story-lines-en";
+import { REVIEW_EN } from "./review-en";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -73,7 +75,7 @@ export const en = {
     priorisation: {
       label: "Prioritization",
       title: "Prioritization",
-      subtitle: `The plan for the next sprints. Features fill the horizon's capacity by MoSCoW, RICE inside each category, with fixed, checkable formulas; ${BRAND.name} assesses Impact and size, you correct them. Bugs are sorted by severity, inside their reserve. Open a request to see why it sits there, and simulate before applying.`,
+      subtitle: `The plan for the next sprints: features by MoSCoW then RICE, bugs by severity. Every number is computed by code; ${BRAND.name} assesses Impact and size, you decide.`,
     },
     stories: {
       label: "Stories",
@@ -287,12 +289,7 @@ export const en = {
     open: (id: number) => `Open feedback ${formatKey("feedback", id)}`,
     notFound: "This feedback cannot be found: it may have been removed by a reset.",
     empty: "No feedback to show.",
-    kind: "Kind",
-    urgency: "Urgency",
-    urgencyValue: (n: number) => `${n} / 3`,
-    sentiment: "Sentiment",
     language: "Language",
-    unknown: "not analysed",
     kinds: {
       bug: "Bug",
       feature_request: "Feature request",
@@ -303,6 +300,14 @@ export const en = {
     } satisfies Record<FeedbackKind, string>,
     text: "Full message",
     truncated: "Message cut at 4,000 characters.",
+    readAll: "Read all",
+    readLess: "Show less",
+    moreLines: (n: number) => (n === 1 ? "1 more line" : `${n} more lines`),
+    details: "Details",
+    moreActions: "More actions",
+    analyse: "Analyse",
+    reanalyse: "Analyse again",
+    decide: `Decide with ${BRAND.name}`,
     account: "Account",
     noAccount: "Sender of no known customer account: this feedback counts in no Reach.",
     segment: "Segment",
@@ -314,33 +319,42 @@ export const en = {
     sourceUnchecked: "No link to the source tool yet: here is the message's reference.",
     reading: `${BRAND.name}'s reading`,
     readingBlock: {
-      hint: "What the model understood of this feedback.",
-      what: "What it is",
-      asked: "What is asked",
-      quote: "The key sentence",
-      use: "Used to group feedback into themes and to match it with the backlog.",
       urgency: (n: number) => `urgency ${n}/3`,
       tone: (side: string) => `${side} tone`,
-      asks: (need: string, more: number) => (more > 0 ? `asks for: ${need} (+${more})` : `asks for: ${need}`),
-      empty: "Read, nothing salient found.",
-      nothingAsked: "No precise request found.",
-      noQuote: "No sentence kept.",
       quoteFlagged: "No quote: this feedback is flagged, its full message is above.",
     },
-    notAnalysed: "Not read by the AI yet: the next analysis will.",
-    route: "Where it led",
-    theme: "Theme",
-    request: "Request",
-    rank: "Plan position",
+    readingState: {
+      toDecide: "Need to decide",
+      live: `${BRAND.name} is reading this feedback…`,
+      liveHint: "His reading appears here as he writes it.",
+      failed: `${BRAND.name} could not read this feedback`,
+      failedHint: "Nothing changed: try again in a moment.",
+      retry: "Try again",
+      empty: "His reading will show here, need by need: what is asked, the sentence that says it, and where it leads.",
+    },
+    moreQuotes: (n: number) => (n === 1 ? "+1 quote" : `+${n} quotes`),
+    showQuote: "Show these words in the message",
+    resolutions: {
+      exists: "Already possible",
+      known_limit: "Known limit",
+      shipped: "Already shipped",
+      defect: "Defect",
+      new: "New",
+    },
+    route: {
+      notInBacklog: "Not in the backlog yet",
+      unplaced: `Not tied to a request yet: ${BRAND.name} proposes one when you decide.`,
+      documented: "Already covered by the documentation",
+    },
+    flag: {
+      body: `This message holds instructions aimed at the AI. ${BRAND.name} read it as data and did not follow them.`,
+      why: "Why?",
+    },
+    alsoInBacklog: "Also in the backlog",
     rankValue: (n: number) => `No. ${n}`,
     rice: "RICE",
-    impact: "Impact",
-    bugApart: "Bug: ranked apart, in triage",
-    bugLane: (n: number) => `Bug: no. ${n} in the « Bugs » lane, by severity`,
-    openWhy: "Why this rank?",
-    openWhyLabel: (title: string) => `Why this rank: ${title}`,
-    backlog: "In the backlog",
-    noBacklogRef: "Leads to no backlog item yet.",
+    bugApart: "ranked apart, in triage",
+    bugLane: (n: number) => `no. ${n} in the « Bugs » lane, by severity`,
     via: {
       request: "request matched to this item",
       story: `story pushed by ${BRAND.name}`,
@@ -404,13 +418,9 @@ export const en = {
   ranking: {
     impactLevels: { minimal: "Minimal", low: "Low", medium: "Medium", high: "High", massive: "Massive" },
     relayed: "Relayed by the sales team",
-    matched: (ref: string) => `in the backlog: ${ref}`,
     isolated: "single signal",
     isolatedHint:
       "This request comes from no theme: it rests on a few feedback items, too few or too different to form a theme.",
-    quadrantAxes: { value: "Value (R × I × C)", effort: "Effort (points)" },
-    quadrantLines: (value: string, effort: string) => `Lines: medians of value (${value}) and effort (${effort}).`,
-    quadrantChart: (n: number) => `Value / effort chart of ${plural(n, "request", "requests")}, detailed in the lists below.`,
   },
   plan: {
     run: "Re-run the prioritization",
@@ -418,10 +428,8 @@ export const en = {
     runConflict: "A prioritization or an analysis is already running: wait for it to finish.",
     runConflictPrioritize: "A prioritization was already running: here is how far it has got.",
     runConflictAnalysis: "The feedback analysis is running: re-run the prioritization once it has finished.",
-    reload: "Reload the plan",
     judged: (run: string, date: string) => `Assessments: ${run}, ${date}`,
     noRun: "No prioritization yet: run one to get a plan.",
-    notJudged: (n: number) => plural(n, "new request not assessed", "new requests not assessed"),
     staleJudgments: (n: number) => `${plural(n, "assessment", "assessments")} older than the latest feedback`,
     lens: "Strategic lens",
     lensNone: "None (one account = 1)",
@@ -430,10 +438,49 @@ export const en = {
     horizonDefault: "(setting)",
     horizonSentence: (sprints: number, total: string, reserve: string, features: string) =>
       `Horizon: ${plural(sprints, "sprint", "sprints")} · ${total} points · ${reserve} reserved for bugs · ${features} for features`,
-    horizonTrial: "Trial horizon, nothing is saved: the horizon is set in the strategy.",
     nextSprint: (points: string) => `Next sprint: ${points} points`,
+    /* Rev 2 "Table" (design-2/priorisation): the toolbar, the plan's frame, its views, rows and groups. */
+    horizonTrialSentence: (sprints: number, total: string, reserve: string, features: string) =>
+      `Trial horizon: ${plural(sprints, "sprint", "sprints")} · ${total} points · ${reserve} reserved for bugs · ${features} for features`,
+    lensShort: "Lens",
+    help: "How to read the plan",
+    staleShort: (n: number) => `${n} to review`,
+    staleFilter: "Show only the requests to review",
+    staleClear: "Show the whole plan",
+    committedShort: (committed: string, features: string) => `${committed} / ${features} committed`,
+    sortedBy: "Sorted by the plan: MoSCoW, then RICE",
+    views: {
+      label: "Plan view",
+      features: "Features",
+      bugs: "Bugs",
+      unscored: "Not ranked",
+    },
+    groupPoints: (points: string) => `${points} points`,
+    budgetOf: (limit: string) => `of ${limit}`,
+    groupCount: (n: number) => plural(n, "request", "requests"),
+    show: "Show",
+    hide: "Fold",
+    whyRank: "Why this rank?",
+    askRene: `Ask ${BRAND.name}`,
+    askWhy: (key: string, position: number) => `Why is ${key} number ${position}?`,
+    rowActions: (key: string) => `Actions on ${key}`,
+    proposalLine: (change: string) => `${BRAND.name} proposes: ${change}`,
+    proposalHint: "The card waits in the conversation.",
+    proposalOpen: "Open the card",
+    bugsOut: "Out of the lane",
+    bugsOutHint: "fixed in Plane, or « won't be fixed »",
+    bugColumns: { severity: "Severity", accounts: "Accounts", last: "Last", status: "Status", sheet: "Sheet" },
+    runStatus: {
+      none: "No prioritization yet",
+      progress: (done: number, total: number) => `${done} / ${total}`,
+      done: "Ranking updated",
+      failed: "Failed: the previous plan stays in place",
+      details: "Details",
+    },
+    loadFailed: "The plan could not be loaded.",
+    loadFailedHint: "Nothing is lost: the last plan stays saved.",
+    retry: "Retry",
     explain: {
-      label: "Plan settings",
       lensNone: "None: each account that voices the need counts 1 in Reach.",
       lens: "Weights Reach by customer segment. Impact, Confidence and Effort do not move.",
       horizon: (sprints: number, sprint: string, total: string) =>
@@ -449,26 +496,12 @@ export const en = {
       cut: "Next-sprint line",
       committed: (committed: string, features: string) => `${committed} points committed of ${features} for features`,
     },
-    tabs: { label: "Plan view", plan: "Plan", valueEffort: "Value / effort" },
-    features: "Features",
-    featureCount: (n: number) => plural(n, "feature", "features"),
     featuresHint:
       "In plan order: MoSCoW first, RICE inside each category. The RICE rank stays as a column. Requests pinned to the next sprint come first.",
-    bugs: "Bugs",
     bugsHint: "Sorted by severity, inside the reserve. A bug is never ranked with the features.",
-    bugsNotInPlane: "Bugs are not sent to Plane: hand them to the team.",
-    bugsNow: (n: number) => `${plural(n, "S1 bug", "S1 bugs")} to fix now`,
     bugsNowShort: (n: number) => `${n} S1`,
-    bugCount: (n: number) => plural(n, "bug", "bugs"),
     bugsEmpty: "No bug in triage.",
-    bugFacts: {
-      blocking: "blocking",
-      large: "large",
-      accounts: (n: number) => plural(n, "account", "accounts"),
-      last: (date: string) => `last reported on ${date}`,
-    },
     category: { must: "Must", should: "Should", could: "Could", wont: "Not this horizon" },
-    categoryPoints: (points: string) => `${points} points`,
     wontHint: "Beyond the horizon's capacity, or proposed as Won't: to review at the next horizon.",
     cutLine: (points: string) => `Next-sprint line · ${points} points above`,
     nextSprintBadge: "Next sprint",
@@ -519,6 +552,8 @@ export const en = {
       confidence: "Confidence",
       effort: "Effort",
       movement: "Since",
+      backlog: "Backlog",
+      stories: "Stories",
     },
     movement: {
       new: "new",
@@ -531,7 +566,6 @@ export const en = {
       newLabel: "new in the plan",
       sameLabel: "same place",
     },
-    themeAccounts: (n: number) => `theme: ${plural(n, "account", "accounts")}`,
     accounts: (n: number) => plural(n, "account", "accounts"),
     points: (points: string) => `${points} pts`,
     effortSource: { po: "PO", stories: "stories", rene: BRAND.name },
@@ -550,7 +584,6 @@ export const en = {
     relayed: "Relayed by the team",
     proposal: `${BRAND.name} proposes a change: see the conversation`,
     staleJudgment: "Assessed before the latest feedback",
-    why: "Why?",
     whyLabel: (title: string) => `Why this place: ${title}`,
     unscored: "Not ranked",
     unscoredHint: "The requests the plan cannot place yet, and why.",
@@ -560,7 +593,6 @@ export const en = {
       judging_failed: `${BRAND.name}'s assessment failed twice in the last run`,
     },
     empty: "No feature in the plan yet.",
-    valueEffortEmpty: "Nothing to place: no feature is ranked.",
     progress: {
       title: (id: number) => `Prioritization · ${formatKey("run", id)}`,
       steps: {
@@ -586,11 +618,9 @@ export const en = {
     },
     whatIf: {
       banner: "Simulation: nothing is saved",
-      hint: "The plan shows where the requests would go. « Apply » saves your corrections, each one undoable in its request's history.",
       fromChat: `Opened from the conversation with ${BRAND.name}.`,
       tried: "What you are trying",
       trialHorizon: (n: number) => `Trial horizon: ${plural(n, "sprint", "sprints")}`,
-      effects: "What it changes",
       said: ({ before, after, beforeCategory, afterCategory, crossed }: MoveWords) => {
         const categories = beforeCategory !== afterCategory ? ` (${beforeCategory ?? "—"} → ${afterCategory ?? "—"})` : "";
         const place =
@@ -630,7 +660,7 @@ export const en = {
       move: { up: "goes up", down: "goes down", in: "enters the plan", out: "leaves the plan", category: "changes category" },
       position: (n: number) => `no. ${n}`,
       crossed: { into_next_sprint: "enters the next sprint", out_of_next_sprint: "leaves the next sprint" },
-      note: "Note (why this correction)",
+      note: "Note (optional: why this choice)",
       apply: "Apply",
       applying: "Saving…",
       horizonOnly: "The trial horizon is not saved: it is set in the strategy.",
@@ -638,10 +668,13 @@ export const en = {
       loading: "Computing the moves…",
       tooMany: (max: number) => `At most ${max} requests at a time: remove one to try another.`,
       refused: (key: string) => `${key}: this correction no longer applies, reload the plan.`,
-      applied: (n: number) => `${plural(n, "correction saved", "corrections saved")}.`,
+      applied: (n: number) => `${plural(n, "correction applied", "corrections applied")}.`,
+      applyTitle: (n: number) => `Apply ${plural(n, "correction", "corrections")}`,
+      undoHint: "Can be undone in the request's history.",
+      undo: "Undo",
+      undoing: "Undoing…",
       ghost: (position: number) => `would go to no. ${position}`,
       ghostOut: "would leave the plan",
-      ghostCategory: (category: string) => `would move to ${category}`,
       onPage: "Simulate in Prioritization",
       effortInvalid: "A number of points between 0 and 100.",
       effortHint: "Enter to try, Escape to cancel.",
@@ -728,39 +761,13 @@ export const en = {
     },
   },
   stories: {
-    pick: "Request",
-    pickPlaceholder: "Pick a request…",
-    bugOption: "bug, in triage: no story",
-    draft: "Draft the story",
-    drafting: "Drafting…",
-    draftHint:
-      "Drafting, INVEST critique, revision if needed, estimate: 3 to 7 model calls, about a minute. Nothing is written to Plane at this step.",
+    ...REVIEW_EN,
     progress: {
       draft: "Drafting the story",
       regenerate: "Redrafting the story",
       steps: ["Drafting", "INVEST critique", "revision if needed", "estimate"],
       elapsed: (duration: string) => `${duration} elapsed`,
       note: "About a minute on the local model, up to two if the critique asks for revisions. The steps run on the server; the story opens here as soon as it is ready.",
-    },
-    list: {
-      label: "Stories",
-      tabs: { waiting: "To review", resend: "To send again", sent: "Sent", rejected: "Rejected", all: "All" },
-      batch: (run: string, n: number) => `Batch ${run} · ${plural(n, "story", "stories")}`,
-      alone: "Drafted one by one",
-      columns: { title: "Story", request: "Request", status: "Status", points: "Points", invest: "INVEST" },
-      invest: { passed: "passed", review: "to revisit", none: "—" },
-      investTitle: {
-        passed: "INVEST passed: no blocking criterion",
-        review: "INVEST to revisit: at least one blocking criterion",
-        none: "No INVEST verdict",
-      },
-      empty: {
-        waiting: "No story is waiting for your approval.",
-        resend: "No push to Plane to retry.",
-        sent: "No story approved or sent to Plane yet.",
-        rejected: "No rejected story.",
-        all: "No story yet: pick a request and have the first one drafted.",
-      },
     },
     statusShort: { draft: "Draft", approved: "Approved", pushed: "Sent", rejected: "Rejected" },
     request: "Request",
@@ -793,14 +800,12 @@ export const en = {
     add: "Add",
     remove: "Remove",
     none: "None.",
-    edited: "Edited: your changes will be sent with the approval.",
     actions: { approve: "Approve and send to Plane", regenerate: "Regenerate", reject: "Reject" },
-    working: { approve: "Sending to Plane…", regenerate: "Redrafting…", reject: "Rejecting…" },
+    working: { approve: "Sending to Plane…" },
     pushed: (ref: string) => `Sent to Plane: ${ref}`,
     pushedId: (id: string) => `Sent to Plane (Plane's internal id: ${id})`,
     exportKey: "Exported copy:",
     rejected: "Story rejected: nothing was sent to Plane.",
-    notWaiting: "This story is no longer waiting for a decision.",
     fieldEdited: "edited",
     state: {
       waiting: "To review",
@@ -813,25 +818,10 @@ export const en = {
     },
     /** A deleted story whose request was deleted after it (rev 2, ADR-114). */
     noRequest: "No request",
-    one: "One request",
     basis: {
-      problem: "Problem solved",
-      problemOf: (index: number, of: number) => `problem ${index} of ${of} of the theme`,
-      needs: "The needs behind the story",
-      needsHint: `${BRAND.name}'s statement, then the customer's words, feedback by feedback.`,
-      needsNone: "Story drafted before needs were cited: its evidence is in the checks.",
-      quotes: "The customer",
-      module: (module: string) => `module ${module}`,
-      counts: (feedback: number, accounts: number) =>
-        `${plural(feedback, "piece of feedback", "pieces of feedback")} · ${plural(accounts, "account", "accounts")}`,
-      newSince: (n: number) => `${plural(n, "new piece of feedback", "new pieces of feedback")} since it was drafted`,
-      rank: (rank: number, run: string) => `no. ${rank} of the plan (${run}) when it was drafted`,
-      planNow: "In the plan today",
       parent: "Parent story",
     },
     plane: {
-      title: "Plane preview",
-      hint: "Exactly what Plane will receive on approval. No customer quote goes there.",
       name: "Title",
       labels: "Labels",
       priority: "Priority",
@@ -858,7 +848,6 @@ export const en = {
       conflict: "A batch, a prioritization or an analysis is already running: wait for it to finish.",
       running: (done: number, total: number) => `Drafting: ${done} of ${total}`,
       status: { running: "running", done: "done", failed: "failed", stopped: "stopped" },
-      heading: (run: string, status: string) => `Batch ${run} · ${status}`,
       summary: (drafted: number, skipped: number, failed: number) =>
         `${drafted} drafted · ${skipped} skipped · ${failed} failed`,
       outcome: { drafted: "Drafted", skipped: "Skipped", failed: "Failed" },
@@ -876,8 +865,6 @@ export const en = {
       lost: "This batch's progress no longer answers: reload the page in a moment.",
     },
     checks: {
-      title: "Checks",
-      hint: "What the agent checked before submitting the story to you.",
       invest: {
         title: "INVEST",
         letters: { independent: "I", negotiable: "N", valuable: "V", estimable: "E", small: "S", testable: "T" },
@@ -896,7 +883,6 @@ export const en = {
           revisions === 0
             ? "Not passed: at least one criterion is still KO."
             : `Not passed after ${plural(revisions, "revision", "revisions")}: at least one criterion is still KO.`,
-        rule: "Passed = no KO criterion. A fragile criterion is flagged to you with a fix, not revised.",
         fix: "Fix:",
         stale: "Critiqued before your edits: the verdict is about the text the agent drafted.",
         reviseFailed: "The agent's last revision failed: the verdict is about the text shown.",
@@ -904,11 +890,9 @@ export const en = {
         none: "No INVEST critique for this story (drafted before this check existed).",
       },
       estimate: {
-        title: "Estimate",
         unit: (points: number) => (points === 1 ? "point" : "points"),
         relative: "relative to the reference stories",
         comparisons: "Compared with the reference stories",
-        columns: { relation: "This story is…", reference: "Reference story", points: "Points" },
         relations: { plus_petite: "smaller than", comparable: "comparable to", plus_grosse: "bigger than" },
         drivers: "What drives the cost",
         areas: {
@@ -924,15 +908,8 @@ export const en = {
         failed: "The estimate failed: the story reaches you without points.",
         none: "No estimate for this story (drafted before this check existed).",
       },
-      evidence: {
-        title: "Evidence",
-        hint: (n: number) => `${plural(n, "customer feedback", "customer feedback items")} behind it. Click to read.`,
-        none: "No evidence.",
-      },
     },
     errors: {
-      draftBug: "This request is a bug: it goes to severity triage, not into a user story.",
-      draftNotFound: "This request no longer exists, or has no evidence.",
       notFound: "No story with this number.",
       conflict: "This story is no longer waiting for a decision: it was already approved, rejected or sent.",
       invalid: "The edited story was refused: check that no field is empty or too short.",
@@ -1021,7 +998,10 @@ export const en = {
     computed: "computed",
     computedTitle: "Computed by code from the data, with no model.",
     po: "set by the PO",
-    draft: "Draft written by the model: read it and correct it before approving.",
+    /* The PO's mark (kit `PersonMark`, `PersonChip`): words the PO wrote, never the assistant's. */
+    you: "You",
+    renamedByYou: "Renamed by you",
+    changedByYou: "Changed by you",
     providers: { local: "Self-hosted server", mistral: "Mistral (cloud)" } as Record<string, string>,
     /** Where a model runs, in a model menu: « Mac mini », « Mistral · small ». The API's label wins (`hostName`). */
     hosts: { local: "Mac mini", mistral: "Mistral" },
@@ -1100,6 +1080,7 @@ export const en = {
     log: `Conversation with ${BRAND.name}`,
     placeholder: `Ask ${BRAND.name} a question…`,
     send: "Send",
+    sendWaits: "Answer the card first",
     stop: "Stop the answer",
     hint: "@ an object · / a skill · Enter to send · Shift+Enter for a new line · Esc to stop or minimize",
     hintFixed: "@ an object · / a skill · Enter to send · Shift+Enter for a new line · Esc to stop",
@@ -1111,6 +1092,7 @@ export const en = {
       choose: (label: string) => `Talk about “${label}”, open on screen`,
       dismiss: (label: string) => `Stop sending “${label}” with your messages, until the next item you open`,
       failed: "The subject could not be changed.",
+      held: (mode: string) => `Tied to the ${mode} mode: it is freed when you leave that mode.`,
       types: {
         feedback: "Feedback",
         request: "Request",
@@ -1409,6 +1391,7 @@ export const en = {
       openEditorLabel: (key: string) => `Open ${key} in the side panel`,
       approve: "Approve as is",
       reject: "Reject",
+      rejectHint: "Set this draft aside: nothing goes to Plane.",
       approving: "Sending to Plane…",
       rejecting: "Rejecting…",
       loading: "Loading the story…",
@@ -1429,6 +1412,17 @@ export const en = {
       openTheme: (label: string) => `Open the theme “${label}”`,
       openRequest: (title: string) => `Open the request “${title}”`,
       evidence: (key: string) => `Evidence for ${key}`,
+      moreActions: "More actions",
+      moreActionsOn: (key: string) => `More actions on ${key}`,
+      summary: `${BRAND.name}'s summary`,
+      details: "Details",
+      changes: (n: number) => (n === 0 ? "no change" : plural(n, "change", "changes")),
+      flaggedBody: {
+        request: (n: number) =>
+          `${n > 1 ? `${n} of its feedback items hold` : "One of its feedback items holds"} instructions aimed at the AI. ${BRAND.name} read them as data and did not follow them.`,
+        theme: (n: number) =>
+          `${n > 1 ? `${n} feedback items of this theme hold` : "One feedback item of this theme holds"} instructions aimed at the AI. ${BRAND.name} read them as data and did not follow them.`,
+      },
     },
     chain: {
       label: "What it belongs to",
@@ -1461,6 +1455,7 @@ export const en = {
       draftHint: "Opens Stories with this request picked; drafting starts when you launch it.",
       bugNoStory: "A bug goes to triage, not to a user story.",
       openPlan: "See in Prioritization",
+      route: "Where the request stands",
     },
     evidence: {
       title: "Evidence",
@@ -1757,6 +1752,7 @@ export const en = {
     },
   },
   flux: {
+    inbox: INBOX_EN,
     tabs: { label: "Column shown", feed: "Feedback", backlog: "Plane backlog" },
     tools: {
       label: "Open the tools",
@@ -1769,12 +1765,8 @@ export const en = {
       label: "Customer feedback",
       search: "Search the feedback text",
       searchPlaceholder: "Search…",
-      channels: "Channels",
-      period: "Period",
       allTime: "All time",
       lastDays: (days: number) => `Last ${days} days`,
-      kind: "Type",
-      allKinds: "All types",
       total: (n: number) => plural(n, "feedback", "feedback"),
       behind: (ref: string) => `Behind ${ref}`,
       clearBehind: (ref: string) => `Remove the ${ref} filter`,
@@ -1885,7 +1877,6 @@ export const en = {
     guided: {
       working: `${BRAND.name} is reading the feedback and preparing its proposal…`,
       reading: (key: string) => `${BRAND.name} is reading ${key}…`,
-      readingHint: `${BRAND.name} is reading this feedback in the chat: the reading shows here as soon as it is ready.`,
     },
   },
   auth: {

@@ -115,6 +115,13 @@ export function formatDateMinute(iso: string | null, locale: Locale): string | n
   return date.toLocaleString(INTL_LOCALE[locale], { dateStyle: "medium", timeStyle: "short" });
 }
 
+/** ISO 8601 → "9 déc." (fr) or "9 Dec" (en): a row's date once it is older than yesterday; browser time zone. */
+export function formatDayMonth(iso: string, locale: Locale): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleDateString(INTL_LOCALE[locale], { day: "numeric", month: "short" });
+}
+
 /** ISO 8601 → "12 nov. 2026" (fr) or "12 Nov 2026" (en), browser time zone; null when unreadable. */
 export function formatDate(iso: string | null, locale: Locale): string | null {
   if (!iso) return null;
@@ -126,6 +133,13 @@ export function formatDate(iso: string | null, locale: Locale): string | null {
 /** 12.345 → "12,3" (fr) or "12.3" (en), at most `digits` decimals; whole numbers stay whole. */
 export function formatNumber(value: number, locale: Locale, digits = 1): string {
   return new Intl.NumberFormat(INTL_LOCALE[locale], { maximumFractionDigits: digits }).format(value);
+}
+
+/** A score with a fixed number of decimals (« 1,80 », not « 1,8 »), so a column of scores lines up. */
+export function formatFixed(value: number, locale: Locale, digits = 2): string {
+  return new Intl.NumberFormat(INTL_LOCALE[locale], { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(
+    value,
+  );
 }
 
 /** A token count, short: 842 → "842"; 1834 → "1,8 k" (fr) or "1.8k" (en); 2 400 000 → "2,4 M" or "2.4M". */

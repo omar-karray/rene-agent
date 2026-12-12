@@ -1,52 +1,91 @@
 "use client";
 
-import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
-import { useInfiniteQuery } from "@tanstack/react-query";
-import { MessagesSquare, Search, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import { keepPreviousData, useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
+import { MessagesSquare, X } from "lucide-react";
 import { useT } from "@/components/locale";
-import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { flux, NO_FILTERS, PERIODS, type FeedFilters, type FeedItem, type Period } from "@/lib/flux";
-import { CHANNELS, FEEDBACK_KINDS, type FeedbackKind } from "@/lib/product";
+import { analysisRuns } from "@/lib/analysis-run";
+import { countsKey, flux, type FeedFilters, type FeedItem } from "@/lib/flux";
+import {
+  clearFilters,
+  extendSelection,
+  isNarrowed,
+  isReadingNow,
+  moveCursor,
+  rowMark,
+  selectionState,
+  toAnalyse,
+  toggleChecked,
+} from "@/lib/flux-inbox";
+import { GUIDED_READING_KEY } from "@/lib/guided";
+import { formatKey } from "@/lib/keys";
+import { analyseCommand } from "@/lib/sample";
 import { cn } from "@/lib/utils";
-import { ErrorNote } from "../_components/error-note";
-import { ChannelIcon } from "./channel-icon";
-import { FeedRow } from "./feed-row";
 import { Pane } from "@/components/workspace/pane";
 import { useMediaQuery } from "@/lib/layout-store";
+import { useChat } from "../_components/chat/chat-context";
+import { ErrorNote } from "../_components/error-note";
+import { useMarkSeen } from "../_components/use-seen";
+import { FeedRow } from "./feed-row";
+import { AppliedFilters, FiltersButton, SearchBox, ViewBar } from "./inbox-filters";
+import { InboxLayoutMenu, useInboxPrefs } from "./inbox-layout";
+import { SelectionBar } from "./selection-bar";
+import { KeyHints, ShortcutsSheet } from "./shortcuts-sheet";
+import { useFeedKeys } from "./use-feed-keys";
+import { ViewPick, ViewRail } from "./view-rail";
 import { FRAMED_QUERY } from "./workspace";
 
-const SEARCH_DELAY_MS = 300;
-const ALL = "all";
+/*
+ * The left pane, Flux as the PO's inbox (design-2/flux/spec.md, the owner's picks of 2026-12-12): every feedback, newest
+ * first, loaded a page at a time as the PO scrolls. Its filters are the view bar (F1, the default) or the rail of views
+ * (F2), the PO's pick in the pane header with the density; the counts come from `GET /feed/counts`. The keyboard moves a
+ * cursor and checks rows; while a row is checked the selection bar replaces the toolbar. A row opened in the panel is
+ * marked seen by the panel itself.
+ */
 
 type Props = {
   id: string;
   filters: FeedFilters;
   onFilters: Dispatch<SetStateAction<FeedFilters>>;
+  /** The row whose feedback the panel shows (or showed last). */
   selectedId: number | null;
-  /** A row clicked: Flux opens it in the side panel and keeps it selected. */
-  onSelect: (item: FeedItem) => void;
+  /** The panel shows a feedback now: the cursor's moves open theirs too. */
+  panelOpen: boolean;
+  /** A row opened: Flux opens it in the side panel and keeps it selected; `need`: on that need's card (a need chip
+   * clicked, by its position). */
+  onSelect: (item: FeedItem, need?: number) => void;
+  checked: ReadonlySet<number>;
+  onChecked: (checked: Set<number>) => void;
   collapsible: boolean;
   collapsed: boolean;
   onToggle: () => void;
 };
 
-/** The left pane: every feedback, newest first, loaded a page at a time as the PO scrolls. */
 export function FeedColumn({
   id,
   filters,
   onFilters,
   selectedId,
+  panelOpen,
   onSelect,
+  checked,
+  onChecked,
   collapsible,
   collapsed,
   onToggle,
 }: Props) {
   const t = useT();
   const f = t.flux.feed;
+  const queryClient = useQueryClient();
   const scroller = useRef<HTMLDivElement>(null);
   const sentinel = useRef<HTMLDivElement>(null);
+  const search = useRef<HTMLInputElement>(null);
+  const [prefs, setPrefs] = useInboxPrefs();
+  const [cursor, setCursor] = useState<number | null>(null);
+  const [help, setHelp] = useState(false);
+  const chat = useChat();
+  const { mark, failed } = useMarkSeen();
   // From 768 px the pane scrolls itself; on a phone the page does, and the viewport is the observer's root.
   const framed = useMediaQuery(FRAMED_QUERY, true);
   const feed = useInfiniteQuery({
@@ -55,7 +94,28 @@ export function FeedColumn({
     initialPageParam: null as string | null,
     getNextPageParam: (last) => last.next_cursor,
   });
+  const counts = useQuery({
+    queryKey: ["feed-counts", countsKey(filters)],
+    queryFn: () => flux.counts(filters),
+    placeholderData: keepPreviousData,
+  });
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = feed;
+
+  // René reads a feedback now (the chat's guided step, or a run while it is unread): its row shows the live mark, and
+  // once he is done the feed and its counts are read again.
+  // Never fetched: the chat writes the key (`setQueryData`); no initial data, so nothing reads a clock at prerender.
+  const reading = useQuery<number | null>({ queryKey: GUIDED_READING_KEY, queryFn: () => null, enabled: false });
+  const run = useQuery({ queryKey: ["analysis-run"], queryFn: analysisRuns.status });
+  const readingId = reading.data ?? null;
+  const running = run.data?.running === true;
+  const active = readingId !== null || running;
+  const [follow, setFollow] = useState({ active, ends: 0 }); // `ends`: how many readings ended while on screen
+  if (follow.active !== active) setFollow({ active, ends: follow.ends + (follow.active ? 1 : 0) });
+  useEffect(() => {
+    if (follow.ends === 0) return;
+    void queryClient.invalidateQueries({ queryKey: ["feed"] });
+    void queryClient.invalidateQueries({ queryKey: ["feed-counts"] });
+  }, [follow.ends, queryClient]);
 
   // The next page loads when the end of the list comes into view inside the pane.
   useEffect(() => {
@@ -76,207 +136,267 @@ export function FeedColumn({
     scroller.current?.scrollTo({ top: 0 });
   }, [filters]);
 
-  const items = feed.data?.pages.flatMap((p) => p.items) ?? [];
+  const items = useMemo(() => feed.data?.pages.flatMap((p) => p.items) ?? [], [feed.data]);
+  const ids = useMemo(() => items.map((i) => i.id), [items]);
+  const byId = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
   const nextPageError = feed.isFetchNextPageError ? feed.error : null; // the pages shown stay
   const first = feed.data?.pages[0];
+  // The demo clock; an older API says nothing: when the page was fetched, on the browser's.
+  const clock = first?.now ?? feed.dataUpdatedAt;
+  const now = useMemo(() => new Date(clock), [clock]);
   const total = first?.total ?? null;
-  const narrowed = narrowedBy(filters);
+  const narrowed = isNarrowed(filters);
+  const checkedItems = items.filter((i) => checked.has(i.id));
+  const analysable = toAnalyse(checkedItems);
+
+  // The cursor's row gets the focus and comes into view.
+  const focusRow = (rowId: number) => {
+    setCursor(rowId);
+    const row = scroller.current?.querySelector<HTMLElement>(`[data-feed-row="${rowId}"]`);
+    row?.focus({ preventScroll: true });
+    row?.scrollIntoView({ block: "nearest" });
+  };
+  const targets = (): FeedItem[] => (checked.size > 0 ? checkedItems : cursor !== null && byId.has(cursor) ? [byId.get(cursor)!] : []);
+  const sendToAnalysis = (rows: FeedItem[]) => {
+    const keys = toAnalyse(rows).map((i) => formatKey("feedback", i));
+    if (keys.length > 0) chat?.ask(analyseCommand(keys.join(" ")));
+  };
+
+  useFeedKeys(
+    {
+      move: (step, extend) => {
+        if (extend) {
+          const next = extendSelection(ids, checked, cursor, step);
+          onChecked(next.checked);
+          if (next.cursor !== null) focusRow(next.cursor);
+          return;
+        }
+        const next = moveCursor(ids, cursor, step);
+        if (next === null) return;
+        focusRow(next);
+        const item = byId.get(next);
+        if (panelOpen && item) onSelect(item); // the panel follows the cursor, as a mail's reading pane
+      },
+      open: () => {
+        const item = cursor !== null ? byId.get(cursor) : undefined;
+        if (item) onSelect(item);
+      },
+      toggleRead: () => {
+        const rows = targets();
+        if (rows.length > 0) void mark(rows.map((r) => r.id), !rows.every((r) => r.seen));
+      },
+      markViewRead: () => void mark(items.filter((i) => !i.seen).map((i) => i.id), true),
+      check: () => {
+        if (cursor !== null) onChecked(toggleChecked(checked, cursor));
+      },
+      analyse: () => sendToAnalysis(targets()),
+      search: () => search.current?.focus(),
+      help: () => setHelp(true),
+    },
+    !collapsed,
+  );
+
+  const toolbarBody =
+    checked.size > 0 ? (
+      <SelectionBar
+        count={checked.size}
+        state={selectionState(ids, checked)}
+        toAnalyse={analysable.length}
+        busy={false}
+        onAll={(all) => onChecked(all ? new Set(ids) : new Set())}
+        onRead={(seen) => void mark([...checked], seen)}
+        onAnalyse={() => sendToAnalysis(checkedItems)}
+        onClear={() => onChecked(new Set())}
+      />
+    ) : (
+      <>
+        <div className="flex items-center gap-2">
+          <SearchBox filters={filters} onFilters={onFilters} inputRef={search} />
+          <FiltersButton filters={filters} onFilters={onFilters} counts={counts.data} />
+        </div>
+        <AppliedFilters filters={filters} onFilters={onFilters} />
+      </>
+    );
+  const rail = prefs.layout === "rail";
+
+  const list = feed.isPending ? (
+    <FeedSkeleton />
+  ) : feed.isError ? (
+    <div className="p-4">
+      <ErrorNote error={feed.error} />
+    </div>
+  ) : items.length === 0 ? (
+    <EmptyFeed filters={filters} narrowed={narrowed} onFilters={onFilters} />
+  ) : (
+    // Bottom padding: the floating assistant (bottom left) never hides the last item.
+    <div className="pb-24">
+      <ul className="divide-y" aria-label={f.label}>
+        {items.map((item) => (
+          <FeedRow
+            key={item.id}
+            item={item}
+            now={now}
+            density={prefs.density}
+            mark={rowMark(item, isReadingNow(item, readingId, running))}
+            open={item.id === selectedId}
+            cursor={item.id === cursor}
+            checked={checked.has(item.id)}
+            selecting={checked.size > 0}
+            onOpen={(need) => {
+              setCursor(item.id);
+              onSelect(item, need);
+            }}
+            onCheck={(range) => {
+              setCursor(item.id);
+              onChecked(range && cursor !== null ? rangeChecked(ids, checked, cursor, item.id) : toggleChecked(checked, item.id));
+            }}
+          />
+        ))}
+      </ul>
+      <div ref={sentinel} />
+      <div className="flex flex-col items-center gap-2 border-t px-4 py-4 text-xs text-muted-foreground">
+        {hasNextPage ? (
+          <button
+            type="button"
+            disabled={isFetchingNextPage}
+            onClick={() => void fetchNextPage()}
+            className="underline-offset-4 hover:text-foreground hover:underline disabled:no-underline"
+          >
+            {isFetchingNextPage ? f.loadingMore : f.loadMore}
+          </button>
+        ) : (
+          <span>{f.end}</span>
+        )}
+        {nextPageError && <ErrorNote error={nextPageError} />}
+      </div>
+    </div>
+  );
 
   return (
-    <Pane
-      id={id}
-      label={f.label}
-      title={t.flux.tabs.feed}
-      icon={MessagesSquare}
-      side="left"
-      count={feed.isPending ? null : (total ?? 0)}
-      countLabel={total === null ? null : f.total(total)}
-      meta={
-        filters.backlogItem && (
-          <span className="inline-flex h-6 min-w-0 items-center gap-1 rounded-full border border-foreground/30 bg-muted/60 pr-0.5 pl-2 text-xs">
-            <span className="truncate">{f.behind(filters.backlogItem.ref)}</span>
-            <button
-              type="button"
-              aria-label={f.clearBehind(filters.backlogItem.ref)}
-              title={f.clearBehind(filters.backlogItem.ref)}
-              onClick={() => onFilters((c) => ({ ...c, backlogItem: null }))}
-              className="rounded-full p-0.5 text-muted-foreground outline-none hover:bg-background hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
-            >
-              <X aria-hidden className="size-3" />
-            </button>
-          </span>
-        )
-      }
-      toolbar={<FilterBar filters={filters} onFilters={onFilters} />}
-      collapsible={collapsible}
-      collapsed={collapsed}
-      onToggle={onToggle}
-      labels={t.common.panes}
-      shortcut="["
-      scrollerRef={scroller}
-    >
-      {first?.backlog === "unavailable" && (
-        <p className="border-b bg-muted/40 px-4 py-2 text-xs text-muted-foreground">{f.planePartial}</p>
-      )}
-      {feed.isPending ? (
-        <FeedSkeleton />
-      ) : feed.isError ? (
-        <div className="p-4">
-          <ErrorNote error={feed.error} />
-        </div>
-      ) : items.length === 0 ? (
-        <div className="m-4 flex flex-col items-start gap-2 rounded-xl border border-dashed p-5 text-sm text-muted-foreground">
-          <p>
-            {filters.backlogItem && !narrowed
-              ? f.emptyBehind(filters.backlogItem.ref)
-              : narrowed || filters.backlogItem
-                ? f.emptyFiltered
-                : f.empty}
-          </p>
-          {(narrowed || filters.backlogItem) && (
-            <button
-              type="button"
-              className="text-foreground underline-offset-4 hover:underline"
-              onClick={() => onFilters(NO_FILTERS)}
-            >
-              {f.clearFilters}
-            </button>
-          )}
-        </div>
-      ) : (
-        // Bottom padding: the floating assistant (bottom left) never hides the last item.
-        <div className="pb-24">
-          <ul className="divide-y">
-            {items.map((item) => (
-              <FeedRow
-                key={item.id}
-                item={item}
-                selected={item.id === selectedId}
-                onOpen={() => onSelect(item)}
-              />
-            ))}
-          </ul>
-          <div ref={sentinel} />
-          <div className="flex flex-col items-center gap-2 border-t px-4 py-4 text-xs text-muted-foreground">
-            {hasNextPage ? (
-              <button
-                type="button"
-                disabled={isFetchingNextPage}
-                onClick={() => void fetchNextPage()}
-                className="underline-offset-4 hover:text-foreground hover:underline disabled:no-underline"
-              >
-                {isFetchingNextPage ? f.loadingMore : f.loadMore}
-              </button>
-            ) : (
-              <span>{f.end}</span>
-            )}
-            {nextPageError && <ErrorNote error={nextPageError} />}
+    <div className="@container/feed h-full min-w-0">
+      <Pane
+        id={id}
+        label={f.label}
+        title={t.flux.tabs.feed}
+        icon={MessagesSquare}
+        side="left"
+        count={feed.isPending ? null : (total ?? 0)}
+        countLabel={total === null ? null : f.total(total)}
+        meta={filters.backlogItem && <BehindChip filters={filters} onFilters={onFilters} />}
+        actions={<InboxLayoutMenu prefs={prefs} onChange={setPrefs} />}
+        toolbar={
+          rail ? undefined : (
+            <div className="flex flex-col gap-2 px-4 pb-3">
+              {checked.size === 0 && <ViewBar filters={filters} onFilters={onFilters} counts={counts.data} />}
+              {toolbarBody}
+            </div>
+          )
+        }
+        collapsible={collapsible}
+        collapsed={collapsed}
+        onToggle={onToggle}
+        labels={t.common.panes}
+        shortcut="["
+        scrollerRef={scroller}
+        footer={<KeyHints onHelp={() => setHelp(true)} />}
+      >
+        {first?.backlog === "unavailable" && (
+          <p className="border-b bg-muted/40 px-4 py-2 text-xs text-muted-foreground">{f.planePartial}</p>
+        )}
+        {failed && <p className="border-b bg-muted/40 px-4 py-2 text-xs text-muted-foreground">{t.flux.inbox.markFailed}</p>}
+        {rail ? (
+          <div className="flex min-h-full">
+            <div className="w-44 shrink-0 border-r @max-[37.5rem]/feed:hidden">
+              <div className="sticky top-0">
+                <ViewRail filters={filters} onFilters={onFilters} counts={counts.data} />
+              </div>
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="sticky top-0 z-[2] flex flex-col gap-2 border-b bg-background px-3 py-2.5">
+                {checked.size === 0 && (
+                  <div className="@min-[37.5rem]/feed:hidden">
+                    <ViewPick filters={filters} onFilters={onFilters} counts={counts.data} />
+                  </div>
+                )}
+                {toolbarBody}
+              </div>
+              {list}
+            </div>
           </div>
-        </div>
-      )}
-    </Pane>
+        ) : (
+          list
+        )}
+      </Pane>
+      <ShortcutsSheet open={help} onOpenChange={setHelp} />
+    </div>
   );
 }
 
-// ── Filter bar ──────────────────────────────────────────────────────────────────────────────────────
+/** Shift+click on a box: every row between the cursor and this one checked. */
+function rangeChecked(ids: readonly number[], checked: ReadonlySet<number>, from: number, to: number): Set<number> {
+  const a = ids.indexOf(from);
+  const b = ids.indexOf(to);
+  if (a === -1 || b === -1) return toggleChecked(checked, to);
+  const next = new Set(checked);
+  for (const id of ids.slice(Math.min(a, b), Math.max(a, b) + 1)) next.add(id);
+  return next;
+}
 
-function FilterBar({
+function BehindChip({ filters, onFilters }: { filters: FeedFilters; onFilters: Dispatch<SetStateAction<FeedFilters>> }) {
+  const t = useT();
+  const f = t.flux.feed;
+  if (!filters.backlogItem) return null;
+  const ref = filters.backlogItem.ref;
+  return (
+    <span className="inline-flex h-6 min-w-0 items-center gap-1 rounded-full border border-foreground/30 bg-muted/60 pr-0.5 pl-2 text-xs">
+      <span className="truncate">{f.behind(ref)}</span>
+      <button
+        type="button"
+        aria-label={f.clearBehind(ref)}
+        title={f.clearBehind(ref)}
+        onClick={() => onFilters((c) => ({ ...c, backlogItem: null }))}
+        className="rounded-full p-0.5 text-muted-foreground outline-none hover:bg-background hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
+      >
+        <X aria-hidden className="size-3" />
+      </button>
+    </span>
+  );
+}
+
+/** No row: nothing read yet, nothing under the filters, nothing behind the work item, or everything read (« À lire »). */
+function EmptyFeed({
   filters,
+  narrowed,
   onFilters,
 }: {
   filters: FeedFilters;
+  narrowed: boolean;
   onFilters: Dispatch<SetStateAction<FeedFilters>>;
 }) {
   const t = useT();
   const f = t.flux.feed;
-  const [q, setQ] = useState(filters.q);
-  const [shownQ, setShownQ] = useState(filters.q);
-  // The filters were reset from outside (« Effacer les filtres »): the box follows (React's derived-state pattern).
-  if (filters.q !== shownQ) {
-    setShownQ(filters.q);
-    setQ(filters.q);
-  }
-
-  useEffect(() => {
-    const timer = setTimeout(() => onFilters((current) => (current.q === q ? current : { ...current, q })), SEARCH_DELAY_MS);
-    return () => clearTimeout(timer);
-  }, [q, onFilters]);
-
-  const toggleChannel = (channel: (typeof CHANNELS)[number]) =>
-    onFilters((current) => ({
-      ...current,
-      channels: current.channels.includes(channel)
-        ? current.channels.filter((c) => c !== channel)
-        : [...current.channels, channel],
-    }));
-
+  const i = t.flux.inbox;
+  const allRead = filters.view === "to_read" && !narrowed && !filters.backlogItem;
+  const text = allRead
+    ? i.allRead
+    : filters.backlogItem && !narrowed
+      ? f.emptyBehind(filters.backlogItem.ref)
+      : narrowed || filters.backlogItem || filters.view !== "all"
+        ? f.emptyFiltered
+        : f.empty;
+  const action = allRead
+    ? { label: i.seeAll, run: () => onFilters((c) => ({ ...c, view: "all" })) }
+    : narrowed || filters.backlogItem
+      ? { label: f.clearFilters, run: () => onFilters(clearFilters) }
+      : null;
   return (
-    <div className="flex flex-col gap-2 px-4 pb-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <label className="relative min-w-44 flex-1">
-          <span className="sr-only">{f.search}</span>
-          <Search aria-hidden className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            type="search"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder={f.searchPlaceholder}
-            className="h-8 pl-8"
-          />
-        </label>
-        <Select
-          value={filters.days ? String(filters.days) : ALL}
-          onValueChange={(v) => onFilters((c) => ({ ...c, days: v === ALL ? null : (Number(v) as Period) }))}
-        >
-          <SelectTrigger size="sm" aria-label={f.period}>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={ALL}>{f.allTime}</SelectItem>
-            {PERIODS.map((days) => (
-              <SelectItem key={days} value={String(days)}>
-                {f.lastDays(days)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Select
-          value={filters.kind ?? ALL}
-          onValueChange={(v) => onFilters((c) => ({ ...c, kind: v === ALL ? null : (v as FeedbackKind) }))}
-        >
-          <SelectTrigger size="sm" aria-label={f.kind}>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={ALL}>{f.allKinds}</SelectItem>
-            {FEEDBACK_KINDS.map((kind) => (
-              <SelectItem key={kind} value={kind}>
-                {t.feedback.kinds[kind]}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-      <div role="group" aria-label={f.channels} className="flex flex-wrap items-center gap-1.5 text-xs">
-        {CHANNELS.map((channel) => {
-          const on = filters.channels.includes(channel);
-          return (
-            <button
-              key={channel}
-              type="button"
-              aria-pressed={on}
-              onClick={() => toggleChannel(channel)}
-              className={cn(
-                "inline-flex h-6 items-center gap-1 rounded-full border px-2 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
-                on ? "border-foreground bg-foreground text-background" : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
-              )}
-            >
-              <ChannelIcon channel={channel} className="size-3" />
-              {t.common.channels[channel]}
-            </button>
-          );
-        })}
-      </div>
+    <div className="m-4 flex flex-col items-start gap-2 rounded-xl border border-dashed p-5 text-sm text-muted-foreground">
+      <p>{text}</p>
+      {action && (
+        <button type="button" className="text-foreground underline-offset-4 hover:underline" onClick={action.run}>
+          {action.label}
+        </button>
+      )}
     </div>
   );
 }
@@ -286,7 +406,7 @@ function FeedSkeleton() {
   return (
     <ul className="divide-y" aria-busy>
       {Array.from({ length: 7 }, (_, i) => (
-        <li key={i} className="flex flex-col gap-1.5 border-l-2 border-l-transparent py-3 pr-4 pl-3.5">
+        <li key={i} className={cn("flex flex-col gap-1.5 border-l-2 border-l-transparent py-3 pr-4 pl-7")}>
           <span className="flex h-4 items-center gap-2">
             <Skeleton className="h-3 w-40" />
             <Skeleton className="ml-auto h-3 w-8" />
@@ -302,9 +422,4 @@ function FeedSkeleton() {
       ))}
     </ul>
   );
-}
-
-/** Whether the search, a channel, a kind or a period narrows the feed (the work-item filter is apart). */
-function narrowedBy(filters: FeedFilters): boolean {
-  return Boolean(filters.q.trim() || filters.channels.length || filters.kind || filters.days);
 }

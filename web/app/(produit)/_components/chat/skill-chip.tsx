@@ -19,6 +19,7 @@ import type { Dictionary } from "@/lib/i18n/fr";
 import { choiceOf, skillChip, skillErrorKind, type SkillChipView, type SkillErrorKind, type SkillPending } from "@/lib/skill-chip";
 import { cn } from "@/lib/utils";
 import { useSkills } from "./skill-bar";
+import { COMPACT_WORDS, SkillIcon } from "./skill-icons";
 import { focusKey } from "./subject-bar";
 
 /*
@@ -105,8 +106,9 @@ export function useSkillChip(assistant: Assistant, t: Dictionary): SkillChipMode
 }
 
 /**
- * « Compétence ▾ » with no skill (muted, a ring: an offer, not a state), « Analyser les retours ▾ » with one, a pin icon
- * before it when pinned. The menu lists the skills (the current one checked), then Épingler / Désépingler and « Quitter », then one line on what a skill
+ * « Compétence ▾ » with no skill (muted, a ring: an offer, not a state), « Analyser les retours ▾ » with one, each
+ * after its icon (`skill-icons.ts`), a pin icon before it when pinned; only the icons and the chevron when the composer
+ * is narrow. The menu lists the skills (the current one checked), then Épingler / Désépingler and « Quitter », then one line on what a skill
  * does. While a turn runs it still opens, its choices closed with the reason on top.
  */
 export function SkillChip({ chip, t }: { chip: SkillChipModel; t: Dictionary }) {
@@ -120,6 +122,7 @@ export function SkillChip({ chip, t }: { chip: SkillChipModel; t: Dictionary }) 
         <button
           type="button"
           aria-label={view.ariaLabel}
+          title={view.label}
           data-skill-state={view.state}
           className={cn(
             "inline-flex h-5 max-w-44 min-w-0 shrink items-center gap-1 rounded-full pr-1 pl-1.5 text-[11px] leading-5 ring-1 ring-inset transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/60",
@@ -129,7 +132,8 @@ export function SkillChip({ chip, t }: { chip: SkillChipModel; t: Dictionary }) 
           )}
         >
           {view.pinned && <Pin className="size-3 shrink-0" aria-hidden />}
-          <span className="truncate" lang={title ? "fr" : undefined}>
+          <SkillIcon name={chip.current} className="size-3 shrink-0" />
+          <span className={cn("truncate", COMPACT_WORDS)} lang={title ? "fr" : undefined}>
             {view.label}
           </span>
           <ChevronDown className="size-3 shrink-0 opacity-70" aria-hidden />
@@ -151,7 +155,8 @@ export function SkillChip({ chip, t }: { chip: SkillChipModel; t: Dictionary }) 
             {view.options.map((o) => (
               <DropdownMenuRadioItem key={o.name} value={o.name} disabled={closed} className="items-start">
                 <span className="flex min-w-0 flex-col gap-0.5">
-                  <span className="flex items-baseline gap-2">
+                  <span className="flex items-center gap-2">
+                    <SkillIcon name={o.name} className="size-3.5 shrink-0 text-muted-foreground" />
                     <span className="font-medium" lang="fr">
                       {o.title}
                     </span>

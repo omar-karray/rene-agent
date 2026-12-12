@@ -162,6 +162,12 @@ export const GUIDED_EN = {
     replaced: (n: number) => `${n} replaced`,
   },
   tallyLabel: "Your decisions",
+  passedLabel: "Without your decision",
+  hints: {
+    skip: "Skip to the next feedback: its remaining needs are kept for later.",
+    stop: "Stop the session: « Resume » comes back where you were.",
+    resume: "Resume the session where you left it.",
+  },
   card: {
     replacedBy: (what: string) => `Replaced by the next proposal: ${what}. Nothing was applied here.`,
     refusedChoice: "This choice does not apply to this proposal: nothing was applied.",

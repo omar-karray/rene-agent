@@ -2,8 +2,10 @@
 
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, Check, Undo2, X } from "lucide-react";
+import { ArrowRight, Undo2 } from "lucide-react";
 import { useT } from "@/components/locale";
+import { ActionRow } from "@/components/kit/card/action-row";
+import { Note } from "@/components/kit/card/note";
 import { InfoChip } from "@/components/kit/info-chip";
 import { Button } from "@/components/ui/button";
 import { ApiError, api } from "@/lib/api";
@@ -23,6 +25,7 @@ import {
 import { AiText } from "../ai";
 import { ErrorNote } from "../error-note";
 import { PANEL_TRIGGER } from "../feedback-sheet";
+import { ChatCard } from "./chat-card";
 import { useOpenRef } from "./refs";
 import { AtEnd, Typed, useTypingHold, useWriting, useWritten } from "./typing";
 
@@ -34,7 +37,8 @@ import { AtEnd, Typed, useTypingHold, useWriting, useWritten } from "./typing";
  * button (hard rule 4).
  *
  * The card keeps no row of its own: where it stands is read from the story now (`cardState`), so a reload shows it
- * applied, still to decide, or past. « Ignorer » leaves the story as it is; it lasts for the page.
+ * applied, still to decide, or past. « Ignorer » leaves the story as it is; it lasts for the page. The kit's card
+ * (`ChatCard`): waiting, an outline card with Appliquer · Ignorer in its footer band; decided, head and body only.
  *
  * `raw`: the chip's `story_proposal` as the API sent it; a malformed one shows nothing.
  */
@@ -92,49 +96,52 @@ function ProposalOnStory({ proposal }: { proposal: StoryProposal }) {
   const answerable = status === "waiting" && now !== null && !restored;
 
   return (
-    <article className="flex flex-col gap-3 rounded-lg border bg-background p-3 text-sm">
-      <header className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="flex flex-wrap items-center gap-2 font-semibold">
-          <span>
-            <Typed at="000" text={w.titles[proposal.kind]} />
-          </span>
-          {/* The story opens in the side panel, beside René's window: the page stays where it is. */}
-          <button
-            type="button"
-            onClick={() => openRef({ type: "story", id: storyId })}
-            aria-label={t.chat.story.openEditorLabel(key)}
-            aria-haspopup="dialog"
-            {...{ [PANEL_TRIGGER]: "" }}
-            className="rounded font-mono text-xs font-medium text-muted-foreground underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
-          >
-            <Typed at="001" text={key} />
-          </button>
-        </h3>
-        <AtEnd>
-          <InfoChip>{p.statuses[status]}</InfoChip>
-        </AtEnd>
-      </header>
-
+    <ChatCard
+      kind={answerable && !ignored ? "draft" : "decided"}
+      head={
+        <>
+          <h3 className="flex min-w-0 flex-wrap items-baseline gap-x-2 font-semibold">
+            <span>
+              <Typed at="000" text={w.titles[proposal.kind]} />
+            </span>
+            {/* The story opens in the side panel, beside René's window: the page stays where it is. */}
+            <button
+              type="button"
+              onClick={() => openRef({ type: "story", id: storyId })}
+              aria-label={t.chat.story.openEditorLabel(key)}
+              aria-haspopup="dialog"
+              {...{ [PANEL_TRIGGER]: "" }}
+              className="rounded font-mono text-xs font-medium text-muted-foreground underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+            >
+              <Typed at="001" text={key} />
+            </button>
+          </h3>
+          <AtEnd>
+            <InfoChip>{p.statuses[status]}</InfoChip>
+          </AtEnd>
+        </>
+      }
+      footer={
+        answerable &&
+        !ignored && (
+          <ActionRow
+            disabled={apply.isPending || !written}
+            actions={[
+              { id: "apply", label: apply.isPending ? p.applying : p.apply, tone: "primary", onSelect: () => apply.mutate(now.story) },
+              { id: "reject", label: p.reject, tone: "quiet", onSelect: () => setIgnored(true) },
+            ]}
+          />
+        )
+      }
+    >
       {proposal.kind === "edit" && proposal.before && proposal.after && (
         <EditDiff before={proposal.before} after={proposal.after} fields={proposal.changed ?? []} />
       )}
 
       {answerable && !ignored && (
-        <>
-          <AtEnd>
-            <InfoChip className="self-start">{proposedText(proposal, w)}</InfoChip>
-          </AtEnd>
-          <footer className="flex flex-wrap items-center gap-2">
-            <Button size="sm" disabled={apply.isPending || !written} onClick={() => apply.mutate(now.story)}>
-              <Check aria-hidden />
-              {apply.isPending ? p.applying : p.apply}
-            </Button>
-            <Button size="sm" variant="ghost" disabled={apply.isPending || !written} onClick={() => setIgnored(true)}>
-              <X aria-hidden />
-              {p.reject}
-            </Button>
-          </footer>
-        </>
+        <AtEnd>
+          <Note align="start">{proposedText(proposal, w)}</Note>
+        </AtEnd>
       )}
 
       {restored && <p className="text-xs text-muted-foreground">{w.restored(key)}</p>}
@@ -152,7 +159,7 @@ function ProposalOnStory({ proposal }: { proposal: StoryProposal }) {
       {status === "stale" && <p className="text-xs text-muted-foreground">{w.stale}</p>}
       {apply.isError && <ErrorNote error={apply.error} byStatus={{ 409: w.stale }} />}
       {undo.isError && <ErrorNote error={undo.error} />}
-    </article>
+    </ChatCard>
   );
 }
 

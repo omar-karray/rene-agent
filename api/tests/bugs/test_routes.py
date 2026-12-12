@@ -11,7 +11,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.backlog.routes import get_snapshot_cache
-from app.backlog.snapshot import BacklogSnapshot, PlaneItem, SnapshotCache
+from app.backlog.snapshot import BacklogSnapshot, PlaneItem, PlaneUnavailable, SnapshotCache
 from app.bugs.routes import get_bugs_context
 from app.main import app
 from tests.bugs.support import Lane, bug_request, facts, sheet_answer
@@ -25,8 +25,13 @@ class Mirror:
     def __init__(self, lane: Lane) -> None:
         self.lane = lane
         self.done = False
+        self.down = False
+        self.reads = 0
 
     async def __call__(self) -> BacklogSnapshot:
+        self.reads += 1
+        if self.down:
+            raise PlaneUnavailable("unreachable", "ConnectError")
         items = (
             PlaneItem(
                 id=w.id,
@@ -85,7 +90,39 @@ def test_a_draft_answers_201_and_its_view_shows_the_facts_and_what_plane_would_r
     assert '<a href="http://rene.test/demandes?feedback=21">FB-21</a>' in html
     assert lane.plane.created == []
     listed = client.get("/bugs/sheets", params={"request_id": 34}).json()
-    assert [row["id"] for row in listed] == [sheet["sheet_id"]]
+    assert [(row["sheet_id"], row["waiting"]) for row in listed] == [(sheet["sheet_id"], True)]
+
+
+def test_the_sheets_of_every_request_with_what_the_stories_list_shows(
+    client: TestClient, lane: Lane, mirror: Mirror
+) -> None:
+    lane.basis.requests[35] = bug_request(35)
+    lane.facts.known[35] = facts(request_id=35)
+    first = draft(client)["sheet_id"]
+    second = draft(client, 35)["sheet_id"]
+    lane.store.po_severity[35] = "S1"
+    assert mirror.reads == 0  # nothing sent: Plane is never read for the list
+
+    rows = client.get("/bugs/sheets").json()
+    assert [(r["sheet_id"], r["request_id"], r["waiting"]) for r in rows] == [
+        (second, 35, True),
+        (first, 34, True),
+    ]
+    newest = rows[0]
+    assert (newest["severity"], newest["severity_po"], newest["accounts"]) == ("S2", "S1", 2)
+    assert newest["drafted_at"] is not None and newest["plane_ref"] is None and newest["life"] is None
+
+    client.post(f"/bugs/sheets/{first}/resume", json={"action": "approve"})
+    sent = client.get("/bugs/sheets").json()[1]
+    assert (sent["status"], sent["waiting"], sent["plane_ref"], sent["life"]["stage"]) == (
+        "pushed",
+        False,
+        "CAD-31",
+        "sent",
+    )
+    mirror.down = True  # Plane unreadable: the id, no reference, no life
+    unread = client.get("/bugs/sheets").json()[1]
+    assert (unread["plane_issue_id"], unread["plane_ref"], unread["life"]) == ("wi-1", None, None)
 
 
 def test_the_draft_errors(client: TestClient) -> None:

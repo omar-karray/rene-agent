@@ -136,7 +136,39 @@ export type FeedbackDetail = Omit<FeedbackItem, "quote"> & {
   analysed: boolean;
   /** The extraction run (`read_feedback`): kind, urgency, sentiment, key quote, needs and the flag are its reading. */
   generated_by: GeneratedBy | null;
+  /** Its needs one by one (analysis v2, `ReadingView`); null for a feedback read before v2, or not read. */
+  reading: ReadingView | null;
 };
+
+/** What grounding found of a need against the product's documentation (ADR-059); null while not grounded. */
+export type Resolution = "exists" | "known_limit" | "shipped" | "defect" | "new";
+export const RESOLUTIONS = ["exists", "known_limit", "shipped", "defect", "new"] as const satisfies readonly Resolution[];
+
+/** One need René read in a feedback (`api/app/analysis/views.py NeedView`). */
+export type NeedView = {
+  id: number;
+  feedback_id: number;
+  /** Its place in the reading, from 0. */
+  position: number;
+  kind: "feature" | "bug";
+  /** René's words: AI-written. */
+  statement: string;
+  /** The customer's own words, verbatim (the reading checks they are copies of the text). */
+  quotes: string[];
+  module: string | null;
+  /** The request it backs; null while open, or answered by the documentation. */
+  request_id: number | null;
+  resolution: Resolution | null;
+  /** The knowledge sections the grounding verdict cites. */
+  cited: number[];
+  /** Grounding's one French sentence: AI-written. */
+  reason: string | null;
+  /** Its feedback is flagged (`suspicious_instruction`): its words never reach a model. */
+  flagged: boolean;
+};
+
+/** A feedback's reading, its needs in reading order; `mixed`: open needs of both kinds (code's). */
+export type ReadingView = { needs: NeedView[]; mixed: boolean };
 
 /** `GET /insights/summary`: the Tableau de bord tiles (TU.7; `watch` is no longer shown). */
 export type WatchItem = {
@@ -366,8 +398,17 @@ export type StoryListItem = {
   points: number | null;
   invest_passed: boolean | null;
   push_error?: string | null;
-  /** The batch that drafted it (« Lot … » grouping); null: drafted alone. */
+  /** The batch that drafted it (« lot RUN-412 », a fact of the row and a filter); null: drafted alone. */
   batch_run_id?: number | null;
+  /** When its current text was drafted (the drafting run's start): the row's time. */
+  drafted_at?: string | null;
+  /** Its request's shown title (the PO's when they set one). */
+  request_title?: string | null;
+  /** Once sent: Plane's id, and the work item's reference from the backlog snapshot (null while Plane is unread). */
+  plane_issue_id?: string | null;
+  plane_ref?: string | null;
+  /** Code's rule on the points (api/app/stories/estimation/scale.py `split_suggested`). */
+  split_suggested?: boolean;
 };
 
 /** A need the story rests on, as the evidence block shows it (`stories/views.NeedCited`). */
@@ -381,6 +422,11 @@ export type NeedCited = {
   /** The customer's, verbatim (neutral, quoted). */
   quotes: string[];
   module?: string | null;
+  channel?: Channel | null;
+  /** The account it came from; null: the sender matched no account. */
+  account_id?: string | null;
+  account_name?: string | null;
+  segment?: Segment | null;
 };
 
 /** « Problème traité » : « problème 2 sur 3 du thème ». */
@@ -419,6 +465,8 @@ export type StoryView = {
   counts?: EvidenceCounts | null;
   /** « N nouveaux retours depuis la rédaction »; null: not computed. */
   new_since_draft?: number | null;
+  /** Those retours, by feedback id. */
+  new_feedback_ids?: number[];
   invest: InvestVerdict | null;
   invest_failure: string | null;
   estimate: Estimate | null;

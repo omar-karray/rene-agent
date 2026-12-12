@@ -45,6 +45,15 @@ export const BUG_EN: BugWords = {
     `Sending bug ${request} to Plane did not go through, but nothing is lost: you can try again with « Retry sending ».`,
   notWaiting: "This sheet no longer awaits a decision.",
   backlogVia: `bug sheet sent by ${BRAND.name}`,
+  sheetState: {
+    none: "no sheet yet",
+    waiting: "sheet awaiting your approval",
+    sent: (planeRef) => (planeRef ? `in Plane · ${planeRef}` : "in Plane"),
+    fixed: "fixed",
+    back: (reports) => `seems back · ${reports} ${reports > 1 ? "reports" : "report"}`,
+  },
+  draftSheet: "Draft the sheet",
+  draftAsk: (request) => `Draft the bug sheet for ${request}.`,
   card: {
     label: (request) => `Sheet of bug ${request}`,
     loading: "Loading the bug sheet…",
@@ -80,6 +89,11 @@ export const BUG_EN: BugWords = {
     removeStep: "Remove the step",
     removeStepLabel: (n) => `Remove step ${n}`,
     openPlane: (ref) => `Open ${ref} in Plane`,
+    hints: {
+      regenerate: `${BRAND.name} drafts the sheet again from the same feedback; nothing is sent meanwhile.`,
+      reject: "Set the sheet aside: nothing goes to Plane.",
+      delete: "Delete the sheet: « Undo » brings it back.",
+    },
     errors: {
       notFound: "This sheet cannot be found: it may have been deleted.",
       editRefused: "Edit refused: the customers' words cannot change, and every text must stay readable.",

@@ -132,6 +132,10 @@
   --ai: #6550c4;
   --ai-foreground: #ffffff;
   --ai-muted: #f5f3fd;
+  /* The band under the customer's words René cites (the feedback panel's quote marks): 15 % of the violet, 30 % while
+     its need is hovered. */
+  --ai-mark: color-mix(in oklab, var(--ai) 15%, transparent);
+  --ai-mark-strong: color-mix(in oklab, var(--ai) 30%, transparent);
   /* The PO's bubble, light: a cool grey one step off the white window (1.13:1), the foreground on it at 17.6:1. */
   --bubble-user: #f1f1f3;
   /* The generators' ink: Tailwind's amber 700, 5.0:1 on white and 4.7:1 on its tint (AA), white text on it at 5.0:1. */
@@ -221,6 +225,8 @@
   --ai: #a898f5;
   --ai-foreground: #15112b;
   --ai-muted: #1e1a30;
+  --ai-mark: color-mix(in oklab, var(--ai) 20%, transparent);
+  --ai-mark-strong: color-mix(in oklab, var(--ai) 35%, transparent);
   /* The PO's bubble, dark: two steps lighter than the window (1.28:1; #26262a, 1.23:1, read too faint without a border),
      the foreground on it at 12.3:1. */
   --bubble-user: #29292e;
@@ -434,31 +440,36 @@ html[data-locale-pending] .product-shell {
   }
 }
 
-/* ── Flux workspace (app/(produit)/flux) ────────────────────────────────────────────────────────────
-   From 768 px the Flux page is an app view: the shell is exactly the viewport, the footer steps aside, and only the
-   panes scroll, so a wheel over the title or a gap never scrolls the page to an empty bottom. A phone scrolls the
-   page as usual (flux-screen.tsx says why). */
+/* ── Flux workspace (app/(produit)/flux), and Stories' (`app-view`) ─────────────────────────────────────
+   From 768 px the Flux page (and Stories) is an app view: the shell is exactly the viewport, the footer steps aside,
+   and only the panes scroll, so a wheel over the title or a gap never scrolls the page to an empty bottom. A phone
+   scrolls the page as usual (flux-screen.tsx says why). */
 @media (min-width: 768px) {
-  html.flux-view {
+  html.flux-view,
+  html.app-view {
     overflow: hidden;
     overscroll-behavior: none;
   }
-  html.flux-view .product-shell {
+  html.flux-view .product-shell,
+  html.app-view .product-shell {
     flex: none; /* its flex-1 (basis 0) would otherwise win over the height in the body's column */
     height: 100dvh;
     min-height: 0;
   }
   /* main and footer sit inside the chat's dock wrapper (chat-context.tsx, ChatDockSpace), which must shrink too */
-  html.flux-view .product-shell > .chat-dock-space {
+  html.flux-view .product-shell > .chat-dock-space,
+  html.app-view .product-shell > .chat-dock-space {
     min-height: 0;
   }
-  html.flux-view .product-shell > .chat-dock-space > main {
+  html.flux-view .product-shell > .chat-dock-space > main,
+  html.app-view .product-shell > .chat-dock-space > main {
     display: flex;
     flex-direction: column;
     min-height: 0;
     padding-block: 1.25rem;
   }
-  html.flux-view .product-shell > .chat-dock-space > footer {
+  html.flux-view .product-shell > .chat-dock-space > footer,
+  html.app-view .product-shell > .chat-dock-space > footer {
     display: none;
   }
 }
@@ -630,6 +641,67 @@ html.pane-resizing-rows * {
     animation: none;
     background-image: none;
   }
+}
+
+/* The customer's words René cites, marked in the message (components/kit/panel/quote-mark.tsx): a violet band on the
+   lower 55 % of the line, the words in the text's own ink (they stay the customer's). Deeper while its need is hovered
+   or focused; at zero width until a live reading reaches its quote, then it grows (240 ms). */
+.quote-mark {
+  color: inherit;
+  background-color: transparent;
+  background-image: linear-gradient(var(--ai-mark), var(--ai-mark));
+  background-repeat: no-repeat;
+  background-position: 0 85%;
+  background-size: 100% 55%;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  transition:
+    background-size 240ms ease-out,
+    background-image 150ms ease-out;
+}
+.quote-mark[data-linked] {
+  background-image: linear-gradient(var(--ai-mark-strong), var(--ai-mark-strong));
+}
+.quote-mark[data-hidden] {
+  background-size: 0 55%;
+}
+@media (prefers-reduced-motion: reduce) {
+  .quote-mark {
+    transition: none;
+  }
+}
+
+/* A change that just landed (_components/live/, lib/live-changes.ts). The PO's words, or a writer not known: a neutral
+   highlight behind the text, fading to nothing (the PO's mark beside it); René's words under less motion: the same
+   in his violet, instead of typing. A row or a card whose object changed: the same neutral light over the row. A
+   colour that fades, no movement: kept under reduced motion. */
+@keyframes live-flash {
+  from {
+    background-color: color-mix(in oklab, var(--color-foreground) 14%, transparent);
+  }
+}
+@keyframes live-flash-ai {
+  from {
+    background-color: color-mix(in oklab, var(--ai) 22%, transparent);
+  }
+}
+.live-flash {
+  animation: live-flash 1.4s ease-out;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+.live-flash-ai {
+  animation: live-flash-ai 1.4s ease-out;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+@keyframes live-row {
+  from {
+    background-color: color-mix(in oklab, var(--color-foreground) 7%, transparent);
+  }
+}
+.live-row {
+  animation: live-row 1.4s ease-out;
 }
 
 /* The console's assistant bench: an event row lights up as it arrives, then fades to the list's own background. */

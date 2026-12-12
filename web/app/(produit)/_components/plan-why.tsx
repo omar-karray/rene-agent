@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState, type KeyboardEvent, type ReactNode } from "react";
 import { FlaskConical, RotateCcw } from "lucide-react";
+import { Fold } from "@/components/kit/panel/fold";
 import { ReneMark } from "@/components/kit/rene-mark";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,7 +15,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import type { Dictionary } from "@/lib/i18n/fr";
-import { formatNumber, type Locale } from "@/lib/i18n/locale";
+import { formatFixed, formatNumber, type Locale } from "@/lib/i18n/locale";
 import { formatKey } from "@/lib/keys";
 import {
   hasOverride,
@@ -49,16 +50,17 @@ import {
 } from "./plan-parts";
 import { SprintPinControl } from "./plan-pin";
 import { SIGNAL_TEXT } from "./status";
-import { Num, SectionLabel } from "./text";
+import { Num } from "./text";
 
 /*
- * « Pourquoi ce rang ? » for one feature of the plan (TV.1, review §7.5 point 3), in the request's side panel. First
- * its place and the formula; then the section that answers the question: René's explanation in plain words (violet,
- * with its run), or « Expliquer » on demand, and under it the detail code wrote (« Ce qui fixe sa place », « Ce qui la
- * porte », « Ce qui la freine », « Ce qui la ferait monter », the last as hypotheses; an empty block is left out). The
- * owner, 2026-12-08: the blocks alone, first and untitled, did not read as the answer. Then the factors with what each was counted from; the MoSCoW ceiling and why it was capped; the what-if fields
- * (on Priorisation they feed the page's simulation, elsewhere a link leads there); the PO's correction and its reset,
- * through the change log (the history under it undoes it). Her pin on the next sprint sits with the place it moves.
+ * « Pourquoi ce rang ? » for one feature of the plan (TV.1, review §7.5 point 3), in the request's side panel, in the
+ * panel's direction (rev 2): quiet sub-labels, never uppercase titles, and the long parts folded. First its place and
+ * the RICE line; then the answer: René's explanation in plain words (violet, with his chip and run), or « Expliquer »
+ * on demand, and under it, folded, the detail code wrote (« Ce qui fixe sa place », « Ce qui la porte », « Ce qui la
+ * freine », « Ce qui la ferait monter », the last as hypotheses; an empty block is left out). Then the factors with
+ * what each was counted from (folded); the MoSCoW ceiling and why it was capped; the what-if fields (on Priorisation
+ * they feed the page's simulation, elsewhere a link leads there); the PO's correction and its reset, through the
+ * change log (the history under it undoes it). The PO's pin on the next sprint sits with the place it moves.
  */
 export function PlanWhy({
   item,
@@ -81,9 +83,10 @@ export function PlanWhy({
   const p = t.plan.panel;
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-3 rounded-lg border p-3">
-        <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <Num className="text-xl font-semibold">
+      {/* The rank, unboxed: the panel's first fact under René's description (design-2/object-panels/spec.md). */}
+      <div className="flex flex-col gap-2.5">
+        <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+          <Num className="text-lg font-semibold">
             {p.place(item.position, outOf)}
           </Num>
           <Num className="text-sm text-muted-foreground">
@@ -107,7 +110,7 @@ export function PlanWhy({
         aria-label={t.plan.whyLabel(item.title)}
         className="flex flex-col gap-3"
       >
-        <SectionLabel>{p.whyTitle}</SectionLabel>
+        <SubLabel>{p.whyTitle}</SubLabel>
         <Rationale item={item} t={t} />
         <WhyBlocks item={item} t={t} />
       </section>
@@ -141,16 +144,16 @@ function Formula({
   const c = t.plan.columns;
   const aiImpact = item.override?.impact_level == null;
   return (
-    <div className="flex flex-col gap-1 rounded-md bg-muted/30 p-3">
-      <p className="text-xs text-muted-foreground">{t.plan.panel.formula}</p>
+    <div className="flex flex-col gap-0.5">
       <p className="flex flex-wrap items-baseline gap-x-1.5 font-mono text-sm tabular-nums">
         <Term label={c.reach} value={n(item.reach.value)} />×
         <Term label={c.impact} value={n(item.impact.value)} ai={aiImpact} />×
         <Term label={c.confidence} value={n(item.confidence.value)} />÷
         <Term label={c.effort} value={n(item.effort.points, 1)} />=
-        <span className="text-base font-semibold">{n(item.rice)}</span>
+        <span className="text-base font-semibold">{formatFixed(item.rice, locale)}</span>
         <Computed className="ml-1 self-center" />
       </p>
+      <p className="text-[11px] text-muted-foreground">{t.plan.panel.formula}</p>
     </div>
   );
 }
@@ -179,8 +182,8 @@ function Term({
   );
 }
 
-/** Code's four blocks, French in both locales (the API wrote them, numbers formatted): what sets the place
- * first, the plan's rules, so the cause is read before the score's factors. */
+/** Code's four blocks, folded under René's explanation, French in both locales (the API wrote them, numbers
+ * formatted): what sets the place first, the plan's rules, so the cause is read before the score's factors. */
 function WhyBlocks({ item, t }: { item: FeatureItem; t: Dictionary }) {
   const p = t.plan.panel;
   const blocks: [string, string[], string | null][] = [
@@ -189,12 +192,12 @@ function WhyBlocks({ item, t }: { item: FeatureItem; t: Dictionary }) {
     [p.holdsBack, item.why.holds_back, null],
     [p.wouldMove, item.why.would_move, p.hypotheses],
   ];
+  const shown = blocks.filter(([, lines]) => lines.length > 0);
+  if (shown.length === 0) return null;
   // One column: the side panel is narrow whatever the window's width
   return (
-    <div className="flex flex-col gap-3 rounded-lg border p-3">
-      <p className="text-xs text-muted-foreground">{p.computed}</p>
-      {blocks
-        .filter(([, lines]) => lines.length > 0)
+    <Fold label={p.computed}>
+      {shown
         .map(([title, lines, note]) => (
           <div key={title} className="flex flex-col gap-1.5">
             <h3 className="text-xs font-medium text-muted-foreground">
@@ -213,7 +216,7 @@ function WhyBlocks({ item, t }: { item: FeatureItem; t: Dictionary }) {
             </ul>
           </div>
         ))}
-    </div>
+    </Fold>
   );
 }
 
@@ -324,13 +327,7 @@ function Factors({
   );
   const poImpact = item.override?.impact_level != null;
   return (
-    <section
-      aria-labelledby={`why-factors-${item.request_id}`}
-      className="flex flex-col gap-2"
-    >
-      <SectionLabel id={`why-factors-${item.request_id}`}>
-        {p.factors}
-      </SectionLabel>
+    <Fold label={p.factors}>
       <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
         <Factor
           label={
@@ -468,7 +465,7 @@ function Factors({
           {p.suspicious(item.suspicious_excluded ?? [])}
         </p>
       )}
-    </section>
+    </Fold>
   );
 }
 
@@ -482,9 +479,7 @@ function Ceiling({ item, t }: { item: FeatureItem; t: Dictionary }) {
       aria-labelledby={`why-ceiling-${item.request_id}`}
       className="flex flex-col gap-1.5 text-sm"
     >
-      <SectionLabel id={`why-ceiling-${item.request_id}`}>
-        {p.ceiling}
-      </SectionLabel>
+      <SubLabel id={`why-ceiling-${item.request_id}`}>{p.ceiling}</SubLabel>
       <p>{p.placed(t.plan.category[m.category], p.reasons[m.reason])}</p>
       <ul className="flex flex-col gap-0.5 text-xs text-muted-foreground">
         {m.model_proposed ? (
@@ -534,13 +529,10 @@ function WhatIfFields({
       className="flex flex-col gap-3 rounded-lg border border-dashed p-4"
     >
       <div className="flex flex-col gap-0.5">
-        <SectionLabel
-          id={`why-whatif-${id}`}
-          className="flex items-center gap-1.5"
-        >
+        <SubLabel id={`why-whatif-${id}`} className="flex items-center gap-1.5">
           <FlaskConical className="size-3.5" aria-hidden />
           {w.simulate}
-        </SectionLabel>
+        </SubLabel>
         <p className="text-xs text-muted-foreground">
           {blocked ? w.tooMany(MAX_CHANGES) : w.simulateHint}
         </p>
@@ -713,7 +705,7 @@ function Correction({
       aria-labelledby={`why-po-${item.request_id}`}
       className="flex flex-col gap-2 text-sm"
     >
-      <SectionLabel id={`why-po-${item.request_id}`}>{p.override}</SectionLabel>
+      <SubLabel id={`why-po-${item.request_id}`}>{p.override}</SubLabel>
       {hasOverride(o) ? (
         <>
           {fields.length > 0 && <p>{fields.join(" · ")}</p>}
@@ -757,5 +749,14 @@ function Correction({
           <ErrorNote error={reset.error} />
         ))}
     </section>
+  );
+}
+
+/** A part's quiet sub-label (the panel's direction: sentence case, no uppercase title). */
+function SubLabel({ children, id, className }: { children: ReactNode; id?: string; className?: string }) {
+  return (
+    <h3 id={id} className={cn("text-xs font-medium text-muted-foreground", className)}>
+      {children}
+    </h3>
   );
 }

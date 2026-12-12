@@ -1,35 +1,46 @@
 "use client";
 
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useId, useRef, type ReactNode } from "react";
+import { EvidenceItem } from "@/components/kit/panel/evidence-item";
+import { Quote as QuoteBlock } from "@/components/kit/panel/quote";
+import { Tag } from "@/components/kit/panel/tag";
 import { useLocale } from "@/components/locale";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import type { Dictionary } from "@/lib/i18n/fr";
 import { DICTIONARIES } from "@/lib/i18n/locale";
-import { useThemeDetail } from "@/lib/objects";
-import type { Quote, Theme } from "@/lib/product";
+import { formatKey } from "@/lib/keys";
+import { themeMetaBadges } from "@/lib/object-panels";
+import { useRequestDetail, useThemeDetail } from "@/lib/objects";
+import { CHANNELS, type BugTriage, type Quote, type Theme } from "@/lib/product";
 import { cn } from "@/lib/utils";
 import { Sparkline } from "../analyse/sparkline";
-import { ThemeBadges, ThemeCounts, triageOf } from "../analyse/theme-list";
-import { AiBlock, AiChip } from "./ai";
+import { ChannelIcon } from "../flux/channel-icon";
+import { AiBlock } from "./ai";
 import { RequestEditMenu } from "./analysis-edit";
 import { useTriage } from "./bug-triage";
 import { useRequests } from "./catalog";
-import { ChangeHistory } from "./changes";
 import { ErrorNote } from "./error-note";
 import { EvidenceLink } from "./evidence-panel";
-import { FeedbackList, FeedbackRef, QuoteList, useOpenPanel } from "./feedback-sheet";
+import { RequestRoute } from "./feedback-route";
+import { FeedbackList, FeedbackRef, useOpenPanel } from "./feedback-sheet";
+import { LiveText, phaseClass, useLiveList, useLiveRow } from "./live/live-text";
 import { PanelChip } from "./object-chip";
+import { FlaggedCallout, ObjectDetails, ObjectPanelSkeleton, ReneWrote } from "./object-panel-parts";
 import { RequestBacklogState, RequestKindBadge } from "./request-detail";
 import { SignalBadge } from "./status";
-import { SectionLabel } from "./text";
+import { Num, SectionLabel } from "./text";
+
+/** A theme's tone sides, as its card counts them. */
+const SENTIMENT_SIDES = ["negative", "neutral", "positive", "unknown"] as const;
 
 /*
- * A theme in the side panel (TU.6), condensed from its page (/analyse/themes/[id]): what the customers say, grouped by code
- * and named by René. In reading order: its name and summary (the model's, violet, with the
- * run that named it), the user problem, its figures (all counted by the API), the requests it led to (each opening in
- * the panel), its quotes, the feedback flagged as instructions to an AI, then every feedback of the theme. The pieces
- * shared with the page (its request, its flagged feedback) live here.
+ * A theme in the side panel (TU.6), in the feedback panel's direction (design-2/object-panels/spec.md): what the
+ * customers say, grouped by code and named by René. Top to bottom, under the header (its name, René's): one meta line
+ * of its figures (all counted by the API: its weeks, feedback, accounts, channels, tone; its rise), the flag as a calm
+ * callout naming the feedback that spoke to the AI, René's summary and user problems under his state line, the
+ * requests it led to as cards (each with its rank or bug lane and its backlog, by code), its quotes, every feedback
+ * of the theme, and « Détails », folded (the change history). The pieces its page (/analyse/themes/[id]) shares live
+ * here too: its requests, its user problems, its flagged feedback.
  */
 
 export function ThemePanel({ id, focus }: { id: number; focus: "feedback" | null }) {
@@ -37,54 +48,209 @@ export function ThemePanel({ id, focus }: { id: number; focus: "feedback" | null
   const t = DICTIONARIES[locale];
   const query = useThemeDetail(id);
   const theme = query.data;
-  const triage = useTriage();
   const list = useRef<HTMLDivElement>(null);
   const ready = query.isSuccess;
   useEffect(() => {
     if (ready && focus === "feedback") list.current?.scrollIntoView({ block: "start" });
   }, [ready, focus]);
 
-  if (query.isPending) return <Skeleton className="h-96 w-full rounded-lg" />;
+  if (query.isPending) return <ObjectPanelSkeleton cards={3} />;
   if (query.isError || !theme) {
     return <ErrorNote error={query.error ?? new Error("no theme")} byStatus={{ 404: t.objects.theme.notFound }} />;
   }
-  const bug = triageOf(theme, triage);
   return (
-    <div className="flex flex-col gap-7">
-      <div className="flex flex-col gap-4">
-        <header className="flex flex-col gap-2">
-          {/* Named and summarised by the model (name_themes), French in both locales; the name is the panel's title. */}
-          <AiBlock>
-            <p className="text-sm text-muted-foreground">{theme.summary}</p>
-          </AiBlock>
-          <AiChip by={theme.generated_by} showRun className="w-fit" />
-        </header>
-      </div>
-
-      <section aria-labelledby="panel-theme-problem" className="flex flex-col gap-2">
-        <SectionLabel id="panel-theme-problem">{t.objects.theme.problem(theme.user_problems.length)}</SectionLabel>
-        <UserProblems problems={theme.user_problems} className="text-sm" />
-      </section>
-
-      <section aria-labelledby="panel-theme-facts" className="flex flex-col gap-3 rounded-lg border p-4">
-        <div className="flex items-start justify-between gap-3">
-          <SectionLabel id="panel-theme-facts">{t.objects.theme.facts}</SectionLabel>
-          <Sparkline weeks={theme.trend.weeks} spike={theme.trend.spike} label={t.themes.weeks(theme.trend.weeks)} />
-        </div>
-        <div className="flex flex-wrap items-center gap-1.5">
-          <ThemeBadges theme={theme} bug={bug} t={t} />
-        </div>
-        <ThemeCounts theme={theme} t={t} />
-      </section>
-
-      <ThemeRequest theme={theme} t={t} framed={false} />
-      {theme.quotes.length > 0 && <QuoteList quotes={theme.quotes} t={t} />}
-      {theme.flagged.length > 0 && <Flagged flagged={theme.flagged} t={t} />}
+    <div className="flex flex-col gap-6">
+      <ThemeMeta theme={theme} t={t} />
+      <FlaggedCallout of="theme" ids={theme.flagged.map((q) => q.feedback_id)} t={t} />
+      {/* Named and summarised by the model (name_themes), French in both locales; the name is the panel's title. */}
+      <ReneWrote by={theme.generated_by} t={t}>
+        <p className="text-sm leading-relaxed">
+          <LiveText live={{ target: formatKey("theme", theme.id), field: "summary" }} text={theme.summary} />
+        </p>
+        {theme.user_problems.length > 0 && (
+          <div className="flex flex-col gap-1 pt-1">
+            <p className="text-xs font-medium text-muted-foreground" lang={undefined}>
+              {t.objects.theme.problem(theme.user_problems.length)}
+            </p>
+            {theme.user_problems.length === 1 ? (
+              <p className="text-sm leading-relaxed">{theme.user_problems[0]}</p>
+            ) : (
+              <ul className="flex list-disc flex-col gap-1 pl-5 text-sm leading-relaxed marker:text-muted-foreground">
+                {theme.user_problems.map((problem, i) => (
+                  <li key={i}>{problem}</li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+      </ReneWrote>
+      <ThemeRequestCards theme={theme} t={t} />
+      {theme.quotes.length > 0 && <ThemeQuotes quotes={theme.quotes} t={t} />}
       <div ref={list} className="scroll-mt-4">
         <FeedbackList filter={{ theme: theme.id }} locale={locale} t={t} id="panel-theme-feedback" />
       </div>
-      <ChangeHistory type="theme" id={theme.id} framed={false} />
+      <ObjectDetails type="theme" id={theme.id} t={t} />
     </div>
+  );
+}
+
+/**
+ * The theme's figures as one meta line, no box (the API's counts): its last 8 weeks, its feedback and accounts, its
+ * channels, the tone of its feedback; then « En hausse » with its two numbers when it rises. Its bug's severity and its
+ * feature's backlog state are on its request cards, its flagged count in the callout: not said twice.
+ */
+function ThemeMeta({ theme, t }: { theme: Theme; t: Dictionary }) {
+  const sides = SENTIMENT_SIDES.filter((side) => theme.sentiment[side] > 0);
+  return (
+    <div className="flex flex-col gap-1.5">
+      <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted-foreground">
+        <Sparkline weeks={theme.trend.weeks} spike={theme.trend.spike} label={t.themes.weeks(theme.trend.weeks)} />
+        <span className="font-medium text-foreground tabular-nums">{t.themes.volume(theme.size, theme.accounts)}</span>
+        <span aria-hidden>·</span>
+        {CHANNELS.filter((c) => theme.channels[c]).map((c) => (
+          <span key={c} title={t.common.channels[c]} className="inline-flex items-center gap-1">
+            <ChannelIcon channel={c} />
+            <span className="sr-only">{t.common.channels[c]}</span>
+            <Num>{theme.channels[c]}</Num>
+          </span>
+        ))}
+        {sides.length > 0 && (
+          <>
+            <span aria-hidden>·</span>
+            <span title={t.themes.toneHint} className="inline-flex flex-wrap gap-x-1.5">
+              {sides.map((side) => (
+                <span key={side}>
+                  <Num>{theme.sentiment[side]}</Num>{" "}
+                  {theme.sentiment[side] > 1 ? t.themes.sentiment.sidesMany[side] : t.themes.sentiment.sides[side]}
+                </span>
+              ))}
+            </span>
+          </>
+        )}
+      </p>
+      {themeMetaBadges(theme).includes("rising") && (
+        <p className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+          <Tag tone="attention">{t.themes.rising}</Tag>
+          <span className="tabular-nums">{t.themes.risingDetail(theme.trend.recent, theme.trend.previous)}</span>
+        </p>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The requests the theme led to, as cards (R-B, the feedback panel's need cards): the request's chip (its key and
+ * René's title, opening it in the panel), its kind or a bug's severity, « n retours à l'appui » (its evidence in the
+ * panel) and its edits (⋯); under it, by code, its rank and RICE or its place in the « Bugs » lane, then the backlog.
+ */
+function ThemeRequestCards({ theme, t }: { theme: Theme; t: Dictionary }) {
+  const triage = useTriage();
+  // A live change's cards: a request merged away fades out at its place, a new one fades in; a changed one lights up.
+  const cards = useLiveList(theme.requests, requestKey);
+  if (cards.length === 0) return <p className="text-sm text-muted-foreground">{t.themes.noRequest}</p>;
+  return (
+    <ul aria-label={t.objects.theme.request(theme.requests.length)} className="flex flex-col gap-2">
+      {cards.map(({ key, item: request, phase }) => (
+        <LiveRow key={key} target={key} className={phaseClass(phase)}>
+          <ThemeRequestCard request={request} themeId={theme.id} bug={triage?.get(request.id)} t={t} />
+        </LiveRow>
+      ))}
+    </ul>
+  );
+}
+
+const requestKey = (request: { id: number }) => formatKey("request", request.id);
+
+/** A list item that lights up when its object changes live (`useLiveRow`). */
+function LiveRow({ target, className, children }: { target: string; className?: string; children: ReactNode }) {
+  const changed = useLiveRow(target);
+  return <li className={cn("rounded-lg", changed, className)}>{children}</li>;
+}
+
+function ThemeRequestCard({
+  request,
+  themeId,
+  bug,
+  t,
+}: {
+  request: Theme["requests"][number];
+  themeId: number;
+  bug: BugTriage | undefined;
+  t: Dictionary;
+}) {
+  const locale = useLocale();
+  const detail = useRequestDetail(request.id);
+  return (
+    <EvidenceItem
+      statement={
+        <span className="flex min-w-0 items-center gap-2">
+          <PanelChip type="request" id={request.id} fallback={request.title} className="max-w-full min-w-0 shrink" />
+          {/* Merge, move to another theme, « Pas une demande » (ADR-065), without leaving the theme. */}
+          <RequestEditMenu
+            request={{ id: request.id, title: request.title, theme_id: themeId }}
+            t={t}
+            icon
+            className="ml-auto size-6 text-muted-foreground"
+          />
+        </span>
+      }
+      where={
+        <>
+          {/* A bug's severity opens its route line (« Bug · S1 · n° 1 de la voie « Bugs » »): not said twice. */}
+          {request.kind === "bug" ? (
+            !bug && <Tag tone="neutral">{t.catalogue.bug}</Tag>
+          ) : (
+            <Tag tone="neutral">{t.catalogue.feature}</Tag>
+          )}
+          {detail.data && (
+            <EvidenceLink
+              requestId={request.id}
+              count={detail.data.evidence_count}
+              title={request.title}
+              className="ml-auto text-xs font-normal text-muted-foreground"
+            />
+          )}
+        </>
+      }
+    >
+      <RequestRoute id={request.id} backlog={undefined} locale={locale} t={t} />
+    </EvidenceItem>
+  );
+}
+
+/**
+ * « Les plus représentatifs »: the theme's three quotes closest to its centre, in the kit's quote style (the customers'
+ * words, neutral, in « »), each with its feedback's key (it opens in the panel), channel and segment.
+ */
+function ThemeQuotes({ quotes, t }: { quotes: readonly Quote[]; t: Dictionary }) {
+  const id = useId();
+  return (
+    <section aria-labelledby={id} className="flex flex-col gap-2">
+      <div className="flex flex-col gap-0.5 text-xs text-muted-foreground">
+        <p id={id} className="font-medium">
+          {t.themes.quotes}
+        </p>
+        <p>{t.themes.quotesHint(quotes.length)}</p>
+      </div>
+      <ul className="flex flex-col gap-3">
+        {quotes.map((q) => (
+          <li key={q.feedback_id}>
+            <QuoteBlock
+              lang="fr"
+              cite={
+                <>
+                  <FeedbackRef id={q.feedback_id} />
+                  {t.common.channels[q.channel]}
+                  {q.segment && ` · ${t.common.segments[q.segment]}`}
+                </>
+              }
+            >
+              «&nbsp;{q.text}&nbsp;»
+            </QuoteBlock>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

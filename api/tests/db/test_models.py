@@ -67,6 +67,7 @@ SECTION_5 = {
     "activity_event",
     "eval_run",
     "feedback_claim",
+    "feedback_seen",  # Flux as the PO's inbox: who opened which feedback (0036)
     "provider",
     "provider_secret",
     "model",
@@ -92,6 +93,12 @@ def foreign_keys(table: str) -> set[tuple[str, str]]:
 
 def test_the_tables_are_exactly_those_of_section_5() -> None:
     assert set(TABLES) == SECTION_5
+
+
+def test_a_seen_mark_is_one_person_s_on_one_feedback_and_goes_with_it() -> None:
+    assert {c.name for c in TABLES["feedback_seen"].primary_key} == {"person", "feedback_id"}
+    assert foreign_keys("feedback_seen") == {("feedback_id", "feedback.id")}
+    assert "ON DELETE CASCADE" in ddl("feedback_seen")
 
 
 def test_a_call_belongs_to_its_run_and_its_instructions_are_stored_once() -> None:

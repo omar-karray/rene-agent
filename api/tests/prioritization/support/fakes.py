@@ -9,14 +9,15 @@ signatures.
   are written through the change log: `tests/changes/support/fakes.py`).
 - `MemoryRunStore`: run ids from 1, their stats kept; `previous_positions` reads the plan positions a run kept
   in its stats, as the SQL store reads the `run` rows.
+- `MemoryBugStates`: each bug's status and latest sheet, as a test sets them; the asked ids only.
 """
 
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
 
-from app.prioritization.context import positions_of
+from app.prioritization.context import BugState, positions_of
 from app.prioritization.evidence.model import RequestSource
 from app.prioritization.judging.store import Judgment, StoredJudgment
 from app.prioritization.overrides.model import Override
@@ -114,3 +115,13 @@ class MemoryBugDecisions:
 
     async def decisions(self) -> BugDecisions:
         return self.given
+
+
+@dataclass
+class MemoryBugStates:
+    """The plan's bugs view states a test sets (rev 2, Priorisation): by request id."""
+
+    given: Mapping[int, BugState] = field(default_factory=dict)
+
+    async def states(self, request_ids: Collection[int]) -> dict[int, BugState]:
+        return {rid: state for rid, state in self.given.items() if rid in request_ids}

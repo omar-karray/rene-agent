@@ -78,16 +78,6 @@ export function EffortSourceTag({ source, t }: { source: EffortSource; t: Dictio
   );
 }
 
-/** The violet dot of a request René proposes to change, waiting for the PO in the chat. */
-export function ProposalDot({ t }: { t: Dictionary }) {
-  return (
-    <span title={t.plan.proposal} className="inline-flex items-center">
-      <span className="size-2 rounded-full bg-ai" aria-hidden />
-      <span className="sr-only">{t.plan.proposal}</span>
-    </span>
-  );
-}
-
 /** A request's flags, as badges: pressure and a suspicious message set aside call for attention, the rest neutral. */
 export function PlanFlags({ item, t }: { item: Pick<FeatureItem, "flags" | "relayed_by_staff">; t: Dictionary }) {
   const relayed = (item.relayed_by_staff ?? []).length > 0;

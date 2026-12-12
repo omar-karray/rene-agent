@@ -25,6 +25,7 @@ from app.bugs.store import SentSheet, SheetRecord, SheetRow
 from app.connectors.plane import Priority
 from app.core.llm import LLMRouter
 from app.core.redaction import Names, Pseudonymizer, StaticNames
+from app.domain.vocabulary import Severity
 from app.screens.provenance import RunRow
 from app.stories.basis.model import DraftNeed, NeedCandidate, RequestForDraft
 from app.stories.model import NeedRef
@@ -118,6 +119,7 @@ class MemorySheetStore:
         self.stats: dict[int, dict[str, Any]] = {}
         self.events: list[tuple[str, int, dict[str, Any]]] = []
         self.gone: set[int] = set()  # requests deleted after their sheet
+        self.po_severity: dict[int, Severity] = {}  # the PO's override, by request (`request.po_severity`)
 
     async def create_sheet(
         self, request_id: int, thread_id: str, sheet: dict[str, Any], *, drafted_run_id: int
@@ -199,19 +201,23 @@ class MemorySheetStore:
             key=lambda r: r.id,
         )
 
-    async def sheets_of(self, request_id: int) -> list[SheetRow]:
+    async def sheets_of(self, request_id: int | None = None) -> list[SheetRow]:
         return [
             SheetRow(
                 id=r.id,
-                request_id=request_id,
+                request_id=r.request_id,
                 thread_id=r.thread_id,
                 title=str(r.sheet.get("title", "")),
                 status=r.status,
                 plane_issue_id=r.plane_issue_id,
                 push_error=r.push_error,
+                drafted_at=None if (run := self.runs.get(r.drafted_run_id or 0)) is None else run.started_at,
+                severity=r.sheet.get("severity"),
+                severity_po=self.po_severity.get(r.request_id),
+                accounts=len(r.sheet.get("accounts") or ()),
             )
             for r in reversed(self._live())
-            if r.request_id == request_id
+            if r.request_id is not None and (request_id is None or r.request_id == request_id)
         ]
 
     async def sent(self) -> list[SentSheet]:
