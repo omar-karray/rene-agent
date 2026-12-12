@@ -31,6 +31,7 @@ from app.screens.feed import AccountRow, Cursor, FeedCount, FeedFilters, FeedRow
 from app.screens.feedback import FeedbackRow, RequestLink, ThemeLink
 from app.screens.requests import RequestDetail, feature_priority
 from app.screens.triage import TriageView
+from app.stories.model import Criterion, UserStory
 from app.stories.store import Status, StoryRow
 from tests.assistant.support.plans import PLAN, plan_for, preview_for
 
@@ -509,13 +510,36 @@ def card(story_id: int = 7, request_id: int = 12, *, waiting: bool = True) -> St
     )
 
 
+def words(title: str = "Se connecter avec le SSO de l'entreprise") -> UserStory:
+    """A story's words, as a draft holds them: two criteria, the evidence code set."""
+    return UserStory(
+        title=title,
+        persona_id="dsi",
+        as_a="DSI d'une entreprise cliente",
+        i_want="que mes équipes se connectent avec le SSO de l'entreprise",
+        so_that="je gère les accès en un seul endroit",
+        acceptance_criteria=(
+            Criterion(
+                given="un compte relié au SSO",
+                when="la personne se connecte",
+                then="elle entre sans mot de passe",
+            ),
+            Criterion(given="un compte désactivé", when="la personne se connecte", then="l'accès est refusé"),
+        ),
+        evidence_ids=("102",),
+    )
+
+
 class FakeDrafts:
-    """`StoryDrafts` in memory: a waiting draft per request, and the drafts started."""
+    """`StoryDrafts` in memory: a waiting draft per request, the drafts started (`another`: those asked beside
+    a waiting one), and each story's words."""
 
     def __init__(self, waiting: dict[int, StoryCard] | None = None) -> None:
         self.waiting_cards = dict(waiting or {})
         self.started: list[int] = []
+        self.another: list[int] = []
         self.cards: dict[int, StoryCard] = {c.story_id: c for c in self.waiting_cards.values()}
+        self.texts: dict[int, UserStory] = {c.story_id: words(c.title) for c in self.waiting_cards.values()}
 
     async def waiting(self, request_id: int) -> list[StoryCard]:
         found = self.waiting_cards.get(request_id)
@@ -523,13 +547,19 @@ class FakeDrafts:
 
     async def draft(self, request_id: int, on_step: OnStep, *, another: bool = False) -> StoryCard:
         self.started.append(request_id)
+        if another:
+            self.another.append(request_id)
         await on_step("draft")
         drafted = card(story_id=20 + len(self.started), request_id=request_id)
         self.cards[drafted.story_id] = drafted
+        self.texts[drafted.story_id] = words(drafted.title)
         return drafted
 
     async def card(self, story_id: int) -> StoryCard | None:
         return self.cards.get(story_id)
+
+    async def words(self, story_id: int) -> UserStory | None:
+        return self.texts.get(story_id) if story_id in self.cards else None
 
 
 def env(data: FakeData | None = None, drafts: FakeDrafts | None = None, **turn: Any) -> ToolEnv:

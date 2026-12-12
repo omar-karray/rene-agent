@@ -41,7 +41,7 @@ from app.prioritization.rules.capacity import Horizon
 from app.prioritization.rules.factors import PriorityRules, RequestScore
 from app.prioritization.rules.plan import Move, Plan, PlannedFeature, SprintPin
 from app.prioritization.rules.scoring import MoSCoW
-from app.prioritization.rules.triage import Triage, triage
+from app.prioritization.rules.triage import NO_DECISIONS, Triage, bug_lane, triage
 from app.prioritization.views import (
     BudgetView,
     BugItem,
@@ -214,9 +214,10 @@ async def read_inputs(context: PrioritizationContext) -> PlanInputs:
         sources=sources,
         stored=await context.judgments.latest(),
         overrides=await context.overrides.current(),
-        triages={
-            rid: triage(reports.get(rid, []), rules, now) for rid, s in sources.items() if s.kind == "bug"
-        },
+        triages=bug_lane(
+            {rid: triage(reports.get(rid, []), rules, now) for rid, s in sources.items() if s.kind == "bug"},
+            await context.bugs.decisions() if context.bugs is not None else NO_DECISIONS,
+        ),
     )
 
 

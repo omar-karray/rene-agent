@@ -24,6 +24,10 @@ loads. `unclear`, a question, a read that does not hold: nothing loads. A base a
 a feedback out of the analysis or back in) loads nothing either: it is bound in every turn (ADR-112).
 **Unload** (`end_skill`, L6.3): on an event the skill declares (`Skill.ends_on`), never while pinned. No
 other rule leaves a skill: the PO's « Quitter », or another skill loaded.
+**A skill's own lines** (rev 2 layer 4b, map §1.5): on a subject, the skill's `entry_line` (« Je passe en mode
+Story, pour REQ-12. »); on an end event, its `end_lines` line (« La story est envoyée (CAD-4) : je quitte le
+mode Story. »); the change carries the `subject`, the event (`ended_on`) and its `ref` so the chat writes the
+same line in either language.
 **Pinned never refuses work** (L6.4): the pin stops the switch only. The turn runs in the pinned skill, whose
 binding keeps the base proposals (ADR-112), so a base action still runs; René says he stays.
 """
@@ -46,6 +50,7 @@ Reason = Literal["start", "auto", "end", "leave", "pin"]
 SWITCH_LINE = "Je passe en mode {mode}."
 STAY_LINE = "Je reste en {mode} (épinglée)."
 END_LINE = "Je quitte le mode {mode}."
+OWN_LINE_FIELDS = ("subject", "ended_on", "ref")  # what a skill's own line adds to a change (rev 2 layer 4b)
 
 
 class SkillChange(BaseModel):
@@ -61,14 +66,21 @@ class SkillChange(BaseModel):
     # the skill the change leaves: set on an end and on René's switch from another skill, else None (the web
     # names it without guessing: an end's `name` is None)
     left: str | None = None
+    subject: str | None = None  # the key the skill loads for (« REQ-12 »), when its own entry line names it
+    ended_on: EndEvent | None = None  # the end event, on an end (`reason: end`)
+    ref: str | None = None  # the key that end names (a sent story's Plane item, « CAD-4 »)
 
     def event(self) -> dict[str, Any]:
         """The live event (`type: skill`); the hub adds its `seq` and `run_id`."""
-        return {"type": "skill", **self.model_dump()}
+        return {"type": "skill", **self._shown()}
 
     def entry(self, turn: int, at: str) -> dict[str, Any]:
         """The thread's entry, at its place among the turn's messages, for a reload."""
-        return {"kind": "skill", "turn": turn, "at": at, **self.model_dump()}
+        return {"kind": "skill", "turn": turn, "at": at, **self._shown()}
+
+    def _shown(self) -> dict[str, Any]:
+        """The change as the chat reads it: a skill's own line's fields only when it has them."""
+        return self.model_dump(exclude={k for k in OWN_LINE_FIELDS if getattr(self, k) is None})
 
     def note(self) -> str | None:
         """What the model is told of René's change, as a trusted note of the turn; None for the PO's own (its
@@ -112,28 +124,40 @@ def skill_to_load(
     return found[0] if len(found) == 1 else None
 
 
-def load_skill(focus: Focus, wanted: Skill | None) -> tuple[Focus, SkillChange | None]:
-    """René's switch to the skill the action loads (`skill_to_load`): the focus in it and his line; pinned in
-    another, no switch and his line says he stays; nothing to load, or the skill already active: no change."""
+def load_skill(
+    focus: Focus, wanted: Skill | None, subject: str | None = None
+) -> tuple[Focus, SkillChange | None]:
+    """René's switch to the skill the action loads (`skill_to_load`): the focus in it and his line (the
+    skill's own on its `subject`, a key, when it has one); pinned in another, no switch and his line says he
+    stays; nothing to load, or the skill already active: no change."""
     if wanted is None or wanted.name == focus.skill:
         return focus, None
     current = skill_named(focus.skill)
     if focus.pinned and current is not None:
         line = STAY_LINE.format(mode=current.mode)
         return focus, SkillChange(name=current.name, pinned=True, by="rene", reason="auto", line=line)
-    line = SWITCH_LINE.format(mode=wanted.mode)
+    on = subject if wanted.entry_line is not None else None
+    line = SWITCH_LINE.format(mode=wanted.mode) if on is None else entry_line(wanted, on)
     return focus.in_skill(wanted.name), SkillChange(
-        name=wanted.name, pinned=False, by="rene", reason="auto", line=line, left=focus.skill
+        name=wanted.name, pinned=False, by="rene", reason="auto", line=line, left=focus.skill, subject=on
     )
 
 
-def end_skill(focus: Focus, event: EndEvent) -> tuple[Focus, SkillChange | None]:
-    """The active skill left on one of its own end events, with René's line; pinned, or an event it does not
-    declare: no change."""
+def entry_line(skill: Skill, subject: str) -> str:
+    """The skill's own entry line on `subject` (a key); its generic one when it has none."""
+    if skill.entry_line is None:
+        return SWITCH_LINE.format(mode=skill.mode)
+    return skill.entry_line.format(mode=skill.mode, sujet=subject)
+
+
+def end_skill(focus: Focus, event: EndEvent, ref: str | None = None) -> tuple[Focus, SkillChange | None]:
+    """The active skill left on one of its own end events, with René's line (the skill's own for that event,
+    naming `ref` when the end names a key); pinned, or an event it does not declare: no change."""
     skill = skill_named(focus.skill)
     if skill is None or event not in skill.ends_on or focus.pinned:
         return focus, None
-    line = END_LINE.format(mode=skill.mode)
+    own = skill.end_line(event)
+    line = END_LINE.format(mode=skill.mode) if own is None else own.format(mode=skill.mode, ref=ref or "")
     return focus.in_skill(None), SkillChange(
-        name=None, pinned=False, by="rene", reason="end", line=line, left=skill.name
+        name=None, pinned=False, by="rene", reason="end", line=line, left=skill.name, ended_on=event, ref=ref
     )

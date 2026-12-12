@@ -45,7 +45,7 @@ def story_env(drafts: FakeDrafts | None = None, **turn: Any) -> ToolEnv:
 
 def test_a_request_with_no_need_to_show_is_a_french_refusal() -> None:
     class Bare(FakeDrafts):
-        async def draft(self, request_id: int, on_step: Any) -> Any:
+        async def draft(self, request_id: int, on_step: Any, *, another: bool = False) -> Any:
             raise NoNeedToShow(request_id)
 
     tool_env = ToolEnv(data=FakeData(), drafts=Bare(), writable={"request": frozenset({11})})
@@ -121,19 +121,17 @@ def test_a_oui_after_rene_s_offer_drafts_that_request_s_story() -> None:
         tool_call("draft_story", request="REQ-12"),
         STOP,
         answer_json("Voulez-vous un brouillon de story pour [SSO SAML](REQ-12) ?"),
-        read_as("question"),
-        tool_call("draft_story", request="REQ-12"),
-        STOP,
-        answer_json("Le brouillon attend votre validation."),
         drafts=drafts,
     )
     chat.ask("Qu'en est-il de la demande 12 ?", selected(12))
     offered = [e for e in chat.events if e["type"] == "tool_result" and e.get("error")]
     assert "propose-lui en une phrase de rédiger un brouillon de story pour REQ-12" in offered[0]["error"]
     assert drafts.started == []
-    chat.ask("oui", selected(12))
-    assert drafts.started == [12]
-    assert "la PO a confirmé le brouillon de story proposé pour REQ-12" in chat.screen_seen(5)
+    calls = len(chat.model.seen)
+    chat.ask("oui", selected(12))  # code's own call: no read of the intent, no model round (rev 2 L5.1)
+    assert drafts.started == [12] and len(chat.model.seen) == calls
+    drafted = [e for e in chat.events if e["type"] == "tool_call" and e["name"] == "draft_story"]
+    assert drafted[-1]["args"] == {"request": 12, "autre": False} and drafted[-1]["auto"] is True
 
 
 def test_on_oui_the_offered_request_is_drafted_though_the_model_types_another_key() -> None:

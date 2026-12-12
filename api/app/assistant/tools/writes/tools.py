@@ -10,12 +10,14 @@ operation of `changes/ops/`, written through the one proposal path (`writes/prop
   (`graph/binding.py`, ADR-112 amended).
 - `SKILL_TOOLS`, the proposals a skill adds (its `tools` list, `skills/*/SKILL.md`), never bound outside one:
   merge, move and delete (requests and themes), a new theme, a need corrected, a bug's status, severity or
-  kind (« Organiser les demandes »); a need corrected (« Analyser les retours »).
+  kind (« Organiser les demandes »); a need corrected (« Analyser les retours »); a story edited, rejected
+  or deleted (« Rédiger les stories », `writes/story_cards.py`, rev 2 layer 4b).
 
 Descriptions are French, short, and say when to use the tool; their examples are invented.
 """
 
 from app.assistant.tools.tool import Tool
+from app.assistant.tools.writes.bug_sheet import DraftBugSheetArgs, draft_bug_sheet
 from app.assistant.tools.writes.bugs import ProposeBugChangeArgs, propose_bug_change
 from app.assistant.tools.writes.create import ProposeCreateArgs, propose_create
 from app.assistant.tools.writes.feedback import ProposeFeedbackChangeArgs, propose_feedback_change
@@ -33,6 +35,13 @@ from app.assistant.tools.writes.organise import (
 from app.assistant.tools.writes.place import ProposePlaceArgs, propose_place
 from app.assistant.tools.writes.priority import ProposePriorityArgs, propose_priority
 from app.assistant.tools.writes.rename import ProposeRenameArgs, propose_rename
+from app.assistant.tools.writes.story_cards import (
+    ProposeStoryEditArgs,
+    StoryArgs,
+    propose_story_delete,
+    propose_story_edit,
+    propose_story_reject,
+)
 from app.core.llm import ToolSpec
 
 DECIDES = "Rien ne change sans la décision de la PO, sur sa carte."
@@ -174,6 +183,55 @@ SKILL_TOOLS: dict[str, Tool] = {
             ),
             propose_bug_change,
             returns=None,
+        ),
+        # ── « Rédiger les stories » (rev 2 layer 4b, plan L5.3, L5.4): René's cards on a story ──────────────
+        Tool(
+            ToolSpec(
+                "propose_story_edit",
+                "Propose à la PO de modifier une story qui attend sa validation (US-<n>) : donne seulement "
+                "ce qui change (titre, en_tant_que, je_veux, afin_que, criteres complets, hors_perimetre, "
+                "dependances, questions) ; la persona et les preuves restent celles du code. La carte montre "
+                f"l'avant et l'après. {DECIDES} Quand la PO dit « change le titre », « réduis à trois "
+                "critères », « ajoute un critère sur … ».",
+                ProposeStoryEditArgs,
+            ),
+            propose_story_edit,
+            returns=None,  # acted on: the focus does not move
+        ),
+        Tool(
+            ToolSpec(
+                "propose_story_reject",
+                "Propose à la PO de rejeter une story qui attend sa validation (US-<n>) : rien ne part dans "
+                f"Plane. {DECIDES} Quand la PO ne veut pas de cette story (« je ne la valide pas »).",
+                StoryArgs,
+            ),
+            propose_story_reject,
+            returns=None,
+        ),
+        Tool(
+            ToolSpec(
+                "propose_story_delete",
+                "Propose à la PO de supprimer un brouillon ou une story rejetée (US-<n>) ; « Annuler » la "
+                f"remet. Jamais une story envoyée dans Plane. {DECIDES} Quand la PO veut se débarrasser d'un "
+                "brouillon (« supprime-le », « c'est un doublon »).",
+                StoryArgs,
+            ),
+            propose_story_delete,
+            returns=None,
+        ),
+        # Rev 2 layer 4b, lane B (LB.2): a bug's sheet, drafted for the PO's card; the send is the PO's click.
+        Tool(
+            ToolSpec(
+                "draft_bug_sheet",
+                "Rédige la fiche d'un bug REQ-<n> (ou rend celle qui attend déjà) : titre, impact, "
+                "étapes pour reproduire tirées des mots exacts des clients, attendu et constaté ; la "
+                "gravité et les comptes sont ceux du code. Elle attend la validation de la PO : rien ne "
+                "part dans Plane sans son clic sur la fiche. Quand la PO demande la fiche d'un bug ; "
+                "jamais pour une fonctionnalité (draft_story).",
+                DraftBugSheetArgs,
+            ),
+            draft_bug_sheet,
+            returns=None,  # its card is the sheet; the focus stays on the bug
         ),
     )
 }

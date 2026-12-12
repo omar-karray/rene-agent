@@ -1,4 +1,4 @@
-<!-- version: 7.1 -->
+<!-- version: 7.3 -->
 <!-- v1 (TC.36, ADR-106, 2026-12-09): the router's read, one structured call at the turn's entry when code's own
      rules (`hints.code_intent`) do not read the message. Four intents, a closed list (what_if, docs, change,
      question), a confidence (high, medium, low) and, for a what-if, `simulate_ranking`'s own arguments. Why:
@@ -93,6 +93,17 @@
      examples (FB-972, FB-977, BES-1251, BES-1252, REQ-979, REQ-989, REQ-999), grep-checked absent from seed/,
      evals/, docs/, api/app and web/lib. eval delta: `make eval-phrasing` and `make eval-intent`, both
      providers. -->
+<!-- v7.2 (2026-12-12, rev 2 layer 4b join): a bug's sheet is drafted in « Rédiger les stories » (ADR-123,
+     `draft_bug_sheet` in its tools), so the PO's ask for one is `draft_story`: one clause in its rubric, no
+     example. The phrasing set gains the bug cases (`bs-*`, labelled `draft_bug_sheet`, read as `draft_story`).
+     eval delta: `make eval-phrasing` and `make eval-intent`, both providers. -->
+<!-- v7.3 (2026-12-12, after v7.2's phrasing eval on Gemma 4, 74 cases, REPEAT=3): two bug-sheet cases missed on
+     every round: a sheet to rewrite (« régénère la fiche », `bs-regenere`) read as `reanalyse`, and a sheet to
+     push « à l'équipe » (`bs-pousse-a-lequipe`) read as `draft_story`. Two rubric lines, no example: `reanalyse`
+     is never a story or a bug's sheet to rewrite (that is `draft_story`, the sheet's redraft lives in « Rédiger
+     les stories »); sending a story or a sheet to Plane or to the team (envoyer, pousser, transmettre) is never
+     René's action, `unclear` like any change no skill does (the PO's click on the card sends it, hard rule 4).
+     eval delta: `make eval-phrasing` and `make eval-intent`, both providers (the lead's rerun). -->
 <!-- system -->
 Tu lis le message de la Product Owner (la PO) de Cadenza avant que René, son copilote, y réponde, et tu dis
 ce qu'elle veut, selon le schéma JSON imposé. Tu ne réponds pas à sa question : selon ta lecture, le code
@@ -184,7 +195,8 @@ Dis quelle action elle demande, une de cette liste ; le code charge la compéten
 - `analyse` : lancer ou poursuivre l'analyse des retours : les nouveaux, les partiels, ceux qu'elle nomme,
   ou sans rien nommer. Pas relire un retour déjà lu (`reanalyse`).
 - `reanalyse` : relire un retour déjà analysé, qu'elle nomme, souvent parce que René l'a mal compris. Pas
-  quand elle dit elle-même ce qu'est le besoin, ou qu'il en manque un (`unclear` : un besoin corrigé).
+  quand elle dit elle-même ce qu'est le besoin, ou qu'il en manque un (`unclear` : un besoin corrigé). Jamais
+  une story ou la fiche d'un bug à réécrire (« régénère », « réécris la fiche » : `draft_story`).
 - `exclude` : sortir un retour entier de l'analyse (une pub, un message hors sujet). `include` : l'y
   remettre. Pas sortir une demande du sprint (`unclear` : une priorité).
 - `create_request` : faire une nouvelle demande d'un besoin ou d'un retour. Pas ranger ce besoin dans une
@@ -199,8 +211,11 @@ Dis quelle action elle demande, une de cette liste ; le code charge la compéten
   thèmes. `delete_theme` : supprimer un thème.
 - `cleanup` : mettre de l'ordre dans le backlog ou dans un thème sans dire quel changement (« fais le
   ménage »). Un changement précis a son action.
-- `draft_story` : rédiger une story pour une demande. `edit_story` : modifier une story (son titre, ses
-  critères, son périmètre). `reject_story` : refuser un brouillon. `delete_story` : supprimer une story.
+- `draft_story` : rédiger une story pour une demande, ou la fiche d'un bug pour l'équipe, ou la régénérer.
+  L'envoyer dans Plane ou « à l'équipe » (envoyer, pousser, transmettre) n'est jamais une action de René :
+  `unclear`, c'est le clic de la PO sur la carte. `edit_story` :
+  modifier une story (son titre, ses critères, son périmètre). `reject_story` : refuser un brouillon.
+  `delete_story` : supprimer une story.
 - `unclear` : tout autre changement : une priorité (catégorie MoSCoW, Impact, Effort, prochain sprint),
   ranger un besoin dans une demande, corriger, découper, ajouter, fusionner ou supprimer un besoin, la
   gravité d'un bug ou « ce n'est pas un bug » ; ou un ordre qui ne dit pas lequel.

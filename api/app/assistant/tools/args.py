@@ -40,6 +40,7 @@ RequestKey = Annotated[int, BeforeValidator(partial(_key_id, "request")), WithJs
 FeedbackKey = Annotated[
     int, BeforeValidator(partial(_key_id, "feedback")), WithJsonSchema({"type": "string"})
 ]
+StoryKey = Annotated[int, BeforeValidator(partial(_key_id, "story")), WithJsonSchema({"type": "string"})]
 
 
 def request_field(description: str) -> Any:

@@ -1,6 +1,7 @@
 """The reading stage and the `analyze` run it starts (ADR-057), offline: a scripted model, `FakeEmbedder`, the
 in-memory store with the SQL store's semantics."""
 
+from dataclasses import replace
 from typing import Any
 
 import httpx
@@ -10,6 +11,7 @@ from app.analysis.graphs import pipeline, read_feedback
 from app.analysis.graphs.runner import run_analysis
 from app.analysis.reading.select import Selection
 from app.analysis.requests.match import BacklogItem
+from app.bugs.alarm import SeverityNow
 from app.core.embeddings import FakeEmbedder
 from tests.analysis.support.fakes import (
     NOW,
@@ -21,6 +23,7 @@ from tests.analysis.support.fakes import (
     need,
     reading,
 )
+from tests.runtime.test_outcome import FakeSource
 from tests.support.fakes import DownEmbedder
 
 pytestmark = pytest.mark.anyio
@@ -248,3 +251,13 @@ async def test_a_limited_sample_is_stratified_and_recorded() -> None:
     )
     assert report.extracted == 4
     assert runs.runs[1]["stats"]["selection"] == {"ids": [], "limit": 4, "again": False}
+
+
+async def test_an_analysis_that_made_a_bug_s1_keeps_its_alarm_for_its_end_event() -> None:
+    """Rev 2 layer 4b (LB.5): the severities read before the run and after; `db/runs.end_event` tells it."""
+    store, runs = MemoryReadingStore.of(PDF_BUG), MemoryRunStore()
+    before, after = {7: SeverityNow("S2", (1,))}, {7: SeverityNow("S1", (1, 2))}
+    source = FakeSource(severities=[before, after])
+    context = replace(analysis_context(store, ReadingModel(sensible), runs=runs), outcome=source)
+    await run_analysis(context, read_feedback.GRAPH)
+    assert runs.runs[1]["stats"]["alarms"] == [{"request": "REQ-7", "feedback": "FB-2"}]

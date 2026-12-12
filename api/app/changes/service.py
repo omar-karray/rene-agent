@@ -108,6 +108,7 @@ from app.domain.vocabulary import (
     NeedKind,
     ProposalStatus,
 )
+from app.prioritization.overrides.model import Override
 
 THREAD_PROPOSALS = 500  # a bench thread's proposals, far more than a scenario writes
 PROPOSALS_SCANNED = 20  # a thread's recent proposals, looked at for one already waiting with the same content
@@ -347,8 +348,42 @@ def change_event(entry: EntryRow, thread_id: str | None = None) -> NewEvent:
         data["proposal_id"] = entry.proposal_id
     if entry.undoes_id is not None:
         data["undoes_id"] = entry.undoes_id
+    if (told := told_detail(entry)) is not None:
+        data["detail"] = told
     kind: ActivityType = "change.undone" if entry.undoes_id is not None else "change.applied"
     return NewEvent(kind, entry.actor, refs=tuple(entry.targets), data=data, thread_id=thread_id)
+
+
+def told_detail(entry: EntryRow) -> dict[str, object] | None:
+    """What the open chat's « after » line says of a change (rev 2 layer 4b, L7: « C'est fait : REQ-35 est
+    fusionnée dans REQ-34, qui regroupe maintenant 4 besoins. »): the keys, counts, choice and priority codes
+    of its detail, never a title, a need's words or the PO's note (rule 11: the feed carries ids and outcomes
+    only). None when the entry cannot be read (an operation logged before its detail was kept)."""
+    try:
+        d = entry_detail(entry)
+    except (KeyError, StopIteration, ValueError):
+        return None
+    told: dict[str, object] = {
+        "subject": None if d.subject is None else d.subject.key,
+        "source": None if d.source is None else d.source.key,
+        "destination": None if d.destination is None else d.destination.key,
+        "need_feedback": None if d.need is None else d.need.feedback_key,
+        "needs": d.needs,
+        "total": d.total,
+        "requests": d.requests,
+        "members": None if d.members is None else list(d.members),
+        "choice": d.choice,
+        "feedback": d.feedback,
+        "priority_before": _priority(d.override_before),
+        "priority_after": _priority(d.override_after),
+    }
+    kept = {k: v for k, v in told.items() if v is not None}
+    return kept or None
+
+
+def _priority(override: Override | None) -> dict[str, object] | None:
+    """A priority as codes (MoSCoW, impact, effort, the sprint pin), without the PO's note."""
+    return None if override is None else override.model_dump(mode="json", exclude={"note"}, exclude_none=True)
 
 
 def decided_event(

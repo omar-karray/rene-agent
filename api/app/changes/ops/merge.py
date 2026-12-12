@@ -100,6 +100,7 @@ class Merge(Defaults):
             subject=named(absorbed, before[absorbed]),
             destination=named(into, after[into]),
             needs=len(before[absorbed]["needs"]),
+            total=len(after[into]["needs"]),
         )
 
 

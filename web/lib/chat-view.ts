@@ -26,12 +26,70 @@ export function segments(entries: readonly ChatEntry[]): Segment[] {
 }
 
 /**
- * The live « after » lines the thread does not hold yet: once the thread is read again (a reload, another tab, a
- * conversation reopened), a line the stream told is in its entries, at its place, and is not shown twice.
+ * The live « after » lines the thread does not hold yet, and none a card already says: once the thread is read again
+ * (a reload, another tab, a conversation reopened), a line the stream told is in its entries, at its place, and is not
+ * shown twice; a line about what a card of the latest turn shows (its story sent, its sheet rejected, its change
+ * applied, from the card itself) is not shown at all: the card says it, in place (`toldByCard`, layer 4b join).
  */
 export function unheard(live: readonly Heard[], entries: readonly ChatEntry[]): readonly Heard[] {
   const kept = new Set(entries.flatMap((e) => (e.kind === "after" ? [e.heard.id] : [])));
-  return kept.size === 0 ? live : live.filter((h) => !kept.has(h.id));
+  const cards = cardsOf(entries, lastTurn(entries));
+  const shown = live.filter((h) => !kept.has(h.id) && !toldByCard(h, cards));
+  return shown.length === live.length ? live : shown;
+}
+
+/** The thread's entries without a kept « after » line that a card of the turn it follows already says (`unheard`). */
+export function withoutRepeats(entries: readonly ChatEntry[]): ChatEntry[] {
+  const byTurn = new Map<number, CardsShown>();
+  return entries.filter((e) => {
+    if (e.kind !== "after") return true;
+    const cards = byTurn.get(e.turn) ?? cardsOf(entries, e.turn);
+    byTurn.set(e.turn, cards);
+    return !toldByCard(e.heard, cards);
+  });
+}
+
+/**
+ * What a turn's cards show, each with its own outcome line: René's stories (« US-7 », `story-card.tsx`, and his cards
+ * on a story), the bugs' sheets by their request (« REQ-34 », `bug-sheet-card.tsx`), his change cards by proposal.
+ */
+export type CardsShown = { stories: ReadonlySet<string>; bugs: ReadonlySet<string>; proposals: ReadonlySet<number> };
+
+const lastTurn = (entries: readonly ChatEntry[]) => entries.reduce((last, e) => Math.max(last, e.turn), 0);
+
+/** A tool call's `request` argument as a key: « REQ-34 » from « REQ-34 », « 34 » or 34; null for anything else. */
+function requestKey(raw: unknown): string | null {
+  if (typeof raw === "number" && Number.isInteger(raw)) return `REQ-${raw}`;
+  const found = typeof raw === "string" ? /^(?:REQ-)?(\d+)$/i.exec(raw.trim()) : null;
+  return found ? `REQ-${found[1]}` : null;
+}
+
+export function cardsOf(entries: readonly ChatEntry[], turn: number): CardsShown {
+  const stories = new Set<string>();
+  const bugs = new Set<string>();
+  const proposals = new Set<number>();
+  for (const e of entries) {
+    if (e.kind !== "tool" || e.turn !== turn || e.error) continue;
+    if (e.story_id !== undefined) stories.add(`US-${e.story_id}`);
+    if (e.story_proposal !== undefined) stories.add(`US-${e.story_proposal.story_id}`);
+    const bug = e.bug_sheet_id !== undefined ? requestKey(e.args.request) : null;
+    if (bug !== null) bugs.add(bug);
+    if (e.proposal_id != null) proposals.add(e.proposal_id);
+  }
+  return { stories, bugs, proposals };
+}
+
+/**
+ * Whether an « after » line tells what one of these cards already shows: a story's or a bug sheet's event names its
+ * object first (« US-7 », or the bug's « REQ-34 »); a change or a decision names the card it answered. Anything else
+ * (a page's own change, a run's S1 alarm) is the line's alone.
+ */
+export function toldByCard(h: Heard, cards: CardsShown): boolean {
+  if (h.type.startsWith("story.")) {
+    const key = h.refs[0];
+    return key !== undefined && (h.kind === "bug" ? cards.bugs : cards.stories).has(key);
+  }
+  return h.proposalId !== undefined && cards.proposals.has(h.proposalId);
 }
 
 /** `{type, id}` → `type:id`, the key of the tools' `links` and `labels` (lib/assistant.ts `refKey`). */

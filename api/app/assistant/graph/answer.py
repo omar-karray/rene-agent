@@ -30,6 +30,7 @@ from app.assistant.graph.binding import active_skill
 from app.assistant.graph.events import say, status
 from app.assistant.graph.hints import asks_to_compute
 from app.assistant.graph.state import AssistantContext, AssistantState, Context
+from app.assistant.graph.story_turn import code_answer
 from app.assistant.views import answer_view, log_budget
 from app.core.llm import Final, LLMOutputError, Partial, Retry, Structured, Tokens, total_tokens
 from app.domain.keys import linked_names
@@ -113,6 +114,8 @@ async def _fallback(
 async def answer(state: AssistantState, runtime: Context) -> AssistantState:
     """The `answer` node: the checked answer (or code's fallback), sent to the PO with the turn's usage."""
     ctx = runtime.context
+    if (drafted := code_answer(state)) is not None:  # code's own draft: code's line, no model (rev 2 L5.1)
+        return await say(ctx, state["turn"], drafted, None)
     seen = citable(state)
     sections = section_names(state)
     built = answer_view(state, ctx.demo_now, ctx.budget, skill=active_skill(state, ctx.toolset))

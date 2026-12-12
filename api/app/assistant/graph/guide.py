@@ -21,6 +21,9 @@ from collections.abc import Mapping, Sequence
 from typing import Any, cast
 
 from app.assistant.answers.answer import wire
+from app.assistant.cleanup import moves as cleanup_moves
+from app.assistant.cleanup.guide import cleanup_notes, tidy
+from app.assistant.cleanup.port import CleanupSession
 from app.assistant.graph.binding import SKILL_SETS, active_skill
 from app.assistant.graph.events import say, status, tell_skill
 from app.assistant.graph.state import AssistantState, Context
@@ -48,13 +51,20 @@ def guided_step(state: Mapping[str, Any], toolset: ToolSet) -> Step | None:
     started = command_in(state["question"]) if toolset.name in SKILL_SETS else None
     skill = active_skill(state, toolset)
     asked = state.get("guided_asked")
-    return step_of(
+    step = step_of(
         state["question"],
         button,
         command=started is not None and started.name == SKILL,
         in_skill=skill is not None and skill.name == SKILL,
         asked=None if asked is None else Asked.model_validate(asked),
     )
+    # rev 2 layer 4b: inside « Organiser les demandes », while a cleanup card is on screen, a typed word
+    tidying = (
+        skill is not None and skill.name == cleanup_moves.SKILL and state.get("cleanup_shown") is not None
+    )
+    if step is None and started is None and tidying:
+        return cleanup_moves.typed_step(state["question"])
+    return step
 
 
 async def guide(state: AssistantState, runtime: Context) -> AssistantState:
@@ -63,6 +73,8 @@ async def guide(state: AssistantState, runtime: Context) -> AssistantState:
     raw = state.get("guided")
     assert raw is not None  # `prepare` routes here only with a step
     step = Step.model_validate(raw)
+    if step.flow == "cleanup":  # rev 2 layer 4b: the backlog's cleanup, inside « Organiser les demandes »
+        return await tidy(state, runtime, step)
     await status(ctx, "tool", tool=GUIDED_TOOL)
     if ctx.guided is not None:  # each feedback the step reads, said live: « René lit FB-412 »
 
@@ -144,10 +156,15 @@ async def session_notes(port: GuidedSession | None) -> tuple[list[str], Refs]:
     return [session_note(view, card)], citable(refs_of(view, card))
 
 
-async def skill_context(port: GuidedSession | None, skill: Skill | None) -> tuple[list[str], Refs]:
+async def skill_context(
+    port: GuidedSession | None, skill: Skill | None, cleanup: CleanupSession | None = None
+) -> tuple[list[str], Refs]:
     """What René is told of the active skill's state before his tools are bound, in whichever node the skill
     became active (`prepare`: started or kept; `read_intent`: loaded by code, rev 2 L6.2): inside « Analyser
-    les retours », where the session stands (`session_notes`); any other skill, nothing."""
+    les retours », where the session stands (`session_notes`); inside « Organiser les demandes », where the
+    cleanup stands when it waits (`cleanup_notes`, rev 2 layer 4b); any other skill, nothing."""
+    if skill is not None and skill.name == cleanup_moves.SKILL:  # rev 2 layer 4b: the cleanup, if it waits
+        return await cleanup_notes(cleanup)
     if skill is None or skill.name != SKILL:
         return [], {}
     return await session_notes(port)

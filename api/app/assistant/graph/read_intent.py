@@ -2,6 +2,8 @@
 
     prepare ─ read_intent ─┬─ tools ─ answer     a what-if: code runs `simulate_ranking` with the arguments
                            │                     read; René's docs: code runs his docs search with her message
+                           │                     (and before any read, her « oui » to René's story offer:
+                           │                     code runs `draft_story` on the offered request, L5.1)
                            ├─ guide              an analysis asked in words (« analyse FB-412 »): code opens
                            │                     the guided session, as `/analyser FB-412` does (rev 2 L6.2)
                            ├─ tools ─ agent …    a question about the ranking or the bugs' triage: code reads
@@ -53,11 +55,14 @@ from typing import Any, cast
 from langchain_core.messages import AIMessage
 
 from app.assistant.actions import GUIDED_ACTIONS, fit_action
+from app.assistant.cleanup.moves import SKILL as CLEANUP_SKILL
+from app.assistant.cleanup.moves import open_step as cleanup_open
 from app.assistant.graph.binding import active_skill, bound_scope, bound_tools, scope_of
 from app.assistant.graph.events import code_call_id, status, tell_skill
 from app.assistant.graph.guide import skill_context
 from app.assistant.graph.hints import WHAT_IF_NOTE
 from app.assistant.graph.state import PAGE_LABEL, AssistantContext, AssistantState, Context, PageContext
+from app.assistant.graph.story_turn import take_offer
 from app.assistant.guided.moves import SKILL as GUIDED_SKILL
 from app.assistant.guided.moves import Step, open_step
 from app.assistant.intent import (
@@ -185,6 +190,8 @@ async def read_intent(state: AssistantState, runtime: Context) -> AssistantState
     """The `read_intent` node: the PO's intent read (by code, else by the model), the skill it loads (if any),
     then the path: code's call (`tools`, then `answer`) or the agent loop; inside a skill, always the loop."""
     ctx = runtime.context
+    if (drafted := await take_offer(ctx, state)) is not None:  # her « oui » to René's story offer (L5.1)
+        return drafted
     if not reads_intent(ctx, state):
         return {"next": "agent"}
     asked, allowed = asked_of(state)
@@ -198,7 +205,7 @@ async def read_intent(state: AssistantState, runtime: Context) -> AssistantState
         reading = await read_by_model(ctx.router, asked)
     named = [ref_of(r) for r in state.get("named", [])]
     reading = _kept(reading, named)
-    focus, change = load_skill(focus_of(state), _to_load(reading, named))
+    focus, change = load_skill(focus_of(state), _to_load(reading, named), subject=_subject(named))
     skill = active_skill({"focus": focus.to_state()}, ctx.toolset)
     opened = _opened(reading, skill, named)
     # the tools this turn binds, by the read (`binding.SCOPE_BY_KIND`): code's paths call read tools only
@@ -249,7 +256,7 @@ async def _loaded_context(
     has it in this turn, as `prepare` gives it to a skill already active; nothing when no skill was loaded."""
     if change is None or change.reason != "auto" or change.pinned:
         return [], {}
-    return await skill_context(ctx.guided, skill)
+    return await skill_context(ctx.guided, skill, ctx.cleanup)
 
 
 def _kept(reading: Reading, named: Sequence[ObjectRef]) -> Reading:
@@ -266,13 +273,23 @@ def _to_load(reading: Reading, named: Sequence[ObjectRef]) -> Skill | None:
     return skill_to_load(reading.action, reading.holds, [r.type for r in named], SKILLS.values())
 
 
+def _subject(named: Sequence[ObjectRef]) -> str | None:
+    """What a skill's own entry line names (« Je passe en mode Story, pour REQ-12. »): the first object the PO
+    named or pointed at in the message; None when they named none (rev 2 layer 4b)."""
+    return str(named[0]) if named else None
+
+
 def _opened(reading: Reading, skill: Skill | None, named: Sequence[ObjectRef]) -> Step | None:
     """The guided session's opening an analysis read asks (`analyse`, `reanalyse`) on the feedback named,
     when « Analyser les retours » is the turn's skill and the read holds; None otherwise (pinned in another
-    skill: no switch, René answers in it)."""
-    if not reading.holds or reading.action not in GUIDED_ACTIONS:
+    skill: no switch, René answers in it). Rev 2 layer 4b: the backlog's guided cleanup a `cleanup` read asks
+    (« fais le ménage dans le backlog »), inside « Organiser les demandes », when the PO named no object: on
+    one theme or request, René tidies it with the skill's tools."""
+    if not reading.holds or skill is None:
         return None
-    if skill is None or skill.name != GUIDED_SKILL:
+    if reading.action == "cleanup" and skill.name == CLEANUP_SKILL:
+        return None if named else cleanup_open()
+    if reading.action not in GUIDED_ACTIONS or skill.name != GUIDED_SKILL:
         return None
     return open_step([int(r.id) for r in named if r.type == "feedback"])
 

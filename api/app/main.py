@@ -38,6 +38,7 @@ from app.bench.routes.sets import router as bench_question_sets_router
 from app.bench.routes.turns import router as bench_turns_router
 from app.bench.targets.rene.generator_routes import router as rene_generator_router
 from app.bench.targets.rene.set_routes import router as bench_sets_router
+from app.bugs.routes import router as bugs_router
 from app.changes.routes import get_changes_after
 from app.changes.routes import router as changes_router
 from app.console.catalog import plug_console
@@ -208,6 +209,7 @@ app.include_router(strategy_router)
 app.include_router(feed_router)
 app.include_router(backlog_router)
 app.include_router(knowledge_router)  # a section of the wiki or the docs, for René's chips
+app.include_router(bugs_router)  # rev 2 layer 4b, LB: a bug's sheet, sent to Plane on the PO's click
 
 # Headers that keep proxies (Traefik, browsers) from buffering or caching an event stream.
 SSE_HEADERS = {"Cache-Control": "no-cache", "X-Accel-Buffering": "no", "Connection": "keep-alive"}

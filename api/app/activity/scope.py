@@ -31,9 +31,12 @@ graph passing a name and an id down. Outside a request (`make analysis`, the sta
   `assistant.turn.run_turn`. What the turn does (a story drafted, a guided step, a typed « oui ») is recorded
   in that conversation, so its own digest and its live lines leave it out: it said it already. Outside a turn
   (a page, a card's button, a run) there is none, unless the event names one.
+- `carried` (rev 2 layer 4b): a fresh context holding only the acting user and the conversation, for a task
+  that must start as a root graph (a story's or a bug sheet's draft, `stories/inflight.py`,
+  `assistant/tools/writes/bug_sheet.py`): its events still name who asked and where.
 """
 
-from contextvars import ContextVar
+from contextvars import Context, ContextVar
 from typing import Annotated
 
 from fastapi import Depends, HTTPException, Request
@@ -117,3 +120,12 @@ def current_thread() -> str | None:
 def enter_thread(thread_id: str) -> None:
     """The conversation this task now works for (a chat turn's task): the events written in it carry it."""
     _thread.set(thread_id)
+
+
+def carried() -> Context:
+    """A fresh context (no run, no graph's config) carrying this task's acting user and conversation."""
+    fresh = Context()
+    fresh.run(act_as, acting_user())
+    if (thread := current_thread()) is not None:
+        fresh.run(enter_thread, thread)
+    return fresh

@@ -2,7 +2,7 @@
 name: organiser
 title: Organiser les demandes
 description: René regarde une demande ou les demandes d'un thème et propose un changement à la fois (fusion, déplacement, renommage, « Pas une demande »), que la PO décide sur sa carte.
-version: 2
+version: 3
 tools: [get_items, list_items, search, propose_merge, propose_move, propose_delete, propose_theme, propose_need_change, propose_bug_change]
 mode: Organisation
 loads_on: [merge, move, delete_request, cleanup, create_theme, merge_theme, delete_theme]
@@ -27,6 +27,9 @@ rien toi-même : chaque changement est une proposition que la PO applique ou ign
    - **« Pas une demande »** (`propose_delete`) pour une demande qui ne demande rien (un remerciement, une
      question déjà résolue par la documentation) ;
    - **créer un thème** (`propose_theme`) quand plusieurs demandes parlent d'un sujet qu'aucun thème ne porte ;
+   - **fusionner deux thèmes** (`propose_merge` avec deux clés `TH-<n>`) quand ils parlent du même sujet ;
+   - **supprimer un thème vide** (`propose_delete` sur `TH-<n>`) ; un thème qui contient encore des demandes
+     ne se supprime pas : le code refuse, propose alors de le fusionner dans le thème le plus proche ;
    - **corriger un besoin** (`propose_need_change` : corriger, scinder, fusionner, ajouter, supprimer) quand
      un besoin ne dit pas ce que son retour demande ;
    - **un bug** (`propose_bug_change` : statut, gravité, reclasser) quand un bug n'a pas le bon statut ou la
@@ -34,6 +37,13 @@ rien toi-même : chaque changement est une proposition que la PO applique ou ign
 4. **Proposer ce changement**, un seul par message, avec l'outil correspondant, puis t'arrêter : la PO décide
    sur la carte. Au message suivant, le contexte te dit si elle a appliqué ou ignoré ; propose alors le
    changement suivant, ou dis qu'il ne reste rien d'évident.
+
+## Le ménage du backlog
+
+Quand la PO demande de faire le ménage dans tout le backlog, c'est le code qui le mène : il trouve les points à
+revoir (doublons, demandes à un seul besoin, thèmes presque vides, besoins sans demande, besoins en attente
+depuis longtemps) et les propose un par un sur des cartes. Tu n'en proposes aucun toi-même. Si la PO pose une
+question entre deux cartes, réponds-y : le contexte te dit où en est le ménage et quel point attend sa décision.
 
 ## Règles
 

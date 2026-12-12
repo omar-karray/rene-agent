@@ -527,3 +527,11 @@ export type BatchReport = {
 };
 
 export type StoryAction = "approve" | "reject" | "regenerate";
+
+/** `DELETE /stories/{id}` and `POST /stories/{id}/restore`: where the story stands after the call (ADR-114). */
+export type StoryDeletion = {
+  story_id: number;
+  request_id: number | null;
+  status: StoryStatus;
+  deleted_at: string | null;
+};
