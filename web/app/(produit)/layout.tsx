@@ -5,6 +5,7 @@ import { Providers } from "@/components/providers";
 import { ThemeMenu } from "@/components/theme-menu";
 import { ChatDockSpace, ChatProvider } from "./_components/chat/chat-context";
 import { ChatWindow } from "./_components/chat/chat-window";
+import { ActivityPanel } from "./_components/activity/activity-window";
 import { FeedbackSheetProvider } from "./_components/feedback-sheet";
 import { Credit } from "./_components/credit";
 import { DocsLink, ProductNav, ScreensMenu, SettingsLink } from "./_components/nav";
@@ -57,6 +58,8 @@ export default function ProductLayout({ children }: { children: ReactNode }) {
             </ChatDockSpace>
           </div>
           <ChatWindow />
+          {/* The developer's activity window: an admin's, off until turned on from the account menu. */}
+          <ActivityPanel />
         </FeedbackSheetProvider>
       </ChatProvider>
     </Providers>

@@ -6,14 +6,17 @@ import { useCallback, useSyncExternalStore } from "react";
  * A screen's layout, one per browser (where its dividers sit, which panes or blocks are folded): a tiny external store
  * over localStorage. The server renders `fallback`, the stored layout takes over once hydrated. Keys are versioned: a
  * later shape gets a new key, and old browsers fall back to the default instead of misreading. Flux's workspace,
- * Priorisation's plan blocks and the console's question workbench each keep theirs.
+ * Priorisation's plan blocks, the console's question workbench and the developer's activity window each keep theirs.
  */
 
 export type LayoutStore<T> = {
   /** The layout now: stored, else the fallback. */
   read: () => T;
-  /** Stores a new layout and tells every component that shows it. */
-  write: (next: T) => void;
+  /**
+   * Stores a new layout and tells every component that shows it. `transient`: while a drag runs, the screen follows
+   * but nothing is stored; the drag's last write (without it) stores the result.
+   */
+  write: (next: T, options?: { transient?: boolean }) => void;
   /** The layout, as a hook. */
   useLayout: () => T;
 };
@@ -34,12 +37,14 @@ export function createLayoutStore<T>(key: string, parse: (raw: string | null) =>
     return cache;
   }
 
-  function write(next: T): void {
+  function write(next: T, options?: { transient?: boolean }): void {
     cache = next;
-    try {
-      window.localStorage.setItem(key, JSON.stringify(next));
-    } catch {
-      // storage disabled: the layout lasts for the page
+    if (options?.transient !== true) {
+      try {
+        window.localStorage.setItem(key, JSON.stringify(next));
+      } catch {
+        // storage disabled: the layout lasts for the page
+      }
     }
     listeners.forEach((listener) => listener());
   }
