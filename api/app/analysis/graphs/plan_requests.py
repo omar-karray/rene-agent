@@ -162,10 +162,12 @@ async def save_requests(state: PlanState, runtime: Context) -> PlanState:
     """Requests, needs' links, backlog checks, centroids and evidence: one transaction."""
     ctx = runtime.context
     writing = state.get("writing", Writing())
-    ids = await _store(ctx).save_requests(
+    saved = await _store(ctx).save_requests(
         writing.written, state.get("joins", {}), state.get("matches", {}), ctx.run_id
     )
-    recovered = [i for i, r in zip(ids, writing.written, strict=True) if r.recovered]
+    # None: every need of that request was decided by the PO during the run, so it was not written.
+    ids = [i for i in saved if i is not None]
+    recovered = [i for i, r in zip(saved, writing.written, strict=True) if i is not None and r.recovered]
     return {"requests": ids, "recovered": recovered}
 
 
