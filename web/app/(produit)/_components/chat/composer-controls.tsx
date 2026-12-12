@@ -22,7 +22,6 @@ import { setChatModel, useChatModel } from "@/lib/chat-model";
 import type { Dictionary } from "@/lib/i18n/fr";
 import { DICTIONARIES, formatNumber, formatPercent, formatTokens, type Locale } from "@/lib/i18n/locale";
 import { DEFAULT_VALUE, modelMenu, type ModelMenuView } from "@/lib/model-menu";
-import { cn } from "@/lib/utils";
 import { COMPACT_WORDS } from "./skill-icons";
 
 /*
@@ -86,7 +85,11 @@ export function ModelChip({ chip, t }: { chip: ModelChipModel; t: Dictionary }) 
           className="inline-flex h-5 min-w-0 items-center gap-1 rounded-full bg-ai-muted pr-1 pl-1.5 text-[11px] leading-5 font-medium text-ai ring-1 ring-ai/15 transition-colors outline-none ring-inset hover:bg-ai/10 focus-visible:ring-2 focus-visible:ring-ai/60 data-[state=open]:bg-ai/10"
         >
           <ReneMark size={12} tone="current" />
-          <span className={cn("truncate", COMPACT_WORDS)}>{view.label}</span>
+          {/* Narrow, the model's name stays; where it runs goes (owner, 2026-12-12). */}
+          <span className="truncate">
+            {view.name}
+            {view.where && <span className={COMPACT_WORDS}> · {view.where}</span>}
+          </span>
           <ChevronDown className="size-3 shrink-0 opacity-70" aria-hidden />
         </button>
       </DropdownMenuTrigger>

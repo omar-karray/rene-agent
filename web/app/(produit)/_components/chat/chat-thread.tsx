@@ -297,7 +297,7 @@ export function ChatThread({
           {/* One row inside the frame, as in Claude Code: the model and the skill on the left; the tokens, then send or stop. */}
           <div className="@container/composer flex items-center gap-2 px-2 pb-2">
             <div className="flex min-w-0 flex-1 items-center gap-1.5">
-              {/* The skill's title is cut first; near the window's minimum both chips keep only icon and chevron. */}
+              {/* Near the window's minimum the skill chip keeps its icon and chevron, the model chip its name (skill-icons.tsx). */}
               {modelChip && (
                 <div className="flex shrink-0">
                   <ModelChip chip={modelChip} t={t} />

@@ -22,7 +22,7 @@ export function SkillIcon({ name, className }: { name: string | null; className?
 
 /**
  * The composer's row is a container (`@container/composer`, chat-thread.tsx); below 22rem (the window near its 360 px
- * minimum) the model and skill chips drop their words and keep their icon and chevron, the words staying in their
- * aria-label and tooltip.
+ * minimum) the skill chip drops its title and keeps its icon and chevron, and the model chip drops where the model runs
+ * and keeps its name; the words stay in their aria-label and tooltip.
  */
 export const COMPACT_WORDS = "@max-[22rem]/composer:hidden";
