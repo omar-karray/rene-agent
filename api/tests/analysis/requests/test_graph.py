@@ -8,18 +8,21 @@ is `tests/analysis/requests/test_write.py`'s."""
 import math
 import re
 from collections.abc import Sequence
+from dataclasses import replace
 from typing import Any
 
 import httpx
 import pytest
 from langchain_core.messages import BaseMessage
 from pydantic import BaseModel
+from sqlalchemy import and_
 
 from app.analysis.graphs import pipeline, plan_requests
 from app.analysis.graphs.runner import run_analysis
 from app.analysis.requests.evidence import EvidenceRow
 from app.analysis.requests.match import BacklogItem, MatchVerdict
-from app.analysis.requests.model import OpenNeed, RequestPlan
+from app.analysis.requests.model import OpenNeed, RequestPlan, unit_mean
+from app.analysis.requests.store import STILL_OPEN
 from app.core.embeddings import Vector
 from app.domain.vocabulary import NeedKind
 from tests.analysis.support.fakes import (
@@ -195,6 +198,46 @@ async def test_from_zero_each_capability_and_each_defect_is_its_own_request_matc
         "match_to_backlog",
         "save_requests",
     ]
+
+
+async def test_a_need_set_aside_later_is_never_placed_by_a_run() -> None:
+    """Run 4403 (2026-12-11): a need set aside « Plus tard » was read as open, then refused by the
+    database."""
+    store = MemoryRequestStore(needs=digest_and_more(), unrequestable={8}, later={5})
+    report = await run_analysis(context(store, Answers()), plan_requests.GRAPH)
+
+    assert "Exporter le Gantt complet en PDF" not in {r.title for r in store.rows}
+    assert next(n for n in store.needs if n.id == 5).request_id is None  # it waits for the PO
+    assert len(report.requests) == 3 and report.stopped is None
+
+
+async def test_the_po_deciding_during_a_run_keeps_their_decision_and_the_run_finishes() -> None:
+    """Between the read and the save the PO sets the Gantt need aside, places the bug elsewhere and sets
+    one SMS need aside: the run leaves them theirs, writes no empty request and centres SMS on what it
+    keeps."""
+    store = MemoryRequestStore(needs=digest_and_more(), unrequestable={8})
+
+    def decides(during: MemoryRequestStore) -> None:
+        during.later |= {5, 3}
+        during.needs = [replace(n, request_id=99) if n.id == 6 else n for n in during.needs]
+
+    store.before_save = decides
+    report = await run_analysis(context(store, Answers()), plan_requests.GRAPH)
+
+    by_title = {r.title: r for r in store.rows}
+    assert sorted(by_title) == ["Filtrer les notifications par type", "Notifications par SMS"]
+    sms = by_title["Notifications par SMS"]
+    assert store.needs_of(sms.id) == [1, 7]  # 3 set aside: not placed
+    assert sms.centroid == unit_mean([at(0), at(1)])  # centred on the needs it keeps
+    assert store.needs_of(99) == [6]  # the PO's placement stands
+    assert next(n for n in store.needs if n.id == 5).request_id is None
+    assert sorted(report.requests) == sorted(r.id for r in store.rows) and report.stopped is None
+
+
+def test_what_a_run_reads_and_its_save_requires_leave_out_every_need_set_aside() -> None:
+    condition = str(and_(*STILL_OPEN).compile(compile_kwargs={"literal_binds": True}))
+    assert "request_id IS NULL" in condition
+    assert "excluded_at IS NULL" in condition and "later_at IS NULL" in condition
 
 
 async def test_evidence_is_one_row_per_request_and_feedback_never_a_flagged_quote_hidden() -> None:
