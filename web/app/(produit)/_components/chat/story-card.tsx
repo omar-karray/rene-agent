@@ -10,6 +10,7 @@ import { api } from "@/lib/api";
 import { invalidateAfterWrite } from "@/lib/changes";
 import { formatKey } from "@/lib/keys";
 import { outcomeView, type StoryAction, type StoryOutcome, type StoryView } from "@/lib/product";
+import { storyLineText, type StoryLine } from "@/lib/story-lines";
 import { AiBlock, AiChip } from "../ai";
 import { ErrorNote } from "../error-note";
 import { FeedbackRefs, PANEL_TRIGGER } from "../feedback-sheet";
@@ -23,8 +24,11 @@ const at = (...path: number[]) => path.map((n) => String(n).padStart(3, "0")).jo
  * before deciding. « Ouvrir dans l'éditeur » comes first (to correct the words): it opens the story in the side panel,
  * beside René's window, as a story key in the chat does; « Valider tel quel » calls the same
  * `POST /stories/{id}/resume` as the editor, the only path to Plane (the graph's interrupt, AGENTS.md rule 4).
+ *
+ * Rev 2 layer 4b: `line`, the card's line code writes (« La story US-s est prête … », the waiting one handed back with
+ * the offer of another), above it; and before the PO's click, what the send carries (L5.6).
  */
-export function StoryCard({ storyId }: { storyId: number }) {
+export function StoryCard({ storyId, line }: { storyId: number; line?: StoryLine | null }) {
   const t = useT();
   const s = t.stories;
   const queryClient = useQueryClient();
@@ -61,6 +65,8 @@ export function StoryCard({ storyId }: { storyId: number }) {
   const outcome = decide.data;
 
   return (
+    <>
+    {line && <p className="text-sm">{storyLineText(line, t.chat.storyLines)}</p>}
     <article className="flex flex-col gap-3 rounded-lg border bg-background p-3 text-sm">
       <header className="flex flex-wrap items-start justify-between gap-2">
         <h3 className="font-semibold leading-snug" lang="fr">
@@ -136,7 +142,10 @@ export function StoryCard({ storyId }: { storyId: number }) {
 
       {waiting && (
         <AtEnd>
-          <p className="rounded-md bg-muted/60 px-2 py-1.5 text-xs">{t.chat.story.waiting}</p>
+          <p className="rounded-md bg-muted/60 px-2 py-1.5 text-xs">
+            {t.chat.story.waiting}{" "}
+            {t.chat.storyLines.goesWith(formatKey("story", storyId), body.acceptance_criteria.length)}
+          </p>
         </AtEnd>
       )}
       <footer className="flex flex-wrap items-center gap-2">
@@ -175,5 +184,6 @@ export function StoryCard({ storyId }: { storyId: number }) {
       {outcome?.status === "rejected" && <p className="text-xs text-muted-foreground">{s.rejected}</p>}
       {decide.isError && <ErrorNote error={decide.error} byStatus={{ 409: s.errors.conflict }} />}
     </article>
+    </>
   );
 }

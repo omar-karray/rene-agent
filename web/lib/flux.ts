@@ -8,8 +8,8 @@ import type { Channel, FeedbackKind, RequestKind, Segment, SentimentView } from 
 
 // ── GET /feed ───────────────────────────────────────────────────────────────────────────────────────
 
-/** Why a feedback leads to a work item (app/backlog/links.py). */
-export type Via = "request" | "story" | "comment" | "intake";
+/** Why a feedback leads to a work item (app/backlog/links.py); `bug`: its bug's sheet René sent (ADR-123). */
+export type Via = "request" | "story" | "bug" | "comment" | "intake";
 
 export type BacklogRef = {
   id: string;
@@ -107,6 +107,8 @@ export type RequestOnItem = {
   matched: boolean;
   verdict: MatchRelation | null;
   story_id: number | null;
+  /** Its bug's sheet sent as this item (ADR-123); absent from an older API. */
+  sheet_id?: number | null;
 };
 
 export type BacklogItem = {

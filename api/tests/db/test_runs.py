@@ -187,6 +187,16 @@ def test_a_chat_turn_writes_no_run_event() -> None:
     assert _finish("assistant", {"tokens": 900}) == []
 
 
+def test_a_run_that_made_a_bug_s1_tells_its_alarm_with_its_end_even_a_quiet_one() -> None:
+    """Rev 2 layer 4b (LB.5): the keys only, for the open chat's « after » line (`activity/heard.py`)."""
+    alarms = [{"request": "REQ-34", "feedback": "FB-29"}]
+    (ended,) = _finish("analyze", {"saved": 3, "alarms": alarms}, launched=[(42, "alice")])
+    assert ended["data"] == {"graph": "analyze", "saved": 3, "alarms": alarms}
+    (step,) = _finish("guided_analysis", {"seconds": 2.0, "alarms": alarms})  # a guided step, quiet otherwise
+    assert step["type"] == "run.finished" and step["data"]["alarms"] == alarms
+    assert _finish("guided_analysis", {"seconds": 2.0, "alarms": []}) == []
+
+
 def test_a_run_closed_as_interrupted_tells_it_as_the_system_in_its_launchers_name() -> None:
     statements: list[Any] = []
 

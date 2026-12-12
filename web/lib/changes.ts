@@ -8,6 +8,7 @@
  * `["fate", target]`. A rename, a decision or an undo changes a title every screen shows: `invalidateTitles` marks
  * those screens' queries stale; an operation changes what the analysis holds: `invalidateAnalysis`.
  */
+import type { Priority } from "./organise-lines";
 import {
   useMutation,
   useQuery,
@@ -129,6 +130,14 @@ export type ChangeDetail = {
   note?: string | null;
   /** split_need: the new need; merge_needs: the need absorbed. */
   other?: NeedNamed | null;
+  // Rev 2 layer 4b (LT.2, LT.4): what the « C'est fait » lines say (`lib/organise-lines.ts`).
+  /** merge: the needs the kept request holds now; merge_theme: the requests the kept theme holds now. */
+  total?: number | null;
+  /** create_theme: the requests it holds, by key (« REQ-34 »). */
+  members?: string[] | null;
+  /** reprioritize: the request's override before and after, as codes (the PO's note apart). */
+  override_before?: Priority | null;
+  override_after?: Priority | null;
 };
 
 /** An operation's arguments, as `POST /changes/preview` and `POST /changes` read them. */

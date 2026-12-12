@@ -22,7 +22,7 @@ from app.prioritization.judging.store import Judgment, StoredJudgment
 from app.prioritization.overrides.model import Override
 from app.prioritization.rules.plan import Facts
 from app.prioritization.rules.scoring import FeatureScore
-from app.prioritization.rules.triage import Report
+from app.prioritization.rules.triage import NO_DECISIONS, BugDecisions, Report
 
 NOW = datetime(2026, 12, 10, 18, 0, tzinfo=UTC)
 
@@ -104,3 +104,13 @@ class MemoryOverrideStore:
 
     async def waiting(self) -> dict[int, int]:
         return dict(self.waiting_ids)
+
+
+@dataclass
+class MemoryBugDecisions:
+    """The plan's bug lane decisions a test sets (rev 2 layer 4b): the PO's severities, the bugs out."""
+
+    given: BugDecisions = NO_DECISIONS
+
+    async def decisions(self) -> BugDecisions:
+        return self.given

@@ -980,6 +980,9 @@ class ChangeDetail(_Frozen):
     requests: int | None = None  # create_theme: the requests it holds; merge_theme: the requests moved
     note: str | None = None  # bug_status, bug_severity: the PO's reason or note
     other: NeedNamed | None = None  # split_need: the new need; merge_needs: the need absorbed
+    # Rev 2 layer 4b (LT.2, LT.4: the « C'est fait » lines of the conversation map §4.1 C)
+    total: int | None = None  # merge: the needs the kept request holds now; merge_theme: its requests
+    members: tuple[str, ...] | None = None  # create_theme: the requests it holds, by key (« REQ-34 »)
 
 
 def named(key: str, data: Mapping[str, Any] | None) -> Named | None:

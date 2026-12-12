@@ -100,6 +100,7 @@ class MergeTheme(Defaults):
             subject=named(absorbed, before[absorbed]),
             destination=named(into, after[into]),
             requests=len(before[absorbed][REQUESTS]),
+            total=len(after[into][REQUESTS]),
         )
 
 

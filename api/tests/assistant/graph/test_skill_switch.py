@@ -89,7 +89,7 @@ def test_an_organise_action_loads_the_organiser_and_rene_says_so_in_code_s_line(
     assert (entry["turn"], entry["by"], entry["line"]) == (1, "rene", line)
     # the skill leads this very turn: its tools and the base proposals, its method in the instructions
     assert chat.offered()[0] == list(V2.bound(True, SKILLS["organiser"].tools))
-    assert "« Organiser les demandes » (/organiser, version 2)" in chat.system_seen(1)
+    assert "« Organiser les demandes » (/organiser, version 3)" in chat.system_seen(1)
     assert "le code a chargé la compétence « Organiser les demandes »" in chat.screen_seen(1)
     # never an AIMessage, never the model's words: only code's note in the screen block
     assert all(line not in said for said in chat.said_by_the_model_or_code())

@@ -41,6 +41,7 @@ import { toolLabel, type OtherEntry, type ToolEntry } from "@/lib/chat-view";
 import type { Dictionary } from "@/lib/i18n/fr";
 import { DICTIONARIES, formatDateTime, formatLatency, formatTime, type Locale } from "@/lib/i18n/locale";
 import { renderable } from "@/lib/reveal";
+import { storyLineOf, storyLineText } from "@/lib/story-lines";
 import { cn } from "@/lib/utils";
 import { AiBlock, AiChip } from "../ai";
 import { AfterLine } from "./after-lines";
@@ -48,7 +49,9 @@ import { GuidedStep, type OnGuided } from "./guided-step";
 import { AnswerMarkdown, RefChips, useRefWords } from "./refs";
 import { MovesList } from "./moves-list";
 import { ProposalCard } from "./proposal-card";
+import { BugSheetCard } from "./bug-sheet-card";
 import { StoryCard } from "./story-card";
+import { StoryProposalCard } from "./story-proposal-card";
 import { Typed, TypingItem, cardId } from "./typing";
 import { WorkingRow, type WorkStatus } from "./writing-status";
 import type { RevealView } from "./use-reveal";
@@ -76,6 +79,7 @@ const TOOL_ICONS: Record<string, LucideIcon> = {
   get_bug_triage: Bug,
   get_method: Scale, // lane C1: the rules and numbers the code applies
   draft_story: FileText,
+  draft_bug_sheet: Bug, // a bug's sheet (rev 2 layer 4b): its card follows
   propose_rename: PencilLine, // a change René proposes (ADR-063): its card follows
   decide_proposal: CheckCheck, // the PO's typed « oui » / « non », read by code
   simulate_ranking: FlaskConical, // a what-if on the plan (René v2.3): its moves follow, nothing changes
@@ -316,7 +320,12 @@ export function ToolGroup({ tools, working }: { tools: readonly ToolEntry[]; wor
       {/* The cards a call brought: René writes them as they come in a live turn (typing.tsx), then they stay open. */}
       {tools.map((entry) => (
         <TypingItem key={entry.id} id={cardId(entry.id)}>
-          {entry.story_id !== undefined && <StoryCard storyId={entry.story_id} />}
+          {entry.story_id !== undefined && (
+            // the card's line, by code (rev 2 layer 4b); code's own answer says it already after a « oui »
+            <StoryCard storyId={entry.story_id} line={entry.auto ? undefined : storyLineOf(entry.story_line)} />
+          )}
+          {entry.story_proposal !== undefined && <StoryProposalCard raw={entry.story_proposal} />}
+          {entry.bug_sheet_id !== undefined && <BugSheetCard sheetId={entry.bug_sheet_id} />}
           {entry.proposal_id != null && <ProposalCard proposalId={entry.proposal_id} preview={entry.preview} />}
           {/* A simulation changes nothing: its moves alone, labelled so, with no card and no button. */}
           {entry.proposal_id == null && entry.preview && !entry.error && <MovesList preview={entry.preview} simulation />}
@@ -428,7 +437,9 @@ function Answer({
   // A fallback is code's: the tools' results, laid out without the model, its warning first. So is a clarifying
   // question (a number that names several objects), and a step of the guided analysis (TC.37), drawn from its data:
   // no violet, no chip, and no warning either, nothing failed.
-  const byCode = entry.fallback || entry.clarify === true || entry.guided !== undefined;
+  // Code's own answer after its draft on a « oui » (rev 2 L5.1): the card's line, written in the PO's locale.
+  const storyLine = storyLineOf(entry.story_line);
+  const byCode = entry.fallback || entry.clarify === true || entry.guided !== undefined || storyLine !== null;
   const by = byCode
     ? null
     : { provider: entry.provider, model: entry.model, run_id: entry.run_id ?? null, at: entry.at, prompts: ANSWER_PROMPTS };
@@ -447,9 +458,9 @@ function Answer({
       ) : (
         // One look from the first token to the last word: the same Markdown, its keys loading chips until the refs
         // are checked; a draft code refused is faded until its correction starts.
-        <Body lang="fr" className={cn("transition-opacity", streaming?.held && "opacity-50")}>
+        <Body lang={storyLine ? locale : "fr"} className={cn("transition-opacity", streaming?.held && "opacity-50")}>
           <AnswerMarkdown
-            text={streaming ? streaming.text : entry.text}
+            text={streaming ? streaming.text : storyLine ? storyLineText(storyLine, t.chat.storyLines) : entry.text}
             allowed={streaming && !streaming.checked ? null : entry.refs}
             pending={streaming !== undefined && !streaming.checked}
           />

@@ -11,8 +11,8 @@ itself. The list is what code acts on, nothing more:
       delete_theme
     rename, create_request, exclude,        base proposals (ADR-112): bound in every turn, load nothing
       include
-    draft_story, edit_story, reject_story,  reserved for the story skill (layer 4b): read and scored, no skill
-      delete_story                          loads on them yet
+    draft_story, edit_story, reject_story,  load « Rédiger les stories » (rev 2 layer 4b); a « oui » to René's
+      delete_story                          offer drafts by code (`graph/read_intent.py`)
     unclear                                 any other change (a priority, a need placed or corrected, a bug's
                                             status), or one whose action cannot be told: loads nothing
 
@@ -50,8 +50,8 @@ INTENT_ACTIONS: tuple[IntentAction, ...] = get_args(IntentAction)
 UNCLEAR: Final[IntentAction] = "unclear"
 # The actions code hands to the guided analysis (`graph/read_intent.py`): « analyse FB-n » opens the session.
 GUIDED_ACTIONS: frozenset[IntentAction] = frozenset({"analyse", "reanalyse"})
-# Named here so no skill takes them before the story skill does (layer 4b).
-RESERVED_ACTIONS: frozenset[IntentAction] = frozenset(
+# The story skill's own (rev 2 layer 4b, `skills/story/SKILL.md`).
+STORY_ACTIONS: frozenset[IntentAction] = frozenset(
     {"draft_story", "edit_story", "reject_story", "delete_story"}
 )
 

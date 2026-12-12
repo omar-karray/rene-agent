@@ -49,6 +49,29 @@ def test_a_request_matched_and_pushed_to_the_same_item_is_one_request_with_both_
     assert [r.via for r in index.refs_of(9)] == [["request", "story"]]
 
 
+def test_a_bug_s_sent_sheet_links_its_request_s_feedback_to_its_work_item() -> None:
+    """A bug's sheet sent to Plane is no story (ADR-123): its own « bug » link, its own id on the request."""
+    bug = LinkedRequest(
+        id=14,
+        title="Page blanche",
+        kind="bug",
+        plane_issue_id=None,
+        sheets=((101, "w-4"),),
+        feedback_ids=(21, 22),
+    )
+    index = BacklogIndex(SNAPSHOT, LinkRows(requests=(bug,)))
+
+    assert index.feedback_of("w-4") == {21, 22}
+    assert [(r.ref, r.via) for r in index.refs_of(21)] == [("CAD-4", ["bug"])]
+    [request] = index.requests_on("w-4")
+    assert (request.id, request.matched, request.story_id, request.sheet_id) == (14, False, None, 101)
+    # matched by the backlog check too: one request, both links
+    both = bug.model_copy(update={"plane_issue_id": "w-4"})
+    assert [r.via for r in BacklogIndex(SNAPSHOT, LinkRows(requests=(both,))).refs_of(22)] == [
+        ["request", "bug"]
+    ]
+
+
 def test_without_plane_the_database_links_remain_with_the_stored_reference() -> None:
     index = BacklogIndex(None, ROWS)
 
@@ -63,10 +86,11 @@ def test_the_readers_tuples_become_typed_rows() -> None:
         evidence=[(10, 2), (10, 1), (11, 4)],
         stories=[(5, 11, "w-2")],
         sourced=[(3, "comment", "c-1")],
+        sheets=[(101, 11, "w-4")],
     )
-    assert [(r.id, r.kind, r.feedback_ids, r.stories) for r in rows.requests] == [
-        (10, "feature", (1, 2), ()),
-        (11, "bug", (4,), ((5, "w-2"),)),
+    assert [(r.id, r.kind, r.feedback_ids, r.stories, r.sheets) for r in rows.requests] == [
+        (10, "feature", (1, 2), (), ()),
+        (11, "bug", (4,), ((5, "w-2"),), ((101, "w-4"),)),
     ]
     assert rows.sourced == (PlaneSourced(feedback_id=3, channel="comment", source_ref="c-1"),)
 
@@ -129,6 +153,7 @@ def test_the_backlog_lists_the_most_backed_items_first_then_by_sequence(plane: L
             "matched": True,
             "verdict": "meme_besoin",
             "story_id": None,
+            "sheet_id": None,
         }
     ]
     assert (first["by_rene"], first["story_id"]) == (False, None)

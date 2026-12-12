@@ -1,15 +1,17 @@
 """Which feedback leads to which Plane work item (T7.6): the join behind the Flux page, computed by code.
 
-A feedback is behind a work item through any of four links, each kept by name so the page can say why
+A feedback is behind a work item through any of five links, each kept by name so the page can say why
 (rule 5):
 - `request`: its request was matched to the item by the backlog check
   (`request.plane_issue_id`, T4.4), the feedback being one of the request's evidence;
 - `story`: its request has a story René pushed to Plane as this item (`story.plane_issue_id`, T6.4);
+- `bug`: its request is a bug whose sheet René sent to Plane as this item (a `story` row of kind `bug`,
+  ADR-123): never a « story » link, the page says « fiche du bug »;
 - `comment`: it is a customer comment posted under the item (its `source_ref` is the comment id; the parent
   comes from the Plane snapshot, `app/backlog/snapshot.py`);
 - `intake`: it arrived as the intake ticket that is this item (its `source_ref` is the intake id).
 
-The first two come from our database and hold without Plane; the last two need a snapshot. Without one, a
+The first three come from our database and hold without Plane; the last two need a snapshot. Without one, a
 reference keeps the identifier the backlog check stored (`matched_ref`) or none, and comment and intake links
 are simply absent: the caller says the backlog was unavailable.
 
@@ -30,11 +32,12 @@ from app.backlog.snapshot import BacklogSnapshot
 from app.changes.shown import request_title
 from app.db.models import CustomerRequest, Evidence, Feedback, Story
 from app.db.session import get_sessionmaker
+from app.db.story_kinds import SHEETS, STORIES
 from app.domain.requests import RELATIONS, Relation, matched_ref
 from app.screens.catalog import RequestKind
 
-Via = Literal["request", "story", "comment", "intake"]
-VIA_ORDER: tuple[Via, ...] = ("request", "story", "comment", "intake")
+Via = Literal["request", "story", "bug", "comment", "intake"]
+VIA_ORDER: tuple[Via, ...] = ("request", "story", "bug", "comment", "intake")
 PlaneChannel = Literal["comment", "intake"]
 
 
@@ -46,15 +49,17 @@ class _Row(BaseModel):
 
 
 class LinkedRequest(_Row):
-    """A request tied to Plane: matched to a work item, or with a story pushed there, or both."""
+    """A request tied to Plane: matched to a work item, or with a story pushed there or its bug's sheet sent
+    there, or both."""
 
     id: int
     title: str
     kind: RequestKind
-    plane_issue_id: str | None  # the work item the backlog check matched; None: only a story links it
+    plane_issue_id: str | None  # the work item the backlog check matched; None: a story or sheet only
     # `analysis.requests.match.BacklogMatch` as stored: verdicts, refs
     backlog_match: dict[str, Any] | None = None
     stories: tuple[tuple[int, str], ...] = ()  # (story id, work item id) of its stories pushed to Plane
+    sheets: tuple[tuple[int, str], ...] = ()  # (sheet id, work item id) of its bug's sheets sent to Plane
     feedback_ids: tuple[int, ...] = ()  # its evidence
 
 
@@ -87,6 +92,7 @@ class RequestOnItem(BaseModel):
     matched: bool  # the backlog check matched it to this item
     verdict: Relation | None  # the judge's relation to this item (`meme_besoin`, `couvre`); None: v1, story
     story_id: int | None  # its story pushed as this item, if any
+    sheet_id: int | None = None  # its bug's sheet sent as this item, if any (ADR-123)
 
 
 class BacklogRef(BaseModel):
@@ -96,6 +102,24 @@ class BacklogRef(BaseModel):
     ref: str | None  # CAD-12; None when Plane could not be read and nothing stored it
     title: str | None  # the work item's title, when Plane could be read
     via: list[Via]
+
+
+@dataclass
+class _Target:
+    """What ties one request to one work item: the backlog check's match, its story, its bug's sheet."""
+
+    matched: bool = False
+    story_id: int | None = None
+    sheet_id: int | None = None
+
+    def vias(self) -> set[Via]:
+        """The links its feedback gets to the item."""
+        tied: dict[Via, bool] = {
+            "request": self.matched,
+            "story": self.story_id is not None,
+            "bug": self.sheet_id is not None,
+        }
+        return {via for via, holds in tied.items() if holds}
 
 
 @dataclass
@@ -136,29 +160,28 @@ class BacklogIndex:
                 self._by_feedback[feedback_id][item_id] = vias
 
     def _add_request(self, request: LinkedRequest) -> None:
-        targets: dict[str, tuple[bool, int | None]] = {}
+        targets: dict[str, _Target] = defaultdict(_Target)
         if request.plane_issue_id:
-            targets[request.plane_issue_id] = (True, None)
+            targets[request.plane_issue_id].matched = True
             if ref := matched_ref(request.backlog_match):
                 self._known_refs.setdefault(request.plane_issue_id, ref)
         for pushed, item_id in request.stories:
-            matched, _ = targets.get(item_id, (False, None))
-            targets[item_id] = (matched, pushed)
-        for item_id, (matched, story_id) in targets.items():
+            targets[item_id].story_id = pushed
+        for sent, item_id in request.sheets:
+            targets[item_id].sheet_id = sent
+        for item_id, target in targets.items():
             item = self._items[item_id]
             item.requests[request.id] = RequestOnItem(
                 id=request.id,
                 title=request.title,
                 kind=request.kind,
-                matched=matched,
-                verdict=_verdict(request.backlog_match, item_id) if matched else None,
-                story_id=story_id,
+                matched=target.matched,
+                verdict=_verdict(request.backlog_match, item_id) if target.matched else None,
+                story_id=target.story_id,
+                sheet_id=target.sheet_id,
             )
             for feedback_id in request.feedback_ids:
-                if matched:
-                    item.feedback[feedback_id].add("request")
-                if story_id is not None:
-                    item.feedback[feedback_id].add("story")
+                item.feedback[feedback_id].update(target.vias())
 
     def feedback_of(self, item_id: str) -> set[int]:
         """The distinct feedback behind a work item, whatever the link."""
@@ -202,16 +225,20 @@ class SqlLinkReader:
         self._sessions = sessions
 
     async def link_rows(self) -> LinkRows:
-        pushed = select(Story.request_id).where(Story.plane_issue_id.is_not(None))
+        # a story René pushed, and a bug's sheet he sent: each its own link, never one for the other (ADR-123)
+        in_plane = select(Story.request_id).where(or_(STORIES, SHEETS), Story.plane_issue_id.is_not(None))
         requests_q = select(
             CustomerRequest.id,
             request_title(),
             CustomerRequest.kind,
             CustomerRequest.plane_issue_id,
             CustomerRequest.backlog_match,
-        ).where(or_(CustomerRequest.plane_issue_id.is_not(None), CustomerRequest.id.in_(pushed)))
-        stories_q = select(Story.id, Story.request_id, Story.plane_issue_id).where(
-            Story.plane_issue_id.is_not(None)
+        ).where(or_(CustomerRequest.plane_issue_id.is_not(None), CustomerRequest.id.in_(in_plane)))
+        stories_q, sheets_q = (
+            select(Story.id, Story.request_id, Story.plane_issue_id).where(
+                kind, Story.plane_issue_id.is_not(None)
+            )
+            for kind in (STORIES, SHEETS)
         )
         sourced_q = select(Feedback.id, Feedback.channel, Feedback.source_ref).where(
             Feedback.channel.in_(["comment", "intake"])
@@ -221,12 +248,15 @@ class SqlLinkReader:
             ids = [r[0] for r in requests]
             evidence_q = select(Evidence.request_id, Evidence.feedback_id).where(Evidence.request_id.in_(ids))
             evidence = (await session.execute(evidence_q)).tuples().all() if ids else []
-            # a sent story is never deleted, so it holds its request (`story.live_has_request`)
+            # a sent story or sheet is never deleted, so it holds its request (`story.live_has_request`)
             stories = [
                 (i, r, p) for i, r, p in (await session.execute(stories_q)).tuples().all() if r is not None
             ]
+            sheets = [
+                (i, r, p) for i, r, p in (await session.execute(sheets_q)).tuples().all() if r is not None
+            ]
             sourced = (await session.execute(sourced_q)).tuples().all()
-        return assemble_rows(requests, evidence, stories, sourced)
+        return assemble_rows(requests, evidence, stories, sourced, sheets)
 
 
 def assemble_rows(
@@ -234,15 +264,13 @@ def assemble_rows(
     evidence: Sequence[tuple[int, int]],
     stories: Sequence[tuple[int, int, str | None]],
     sourced: Sequence[tuple[int, str, str]],
+    sheets: Sequence[tuple[int, int, str | None]] = (),
 ) -> LinkRows:
     """The reader's tuples as typed rows (vocabularies validated)."""
     by_request: dict[int, list[int]] = defaultdict(list)
     for request_id, feedback_id in evidence:
         by_request[request_id].append(feedback_id)
-    pushed: dict[int, list[tuple[int, str]]] = defaultdict(list)
-    for story_id, request_id, item_id in stories:
-        if item_id:
-            pushed[request_id].append((story_id, item_id))
+    pushed, sent = _in_plane(stories), _in_plane(sheets)
     return LinkRows(
         requests=tuple(
             LinkedRequest.model_validate(
@@ -253,6 +281,7 @@ def assemble_rows(
                     "plane_issue_id": item,
                     "backlog_match": match,
                     "stories": tuple(sorted(pushed[i])),
+                    "sheets": tuple(sorted(sent[i])),
                     "feedback_ids": tuple(sorted(by_request[i])),
                 }
             )
@@ -263,6 +292,15 @@ def assemble_rows(
             for f, channel, ref in sourced
         ),
     )
+
+
+def _in_plane(rows: Sequence[tuple[int, int, str | None]]) -> dict[int, list[tuple[int, str]]]:
+    """(row id, work item id) by request, for the rows sent to Plane (stories or sheets)."""
+    by_request: dict[int, list[tuple[int, str]]] = defaultdict(list)
+    for row_id, request_id, item_id in rows:
+        if item_id:
+            by_request[request_id].append((row_id, item_id))
+    return by_request
 
 
 def get_link_reader() -> LinkReader:

@@ -6,12 +6,21 @@ rule 11). Whether she asks for one is the intent reader's reading of her message
 When she named a request without asking, the refusal tells René to offer a draft and code records the offer
 (`NotAsked`): her short « oui » on the next message asks for that request's story, and code holds its key
 (`ToolEnv.confirmed_story`): whatever key the model types then, the offered request is drafted (ADR-112 (2),
-owner rule C). No tool writes to Plane: a story reaches it only through the stories graph's own `interrupt()`,
-resumed by the PO (hard rule 4).
+owner rule C). Since rev 2 layer 4b (L5.1) code makes that call itself, with no model round
+(`graph/read_intent.py`). No tool writes to Plane: a story reaches it only through the stories graph's own
+`interrupt()`, resumed by the PO (hard rule 4).
+
+**Several stories per request** (rev 2 L5.2, ADR-114): a request with a draft waiting gets that draft
+back, with code's line offering another (`StoryLineCode` « waiting »: her « oui » drafts one beside it, by
+code); `autre` asks for the new one at once (« une autre story pour REQ-208 »). Each card carries the line
+code writes under it (`ToolResult.story_line`): drafted, waiting, another; the chat writes it in French or
+English.
 """
 
 import re
-from typing import Any
+from typing import Any, Literal
+
+from pydantic import Field
 
 from app.assistant.refs import ObjectRef
 from app.assistant.tools.args import RequestKey, StrictArgs, request_field
@@ -53,6 +62,26 @@ class NotAsked(ToolError):
 
 class DraftStoryArgs(StrictArgs):
     request: RequestKey = request_field("clé de la demande à formaliser, REQ-<n>")
+    autre: bool = Field(
+        default=False,
+        description="true : une autre story pour la même demande, à côté de celle qui attend déjà",
+    )
+
+
+# The line code writes under a story card (map §5.1 B): a new draft, the draft that already waited (with the
+# offer of another), another one beside it. Added, never renamed: a thread's chips keep them.
+StoryLineCode = Literal["drafted", "waiting", "another"]
+
+
+def story_line(code: StoryLineCode, card: StoryCard) -> dict[str, Any]:
+    """The line under the card, as the chip carries it: its code and the keys it names."""
+    return {
+        "line": code,
+        "story_id": card.story_id,
+        "request_id": card.request_id,
+        "story": str(ObjectRef("story", card.story_id)),
+        "request": str(ObjectRef("request", card.request_id)),
+    }
 
 
 def _card_data(card: StoryCard, existing: bool) -> dict[str, Any]:
@@ -61,6 +90,12 @@ def _card_data(card: StoryCard, existing: bool) -> dict[str, Any]:
         **story_view(card),
         "existing_draft": existing,
         "next": "la PO valide, modifie ou rejette ; rien ne part dans Plane sans sa validation",
+        # A waiting draft handed back: code's line under the card offers another; her « oui » drafts it.
+        **(
+            {"autre": "si la PO en veut une autre pour cette demande : draft_story avec autre=true"}
+            if existing
+            else {}
+        ),
         # The chat shows the stored draft whole, by code: told so, the model introduces it rather than
         # rewriting it in its own words.
         "carte": "la story s'affiche en entier sous ta réponse, telle qu'enregistrée : présente-la en une ou "
@@ -108,12 +143,13 @@ async def draft_story(args: DraftStoryArgs, env: ToolEnv) -> ToolResult:
         )
     if not asked:  # a request she named, with no ask: René offers, code records the offer
         raise NotAsked(f"{NOT_ASKED} ; propose-lui en une phrase {OFFER.format(key=key)}", request_id)
-    existing = next(iter(await env.drafts.waiting(request_id)), None)  # the newest waiting draft
+    another = args.autre
+    existing = None if another else next(iter(await env.drafts.waiting(request_id)), None)  # the newest
     if existing is not None:
         card = existing
     else:
         try:
-            card = await env.drafts.draft(request_id, env.on_step or _no_step)
+            card = await env.drafts.draft(request_id, env.on_step or _no_step, another=another)
         except NotAStory as e:
             raise ToolError(f"la demande {key} regroupe surtout des bugs : triage, pas de story") from e
         except NoNeedToShow as e:  # every need flagged, or none: nothing a story may rest on (S1)
@@ -130,7 +166,14 @@ async def draft_story(args: DraftStoryArgs, env: ToolEnv) -> ToolResult:
     refs = merge_refs(
         {"story": [card.story_id]}, {"request": [request_id]}, {"feedback": list(card.evidence_ids)}
     )
-    return ToolResult(data=_card_data(card, existing is not None), refs=refs, count=1, story_id=card.story_id)
+    code: StoryLineCode = "waiting" if existing is not None else "another" if another else "drafted"
+    return ToolResult(
+        data=_card_data(card, existing is not None),
+        refs=refs,
+        count=1,
+        story_id=card.story_id,
+        story_line=story_line(code, card),
+    )
 
 
 async def _no_step(_: str) -> None:

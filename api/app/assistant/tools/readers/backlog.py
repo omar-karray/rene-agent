@@ -73,6 +73,7 @@ VIA_WORDS: dict[Via, str] = {
     "comment": "ce retour est un commentaire client sous cet élément",
     "request": "sa demande est rapprochée de cet élément par le contrôle du backlog",
     "story": "une story de sa demande a été envoyée dans Plane comme cet élément",
+    "bug": "la fiche du bug de sa demande a été envoyée dans Plane comme cet élément",
 }
 IN_PLANE = "les éléments du backlog Plane auxquels ce retour mène, avec leur état et le lien qui y mène"
 NOT_IN_PLANE = "aucun élément du backlog Plane ne mène à ce retour"

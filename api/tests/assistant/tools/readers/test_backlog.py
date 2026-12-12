@@ -12,7 +12,7 @@ import re
 from collections.abc import Sequence
 from dataclasses import fields, replace
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, get_args
 
 import pytest
 from langchain_core.messages import ToolMessage
@@ -28,6 +28,7 @@ from app.assistant.tools.readers.backlog import (
     PLANE_UNKNOWN,
     STOPWORDS,
     UNREACHABLE,
+    VIA_WORDS,
     _plain,
     backlog_known,
     words,
@@ -38,6 +39,7 @@ from app.assistant.tools.readers.search import SearchArgs
 from app.assistant.tools.result import ToolError, ToolResult
 from app.assistant.tools.sets.v2 import V2_TOOLS
 from app.assistant.tools.tool import render_result, without_seed_keys
+from app.backlog.links import Via
 from app.backlog.snapshot import BacklogSnapshot, SnapshotCache
 from app.screens.feed import AccountRow, SqlFeedReader
 from app.screens.feedback import FeedbackRow
@@ -414,6 +416,11 @@ def test_a_feedback_reaches_plane_through_its_request_s_story_or_a_comment() -> 
     assert "story" in by_story[0]["via"][0]
     by_comment = feedback_object(305).data["plane"]["elements"]
     assert [e["ref"] for e in by_comment] == [f"CAD-{recurring}"] and "commentaire" in by_comment[0]["via"][0]
+
+
+def test_every_link_to_plane_has_its_words_a_sent_bug_sheet_its_own() -> None:
+    assert set(VIA_WORDS) == set(get_args(Via))
+    assert VIA_WORDS["bug"] == "la fiche du bug de sa demande a été envoyée dans Plane comme cet élément"
 
 
 def test_a_flagged_intake_ticket_keeps_its_key_and_state_never_its_title() -> None:

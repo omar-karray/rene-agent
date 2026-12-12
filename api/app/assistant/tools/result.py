@@ -65,6 +65,12 @@ class ToolResult:
     # A priority proposal's what-if, computed by code when proposed (`PreviewView` as JSON: the cut line
     # before and after, the features that move): the chat's card shows it under the proposal (TV.1).
     preview: dict[str, Any] | None = None
+    # Rev 2 layer 4b (L5): the line code writes under a story card, by its code (`writes/story.py`'s
+    # `StoryLine`: drafted, waiting, another), and a card René proposes on a story (edit, reject, delete,
+    # `writes/story_cards.py`), which the chat shows and the PO decides on with the story's own routes.
+    story_line: dict[str, Any] | None = None
+    story_proposal: dict[str, Any] | None = None
+    bug_sheet_id: int | None = None  # a bug's sheet the PO decides on from the chat (its card, LB.2)
 
     def figures(self) -> set[Decimal]:
         """The numbers this result lets an answer write (`figures`)."""

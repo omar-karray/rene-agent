@@ -250,7 +250,7 @@ def test_a_message_may_name_a_tool_set_and_its_run_says_which() -> None:
         follow(client, thread)
     assert all([t["function"]["name"] for t in bound] == list(V2.reads) for bound in chat.model.tools)
     recorded = [(r["stats"]["toolset"], r["stats"]["toolset_revision"]) for r in chat.runs.runs.values()]
-    assert recorded == [("v2", "v2.8")] * 3
+    assert recorded == [("v2", "v2.9")] * 3
 
 
 def test_the_usage_reports_the_context_window_of_the_settings() -> None:

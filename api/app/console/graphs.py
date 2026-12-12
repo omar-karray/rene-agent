@@ -31,6 +31,7 @@ from app.analysis.graphs import pipeline as analysis
 from app.analysis.need_reader import kind_rows
 from app.assistant.graph.build import GRAPH as ASSISTANT_GRAPH
 from app.bench.sets import generate as questiongen
+from app.bugs import graph as bug_sheet
 from app.changes import graph as changes
 from app.changes.shown import theme_label
 from app.console.prompt_usage import prompts_of_call
@@ -88,6 +89,12 @@ GRAPHS: Mapping[str, tuple[CompiledStateGraph[Any, Any, Any, Any], str]] = {
     "questiongen": (
         questiongen.GRAPH,
         "Console tool: questions to evaluate René; code picks objects and expected facts, the model words.",
+    ),
+    # Rev 2 layer 4b (ADR-123): a bug's sheet, the bug's twin of `stories`.
+    "bug_sheet": (
+        bug_sheet.GRAPH,
+        "Draft a bug's sheet from its reporters' exact words, pause for the PO's review, and send it to "
+        "Plane only on the PO's click.",
     ),
 }
 MAX_RUNS = 200

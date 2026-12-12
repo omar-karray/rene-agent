@@ -32,6 +32,9 @@ from app.domain.keys import find_keys
 from app.domain.vocabulary import NeedKind
 
 SKILL = "analyser"  # the skill code drives (`skills/analyser/SKILL.md`)
+# Which guided loop a step moves (rev 2 layer 4b): the analysis, or the backlog's cleanup inside « Organiser
+# les demandes » (`assistant/cleanup/`). Its buttons say it; the words are the same.
+Flow = Literal["analysis", "cleanup"]
 MAX_TITLE_CHARS = 500  # a button's title or statement, bounded before the change service checks it
 NAMED_MAX = 50  # feedback one command names (the panel's route takes as many)
 
@@ -120,6 +123,7 @@ class GuidedButton(BaseModel):
     scope: Scope | None = None
     named: list[int] = Field(default_factory=list, max_length=NAMED_MAX)
     again: bool = False
+    flow: Flow = "analysis"
 
     @model_validator(mode="after")
     def _consistent(self) -> Self:
@@ -158,6 +162,7 @@ class Step(BaseModel):
     scope: Scope | None = None
     named: list[int] = []
     again: bool = False
+    flow: Flow = "analysis"  # rev 2 layer 4b: the cleanup's steps go to `assistant/cleanup/`
 
 
 def session_word(message: str) -> SessionWord | None:
@@ -224,6 +229,7 @@ def step_of(
             named=button.named,
             first=next(iter(button.named), None),
             again=button.again,
+            flow=button.flow,
         )
     if command:
         return open_step(named_feedback(message))

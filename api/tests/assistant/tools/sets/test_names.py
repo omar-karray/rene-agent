@@ -45,9 +45,9 @@ def test_the_env_names_a_set_by_its_old_name_too(monkeypatch: pytest.MonkeyPatch
 
 def test_the_set_has_its_name_and_its_revision_and_records_keep_theirs() -> None:
     """ADR-084: v2.0 ADR-068's six, v2.1 lane E5's, v2.2 lane v2.2's, v2.3 ADR-091's, v2.4 ADR-099's, v2.5
-    its amendment, v2.6 ADR-100, v2.7 ADR-112, v2.8 rev 2 layer 5. v1.0, the classic set, is gone (TC.35);
-    records that say it ran keep it."""
-    assert [(s.name, s.revision) for s in TOOLSETS.values()] == [("v2", "v2.8")]
+    its amendment, v2.6 ADR-100, v2.7 ADR-112, v2.8 rev 2 layer 5, v2.9 rev 2 layer 4b. v1.0, the classic
+    set, is gone (TC.35); records that say it ran keep it."""
+    assert [(s.name, s.revision) for s in TOOLSETS.values()] == [("v2", "v2.9")]
     assert all(s.revision.startswith(f"{s.name}.") for s in TOOLSETS.values())
     # a stored record's set (a run's stats, the bench's join): an old name read as what it meant, never v2
     assert [stored_toolset(v) for v in ("v1", "six", "classic", "v2", "", None, "other")] == [

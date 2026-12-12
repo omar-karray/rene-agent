@@ -17,13 +17,14 @@ import {
 import type { RunNotice } from "@/lib/activity";
 import type { Heard } from "@/lib/heard";
 import { useChatModel } from "@/lib/chat-model";
-import { segments, unheard } from "@/lib/chat-view";
+import { segments, unheard, withoutRepeats } from "@/lib/chat-view";
 import { GUIDED_TOOL, type GuidedButton } from "@/lib/guided";
 import { usableChoice } from "@/lib/health";
 import type { Dictionary } from "@/lib/i18n/fr";
 import { DICTIONARIES } from "@/lib/i18n/locale";
 import { formatKey, parseKey } from "@/lib/keys";
 import { switchLines } from "@/lib/skill-switch";
+import { draftingLine } from "@/lib/story-lines";
 import { Entry, ToolGroup, type Streaming } from "./chat-entry";
 import { ModelChip, TokenControl, useLlmHealth, useModelChip } from "./composer-controls";
 import { MentionList, useMentionPicker } from "./mention-picker";
@@ -116,7 +117,8 @@ export function ChatThread({
   const page: Page = context?.page ?? "accueil";
   const selection = context?.selection ?? null;
   const subject = useSubject(assistant);
-  const laid = segments(entries);
+  // A kept « after » line a card of its turn already says is not drawn (layer 4b join: no double line).
+  const laid = segments(withoutRepeats(entries));
   // René's switch lines, in the PO's locale; a skill change is not « the latest entry » René's question waits under.
   const skills = useSkills(true).data;
   const switchSaid = useMemo(() => switchLines(entries, skills ?? [], t.chat.skillSwitch), [entries, skills, t]);
@@ -128,11 +130,14 @@ export function ChatThread({
   const { view: reveal, rate } = useReveal(assistant.chat, assistant.threadId);
   // Everything else René says in a live turn (a guided step, a card, a switch or « after » line), written in order at
   // the same pace once the free answer is out (typing.tsx).
-  const shownHeard = !readOnly && onDismissHeard ? heard : NO_HEARD;
+  const shownHeard = useMemo(
+    () => (!readOnly && onDismissHeard ? unheard(heard, entries) : NO_HEARD),
+    [readOnly, onDismissHeard, heard, entries],
+  );
   const typing = useTypingQueue({ chat: assistant.chat, heard: shownHeard, threadId: assistant.threadId, rate, paused: reveal !== null });
   const streaming: Streaming | null = reveal && {
     ...reveal,
-    status: live?.retried ? step(t.chat.draft.retried) : live && live.text !== "" ? liveStatus(live, t) : null,
+    status: live?.retried ? step(t.chat.draft.retried) : live && live.text !== "" ? liveStatus(live, t, entries) : null,
   };
   const landed = reveal !== null && entries.some((e) => e.kind === "answer" && e.turn === reveal.turn);
   const draftAnswer = streaming && !landed && (streaming.text !== "" || streaming.held) ? streaming : null;
@@ -246,9 +251,9 @@ export function ChatThread({
             <Entry entry={streamedEntry(draftAnswer.turn)} onRetry={send} streaming={draftAnswer} />
           </TypingItem>
         )}
-        {live && !draftAnswer && !answered(entries, live) && <LiveTurn live={live} t={t} />}
+        {live && !draftAnswer && !answered(entries, live) && <LiveTurn live={live} t={t} entries={entries} />}
         {/* René's « after » lines wait for the end of his turn (conversation map §7). */}
-        {!readOnly && onDismissHeard && !running && <AfterLines heard={unheard(heard, entries)} onDismiss={onDismissHeard} t={t} />}
+        {!readOnly && onDismissHeard && !running && <AfterLines heard={shownHeard} onDismiss={onDismissHeard} t={t} />}
         {!readOnly && onDismissNotice && (
           <RunNotices notices={notices} busy={running} onAsk={send} onDismiss={onDismissNotice} t={t} />
         )}
@@ -390,7 +395,7 @@ function toolsAtWork(live: Live): boolean {
  * What the running turn does now: the model only thinking or writing the answer is the writing wait (« René écrit… »
  * and its phrases); a known step keeps its label in the PO's words; null while a tool runs (its row says so).
  */
-function liveStatus(live: Live, t: Dictionary): WorkStatus | null {
+function liveStatus(live: Live, t: Dictionary, entries: readonly ChatEntry[]): WorkStatus | null {
   const status = live.status;
   if (status === null || status.phase === "thinking" || status.phase === "answering") return WRITING;
   if (status.phase === "tool" && status.tool === GUIDED_TOOL) {
@@ -398,7 +403,10 @@ function liveStatus(live: Live, t: Dictionary): WorkStatus | null {
     return step(status.feedback_id ? t.flux.guided.reading(formatKey("feedback", status.feedback_id)) : t.flux.guided.working);
   }
   if (status.phase === "tool" && status.tool === "draft_story") {
-    return step([t.chat.drafting, status.step && t.chat.draftSteps[status.step]].filter(Boolean).join(" · "));
+    // « Je rédige la story de REQ-m… », « … une autre story pour REQ-m… » (rev 2 layer 4b), from the call's arguments
+    const call = entries.findLast((e) => e.kind === "tool" && e.turn === live.turn && e.name === "draft_story");
+    const head = (call?.kind === "tool" && draftingLine(call.args, t.chat.storyLines)) || t.chat.drafting;
+    return step([head, status.step && t.chat.draftSteps[status.step]].filter(Boolean).join(" · "));
   }
   if (status.phase === "tool") return null;
   return step(t.chat.phases[status.phase]);
@@ -418,8 +426,8 @@ function streamedEntry(turn: number): Extract<ChatEntry, { kind: "answer" }> {
  * The running turn before its answer shows: what it does now (thinking, a tool, a guided step). Once text comes, the
  * answer itself is drawn (`Entry` with `streaming`), in its final look, what the turn does in its footer's place.
  */
-function LiveTurn({ live, t }: { live: Live; t: Dictionary }) {
-  const status = live.retried ? step(t.chat.draft.retried) : liveStatus(live, t);
+function LiveTurn({ live, t, entries }: { live: Live; t: Dictionary; entries: readonly ChatEntry[] }) {
+  const status = live.retried ? step(t.chat.draft.retried) : liveStatus(live, t, entries);
   return (
     <div className="flex flex-col gap-2" aria-busy>
       {status && <WorkingRow status={status} turn={live.turn} t={t} className="text-xs" />}

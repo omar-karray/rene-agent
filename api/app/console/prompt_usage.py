@@ -47,6 +47,9 @@ from app.assistant.answers.answer import Answer as AssistantAnswer
 from app.assistant.graph.build import GRAPH as ASSISTANT_GRAPH
 from app.bench.sets import generate as questiongen
 from app.bench.targets.rene import writer as questiongen_writer
+from app.bugs import graph as bug_sheet
+from app.bugs.drafting import draft as bug_drafting
+from app.bugs.drafting.schema import BugSheetDraft
 from app.core.llm import RETRY_PROMPT_FILE
 from app.core.prompts import PROMPTS_DIR, Prompt, load_prompt, placeholders
 from app.prioritization.graphs import prioritize
@@ -268,6 +271,15 @@ USAGES: tuple[Usage, ...] = (
         "instructions",
         None,
         "The free agent of `make eval-baseline` (ADR-002): its output format is described, not enforced.",
+    ),
+    # Rev 2 layer 4b (ADR-123): the bug's sheet.
+    _node(
+        bug_sheet.GRAPH,
+        "draft",
+        bug_drafting.PROMPT,
+        BugSheetDraft,
+        "A bug's sheet from its needs: title, impact, steps each with a reporter's exact words, expected, "
+        "actual, module; code checks the quotes verbatim and writes severity, accounts and evidence.",
     ),
 )
 
