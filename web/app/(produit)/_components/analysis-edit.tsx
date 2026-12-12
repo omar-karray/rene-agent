@@ -16,10 +16,12 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import {
   targetKey,
   useApply,
@@ -62,8 +64,24 @@ const ICONS: Record<PageOperation, typeof GitMerge> = {
   place: CornerDownRight,
 };
 
-/** « Modifier » on a request: merge, move, « Pas une demande », each in its dialog. */
-export function RequestEditMenu({ request, t, className }: { request: EditedRequest; t: Dictionary; className?: string }) {
+/**
+ * « Modifier » on a request: merge, move, « Pas une demande », each in its dialog. `icon`: a ⋯ button named « Plus
+ * d'actions » (the side panel's header, a card's corner), its name in a tooltip; `extra`: menu items after the edits
+ * (« Voir dans Priorisation » in the panel's header).
+ */
+export function RequestEditMenu({
+  request,
+  t,
+  className,
+  icon = false,
+  extra,
+}: {
+  request: EditedRequest;
+  t: Dictionary;
+  className?: string;
+  icon?: boolean;
+  extra?: ReactNode;
+}) {
   const e = t.changes.edit;
   const [open, setOpen] = useState<Exclude<PageOperation, "place"> | null>(null);
   const close = (next: boolean) => !next && setOpen(null);
@@ -71,13 +89,26 @@ export function RequestEditMenu({ request, t, className }: { request: EditedRequ
   return (
     <>
       <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="sm" className={className} aria-label={e.menuLabel(key)}>
-            <MoreHorizontal aria-hidden />
-            {e.menu}
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent>
+        {icon ? (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon-sm" className={className} aria-label={t.objects.panel.moreActionsOn(key)}>
+                  <MoreHorizontal aria-hidden />
+                </Button>
+              </DropdownMenuTrigger>
+            </TooltipTrigger>
+            <TooltipContent>{t.objects.panel.moreActions}</TooltipContent>
+          </Tooltip>
+        ) : (
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" size="sm" className={className} aria-label={e.menuLabel(key)}>
+              <MoreHorizontal aria-hidden />
+              {e.menu}
+            </Button>
+          </DropdownMenuTrigger>
+        )}
+        <DropdownMenuContent align={icon ? "end" : undefined}>
           {(["merge", "move", "delete"] as const).map((op) => {
             const Icon = ICONS[op];
             return (
@@ -87,6 +118,12 @@ export function RequestEditMenu({ request, t, className }: { request: EditedRequ
               </DropdownMenuItem>
             );
           })}
+          {extra && (
+            <>
+              <DropdownMenuSeparator />
+              {extra}
+            </>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
       {open === "merge" && <MergeDialog request={request} onOpenChange={close} t={t} />}
@@ -255,6 +292,26 @@ function MoveDialog({
         t={t}
       />
     </OperationDialog>
+  );
+}
+
+/** « Placer dans… » on one need (a request's evidence card in the side panel): the button and its dialog. */
+export function PlaceNeed({ need, from, t }: { need: RequestNeed; from: number; t: Dictionary }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button
+        variant="ghost"
+        size="xs"
+        className="shrink-0 text-muted-foreground hover:text-foreground"
+        onClick={() => setOpen(true)}
+        aria-label={t.changes.needs.placeLabel(formatKey("feedback", need.feedback_id))}
+      >
+        <CornerDownRight aria-hidden />
+        {t.changes.edit.actions.place}
+      </Button>
+      {open && <PlaceDialog need={need} from={from} onOpenChange={setOpen} t={t} />}
+    </>
   );
 }
 

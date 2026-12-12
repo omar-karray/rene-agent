@@ -26,6 +26,7 @@ export function Callout({
   moreLabel,
   lessLabel,
   defaultOpen = false,
+  footer,
   className,
   children,
 }: {
@@ -37,6 +38,8 @@ export function Callout({
   moreLabel?: string;
   lessLabel?: string;
   defaultOpen?: boolean;
+  /** Under the sentence, always shown: what the note is about (the sources it names, each opening). */
+  footer?: ReactNode;
   className?: string;
   /** The one sentence. */
   children: ReactNode;
@@ -53,6 +56,7 @@ export function Callout({
       </p>
       <div className="mt-1 flex flex-col gap-1.5 pl-5 text-sm leading-5">
         <p className="text-foreground">{children}</p>
+        {footer && <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-xs">{footer}</div>}
         {more && open && (
           <div id={id} className="text-xs leading-4 text-muted-foreground">
             {more}
