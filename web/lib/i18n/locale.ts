@@ -135,6 +135,13 @@ export function formatNumber(value: number, locale: Locale, digits = 1): string 
   return new Intl.NumberFormat(INTL_LOCALE[locale], { maximumFractionDigits: digits }).format(value);
 }
 
+/** A score with a fixed number of decimals (« 1,80 », not « 1,8 »), so a column of scores lines up. */
+export function formatFixed(value: number, locale: Locale, digits = 2): string {
+  return new Intl.NumberFormat(INTL_LOCALE[locale], { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(
+    value,
+  );
+}
+
 /** A token count, short: 842 → "842"; 1834 → "1,8 k" (fr) or "1.8k" (en); 2 400 000 → "2,4 M" or "2.4M". */
 export function formatTokens(count: number, locale: Locale): string {
   const [value, unit] = count >= 1e6 ? [count / 1e6, "M"] : count >= 1e3 ? [count / 1e3, "k"] : [count, ""];

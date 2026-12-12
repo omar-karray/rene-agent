@@ -90,11 +90,6 @@ export function jsonBody(method: "POST" | "PATCH" | "PUT", body: unknown): Reque
   return { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
 }
 
-/** `?lens=…` when a lens is chosen: none is a plain count of accounts. */
-function lensQuery(lens: string | null): string {
-  return lens ? `?${new URLSearchParams({ lens })}` : "";
-}
-
 /** What a feedback list shows: a theme's members, or the ids an evidence list cites. */
 export type FeedbackFilter = { theme: number } | { ids: readonly number[] };
 const MAX_IDS = 50; // the API's bound
@@ -143,8 +138,13 @@ export const api = {
   /**
    * The plan now (TV.1): the horizon, the capacity, the features in plan order with the cut line, the bug lane, what
    * is not ranked. Rebuilt by code from the stored judgments under a lens (none: a plain count); no model call.
+   * `horizonSprints`: a trial horizon (never saved), for the capacity meter of a what-if.
    */
-  plan: (lens: string | null) => request<PlanView>(`/prioritize${lensQuery(lens)}`),
+  plan: (lens: string | null, horizonSprints: number | null = null) => {
+    const params = new URLSearchParams(lens ? { lens } : {});
+    if (horizonSprints !== null) params.set("horizon_sprints", String(horizonSprints));
+    return request<PlanView>(`/prioritize${params.size > 0 ? `?${params}` : ""}`);
+  },
   /** What a what-if would move (Impact, Effort, MoSCoW of up to ten requests, a trial horizon): code, never saved. */
   previewPlan: (body: PreviewRequest) => request<PreviewView>("/prioritize/preview", jsonBody("POST", body)),
   /** René's explanation of one request's place, written now (one model call). */

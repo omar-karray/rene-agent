@@ -139,7 +139,7 @@ export const fr = {
     priorisation: {
       label: "Priorisation",
       title: "Priorisation",
-      subtitle: `Le plan des prochains sprints. Les fonctionnalités remplissent la capacité de l'horizon par MoSCoW, RICE à l'intérieur de chaque catégorie, par des formules fixes et vérifiables ; ${BRAND.name} évalue l'Impact et la taille, vous corrigez. Les bugs sont triés par gravité, dans leur réserve. Ouvrez une demande pour savoir pourquoi elle est là, et simulez avant d'appliquer.`,
+      subtitle: `Le plan des prochains sprints : les fonctionnalités par MoSCoW puis RICE, les bugs par gravité. Chaque chiffre est calculé par le code ; ${BRAND.name} évalue l'Impact et la taille, vous décidez.`,
     },
     stories: {
       label: "Stories",
@@ -505,9 +505,6 @@ export const fr = {
     isolated: "signal isolé",
     isolatedHint:
       "Cette demande ne vient d'aucun thème : elle repose sur quelques retours, trop peu nombreux ou trop différents pour former un thème.",
-    quadrantAxes: { value: "Valeur (R × I × C)", effort: "Effort (points)" },
-    quadrantLines: (value: string, effort: string) => `Lignes : médianes de la valeur (${value}) et de l'effort (${effort}).`,
-    quadrantChart: (n: number) => `Graphique valeur / effort de ${plural(n, "demande", "demandes")}, détaillé dans les listes ci-dessous.`,
   },
   /*
    * Priorisation v2 (TV.1, review §7.5): the plan over a horizon, features then bugs in foldable blocks, the what-if
@@ -519,10 +516,8 @@ export const fr = {
     runConflict: "Une priorisation ou une analyse est déjà en cours : attendez qu'elle se termine.",
     runConflictPrioritize: "Une priorisation était déjà en cours : voici où elle en est.",
     runConflictAnalysis: "L'analyse des retours est en cours : relancez la priorisation quand elle sera terminée.",
-    reload: "Recharger le plan",
     judged: (run: string, date: string) => `Évaluations : ${run}, ${date}`,
     noRun: "Aucune priorisation encore : lancez-en une pour obtenir un plan.",
-    notJudged: (n: number) => plural(n, "nouvelle demande non évaluée", "nouvelles demandes non évaluées"),
     staleJudgments: (n: number) =>
       `${plural(n, "évaluation antérieure", "évaluations antérieures")} aux derniers retours`,
     lens: "Lentille stratégique",
@@ -532,11 +527,50 @@ export const fr = {
     horizonDefault: "(réglage)",
     horizonSentence: (sprints: number, total: string, reserve: string, features: string) =>
       `Horizon : ${plural(sprints, "sprint", "sprints")} · ${total} points · ${reserve} réservés aux bugs · ${features} pour les fonctionnalités`,
-    horizonTrial: "Horizon d'essai, rien n'est enregistré : l'horizon se règle dans la stratégie.",
     nextSprint: (points: string) => `Prochain sprint : ${points} points`,
+    /* Rev 2 « Tableau » (design-2/priorisation): the toolbar, the plan's frame, its views, rows and groups. */
+    horizonTrialSentence: (sprints: number, total: string, reserve: string, features: string) =>
+      `Horizon d'essai : ${plural(sprints, "sprint", "sprints")} · ${total} points · ${reserve} réservés aux bugs · ${features} pour les fonctionnalités`,
+    lensShort: "Lentille",
+    help: "Comment le plan se lit",
+    staleShort: (n: number) => `${n} à revoir`,
+    staleFilter: "N'afficher que les demandes à revoir",
+    staleClear: "Afficher tout le plan",
+    committedShort: (committed: string, features: string) => `${committed} / ${features} engagés`,
+    sortedBy: "Triées par le plan : MoSCoW, puis RICE",
+    views: {
+      label: "Vue du plan",
+      features: "Fonctionnalités",
+      bugs: "Bugs",
+      unscored: "Non classées",
+    },
+    groupPoints: (points: string) => `${points} points`,
+    budgetOf: (limit: string) => `sur ${limit}`,
+    groupCount: (n: number) => plural(n, "demande", "demandes"),
+    show: "Afficher",
+    hide: "Replier",
+    whyRank: "Pourquoi ce rang ?",
+    askRene: `Demander à ${BRAND.name}`,
+    askWhy: (key: string, position: number) => `Pourquoi ${key} est ${position === 1 ? "1re" : `${position}e`} ?`,
+    rowActions: (key: string) => `Actions sur ${key}`,
+    proposalLine: (change: string) => `${BRAND.name} propose : ${change}`,
+    proposalHint: "La carte attend dans la conversation.",
+    proposalOpen: "Ouvrir la carte",
+    bugsOut: "Sortis de la voie",
+    bugsOutHint: "corrigés dans Plane, ou « ne sera pas corrigé »",
+    bugColumns: { severity: "Gravité", accounts: "Comptes", last: "Dernier", status: "Statut", sheet: "Fiche" },
+    runStatus: {
+      none: "Aucune priorisation encore",
+      progress: (done: number, total: number) => `${done} / ${total}`,
+      done: "Classement mis à jour",
+      failed: "Échec : le plan d'avant reste en place",
+      details: "Détails",
+    },
+    loadFailed: "Le plan n'a pas pu être chargé.",
+    loadFailedHint: "Rien n'est perdu : le dernier plan reste enregistré.",
+    retry: "Réessayer",
     /* The plan's three settings, each in one line (TU.12): every number is the API's, formatted. */
     explain: {
-      label: "Réglages du plan",
       lensNone: "Aucune : chaque compte qui exprime le besoin compte pour 1 dans Reach.",
       lens: "Pondère Reach par segment de client. Impact, Confiance et Effort ne bougent pas.",
       horizon: (sprints: number, sprint: string, total: string) =>
@@ -559,31 +593,17 @@ export const fr = {
       committed: (committed: string, features: string) =>
         `${committed} points engagés sur ${features} pour les fonctionnalités`,
     },
-    tabs: { label: "Vue du plan", plan: "Plan", valueEffort: "Valeur / effort" },
-    features: "Fonctionnalités",
-    featureCount: (n: number) => plural(n, "fonctionnalité", "fonctionnalités"),
     featuresHint:
       "Dans l'ordre du plan : MoSCoW d'abord, RICE à l'intérieur de chaque catégorie. Le rang RICE reste en colonne. Les demandes épinglées au prochain sprint passent en tête.",
-    bugs: "Bugs",
     bugsHint: "Triés par gravité, dans la réserve. Un bug n'est jamais classé avec les fonctionnalités.",
-    bugsNotInPlane: "Les bugs ne partent pas dans Plane : transmettez-les à l'équipe.",
-    bugsNow: (n: number) => `${plural(n, "bug S1", "bugs S1")} à traiter maintenant`,
     bugsNowShort: (n: number) => `${n} S1`,
-    bugCount: (n: number) => plural(n, "bug", "bugs"),
     bugsEmpty: "Aucun bug en triage.",
-    bugFacts: {
-      blocking: "bloquant",
-      large: "large",
-      accounts: (n: number) => plural(n, "compte", "comptes"),
-      last: (date: string) => `dernier signalement le ${date}`,
-    },
     category: {
       must: "Must",
       should: "Should",
       could: "Could",
       wont: "Pas cet horizon",
     } satisfies Record<Moscow, string>,
-    categoryPoints: (points: string) => `${points} points`,
     wontHint: "Au-delà de la capacité de l'horizon, ou proposées en Won't : à revoir au prochain horizon.",
     cutLine: (points: string) => `Ligne du prochain sprint · ${points} points au-dessus`,
     nextSprintBadge: "Prochain sprint",
@@ -635,6 +655,8 @@ export const fr = {
       confidence: "Confiance",
       effort: "Effort",
       movement: "Depuis",
+      backlog: "Backlog",
+      stories: "Stories",
     },
     movement: {
       new: "nouvelle",
@@ -647,7 +669,6 @@ export const fr = {
       newLabel: "nouvelle dans le plan",
       sameLabel: "même place",
     },
-    themeAccounts: (n: number) => `thème : ${plural(n, "compte", "comptes")}`,
     accounts: (n: number) => plural(n, "compte", "comptes"),
     points: (points: string) => `${points} pts`,
     effortSource: {
@@ -670,7 +691,6 @@ export const fr = {
     relayed: "Relayé par l'équipe",
     proposal: `${BRAND.name} propose un changement : voyez la conversation`,
     staleJudgment: "Évaluée avant les derniers retours",
-    why: "Pourquoi ?",
     whyLabel: (title: string) => `Pourquoi cette place : ${title}`,
     unscored: "Non classées",
     unscoredHint: "Les demandes que le plan ne peut pas encore placer, et pourquoi.",
@@ -680,7 +700,6 @@ export const fr = {
       judging_failed: `L'évaluation de ${BRAND.name} a échoué deux fois au dernier passage`,
     } satisfies Record<NotRankedReason, string>,
     empty: "Aucune fonctionnalité dans le plan pour l'instant.",
-    valueEffortEmpty: "Rien à placer : aucune fonctionnalité classée.",
     progress: {
       title: (id: number) => `Priorisation · ${formatKey("run", id)}`,
       steps: {
@@ -714,11 +733,9 @@ export const fr = {
     },
     whatIf: {
       banner: "Simulation : rien n'est enregistré",
-      hint: "Le plan montre où iraient les demandes. « Appliquer » enregistre vos corrections, chacune annulable dans l'historique de sa demande.",
       fromChat: `Ouverte depuis la conversation avec ${BRAND.name}.`,
       tried: "Ce que vous essayez",
       trialHorizon: (n: number) => `Horizon d'essai : ${plural(n, "sprint", "sprints")}`,
-      effects: "Ce que ça change",
       said: ({ before, after, beforeCategory, afterCategory, crossed }: MoveWords) => {
         const categories = beforeCategory !== afterCategory ? ` (${beforeCategory ?? "—"} → ${afterCategory ?? "—"})` : "";
         const place =
@@ -767,7 +784,7 @@ export const fr = {
         into_next_sprint: "entre dans le prochain sprint",
         out_of_next_sprint: "sort du prochain sprint",
       } satisfies Record<CutLineCrossing, string>,
-      note: "Note (pourquoi cette correction)",
+      note: "Note (facultative : pourquoi ce choix)",
       apply: "Appliquer",
       applying: "Enregistrement…",
       horizonOnly: "L'horizon d'essai ne s'enregistre pas : il se règle dans la stratégie.",
@@ -775,10 +792,13 @@ export const fr = {
       loading: "Calcul des déplacements…",
       tooMany: (max: number) => `Au plus ${max} demandes à la fois : retirez-en une pour en essayer une autre.`,
       refused: (key: string) => `${key} : cette correction ne s'applique plus, rechargez le plan.`,
-      applied: (n: number) => `${plural(n, "correction enregistrée", "corrections enregistrées")}.`,
+      applied: (n: number) => `${plural(n, "correction appliquée", "corrections appliquées")}.`,
+      applyTitle: (n: number) => `Appliquer ${plural(n, "correction", "corrections")}`,
+      undoHint: "Annulable dans l'historique de la demande.",
+      undo: "Annuler",
+      undoing: "Annulation…",
       ghost: (position: number) => `irait en n° ${position}`,
       ghostOut: "sortirait du plan",
-      ghostCategory: (category: string) => `passerait en ${category}`,
       onPage: "Simuler dans Priorisation",
       effortInvalid: "Un nombre de points entre 0 et 100.",
       effortHint: "Entrée pour essayer, Échap pour annuler.",

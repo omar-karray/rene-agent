@@ -7,7 +7,7 @@ import { formatNumber, type Locale } from "@/lib/i18n/locale";
 import { SEGMENTS } from "@/lib/product";
 import { strategyApi, type Lens, type Strategy } from "@/lib/strategy";
 import { cn } from "@/lib/utils";
-import { Num, SectionLabel } from "../_components/text";
+import { Num } from "../_components/text";
 
 /** The canon's lenses (`GET /strategy`): read once per session, they only change with `strategy.yaml`. */
 export function useStrategy() {
@@ -16,7 +16,8 @@ export function useStrategy() {
 
 /**
  * What the selected lens changes (TT.5, explain-only): its segment weights in Reach, nothing else, and the key
- * results it serves, as the canon states them. Every number is the API's; names and KR texts stay French.
+ * results it serves, as the canon states them. Shown in the toolbar's « ? » under the settings' sentences (rev 2).
+ * Every number is the API's; names and KR texts stay French.
  */
 export function LensExplainer({
   lens,
@@ -31,16 +32,16 @@ export function LensExplainer({
 }) {
   const s = t.strategy;
   return (
-    <section aria-labelledby="lens-explainer" className="flex flex-col gap-3 rounded-xl border bg-background p-4 text-sm">
+    <section aria-labelledby="lens-explainer" className="flex flex-col gap-3 border-t pt-3 text-sm">
       <div className="flex flex-col gap-1">
         <h2 id="lens-explainer" className="font-medium">
           {s.title(lens.name)}
         </h2>
-        <p className="max-w-4xl text-muted-foreground">{s.rule}</p>
+        <p className="text-muted-foreground">{s.rule}</p>
       </div>
-      <div className="grid gap-4 md:grid-cols-[auto_1fr]">
+      <div className="flex flex-col gap-3">
         <div className="flex flex-col gap-1.5">
-          <SectionLabel>{s.weights}</SectionLabel>
+          <h3 className="text-xs font-medium text-muted-foreground">{s.weights}</h3>
           <ul className="flex flex-wrap gap-2">
             {SEGMENTS.map((segment) => {
               const weight = lens.segment_weights[segment];
@@ -62,7 +63,7 @@ export function LensExplainer({
           </ul>
         </div>
         <div className="flex flex-col gap-1.5">
-          <SectionLabel>{s.serves}</SectionLabel>
+          <h3 className="text-xs font-medium text-muted-foreground">{s.serves}</h3>
           <ul className="flex flex-col gap-1.5">
             {lens.okrs.map((okr) => (
               <li key={okr.id} lang="fr">
