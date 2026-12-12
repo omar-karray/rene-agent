@@ -1137,6 +1137,17 @@ export const en = {
     skillChip: SKILL_CHIP_EN,
     /** The assistant's switch line, when his code changes the thread's skill (`lib/skill-switch.ts`). */
     skillSwitch: SKILL_SWITCH_EN,
+    cards: {
+      more: "More choices",
+      hints: {
+        later: "Set the need aside: it comes back with the waiting needs.",
+        excluded: "Close the need: it is not proposed to you again.",
+        reread: `${BRAND.name} reads the feedback again and redoes the proposal; nothing changes meanwhile.`,
+      },
+      bounds: (min: number, max: number) => `${min} to ${max} characters.`,
+      count: (n: number, max: number) => `${n} / ${max}`,
+      keysHint: "Enter to confirm · Esc to cancel",
+    },
     guided: GUIDED_EN,
     moves: {
       label: "Effect on the ranking",
