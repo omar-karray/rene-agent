@@ -22,6 +22,8 @@ import { setChatModel, useChatModel } from "@/lib/chat-model";
 import type { Dictionary } from "@/lib/i18n/fr";
 import { DICTIONARIES, formatNumber, formatPercent, formatTokens, type Locale } from "@/lib/i18n/locale";
 import { DEFAULT_VALUE, modelMenu, type ModelMenuView } from "@/lib/model-menu";
+import { cn } from "@/lib/utils";
+import { COMPACT_WORDS } from "./skill-icons";
 
 /*
  * The controls in the bottom row of René's composer, as in Claude Code: on the left, the model that answers (violet:
@@ -80,11 +82,11 @@ export function ModelChip({ chip, t }: { chip: ModelChipModel; t: Dictionary }) 
         <button
           type="button"
           aria-label={view.ariaLabel}
-          title={view.title ?? undefined}
+          title={view.title ?? view.label}
           className="inline-flex h-5 min-w-0 items-center gap-1 rounded-full bg-ai-muted pr-1 pl-1.5 text-[11px] leading-5 font-medium text-ai ring-1 ring-ai/15 transition-colors outline-none ring-inset hover:bg-ai/10 focus-visible:ring-2 focus-visible:ring-ai/60 data-[state=open]:bg-ai/10"
         >
           <ReneMark size={12} tone="current" />
-          <span className="truncate">{view.label}</span>
+          <span className={cn("truncate", COMPACT_WORDS)}>{view.label}</span>
           <ChevronDown className="size-3 shrink-0 opacity-70" aria-hidden />
         </button>
       </DropdownMenuTrigger>

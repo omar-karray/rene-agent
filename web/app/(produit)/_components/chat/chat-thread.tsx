@@ -295,9 +295,9 @@ export function ChatThread({
             t={t}
           />
           {/* One row inside the frame, as in Claude Code: the model and the skill on the left; the tokens, then send or stop. */}
-          <div className="flex items-center gap-2 px-2 pb-2">
+          <div className="@container/composer flex items-center gap-2 px-2 pb-2">
             <div className="flex min-w-0 flex-1 items-center gap-1.5">
-              {/* The model keeps its words; the skill's title is the one cut when the window is narrow. */}
+              {/* The skill's title is cut first; near the window's minimum both chips keep only icon and chevron. */}
               {modelChip && (
                 <div className="flex shrink-0">
                   <ModelChip chip={modelChip} t={t} />
