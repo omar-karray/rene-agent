@@ -13,6 +13,7 @@ import { formatDateMinute, formatDayMonth } from "@/lib/i18n/locale";
 import { formatKey } from "@/lib/keys";
 import { cn } from "@/lib/utils";
 import { AiText } from "../_components/ai";
+import { LiveSwap } from "../_components/live/live-text";
 import { BacklogKey } from "../_components/backlog-key";
 import { PANEL_TRIGGER } from "../_components/feedback-sheet";
 import { HOVER_CARD, OPEN_DELAY_MS } from "../_components/object-hover";
@@ -350,7 +351,14 @@ function NeedChips({ item, onOpen, compact = false }: { item: FeedItem; onOpen: 
     <>
       {compact && chips.count !== null && <span className="text-muted-foreground">{t.flux.inbox.needs.count(chips.count)}</span>}
       {chips.shown.map((need) => (
-        <NeedChip key={need.position} need={need} total={total} compact={compact} onOpen={() => onOpen(need.position)} />
+        <NeedChip
+          key={need.position}
+          need={need}
+          total={total}
+          compact={compact}
+          feedback={formatKey("feedback", item.id)}
+          onOpen={() => onOpen(need.position)}
+        />
       ))}
       {chips.hidden.length > 0 && <MoreNeeds needs={chips.hidden} total={total} onOpen={() => onOpen(chips.hidden[0].position)} />}
     </>
@@ -375,14 +383,30 @@ function useNeedWords(): (need: FeedNeed) => string {
   };
 }
 
-function NeedChip({ need, total, compact, onOpen }: { need: FeedNeed; total: number; compact: boolean; onOpen: () => void }) {
+/**
+ * A need's chip. Its state changed live (placed, « plus tard », « sans suite », another request): the old face fades
+ * out under the new one (`LiveSwap`, matched by its feedback's key: the need's own key is not in the feed).
+ */
+function NeedChip({
+  need,
+  total,
+  compact,
+  feedback,
+  onOpen,
+}: {
+  need: FeedNeed;
+  total: number;
+  compact: boolean;
+  feedback: string;
+  onOpen: () => void;
+}) {
   const t = useT();
   const wordsOf = useNeedWords();
   const state = needChipState(need);
   const mark = NEED_MARK[state];
   const words = wordsOf(need);
   return (
-    <NeedCard needs={[need]} total={total}>
+    <NeedCard needs={[need]} total={total} feedback={feedback}>
       <button
         type="button"
         aria-haspopup="dialog"
@@ -397,14 +421,16 @@ function NeedChip({ need, total, compact, onOpen }: { need: FeedNeed; total: num
           (state === "later" || state === "excluded" || state === "answered") && "text-muted-foreground",
         )}
       >
-        {state === "placed" && need.request ? (
-          <ObjectKey type="request" id={need.request.id} />
-        ) : (
-          <>
-            {mark && <StateGlyph state={mark} size={12} />}
-            {!(compact && mark) && <span>{words}</span>}
-          </>
-        )}
+        <LiveSwap target={feedback} value={`${state}:${need.request?.id ?? ""}`}>
+          {state === "placed" && need.request ? (
+            <ObjectKey type="request" id={need.request.id} />
+          ) : (
+            <span className="inline-flex items-center gap-1">
+              {mark && <StateGlyph state={mark} size={12} />}
+              {!(compact && mark) && <span>{words}</span>}
+            </span>
+          )}
+        </LiveSwap>
       </button>
     </NeedCard>
   );
@@ -435,7 +461,18 @@ function MoreNeeds({ needs, total, onOpen }: { needs: FeedNeed[]; total: number;
  * many and where it stands, its sentence (René's, or the PO's), the request's title for a placed need; what a click
  * does under it. « +N »: one block per need it holds.
  */
-function NeedCard({ needs, total, children }: { needs: FeedNeed[]; total: number; children: ReactElement }) {
+function NeedCard({
+  needs,
+  total,
+  feedback,
+  children,
+}: {
+  needs: FeedNeed[];
+  total: number;
+  /** The feedback's key: a need's corrected sentence plays here as it lands. */
+  feedback?: string;
+  children: ReactElement;
+}) {
   const t = useT();
   const i = t.flux.inbox.needs;
   const wordsOf = useNeedWords();
@@ -460,7 +497,9 @@ function NeedCard({ needs, total, children }: { needs: FeedNeed[]; total: number
                   )}
                 </p>
                 <p className="text-sm leading-snug text-foreground">
-                  <AiText lang="fr">{need.statement}</AiText>
+                  <AiText lang="fr" live={feedback ? { target: feedback, field: "statement" } : undefined}>
+                    {need.statement}
+                  </AiText>
                 </p>
                 {state === "placed" && need.request && (
                   <p lang="fr" className="font-medium text-foreground">

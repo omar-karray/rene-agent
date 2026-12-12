@@ -6,6 +6,8 @@ import { ObjectKey } from "@/components/object-key";
 import type { Dictionary } from "@/lib/i18n/fr";
 import type { CustomerRequest } from "@/lib/product";
 import { cn } from "@/lib/utils";
+import { formatKey } from "@/lib/keys";
+import type { RowPhase } from "@/lib/live-changes";
 import { AiBlock, AiText } from "../_components/ai";
 import { PanelLink } from "../_components/feedback-sheet";
 import { PanelChip } from "../_components/object-chip";
@@ -13,6 +15,7 @@ import { RequestBacklogState, RequestKindBadge } from "../_components/request-de
 import { SignalBadge } from "../_components/status";
 import { Num } from "../_components/text";
 import { IsolatedTag } from "../_components/request-tags";
+import { phaseClass, useLiveList, useLiveRow } from "../_components/live/live-text";
 import type { Joins } from "./request-table";
 
 /*
@@ -107,10 +110,12 @@ export function RequestCards({
   /** The id of the heading that names the grid. */
   label?: string;
 }) {
+  // A live change's cards: a merged or removed request fades out at its place, a new one fades in.
+  const cards = useLiveList(requests, requestKey);
   return (
     <ul aria-labelledby={label} className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-      {requests.map((request) => (
-        <RequestCard key={request.id} request={request} joins={joins} t={t} showTheme={showTheme} />
+      {cards.map(({ key, item: request, phase }) => (
+        <RequestCard key={key} request={request} joins={joins} t={t} showTheme={showTheme} phase={phase} />
       ))}
     </ul>
   );
@@ -123,17 +128,23 @@ export function RequestCards({
  * request in the panel (the title's link stretches over it); the rank, the theme, the backlog key and the evidence
  * sit above that layer with their own action.
  */
+const requestKey = (request: CustomerRequest) => formatKey("request", request.id);
+
 function RequestCard({
   request,
   joins,
   t,
   showTheme,
+  phase,
 }: {
   request: CustomerRequest;
   joins: Joins;
   t: Dictionary;
   showTheme: boolean;
+  phase: RowPhase;
 }) {
+  const key = formatKey("request", request.id);
+  const changed = useLiveRow(key);
   const c = t.catalogue;
   const rank = joins.ranks.get(request.id);
   const stories = joins.stories.get(request.id) ?? [];
@@ -141,7 +152,11 @@ function RequestCard({
   return (
     <li
       aria-labelledby={titleId}
-      className="relative flex flex-col gap-3 rounded-xl border bg-background p-4 transition-colors hover:border-foreground/20"
+      className={cn(
+        "relative flex flex-col gap-3 rounded-xl border bg-background p-4 transition-colors hover:border-foreground/20",
+        changed,
+        phaseClass(phase),
+      )}
     >
       <div className="flex items-center gap-2 text-xs">
         <ObjectKey type="request" id={request.id} />
@@ -172,7 +187,7 @@ function RequestCard({
             aria-label={t.objects.panel.openRequest(request.title)}
             className="rounded underline-offset-4 outline-none after:absolute after:inset-0 after:rounded-xl after:content-[''] hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
           >
-            <AiText lang="fr" po={request.generated_title != null}>
+            <AiText lang="fr" po={request.generated_title != null} live={{ target: key }}>
               {request.title}
             </AiText>
           </PanelLink>

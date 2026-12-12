@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useId, useRef, type ReactNode } from "react";
 import { EvidenceItem } from "@/components/kit/panel/evidence-item";
 import { Quote as QuoteBlock } from "@/components/kit/panel/quote";
 import { Tag } from "@/components/kit/panel/tag";
@@ -8,6 +8,7 @@ import { useLocale } from "@/components/locale";
 import { Button } from "@/components/ui/button";
 import type { Dictionary } from "@/lib/i18n/fr";
 import { DICTIONARIES } from "@/lib/i18n/locale";
+import { formatKey } from "@/lib/keys";
 import { themeMetaBadges } from "@/lib/object-panels";
 import { useRequestDetail, useThemeDetail } from "@/lib/objects";
 import { CHANNELS, type BugTriage, type Quote, type Theme } from "@/lib/product";
@@ -22,6 +23,7 @@ import { ErrorNote } from "./error-note";
 import { EvidenceLink } from "./evidence-panel";
 import { RequestRoute } from "./feedback-route";
 import { FeedbackList, FeedbackRef, useOpenPanel } from "./feedback-sheet";
+import { LiveText, phaseClass, useLiveList, useLiveRow } from "./live/live-text";
 import { PanelChip } from "./object-chip";
 import { FlaggedCallout, ObjectDetails, ObjectPanelSkeleton, ReneWrote } from "./object-panel-parts";
 import { RequestBacklogState, RequestKindBadge } from "./request-detail";
@@ -62,7 +64,9 @@ export function ThemePanel({ id, focus }: { id: number; focus: "feedback" | null
       <FlaggedCallout of="theme" ids={theme.flagged.map((q) => q.feedback_id)} t={t} />
       {/* Named and summarised by the model (name_themes), French in both locales; the name is the panel's title. */}
       <ReneWrote by={theme.generated_by} t={t}>
-        <p className="text-sm leading-relaxed">{theme.summary}</p>
+        <p className="text-sm leading-relaxed">
+          <LiveText live={{ target: formatKey("theme", theme.id), field: "summary" }} text={theme.summary} />
+        </p>
         {theme.user_problems.length > 0 && (
           <div className="flex flex-col gap-1 pt-1">
             <p className="text-xs font-medium text-muted-foreground" lang={undefined}>
@@ -141,16 +145,26 @@ function ThemeMeta({ theme, t }: { theme: Theme; t: Dictionary }) {
  */
 function ThemeRequestCards({ theme, t }: { theme: Theme; t: Dictionary }) {
   const triage = useTriage();
-  if (theme.requests.length === 0) return <p className="text-sm text-muted-foreground">{t.themes.noRequest}</p>;
+  // A live change's cards: a request merged away fades out at its place, a new one fades in; a changed one lights up.
+  const cards = useLiveList(theme.requests, requestKey);
+  if (cards.length === 0) return <p className="text-sm text-muted-foreground">{t.themes.noRequest}</p>;
   return (
     <ul aria-label={t.objects.theme.request(theme.requests.length)} className="flex flex-col gap-2">
-      {theme.requests.map((request) => (
-        <li key={request.id}>
+      {cards.map(({ key, item: request, phase }) => (
+        <LiveRow key={key} target={key} className={phaseClass(phase)}>
           <ThemeRequestCard request={request} themeId={theme.id} bug={triage?.get(request.id)} t={t} />
-        </li>
+        </LiveRow>
       ))}
     </ul>
   );
+}
+
+const requestKey = (request: { id: number }) => formatKey("request", request.id);
+
+/** A list item that lights up when its object changes live (`useLiveRow`). */
+function LiveRow({ target, className, children }: { target: string; className?: string; children: ReactNode }) {
+  const changed = useLiveRow(target);
+  return <li className={cn("rounded-lg", changed, className)}>{children}</li>;
 }
 
 function ThemeRequestCard({

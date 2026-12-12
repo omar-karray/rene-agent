@@ -666,6 +666,39 @@ html.pane-resizing-rows * {
   }
 }
 
+/* A change that just landed (_components/live/, lib/live-changes.ts). The PO's words, or a writer not known: a neutral
+   highlight behind the text, fading to nothing (the PO's mark beside it); René's words under less motion: the same
+   in his violet, instead of typing. A row or a card whose object changed: the same neutral light over the row. A
+   colour that fades, no movement: kept under reduced motion. */
+@keyframes live-flash {
+  from {
+    background-color: color-mix(in oklab, var(--color-foreground) 14%, transparent);
+  }
+}
+@keyframes live-flash-ai {
+  from {
+    background-color: color-mix(in oklab, var(--ai) 22%, transparent);
+  }
+}
+.live-flash {
+  animation: live-flash 1.4s ease-out;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+.live-flash-ai {
+  animation: live-flash-ai 1.4s ease-out;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+@keyframes live-row {
+  from {
+    background-color: color-mix(in oklab, var(--color-foreground) 7%, transparent);
+  }
+}
+.live-row {
+  animation: live-row 1.4s ease-out;
+}
+
 /* The console's assistant bench: an event row lights up as it arrives, then fades to the list's own background. */
 @keyframes event-arrive {
   from {

@@ -25,6 +25,7 @@ import { usableChoice } from "@/lib/health";
 import type { Dictionary } from "@/lib/i18n/fr";
 import { DICTIONARIES } from "@/lib/i18n/locale";
 import { formatKey, parseKey } from "@/lib/keys";
+import { setWritingRate } from "@/lib/live-store";
 import { switchLines } from "@/lib/skill-switch";
 import { draftingLine } from "@/lib/story-lines";
 import { Entry, ToolGroup, type Streaming } from "./chat-entry";
@@ -133,6 +134,8 @@ export function ChatThread({
   // The answer being let out, at the model's pace: its entry once it landed, a draft entry before (same key: the
   // same element carries on, nothing is drawn again).
   const { view: reveal, rate } = useReveal(assistant.chat, assistant.threadId);
+  // The pages type René's rewrites at the pace he last wrote at here (live-text.tsx).
+  useEffect(() => setWritingRate(rate), [rate]);
   // Everything else René says in a live turn (a guided step, a card, a switch or « after » line), written in order at
   // the same pace once the free answer is out (typing.tsx).
   const shownHeard = useMemo(

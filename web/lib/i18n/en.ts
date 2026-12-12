@@ -1034,6 +1034,10 @@ export const en = {
     computed: "computed",
     computedTitle: "Computed by code from the data, with no model.",
     po: "set by the PO",
+    /* The PO's mark (kit `PersonMark`, `PersonChip`): words the PO wrote, never René's. */
+    you: "You",
+    renamedByYou: "Renamed by you",
+    changedByYou: "Changed by you",
     draft: "Draft written by the model: read it and correct it before approving.",
     providers: { local: "Self-hosted server", mistral: "Mistral (cloud)" } as Record<string, string>,
     /** Where a model runs, in a model menu: « Mac mini », « Mistral · small ». The API's label wins (`hostName`). */

@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { ApiError, api } from "@/lib/api";
+import { rememberProposal } from "@/lib/live-store";
 import type { PreviewView } from "@/lib/assistant";
 import {
   MAX_TITLE,
@@ -141,8 +142,12 @@ export function ProposalCard({
       setEditing(null);
       if (view === null) return;
       queryClient.setQueryData(["proposal", proposalId], view);
-      // Applied: every screen that shows the touched objects goes stale (the page behind the chat shows the change).
-      if (view.status === "applied") void invalidateAfterWrite(queryClient, view.operation);
+      // Applied: the change goes into the live memory, then every screen that shows the touched objects goes stale
+      // (the page behind the chat plays it: René's words rewritten as he writes them, the PO's edit at once).
+      if (view.status === "applied") {
+        rememberProposal(view);
+        void invalidateAfterWrite(queryClient, view.operation);
+      }
     },
   });
 

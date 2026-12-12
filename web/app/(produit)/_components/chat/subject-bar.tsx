@@ -121,11 +121,13 @@ function SubjectFace({
   item,
   title,
   mark,
+  po,
   t,
 }: {
   item: FocusItem;
   title: string | null;
   mark: boolean;
+  po: boolean;
   t: Dictionary;
 }) {
   const ref = refOf(item);
@@ -136,7 +138,7 @@ function SubjectFace({
       </span>
     );
   }
-  return <KeyTitle value={ref} title={title} mark={mark} />;
+  return <KeyTitle value={ref} title={title} mark={mark} po={po} />;
 }
 
 function wordsOf(item: FocusItem, title: string | null): string {
@@ -201,7 +203,7 @@ export function SubjectBar({
           // The card opens on the chip's hover and when its × takes the focus (focus events bubble to the chip).
           <Hover value={subjectRef} hint={subject.heldBy !== null ? t.chat.subject.held(subject.heldBy) : t.chat.subject.hint}>
             <span className="inline-flex h-6 max-w-64 min-w-0 shrink-0 items-baseline gap-1 rounded-md border border-foreground/25 bg-muted pl-1.5 leading-[22px] whitespace-nowrap">
-              <SubjectFace item={item} title={subjectTitle} mark={subjectFace.mark} t={t} />
+              <SubjectFace item={item} title={subjectTitle} mark={subjectFace.mark} po={subjectFace.po} t={t} />
               {subject.heldBy !== null ? (
                 <span
                   className="inline-flex size-6 shrink-0 items-center justify-center self-center text-muted-foreground"
@@ -243,7 +245,7 @@ export function SubjectBar({
                 className="inline-flex h-full min-w-0 items-baseline gap-1 rounded-md pl-1.5 leading-[22px] whitespace-nowrap outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed"
               >
                 <span className="shrink-0">{t.chat.subject.screen}</span>
-                <KeyTitle value={screen} title={screenTitle} mark={screenFace.mark} />
+                <KeyTitle value={screen} title={screenTitle} mark={screenFace.mark} po={screenFace.po} />
               </button>
             </Hover>
             {onDismissScreen && (

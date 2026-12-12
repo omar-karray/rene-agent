@@ -1201,6 +1201,10 @@ export const fr = {
     computed: "calculé",
     computedTitle: "Calculé par le code à partir des données, sans modèle.",
     po: "fixé par la PO",
+    /* The PO's mark (kit `PersonMark`, `PersonChip`): words the PO wrote, never René's. */
+    you: "Vous",
+    renamedByYou: "Renommé par vous",
+    changedByYou: "Modifié par vous",
     draft: "Brouillon écrit par le modèle : relisez-le et corrigez-le avant de valider.",
     providers: { local: "Serveur auto-hébergé", mistral: "Mistral (cloud)" } as Record<string, string>,
     /** Where a model runs, in a model menu: « Mac mini », « Mistral · small ». The API's label wins (`hostName`). */

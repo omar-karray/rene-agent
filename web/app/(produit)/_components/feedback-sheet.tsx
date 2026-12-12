@@ -703,8 +703,8 @@ function SheetBody({
         <div className={cn("flex min-w-0 flex-1 items-center gap-2", !below && "pl-2")}>
           <SheetTitle ref={heading} tabIndex={-1} className="line-clamp-2 min-w-0 text-base leading-snug font-semibold outline-none">
             {title ? (
-              // René's name or title carries his mark; the PO's own (ADR-063) none.
-              <AiText lang="fr" po={title.po}>
+              // René's name or title carries his mark; the PO's own (ADR-063) the PO's. A change plays here as it lands.
+              <AiText key={addressOf(view)} lang="fr" po={title.po} live={view.kind !== "list" ? { target: keyOf(view) } : undefined}>
                 {title.text}
               </AiText>
             ) : (

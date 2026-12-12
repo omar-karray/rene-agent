@@ -6,7 +6,8 @@
  *
  * Keys: `["changes", target]` (a target's history), `["proposal", id]` (a chat card), `["change-preview", args]`,
  * `["fate", target]`. A rename, a decision or an undo changes a title every screen shows: `invalidateTitles` marks
- * those screens' queries stale; an operation changes what the analysis holds: `invalidateAnalysis`.
+ * those screens' queries stale; an operation changes what the analysis holds: `invalidateAnalysis`. Each change the
+ * page applies goes into the live memory first (`lib/live-store.ts`), so the screens play it as it lands.
  */
 import type { Priority } from "./organise-lines";
 import {
@@ -16,6 +17,7 @@ import {
   type QueryClient,
 } from "@tanstack/react-query";
 import { api } from "./api";
+import { rememberChange } from "./live-store";
 import type { OverrideInput } from "./plan";
 import type { GeneratedBy } from "./product";
 
@@ -298,12 +300,15 @@ export function invalidateTitles(queryClient: QueryClient): Promise<void> {
   });
 }
 
-// Besides the titles, what an operation changes: a request's evidence, what became of a request.
+// Besides the titles, what an operation changes: a request's evidence, what became of a request, where Flux's rows
+// show each need (placed, « plus tard », « sans suite »: the need chips).
 const ANALYSIS_KEYS = new Set([
   ...TITLE_KEYS,
   "request-evidence",
   "fate",
   "change-preview",
+  "feed",
+  "feed-counts",
 ]);
 
 /** A merge, a move, « Pas une demande », a placement or their undo: every screen of the analysis goes stale. */
@@ -348,7 +353,10 @@ export function useRename(type: TargetType, id: number) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (title: string) => api.rename(type, id, title),
-    onSuccess: () => invalidateTitles(queryClient),
+    onSuccess: (view: ChangeView) => {
+      rememberChange(view); // before the refetch: the title that changes finds its change (lib/live-changes.ts)
+      return invalidateTitles(queryClient);
+    },
   });
 }
 
@@ -357,7 +365,10 @@ export function useUndo(via: ChangeVia = "screen") {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (entryId: number) => api.undoChange(entryId, via),
-    onSuccess: () => invalidateAnalysis(queryClient),
+    onSuccess: (view: ChangeView) => {
+      rememberChange(view);
+      return invalidateAnalysis(queryClient);
+    },
   });
 }
 
@@ -378,7 +389,10 @@ export function useApply() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (args: OperationArgs) => api.applyChange(args),
-    onSuccess: () => invalidateAnalysis(queryClient),
+    onSuccess: (view: ChangeView) => {
+      rememberChange(view);
+      return invalidateAnalysis(queryClient);
+    },
   });
 }
 

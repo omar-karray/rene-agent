@@ -13,6 +13,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError } from "@/lib/api";
 import type { Dictionary } from "@/lib/i18n/fr";
 import { DICTIONARIES } from "@/lib/i18n/locale";
+import { formatKey } from "@/lib/keys";
 import { flaggedFeedback } from "@/lib/object-panels";
 import { useRequestDetail } from "@/lib/objects";
 import { placeOf } from "@/lib/plan";
@@ -22,6 +23,7 @@ import { cn } from "@/lib/utils";
 import { IsolatedTag } from "./request-tags";
 import { usePlan } from "../priorisation/use-plan";
 import { AiText } from "./ai";
+import { LiveText } from "./live/live-text";
 import { RequestEditMenu, RequestGone } from "./analysis-edit";
 import { BacklogSentence } from "./backlog-key";
 import { SeverityBadge } from "./bug-triage";
@@ -143,7 +145,9 @@ export function RequestPanel({ id, focus }: { id: number; focus: "why" | null })
       <FlaggedCallout of="request" ids={flaggedFeedback(needs)} t={t} />
       {/* Written by the model (write_requests), French in both locales; the title is the panel's title. */}
       <ReneWrote by={request.generated_by} t={t}>
-        <p className="text-sm leading-relaxed">{request.description}</p>
+        <p className="text-sm leading-relaxed">
+          <LiveText live={{ target: formatKey("request", request.id), field: "summary" }} text={request.description} />
+        </p>
       </ReneWrote>
       <RequestPanelRoute request={request} place={place} ranked={feature !== null || rankComing} t={t} />
       {feature && plan.data ? (

@@ -121,13 +121,17 @@ export function useOpenRef(): (ref: Ref) => void {
  * The words beside a ref's key, from code only: the catalogue (a request's or a story's title, a theme's name, a work
  * item's title, a section's heading), else what the thread's tools labelled it (a feedback's account), else
  * `fallback` (a focus card's label). Never the model's words. `mark`: the words are René's (the catalogue says so), so
- * they carry his mark; a thread label or a fallback carries none (who wrote it is not known).
+ * they carry his mark; `po`: the PO's (the PO's mark); a thread label or a fallback carries none (who wrote it is not
+ * known).
  */
-export function useRefFace(ref: Ref | null, fallback: string | null = null): { title: string | null; mark: boolean } {
+export function useRefFace(
+  ref: Ref | null,
+  fallback: string | null = null,
+): { title: string | null; mark: boolean; po: boolean } {
   const { labels } = useContext(ThreadRefsContext);
   const name = useRefName(ref);
-  if (name.title !== null) return { title: name.title, mark: name.byRene };
-  return { title: (ref ? labelOf(labels, ref) : null) ?? fallback, mark: false };
+  if (name.title !== null) return { title: name.title, mark: name.byRene, po: name.byPo ?? false };
+  return { title: (ref ? labelOf(labels, ref) : null) ?? fallback, mark: false, po: false };
 }
 
 /** The words of `useRefFace`, alone (a tooltip, a sentence). */
@@ -156,13 +160,14 @@ export function RefChip({
 }) {
   const t = useT();
   const openRef = useOpenRef();
-  const { title, mark } = useRefFace(value, label);
+  const { title, mark, po } = useRefFace(value, label);
   const leads = opens(value);
   return (
     <ObjectChip
       value={value}
       title={bare ? null : title}
       mark={bare ? false : mark}
+      po={!bare && po}
       onOpen={leads ? () => openRef(value) : undefined}
       hint={t.chat.refTitles[value.type](value.id)}
       panelTrigger={PANEL_REFS.has(value.type)}

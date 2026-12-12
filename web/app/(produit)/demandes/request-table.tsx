@@ -7,6 +7,8 @@ import { useStories } from "@/lib/objects";
 import type { BugTriage, CustomerRequest, StoryListItem } from "@/lib/product";
 import type { RequestSort, SortKey } from "@/lib/requests";
 import { cn } from "@/lib/utils";
+import { formatKey } from "@/lib/keys";
+import type { RowPhase } from "@/lib/live-changes";
 import { AiText } from "../_components/ai";
 import { useTriage } from "../_components/bug-triage";
 import { useThemes } from "../_components/catalog";
@@ -15,6 +17,7 @@ import { RequestBacklogState, RequestKindBadge } from "../_components/request-de
 import { SignalBadge } from "../_components/status";
 import { Num } from "../_components/text";
 import { IsolatedTag, TITLE_LINK } from "../_components/request-tags";
+import { phaseClass, useLiveList, useLiveRow } from "../_components/live/live-text";
 import { usePlan } from "../priorisation/use-plan";
 
 /** What a row joins to its request, each from the endpoint that owns it. */
@@ -49,6 +52,8 @@ export function useJoins(): Joins {
   }, [themes.data, triage, plan.data, stories.data]);
 }
 
+const requestKey = (request: CustomerRequest) => formatKey("request", request.id);
+
 /**
  * The requests as one compact table, in the order given: its kind (a bug's severity from the triage), its title
  * (René's, opening the request's side panel), its theme (opening the theme's panel) or « signal isolé », the accounts
@@ -73,6 +78,8 @@ export function RequestTable({
   onSort?: (key: SortKey) => void;
 }) {
   const c = t.catalogue.columns;
+  // A live change's rows: a merged or removed request fades out at its place, a new one fades in.
+  const rows = useLiveList(requests, requestKey);
   const head = (key: SortKey, label: string, align: "left" | "right" = "left"): ReactNode =>
     sort && onSort ? (
       <SortHeader column={key} label={label} sort={sort} onSort={onSort} align={align} t={t} />
@@ -102,8 +109,8 @@ export function RequestTable({
           </tr>
         </thead>
         <tbody className="divide-y">
-          {requests.map((request) => (
-            <RequestRow key={request.id} request={request} joins={joins} t={t} isolatedTag={isolatedTag} />
+          {rows.map(({ key, item: request, phase }) => (
+            <RequestRow key={key} request={request} joins={joins} t={t} isolatedTag={isolatedTag} phase={phase} />
           ))}
         </tbody>
       </table>
@@ -161,19 +168,24 @@ function RequestRow({
   joins,
   t,
   isolatedTag,
+  phase,
 }: {
   request: CustomerRequest;
   joins: Joins;
   t: Dictionary;
   isolatedTag: boolean;
+  /** A live change brings it (fades in) or takes it (fades out, at its place). */
+  phase: RowPhase;
 }) {
+  const key = formatKey("request", request.id);
+  const changed = useLiveRow(key);
   const c = t.catalogue;
   const bug = joins.triage?.get(request.id);
   const themeLabel = request.theme_id === null ? undefined : joins.themes.get(request.theme_id);
   const rank = joins.ranks.get(request.id);
   const stories = joins.stories.get(request.id) ?? [];
   return (
-    <tr className="align-middle">
+    <tr className={cn("align-middle", changed, phaseClass(phase))}>
       <td className="px-3 py-2.5 whitespace-nowrap">
         <RequestKindBadge kind={request.kind} bug={bug} t={t} />
       </td>
@@ -184,8 +196,8 @@ function RequestRow({
             aria-label={t.objects.panel.openRequest(request.title)}
             className={TITLE_LINK}
           >
-            {/* René's title carries his mark; the PO's own (ADR-063) none. */}
-            <AiText lang="fr" po={request.generated_title != null}>
+            {/* René's title carries his mark; the PO's own (ADR-063) the PO's. A change plays here as it lands. */}
+            <AiText lang="fr" po={request.generated_title != null} live={{ target: key }}>
               {request.title}
             </AiText>
           </PanelLink>

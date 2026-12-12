@@ -6,9 +6,11 @@ import { useT } from "@/components/locale";
 import { ObjectKey } from "@/components/object-key";
 import { isSection, keyTypeOf, refLabel, type RecordType, type Ref } from "@/lib/assistant";
 import { cn } from "@/lib/utils";
-import { AiMark } from "./ai";
+import { formatKey } from "@/lib/keys";
+import { AiMark, PoMark } from "./ai";
 import { useBacklogItem, useRefName } from "./catalog";
 import { PANEL_TRIGGER, useOpenPanel } from "./feedback-sheet";
+import { LiveWords, playMark, useLivePlay } from "./live/live-text";
 import { ObjectHover } from "./object-hover";
 
 /*
@@ -33,24 +35,32 @@ const CHIP_CURRENT = "border-foreground/30 bg-muted align-baseline";
 
 /**
  * A chip's face: its key in its type's ink (a work item's Plane reference when the snapshot has it; a section's « Wiki
- * » / « Doc » tag, it has no key), then its title. `mark`: René's mark before the title. `loading`: the title and the
- * mark keep their place under a shimmer (a streamed answer's chip, before its refs are checked: chat/refs.tsx).
+ * » / « Doc » tag, it has no key), then its title. `mark`: René's mark before the title; `po`: the PO's (their own
+ * title). `loading`: the title and the mark keep their place under a shimmer (a streamed answer's chip, before its
+ * refs are checked: chat/refs.tsx). A request's, a theme's or a story's title follows a change as it lands
+ * (`useLivePlay`): René's rewrite typed, the PO's at once under a highlight.
  */
 export function KeyTitle({
   value,
   title,
   mark = false,
+  po = false,
   loading = false,
 }: {
   value: Ref;
   title: string | null;
   mark?: boolean;
+  po?: boolean;
   loading?: boolean;
 }) {
   const t = useT();
   const item = useBacklogItem(value);
   const keyType = keyTypeOf(value.type);
   const words = title ?? (isSection(value) ? refLabel(value) : null); // a section without its heading: wiki:123
+  const target = !loading && words && LIVE_TYPES.has(value.type) && keyType ? formatKey(keyType, value.id) : null;
+  const play = useLivePlay(target, "title", words ?? "", mark);
+  const live = play.mode !== null;
+  const who = live ? playMark(play, mark) : mark ? "rene" : po ? "po" : null;
   return (
     <>
       {isSection(value) ? (
@@ -60,7 +70,10 @@ export function KeyTitle({
       ) : (
         keyType !== null && <ObjectKey type={keyType} id={value.id} className="shrink-0 text-[11px]" />
       )}
-      {words && mark && <AiMark className={cn("size-2.5 self-center", loading && "invisible")} />}
+      {words && who === "rene" && (
+        <AiMark className={cn("size-2.5 self-center", loading && "invisible")} writing={play.view?.writing ?? false} />
+      )}
+      {words && who === "po" && <PoMark size={10} className={cn("self-center", loading && "invisible")} />}
       {words && (
         <span
           className={cn(
@@ -70,12 +83,15 @@ export function KeyTitle({
           lang="fr"
           aria-hidden={loading || undefined}
         >
-          {words}
+          {target ? <LiveWords play={play} text={words} /> : words}
         </span>
       )}
     </>
   );
 }
+
+/** The objects whose title a live change rewrites (lib/live-changes.ts). */
+const LIVE_TYPES: ReadonlySet<string> = new Set(["request", "theme", "story"]);
 
 /**
  * The chip itself. One of: `onOpen` (a button), `href` (a link to another site, in a new tab, with its icon),
@@ -85,6 +101,7 @@ export function ObjectChip({
   value,
   title,
   mark = false,
+  po = false,
   current = false,
   onOpen,
   href,
@@ -96,6 +113,8 @@ export function ObjectChip({
   value: Ref;
   title: string | null;
   mark?: boolean;
+  /** The title is the PO's own: the PO's mark. */
+  po?: boolean;
   current?: boolean;
   onOpen?: () => void;
   href?: string | null;
@@ -107,7 +126,7 @@ export function ObjectChip({
   panelTrigger?: boolean;
   className?: string;
 }) {
-  const face = <KeyTitle value={value} title={title} mark={mark} />;
+  const face = <KeyTitle value={value} title={title} mark={mark} po={po} />;
   let chip: ReactElement;
   if (current) {
     chip = (
