@@ -19,18 +19,18 @@ import { Num } from "./text";
  * code says so, and the comparisons folded. Levels, points, `passed` and `split_suggested` are code's
  * (api/app/stories/review/invest.py, estimation/scale.py); René's words carry his violet rule.
  */
-export function StoryChecks({ view, edited, t }: { view: StoryView; edited: boolean; t: Dictionary }) {
+export function StoryChecks({ view, t }: { view: StoryView; t: Dictionary }) {
   const c = t.stories.checks;
   return (
     <ReviewSection id={`story-checks-${view.story_id}`} title={t.stories.sections.checks}>
       <div className="flex flex-col gap-4">
         {view.invest ? (
-          <InvestStrip verdict={view.invest} edited={edited} t={t} />
+          <InvestStrip verdict={view.invest} t={t} />
         ) : (
           <Missing failure={view.invest_failure} failed={c.invest.failed} none={c.invest.none} t={t} />
         )}
         {view.estimate ? (
-          <EstimateBlock estimate={view.estimate} edited={edited} t={t} />
+          <EstimateBlock estimate={view.estimate} t={t} />
         ) : (
           <Missing failure={view.estimate_failure} failed={c.estimate.failed} none={c.estimate.none} t={t} />
         )}
@@ -59,8 +59,8 @@ const LETTER_LOOK: Record<InvestLevel, string> = {
   ko: "border-bad-dot/40 bg-bad-subtle text-bad",
 };
 
-/** `edited`: the PO changed the words on screen (not sent yet); the verdict, like a stale one, is about the draft. */
-function InvestStrip({ verdict, edited, t }: { verdict: InvestVerdict; edited: boolean; t: Dictionary }) {
+/** A stale verdict (the words changed since it was given) says so. */
+function InvestStrip({ verdict, t }: { verdict: InvestVerdict; t: Dictionary }) {
   const i = t.stories.checks.invest;
   const { open, ok } = checkStrip(verdict.criteria);
   return (
@@ -88,7 +88,7 @@ function InvestStrip({ verdict, edited, t }: { verdict: InvestVerdict; edited: b
           {verdict.passed ? i.passed(verdict.revisions) : i.notPassed(verdict.revisions)}
         </span>
       </div>
-      {(verdict.stale || edited) && <Caveat>{i.stale}</Caveat>}
+      {verdict.stale && <Caveat>{i.stale}</Caveat>}
       {verdict.revise_failure && (
         <Caveat>
           {i.reviseFailed}{" "}
@@ -142,7 +142,7 @@ function Criterion({ criterion: c, t }: { criterion: InvestCriterion; t: Diction
   );
 }
 
-function EstimateBlock({ estimate, edited, t }: { estimate: Estimate; edited: boolean; t: Dictionary }) {
+function EstimateBlock({ estimate, t }: { estimate: Estimate; t: Dictionary }) {
   const e = t.stories.checks.estimate;
   const s = t.stories.strip;
   return (
@@ -159,7 +159,7 @@ function EstimateBlock({ estimate, edited, t }: { estimate: Estimate; edited: bo
           </AiBlock>
         </div>
       </div>
-      {(estimate.stale || edited) && <Caveat>{e.stale}</Caveat>}
+      {estimate.stale && <Caveat>{e.stale}</Caveat>}
       {estimate.split_suggested && (
         <div className="flex flex-col gap-1.5 rounded-md border border-warn-line bg-warn-subtle px-3 py-2 text-sm text-warn">
           <p className="font-medium">{e.split(estimate.split_threshold)}</p>

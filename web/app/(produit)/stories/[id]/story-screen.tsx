@@ -11,16 +11,15 @@ import { DICTIONARIES } from "@/lib/i18n/locale";
 import { formatKey } from "@/lib/keys";
 import { useStoryDetail } from "@/lib/objects";
 import { storyCommand } from "@/lib/stories";
-import { AiBlock } from "../../_components/ai";
 import { useChat, useChatSelection } from "../../_components/chat/chat-context";
 import { ErrorNote } from "../../_components/error-note";
 import { StoryChain } from "../../_components/story-detail";
 import { StoryWorkspaceById } from "../../_components/story-workspace";
 
 /**
- * A story's page (/stories/[id]): its chain (theme → request → story), its title (René's, violet) with « Revoir avec
- * René », then the story whole (the same component as the reading pane's and the side panel's, its history in
- * « Détails »). The list stays on /stories.
+ * A story's page (/stories/[id]): its chain (theme → request → story), its key with « Revoir avec René », then the
+ * story whole from its title (the same component as the reading pane's and the side panel's, each part edited in
+ * place, its history in « Détails »). The list stays on /stories.
  */
 export function StoryScreen({ id }: { id: string }) {
   const t = DICTIONARIES[useLocale()];
@@ -52,11 +51,6 @@ export function StoryScreen({ id }: { id: string }) {
               </Button>
             )}
           </p>
-          {story.data && (
-            <AiBlock>
-              <h1 className="text-2xl font-semibold tracking-tight">{story.data.story.title}</h1>
-            </AiBlock>
-          )}
         </div>
       </div>
       <StoryWorkspaceById id={storyId} frame="page" />

@@ -1,8 +1,8 @@
 "use client";
 
-import { useSyncExternalStore, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, PauseCircle, Trash2, Undo2 } from "lucide-react";
+import { PauseCircle, Trash2, Undo2 } from "lucide-react";
 import { useT } from "@/components/locale";
 import { ActionRow } from "@/components/kit/card/action-row";
 import { Note } from "@/components/kit/card/note";
@@ -16,7 +16,7 @@ import { invalidateAfterWrite } from "@/lib/changes";
 import { formatKey } from "@/lib/keys";
 import type { StoryAction, StoryView } from "@/lib/product";
 import { reneStory, storyByPo } from "@/lib/story-edit";
-import { editingNow, requestEdit, subscribeEditing } from "@/lib/story-editing";
+import { requestEdit } from "@/lib/story-editing";
 import { storyLineText, type StoryLine } from "@/lib/story-lines";
 import { cn } from "@/lib/utils";
 import { AiBlock, AiChip, PoChip } from "../ai";
@@ -37,12 +37,14 @@ type CardAction = Extract<StoryAction, "approve" | "regenerate" | "set_aside" | 
  * against René's last text (`story_rene`) and their « Vous » chip beside René's.
  *
  * Footer A (board 7, the owner's pick), text only, one row: « Valider tel quel », the only high-contrast one, the same
- * `resume` as the panel, the only path to Plane; « Modifier » opens the story in the side panel in edit mode (never an
- * edit in the card); « Régénérer », a new draft from the same evidence, the footer held while it runs; « ··· » holds
- * « Laisser de côté » (kept, taken back with « Reprendre ») and « Supprimer » in red (soft, « Annuler » restores it).
+ * `resume` as the panel, the only path to Plane; « Modifier » opens the story in the side panel with the focus on its
+ * title's pencil (each part is edited in place there, ADR-127 rule 4; never an edit in the card); « Régénérer », a new
+ * draft from the same evidence, the footer held while it runs; « ··· » holds « Laisser de côté » (kept, taken back with
+ * « Reprendre ») and « Supprimer » in red (soft, « Annuler » restores it). The PO's words saved in the panel show here
+ * at once, on their band.
  *
- * Decided, it compacts to its head: « En modification » while the panel edits it (« Ouvrir le panneau » and René's
- * line under it), « De côté » with « Reprendre », « Supprimée » (the title struck) with « Annuler », or its status. What
+ * Decided, it compacts to its head: « De côté » with « Reprendre », « Supprimée » (the title struck) with « Annuler »,
+ * or its status. What
  * a click did is René's reaction in the thread, below (René logic 2, `chat-view.ts` `splitHeard`): the story's own
  * event, never a line inside the card. The panel is opened by the PO's click only.
  *
@@ -56,7 +58,6 @@ export function StoryCard({ storyId, line }: { storyId: number; line?: StoryLine
   const queryClient = useQueryClient();
   const openRef = useOpenRef();
   const story = useQuery({ queryKey: ["story", storyId], queryFn: () => api.story(storyId), retry: false });
-  const editing = useSyncExternalStore(subscribeEditing, editingNow, editingNow).has(storyId);
   const settle = (view?: Partial<StoryView>) => {
     if (view) queryClient.setQueryData<StoryView>(["story", storyId], (now) => (now ? { ...now, ...view } : now));
     void queryClient.invalidateQueries({ queryKey: ["story", storyId] });
@@ -84,7 +85,7 @@ export function StoryCard({ storyId, line }: { storyId: number; line?: StoryLine
   const key = formatKey("story", storyId);
   const open = () => openRef({ type: "story", id: storyId });
   const edit = () => {
-    requestEdit(storyId); // the panel opens in edit mode (lib/story-editing.ts)
+    requestEdit(storyId); // the panel puts the focus on the title's pencil (lib/story-editing.ts)
     open();
   };
   const pending = decide.isPending ? decide.variables : null;
@@ -92,18 +93,11 @@ export function StoryCard({ storyId, line }: { storyId: number; line?: StoryLine
   // « Régénérer » runs the whole draft again (about a minute): the body shimmers, the footer waits.
   const rewriting = !deleted && (pending === "regenerate" || (status === "draft" && !view.waiting));
   const waiting = view.waiting && !deleted && !rewriting;
-  const folded = waiting && editing;
   const busy = decide.isPending || remove.isPending || restore.isPending || !written;
   const byPo = storyByPo(view);
   const rene = reneStory(view);
 
-  const chip = deleted
-    ? c.deleted
-    : rewriting
-      ? c.rewriting
-      : folded
-        ? c.editing
-        : s.statuses[status];
+  const chip = deleted ? c.deleted : rewriting ? c.rewriting : s.statuses[status];
   const words = (path: string, base: string, text: string): ReactNode =>
     byPo ? <MarkedText base={base} value={text} words={t.changes.po.marked} /> : <Typed at={path} text={text} />;
 
@@ -115,7 +109,7 @@ export function StoryCard({ storyId, line }: { storyId: number; line?: StoryLine
         </VoiceRule>
       )}
       <ChatCard
-        kind={waiting && !folded ? "draft" : "decided"}
+        kind={waiting ? "draft" : "decided"}
         aria-busy={rewriting || undefined}
         head={
           // The title whole on its line; under it the key (it opens the side panel, as a story key in the chat does),
@@ -149,12 +143,6 @@ export function StoryCard({ storyId, line }: { storyId: number; line?: StoryLine
                   {rewriting && <ReneMark size={12} tone="current" motion="working" />}
                   {chip}
                 </InfoChip>
-                {folded && (
-                  <Button size="xs" variant="ghost" className="ml-auto" onClick={open} {...{ [PANEL_TRIGGER]: "" }}>
-                    <ArrowRight aria-hidden />
-                    {c.openPanel}
-                  </Button>
-                )}
                 {deleted && (
                   <Button size="xs" variant="outline" className="ml-auto" disabled={restore.isPending} onClick={() => restore.mutate()}>
                     <Undo2 aria-hidden />
@@ -178,8 +166,7 @@ export function StoryCard({ storyId, line }: { storyId: number; line?: StoryLine
           </div>
         }
         footer={
-          (waiting || rewriting) &&
-          !folded && (
+          (waiting || rewriting) && (
             <ActionRow
               disabled={busy || rewriting}
               actions={[
@@ -224,7 +211,7 @@ export function StoryCard({ storyId, line }: { storyId: number; line?: StoryLine
             ))}
           </div>
         )}
-        {waiting && !folded && (
+        {waiting && (
           <AiBlock className="flex flex-col gap-3">
             <p className="leading-relaxed">
               <span className="text-muted-foreground">
@@ -285,14 +272,14 @@ export function StoryCard({ storyId, line }: { storyId: number; line?: StoryLine
             )}
           </AiBlock>
         )}
-        {waiting && !folded && (
+        {waiting && (
           <section className="flex flex-wrap items-center gap-2">
             <h4 className="text-xs font-medium text-muted-foreground">{s.fields.evidence}</h4>
             <FeedbackRefs ids={body.evidence_ids} />
           </section>
         )}
 
-        {waiting && !folded && (
+        {waiting && (
           <AtEnd>
             <Note align="start">
               {c.waiting} {t.chat.storyLines.goesWith(key, body.acceptance_criteria.length)}
@@ -305,12 +292,7 @@ export function StoryCard({ storyId, line }: { storyId: number; line?: StoryLine
           <ErrorNote error={restore.error} byStatus={{ 404: s.decision.errors.restore, 409: s.decision.errors.restore }} />
         )}
       </ChatCard>
-      {/* René's line while the panel edits the story, or while he writes it again: code's words, his voice. */}
-      {folded && (
-        <VoiceRule className="text-sm leading-relaxed">
-          <p role="status">{c.editingLine(key)}</p>
-        </VoiceRule>
-      )}
+      {/* René's line while he writes it again: code's words, his voice. */}
       {rewriting && (
         <VoiceRule className="text-sm leading-relaxed">
           <p role="status">{c.rewritingLine(key)}</p>
