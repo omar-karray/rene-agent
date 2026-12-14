@@ -2,9 +2,9 @@
 
 import { useState, type FormEvent, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, RefreshCw, RotateCcw, Trash2, Undo2, X } from "lucide-react";
+import { Check, PauseCircle, RotateCcw, Trash2, Undo2, X } from "lucide-react";
 import { useT } from "@/components/locale";
-import { ActionRow, type MenuAction } from "@/components/kit/card/action-row";
+import { ActionRow } from "@/components/kit/card/action-row";
 import { Note } from "@/components/kit/card/note";
 import { InfoChip } from "@/components/kit/info-chip";
 import { Button } from "@/components/ui/button";
@@ -39,7 +39,8 @@ const at = (...path: number[]) => path.map((n) => String(n).padStart(3, "0")).jo
 
 /**
  * The sheet's life in Plane, when it has news of its own (fixed, reopened): a state, not the outcome of a click. What
- * the PO's click did (sent, rejected, deleted, back) is René's reaction in the thread, below the card (René logic 2).
+ * the PO's click did (sent, set aside, taken back, deleted, back) is René's reaction in the thread, below the card
+ * (René logic 2).
  */
 function lifeLine(w: BugWords, request: string, view: SheetView): { text: string; tone: "ok" | "warn" } | null {
   if (view.deleted_at) return null;
@@ -55,12 +56,15 @@ const TONES = { ok: "text-ok", warn: "text-warn" } as const;
  * A bug's sheet René drafted (`draft_bug_sheet`, rev 2 layer 4b), read from `GET /bugs/sheets/{id}` and shown whole,
  * from the story card's pattern: the model's words in violet (title, impact, steps, expected, actual, module), code's
  * facts plain (severity, accounts, evidence). The kit's card (`ChatCard`): waiting, an outline card with its answers in
- * the footer band (`ActionRow`): « Valider et envoyer dans Plane », the only high-contrast one, resumes the graph's
- * interrupt, the only path to Plane (AGENTS.md rule 4); « Modifier » edits the texts and step actions in place (the
- * customers' quotes stay as they are), and the sheet waits again; « Régénérer », « Rejeter » and « Supprimer » behind
- * « Autres choix », each with what it does. Decided, sent or deleted, it compacts: its head, its chips and the one
- * answer it still offers (« Réessayer l'envoi », « Supprimer », « Annuler »); what the click did is René's reaction in
- * the thread, below (René logic 2), never a line inside the card.
+ * the footer band (`ActionRow`), the story card's footer A (ADR-127, one way of working): « Valider et envoyer dans
+ * Plane », the only high-contrast one, resumes the graph's interrupt, the only path to Plane (AGENTS.md rule 4);
+ * « Modifier » edits the texts and step actions in place (the customers' quotes stay as they are; a sheet has no side
+ * panel in the chat yet); « Régénérer »; « ··· » holds « Laisser de côté » (kept, taken back with « Reprendre ») and
+ * « Supprimer » in red (soft, « Annuler » restores it).
+ *
+ * Decided, it compacts to its head: « De côté » with « Reprendre », « Supprimée » (the title struck) with « Annuler »,
+ * or its status, and a failed send's « Réessayer l'envoi ». What a click did is René's reaction in the thread, below
+ * (René logic 2, `chat-view.ts` `splitHeard`): the sheet's own event, never a line inside the card.
  */
 export function BugSheetCard({ sheetId }: { sheetId: number }) {
   const t = useT();
@@ -85,6 +89,7 @@ export function BugSheetCard({ sheetId }: { sheetId: number }) {
       setEditing(null);
       refresh();
     },
+    onError: refresh, // refused (409): the sheet moved on meanwhile; show the card as it stands now
   });
   const retry = useMutation({
     mutationFn: () => api.retryBugSheetSend(sheetId),
@@ -123,9 +128,9 @@ export function BugSheetCard({ sheetId }: { sheetId: number }) {
   const requestId = facts?.request_id ?? view.request_id;
   const request = requestId === null ? "" : formatKey("request", requestId);
   const deleted = Boolean(view.deleted_at);
+  const aside = status === "set_aside" && !deleted;
   const busy = decide.isPending || retry.isPending || remove.isPending || restore.isPending;
   const pushFailed = status === "approved" && Boolean(view.push_error) && !deleted;
-  const deletable = (status === "draft" || status === "set_aside") && !deleted;
   const line = lifeLine(w, request, view);
   const accounts = body.accounts.flatMap((key) => {
     const ref = parseKey(key);
@@ -135,48 +140,52 @@ export function BugSheetCard({ sheetId }: { sheetId: number }) {
   const error = decide.error ?? retry.error ?? remove.error ?? restore.error;
 
   const answerable = waiting && !deleted && !editing;
-  const whole = (waiting && !deleted) || editing !== null; // decided, sent or deleted: the card compacts
-  // A decided sheet's one answer left, beside its line: a failed send tried again, a rejected one deleted, a deleted one back.
+  const whole = (waiting && !deleted) || editing !== null; // decided, set aside, sent or deleted: the card compacts
+  // A failed send's one answer left, beside its line (a set-aside or deleted sheet answers in its head).
   const after = pushFailed ? (
     <Button size="xs" variant="outline" disabled={busy || !written} onClick={() => retry.mutate()}>
       <RotateCcw aria-hidden />
       {retry.isPending ? c.retrying : c.retry}
     </Button>
-  ) : deleted ? (
-    <Button size="xs" variant="outline" disabled={busy} onClick={() => restore.mutate()}>
-      <Undo2 aria-hidden />
-      {c.restore}
-    </Button>
-  ) : deletable && !waiting ? (
-    <Button size="xs" variant="ghost" disabled={busy || !written} onClick={() => remove.mutate()}>
-      <Trash2 aria-hidden />
-      {c.delete}
-    </Button>
   ) : null;
-  const menu: MenuAction[] = [
-    { id: "regenerate", label: c.regenerate, description: c.hints.regenerate, icon: RefreshCw, onSelect: () => decide.mutate({ action: "regenerate" }) },
-    { id: "reject", label: c.reject, description: c.hints.reject, icon: X, onSelect: () => decide.mutate({ action: "reject" }) },
-    ...(deletable
-      ? [{ id: "delete", label: c.delete, description: c.hints.delete, icon: Trash2, onSelect: () => remove.mutate() }]
-      : []),
-  ];
-  const menuPending = pending("regenerate") ? c.regenerating : pending("reject") ? c.rejecting : null;
+  const chip = deleted ? c.deleted : pending("regenerate") ? c.regenerating : t.stories.statuses[status];
+  const menuLabel = pending("set_aside") ? c.settingAside : remove.isPending ? c.deleting : c.more;
 
   return (
     <ChatCard
       kind={waiting && !deleted ? "draft" : "decided"}
       aria-label={c.label(request)}
-      className={cn(deleted && "opacity-70")}
       head={
-        // The title whole on its line; under it who wrote it and where it stands.
+        // The title whole on its line; under it who wrote it, where it stands, and a compact card's one answer.
         <div className="flex min-w-0 flex-col gap-1">
-          <h3 className="font-semibold leading-snug" lang="fr">
+          <h3
+            className={cn("font-semibold leading-snug", deleted && "text-muted-foreground line-through decoration-muted-foreground/60")}
+            lang="fr"
+          >
             <Typed at={at(0)} text={body.title} />
           </h3>
           <AtEnd>
             <span className="flex flex-wrap items-center gap-1.5">
               <AiChip by={generated_by} />
-              <InfoChip>{t.stories.statuses[status]}</InfoChip>
+              <InfoChip>{chip}</InfoChip>
+              {deleted && (
+                <Button size="xs" variant="outline" className="ml-auto" disabled={busy} onClick={() => restore.mutate()}>
+                  <Undo2 aria-hidden />
+                  {restore.isPending ? c.restoring : c.restore}
+                </Button>
+              )}
+              {aside && !editing && (
+                <Button
+                  size="xs"
+                  variant="outline"
+                  className="ml-auto"
+                  disabled={busy || !written}
+                  onClick={() => decide.mutate({ action: "take_back" })}
+                >
+                  <Undo2 aria-hidden />
+                  {pending("take_back") ? c.takingBack : c.takeBack}
+                </Button>
+              )}
             </span>
           </AtEnd>
         </div>
@@ -193,8 +202,29 @@ export function BugSheetCard({ sheetId }: { sheetId: number }) {
                 onSelect: () => decide.mutate({ action: "approve" }),
               },
               { id: "edit", label: c.edit, onSelect: () => setEditing(sheetEditOf(body)) },
+              { id: "regenerate", label: c.regenerate, tone: "quiet", onSelect: () => decide.mutate({ action: "regenerate" }) },
             ]}
-            menu={{ label: menuPending ?? t.chat.cards.more, items: menu }}
+            menu={{
+              label: menuLabel,
+              ariaLabel: c.moreLabel(request),
+              items: [
+                {
+                  id: "set_aside",
+                  label: c.setAside,
+                  description: c.hints.setAside,
+                  icon: PauseCircle,
+                  onSelect: () => decide.mutate({ action: "set_aside" }),
+                },
+                {
+                  id: "delete",
+                  label: c.delete,
+                  description: c.hints.delete,
+                  icon: Trash2,
+                  danger: true,
+                  onSelect: () => remove.mutate(),
+                },
+              ],
+            }}
           />
         )
       }
@@ -294,7 +324,15 @@ export function BugSheetCard({ sheetId }: { sheetId: number }) {
         <ErrorNote
           error={error}
           byStatus={{
-            409: remove.isError ? c.errors.notDeletable : retry.isError ? c.errors.notRetryable : w.notWaiting,
+            409: restore.isError
+              ? c.errors.notRestorable
+              : remove.isError
+                ? c.errors.notDeletable
+                : retry.isError
+                  ? c.errors.notRetryable
+                  : decide.variables?.action === "take_back"
+                    ? c.errors.takeBack
+                    : w.notWaiting,
             422: c.errors.editRefused,
           }}
         />

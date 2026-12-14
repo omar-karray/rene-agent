@@ -13,12 +13,14 @@ from app.domain.vocabulary import BugLife, Severity
 from app.screens.provenance import GeneratedBy
 from app.stories.store import Status
 
-SheetAction = Literal["approve", "reject", "regenerate", "edit"]
+SheetAction = Literal["approve", "set_aside", "take_back", "regenerate", "edit"]
 
 
 class SheetDecision(BaseModel):
-    """The PO's decision at the review: `approve` (sent to Plane, with their words when given), `reject`,
-    `regenerate` (a new draft, waits again), or `edit` (their words saved, the sheet waits again)."""
+    """The PO's decision at the review (the stories' rule, ADR-127): `approve` (sent to Plane, with their
+    words when given), `set_aside` (« Laisser de côté »: kept and editable), `take_back` (« Reprendre »: it
+    waits again), `regenerate` (a new draft, waits again), or `edit` (their words saved, the sheet stays
+    where it was). Which status takes which is the runner's rule (`runner.ACTIONS`)."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -52,7 +54,7 @@ class SheetOutcome(BaseModel):
     sheet_id: int
     request_id: int
     status: Status
-    waiting: bool  # paused at the PO's review
+    waiting: bool  # a draft paused at the PO's review (a set-aside sheet waits for « Reprendre », not this)
     sheet: BugSheet
     plane_issue_id: str | None = None
     plane_ref: str | None = None  # « CAD-12 », once sent

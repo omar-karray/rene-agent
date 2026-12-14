@@ -207,7 +207,19 @@ const CASES: Case[] = [
     "Done: REQ-34 is back to triage.",
   ],
   [
-    "rejected",
+    "set aside",
+    (w) => w.setAside(R),
+    "La fiche du bug REQ-34 est mise de côté : elle reste dans Stories, « De côté », et se reprend quand vous voulez.",
+    "The sheet of bug REQ-34 is set aside: it stays in Stories, “Set aside”, and you can take it back whenever you like.",
+  ],
+  [
+    "taken back",
+    (w) => w.takenBack(R),
+    "La fiche du bug REQ-34 est reprise : elle attend votre validation.",
+    "The sheet of bug REQ-34 is taken back: it awaits your approval.",
+  ],
+  [
+    "rejected, before migration 0038",
     (w) => w.rejected(R),
     "Fiche du bug REQ-34 rejetée : rien n'a été envoyé dans Plane.",
     "Sheet of bug REQ-34 rejected: nothing was sent to Plane.",
@@ -215,8 +227,8 @@ const CASES: Case[] = [
   [
     "edited",
     (w) => w.edited(R),
-    "C'est noté : la fiche du bug REQ-34 est modifiée, elle attend votre validation.",
-    "Noted: the sheet of bug REQ-34 is edited, it awaits your approval.",
+    "C'est noté : la fiche du bug REQ-34 est modifiée.",
+    "Noted: the sheet of bug REQ-34 is edited.",
   ],
   [
     "regenerated",
@@ -258,9 +270,13 @@ test("the card's buttons say what the lines name", () => {
   assert.equal(BUG_FR.card.approve, "Valider et envoyer dans Plane");
   assert.equal(BUG_FR.card.retry, "Réessayer l'envoi");
   assert.equal(BUG_FR.card.restore, "Annuler");
+  assert.equal(BUG_FR.card.setAside, "Laisser de côté");
+  assert.equal(BUG_FR.card.takeBack, "Reprendre");
   assert.equal(BUG_EN.card.approve, "Approve and send to Plane");
   assert.equal(BUG_EN.card.retry, "Retry sending");
   assert.equal(BUG_EN.card.restore, "Undo");
+  assert.equal(BUG_EN.card.setAside, "Set aside");
+  assert.equal(BUG_EN.card.takeBack, "Take back");
 });
 
 test("French and English have the same words", () => {

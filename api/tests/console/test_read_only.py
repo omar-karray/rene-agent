@@ -88,7 +88,7 @@ OPEN: dict[tuple[str, str], str] = {
     ("POST", "/bugs/sheets"): "product: a bug's sheet drafted",
     ("POST", "/bugs/sheets/{sheet_id}/resume"): "product: the PO's review of a sheet (the interrupt, rule 4)",
     ("POST", "/bugs/sheets/{sheet_id}/send"): "product: a failed send to Plane, sent again",
-    ("DELETE", "/bugs/sheets/{sheet_id}"): "product: the PO deletes a draft or a rejected sheet (soft)",
+    ("DELETE", "/bugs/sheets/{sheet_id}"): "product: the PO deletes a draft or a set-aside sheet (soft)",
     ("POST", "/bugs/sheets/{sheet_id}/restore"): "product: the delete's undo",
 }
 

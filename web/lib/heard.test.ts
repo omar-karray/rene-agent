@@ -152,11 +152,16 @@ const BUG_CASES: [Heard, string, string][] = [
   ],
   [
     heard("story.set_aside", ["REQ-34"], { kind: "bug" }),
-    "Fiche du bug REQ-34 rejetée : rien n'a été envoyé dans Plane.",
-    "Sheet of bug REQ-34 rejected: nothing was sent to Plane.",
+    "La fiche du bug REQ-34 est mise de côté : elle reste dans Stories, « De côté », et se reprend quand vous voulez.",
+    "The sheet of bug REQ-34 is set aside: it stays in Stories, “Set aside”, and you can take it back whenever you like.",
   ],
   [
-    heard("story.rejected", ["REQ-34"], { kind: "bug" }),
+    heard("story.taken_back", ["REQ-34"], { kind: "bug" }),
+    "La fiche du bug REQ-34 est reprise : elle attend votre validation.",
+    "The sheet of bug REQ-34 is taken back: it awaits your approval.",
+  ],
+  [
+    heard("story.rejected", ["REQ-34"], { kind: "bug" }), // an event from before migration 0038
     "Fiche du bug REQ-34 rejetée : rien n'a été envoyé dans Plane.",
     "Sheet of bug REQ-34 rejected: nothing was sent to Plane.",
   ],
@@ -166,9 +171,9 @@ const BUG_CASES: [Heard, string, string][] = [
     "Sending bug REQ-34 to Plane did not go through, but nothing is lost: you can try again with « Retry sending ».",
   ],
   [
-    heard("story.edited", ["REQ-34"], { kind: "bug" }),
-    "C'est noté : la fiche du bug REQ-34 est modifiée, elle attend votre validation.",
-    "Noted: the sheet of bug REQ-34 is edited, it awaits your approval.",
+    heard("story.edited", ["REQ-34"], { kind: "bug" }), // waiting or set aside: the line says neither
+    "C'est noté : la fiche du bug REQ-34 est modifiée.",
+    "Noted: the sheet of bug REQ-34 is edited.",
   ],
   [
     heard("story.deleted", ["REQ-34"], { kind: "bug" }),
@@ -187,8 +192,8 @@ test("a bug's sheet event: its own line in French and English, never the story's
     assert.equal(HEARD_FR.line(event), fr, event.type);
     assert.equal(HEARD_EN.line(event), en, event.type);
   }
-  // a sheet's « Rejeter » stays final: no sheet is ever taken back
-  const storyTypes = HEARD_TYPES.filter((type) => type.startsWith("story.") && type !== "story.taken_back");
+  // the stories' rule (ADR-127): a sheet tells every story event, « Laisser de côté » and « Reprendre » included
+  const storyTypes = HEARD_TYPES.filter((type) => type.startsWith("story."));
   assert.deepEqual(new Set(BUG_CASES.map(([e]) => e.type)), new Set(storyTypes));
   // A change event never carries the bug kind; if it did, it keeps its change line.
   assert.equal(HEARD_FR.line(heard("change.applied", ["REQ-34"], { operation: "rename", kind: "bug" })), "C'est fait : renommage (REQ-34).");

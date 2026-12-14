@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Pencil, RotateCcw, Send, Trash2, X } from "lucide-react";
+import { Check, PauseCircle, Pencil, RotateCcw, Send, Trash2, Undo2, X } from "lucide-react";
 import { ReneMark } from "@/components/kit/rene-mark";
 import { useT } from "@/components/locale";
 import { Button } from "@/components/ui/button";
@@ -54,6 +54,10 @@ import { ReviewSkeleton } from "./story-workspace";
  * preview while it waits; « Dans Plane » once sent (Envoyé → Corrigé → Réouvert, read from
  * the backlog mirror). The chat's card (`chat/bug-sheet-card.tsx`) keeps its own card; both read `["bug-sheet", id]`
  * and call the same routes.
+ *
+ * Its decision bar is the story's (ADR-127, one way of working): waiting, « Autres choix » holds Régénérer, Laisser de
+ * côté, Supprimer (red); set aside, the sheet stays editable with « Reprendre », « Modifier » and « Supprimer »; deleted,
+ * « Annuler ».
  */
 export function BugSheetPane({ sheetId, onClose }: { sheetId: number; onClose?: () => void }) {
   const t = useT();
@@ -107,6 +111,8 @@ function SheetPane({ view, onClose }: { view: SheetView; onClose?: () => void })
   const restore = useMutation({ mutationFn: () => api.restoreBugSheet(view.sheet_id), onSuccess: refresh });
   const busy = decide.isPending || retry.isPending || remove.isPending;
   const state = stateOf({ ...view, push_error: view.push_error ?? null, life: view.life ?? null });
+  // A set-aside sheet stays editable (ADR-127): its words, never its send.
+  const editable = view.waiting || view.status === "set_aside";
   const changed = editing !== null && sheetEdited(view.sheet, editing);
   const valid = editing === null || editValid(editing);
   const working = (action: SheetAction) => decide.isPending && decide.variables?.action === action;
@@ -128,27 +134,31 @@ function SheetPane({ view, onClose }: { view: SheetView; onClose?: () => void })
           text={s.deleted.bugToast(request ?? "")}
           onUndo={() => restore.mutate()}
           undoing={restore.isPending}
-          error={restore.isError && <ErrorNote error={restore.error} byStatus={{ 404: d.errors.restore, 409: d.errors.restore }} />}
+          error={
+            restore.isError && <ErrorNote error={restore.error} byStatus={{ 404: c.errors.notFound, 409: c.errors.notRestorable }} />
+          }
         />
       </div>
     );
   }
 
-  const decision = view.waiting ? (
-    editing ? (
-      <DecisionBar note={false}>
-        <p className="line-clamp-2 min-w-0 flex-1 text-xs text-muted-foreground">{c.quoteLocked}</p>
-        <Button size="sm" variant="ghost" onClick={() => setEditing(null)} disabled={busy}>
-          {c.cancelEdit}
-        </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => decide.mutate({ action: "edit", edit: cleanEdit(editing) })}
-          disabled={busy || !changed || !valid}
-        >
-          {working("edit") ? c.saving : c.save}
-        </Button>
+  const decision = editable && editing ? (
+    // « Enregistrer » keeps the sheet where it is with the PO's words; « Valider » sends them, from a waiting sheet only
+    // (a set-aside one is taken back first: no send from there).
+    <DecisionBar note={false}>
+      <p className="line-clamp-2 min-w-0 flex-1 text-xs text-muted-foreground">{c.quoteLocked}</p>
+      <Button size="sm" variant="ghost" onClick={() => setEditing(null)} disabled={busy}>
+        {c.cancelEdit}
+      </Button>
+      <Button
+        size="sm"
+        variant="outline"
+        onClick={() => decide.mutate({ action: "edit", edit: cleanEdit(editing) })}
+        disabled={busy || !changed || !valid}
+      >
+        {working("edit") ? c.saving : c.save}
+      </Button>
+      {view.waiting && (
         <Button
           size="sm"
           onClick={() => decide.mutate(changed ? { action: "approve", edit: cleanEdit(editing) } : { action: "approve" })}
@@ -157,27 +167,27 @@ function SheetPane({ view, onClose }: { view: SheetView; onClose?: () => void })
           <Check aria-hidden />
           {working("approve") ? c.approving : changed ? d.approveEdited : c.approve}
         </Button>
-      </DecisionBar>
-    ) : (
-      <DecisionBar>
-        <MoreChoices
-          disabled={busy}
-          items={[
-            { id: "regenerate", label: c.regenerate, description: c.hints.regenerate, icon: RotateCcw, onSelect: () => decide.mutate({ action: "regenerate" }) },
-            { id: "reject", label: c.reject, description: c.hints.reject, icon: X, onSelect: () => decide.mutate({ action: "reject" }) },
-            { id: "delete", label: c.delete, description: c.hints.delete, icon: Trash2, onSelect: () => remove.mutate() },
-          ]}
-        />
-        <Button size="sm" variant="outline" onClick={() => setEditing(sheetEditOf(view.sheet))} disabled={busy}>
-          <Pencil aria-hidden />
-          {c.edit}
-        </Button>
-        <Button size="sm" onClick={() => decide.mutate({ action: "approve" })} disabled={busy}>
-          <Check aria-hidden />
-          {working("approve") ? c.approving : c.approve}
-        </Button>
-      </DecisionBar>
-    )
+      )}
+    </DecisionBar>
+  ) : view.waiting ? (
+    <DecisionBar>
+      <MoreChoices
+        disabled={busy}
+        items={[
+          { id: "regenerate", label: c.regenerate, description: c.hints.regenerate, icon: RotateCcw, onSelect: () => decide.mutate({ action: "regenerate" }) },
+          { id: "set_aside", label: c.setAside, description: c.hints.setAside, icon: PauseCircle, onSelect: () => decide.mutate({ action: "set_aside" }) },
+          { id: "delete", label: c.delete, description: c.hints.delete, icon: Trash2, danger: true, onSelect: () => remove.mutate() },
+        ]}
+      />
+      <Button size="sm" variant="outline" onClick={() => setEditing(sheetEditOf(view.sheet))} disabled={busy}>
+        <Pencil aria-hidden />
+        {c.edit}
+      </Button>
+      <Button size="sm" onClick={() => decide.mutate({ action: "approve" })} disabled={busy}>
+        <Check aria-hidden />
+        {working("approve") ? c.approving : c.approve}
+      </Button>
+    </DecisionBar>
   ) : state === "push_failed" ? (
     <DecisionBar note={false}>
       <p className="line-clamp-2 min-w-0 flex-1 text-xs text-warn">{d.pushFailedLine}</p>
@@ -187,11 +197,20 @@ function SheetPane({ view, onClose }: { view: SheetView; onClose?: () => void })
       </Button>
     </DecisionBar>
   ) : state === "set_aside" ? (
+    // Set aside (ADR-127): kept, editable, taken back with « Reprendre »; « Supprimer » stays undoable.
     <DecisionBar note={false}>
-      <p className="line-clamp-2 min-w-0 flex-1 text-xs text-muted-foreground">{d.bugRejectedLine}</p>
-      <Button size="sm" variant="outline" onClick={() => remove.mutate()} disabled={busy}>
+      <p className="line-clamp-2 min-w-0 flex-1 text-xs text-muted-foreground">{d.setAsideLine}</p>
+      <Button size="sm" variant="ghost" className="text-destructive hover:text-destructive" onClick={() => remove.mutate()} disabled={busy}>
         <Trash2 aria-hidden />
-        {remove.isPending ? d.deleting : c.delete}
+        {remove.isPending ? c.deleting : c.delete}
+      </Button>
+      <Button size="sm" variant="outline" onClick={() => setEditing(sheetEditOf(view.sheet))} disabled={busy}>
+        <Pencil aria-hidden />
+        {c.edit}
+      </Button>
+      <Button size="sm" onClick={() => decide.mutate({ action: "take_back" })} disabled={busy}>
+        <Undo2 aria-hidden />
+        {working("take_back") ? c.takingBack : c.takeBack}
       </Button>
     </DecisionBar>
   ) : null;
@@ -226,7 +245,14 @@ function SheetPane({ view, onClose }: { view: SheetView; onClose?: () => void })
           )}
           {view.life && <InPlane view={view} t={t} />}
           {decide.isError && (
-            <ErrorNote error={decide.error} byStatus={{ 404: c.errors.notFound, 409: t.chat.bug.notWaiting, 422: c.errors.editRefused }} />
+            <ErrorNote
+              error={decide.error}
+              byStatus={{
+                404: c.errors.notFound,
+                409: decide.variables?.action === "take_back" ? c.errors.takeBack : t.chat.bug.notWaiting,
+                422: c.errors.editRefused,
+              }}
+            />
           )}
           {retry.isError && <ErrorNote error={retry.error} byStatus={{ 409: c.errors.notRetryable }} tone="warn" />}
           {remove.isError && <ErrorNote error={remove.error} byStatus={{ 409: c.errors.notDeletable }} />}
@@ -395,7 +421,7 @@ function InPlane({ view, t }: { view: SheetView; t: Dictionary }) {
 function SentLine({ view, t }: { view: SheetView; t: Dictionary }) {
   const s = t.stories;
   if (view.waiting || view.status === "draft") return null;
-  if (view.status === "set_aside") return <p className="text-sm text-muted-foreground">{t.chat.bug.rejected(formatKey("request", view.request_id ?? 0))}</p>;
+  if (view.status === "set_aside") return <p className="text-sm text-muted-foreground">{s.setAside}</p>;
   if (view.status === "approved" && view.push_error) {
     return (
       <div role="alert" className="flex flex-col gap-1 rounded-md border border-warn-line bg-warn-subtle px-3 py-2 text-sm text-warn">

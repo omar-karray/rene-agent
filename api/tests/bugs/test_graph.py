@@ -1,27 +1,37 @@
 """The `bug_sheet` graph (plan LB.2, LB.3, ADR-123), offline: a fake chat model, the stories' `FakePlane`,
 an in-memory checkpointer and sheet store (`tests/bugs/support.py`).
 
-Hard rule 4, path by path: the draft, an edit, a regenerate, a reject, a delete, the chat's tool, and a
-change applied from a proposal never reach Plane; only the PO's approval does, once, in the backlog (never
-the intake), labelled « Bug », at the priority of the severity that counts at the click.
+Hard rule 4, path by path: the draft, an edit, a regenerate, « Laisser de côté » and « Reprendre »
+(ADR-127, the stories' rule), a delete, the chat's tool, and a change applied from a proposal never reach
+Plane; only the PO's approval does, once, in the backlog (never the intake), labelled « Bug », at the
+priority of the severity that counts at the click.
 """
 
 import asyncio
 import inspect
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
 import pytest
+from langgraph.graph import END, START, StateGraph
+from langgraph.types import Command, interrupt
+from pydantic import ValidationError
 
 from app.bugs import graph as bug_graph
 from app.bugs.basis import NotABug
+from app.bugs.context import BugsContext
+from app.bugs.graph import SheetState
 from app.bugs.model import EditedStep, EditRefused, SheetEdit
 from app.bugs.runner import (
     AlreadySent,
+    AnotherSheetHolds,
     NotDeletable,
     NotRetryable,
     NotWaiting,
     delete_sheet,
+    list_sheets,
+    outcome_of,
     restore_sheet,
     resume_sheet,
     retry_send,
@@ -42,6 +52,8 @@ def run(coroutine: Any) -> Any:
 
 
 APPROVE = SheetDecision(action="approve")
+SET_ASIDE = SheetDecision(action="set_aside")
+TAKE_BACK = SheetDecision(action="take_back")
 
 
 def drafted(lane: Lane, request_id: int = 34) -> Any:
@@ -155,14 +167,148 @@ def test_regenerate_rewrites_the_same_sheet_and_waits_again() -> None:
     assert lane.plane.created == []
 
 
-def test_reject_ends_the_thread_and_sends_nothing() -> None:
+# ── « Laisser de côté » and « Reprendre » (ADR-127, the stories' rule; was the reject) ─────────────────────
+
+
+def test_a_sheet_set_aside_is_kept_editable_and_sends_nothing() -> None:
     lane = Lane(sheet_answer())
     outcome = drafted(lane)
-    after = run(resume_sheet(lane.context(), outcome.sheet_id, SheetDecision(action="reject")))
-    assert (after.status, after.waiting) == ("set_aside", False)  # the shared status since 0038 (ADR-127)
-    assert lane.plane.created == [] and lane.told() == ["drafted", "set_aside"]
-    with pytest.raises(NotWaiting):
-        run(resume_sheet(lane.context(), outcome.sheet_id, APPROVE))
+    aside = run(resume_sheet(lane.context(), outcome.sheet_id, SET_ASIDE))
+    assert (aside.status, aside.waiting) == ("set_aside", False)
+    assert run(waiting_sheet(lane.context(), outcome.sheet_id))[1] is False  # kept, not waiting
+    assert [(s.status, s.waiting) for s in run(list_sheets(lane.context(), 34))] == [("set_aside", False)]
+
+    edit = edit_of(outcome, title="À reprendre après la démo")
+    edited = run(resume_sheet(lane.context(), outcome.sheet_id, SheetDecision(action="edit", sheet=edit)))
+
+    assert (edited.status, edited.waiting, edited.sheet.title) == (
+        "set_aside",
+        False,
+        "À reprendre après la démo",
+    )
+    assert lane.plane.created == [] and lane.told() == ["drafted", "set_aside", "edited"]
+
+
+def test_a_set_aside_sheet_is_taken_back_before_it_is_approved() -> None:
+    lane = Lane(sheet_answer())
+    outcome = drafted(lane)
+    run(resume_sheet(lane.context(), outcome.sheet_id, SET_ASIDE))
+    for refused in (APPROVE, SET_ASIDE, SheetDecision(action="regenerate")):
+        with pytest.raises(NotWaiting, match="set_aside"):
+            run(resume_sheet(lane.context(), outcome.sheet_id, refused))
+
+    back = run(resume_sheet(lane.context(), outcome.sheet_id, TAKE_BACK))
+
+    assert (back.status, back.waiting) == ("draft", True)
+    assert lane.told() == ["drafted", "set_aside", "taken_back"]
+    with pytest.raises(NotWaiting, match="take_back"):  # a draft is not taken back
+        run(resume_sheet(lane.context(), outcome.sheet_id, TAKE_BACK))
+    assert run(resume_sheet(lane.context(), outcome.sheet_id, APPROVE)).status == "pushed"
+    assert len(lane.plane.created) == 1
+
+
+def test_a_set_aside_sheet_is_deleted_restored_set_aside_and_taken_back() -> None:
+    lane = Lane(sheet_answer())
+    outcome = drafted(lane)
+    run(resume_sheet(lane.context(), outcome.sheet_id, SET_ASIDE))
+    assert run(delete_sheet(lane.context(), outcome.sheet_id)).deleted_at is not None
+    assert run(list_sheets(lane.context(), 34)) == []  # gone from every list meanwhile
+    with pytest.raises(NotWaiting, match="deleted"):
+        run(resume_sheet(lane.context(), outcome.sheet_id, TAKE_BACK))
+
+    restored = run(restore_sheet(lane.context(), outcome.sheet_id))
+
+    assert (restored.deleted_at, restored.status) == (None, "set_aside")
+    assert run(resume_sheet(lane.context(), outcome.sheet_id, TAKE_BACK)).waiting
+    assert lane.told() == ["drafted", "set_aside", "deleted", "restored", "taken_back"]
+    assert lane.plane.created == []
+
+
+def test_a_new_sheet_may_follow_a_set_aside_one_which_is_then_not_taken_back() -> None:
+    """One live sheet holds a bug at a time: a set-aside sheet leaves the bug free for a new draft, and is
+    refused « Reprendre » while that one waits, is approved or sent (never two items in Plane for a bug)."""
+    lane = Lane(sheet_answer(), sheet_answer(title="Export PDF du Gantt : page blanche au clic"))
+    first = drafted(lane)
+    run(resume_sheet(lane.context(), first.sheet_id, SET_ASIDE))
+    second = drafted(lane)
+    assert second.sheet_id != first.sheet_id and second.waiting
+
+    with pytest.raises(AnotherSheetHolds, match=str(second.sheet_id)):
+        run(resume_sheet(lane.context(), first.sheet_id, TAKE_BACK))
+    run(resume_sheet(lane.context(), second.sheet_id, APPROVE))
+    with pytest.raises(AnotherSheetHolds):
+        run(resume_sheet(lane.context(), first.sheet_id, TAKE_BACK))
+
+    edit = edit_of(first, title="Gardée pour mémoire")  # still editable, never sent
+    kept = run(resume_sheet(lane.context(), first.sheet_id, SheetDecision(action="edit", sheet=edit)))
+    assert kept.status == "set_aside" and len(lane.plane.created) == 1
+
+
+def test_a_sheet_rejected_before_0038_is_reopened_set_aside_and_taken_back() -> None:
+    """Checkpoint safety (ADR-127): a thread that ended at the old `reject` node, its row moved to `set_aside`
+    by 0038, is edited and taken back on today's graph, then approved."""
+    lane = Lane(sheet_answer())
+
+    async def old_reject(state: SheetState) -> SheetState:
+        return {"status": "rejected"}  # type: ignore[typeddict-item]  # a status the beta's threads hold
+
+    async def old_review(state: SheetState) -> SheetState:
+        """The review of before: it took `reject`, which today's decision refuses."""
+        return {"decision": interrupt({"sheet_id": state["sheet_id"]})}
+
+    def graph_before() -> StateGraph[SheetState, BugsContext, SheetState, SheetState]:
+        g = StateGraph(SheetState, context_schema=BugsContext)
+        for name in ("load_bug", "draft", "apply_edit", "approve", "send_to_plane"):
+            g.add_node(name, getattr(bug_graph, name))
+        g.add_node("review", old_review)
+        g.add_node("reject", old_reject)
+        g.add_edge(START, "load_bug")
+        g.add_edge("load_bug", "draft")
+        g.add_edge("draft", "review")
+        old_routes = {"approve": "approve", "reject": "reject", "regenerate": "draft", "edit": "apply_edit"}
+        g.add_conditional_edges(
+            "review", lambda s: old_routes[s["decision"]["action"]], list(old_routes.values())
+        )
+        g.add_edge("apply_edit", "review")
+        g.add_edge("approve", "send_to_plane")
+        g.add_edge("send_to_plane", END)
+        g.add_edge("reject", END)
+        return g
+
+    async def reject_the_old_way() -> None:
+        ctx = lane.context()
+        llm = await ctx.router.for_graph("stories")
+        old = graph_before().compile(checkpointer=lane.saver)
+        config: Any = {"configurable": {"thread_id": "bug-old"}}
+        state: SheetState = {"request_id": 34, "thread_id": "bug-old"}
+        await old.ainvoke(state, config, context=replace(ctx, router=llm, run_id=1))
+        await old.ainvoke(
+            Command(resume={"action": "reject"}), config, context=replace(ctx, router=llm, run_id=1)
+        )
+
+    run(reject_the_old_way())
+    [sheet_id] = lane.store.records
+    record = lane.store.records[sheet_id]
+    lane.store.records[sheet_id] = record.model_copy(
+        update={"status": "set_aside"}
+    )  # what 0038 did to its row
+    assert run(waiting_sheet(lane.context(), sheet_id))[1] is False
+
+    edit = SheetDecision(
+        action="edit", sheet=edit_of(outcome_of(record, False), title="Reprise d'avant 0038")
+    )
+    edited = run(resume_sheet(lane.context(), sheet_id, edit))
+    assert (edited.status, edited.sheet.title) == ("set_aside", "Reprise d'avant 0038")
+
+    back = run(resume_sheet(lane.context(), sheet_id, TAKE_BACK))
+    assert (back.status, back.waiting) == ("draft", True)
+    assert run(resume_sheet(lane.context(), sheet_id, APPROVE)).status == "pushed"
+    assert len(lane.plane.created) == 1
+
+
+def test_the_old_reject_is_no_decision_anymore() -> None:
+    with pytest.raises(ValidationError):
+        SheetDecision.model_validate({"action": "reject"})
 
 
 def test_delete_and_restore_a_draft_send_nothing_and_an_approved_sheet_is_not_deletable() -> None:

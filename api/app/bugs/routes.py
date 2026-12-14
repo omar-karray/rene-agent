@@ -12,11 +12,15 @@ send, delete and restore. The graph and its rules are `app/bugs/`; this module m
   while it waits exactly what Plane would receive (`preview`); once sent, its work item (`plane_ref`,
   `plane_url`) and its life read from the mirror (`life`: sent, fixed with the accounts to tell, reopened).
 - `POST /bugs/sheets/{id}/resume {action, sheet?}`: `approve` (sent to Plane: the only way there),
-  `reject`, `regenerate`, or `edit` (the PO's words saved; the sheet waits again). 409 unless it waits; 422
+  `set_aside` (« Laisser de côté », ADR-127: kept and editable), `take_back` (« Reprendre »: it waits
+  again), `regenerate`, or `edit` (the PO's words saved; the sheet stays where it was). The stories' rule: a
+  draft waiting takes `approve`, `set_aside`, `regenerate` and `edit`; a set-aside sheet `take_back` and
+  `edit` (`runner.ACTIONS`); anything else is 409, a deleted sheet included, and so is a `take_back` while
+  another sheet holds the bug. The old `reject` is no action any more (422): only the web sent it. 422 also
   for an edit that rewrites a customer's quote. A send that fails answers 200, `approved` with `push_error`.
 - `POST /bugs/sheets/{id}/send`: retries a failed send on the same thread; 409 when there is none.
-- `DELETE /bugs/sheets/{id}`, `POST /bugs/sheets/{id}/restore`: the soft delete of a draft or a rejected
-  sheet, and its undo.
+- `DELETE /bugs/sheets/{id}`, `POST /bugs/sheets/{id}/restore`: the soft delete of a draft or a set-aside
+  sheet, and its undo (the sheet comes back as it stood).
 """
 
 from functools import lru_cache
@@ -37,6 +41,7 @@ from app.bugs.life import life_of, life_view
 from app.bugs.model import EditRefused
 from app.bugs.runner import (
     AlreadySent,
+    AnotherSheetHolds,
     NotDeletable,
     NotRestorable,
     NotRetryable,
@@ -189,12 +194,13 @@ async def get_sheet(
 
 @router.post("/sheets/{sheet_id}/resume")
 async def resume(sheet_id: int, decision: SheetDecision, ctx: Ctx) -> SheetOutcome:
-    """The PO's decision: approve (sent to Plane), reject, regenerate, or edit (saved, waits again)."""
+    """The PO's decision: approve (sent to Plane), set aside, take back, regenerate, or edit (saved, nothing
+    sent)."""
     try:
         return await resume_sheet(ctx, sheet_id, decision)
     except SheetNotFound as e:
         raise HTTPException(status_code=404, detail=str(e)) from e
-    except NotWaiting as e:
+    except (NotWaiting, AnotherSheetHolds) as e:
         raise HTTPException(status_code=409, detail=str(e)) from e
     except EditRefused as e:
         raise HTTPException(status_code=422, detail=str(e)) from e

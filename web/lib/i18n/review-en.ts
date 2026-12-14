@@ -152,7 +152,6 @@ export const REVIEW_EN: typeof REVIEW_FR = {
     delete: "Delete",
     deleting: "Deleting…",
     setAsideLine: "Set aside: take it back whenever you like, or delete it.",
-    bugRejectedLine: "A rejected sheet can be deleted from the list.",
     pushFailedLine: "Approved, but the send to Plane failed. Nothing was created twice.",
     editedCritique: "Critiqued before your edits: the verdict is about the agent's text.",
     personaNote: "The persona and the evidence are not edited: you correct the words, not the evidence.",

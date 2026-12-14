@@ -170,4 +170,5 @@ def test_the_sheet_store_reads_sheets_only() -> None:
     assert asyncio.run(sheets.get_sheet(7)) is None  # a story's id is no sheet
     asyncio.run(sheets.sheets_of(3))
     asyncio.run(sheets.sent())
+    asyncio.run(sheets.take_back(7))  # « Reprendre » writes a sheet's row only
     assert session.statements and all(SHEET_ONLY in s for s in session.statements)

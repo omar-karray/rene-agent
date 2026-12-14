@@ -38,7 +38,12 @@ export type BugWords = {
   tell: Counted<(account: string) => string, (k: number, accounts: string) => string>;
   reopened: Counted<(request: string) => string, (request: string, k: number) => string>;
   // ── Beyond the map: the card's outcomes, and the stories' after-lines for a bug ─────────────────────────────
+  /** « Laisser de côté » (ADR-127, the stories' rule): kept, editable, taken back with « Reprendre ». */
+  setAside: (request: string) => string;
+  takenBack: (request: string) => string;
+  /** A sheet rejected before migration 0038 (its old event, still read). */
   rejected: (request: string) => string;
+  /** The PO's words saved, the sheet waiting or set aside: the line says neither. */
   edited: (request: string) => string;
   regenerated: (request: string) => string;
   deleted: (request: string) => string;
@@ -80,23 +85,41 @@ export type BugWords = {
     approve: string;
     approving: string;
     edit: string;
+    /** « ··· », the footer's menu (the story card's footer A), and what it says to a screen reader. */
+    more: string;
+    moreLabel: (request: string) => string;
     save: string;
     saving: string;
     cancelEdit: string;
     regenerate: string;
     regenerating: string;
-    reject: string;
-    rejecting: string;
+    setAside: string;
+    settingAside: string;
+    takeBack: string;
+    takingBack: string;
     delete: string;
+    deleting: string;
     restore: string;
+    restoring: string;
+    /** The compact card's chip once deleted (its title struck). */
+    deleted: string;
     retry: string;
     retrying: string;
     removeStep: string;
     removeStepLabel: (n: number) => string;
     openPlane: (ref: string) => string;
-    /** « Autres choix » on a waiting sheet: what each choice does, one line. */
-    hints: { regenerate: string; reject: string; delete: string };
-    errors: { notFound: string; editRefused: string; notDeletable: string; notRetryable: string };
+    /** « ··· » on a waiting sheet: what each choice does, one line. */
+    hints: { regenerate: string; setAside: string; delete: string };
+    errors: {
+      notFound: string;
+      editRefused: string;
+      notDeletable: string;
+      notRetryable: string;
+      /** « Annuler » refused: the sheet's bug was deleted after it. */
+      notRestorable: string;
+      /** « Reprendre » refused: another sheet of the bug waits, is approved or is in Plane (one sheet per bug). */
+      takeBack: string;
+    };
   };
 };
 
@@ -144,8 +167,9 @@ export const reopenedLine = (w: BugWords, request: string, newReports: number) =
 const SHEET_EVENTS = [
   "story.drafted",
   "story.pushed",
-  "story.rejected",
-  "story.set_aside", // the sheet's « Rejeter » since migration 0038 (its status is the stories' set_aside)
+  "story.rejected", // before migration 0038: still read, its old line
+  "story.set_aside", // « Laisser de côté » (ADR-127, the stories' rule)
+  "story.taken_back", // « Reprendre »
   "story.edited",
   "story.deleted",
   "story.restored",
@@ -169,8 +193,11 @@ export function bugHeardLine(h: SheetEvent, w: BugWords): string {
     case "story.pushed":
       return sentLine(w, request, h.planeRef, h.priority);
     case "story.rejected":
-    case "story.set_aside":
       return w.rejected(request);
+    case "story.set_aside":
+      return w.setAside(request);
+    case "story.taken_back":
+      return w.takenBack(request);
     case "story.edited":
       return w.edited(request);
     case "story.deleted":
