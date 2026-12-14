@@ -368,6 +368,18 @@ export type PoEditWords = {
     saving: string;
     cancel: string;
   };
+  /**
+   * The marked edit (kit `MarkedEdit`, `MarkedText`; ADR-127 rule 5): what a screen reader says around the PO's words
+   * and the struck ones, who wrote what (from code's word counts, `agent` the assistant's name), and the PO's word count
+   * under the field.
+   */
+  marked: {
+    added: string;
+    end: string;
+    removed: string;
+    describe: (counts: { agent: number; person: number; deleted: number }, agent: string) => string;
+    yourWords: (n: number) => string;
+  };
   /** The panel title's field (a request's title, a theme's name): one line. */
   title: { keys: string };
   menu: {

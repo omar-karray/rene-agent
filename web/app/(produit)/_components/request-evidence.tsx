@@ -10,7 +10,7 @@ import { evidenceCards, type EvidenceCard } from "@/lib/object-panels";
 import { useRequestEvidence } from "@/lib/objects";
 import type { RequestNeed } from "@/lib/product";
 import { cn } from "@/lib/utils";
-import { statementByPo } from "@/lib/written-by";
+import { statementBase, statementByPo } from "@/lib/written-by";
 import { AiText } from "./ai";
 import { formatKey } from "@/lib/keys";
 import { PlaceNeed } from "./analysis-edit";
@@ -168,7 +168,7 @@ function NeedLine({ need, hidden, requestId, t }: { need: RequestNeed; hidden: b
         <span className="pt-0.5 text-xs font-normal text-muted-foreground">{t.changes.needs.flagged}</span>
       ) : (
         <span className="flex min-w-0 items-start gap-1">
-          <AiText lang="fr" po={statementByPo(need)} poTitle={t.ai.rewordedByYou} className="min-w-0 pt-0.5">
+          <AiText lang="fr" po={statementByPo(need)} poTitle={t.ai.rewordedByYou} base={statementBase(need)} className="min-w-0 pt-0.5">
             {need.statement}
           </AiText>
           <span className="opacity-0 transition-opacity group-hover/need:opacity-100 group-has-[:focus-visible]/need:opacity-100 [@media(hover:none)]:opacity-100">

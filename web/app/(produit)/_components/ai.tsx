@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { MarkedText } from "@/components/kit/marked/marked-text";
 import { PersonChip, PersonMark } from "@/components/kit/person-mark";
 import { ReneMark } from "@/components/kit/rene-mark";
 import { useLocale } from "@/components/locale";
@@ -139,8 +140,8 @@ export function AiMark({ className, writing = false }: { className?: string; wri
 
 /**
  * The PO's mark (kit `PersonMark`): beside words the PO wrote (their own title, ADR-063), at the place and size of
- * René's, in neutral ink; its tooltip says who (« Renommé par vous »). `title`: what the PO did, when the caller knows
- * better than a rename.
+ * René's, in the PO's colour (ADR-127 rule 5); its tooltip says who (« Renommé par vous »). `title`: what the PO did,
+ * when the caller knows better than a rename.
  */
 export function PoMark({ className, title, size = 12 }: { className?: string; title?: string; size?: number }) {
   const t = DICTIONARIES[useLocale()].ai;
@@ -148,10 +149,20 @@ export function PoMark({ className, title, size = 12 }: { className?: string; ti
   return <PersonMark label={said} title={said} size={size} className={className} />;
 }
 
-/** « Vous »: the PO's chip, in René's chip's shape (kit `PersonChip`), neutral. */
+/** « Vous »: the PO's chip, in René's chip's shape (kit `PersonChip`), in the PO's colour. */
 export function PoChip({ className, title }: { className?: string; title?: string }) {
   const t = DICTIONARIES[useLocale()].ai;
   return <PersonChip word={t.you} title={title ?? t.changedByYou} className={className} />;
+}
+
+/**
+ * Words the PO wrote into René's (ADR-127 rule 5, the marked edit's read-only twin): the PO's on their band, René's
+ * kept words in the text's own ink, as the screen shows his words there. `base`: René's last words
+ * (lib/written-by.ts `statementBase`); "" when every word is the PO's.
+ */
+export function PoWords({ base, text, lang = "fr" }: { base: string; text: string; lang?: string }) {
+  const words = DICTIONARIES[useLocale()].changes.po.marked;
+  return <MarkedText base={base} value={text} words={words} agentClassName="" lang={lang} />;
 }
 
 /**
@@ -164,6 +175,9 @@ export function PoChip({ className, title }: { className?: string; title?: strin
  * René's words are rewritten as he writes them (the old erased, the new typed at the chat's pace, violet, his mark
  * waving), then settle; the PO's appear at once under a neutral highlight with the PO's mark. `children` must then be
  * the text itself.
+ *
+ * `base` (with `po`, and `children` the text itself): René's last words for it; the PO's words in it then show on
+ * their band (`PoWords`).
  */
 export function AiText({
   children,
@@ -172,6 +186,7 @@ export function AiText({
   po = false,
   poTitle,
   live,
+  base,
 }: {
   children: ReactNode;
   className?: string;
@@ -180,6 +195,8 @@ export function AiText({
   /** What the PO did, for the PO's mark's tooltip (« Reformulé par vous » on a need); a rename by default. */
   poTitle?: string;
   live?: LiveRef;
+  /** René's last words, for the PO's words' band (with `po`). */
+  base?: string;
 }) {
   if (live && typeof children === "string") {
     return <LiveAiText text={children} live={live} className={className} lang={lang} po={po} poTitle={poTitle} />;
@@ -187,7 +204,11 @@ export function AiText({
   return (
     <span className={cn("inline", className)}>
       {po ? <PoMark className="mr-1 -mt-0.5" title={poTitle} /> : <AiMark className="mr-1 -mt-0.5" />}
-      <span lang={lang}>{children}</span>
+      {po && base !== undefined && typeof children === "string" ? (
+        <PoWords base={base} text={children} lang={lang} />
+      ) : (
+        <span lang={lang}>{children}</span>
+      )}
     </span>
   );
 }

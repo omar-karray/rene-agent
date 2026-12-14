@@ -109,10 +109,24 @@ export const PO_EDITS_EN: PoEditWords = {
     reword: "Reword",
     rewordLabel: (need) => `Reword ${need}`,
     more: (need) => `More actions on ${need}`,
-    keys: "Enter saves · Shift+Enter adds a line · Esc cancels",
+    keys: "Enter saves · Esc cancels",
     save: "Save",
     saving: "Saving…",
     cancel: "Cancel",
+  },
+  marked: {
+    added: "added by you",
+    end: "end",
+    removed: "removed",
+    describe: ({ agent, person, deleted }, name) => {
+      if (agent === 0 && deleted === 0) return "Written by you.";
+      const changes = [
+        person > 0 && `${plural(person, "word", "words")} added by you`,
+        deleted > 0 && `${plural(deleted, "word", "words")} removed`,
+      ].filter(Boolean);
+      return `Written by ${name}${changes.length ? `; ${changes.join(", ")}` : ""}.`;
+    },
+    yourWords: (n) => `${plural(n, "word", "words")} of yours`,
   },
   title: { keys: "Enter saves · Esc cancels" },
   menu: {

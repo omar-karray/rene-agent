@@ -27,7 +27,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql.expression import Subquery
 
 from app.analysis.views import NeedView, cited_sections, grounding_reason
-from app.changes.written_by import Written, written_by
+from app.changes.written_by import Written, rene_words, written_by
 from app.db.models import Account, CustomerRequest, Evidence, Feedback, FeedbackNeed, RequestKind
 from app.domain.changes import shown
 from app.domain.keys import format_key
@@ -167,10 +167,12 @@ def evidence_kind_sql(counts: Subquery) -> ColumnElement[Any]:
 
 
 def _need_view(row: Any, written: Mapping[str, list[Written]] | None = None) -> NeedView:
-    statement, by = row.statement, None
-    if written is not None:  # the screens' read: the sentence shown (the PO's first), who wrote it
+    statement, by, rene = row.statement, None, None
+    if written is not None:  # the screens' read: the sentence shown (the PO's first), its writer, René's last
         statement = shown(row.po_statement, row.statement)
-        by = written_by(written.get(format_key("need", row.id), []), row.statement, row.po_statement)
+        entries = written.get(format_key("need", row.id), [])
+        by = written_by(entries, row.statement, row.po_statement)
+        rene = rene_words(entries, row.statement, row.po_statement)
     return NeedView.model_validate(
         {
             "id": row.id,
@@ -179,6 +181,7 @@ def _need_view(row: Any, written: Mapping[str, list[Written]] | None = None) -> 
             "kind": str(row.kind),
             "statement": statement,
             "statement_by": by,
+            "statement_rene": rene,
             "quotes": list(row.quotes or []),
             "module": row.module,
             "request_id": row.request_id,

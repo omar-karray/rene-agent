@@ -26,7 +26,7 @@ import { cn } from "@/lib/utils";
 import { statementByPo } from "@/lib/written-by";
 import { AiChip, PoMark } from "./ai";
 import { AddNeed, NeedMenu } from "./edit/need-edit";
-import { useNeedReword } from "./edit/need-reword";
+import { NeedWords, useNeedReword } from "./edit/need-reword";
 import { FeedbackBacklogRefs, NeedRoute, RequestRoute, type FluxBacklog } from "./feedback-route";
 import { PanelChip } from "./object-chip";
 
@@ -347,7 +347,7 @@ function NeedCard({
       statement={
         <>
           {statementByPo(need) && <PoMark className="mr-1 -mt-0.5" title={t.ai.rewordedByYou} />}
-          <Typed text={need.statement} shown={shown(statementField(i))} />
+          {statementByPo(need) ? <NeedWords need={need} /> : <Typed text={need.statement} shown={shown(statementField(i))} />}
         </>
       }
       quote={

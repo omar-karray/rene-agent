@@ -25,6 +25,9 @@ class NeedView(BaseModel):
     # `changes/written_by.py`; None: the analysis's own).
     statement: str
     statement_by: WrittenBy | None = None
+    # René's last words for it while the PO's stand (`statement_by` « po », `written_by.rene_words`): what the
+    # web marks the PO's words against. None otherwise, or when the PO wrote the need itself.
+    statement_rene: str | None = None
     quotes: list[str]  # the customer's own words, verbatim
     module: str | None
     request_id: int | None  # the request it backs; None while open, or answered by the documentation
