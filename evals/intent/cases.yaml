@@ -434,3 +434,16 @@ cases:
     message: "une story pour /REQ-295"
     kind: change
     action: draft_story
+
+  # ── a need corrected, a bug decided: the router names them (read_intent v10, « no skill fences an ask ») ────
+  - id: ch-besoin-scinde
+    why: "The PO says the reading holds two needs: `correct_need` (a split), which loads « Organiser les
+      demandes » with no skill active; before v10 it was `unclear` and the proposal was out of reach."
+    message: "Dans FB-962, il y a en réalité deux besoins : le badge et le pointage mobile."
+    kind: change
+    action: split_need
+  - id: ch-bug-statut
+    why: "A bug's status with its reason: `change_bug`, never a priority nor a story."
+    message: "Classe REQ-453 en « ne sera pas corrigé », le client a changé d'outil."
+    kind: change
+    action: bug_status

@@ -10,12 +10,13 @@ from app.assistant.actions import (
     ACTION_OBJECTS,
     GUIDED_ACTIONS,
     INTENT_ACTIONS,
+    PROPOSED_WITH,
     STORY_ACTIONS,
     IntentAction,
     fit_action,
 )
 from app.assistant.memory.focus import Focus
-from app.assistant.skills.model import SkillError, parse_skill
+from app.assistant.skills.model import Skill, SkillError, parse_skill
 from app.assistant.skills.registry import SKILLS
 from app.assistant.skills.switch import (
     SkillChange,
@@ -37,7 +38,17 @@ STORY = SKILLS["story"]
 def test_the_shipped_skills_declare_their_actions_and_ends_in_their_own_files() -> None:
     assert ANALYSER.ends_on == ("analysis_done", "analysis_stopped")
     assert ANALYSER.loads_on == ("analyse", "reanalyse")
-    organise = ("merge", "move", "delete_request", "cleanup", "create_theme", "merge_theme", "delete_theme")
+    organise = (
+        "merge",
+        "move",
+        "delete_request",
+        "cleanup",
+        "create_theme",
+        "merge_theme",
+        "delete_theme",
+        "correct_need",
+        "change_bug",
+    )
     assert (ORGANISER.loads_on, ORGANISER.ends_on) == (organise, ())
     # Point: started and left by the PO only (a question loads nothing; `/point` is the way in)
     assert (POINT.loads_on, POINT.ends_on) == ((), ())
@@ -109,6 +120,12 @@ def test_a_skill_with_no_trigger_is_started_and_left_by_the_po_only() -> None:
         ("set_aside_story", True, ["story"], "story"),
         ("delete_story", True, ["story"], "story"),
         ("edit_story", True, ["request"], None),  # « modifie REQ-12 »: a request is no story
+        # No skill fences an ask (owner, 2026-12-14): a need corrected, a bug's status, severity or kind
+        ("correct_need", True, ["feedback"], "organiser"),  # « il manque un besoin dans FB-940 »
+        ("correct_need", True, ["need", "need"], "organiser"),  # « BES-7 et BES-8 c'est pareil »
+        ("correct_need", True, [], "organiser"),  # the feedback on screen
+        ("change_bug", True, ["request"], "organiser"),  # « REQ-14 ne sera pas corrigé »
+        ("change_bug", True, ["feedback"], None),  # a feedback is no bug request
         ("unclear", True, ["request"], None),  # a priority, a need placed: no skill
         (None, True, ["feedback"], None),  # not a change: a question loads nothing
         ("analyse", False, ["feedback"], None),  # a read that does not hold (low, refused): nothing loads
@@ -119,6 +136,32 @@ def test_a_clear_action_loads_the_one_skill_that_declares_it(
 ) -> None:
     found = skill_to_load(action, holds, named, SKILLS.values())
     assert (None if found is None else found.name) == loaded
+
+
+@pytest.mark.parametrize(
+    ("active", "action", "named", "loaded"),
+    [
+        (ANALYSER, "correct_need", ["feedback"], None),  # the analysis corrects needs itself: it stays
+        (ANALYSER, "change_bug", ["request"], "organiser"),  # its list has no bug proposal
+        (ANALYSER, "merge", ["request", "request"], "organiser"),
+        (STORY, "correct_need", ["feedback"], "organiser"),
+        (ORGANISER, "correct_need", ["feedback"], None),  # already there
+        (STORY, "edit_story", ["story"], None),
+    ],
+)
+def test_an_active_skill_that_makes_the_change_itself_stays(
+    active: Skill, action: IntentAction, named: list[str], loaded: str | None
+) -> None:
+    found = skill_to_load(action, True, named, SKILLS.values(), active)
+    assert (None if found is None else found.name) == loaded
+
+
+def test_each_skill_holds_the_tool_of_every_action_it_loads_on() -> None:
+    """`PROPOSED_WITH` names a tool the skill that loads on the action carries: the stay rule reads it."""
+    for skill in SKILLS.values():
+        for action in skill.loads_on:
+            tool = PROPOSED_WITH.get(action)
+            assert tool is None or tool in skill.tools, (skill.name, action, tool)
 
 
 def test_two_skills_on_the_same_action_load_neither() -> None:
@@ -139,6 +182,10 @@ def test_two_skills_on_the_same_action_load_neither() -> None:
         ("create_request", ["need"], "create_request"),
         ("create_theme", ["theme"], "unclear"),
         ("edit_story", ["story"], "edit_story"),
+        ("correct_need", ["feedback", "need"], "correct_need"),
+        ("correct_need", ["request"], "unclear"),  # a request's needs are corrected on their feedback
+        ("change_bug", [], "change_bug"),  # the bug on screen, or the subject
+        ("change_bug", ["theme"], "unclear"),
         ("unclear", [], "unclear"),
     ],
 )

@@ -216,7 +216,7 @@ async def read_intent(state: AssistantState, runtime: Context) -> AssistantState
         reading = await read_by_model(ctx.router, asked)
     named = [ref_of(r) for r in state.get("named", [])]
     reading = _kept(reading, named)
-    focus, change = load_skill(focus_of(state), _to_load(reading, named))
+    focus, change = load_skill(focus_of(state), _to_load(reading, named, active_skill(state, ctx.toolset)))
     skill = active_skill({"focus": focus.to_state()}, ctx.toolset)
     opened = _opened(reading, skill, named, focus.primary)
     # the tools this turn binds, by the read (`binding.SCOPE_BY_KIND`): code's paths call read tools only
@@ -291,10 +291,11 @@ def _kept(reading: Reading, named: Sequence[ObjectRef]) -> Reading:
     return replace(reading, action=fit_action(reading.action, [r.type for r in named]))
 
 
-def _to_load(reading: Reading, named: Sequence[ObjectRef]) -> Skill | None:
-    """The skill the read loads (`switch.skill_to_load`): by its action and whether it holds, and the types
-    of what the PO named or pointed at in the message."""
-    return skill_to_load(reading.action, reading.holds, [r.type for r in named], SKILLS.values())
+def _to_load(reading: Reading, named: Sequence[ObjectRef], active: Skill | None) -> Skill | None:
+    """The skill the read loads (`switch.skill_to_load`): by its action and whether it holds, the types of
+    what the PO named or pointed at in the message, and the skill already active (it stays when it makes the
+    change itself)."""
+    return skill_to_load(reading.action, reading.holds, [r.type for r in named], SKILLS.values(), active)
 
 
 def _opened(

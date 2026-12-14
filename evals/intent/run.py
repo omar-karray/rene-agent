@@ -93,8 +93,14 @@ EXPECTED_ROUTE: Mapping[str, Route] = {"what_if": "simulation", "docs": "docs"} 
 KEYS = re.compile(r"\b(?:REQ|TH|FB|US)-\d+\b")
 BOUND = tuple(bound_tools(V2, False, None, UNSURE))  # v2's tools, writes off: the product's default
 # A label of the phrasing set whose action the router names by another word (`actions.IntentAction`): a bug's
-# sheet is drafted in the story skill (ADR-123), so its ask is the router's `draft_story`.
-LABEL_ACTION: Mapping[str, str] = {"create": "create_request", "draft_bug_sheet": "draft_story"}
+# sheet is drafted in the story skill (ADR-123), so its ask is the router's `draft_story`; a need's five
+# corrections are its `correct_need`, a bug's status, severity and kind its `change_bug` (read_intent v10).
+LABEL_ACTION: Mapping[str, str] = {
+    "create": "create_request",
+    "draft_bug_sheet": "draft_story",
+    **dict.fromkeys(("edit_need", "split_need", "merge_needs", "add_need", "delete_need"), "correct_need"),
+    **dict.fromkeys(("bug_severity", "bug_status", "not_a_bug", "reclassify"), "change_bug"),
+}
 
 
 # ── The cases ───────────────────────────────────────────────────────────────────────────────────────
@@ -119,7 +125,7 @@ class Case:
     @property
     def expected_action(self) -> str | None:
         """The action the router must name (`expected_action`): none but for a change; a label outside the
-        router's list is `unclear` (the phrasing set's finer labels: a priority, a need, a bug)."""
+        router's list is `unclear` (the phrasing set's finer labels: a priority, a need placed)."""
         if self.kind != "change" or self.action is None:
             return None
         named = LABEL_ACTION.get(self.action, self.action)

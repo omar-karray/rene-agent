@@ -21,7 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.analysis.reading.check import Reading
 from app.analysis.reading.embed import Texts, Vectors, need_document
 from app.analysis.reading.select import UnreadFeedback
-from app.changes.keep import frozen_feedback
+from app.changes.keep import frozen_feedback, in_analysis
 from app.core.embeddings import Vector
 from app.db.models import Feedback, FeedbackNeed
 from app.domain.vocabulary import CHANNELS, Channel
@@ -48,7 +48,8 @@ class SavedReading:
 class ReadingStore(Protocol):
     async def unread(self, ids: Collection[int] = (), *, again: bool = False) -> list[UnreadFeedback]:
         """Feedback never read (or, `again`, the given ids whatever their state), oldest first; `ids` given:
-        only those. A feedback whose reading the PO froze is never returned."""
+        only those. A feedback whose reading the PO froze, or that they took out of the analysis, is never
+        returned."""
         ...
 
     async def unembedded(self) -> Texts:
@@ -119,7 +120,7 @@ class SqlReadingStore:
 
     async def unread(self, ids: Collection[int] = (), *, again: bool = False) -> list[UnreadFeedback]:
         query = select(Feedback.id, Feedback.channel, Feedback.raw_text, Feedback.source_ref).where(
-            not_(frozen_feedback())
+            not_(frozen_feedback()), in_analysis()
         )
         if not again:
             query = query.where(Feedback.processed_at.is_(None))

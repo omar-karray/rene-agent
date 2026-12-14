@@ -3,7 +3,16 @@
 import { useEffect, useId, useState, type FormEvent, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { PasswordField, TextField } from "./fields";
-import { answered, formStateOf, submitted, type Credentials, type FormState, type SignInResult, type SignInView } from "./states";
+import {
+  answered,
+  formStateOf,
+  lineOf,
+  submitted,
+  type Credentials,
+  type FormState,
+  type SignInResult,
+  type SignInView,
+} from "./states";
 import type { SignInWords } from "./words";
 
 /*
@@ -65,7 +74,7 @@ export function SignInScreen({
   initial?: { username?: string; password?: string };
   onSubmit: (credentials: Credentials) => Promise<SignInResult>;
   onSignedIn?: (returnTo: string | null) => void;
-  /** « Forgot password? »: a link when given, else a quiet button that goes nowhere yet. */
+  /** « Forgot password? »: a link when given, else a quiet button that says `words.forgotLine` in the live line. */
   forgotHref?: string;
   /** The gate's sign-out, for `denied`. */
   signOutHref?: string;
@@ -142,7 +151,9 @@ function SignInForm({
   const [state, setState] = useState<FormState>(() => formStateOf(view));
   const [username, setUsername] = useState(initial?.username ?? "");
   const [password, setPassword] = useState(initial?.password ?? "");
+  const [forgotAsked, setForgotAsked] = useState(false);
   const { arrival, outcome, loading } = state;
+  const said = lineOf(outcome, forgotAsked);
   const lineId = `${id}-line`;
 
   // Leaving the screen forgets the try: a router that keeps a visited page alive (Next's, which hides it in an
@@ -152,6 +163,7 @@ function SignInForm({
       setState(formStateOf(view));
       setUsername(initial?.username ?? "");
       setPassword(initial?.password ?? "");
+      setForgotAsked(false);
     },
     [view, initial?.username, initial?.password],
   );
@@ -161,6 +173,7 @@ function SignInForm({
     event.preventDefault();
     if (loading) return;
     setState(submitted);
+    setForgotAsked(false);
     const result = await onSubmit({ username: username.trim(), password, returnTo });
     setState((s) => answered(s, result));
     if (result.ok) onSignedIn?.(returnTo);
@@ -171,7 +184,7 @@ function SignInForm({
       {words.forgot}
     </a>
   ) : (
-    <button type="button" className={QUIET_LINK} data-forgot>
+    <button type="button" className={QUIET_LINK} aria-controls={lineId} onClick={() => setForgotAsked(true)} data-forgot>
       {words.forgot}
     </button>
   );
@@ -216,12 +229,13 @@ function SignInForm({
         aria-live="polite"
         className={cn(
           "flex min-h-12 items-center py-1 text-sm",
+          said === "forgot" && "text-muted-foreground",
           outcome === "error" && "text-bad",
           outcome === "locked" && "text-warn",
         )}
-        data-outcome={outcome ?? undefined}
+        data-outcome={said ?? undefined}
       >
-        {outcome === "error" ? words.invalid : outcome === "locked" ? words.locked : null}
+        {said === "error" ? words.invalid : said === "locked" ? words.locked : said === "forgot" ? words.forgotLine : null}
       </p>
       <button type="submit" aria-disabled={loading || undefined} aria-busy={loading || undefined} className={PRIMARY} data-submit>
         {loading ? words.submitting : words.submit}

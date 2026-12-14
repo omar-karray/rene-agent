@@ -8,9 +8,9 @@ its writes and before `refresh`, on its apply and its undo paths alike: the requ
 members and the analysis's next step (René's routes card, a run's grouping) read the PO's words at once, from
 the panel, the chat or a guided step, since all of them change through `Changes`.
 
-In process, never a cloud API (rule 12): the configured embedder (`core.embeddings.get_embedder`), as the
-reading's own embedding pass. Its text is the one the reading embeds (`reading.embed.need_document`: the
-sentence shown, the PO's when theirs, then its quotes).
+By the configured embedder (`core.embeddings.get_embedder`: the self-hosted model server by default, in
+process with `local`; never a cloud API, rule 12), as the reading's own embedding pass. Its text is the one
+the reading embeds (`reading.embed.need_document`: the sentence shown, the PO's when theirs, then its quotes).
 
 The embedder failing (`EmbeddingError`: the model missing, a model server down) does not refuse the PO's
 change: their words are kept, the vector stays NULL and the failure is logged; the safety nets compute it

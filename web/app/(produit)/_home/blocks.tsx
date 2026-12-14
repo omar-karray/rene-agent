@@ -298,7 +298,10 @@ export function StoriesBlock({ t }: { t: Dictionary }) {
   );
 }
 
-/** René's title over the story's key and its INVEST verdict; its estimate in points. */
+/**
+ * The story's title (the assistant's mark, or the PO's while their edit stands) over its key and its INVEST verdict;
+ * its estimate in points.
+ */
 function StoryLine({ story, t }: { story: StoryListItem; t: Dictionary }) {
   const d = t.dashboard.stories;
   const l = t.stories.row.facts;
@@ -307,7 +310,7 @@ function StoryLine({ story, t }: { story: StoryListItem; t: Dictionary }) {
     <Line to={{ kind: "story", id: story.story_id }}>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="truncate font-medium">
-          <AiText lang="fr" live={{ target: formatKey("story", story.story_id) }}>
+          <AiText lang="fr" po={titleByPo(story)} live={{ target: formatKey("story", story.story_id) }}>
             {story.title}
           </AiText>
         </span>

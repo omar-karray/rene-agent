@@ -56,12 +56,12 @@ GRAPHS: Mapping[str, tuple[CompiledStateGraph[Any, Any, Any, Any], str]] = {
     "analyze": (
         analysis.GRAPH,
         "Read each new feedback's needs with the model, ground them in the wiki, write them as requests "
-        "matched to the backlog, then group the requests into themes the model names (analysis v2).",
+        "matched to the backlog, then group the requests into themes the model names.",
     ),
     "prioritize": (
         prioritize.GRAPH,
         "Judge each new or changed feature's Impact with the model, score RICE in code, propose a MoSCoW "
-        "ceiling, rank and place by capacity in code, explain the features in the horizon (TV.1).",
+        "ceiling, rank and place by capacity in code, explain the features in the horizon.",
     ),
     "stories": (
         story.GRAPH,
@@ -70,7 +70,7 @@ GRAPHS: Mapping[str, tuple[CompiledStateGraph[Any, Any, Any, Any], str]] = {
     "draft_stories": (
         story_batch.GRAPH,
         "Draft the top N features of the plan, one `stories` thread each, waiting for the PO; code selects "
-        "and skips (bug, story, backlog, rejected, in flight). No model call of its own.",
+        "and skips (bug, story, backlog, set aside, in flight). No model call of its own.",
     ),
     "assistant": (
         ASSISTANT_GRAPH,
@@ -188,7 +188,7 @@ class DataView(BaseModel):
     by_kind: dict[str, int]  # processed feedback, each under every kind it carries (v2: Flux's split)
     in_themes: int  # distinct feedback linked to a theme
     themes: list[ThemeView]  # largest first
-    needs: int = 0  # analysis v2: needs read
+    needs: int = 0  # the analysis: needs read
     needs_by_resolution: dict[str, int] = {}  # what grounding found; "ungrounded": not checked yet
 
 

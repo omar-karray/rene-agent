@@ -2,11 +2,11 @@
 
 `tests/analysis/support/fakes.py` holds the in-memory fake with the same semantics, for graph tests.
 
-Reads: the **open** needs (a vector, no request, not set aside by the PO, neither « Sans suite » (ADR-065)
-nor « Plus tard » (layer 4a), and a grounding resolution that asks for something to build or fix:
-`vocabulary.REQUESTABLE`; a need not grounded yet waits), each with what its feedback adds (flag, account,
-Plane comment id), all of them or only some, by id or by feedback (`place.py`, the guided analysis); and the
-saved requests with their needs' vectors.
+Reads: the **open** needs (a vector, no request, not set aside by the PO, neither « Sans suite » (ADR-065) nor
+« Plus tard » (layer 4a), their feedback not « hors analyse », and a grounding resolution that asks for
+something to build or fix: `vocabulary.REQUESTABLE`; a need not grounded yet waits), each with what its
+feedback adds (flag, account, Plane comment id), all of them or only some, by id or by feedback (`place.py`,
+the guided analysis); and the saved requests with their needs' vectors.
 Writes, in one transaction:
 the new requests (centroid, kind, backlog check), each need's `request_id`, the backlog checks of saved
 requests that had none, the centroids of the requests that grew, and the `evidence` rows of every request
@@ -33,6 +33,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.analysis.requests.evidence import PlacedNeed, derived_evidence
 from app.analysis.requests.match import BacklogMatch
 from app.analysis.requests.model import NeedInPlace, OpenNeed, WrittenRequest, unit_mean
+from app.changes.keep import need_in_analysis
 from app.changes.shown import request_title
 from app.core.embeddings import Vector
 from app.db.models import (
@@ -50,11 +51,12 @@ from app.domain.vocabulary import DOCUMENTED, NEED_KINDS, REQUESTABLE, RESOLUTIO
 SAVED_PREFIX = "request-"
 STATEMENTS_KEPT = 3  # a saved request's needs' statements read with it (`SavedRequest.statements`)
 
-# A need still free to place: in no request, set aside neither « Sans suite » nor « Plus tard ». What a run
-# reads and, again, what its save requires (the PO may decide in between).
-STILL_OPEN = (  # in no request, not « sans suite », not « plus tard » (last: `include_later` drops it)
+# A need still free to place: in no request, set aside neither « Sans suite » nor « Plus tard », its feedback
+# not « hors analyse ». What a run reads and, again, what its save requires (the PO may decide in between).
+STILL_OPEN = (  # « plus tard » last: `include_later` drops it
     FeedbackNeed.request_id.is_(None),
     FeedbackNeed.excluded_at.is_(None),
+    need_in_analysis(),
     FeedbackNeed.later_at.is_(None),
 )
 
@@ -192,7 +194,7 @@ class SqlRequestStore:
         include_later: bool = False,
         include_answered: bool = False,
     ) -> list[OpenNeed]:
-        still_open = STILL_OPEN[:2] if include_later else STILL_OPEN
+        still_open = STILL_OPEN[:-1] if include_later else STILL_OPEN
         resolutions = REQUESTABLE | DOCUMENTED if include_answered else REQUESTABLE
         query = (
             select(

@@ -10,11 +10,12 @@ from contextlib import asynccontextmanager
 from typing import Any
 
 import pytest
+from sqlalchemy import select
 from sqlalchemy.dialects import postgresql
 
 from app.analysis.grounding.store import SqlGroundingStore
 from app.analysis.reading.store import SqlReadingStore
-from app.analysis.requests.store import SqlRequestStore
+from app.analysis.requests.store import STILL_OPEN, SqlRequestStore
 from app.changes.keep import (
     MARKS,
     NeedFacts,
@@ -25,6 +26,7 @@ from app.changes.keep import (
     kept,
     kept_requests,
 )
+from app.db.models import FeedbackNeed
 from app.domain.reset import CLEARED_ALWAYS, PO_DECISIONS, READING
 
 
@@ -73,7 +75,7 @@ def test_nothing_marked_keeps_nothing() -> None:
 # ── Its SQL twins ───────────────────────────────────────────────────────────────────────────────────
 
 
-def test_the_four_marks_are_the_resets_po_decisions() -> None:
+def test_the_six_marks_are_the_resets_po_decisions() -> None:
     assert list(MARKS) == list(PO_DECISIONS)
     assert {f"{c.class_.__tablename__}.{c.key}" for c in MARKS.values()} == {
         "theme.po_kept_at",
@@ -176,6 +178,40 @@ def test_grounding_again_never_touches_a_frozen_feedback() -> None:
     first = Session()
     asyncio.run(SqlGroundingStore(sessions(first)).ungrounded([101]))
     assert "reading_frozen_at" not in first.statements[0]  # a first grounding has nothing of hers to spare
+
+
+OUT = "feedback.excluded_at IS NULL"  # « hors analyse »: the batch never picks the feedback nor its needs
+
+
+@pytest.mark.parametrize("again", [False, True])
+def test_reading_never_returns_a_feedback_out_of_the_analysis(again: bool) -> None:
+    session = Session()
+    asyncio.run(SqlReadingStore(sessions(session)).unread([101], again=again))
+    asyncio.run(SqlReadingStore(sessions(session)).unread())
+    assert all(OUT in statement for statement in session.statements)
+
+
+@pytest.mark.parametrize(("ids", "again"), [((), False), ([101], False), ([101], True)])
+def test_grounding_never_touches_a_feedback_out_of_the_analysis(ids: list[int], again: bool) -> None:
+    session = Session()
+    asyncio.run(SqlGroundingStore(sessions(session)).ungrounded(ids, again=again))
+    assert OUT in session.statements[0]
+
+
+@pytest.mark.parametrize("include_later", [False, True])
+def test_open_needs_skip_the_needs_of_a_feedback_out_of_the_analysis(include_later: bool) -> None:
+    session = Session()
+    asyncio.run(SqlRequestStore(sessions(session)).open_needs(include_later=include_later))
+    assert "feedback.excluded_at IS NOT NULL" in session.statements[0]
+    assert ("feedback_need.later_at IS NULL" in session.statements[0]) is not include_later
+
+
+def test_a_need_whose_feedback_went_out_mid_run_is_not_placed() -> None:
+    """The save re-checks the needs it was given (`STILL_OPEN`): the PO may take the feedback out
+    meanwhile."""
+    text = sql(select(FeedbackNeed.id).where(*STILL_OPEN))
+    assert "feedback_need.feedback_id NOT IN (SELECT feedback.id" in text
+    assert "feedback.excluded_at IS NOT NULL" in text
 
 
 def test_frozen_feedback_reads_her_freeze_and_her_kept_needs() -> None:

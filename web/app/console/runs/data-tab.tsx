@@ -94,7 +94,7 @@ export function DataTab() {
       <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-5">
         <Tile label="feedback" value={d.feedback} hint="collected by ingest" />
         <Tile label="read by the model" value={d.processed} hint="analyze: read_feedback" />
-        <Tile label="embedded" value={d.embedded} hint="analyze: embed_feedback (in-process)" />
+        <Tile label="embedded" value={d.embedded} hint="analyze: embed_needs (in-process)" />
         <Tile label="in a theme" value={d.in_themes} hint={`${d.themes.length} themes`} />
         <Tile label="flagged" value={d.flagged} hint="text addressed to an AI" />
       </div>

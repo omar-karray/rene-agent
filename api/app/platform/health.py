@@ -58,7 +58,7 @@ LABELS: dict[CheckId, str] = {
     "llm_mistral": "Mistral",
 }
 STORAGE_LABELS = {"s3": "Stockage (silo)", "local": "Stockage (local)"}
-LOCKED = "verrouillé jusqu'à la pseudonymisation (TT.1)"
+LOCKED = "verrouillé jusqu'à la pseudonymisation"
 NOT_SET = "non configuré"
 
 router = APIRouter(tags=["health"])

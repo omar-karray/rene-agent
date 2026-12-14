@@ -2,7 +2,7 @@
 
 Two lists of Mistral models. `MISTRAL_MODELS`: the product's, the models René's chat and the analysis,
 prioritization and story graphs may run on (`mistral-medium-…` only). `MISTRAL_LAB_MODELS`: the extra models
-the lab may also use, the generators and the question workbench (`mistral-small-…`). The router knows its
+the lab may also use, the generators and the bench (`mistral-small-…`). The router knows its
 job's scope: the process's router is the product's; `for_scope("lab")` is the lab's view, sharing the
 clients, the gates and the masker. A product job refuses a lab model with a message that says why.
 """
@@ -32,7 +32,7 @@ pytestmark = pytest.mark.anyio
 MEDIUM, SMALL, LARGE = "mistral-medium-2604", "mistral-small-2603", "mistral-large-2512"
 LAB_ENV = {**KEYED_ENV, "MISTRAL_MODEL": MEDIUM, "MISTRAL_MODELS": MEDIUM, "MISTRAL_LAB_MODELS": SMALL}
 LAB_REFUSAL = (
-    f"{SMALL} is a lab model (MISTRAL_LAB_MODELS): the generators and the question workbench may use it, "
+    f"{SMALL} is a lab model (MISTRAL_LAB_MODELS): the generators and the bench may use it, "
     "not René's chat nor the analysis, prioritization and story graphs"
 )
 

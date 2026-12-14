@@ -142,7 +142,8 @@ async def edit_need(
 
 
 async def embed_again(analysis: AnalysisContext) -> None:
-    """Every need or read feedback saved without a vector, embedded now (in process, never a cloud API):
+    """Every need or read feedback saved without a vector, embedded now by the configured embedder (the
+    self-hosted model server by default, in process with `local`; never a cloud API, rule 12):
     a reworded need loses its vector (`changes.store`), and the placement only reads needs that have one."""
     texts = await analysis.readings.unembedded()
     if texts.needs or texts.feedback:

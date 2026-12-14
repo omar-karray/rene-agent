@@ -17,6 +17,7 @@ import { placeOf } from "@/lib/plan";
 import type { BugTriage, CustomerRequest, RequestDetail, RequestKind } from "@/lib/product";
 import { storyState, type StoryState } from "@/lib/stories";
 import { cn } from "@/lib/utils";
+import { titleByPo } from "@/lib/written-by";
 import { IsolatedTag } from "./request-tags";
 import { usePlan } from "../priorisation/use-plan";
 import { AiText } from "./ai";
@@ -280,7 +281,9 @@ export function RequestStories({ request, t }: { request: RequestDetail; t: Dict
             {story.plane && <PlaneRef item={story.plane} t={t} className="text-xs" />}
           </p>
           <p className="text-sm text-muted-foreground">
-            <AiText lang="fr">{story.title}</AiText>
+            <AiText lang="fr" po={titleByPo(story)}>
+              {story.title}
+            </AiText>
           </p>
         </li>
       ))}

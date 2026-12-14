@@ -27,6 +27,7 @@ from app.changes.service import Changes
 from app.domain.changes import Naming, Target
 from tests.assistant.graph.test_tools_per_intent import RoutedChat, announcing, intent_json
 from tests.assistant.support.chat import STOP, THREAD
+from tests.assistant.support.proposing import change_world
 from tests.assistant.support.skills import shipped, unshipped_skill
 from tests.changes.support.fakes import MemoryChangeStore
 from tests.support.fakes import answer_json, tool_call
@@ -168,3 +169,72 @@ def test_the_po_s_command_starts_a_skill_with_no_line() -> None:
     assert chat.skill_events() == [
         {"type": "skill", "name": "point", "by": "po", "reason": "start", "left": None}
     ]
+
+
+# ── No skill fences an ask (owner, 2026-12-14): a need corrected, a bug decided ─────────────────────────────
+
+
+class WorldChat(SwitchChat):
+    """The proposals' world (`support/proposing.py`): REQ-14 a bug, FB-102 a feedback with two needs."""
+
+    def __init__(self, *script: Any) -> None:
+        super().__init__(*script)
+        self.store = change_world()
+        self.proposals = ChatProposals(
+            ChangesContext(changes=Changes(self.store), checkpointer=InMemorySaver())
+        )
+
+    def proposed(self) -> list[str]:
+        """The operations of the proposals the turn wrote, each waiting for the PO's card."""
+        return [row.operation for row in self.store.tables.proposals.values()]
+
+
+def test_a_bug_s_status_asked_loads_the_organiser_and_rene_proposes_it_on_a_card() -> None:
+    """Before read_intent v10 « on ne le corrigera pas » was `unclear`: no skill loaded and
+    `propose_bug_change` (the organiser's) was out of reach."""
+    chat = WorldChat(
+        intent_json("change", action="change_bug"),
+        tool_call(
+            "propose_bug_change", request="REQ-14", op="status", status="wont_fix", note="Limite connue"
+        ),
+        STOP,
+        announcing("Je propose de classer [le bug](REQ-14) en « ne sera pas corrigé ».", "proposition"),
+    )
+    chat.ask("REQ-14 on ne le corrigera pas, c'est une limite connue")
+
+    assert chat.focus().skill == "organiser"
+    assert chat.skill_events()[0]["reason"] == "auto"
+    assert "propose_bug_change" in chat.offered()[0]
+    assert chat.proposed() == ["bug_status"]
+    tool = next(e for e in chat.events if e["type"] == "tool_result" and e["name"] == "propose_bug_change")
+    assert tool["proposal_id"] is not None and not tool.get("error")  # the card the PO decides
+
+
+def test_a_need_corrected_with_no_skill_loads_the_organiser_and_rene_proposes_it() -> None:
+    chat = WorldChat(
+        intent_json("change", action="correct_need"),
+        tool_call("propose_need_change", feedback="FB-102", op="delete", besoin=2),
+        STOP,
+        announcing("Je propose de supprimer ce besoin de [FB-102](FB-102).", "proposition"),
+    )
+    chat.ask("dans FB-102 le deuxième besoin n'existe pas")
+
+    assert chat.focus().skill == "organiser"
+    assert "propose_need_change" in chat.offered()[0]
+    assert chat.proposed() == ["delete_need"]
+
+
+def test_a_need_corrected_during_the_analysis_keeps_the_analysis() -> None:
+    """« Analyser les retours » corrects needs itself (its list holds `propose_need_change`): it stays."""
+    chat = WorldChat(
+        intent_json("change", action="correct_need"),
+        tool_call("propose_need_change", feedback="FB-102", op="delete", besoin=2),
+        STOP,
+        announcing("Je propose de supprimer ce besoin de [FB-102](FB-102).", "proposition"),
+    )
+    chat.start_in("analyser")
+    chat.ask("dans FB-102 le deuxième besoin n'existe pas")
+
+    assert chat.focus().skill == "analyser" and chat.skill_events() == []
+    assert "propose_need_change" in chat.offered()[0]
+    assert chat.proposed() == ["delete_need"]

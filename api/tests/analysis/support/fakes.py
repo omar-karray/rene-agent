@@ -96,6 +96,7 @@ class MemoryReadingStore:
     needs: list[StoredNeed] = field(default_factory=list)
     saves: list[int] = field(default_factory=list)  # readings written per `save_readings` call
     frozen: set[int] = field(default_factory=set)  # feedback whose reading is the PO's: never returned
+    out: set[int] = field(default_factory=set)  # feedback « hors analyse »: never read nor grounded
 
     @classmethod
     def of(cls, *texts: str | tuple[str, Channel, str]) -> "MemoryReadingStore":
@@ -113,7 +114,7 @@ class MemoryReadingStore:
         return [
             r.item
             for i, r in sorted(self.rows.items())
-            if (again or not r.read) and (not ids or i in set(ids)) and i not in self.frozen
+            if (again or not r.read) and (not ids or i in set(ids)) and i not in self.frozen | self.out
         ]
 
     async def unembedded(self) -> Texts:
@@ -353,7 +354,7 @@ class MemoryGroundingStore:
     async def ungrounded(self, ids: Collection[int] = (), *, again: bool = False) -> list[FeedbackToGround]:
         out = []
         for fid, row in sorted(self.readings.rows.items()):
-            if ids and fid not in set(ids):
+            if (ids and fid not in set(ids)) or fid in self.readings.out:
                 continue
             needs = [
                 n
@@ -454,14 +455,16 @@ class MemoryRequestStore:
     """`RequestStore`'s contract in memory: needs and requests, `request_id` set on save, evidence derived
     from the needs. `unrequestable`: need ids whose grounding resolution asks for nothing (or none yet);
     `excluded`: those the PO set aside (« Pas une demande », ADR-065), never open again; `later`: those set
-    aside « Plus tard » (layer 4a), not placed by a run. `before_save`: what the PO does while a run works,
-    applied when its save starts (the SQL store re-checks the needs it was given then)."""
+    aside « Plus tard » (layer 4a), not placed by a run; `out`: feedback « hors analyse », whose needs are
+    never open. `before_save`: what the PO does while a run works, applied when its save starts (the SQL store
+    re-checks the needs it was given then)."""
 
     needs: list[OpenNeed] = field(default_factory=list)
     rows: list[StoredRequest] = field(default_factory=list)
     unrequestable: set[int] = field(default_factory=set)
     excluded: set[int] = field(default_factory=set)
     later: set[int] = field(default_factory=set)
+    out: set[int] = field(default_factory=set)  # feedback ids « hors analyse »: their needs are never open
     # need id → what the documentation says of it (`exists`, `shipped`): read with `include_answered`
     answered: dict[int, Resolution] = field(default_factory=dict)
     before_save: Callable[["MemoryRequestStore"], None] | None = None
@@ -496,6 +499,7 @@ class MemoryRequestStore:
                 if n.request_id is None
                 and (n.id not in self.unrequestable or n.id in answered)
                 and n.id not in self.excluded
+                and n.feedback_id not in self.out
                 and (include_later or n.id not in self.later)
                 and (not ids or n.id in set(ids))
                 and (not feedback_ids or n.feedback_id in set(feedback_ids))
@@ -564,7 +568,10 @@ class MemoryRequestStore:
         still_open = {
             n.id
             for n in self.needs
-            if n.id in given and n.request_id is None and n.id not in self.excluded | self.later
+            if n.id in given
+            and n.request_id is None
+            and n.id not in self.excluded | self.later
+            and n.feedback_id not in self.out
         }
         ids: list[int | None] = []
         shrunk: list[int] = []

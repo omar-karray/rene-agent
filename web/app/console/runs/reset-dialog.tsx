@@ -20,8 +20,8 @@ import { api, type ResetChoice, type ResetLine, type ResetScope } from "../_lib/
  * The confirmation of « Reset analysis » (TC.9, ADR-049): the scope, then what it clears and keeps, counted by the API
  * now (`GET /console/reset`, which changes nothing). The reset itself starts only from the button here.
  *
- * What the PO shaped on her pages (renamed, merged, moved, placed, « Pas une demande », ADR-065) is kept by default:
- * the box « Also forget the PO's decisions », off unless ticked, clears it too.
+ * What the PO shaped on their pages (renamed, merged, moved, placed, set aside, out of the analysis, ADR-065) is kept by
+ * default: the box « Also forget the PO's decisions », off unless ticked, clears it too.
  */
 const SCOPES: readonly { id: ResetScope; label: string; blurb: string }[] = [
   {
@@ -118,8 +118,9 @@ export function ResetDialog({
           <span className="min-w-0">
             <span className="block font-medium">Also forget the PO&apos;s decisions</span>
             <span className="mt-1 block text-xs text-muted-foreground">
-              Off: the themes and requests she renamed, merged, moved or placed needs into stay as she left them, and
-              the needs she marked « Pas une demande » stay aside. On: they are cleared too, like everything else.
+              Off: the themes and requests the PO renamed, merged, moved or placed needs into stay as they left them;
+              the needs set aside « Sans suite » or « Plus tard », the readings they corrected and the feedback « hors
+              analyse » stay too. On: they are cleared too, like everything else.
             </span>
           </span>
         </label>
