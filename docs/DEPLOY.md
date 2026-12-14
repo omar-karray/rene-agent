@@ -16,6 +16,7 @@ DNS, is-a.dev, Cloudflare, Tailscale, GitHub's settings or a registry is marked 
 | `infra/prod/bootstrap.sh` | the server's base set-up, once, as root |
 | `infra/prod/deploy.sh`, `lib.sh` | activate a release, roll back, status (as `deployer`) |
 | `infra/prod/backup.sh`, `restore.sh` | backups, restore, restore test, the golden demo state |
+| `infra/prod/fresh-start.sh`, `api/app/console/fresh_start/` | the fresh start: the data wiped, the sign-in and the console's configuration kept, the seed's input put back (§11) |
 | `infra/prod/is-a-dev/` | the register files (set-up A) and the NS justification (set-up B) |
 | `.circleci/config.yml` | CircleCI: the checks on every push (offline), then on `main` the deploy (`release.sh offline` from an ARM machine on the tailnet) and a rollback by hand (ADR-105) |
 | `api/tests/platform/test_prod_gate.py` | the gate's trust boundary, tested on these files (`make test`) |
@@ -431,6 +432,61 @@ port 80, which on the server is public and redirects to HTTPS (those names live 
 - **reset:** `bash infra/prod/restore.sh golden [label]`. Refused when `DEMO_NOW` differs from the bake's; refused
   when the release differs unless `--yes`. Then the full restore, the API's switches back to the `.env` defaults
   (replay, storage backend), the counts printed. Budget as locally: under 3 minutes (E2); measure it on the server.
+
+### The fresh start (owner, 2026-12-14)
+
+**When:** the beta starts again from scratch, the owner rerunning the whole pipeline there on the model they
+choose (« I will rerun even the analysis there »). On the day: deploy (it migrates and imports the gate's
+accounts), disable the accounts that should not sign in (§8), then this, then ingest, analysis and
+prioritization from the console.
+
+**How** (as `deployer`, in `/srv/rene/current`):
+```
+bash infra/prod/fresh-start.sh plan             # changes nothing: per store, what goes and what stays, with counts
+bash infra/prod/fresh-start.sh run [--ingest]   # asks to type "fresh start"
+```
+`run` takes a backup of everything first (`backup.sh golden pre-fresh-start-<time>`: never pruned, copied off the
+server; each run its own, so a second run after a failed one never hides the first, pre-wipe backup), then wipes Plane, Mailpit, storage and René's
+database (`python -m app.console.fresh_start wipe`, in `copilot-api`), moves the question sets the console wrote
+aside, runs the seed (`python -m app.seed.load`), rebuilds the knowledge index, restarts `copilot-api`, with
+`--ingest` runs the ingest step (Flux shows the feedback « à lire »), prints the counts and writes a
+`fresh-start` line in `deploys.log`. Every step is idempotent: after a failure, fix the cause and run it again.
+
+**What stays:**
+- René's database: `auth_account` and `auth_attempt` (the sign-in and its audit trail), `provider`,
+  `provider_secret`, `model` (the catalog and each model's verification) and `model_assignment` (the console's
+  configuration), and the schema's version rows (`alembic_version`, LangGraph's `checkpoint_migrations`).
+  Every other table is emptied in one transaction, sequences restarted: customer accounts (seeded again),
+  feedback and everything derived, runs and their model calls, chat threads and LangGraph's checkpoints,
+  proposals, change log, activity, bench sessions, eval runs, the knowledge index, and the sessions (everyone
+  signs in again). The list is the models' metadata minus the keep-list (`fresh_start/tables.py`): a new
+  table is wiped by default; a table no list names stops the script.
+- Plane: the seed's backlog (`BL-xx`), its intake tickets and comments (`FB-xxxx`), recognised by
+  `external_source = cadenza-seed` and an id of the release's dataset; the project, states and labels. Every
+  other work item, intake ticket and comment goes (René's stories and bug sheets, the samples, anything made
+  by hand). Refused if a work item to delete is the parent of a seed item (Plane deletes children with their
+  parent). Archived and draft items are not listed by Plane's API: left. A seed ticket someone accepted stays
+  accepted (its state is not reset).
+- Storage: René's prefixes go (`drops/inapp/`, `raw/`, `exports/stories`, `probe/`, both backends); any other
+  key stays; Plane's bucket is never touched. Mailpit: every message goes.
+- Files: the golden question sets stay; the ones the console wrote move to
+  `shared/evals/assistant/sets-before-fresh-start-<time>/` (not in the backup: move them back by hand to undo).
+  `shared/seed/review` and `shared/seed/generated` (the generator's batches) stay, and so does the `.env`.
+
+**The clock (rule 13).** The seed dates the dataset from `DEMO_NOW` when it is set, else from the real clock
+(`app/core/clock.py`), and the screens read the same value: they agree by construction as long as the running
+API reads the `.env`'s value, which the script checks (refused otherwise: `docker compose up -d copilot-api`).
+- `DEMO_NOW` empty: the dataset ends on the day of the fresh start and ages a day each day (« cette semaine »
+  empties as days pass).
+- `DEMO_NOW` set: the dataset ends on that day and every screen reads that instant as now, from then on: the
+  choice for a demo on a later date and for a golden bake (`restore.sh golden` refuses another `DEMO_NOW`). Set
+  it to the moment of the fresh start (e.g. `2026-12-15T09:00:00+01:00`), recreate `copilot-api`, then run.
+  Runs and activity keep the real time.
+
+**Going back:** `bash infra/prod/restore.sh full /srv/rene/shared/backups/golden/pre-fresh-start-<time>`, the
+first one if the script ran more than once (asks to type « restore »; it brings back both databases, silo and
+Mailpit as they were), then move the question sets back from `sets-before-fresh-start-<time>/`. The backups
+stay until the owner deletes them.
 
 ## 12. Routine
 
