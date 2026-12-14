@@ -14,11 +14,13 @@ from app.core.llm.config import Quirk
 from app.core.llm.quirks import (
     REGISTRY,
     AnswerQuirk,
+    RequestQuirk,
     StreamQuirk,
     ThoughtFilter,
     answer_stage,
     known_quirks,
     recover_tool_calls,
+    request_omits,
     stream_stage,
     strip_thought,
 )
@@ -35,11 +37,18 @@ def test_the_quirk_type_is_the_registry_s_names() -> None:
 
 def test_each_quirk_has_a_stage_a_help_line_and_its_code() -> None:
     for q in REGISTRY:
-        assert q.stage in ("stream", "answer")
+        assert q.stage in ("stream", "answer", "request")
         assert q.help.strip() and q.help == q.help.strip()
+        if isinstance(q, RequestQuirk):
+            assert q.omit  # a request quirk leaves at least one parameter out
+            continue
         code = q.filter if isinstance(q, StreamQuirk) else q.repair
         assert callable(code)
-    assert {q.name: q.stage for q in REGISTRY} == {"strip_thought": "stream", "recover_tool_calls": "answer"}
+    assert {q.name: q.stage for q in REGISTRY} == {
+        "strip_thought": "stream",
+        "recover_tool_calls": "answer",
+        "no_thinking_switch": "request",
+    }
     assert [q.name for q in REGISTRY if isinstance(q, StreamQuirk)] == ["strip_thought"]
     assert [q.name for q in REGISTRY if isinstance(q, AnswerQuirk)] == ["recover_tool_calls"]
 
@@ -80,8 +89,21 @@ def test_the_answer_stage_repairs_as_the_quirk_alone_does_and_leaves_the_rest() 
 def test_known_quirks_reads_the_families_of_the_registry() -> None:
     assert known_quirks("google/gemma-4-26b-a4b-qat", "self_hosted") == ("recover_tool_calls",)
     assert known_quirks("google/gemma-4-26b-a4b-qat", "third_party") == ()
+    # Gemma 4 as Google AI Studio serves it: its <thought> text removed, no thinking switch sent (a 400)
+    assert known_quirks("gemma-4-26b-a4b-it", "third_party") == ("strip_thought", "no_thinking_switch")
+    assert known_quirks("gemma-4-26b-a4b-it", "self_hosted") == ()
     families = {(q.name, f.starts, f.privacy) for q in REGISTRY for f in q.families}
-    assert families == {("recover_tool_calls", "google/gemma-4-", "self_hosted")}
+    assert families == {
+        ("recover_tool_calls", "google/gemma-4-", "self_hosted"),
+        ("strip_thought", "gemma-4-", "third_party"),
+        ("no_thinking_switch", "gemma-4-", "third_party"),
+    }
+
+
+def test_the_request_stage_names_the_parameters_to_leave_out() -> None:
+    assert request_omits([]) == frozenset()
+    assert request_omits(["strip_thought", "recover_tool_calls"]) == frozenset()
+    assert request_omits(["no_thinking_switch"]) == {"reasoning_effort"}
 
 
 def test_neither_the_adapter_nor_the_client_names_a_quirk() -> None:

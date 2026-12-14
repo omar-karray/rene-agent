@@ -91,7 +91,7 @@ PROTOCOLS: tuple[ProviderProtocol, ...] = get_args(ProviderProtocol)
 Privacy = Literal["self_hosted", "third_party"]
 # What a model needs worked around (ADR-121): the names of `quirks/registry.py`, as a type for Pydantic and
 # mypy (a test keeps the two equal). Each quirk's stage, help and code live in the registry.
-Quirk = Literal["strip_thought", "recover_tool_calls"]
+Quirk = Literal["strip_thought", "recover_tool_calls", "no_thinking_switch"]
 
 
 @dataclass(frozen=True)

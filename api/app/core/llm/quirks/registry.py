@@ -7,6 +7,8 @@ never for a quirk by name:
   SDK reads it (`stream_stage`, used by the OpenAI-compatible adapter). Its code is a text filter.
 - `answer`: the whole answer of a tool turn, as LangChain built it (`answer_stage`, used by
   `LLMClient.tool_turn`). Its code repairs that message, or leaves it as it was (None).
+- `request`: the request itself, before it is sent (`request_omits`, used by the OpenAI-compatible adapter).
+  Its « code » is the request parameters the provider refuses for that model, which the call leaves out.
 
 A stage applies the model's quirks in the registry's order, each on the previous one's output. The help line
 is English: the console shows it beside the quirk's box (`GET /console/llm/quirks`). `Quirk` (`config.py`)
@@ -28,7 +30,7 @@ from app.core.llm.config import Privacy, Quirk
 from app.core.llm.quirks.thought import ThoughtFilter
 from app.core.llm.quirks.tool_calls import recover_tool_calls
 
-Stage = Literal["stream", "answer"]
+Stage = Literal["stream", "answer", "request"]
 
 
 class TextFilter(Protocol):
@@ -74,19 +76,41 @@ class AnswerQuirk:
     stage: Literal["answer"] = field(default="answer", init=False)
 
 
-QuirkSpec = StreamQuirk | AnswerQuirk
+@dataclass(frozen=True)
+class RequestQuirk:
+    """A quirk of the `request` stage: `omit`, the request parameters the provider refuses for this model."""
+
+    name: Quirk
+    help: str
+    omit: tuple[str, ...]
+    families: tuple[Family, ...] = ()
+    stage: Literal["request"] = field(default="request", init=False)
+
+
+QuirkSpec = StreamQuirk | AnswerQuirk | RequestQuirk
+
+# Gemma 4 as Google AI Studio serves it (`gemma-4-26b-a4b-it`), behind its OpenAI-compatible endpoint
+GEMMA_ON_GOOGLE = Family("gemma-4-", "third_party")
 
 REGISTRY: tuple[QuirkSpec, ...] = (
     StreamQuirk(
         "strip_thought",
         help="removes the <thought> block a model writes as plain text before its answer",
         filter=ThoughtFilter,
+        families=(GEMMA_ON_GOOGLE,),
     ),
     AnswerQuirk(
         "recover_tool_calls",
         help="reads a tool call the model wrote as text (Gemma's syntax) as the call it is",
         repair=recover_tool_calls,
         families=(Family("google/gemma-4-", "self_hosted"),),  # Gemma 4 as LM Studio serves it
+    ),
+    RequestQuirk(
+        "no_thinking_switch",
+        help="leaves the thinking switch (reasoning_effort) out of every request: the provider refuses it "
+        "for this model (Google AI Studio's Gemma answers 400 « Thinking budget is not supported »)",
+        omit=("reasoning_effort",),
+        families=(GEMMA_ON_GOOGLE,),
     ),
 )
 
@@ -155,6 +179,12 @@ def stream_stage(quirks: Collection[str]) -> StreamStage | None:
     """The `stream` stage of a model with these quirks; None when it has none there (nothing to wrap)."""
     found = tuple(q for q in REGISTRY if isinstance(q, StreamQuirk) and q.name in quirks)
     return StreamStage(found) if found else None
+
+
+def request_omits(quirks: Collection[str]) -> frozenset[str]:
+    """The request parameters a model with these quirks must not send (its `request` stage); none: empty."""
+    found = [q for q in REGISTRY if isinstance(q, RequestQuirk) and q.name in quirks]
+    return frozenset(p for q in found for p in q.omit)
 
 
 def answer_stage(quirks: Collection[str]) -> AnswerStage | None:

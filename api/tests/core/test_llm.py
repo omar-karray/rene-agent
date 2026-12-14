@@ -6,6 +6,7 @@ import itertools
 import json
 import re
 from collections.abc import Callable
+from dataclasses import replace
 from typing import Any, cast
 
 import httpx
@@ -86,6 +87,15 @@ def test_local_model_encodes_spike_s3_findings() -> None:
     # base URL that is not OpenAI's
     assert model.stream_usage is True
     assert model._should_stream_usage() is True
+
+
+def test_a_model_whose_provider_refuses_the_thinking_switch_is_sent_none() -> None:
+    """Google AI Studio's Gemma answers 400 « Thinking budget is not supported for this model » to any
+    `reasoning_effort` (recorded 2026-12-14): its `no_thinking_switch` quirk leaves the field out."""
+    config = replace(ProviderConfig.from_env("local", LOCAL_ENV), quirks=("no_thinking_switch",))
+    model: Any = chat_model(config)
+    assert model.reasoning_effort is None
+    assert "reasoning_effort" not in model._default_params
 
 
 @pytest.mark.parametrize("url", ["", "http://<mac-mini-host>:1234/v1"])

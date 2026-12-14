@@ -2,7 +2,8 @@
 Studio's OpenAI endpoint.
 
 Spike S3 findings encoded here: thinking off for structured calls (`reasoning_effort="none"`: with thinking
-on, the JSON grammar made Gemma loop and leak its reasoning into fields), an output-token cap against
+on, the JSON grammar made Gemma loop and leak its reasoning into fields; left out for a model whose provider
+refuses the switch, its `request` quirks, ADR-121), an output-token cap against
 degenerate loops, a 3 s connect timeout, no hidden client retries. A streamed answer asks for its usage
 (`stream_usage=True`, i.e. `stream_options.include_usage`, which LangChain leaves off for any non-OpenAI
 base URL).
@@ -24,7 +25,7 @@ from langchain_openai import ChatOpenAI
 from pydantic import SecretStr
 
 from app.core.llm.config import CONNECT_TIMEOUT_S, MAX_OUTPUT_TOKENS, READ_TIMEOUT_S, ProviderConfig
-from app.core.llm.quirks import StreamStage, TextFilter, stream_stage
+from app.core.llm.quirks import StreamStage, TextFilter, request_omits, stream_stage
 
 
 def openai_compatible(
@@ -42,7 +43,7 @@ def openai_compatible(
         api_key=SecretStr(config.api_key),
         model=config.model,
         temperature=temperature,
-        reasoning_effort="none",
+        reasoning_effort=None if "reasoning_effort" in request_omits(config.quirks) else "none",
         max_completion_tokens=max_tokens,
         stream_usage=True,  # a streamed answer reports its tokens too (off by default for our base URL)
         max_retries=0,
