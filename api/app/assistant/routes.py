@@ -43,8 +43,9 @@ calls, context_tokens, context_window}` (after a
 model's answer, never after a fallback), `skill{name, by: po|rene, reason: start|auto|end|leave, left,
 ended_on?}` (the thread's skill changed in the turn: the composer's chip follows it, no line is said, ADR-127
 (1); `left`: the skill an end or René's switch left, else None; also kept in the thread, rev 2 L6,
-`skills/switch.py`), `error{turn, detail, summary, retryable}` (a failed turn,
-also kept in the thread, ADR-081) and `done{reason: answered|stopped|failed}`.
+`skills/switch.py`), `error{turn, detail, summary, retryable, cause, limit?}` (a failed turn,
+also kept in the thread, ADR-081; `limit`: the provider's rate limit or quota, rev 3) and
+`done{reason: answered|stopped|failed}`.
 
 Each conversation is the signed-in person's (rev 2, ADR-116, `threads.py`): the history lists their own only,
 and every route on another person's thread answers 404 before anything else, never its content or its live

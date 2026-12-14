@@ -32,7 +32,7 @@ from typing import Any, TypedDict
 from langgraph.graph import END, START, StateGraph
 from langgraph.runtime import Runtime
 
-from app.core.llm import LLMUnavailable
+from app.core.llm import LLMUnavailable, limit_of
 from app.stories.batch.report import Status, build_report, item, lines
 from app.stories.batch.select import BatchCandidate, kept_stories, select_batch
 from app.stories.context import StoriesContext
@@ -59,6 +59,7 @@ class BatchState(TypedDict, total=False):
         dict[str, Any]
     ]  # draft_each: the selected requests' `BatchItem`s, as JSON, in the order drafted
     stopped: bool  # draft_each: the model could not be reached
+    stopped_limit: dict[str, Any] | None  # draft_each: the provider's limit when that is why (rev 3)
     report: dict[str, Any]  # report: `BatchReport`, as JSON
 
 
@@ -128,11 +129,12 @@ async def draft_each(state: BatchState, runtime: Context) -> BatchState:
     request_id = candidate.request_id
     joined = IN_FLIGHT.running(request_id)  # a page or René draft started after the selection
     stopped = False
+    limit: dict[str, Any] | None = None
     try:
         outcome = await start_story(ctx, request_id)
     except LLMUnavailable as e:
         line = item(candidate, "failed", error=failure_reason(e))
-        stopped = True
+        stopped, limit = True, limit_of(e)
     except Exception as e:  # one story's failure is its line's, never the batch's (review §4)
         line = item(candidate, "failed", error=failure_reason(e))
     else:
@@ -142,7 +144,7 @@ async def draft_each(state: BatchState, runtime: Context) -> BatchState:
         else:  # another caller's draft, joined or found waiting: never a second one
             reason: SkipReason = "in_flight" if joined else "has_story"
             line = item(candidate, "skipped", skip_reason=reason, story_id=outcome.story_id)
-    return {"items": [*items, line.model_dump(mode="json")], "stopped": stopped}
+    return {"items": [*items, line.model_dump(mode="json")], "stopped": stopped, "stopped_limit": limit}
 
 
 def after_draft(state: BatchState) -> str:
@@ -159,6 +161,7 @@ async def report(state: BatchState, runtime: Context) -> BatchState:
         state["n"],
         state.get("lens"),
         lines_of(state),
+        stopped_limit=state.get("stopped_limit"),
     )
     return {"report": built.model_dump(mode="json")}
 

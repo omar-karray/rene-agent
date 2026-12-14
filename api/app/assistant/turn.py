@@ -130,7 +130,9 @@ async def run_turn(
     except BaseException as e:  # a stop (CancelledError) is recorded like a failure, then goes on
         stopped = not isinstance(e, Exception)
         if not stopped:  # the thread keeps the failed turn, the PO sees it live (ADR-081)
-            failure = describe_failure(e, llm.configs[llm.active])
+            failure = describe_failure(
+                e, llm.configs[llm.active], ctx.clock()
+            )  # a limit's `until`: real time
             await _fail(ctx, graph, thread_id, question, page, failure, graph_input["guided_button"])
         closing = asyncio.ensure_future(
             context.runs.finish_run(
@@ -209,6 +211,8 @@ async def _fail(
             "summary": failure.summary,
             "retryable": failure.retryable,
             "cause": failure.cause,  # whom it blames: the workbench records it (ADR-096)
+            # the provider's limit (rev 3): the notice on the composer reads it; absent on other failures
+            **({"limit": failure.limit} if failure.limit is not None else {}),
         }
     )
 
@@ -246,6 +250,8 @@ async def record_failure(
             "summary": failure.summary,
             "retryable": failure.retryable,
             "question": question,
+            # kept with the turn: after a reload the notice is read again from the last error, until `until`
+            **({"limit": failure.limit} if failure.limit is not None else {}),
         }
     )
     update["entries"] = added

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Literal
+
 
 class LLMError(Exception):
     """Base class of every error raised by this layer."""
@@ -9,6 +11,34 @@ class LLMError(Exception):
 
 class LLMUnavailable(LLMError):
     """The provider could not answer: not configured, network, timeout or HTTP error."""
+
+
+LimitKind = Literal["minute", "day", "unknown"]
+
+
+class ProviderLimit(LLMUnavailable):
+    """The provider refused the call on its rate limit or quota (an HTTP 429): per minute, per day, or a kind
+    it did not name, and how long it asked to wait (seconds; None when it said nothing). A subclass, so every
+    `except LLMUnavailable` keeps working unchanged (an analysis stops, a story route answers 503); the chat
+    and the runs read the fields to tell the PO until when (`limits.limit_view`). `label`: where the provider
+    runs, as the UIs name it (`ProviderConfig.label`), so a catch site needs no config to word it."""
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        provider: str,
+        model: str,
+        kind: LimitKind,
+        retry_after: int | None,
+        label: str = "",
+    ) -> None:
+        super().__init__(message)
+        self.provider = provider
+        self.model = model
+        self.kind: LimitKind = kind
+        self.retry_after = retry_after
+        self.label = label
 
 
 class LLMOutputError(LLMError):

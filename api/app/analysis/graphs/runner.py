@@ -74,6 +74,8 @@ class AnalysisReport(BaseModel):
     matched: int = 0  # requests matched to a work item (lane Q)
     backlog_error: str | None = None  # the backlog could not be read: requests saved unchecked (lane Q)
     stopped: str | None = None
+    # the provider's rate limit or quota when it stopped the run (`limits.limit_view`, rev 3): Analyse says so
+    stopped_limit: dict[str, Any] | None = None
     seconds: float
 
 
@@ -112,6 +114,7 @@ def report_of(
         unsupported=state.get("unsupported", 0),
         name_failed=state.get("name_failed", 0),
         stopped=state.get("stopped"),
+        stopped_limit=state.get("stopped_limit"),
         seconds=round(seconds, 2),
     )
 

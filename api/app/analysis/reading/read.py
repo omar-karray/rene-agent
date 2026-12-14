@@ -20,13 +20,14 @@
 import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
+from typing import Any
 
 from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
 
 from app.analysis.reading.check import problems
 from app.analysis.reading.schema import FeedbackReading
 from app.analysis.reading.select import UnreadFeedback
-from app.core.llm import LLMOutputError, LLMRouter, LLMUnavailable
+from app.core.llm import LLMOutputError, LLMRouter, LLMUnavailable, limit_of
 from app.core.model_io import UNWATCHED, Watch, defuse
 from app.core.prompts import load_prompt
 from app.seed.world import Module
@@ -56,6 +57,9 @@ class ReadBatch:
     failed: dict[int, str] = field(default_factory=dict)  # id → error after the retry: left unread
     calls: tuple[ReadCall, ...] = ()
     stopped: str | None = None  # the provider became unreachable: items not attempted stay unread
+    stopped_limit: dict[str, Any] | None = (
+        None  # the provider's limit when that is why (`limits.limit_view`, rev 3)
+    )
 
 
 def render_catalogue(modules: Sequence[Module]) -> str:
@@ -147,7 +151,7 @@ async def read_items(
         try:
             call, answer = await read_one(router, system, item)
         except LLMUnavailable as e:
-            return ReadBatch(answers, failed, tuple(calls), stopped=str(e))
+            return ReadBatch(answers, failed, tuple(calls), stopped=str(e), stopped_limit=limit_of(e))
         calls.append(call)
         watch.ended(item.id, answer)
         if on_call is not None:

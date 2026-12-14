@@ -27,6 +27,7 @@ import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from decimal import Decimal
+from typing import Any
 
 import numpy as np
 from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
@@ -43,7 +44,7 @@ from app.analysis.requests.model import (
     partition_problems,
     unit_mean,
 )
-from app.core.llm import LLMOutputError, LLMRouter, LLMUnavailable
+from app.core.llm import LLMOutputError, LLMRouter, LLMUnavailable, limit_of
 from app.core.model_io import UNWATCHED, CallReport, Watch, defuse
 from app.core.prompts import load_prompt
 from app.core.text_checks import invented_numbers, numbers_in
@@ -69,6 +70,9 @@ class Writing:
     flagged_only: tuple[str, ...] = ()  # groups of flagged needs only: no request, the needs stay open
     calls: tuple[CallReport, ...] = ()
     stopped: str | None = None  # the provider became unreachable: the groups not written stay open
+    stopped_limit: dict[str, Any] | None = (
+        None  # the provider's limit when that is why (`limits.limit_view`, rev 3)
+    )
 
 
 # ── What the model reads ────────────────────────────────────────────────────────────────────────────
@@ -289,9 +293,16 @@ async def write_requests(
     flagged_only: list[str] = []
     calls: list[CallReport] = []
 
-    def writing(stopped: str | None = None) -> Writing:
+    def writing(stopped: str | None = None, stopped_limit: dict[str, Any] | None = None) -> Writing:
         return Writing(
-            tuple(written), tuple(partitioned), repaired, failed, tuple(flagged_only), tuple(calls), stopped
+            tuple(written),
+            tuple(partitioned),
+            repaired,
+            failed,
+            tuple(flagged_only),
+            tuple(calls),
+            stopped,
+            stopped_limit,
         )
 
     for group in groups:
@@ -307,7 +318,7 @@ async def write_requests(
         try:
             result = await router.structured(RequestPlan, messages_for(group, buckets), check=check)
         except LLMUnavailable as e:
-            return writing(stopped=str(e))
+            return writing(stopped=str(e), stopped_limit=limit_of(e))
         except LLMOutputError as e:
             report = CallReport(group.key, False, 2, time.monotonic() - t0, str(e))
             last = answers[-1] if answers else None  # the last answer that passed the schema

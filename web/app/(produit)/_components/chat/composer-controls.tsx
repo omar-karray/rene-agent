@@ -71,12 +71,23 @@ export function useModelChip(running: boolean, t: Dictionary): ModelChipModel | 
  * above the chip, surface, type and spacing; « Par défaut » (the console's choice), then the models grouped by where
  * they run, each with its name, its id and its host; a provider that cannot answer is closed with its reason; the hint.
  */
-export function ModelChip({ chip, t }: { chip: ModelChipModel; t: Dictionary }) {
+export function ModelChip({
+  chip,
+  t,
+  open,
+  onOpenChange,
+}: {
+  chip: ModelChipModel;
+  t: Dictionary;
+  /** The menu held open from outside (the limit notice's « Changer de modèle », rev 3); uncontrolled without it. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+}) {
   const w = t.chat.modelMenu;
   const { view } = chip;
   const closed = view.locked !== null;
   return (
-    <DropdownMenu>
+    <DropdownMenu open={open} onOpenChange={onOpenChange}>
       <DropdownMenuTrigger asChild>
         <button
           type="button"

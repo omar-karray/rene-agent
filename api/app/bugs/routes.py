@@ -62,7 +62,8 @@ from app.bugs.store import SheetRecord, SqlSheetStore
 from app.bugs.views import SheetDecision, SheetDeletion, SheetListItem, SheetOutcome, SheetView
 from app.connectors.plane import PlaneClient
 from app.core.clock import now
-from app.core.llm import LLMOutputError, LLMUnavailable
+from app.core.llm import LLMOutputError, LLMUnavailable, ProviderLimit
+from app.core.llm.limits import LIMIT_DETAIL
 from app.core.pii_sources import live_pseudonymizer
 from app.core.settings import Settings, get_settings
 from app.db.checkpointer import shared_checkpointer
@@ -112,6 +113,8 @@ class SheetRequest(BaseModel):
 
 
 def _model_error(e: Exception) -> HTTPException:
+    if isinstance(e, ProviderLimit):  # the provider's rate limit or quota (rev 3): the page says so
+        return HTTPException(status_code=503, detail=f"{LIMIT_DETAIL}: {e}")
     if isinstance(e, LLMUnavailable):
         return HTTPException(status_code=503, detail=f"model unreachable: {e}")
     return HTTPException(status_code=502, detail=f"invalid model answer after the retry: {e}")

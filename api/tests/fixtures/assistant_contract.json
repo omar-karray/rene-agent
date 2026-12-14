@@ -60,36 +60,42 @@
    {
     "cause": "provider",
     "detail": "modèle injoignable : x: ConnectError: refused",
+    "limit": null,
     "retryable": true,
     "summary": "Le serveur auto-hébergé (Box) ne répond pas pour le moment."
    },
    {
     "cause": "provider",
     "detail": "modèle injoignable : x: HTTPStatusError: 503",
+    "limit": null,
     "retryable": true,
     "summary": "Mistral ne répond pas pour le moment (erreur 503 de son service)."
    },
    {
     "cause": "provider",
     "detail": "modèle injoignable : x: HTTPStatusError: 429",
+    "limit": null,
     "retryable": true,
     "summary": "Mistral a refusé la demande (erreur 429)."
    },
    {
     "cause": "timeout",
     "detail": "modèle injoignable : x: ReadTimeout: slow",
+    "limit": null,
     "retryable": true,
     "summary": "Le modèle n'a pas répondu à temps."
    },
    {
     "cause": "internal",
     "detail": "modèle injoignable : not allowed",
+    "limit": null,
     "retryable": true,
     "summary": "La réponse n'a pas pu être produite."
    },
    {
     "cause": "internal",
     "detail": "RuntimeError",
+    "limit": null,
     "retryable": false,
     "summary": "La réponse n'a pas pu être produite."
    }

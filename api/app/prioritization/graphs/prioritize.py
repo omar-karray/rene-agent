@@ -26,7 +26,7 @@ saves.
 
 from collections.abc import Callable
 from itertools import pairwise
-from typing import Literal, TypedDict
+from typing import Any, Literal, TypedDict
 
 from langgraph.graph import END, START, StateGraph
 from langgraph.runtime import Runtime
@@ -79,6 +79,7 @@ class PrioritizeState(TypedDict, total=False):
     failed: dict[str, dict[int, str]]  # model step → request id → error, after the retry
     calls: list[CallReport]
     stopped: str | None  # the provider became unreachable: later steps skip the model
+    stopped_limit: dict[str, Any] | None  # the provider's limit when that is why (`limits.limit_view`, rev 3)
     saved: int  # save_judgments
 
 
@@ -175,6 +176,7 @@ async def assess_impact(state: PrioritizeState, runtime: Context) -> PrioritizeS
         "failed": _failed(state, "assess_impact", answers.failed),
         "calls": [*state.get("calls", []), *answers.calls],
         "stopped": answers.stopped,
+        "stopped_limit": answers.stopped_limit,
     }
 
 
@@ -205,6 +207,7 @@ async def propose_moscow(state: PrioritizeState, runtime: Context) -> Prioritize
         "failed": _failed(state, "propose_moscow", answers.failed),
         "calls": [*state.get("calls", []), *answers.calls],
         "stopped": answers.stopped,
+        "stopped_limit": answers.stopped_limit,
     }
 
 
@@ -273,6 +276,7 @@ async def explain_ranks(state: PrioritizeState, runtime: Context) -> PrioritizeS
         "failed": _failed(state, "explain_ranks", answers.failed),
         "calls": [*state.get("calls", []), *answers.calls],
         "stopped": answers.stopped,
+        "stopped_limit": answers.stopped_limit,
     }
 
 

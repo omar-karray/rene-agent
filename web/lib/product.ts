@@ -7,6 +7,7 @@
  */
 
 import type { BugItem, FeatureItem, NotRankedReason } from "./plan";
+import type { ProviderLimitView } from "./provider-limit";
 import type { WrittenBy } from "./written-by";
 
 export const CHANNELS = ["email", "intake", "comment", "inapp"] as const;
@@ -613,6 +614,8 @@ export type BatchReport = {
   skipped: number;
   failed: number;
   items: BatchItem[];
+  /** `stopped` on the provider's rate limit or quota (rev 3); absent from an older API. */
+  stopped_limit?: ProviderLimitView | null;
 };
 
 /**

@@ -4,6 +4,7 @@
  */
 import { request } from "./api";
 import type { RunStatus } from "./product";
+import type { ProviderLimitView } from "./provider-limit";
 
 /** The `done` report of an analysis run, the fields Analyse reads (api/app/analysis/graphs/runner.py `AnalysisReport`). */
 export type AnalyzeReport = {
@@ -14,6 +15,8 @@ export type AnalyzeReport = {
   /** Theme id → feedback that joined that existing theme this run. */
   joined: Record<string, number>;
   stopped: string | null;
+  /** The provider's rate limit or quota when that stopped it (rev 3); absent from an older API. */
+  stopped_limit?: ProviderLimitView | null;
 };
 
 export const analysisRuns = {

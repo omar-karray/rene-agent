@@ -38,6 +38,8 @@ import { useLocale } from "@/components/locale";
 import { Button } from "@/components/ui/button";
 import { refLabel, type ChatEntry, type Ref, type RefType, type ToolSummary } from "@/lib/assistant";
 import { answerParts, toolLabel, type OtherEntry, type ToolEntry } from "@/lib/chat-view";
+import { parseLimit } from "@/lib/provider-limit";
+import { limitModel } from "./limit-notice";
 import type { Dictionary } from "@/lib/i18n/fr";
 import { DICTIONARIES, formatDateTime, formatLatency, formatTime, type Locale } from "@/lib/i18n/locale";
 import { renderable } from "@/lib/reveal";
@@ -187,6 +189,16 @@ function TurnFailed({
 }) {
   const [open, setOpen] = useState(false);
   const { question } = entry;
+  // The provider's limit (rev 3): no alarm. One quiet line in the thread; the notice on the composer says until when
+  // and offers what to do. The technical detail stays in the line's title.
+  const limit = parseLimit(entry.limit);
+  if (limit) {
+    return (
+      <p lang="fr" className="text-xs leading-relaxed text-muted-foreground" title={entry.detail}>
+        {entry.summary ?? t.chat.limit.title(limitModel(limit))}
+      </p>
+    );
+  }
   return (
     <div role="alert" className="flex flex-col gap-2 rounded-lg border border-bad-line bg-bad-subtle px-3 py-2 text-sm text-bad">
       <p className="flex items-start gap-1.5">

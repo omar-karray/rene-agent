@@ -17,7 +17,7 @@ on screen, with `generated_by`); the quotes are the customers' (neutral, quoted)
 """
 
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -232,3 +232,5 @@ class BatchReport(BaseModel):
     skipped: int
     failed: int
     items: list[BatchItem]  # in plan order
+    # `stopped` on the provider's rate limit or quota (`limits.limit_view`, rev 3): the page words it so
+    stopped_limit: dict[str, Any] | None = None

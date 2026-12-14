@@ -11,7 +11,11 @@ named by its `ProviderConfig.label` (`LOCAL_LLM_LABEL`, « Mistral »), never by
 - a timeout (read or connect): « Le modèle n'a pas répondu à temps. »
 - a 5xx, or no connection: « Mistral ne répond pas pour le moment (erreur 503 de son service). »; the
   self-hosted server: « Le serveur auto-hébergé (Mac mini) ne répond pas pour le moment. »
-- a 4xx (a rate limit, a model not served): « Mistral a refusé la demande (erreur 429). »
+- the provider's rate limit or quota (`ProviderLimit`, a 429, rev 3): one calm line by kind, « Google AI
+  Studio limite le nombre de demandes par minute… », « … a épuisé le quota du jour… », and `limit` beside
+  it (`limits.limit_view`: who, the model, the kind, the wait, until when), which the chat's notice docked
+  on the composer reads; `until` on the turn's clock (`now`), the one that stamps its messages;
+- any other 4xx (a model not served): « Mistral a refusé la demande (erreur 404). »
 - a call over its model's context window (`ContextOverflow`, ADR-061), refused before anything is sent:
   « La conversation est trop longue pour ce modèle (fenêtre de 8 192 jetons)… », or, when even a first
   question does not fit, « La fenêtre de ce modèle (8 192 jetons) est trop petite pour René… »; not
@@ -27,12 +31,13 @@ the model's service never answered is « not answered », never a fail of the mo
 
 from collections.abc import Iterator
 from dataclasses import dataclass
-from typing import Literal
+from datetime import datetime
+from typing import Any, Literal
 
 import httpx
 
 from app.assistant.memory.budget import ContextOverflow
-from app.core.llm import LLMUnavailable, ProviderConfig
+from app.core.llm import LLMUnavailable, ProviderConfig, ProviderLimit, limit_view
 
 TIMEOUT = "Le modèle n'a pas répondu à temps."
 OTHER = "La réponse n'a pas pu être produite."
@@ -46,6 +51,12 @@ TOO_SMALL = (
     "La fenêtre de ce modèle ({window} jetons) est trop petite pour René, même pour une première question. "
     "Choisissez un modèle à plus grande fenêtre, ou chargez celui-ci avec un contexte plus long."
 )
+# A provider's limit (rev 3), by kind: calm, what happened; the notice on the composer says until when.
+LIMITS = {
+    "minute": "{who} limite le nombre de demandes par minute : la limite est atteinte pour l'instant.",
+    "day": "{who} a épuisé le quota du jour pour ce modèle.",
+    "unknown": "{who} limite les demandes pour le moment (erreur 429).",
+}
 CONTEXT = "fenêtre de contexte dépassée"  # the detail's prefix for a call over its window
 MAX_DETAIL = 500  # the provider's string is already cut at 300 (`LLMClient`); this bounds any other
 
@@ -60,15 +71,24 @@ class TurnFailure:
     detail: str  # technical: the provider's error string, or the exception's type
     retryable: bool
     cause: FailureCause = "internal"  # whom the line blames: the model's time, its service, or our side
+    # the provider's limit (`limits.limit_view`): {provider, label, model, kind, retry_after, until}, or None
+    limit: dict[str, Any] | None = None
 
 
-def describe_failure(error: BaseException, provider: ProviderConfig) -> TurnFailure:
-    """What the PO is told of a failed turn. `provider`: the one the turn ran on."""
+def describe_failure(
+    error: BaseException, provider: ProviderConfig, now: datetime | None = None
+) -> TurnFailure:
+    """What the PO is told of a failed turn. `provider`: the one the turn ran on; `now`: the turn's clock, for
+    a limit's `until` (none: the real time)."""
     if isinstance(error, ContextOverflow):
         return _overflow(error)
     if not isinstance(error, LLMUnavailable):
         return TurnFailure(summary=OTHER, detail=type(error).__name__, retryable=False)
     detail = f"{UNREACHABLE} : {error}"[:MAX_DETAIL]
+    if isinstance(error, ProviderLimit):
+        summary = LIMITS[error.kind].format(who=_who(provider))
+        limit = limit_view(error, now)
+        return TurnFailure(summary=summary, detail=detail, retryable=True, cause="provider", limit=limit)
     summary, cause = _summary(error, provider)
     return TurnFailure(summary=summary, detail=detail, retryable=True, cause=cause)
 

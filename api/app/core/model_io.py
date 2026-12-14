@@ -26,7 +26,7 @@ from typing import Any, Protocol
 from langchain_core.messages import BaseMessage
 from pydantic import BaseModel
 
-from app.core.llm import Check, LLMOutputError, LLMRouter, LLMUnavailable
+from app.core.llm import Check, LLMOutputError, LLMRouter, LLMUnavailable, limit_of
 
 # ── Untrusted text ──────────────────────────────────────────────────────────────────────────────────
 
@@ -139,6 +139,9 @@ class Answers[V: BaseModel]:
     failed: dict[str, str] = field(default_factory=dict)  # key → error, after the retry
     calls: tuple[CallReport, ...] = ()
     stopped: str | None = None  # the provider became unreachable: later items were not asked
+    stopped_limit: dict[str, Any] | None = (
+        None  # the provider's limit when that is why (`limits.limit_view`, rev 3)
+    )
 
 
 async def ask_each[V: BaseModel](
@@ -159,7 +162,7 @@ async def ask_each[V: BaseModel](
         try:
             result = await router.structured(schema, request.messages, check=request.check)
         except LLMUnavailable as e:
-            return Answers(values, failed, tuple(calls), stopped=str(e))
+            return Answers(values, failed, tuple(calls), stopped=str(e), stopped_limit=limit_of(e))
         except LLMOutputError as e:
             report = CallReport(request.key, False, 2, time.monotonic() - t0, str(e))
             failed[request.key] = report.error

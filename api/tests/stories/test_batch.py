@@ -15,7 +15,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from app.core.llm import LLMRouter, LLMUnavailable
+from app.core.llm import LLMRouter, LLMUnavailable, ProviderLimit
 from app.main import app
 from app.prioritization.rules.plan import Plan
 from app.runtime.trace import TraceHub
@@ -220,6 +220,33 @@ def test_a_model_that_cannot_be_reached_stops_the_batch() -> None:
     assert report.status == "stopped"
     assert [(i.request_id, i.outcome) for i in report.items] == [(1, "drafted"), (2, "failed")]
     assert world.store.stats[report.run_id]["status"] == "stopped"
+
+
+class LimitedModel(StandInDrafter):
+    """The provider's daily quota is spent after the first draft."""
+
+    async def draft(self, router: LLMRouter, story_input: StoryInput) -> Drafted:
+        if story_input.request_id != 1:
+            raise ProviderLimit(
+                "google-ai-studio: RateLimitError: 429",
+                provider="google-ai-studio",
+                model="gemma",
+                kind="day",
+                retry_after=None,
+                label="Google AI Studio",
+            )
+        return await super().draft(router, story_input)
+
+
+def test_a_provider_limit_stops_the_batch_and_its_report_says_so() -> None:
+    world = batch_world(*passing())
+    world.drafter = LimitedModel()
+
+    report = batch(world, n=4)
+
+    assert report.status == "stopped" and report.stopped_limit is not None
+    assert (report.stopped_limit["kind"], report.stopped_limit["label"]) == ("day", "Google AI Studio")
+    assert world.store.stats[report.run_id]["stopped_limit"] == report.stopped_limit  # read back by the page
 
 
 class Watched(inflight.InFlight):

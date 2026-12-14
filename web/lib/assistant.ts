@@ -16,6 +16,7 @@ import type { ChatChoice } from "./chat-choice";
 import type { GuidedButton, GuidedEntry } from "./guided";
 import { afterEntryOf, type AfterEntry } from "./heard";
 import { skillEntryOf, skillRoutes, type SkillChange, type SkillEntry, type SkillRoute } from "./skill-switch";
+import { parseLimit, type ProviderLimitView } from "./provider-limit";
 import type { StoryLine, StoryProposal } from "./story-lines";
 import type { WhatIfAsked } from "./plan";
 import type { Channel, RequestKind, Segment, StoryStatus } from "./product";
@@ -148,8 +149,8 @@ export type AssistantEvent = Sequenced &
     | ({ type: "answer" } & AnswerBody)
     | ({ type: "usage" } & TurnUsage)
     // a failed turn (ADR-081): `summary` the short line code wrote, `detail` the technical one; `turn` null when
-    // the thread could not be written
-    | { type: "error"; turn?: number | null; detail: string; summary?: string; retryable: boolean }
+    // the thread could not be written; `limit` the provider's rate limit or quota (rev 3, lib/provider-limit.ts)
+    | { type: "error"; turn?: number | null; detail: string; summary?: string; retryable: boolean; limit?: ProviderLimitView | null }
     // the thread's skill changed in the turn: the chip follows it, no line is said (ADR-127 (1), lib/skill-switch.ts)
     | ({ type: "skill" } & SkillChange)
     | { type: "done"; reason: DoneReason }
@@ -204,8 +205,17 @@ export type ChatEntry =
   // run_id: from a live event only; usage: none for a fallback, nor for an answer older than the `usage` event
   | ({ kind: "answer"; turn: number; run_id?: number | null; usage?: TurnUsage | null } & AnswerBody)
   | { kind: "stopped"; turn: number; partial: string }
-  // a failed turn, kept in the thread since ADR-081 (`summary`: none from an older thread, nor for a refused POST)
-  | { kind: "error"; turn: number; detail: string; summary?: string | null; retryable: boolean; question: string | null }
+  // a failed turn, kept in the thread since ADR-081 (`summary`: none from an older thread, nor for a refused POST);
+  // `limit`: the provider's rate limit or quota (rev 3), the notice docked on the composer reads it again after a reload
+  | {
+      kind: "error";
+      turn: number;
+      detail: string;
+      summary?: string | null;
+      retryable: boolean;
+      question: string | null;
+      limit?: ProviderLimitView | null;
+    }
   // René's « after » line, read again from the feed at each read of the thread (rev 2 layer 2, lib/heard.ts)
   | AfterEntry
   // a change of the thread's skill, kept for its record: drawn as nothing (ADR-127 (1), lib/skill-switch.ts)
@@ -551,7 +561,16 @@ export function reduce(state: ChatState, action: ChatAction): ChatState {
       const kept = state.entries.filter((e) => !(e.kind === "error" && e.turn === failed));
       const question = [...kept].reverse().find((e) => e.kind === "user")?.text ?? null;
       const { detail, summary, retryable } = action;
-      const error: ChatEntry = { kind: "error", turn: failed, detail, summary: summary ?? null, retryable, question };
+      const limit = parseLimit(action.limit);
+      const error: ChatEntry = {
+        kind: "error",
+        turn: failed,
+        detail,
+        summary: summary ?? null,
+        retryable,
+        question,
+        ...(limit ? { limit } : {}),
+      };
       return { ...seen, entries: [...kept, error] };
     }
     case "skill": {

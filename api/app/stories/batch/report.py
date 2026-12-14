@@ -68,6 +68,7 @@ def build_report(
     requested: int,
     lens: str | None,
     items: Iterable[BatchItem],
+    stopped_limit: dict[str, Any] | None = None,
 ) -> BatchReport:
     lines = sorted(items, key=lambda i: (i.position is None, i.position or 0, i.request_id))
     return BatchReport(
@@ -80,6 +81,7 @@ def build_report(
         skipped=sum(1 for i in lines if i.outcome == "skipped"),
         failed=sum(1 for i in lines if i.outcome == "failed"),
         items=lines,
+        stopped_limit=stopped_limit,
     )
 
 
@@ -107,4 +109,5 @@ def report_of_run(run: RunRow) -> BatchReport:
         int(stats.get("requested", 0)),
         stats.get("lens"),
         lines(stats.get("items", [])),
+        stats.get("stopped_limit"),
     )

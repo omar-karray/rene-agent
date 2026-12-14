@@ -252,7 +252,19 @@ export const fr = {
       conflict: "Action impossible pour l'instant : une autre action est en cours ou déjà faite.",
       invalid: "La demande a été refusée : une valeur n'est pas valide.",
       model: "Le modèle n'a pas répondu correctement. Réessayez dans un instant, ou changez de modèle dans les réglages.",
+      limit:
+        "Limite du fournisseur atteinte : le fournisseur du modèle refuse de nouvelles demandes pour l'instant. Réessayez dans un moment, ou changez de modèle dans les réglages.",
       unexpected: (status: number) => `Erreur inattendue de l'API (HTTP ${status}).`,
+    },
+    /** The provider's rate limit or quota (rev 3): a run's line on a page, and the chat's notice; `when` in the PO's time. */
+    limit: {
+      minute: (label: string, time: string) =>
+        `Limite du fournisseur atteinte : ${label} limite les demandes par minute, de nouveau disponible à ${time}.`,
+      day: (label: string, when: string) =>
+        `Limite du fournisseur atteinte : quota du jour épuisé chez ${label}, de nouveau disponible ${when}.`,
+      unknown: (label: string) => `Limite du fournisseur atteinte chez ${label} : réessayez dans un moment.`,
+      todayAt: (time: string) => `aujourd'hui à ${time}`,
+      tomorrowAt: (time: string) => `demain à ${time}`,
     },
   },
   themes: {
@@ -492,6 +504,8 @@ export const fr = {
     failed: "L'analyse a échoué : les thèmes ci-dessous sont ceux d'avant.",
     stopped:
       "Le modèle ne répond plus : l'analyse s'est arrêtée avant la fin. Ce qui est lu est gardé ; relancez pour finir.",
+    /** The provider's limit stopped it (rev 3): `line` is `common.limit`'s. */
+    stoppedLimit: (line: string) => `${line} L'analyse s'est arrêtée avant la fin : ce qui est lu est gardé, relancez pour finir.`,
     lost: "Le suivi en direct de ce run n'est plus disponible. Rechargez la page dans quelques minutes.",
   },
   ranking: {
@@ -776,6 +790,7 @@ export const fr = {
       failed: "La priorisation a échoué : le plan ci-dessous est toujours celui d'avant.",
       stopped:
         "Le modèle ne répond plus : la priorisation s'est arrêtée avant la fin. Ce qui a été évalué est enregistré.",
+      stoppedLimit: (line: string) => `${line} La priorisation s'est arrêtée avant la fin : ce qui a été évalué est enregistré.`,
       lost: "Le suivi en direct de ce run n'est plus disponible. Rechargez le plan dans quelques minutes.",
     },
     whatIf: {
@@ -1302,6 +1317,22 @@ export const fr = {
     send: "Envoyer",
     /** Send waits while a card waits on the PO's decision: its reason, beside the button and in its tooltip. */
     sendWaits: "Répondez d'abord à la carte",
+    /**
+     * The provider's rate limit or quota (rev 3), docked on top of the composer (chat/limit-notice.tsx): calm, what
+     * happened, until when, what the PO can do. `model`: the model's short name and where it runs.
+     */
+    limit: {
+      region: "Limite du fournisseur",
+      title: (model: string) => `Limite atteinte sur ${model}`,
+      minute: (time: string) => `Réessayez dans ${time}`,
+      ready: "C'est de nouveau possible.",
+      day: (when: string) => `Quota du jour épuisé, de nouveau disponible ${when}`,
+      unknown: "Réessayez dans un moment",
+      switchModel: "Changer de modèle",
+      retry: "Réessayer",
+      close: "Fermer",
+      sendWaits: "Changez de modèle pour envoyer",
+    },
     stop: "Arrêter la réponse",
     hint: "@ un objet · / une compétence · Entrée pour envoyer · Maj+Entrée pour aller à la ligne · Échap pour arrêter ou réduire",
     /** The same keys where the conversation cannot be reduced (the console's fixed panel). */

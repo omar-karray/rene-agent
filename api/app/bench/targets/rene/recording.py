@@ -70,8 +70,12 @@ MASKED = "[e-mail masqué]"  # in the product's language, like the texts it sits
 WRITING = frozenset({"draft_story", *WRITE_TOOLS, *SKILL_TOOLS})
 UNKNOWN_MODEL = "not recorded"
 CUT = "the turn ended without an answer (the API restarted during it?)"
-# A provider's call that raised, as `LLMClient` words it: « modèle injoignable : mistral: HTTPStatusError: … »
-PROVIDER_CALL = re.compile(rf"^{re.escape(UNREACHABLE)} : [a-z]+: ([A-Za-z_]\w*)(?::|$)")
+# A provider's call that raised, as `LLMClient` words it: « modèle injoignable : mistral: HTTPStatusError:
+# … », « … : google-ai-studio: RateLimitError: … » (a provider id: lowercase letters, digits and inner
+# dashes, `kit.llm.catalog.PROVIDER_ID`); a limit is the provider's refusal, never René's fail
+PROVIDER_CALL = re.compile(
+    rf"^{re.escape(UNREACHABLE)} : [a-z0-9](?:[a-z0-9-]*[a-z0-9])?: ([A-Za-z_]\w*)(?::|$)"
+)
 PROVIDERS: tuple[ModelProvider, ...] = get_args(ModelProvider)
 FINISHED: dict[BenchStatus, Literal["done", "failed", "stopped"]] = {
     BenchStatus.DONE: "done",

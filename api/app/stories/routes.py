@@ -63,7 +63,8 @@ from app.backlog.snapshot import SnapshotCache
 from app.backlog.work_items import snapshot_refs, work_item_link
 from app.connectors.plane import PlaneClient
 from app.core.embeddings import get_embedder
-from app.core.llm import LLMOutputError, LLMRouter, LLMUnavailable
+from app.core.llm import LLMOutputError, LLMRouter, LLMUnavailable, ProviderLimit
+from app.core.llm.limits import LIMIT_DETAIL
 from app.core.pii_sources import live_pseudonymizer
 from app.core.settings import Settings, get_settings
 from app.db.checkpointer import shared_checkpointer
@@ -202,6 +203,8 @@ class DraftRequest(BaseModel):
 
 
 def _model_error(e: Exception) -> HTTPException:
+    if isinstance(e, ProviderLimit):  # the provider's rate limit or quota (rev 3): the page says so
+        return HTTPException(status_code=503, detail=f"{LIMIT_DETAIL}: {e}")
     if isinstance(e, LLMUnavailable):
         return HTTPException(status_code=503, detail=f"model unreachable: {e}")
     return HTTPException(status_code=502, detail=f"invalid model answer after the retry: {e}")
