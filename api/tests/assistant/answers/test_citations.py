@@ -31,7 +31,7 @@ from app.assistant.tools.env import ToolEnv
 from app.assistant.tools.readers.knowledge import keys_in_sections
 from app.assistant.tools.sets.v2 import V2
 from app.assistant.tools.tool import render_result
-from app.assistant.views import ANSWER, NUDGE, SYSTEM, system_text
+from app.assistant.views import ANSWER, NUDGE, SYSTEM, po_name_text, system_text
 from app.screens.requests import RequestDetail
 from tests.activity.support.fakes import FakeActivityLog, event
 from tests.assistant.support.chat import STOP, Chat
@@ -312,7 +312,7 @@ def test_no_prompt_and_no_tool_spec_a_model_reads_holds_a_realistic_key() -> Non
     blocks = {"question": "q", "contexte": "c", "focus": "f", "activite": "a"}
     read = {
         f"assistant_answer ({skill.name if skill else 'aucune'})": ANSWER.render_system(
-            demo_now="2026-12-04", competence_active=active_text(skill)
+            demo_now="2026-12-04", nom_po=po_name_text(None), competence_active=active_text(skill)
         )
         + ANSWER.render_user(donnees="d", **blocks)
         for skill in (None, *SKILLS.values())

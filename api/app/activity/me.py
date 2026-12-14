@@ -46,17 +46,26 @@ def clean_text(raw: str | None) -> str | None:
     return printable[:TEXT_CHARS] or None
 
 
+def display_name(request: Request) -> str | None:
+    """The signed-in person's display name, as the gate set it (`Remote-Name`), or None: no gate, no name on
+    the account. Read beside `Remote-User` only: without it the other headers are ignored. René's chat says it
+    to a self-hosted model (owner report R13, `assistant/turn.self_hosted_name`)."""
+    headers = request.headers
+    if gate_header(headers.getlist(REMOTE_USER), REMOTE_USER) is None:
+        return None
+    return clean_text(gate_header(headers.getlist(REMOTE_NAME), REMOTE_NAME, comma=True))  # « Doe, Jane »
+
+
 def me_of(request: Request, gated: bool) -> Me:
     """`gated`: whether the gate is on (`AUTH_GATE`)."""
     headers = request.headers
     username = gate_header(headers.getlist(REMOTE_USER), REMOTE_USER)
     if username is None:
         return Me(username=LOCAL, name=None, email=None, groups=[], gated=False, can_act=not gated)
-    name = gate_header(headers.getlist(REMOTE_NAME), REMOTE_NAME, comma=True)  # « Doe, Jane » is a name
     email = gate_header(headers.getlist(REMOTE_EMAIL), REMOTE_EMAIL)
     return Me(
         username=clean_username(username),
-        name=clean_text(name),
+        name=display_name(request),
         email=clean_text(email),
         groups=[group[:TEXT_CHARS] for group in gate_groups(request)],
         gated=clean_username(username) != OPS,

@@ -32,6 +32,7 @@ export const LIVE_EN: LiveWords = {
     name_themes: "names the theme",
     save_themes: "saves the theme",
     place_needs: "files the need",
+    explain_routes: "explains where the need goes",
     assess_impact: "assesses the impact",
     propose_moscow: "proposes a MoSCoW category",
     explain_ranks: "explains the rank",

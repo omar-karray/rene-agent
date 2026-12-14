@@ -7,7 +7,7 @@
   the conversation or on screen; when it still names several objects, the turn goes to `clarify`;
 - starts the skill a command of the PO's message names (`/organiser`, ADR-091), and tells the chip on the
   stream (`skill` event, no line, ADR-127 (1)); ends « Rédiger les stories » when its story was sent,
-  rejected or deleted on its card since her last message (`story_turn.watch`, rev 2 layer 4b), unless the
+  set aside or deleted on its card since her last message (`story_turn.watch`, rev 2 layer 4b), unless the
   message names an object the skill acts on (« story REQ-295 »: René logic 2);
 - hands a step of the guided analysis to `guide` (`/analyser`, a guided button, or inside « Analyser les
   retours » a typed « oui » / « non », « Passer », « Arrêter », « Reprendre », TC.37) before anything else is
@@ -54,7 +54,7 @@ from app.assistant.graph.state import (
 from app.assistant.graph.story_turn import end_watched
 from app.assistant.graph.story_turn import watch as watch_stories
 from app.assistant.guided.moves import SKILL as GUIDED_SKILL
-from app.assistant.guided.moves import Step
+from app.assistant.guided.moves import GuidedButton, Step
 from app.assistant.memory.activity import Awareness, catch_up
 from app.assistant.memory.focus import (
     Focus,
@@ -92,11 +92,14 @@ from app.assistant.tools.tool import render_result
 from app.assistant.tools.writes.story import confirms
 from app.core.text_checks import numbers_in
 
+# A story's status in the screen's notes. « Laisser de côté » (ADR-127, 0038) replaced « Rejeter »: `rejected`
+# stays readable for a row no migration reached, in the same words.
 STORY_STATUS: dict[str, str] = {
     "draft": "brouillon",
     "approved": "validée",
     "pushed": "validée et envoyée dans Plane",
-    "rejected": "rejetée par la PO",
+    "set_aside": "laissée de côté par la PO",
+    "rejected": "laissée de côté par la PO",
 }
 
 
@@ -281,11 +284,14 @@ async def prepare(state: AssistantState, runtime: Context) -> AssistantState:
     notes, seen, selected = await _screen(ctx.tools.data, page)
     story_notes, stories = await _story_notes(ctx.tools.drafts, state.get("seen", {}).get("story", []))
     notes += story_notes
-    entry = user_entry(turn, question, page, ctx.clock())
-    # The screen the message was sent from goes with it: the PO's history shows « depuis REQ-12 ».
+    entry = user_entry(turn, question, page, ctx.clock(), state.get("guided_button"))
+    # The screen the message was sent from goes with it: the PO's history shows « depuis REQ-12 ». A card's
+    # button goes with it too: the chat draws no bubble for a click (ADR-127 (1)).
     sent = {"index": turn, "text": question, "at": entry["at"], "context": entry["context"]}
+    if "button" in entry:
+        sent["button"] = entry["button"]
     await ctx.emit({"type": "user", **sent})
-    # The stories and bugs' sheets the conversation watches, read again: one sent, rejected or deleted on its
+    # The stories and bugs' sheets the conversation watches, read again: one sent, set aside or deleted on its
     # card since her last message ends « Rédiger les stories » (rev 2 layer 4b), unless her message names an
     # object the skill acts on (René logic 2): the end applies once the message is read (`end_watched`).
     ended, still_open = await watch_stories(ctx, state, focus_of(state), turn)
@@ -440,15 +446,29 @@ async def _start_skill(
     return started, [] if change is None else [await tell_skill(ctx, turn, change)]
 
 
-def user_entry(turn: int, question: str, page: PageContext | None, at: datetime) -> dict[str, Any]:
-    """The PO's message as the thread keeps it, with the screen it was sent from."""
+def user_entry(
+    turn: int,
+    question: str,
+    page: PageContext | None,
+    at: datetime,
+    button: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
+    """The PO's message as the thread keeps it, with the screen it was sent from. `button`: the card's button
+    the message is (a guided step's, TC.37), kept as data: the thread's record says what the PO decided, and
+    the chat draws no bubble for it (ADR-127 (1): the card compacts and René's line answers the click)."""
     return {
         "kind": "user",
         "turn": turn,
         "text": question,
         "context": None if page is None else page.model_dump(mode="json"),
         "at": at.isoformat(timespec="seconds"),
+        **({"button": clicked(button)} if button else {}),
     }
+
+
+def clicked(button: Mapping[str, Any]) -> dict[str, Any]:
+    """A card's button as the thread records it: what the PO pressed and on what, its defaults left out."""
+    return GuidedButton.model_validate(button).model_dump(mode="json", exclude_defaults=True)
 
 
 def _guided_turn(

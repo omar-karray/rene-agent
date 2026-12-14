@@ -30,7 +30,7 @@ from app.assistant.graph.state import AssistantContext, AssistantState, PageCont
 from app.assistant.guided.moves import GuidedButton
 from app.assistant.memory.focus import Focus, focus_of
 from app.assistant.views import prompts_sent, skill_sent
-from app.core.llm import ModelProvider
+from app.core.llm import LLMRouter, ModelProvider
 from app.runtime.calls import CallLog
 from app.runtime.recorder import StepRecorder
 
@@ -72,6 +72,7 @@ async def run_turn(
     chosen: ModelProvider | None = None,
     chosen_model: str | None = None,
     button: GuidedButton | None = None,
+    po_name: str | None = None,
 ) -> TurnOutcome:
     """One PO message, from the first tool to the answer, recorded as a `run` (graph `assistant`).
 
@@ -79,7 +80,8 @@ async def run_turn(
     console's choice for `assistant`, else the environment default (ADR-062). `chosen_model`: one of that
     provider's allowed models; without it, the console's model when its provider is `chosen`, else
     the provider's default. `run.model` records the one that answered. `button`: the guided entry's button
-    the PO pressed with this message (TC.37): code runs that step of the guided analysis."""
+    the PO pressed with this message (TC.37): code runs that step of the guided analysis. `po_name`: the
+    signed-in PO's display name, said to a self-hosted model only (`self_hosted_name`, rule 12)."""
     enter_thread(thread_id)  # what the turn records is this conversation's (its digest leaves it out)
     llm = await context.router.for_graph("assistant", chosen=chosen, chosen_model=chosen_model)
     run_id = await context.runs.start_run(llm.provider, llm.model_name, thread_id)
@@ -98,6 +100,7 @@ async def run_turn(
         run_id=run_id,
         tools=replace(context.tools, thread_id=thread_id),
         budget=context.budget.for_model(limits.context, limits.output_cap),
+        po_name=self_hosted_name(llm, po_name),
     )
     graph = compiled(ctx.checkpointer)
     graph_input: AssistantState = {
@@ -127,7 +130,8 @@ async def run_turn(
     except BaseException as e:  # a stop (CancelledError) is recorded like a failure, then goes on
         stopped = not isinstance(e, Exception)
         if not stopped:  # the thread keeps the failed turn, the PO sees it live (ADR-081)
-            await _fail(ctx, graph, thread_id, question, page, describe_failure(e, llm.configs[llm.active]))
+            failure = describe_failure(e, llm.configs[llm.active])
+            await _fail(ctx, graph, thread_id, question, page, failure, graph_input["guided_button"])
         closing = asyncio.ensure_future(
             context.runs.finish_run(
                 run_id, stats(stopped=True) if stopped else stats(error=f"{type(e).__name__}: {e}"[:500])
@@ -175,6 +179,12 @@ async def run_turn(
     return TurnOutcome(run_id=run_id, thread_id=thread_id, turn=turn, answer=final)
 
 
+def self_hosted_name(llm: LLMRouter, po_name: str | None) -> str | None:
+    """The PO's display name as the turn's prompts may say it: only on a self-hosted provider; a cloud one
+    gets none (rule 12, the owner's word for R13), whatever its masker would do with it."""
+    return None if llm.configs[llm.active].cloud else po_name
+
+
 async def _fail(
     ctx: AssistantContext,
     graph: CompiledAssistant,
@@ -182,12 +192,13 @@ async def _fail(
     question: str,
     page: PageContext | None,
     failure: TurnFailure,
+    button: Mapping[str, Any] | None = None,
 ) -> None:
     """A failed turn, kept in its thread and sent live. The event goes out even when the thread cannot be
     written (the checkpointer down with the rest): the PO then sees the failure until the next reload."""
     turn: int | None = None
     try:
-        turn = await record_failure(graph, thread_id, question, page, failure, ctx.clock())
+        turn = await record_failure(graph, thread_id, question, page, failure, ctx.clock(), button)
     except Exception:
         log.exception("assistant: could not record the failed turn of %s", thread_id)
     await ctx.emit(
@@ -209,11 +220,13 @@ async def record_failure(
     page: PageContext | None,
     failure: TurnFailure,
     at: datetime,
+    button: Mapping[str, Any] | None = None,
 ) -> int:
     """Writes a failed turn into the thread's checkpoint, as if its `answer` step had run: the PO's question
-    when `prepare`'s step was not saved (the failure came first), then the `error` entry, with the question
-    again so « Réessayer » works after a reload. Returns the turn's number. The model's transcript is left as
-    it is: the next turn's `prepare` repairs what a failure left dangling, as after a stop."""
+    (with the card's `button` it is, if any) when `prepare`'s step was not saved (the failure came first),
+    then the `error` entry, with the question again so « Réessayer » works after a reload. Returns the turn's
+    number. The model's transcript is left as it is: the next turn's `prepare` repairs what a failure left
+    dangling, as after a stop."""
     config = thread_config(thread_id)
     values = cast(AssistantState, (await graph.aget_state(config)).values or {})
     turn = values.get("turn", 0)
@@ -222,7 +235,7 @@ async def record_failure(
     added: list[dict[str, Any]] = []
     if not _asked_and_open(entries, turn, question):
         turn += 1
-        added.append(user_entry(turn, question, page, at))
+        added.append(user_entry(turn, question, page, at, button))
         update["turn"] = turn
     added.append(
         {

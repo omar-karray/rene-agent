@@ -1,5 +1,5 @@
 /**
- * What René says once a change of the backlog is done, in English: the twin of `organise-fr.ts` (rev 2 layer 4b).
+ * What the assistant says once a change of the backlog is done, in English: the twin of `organise-fr.ts` (rev 2 layer 4b).
  * Imports as there.
  */
 

@@ -96,7 +96,8 @@ def test_graphs_are_described_by_langgraph_itself() -> None:
     # René's graphs in pipeline order, then the owner's tools: the feedback generator (TC.7), question sets
     rene = ["ingest", "analyze", "prioritize", "stories", "draft_stories", "assistant", "changes"]
     # Rev 2 layer 4b (ADR-123): the bug sheet graph, listed after them until the lead orders the registry.
-    assert list(views) == [*rene, "seedgen", "questiongen", "bug_sheet"]
+    # Rev 2 (ADR-127): the guided analysis, its step 2's model step named in the call log.
+    assert list(views) == [*rene, "seedgen", "questiongen", "bug_sheet", "guided_analysis"]
     sheet = {(e["source"], e["target"], e["conditional"]) for e in views["bug_sheet"]["edges"]}
     assert {("review", "approve", True), ("approve", "send_to_plane", False)} <= sheet
     batch = {(e["source"], e["target"], e["conditional"]) for e in views["draft_stories"]["edges"]}

@@ -70,7 +70,10 @@ def test_web_reads_the_name_from_one_place() -> None:
         assert 'import { BRAND } from "../brand";' in dictionary
         assert f"BRAND.tagline.{locale}" in dictionary and f"BRAND.short.{locale}" in dictionary
         assert "    title: BRAND.name," in dictionary  # the chat window's title: the assistant is René
-        assert "René" not in dictionary  # built from BRAND, never repeated
+    # Every dictionary, comments included, builds the name from BRAND: never written in one (the rule of
+    # the i18n files, ADR-048)
+    written = sorted(p.name for p in (web / "lib" / "i18n").glob("*.ts") if "René" in p.read_text())
+    assert written == []
     leftovers = [
         str(path.relative_to(REPO))
         for folder in ("app", "lib", "components")

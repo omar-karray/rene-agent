@@ -239,7 +239,7 @@ def test_the_skill_ends_at_the_next_message_once_its_story_was_sent_with_the_pla
 
 def test_the_skill_ends_on_a_set_aside_or_deleted_story() -> None:
     for decide, line in [
-        (lambda c: c.decide(21, "set_aside"), "story_rejected"),
+        (lambda c: c.decide(21, "set_aside"), "story_set_aside"),
         (lambda c: c.delete(21), "story_deleted"),
     ]:
         chat = offered_then_oui()
@@ -296,7 +296,7 @@ def test_the_skill_ends_at_the_next_message_once_its_sheet_was_sent_with_the_pla
 
 def test_the_skill_ends_on_a_set_aside_or_deleted_sheet() -> None:
     for decide, ended in [
-        (lambda c: c.sheets.decide(14, "set_aside"), "bug_rejected"),
+        (lambda c: c.sheets.decide(14, "set_aside"), "bug_set_aside"),
         (lambda c: c.sheets.delete(14), "bug_deleted"),
     ]:
         chat = sheet_drafted()

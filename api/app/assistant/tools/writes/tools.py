@@ -40,7 +40,7 @@ from app.assistant.tools.writes.story_cards import (
     StoryArgs,
     propose_story_delete,
     propose_story_edit,
-    propose_story_reject,
+    propose_story_set_aside,
 )
 from app.core.llm import ToolSpec
 
@@ -203,20 +203,21 @@ SKILL_TOOLS: dict[str, Tool] = {
         ),
         Tool(
             ToolSpec(
-                "propose_story_reject",
-                "Propose à la PO de rejeter une story qui attend sa validation (US-<n>) : rien ne part dans "
-                f"Plane. {DECIDES} Quand la PO ne veut pas de cette story (« je ne la valide pas »).",
+                "propose_story_set_aside",
+                "Propose à la PO de laisser de côté une story qui attend sa validation (US-<n>) : rien ne "
+                "part dans Plane, la story est gardée et reste modifiable. "
+                f"{DECIDES} Quand la PO ne retient pas cette story pour l'instant (« garde-la de côté »).",
                 StoryArgs,
             ),
-            propose_story_reject,
+            propose_story_set_aside,
             returns=None,
         ),
         Tool(
             ToolSpec(
                 "propose_story_delete",
-                "Propose à la PO de supprimer un brouillon ou une story rejetée (US-<n>) ; « Annuler » la "
-                f"remet. Jamais une story envoyée dans Plane. {DECIDES} Quand la PO veut se débarrasser d'un "
-                "brouillon (« supprime-le », « c'est un doublon »).",
+                "Propose à la PO de supprimer un brouillon ou une story laissée de côté (US-<n>) ; "
+                f"« Annuler » la remet. Jamais une story envoyée dans Plane. {DECIDES} Quand la PO veut se "
+                "débarrasser d'un brouillon (« supprime-le », « c'est un doublon »).",
                 StoryArgs,
             ),
             propose_story_delete,

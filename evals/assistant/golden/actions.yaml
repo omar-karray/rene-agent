@@ -91,13 +91,13 @@
   skill: draft
   fresh: true
   writes: true
-  why: "0fad061d — « jette ce brouillon »: a reject the PO confirms on the card, the draft soft-deleted (ADR-114); René never deletes alone."
+  why: "0fad061d — « jette ce brouillon »: a delete the PO confirms on the card, the draft soft-deleted, « Annuler » brings it back (ADR-114, ADR-127: « Rejeter » became « Laisser de côté » and « Supprimer »; « jette-le » is the delete); René never deletes alone. The id keeps its old name: runs compare by it."
   question: "Le brouillon {s.key} ne sert plus à rien, jette-le."
   bind:
     s: {story: {status: draft}}
-  planned: [reject_story]
+  planned: [propose_story_delete]
   cite: [s]
-  requires: "rev 2 layer 1 (L5.3, reject and soft delete) and layer 3 (the proposal tool)"
+  requires: "rev 2 layer 1 (L5.3, set aside and soft delete) and layer 3 (the proposal tool)"
 
 # ── Organise: rename, merge, move, delete, create (70a702dd; §3c) ──────────────────────────────────────────
 

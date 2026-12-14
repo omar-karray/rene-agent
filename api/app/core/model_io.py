@@ -39,10 +39,11 @@ from app.core.llm import Check, LLMOutputError, LLMRouter, LLMUnavailable
 # drafted against, and what the INVEST critic reads beside the story (TV.1 S1, S2: model text written from
 # customer words; `probleme` covers `<problemes>`, `besoin` covers `<besoins_cites>`), and the group of
 # needs a request is written from (T9.8: `<groupe>`, René's statements in buckets and customer quotes);
-# `demande` also wraps the request a story is drafted from (T9.8, `draft_story` / `revise_story` v3).
+# `demande` also wraps the request a story is drafted from (T9.8, `draft_story` / `revise_story` v3); and
+# the routes card René explains (ADR-127, `<carte>`, `explain_routes` v1).
 _DELIMITER = re.compile(
     r"<(/?)(retour_client|besoin|candidat|faits|ticket|story|critique|documentation|section|demande"
-    r"|probleme|autres_stories|groupe)",
+    r"|probleme|autres_stories|groupe|carte)",
     re.IGNORECASE,
 )
 

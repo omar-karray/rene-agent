@@ -279,8 +279,8 @@ test("the two languages name the same steps, reasons and codes, and the steps th
     "fetch_mailpit", "fetch_storage_drops", "save_feedback", "load_unread_feedback", "read_feedback",
     "check_readings", "save_readings", "judge_needs", "attach_to_requests", "write_requests", "save_requests",
     "match_to_backlog", "assign_to_themes", "group_new_themes", "name_themes",
-    "save_themes", "place_needs", "assess_impact", "propose_moscow", "explain_ranks", "draft", "invest_critic",
-    "revise", "estimate",
+    "save_themes", "place_needs", "explain_routes", "assess_impact", "propose_moscow", "explain_ranks", "draft",
+    "invest_critic", "revise", "estimate",
   ];
   assert.deepEqual(Object.keys(LIVE_FR.steps).sort(), recorded.sort());
   for (const words of [LIVE_FR, LIVE_EN]) {

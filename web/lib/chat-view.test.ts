@@ -7,6 +7,7 @@ import type { ChatEntry } from "./assistant.ts";
 import {
   answerParts,
   chatProposals,
+  isCardClick,
   labelOf,
   linkKeys,
   segments,
@@ -230,6 +231,20 @@ test("a decision's line goes after the turn it happened in, among the turn's rea
   // live: decided now, after the last message: at the bottom, before a message still on its way
   const sending: ChatEntry[] = [...entries, { kind: "user", turn: 3, text: "ok", at: null, pending: true }];
   assert.deepEqual(shapeOf(segments(sending, [{ proposalId: 5, at: "2026-12-12T10:07:00Z" }])).slice(-2), ["decided:5", "user"]);
+});
+
+test("a card's click draws no bubble: the PO's decision stays in the thread as data, René's line answers it", () => {
+  // ADR-127 (1), the owner's pick: « Valider les 3 » compacts the card; the click is not a message
+  const click: ChatEntry = { kind: "user", turn: 2, text: "Valider les 3", at: "2026-12-12T10:05:00Z", button: { action: "validate" } };
+  const entries = [said(1, "2026-12-12T10:00:00Z"), answer(1), click, answer(2), said(3, "2026-12-12T10:09:00Z"), answer(3)];
+  assert.ok(isCardClick(click) && !isCardClick(said(1, "2026-12-12T10:00:00Z")));
+  assert.deepEqual(shapeOf(segments(entries)), ["user", "answer", "answer", "user", "answer"]);
+  // its turn still starts at the click: a card decided after it comes after its answer, not before
+  const laid = segments(entries, [{ proposalId: 5, at: "2026-12-12T10:06:00Z" }]);
+  assert.deepEqual(shapeOf(laid), ["user", "answer", "answer", "decided:5", "user", "answer"]);
+  // on its way (pending), the click is no bubble either
+  const sending: ChatEntry = { kind: "user", turn: 4, text: "Retour suivant", at: null, pending: true, button: { action: "resume" } };
+  assert.deepEqual(shapeOf(segments([...entries, sending])).slice(-1), ["answer"]);
 });
 
 test("a decision before the first message comes first; a malformed time is dropped", () => {

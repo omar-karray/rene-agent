@@ -6,7 +6,7 @@ Each outcome is code's: counts, codes, ids, and René's own words only (a reques
 wrote). Requests and themes are told under their run-local key (`draft`) until their save maps it to an id.
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 
 from app.analysis.grounding.model import Grounding
 from app.analysis.reading.schema import FeedbackReading
@@ -200,3 +200,24 @@ def placed_needs(work: WorkLog, placement: Placement, feedback_id: int) -> None:
         into |= {n: {"draft": request.key} for n in request.need_ids}
     for need in placement.needs:
         work.end("place_needs", "need", need.id, {"feedback_id": feedback_id, **into.get(need.id, {})})
+
+
+def explaining_needs(work: WorkLog, needs: Sequence[int], feedback_id: int) -> None:
+    """`explain_routes` (the guided session's step 2): each need whose route René explains, as the call
+    begins (one call for the card)."""
+    for need_id in needs:
+        work.start("explain_routes", "need", need_id, {"feedback_id": feedback_id})
+
+
+def explained_needs(
+    work: WorkLog, needs: Sequence[int], feedback_id: int, written: Collection[int], *, unavailable: bool
+) -> None:
+    """Each need ended with its sentence written (`written`: the ids that got one; the sentence itself stays
+    in the session, never here: a model's free words), or failed: the answer invalid twice, or the provider
+    out of reach (`step_failed`). Code's reasons stand on the card either way."""
+    for need_id in needs:
+        if need_id in written:
+            work.end("explain_routes", "need", need_id, {"feedback_id": feedback_id})
+        else:
+            reason = "step_failed" if unavailable else "invalid_twice"
+            work.fail("explain_routes", "need", need_id, {"feedback_id": feedback_id, "reason": reason})

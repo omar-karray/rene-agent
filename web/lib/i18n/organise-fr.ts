@@ -1,5 +1,5 @@
 /**
- * What René says once a change of the backlog is done, in French (rev 2 layer 4b): the « C'est fait : … » lines of the
+ * What the assistant says once a change of the backlog is done, in French (rev 2 layer 4b): the « C'est fait : … » lines of the
  * conversation map §4.1 C (organise) and §2.2 D (a priority), and « Annuler »'s « C'est annulé : … ». Code gives the
  * keys and counts; singular and plural follow the count. A card applied in the chat and a change heard from a page say
  * the same words (`lib/organise-lines.ts`). The English twin is `organise-en.ts`; both are walked by

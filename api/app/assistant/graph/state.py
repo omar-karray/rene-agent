@@ -226,6 +226,10 @@ class AssistantContext:
     # Tokens per call and block (ADR-061); the API sets the settings' window, and each turn fits its calls in
     # the window of the model that answers it (`ContextBudget.for_model`, in `run_turn`).
     budget: ContextBudget = field(default_factory=ContextBudget)
+    # The signed-in PO's display name (the gate's `Remote-Name`, owner report R13), said in the instructions;
+    # set by `run_turn` only when the turn runs on a self-hosted model: never sent to a cloud provider (rule
+    # 12, the owner's word). None: no name said (« la PO »).
+    po_name: str | None = None
 
 
 Context = Runtime[AssistantContext]  # what every node receives beside the state

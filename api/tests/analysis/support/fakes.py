@@ -32,7 +32,13 @@ from app.analysis.reading.store import (
 from app.analysis.requests.evidence import EvidenceRow, PlacedNeed, derived_evidence
 from app.analysis.requests.match import BacklogItem, BacklogMatch, BacklogUnavailable
 from app.analysis.requests.model import OpenNeed, WrittenRequest, unit_mean
-from app.analysis.requests.store import SavedRequest, given_needs, parse_saved_key, placed_needs
+from app.analysis.requests.store import (
+    SavedRequest,
+    given_needs,
+    kept_statement,
+    parse_saved_key,
+    placed_needs,
+)
 from app.analysis.themes.members import Member, member_changes
 from app.analysis.themes.model import NeedQuote, ThemeGroup, ThemeName, UnthemedRequest, nearest_quotes
 from app.core.embeddings import Embedder, FakeEmbedder, Vector
@@ -497,6 +503,10 @@ class MemoryRequestStore:
                 for n in sorted(mine, key=lambda n: (n.feedback_id, n.position))
                 if not n.suspicious
             }
+            said: list[str] = []
+            for n in sorted(mine, key=lambda n: (n.feedback_id, n.position)):
+                if not n.suspicious:
+                    kept_statement(said, n.statement)
             saved.append(
                 SavedRequest(
                     row.id,
@@ -506,6 +516,7 @@ class MemoryRequestStore:
                     tuple(n.vector for n in mine),
                     row.match is not None,
                     tuple(voices.values()),
+                    tuple(said),
                 )
             )
         return saved

@@ -65,12 +65,23 @@ def _volatile(state: AssistantState) -> tuple[str, str, str]:
     return notes_text(state.get("notes", [])), state.get("focus_block") or EMPTY, activity
 
 
-def system_text(demo_now: datetime, toolset: ToolSet, skill: Skill | None = None) -> str:
+def po_name_text(po_name: str | None) -> str:
+    """The sentence that names the signed-in PO (owner report R13), after the instructions' first lines; empty
+    without a name. The caller passes a name only on a self-hosted model (`AssistantContext.po_name`, rule
+    12)."""
+    return f" La PO connectée s'appelle {po_name}." if po_name else ""
+
+
+def system_text(
+    demo_now: datetime, toolset: ToolSet, skill: Skill | None = None, *, po_name: str | None = None
+) -> str:
     """The agent's instructions: the bound set's tool names (`prompt_slots`), the skills the PO may start
     (titles and descriptions only: progressive disclosure, ADR-091) and the method of the one she started.
-    A set the skills are not written in lists none: a command starts nothing there (`binding.SKILL_SETS`)."""
+    A set the skills are not written in lists none: a command starts nothing there (`binding.SKILL_SETS`).
+    `po_name`: the signed-in PO's display name, said only when given (`po_name_text`)."""
     return SYSTEM.render_system(
         demo_now=date_text(demo_now),
+        nom_po=po_name_text(po_name),
         competences=catalogue() if toolset.name in SKILL_SETS else NONE,
         competence_active=active_text(skill),
         **toolset.prompt_slots,
@@ -85,14 +96,16 @@ def tool_view(
     bound: Mapping[str, Tool],
     toolset: ToolSet = V2,
     skill: Skill | None = None,
+    po_name: str | None = None,
 ) -> tuple[list[BaseMessage], Report]:
     """The agent's view and its budget report. The stable part first, so the model server reuses its prompt
     cache: the instructions (with the skill the PO started, if any: it changes only when she starts or
     leaves one), the earlier exchanges (within the history budget); then this turn: its question followed by
     the screen and the focus, its tool calls and results (within the results budget). `bound`: the tools the
-    call binds (`binding.bound_tools`), what the budget's `tools` block weighs and the reminder lists."""
+    call binds (`binding.bound_tools`), what the budget's `tools` block weighs and the reminder lists.
+    `po_name`: the signed-in PO's display name, in the instructions (`system_text`)."""
     messages = state.get("messages", [])
-    system = system_text(demo_now, toolset, skill)
+    system = system_text(demo_now, toolset, skill, po_name=po_name)
     this_turn = current(messages)
     question = str(this_turn[0].content) if this_turn else state["question"]
     screen, focus, activity = _volatile(state)
@@ -124,14 +137,21 @@ class AnswerView:
 
 
 def answer_view(
-    state: AssistantState, demo_now: datetime, budget: ContextBudget, *, skill: Skill | None = None
+    state: AssistantState,
+    demo_now: datetime,
+    budget: ContextBudget,
+    *,
+    skill: Skill | None = None,
+    po_name: str | None = None,
 ) -> AnswerView:
     """The answer's view and its budget report: the instructions (with the method of the skill the PO
     started, if any: how its answer is written, ADR-099), the earlier exchanges as question and answer, then
     this turn's question with every tool result it got (delimited), the screen and the focus. No tool-call
-    messages: this call binds no tool."""
+    messages: this call binds no tool. `po_name`: the signed-in PO's display name (`po_name_text`)."""
     messages = state.get("messages", [])
-    system = ANSWER.render_system(demo_now=date_text(demo_now), competence_active=active_text(skill))
+    system = ANSWER.render_system(
+        demo_now=date_text(demo_now), nom_po=po_name_text(po_name), competence_active=active_text(skill)
+    )
     screen, focus, activity = _volatile(state)
 
     def user(data: str) -> str:

@@ -62,7 +62,7 @@ from app.assistant.tools.sets.registry import TOOLSETS
 from app.assistant.tools.sets.toolset import SKILL_TOOLS, ToolSet
 from app.assistant.tools.tool import render_result
 from app.assistant.turn import run_turn
-from app.assistant.views import ANSWER, NUDGE, SYSTEM, system_text
+from app.assistant.views import ANSWER, NUDGE, SYSTEM, po_name_text, system_text
 from app.changes.graph import ChangesContext
 from app.changes.ops.base import OperationArgs
 from app.changes.ops.reprioritize import ReprioritizeArgs
@@ -291,7 +291,9 @@ def prompts_contract(toolset: ToolSet) -> dict[str, Any]:
             activite=NOTHING,
         ),
         "nudge": NUDGE.render_user(lecteurs=toolset.readers()),
-        "answer_system": ANSWER.render_system(demo_now=day, competence_active=active_text(None)),
+        "answer_system": ANSWER.render_system(
+            demo_now=day, nom_po=po_name_text(None), competence_active=active_text(None)
+        ),
         "answer_user": ANSWER.render_user(
             question="Quels retours sur le Gantt ?",
             donnees='<donnees_outil nom="x">\n{}\n</donnees_outil>',
@@ -305,7 +307,9 @@ def prompts_contract(toolset: ToolSet) -> dict[str, Any]:
             name: {
                 "system": system_text(DEMO_NOW, toolset, skill),
                 # ADR-099: the answer call reads the skill's method too
-                "answer_system": ANSWER.render_system(demo_now=day, competence_active=active_text(skill)),
+                "answer_system": ANSWER.render_system(
+                    demo_now=day, nom_po=po_name_text(None), competence_active=active_text(skill)
+                ),
                 "nudge": NUDGE.render_user(lecteurs=toolset.readers(toolset.bound(True, skill.tools))),
             }
             for name, skill in SKILLS.items()
@@ -503,7 +507,7 @@ SKILL_CALLS: list[tuple[str | None, str, dict[str, Any]]] = [
     # « Rédiger les stories » (rev 2 layer 4b): René's cards on the waiting draft US-7 of REQ-12
     ("story", "propose_story_edit", {"story": "US-7", "titre": "Se connecter par le SSO de son entreprise"}),
     ("story", "propose_story_edit", {"story": "US-7", "criteres": []}),  # out of bounds: refused
-    ("story", "propose_story_reject", {"story": "US-7"}),
+    ("story", "propose_story_set_aside", {"story": "US-7"}),
     ("story", "propose_story_delete", {"story": "US-7"}),
     # Rev 2 layer 4b (ADR-123): a bug's sheet, and a feature refused (its story is `draft_story`'s).
     (None, "draft_bug_sheet", {"request": "REQ-14"}),

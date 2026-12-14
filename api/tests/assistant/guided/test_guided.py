@@ -284,6 +284,22 @@ def test_stop_then_resume_comes_back_to_the_same_card_and_skip_passes_the_feedba
     assert chat.world.requests.rows == [] and chat.model.seen == []
 
 
+def test_a_card_s_button_is_kept_as_the_po_s_decision_not_as_a_message_to_draw() -> None:
+    """ADR-127 (1), the owner's pick: a card click gets no echo bubble; the thread still records what the PO
+    decided, as data (the user entry and its live event carry the button), and a typed word carries none."""
+    chat = chat_on(TWO, SMS)
+    chat.ask("/analyser")
+    chat.ask("Arrêter")
+    chat.press("Reprendre", action="resume")
+
+    users = [e for e in chat.events if e["type"] == "user"]
+    assert [u.get("button") for u in users] == [None, None, {"action": "resume"}]
+    thread = run(read_thread(chat.context(), THREAD))
+    assert thread is not None
+    said = [(e["text"], e.get("button")) for e in thread.entries if e["kind"] == "user"]
+    assert said == [("/analyser", None), ("Arrêter", None), ("Reprendre", {"action": "resume"})]
+
+
 def test_the_command_on_a_stopped_session_resumes_it_and_a_done_one_starts_over() -> None:
     chat = chat_on(PRAISE)
     chat.ask("/analyser")

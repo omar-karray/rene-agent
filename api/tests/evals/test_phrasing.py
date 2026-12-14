@@ -26,7 +26,7 @@ ACTIONS = frozenset(
     {
         "draft_story",
         "edit_story",
-        "reject_story",
+        "set_aside_story",
         "delete_story",
         "rename",
         "reprioritize",

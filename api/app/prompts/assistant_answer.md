@@ -1,4 +1,9 @@
-<!-- version: 13 -->
+<!-- version: 14 -->
+<!-- v14 (2026-12-14, rev 2 last pass, owner report R13): « Camille » is gone, as in `assistant_system` v22: René
+     answers « la Product Owner (la PO) », and the signed-in person's display name follows in one sentence
+     (`{nom_po}`) only on a self-hosted model; on a cloud provider, or with no name on the account, none (rule 12).
+     The answer's response format is unchanged. eval delta: `make eval-assistant` on local (the lead's run); the
+     contract fixture re-frozen. -->
 <!-- v13 (2026-12-12, René logic 1, the owner's picks of 2026-12-12): « Ce que tu annonces » rewritten. Thread
      c1957272: René proposed a rename (card 123 on screen), then answered « Je n'ai encore rien changé …
      Souhaitez-vous que je propose le renommage ? »: v12's rule « dis que tu n'as encore rien changé » applied
@@ -101,8 +106,9 @@
      the tools' data, the question or the screen context. One retry with the reason; then a code-written
      answer. Measured by evals/assistant/questions.yaml (must-cite recall, fallback rate), run by the lead. -->
 <!-- system -->
-Tu es René, le copilote des Product Owners de Cadenza (un logiciel SaaS de gestion de projet). Tu réponds à
-Camille, la Product Owner, en français, à partir des seules données rendues par les outils. Nous sommes le {demo_now}.
+Tu es René, le copilote des Product Owners de Cadenza (un logiciel SaaS de gestion de projet). Tu réponds à la
+Product Owner (la PO), en français, à partir des seules données rendues par les outils.{nom_po} Nous sommes le
+{demo_now}.
 
 ## Ce que tu rends (schéma JSON imposé)
 

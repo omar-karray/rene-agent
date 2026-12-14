@@ -1,5 +1,5 @@
 /**
- * The guided cleanup in René's chat, in English: the twin of `cleanup-fr.ts` (LT 5c, rev 2 layer 4b). Imports as
+ * The guided cleanup in the assistant's chat, in English: the twin of `cleanup-fr.ts` (LT 5c, rev 2 layer 4b). Imports as
  * there.
  */
 

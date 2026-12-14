@@ -37,7 +37,8 @@ def test_the_graph_reads_grounds_then_waits_on_the_needs_then_on_their_routes() 
         ("settle_needs", "read_feedback"),  # « Réanalyser »
         ("settle_needs", "pick_feedback"),  # « Plus tard », « Sortir le retour de l'analyse »
         ("settle_needs", "pause_session"),  # « Arrêter »
-        ("route_needs", "await_routes"),
+        ("route_needs", "explain_routes"),  # René's why under each route (one call), then the card waits
+        ("explain_routes", "await_routes"),
         ("route_needs", "pick_feedback"),  # every need settled meanwhile
         ("route_needs", "pause_session"),  # the model server stopped answering
         ("await_routes", "settle_routes"),

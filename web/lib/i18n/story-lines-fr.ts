@@ -1,5 +1,5 @@
 /**
- * René's story lines in French (rev 2 layer 4b, conversation map §5.1): the words of `lib/story-lines.ts`, the same as
+ * The assistant's story lines in French (rev 2 layer 4b, conversation map §5.1): the words of `lib/story-lines.ts`, the same as
  * the API's (`assistant/skills/story/lines.py`, the transcript's). Keys only, « vous ». The English twin is
  * `story-lines-en.ts`; both are walked by `lib/story-lines.test.ts`.
  */

@@ -89,7 +89,7 @@ def _card_data(card: StoryCard, existing: bool) -> dict[str, Any]:
     return {
         **story_view(card),
         "existing_draft": existing,
-        "next": "la PO valide, modifie ou rejette ; rien ne part dans Plane sans sa validation",
+        "next": "la PO valide, modifie ou laisse de côté ; rien ne part dans Plane sans sa validation",
         # A waiting draft handed back: code's line under the card offers another; her « oui » drafts it.
         **(
             {"autre": "si la PO en veut une autre pour cette demande : draft_story avec autre=true"}

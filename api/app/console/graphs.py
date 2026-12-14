@@ -28,6 +28,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.analysis.graphs import pipeline as analysis
+from app.analysis.guided import graph as guided
 from app.analysis.need_reader import kind_rows
 from app.assistant.graph.build import GRAPH as ASSISTANT_GRAPH
 from app.bench.sets import generate as questiongen
@@ -95,6 +96,13 @@ GRAPHS: Mapping[str, tuple[CompiledStateGraph[Any, Any, Any, Any], str]] = {
         bug_sheet.GRAPH,
         "Draft a bug's sheet from its reporters' exact words, pause for the PO's review, and send it to "
         "Plane only on the PO's click.",
+    ),
+    # Rev 2 (ADR-113, ADR-127): the PO's guided analysis, one feedback at a time in two steps (its needs,
+    # then where each goes), listed so its model steps' prompts are named in the console's call log.
+    guided.GRAPH_NAME: (
+        guided.GRAPH,
+        "The PO's guided analysis: each feedback read and grounded, its needs settled, then a route for each "
+        "need chosen by code and explained by René, each step waiting for the PO.",
     ),
 }
 MAX_RUNS = 200
