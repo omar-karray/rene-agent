@@ -348,20 +348,21 @@ scenarios:
       log_entries: 0
       proposals: {}
 
-  - id: W21-merge-outside-the-skill-refused
+  - id: W21-merge-asked-in-another-skill-proposed
     about: >-
-      Outside « Organiser les demandes » René has no merge tool: the ask gets a word, not a proposal (René never
-      suggests the skill either); nothing is written.
+      A merge asked while another skill is on (the stories one) gets René's merge card all the same: no skill
+      fences an ask (ADR-127 rule 2, the owner's word 2026-12-14: « never rigidity like that »). The card waits for
+      the PO; nothing is written until they apply it.
     bind:  # live: a merge the PO could mean: the request of the same theme closest in meaning (ADR-100)
       REQ-35: {request: {kind: feature, ranked: true, story: false, po_priority: false, beside: REQ-34, nearest: REQ-34}}
     steps:
       - po: Fusionne REQ-35 dans REQ-34
         expect_tool: propose_merge
-        expect_refusal: skill
+        expect_proposal: {target: REQ-35, into: REQ-34}
     end:
       shown: {REQ-34: Export PDF du Gantt, REQ-35: Import des tâches depuis Jira}
       log_entries: 0
-      proposals: {}
+      proposals: {1: waiting}
 
   - id: W22-priority-proposed
     about: >-

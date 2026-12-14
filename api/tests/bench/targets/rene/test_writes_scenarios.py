@@ -271,12 +271,10 @@ def test_a_skill_step_s_message_starts_that_skill_by_its_command() -> None:
             started = command_in(step.po)
             assert (None if started is None else started.name) == step.skill, scenario.id
             if step.expect_tool in ("propose_merge", "propose_move", "propose_delete"):
-                # these tools are bound inside « Organiser les demandes » only: a step outside it is refused
-                inside = any(
-                    isinstance(s, Po) and s.skill == "organiser"
-                    for s in scenario.steps[: scenario.steps.index(step) + 1]
-                )
-                assert inside or step.expect_refusal == "skill", scenario.id
+                # these tools are bound inside « Organiser les demandes » only; asked outside it, the action loads
+                # the skill (`skills/switch.skill_to_load`, its `loads_on`): no step is fenced by another skill
+                # (ADR-127 rule 2, W21)
+                assert step.expect_refusal != "skill", scenario.id
 
 
 def test_the_layer_covers_what_the_plan_asks() -> None:
@@ -298,7 +296,7 @@ def test_the_layer_covers_what_the_plan_asks() -> None:
     tools = {st.expect_tool for st in steps if isinstance(st, Po)}
     assert {"propose_merge", "propose_move", "propose_delete", "propose_priority"} <= tools
     assert any(isinstance(st, Po) and st.skill == "organiser" for st in steps)
-    assert {"skill", "has_story"} <= {st.expect_refusal for st in steps if isinstance(st, Po)}
+    assert "has_story" in {st.expect_refusal for st in steps if isinstance(st, Po)}
     # TC.37: « Analyser les retours » started by command; each step code runs, and a question in between
     guided = {st.expect_guided for st in steps if isinstance(st, Po)}
     assert {"open", "apply", "reject", "skip", "stop", "resume", "none"} <= guided
