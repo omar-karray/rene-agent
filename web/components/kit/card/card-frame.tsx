@@ -25,8 +25,9 @@ export const CARD_LOOK: Record<CardLook, { frame: string; band: string; line: st
 };
 
 const FRAME = "flex flex-col overflow-hidden rounded-lg text-sm";
-const HEAD = "flex items-start justify-between gap-2 border-b px-3 py-2";
-const BODY = "flex flex-col gap-3 p-3";
+// A card with nothing in its body (a decided card compacted to its head) shows its head alone, with no empty band.
+const HEAD = "flex items-start justify-between gap-2 border-b px-3 py-2 [&:has(+:empty)]:border-b-0";
+const BODY = "flex flex-col gap-3 p-3 empty:hidden";
 const FOOT = "border-t px-3 py-1.5";
 
 export function CardFrame({

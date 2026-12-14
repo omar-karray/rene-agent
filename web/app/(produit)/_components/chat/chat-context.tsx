@@ -86,6 +86,8 @@ type ChatApi = {
   /** What the PO did elsewhere, René's « after » lines heard live (rev 2 layer 2, L7.2), newest last. */
   heard: readonly Heard[];
   dismissHeard: (id: number) => void;
+  /** The heard lines the PO hid in this conversation (the ✕ of « Pendant ce temps », René logic 2). */
+  dismissedHeard: ReadonlySet<number>;
   page: Page;
   /** What the PO has open on the page (a feedback, a theme, a request, a story), sent with each message. */
   selection: Selection | null;
@@ -252,7 +254,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   const onEvent = useCallback(
     (event: AssistantEvent) => {
       syncHistory(event); // the title and the list follow the thread
-      // René's code changed the skill (or stayed in a pinned one): the chip and the header follow now, not at the end.
+      // René's code changed the skill: the chip and the header follow now, not at the end (no line, ADR-127 (1)).
       if (event.type === "skill") void followSkill(event);
       // A guided step reads a feedback: its panel waits on it (`GUIDED_READING_KEY`), then shows what René read and
       // where its needs went once the step answers.
@@ -279,7 +281,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   const onNotice = useCallback(() => {
     if (readPrefs().mode !== "open") setUnread(true);
   }, []);
-  const { notices, dismiss: dismissNotice, heard, dismissHeard } = useRunNotices(assistant.threadId, onNotice);
+  const { notices, dismiss: dismissNotice, heard, dismissHeard, dismissedHeard } = useRunNotices(assistant.threadId, onNotice);
 
   // Focus follows the PO's own moves (not a reload): the composer when opened, the pill when reduced.
   const focusNext = useRef<ChatMode | null>(null);
@@ -386,6 +388,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       dismissNotice,
       heard,
       dismissHeard,
+      dismissedHeard,
       page,
       selection,
       setSelection,
@@ -411,6 +414,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       dismissNotice,
       heard,
       dismissHeard,
+      dismissedHeard,
       page,
       selection,
       announcement,
@@ -438,13 +442,17 @@ export function ChatDockSpace({ children }: { children: ReactNode }) {
 }
 
 /**
- * Tells the assistant what the PO opened last on this page (a feedback, a theme or a request in the sheet, a story
- * in the editor). It stays the context once the sheet is closed, until another one is opened, the page changes or
- * the PO dismisses it in the window. Outside the product layout it does nothing.
+ * Tells the assistant what the PO has open on this page (a feedback, a theme or a request in the sheet, a story in the
+ * editor): « À l'écran », and the subject the chat follows (ADR-127 (2), `useFollowScreen`). It is the open object
+ * only (René logic 2): closing its panel, or opening another object in it, clears it, unless another object took its
+ * place already; the page changing, or the PO's ✕ in the window, clears it too. Outside the product layout it does
+ * nothing.
  */
 export function useChatSelection(type: RecordType, id: number | null): void {
   const setSelection = useChat()?.setSelection;
   useEffect(() => {
-    if (setSelection && id !== null) setSelection({ type, id });
+    if (!setSelection || id === null) return;
+    setSelection({ type, id });
+    return () => setSelection((current) => (current?.type === type && current.id === id ? null : current));
   }, [setSelection, type, id]);
 }

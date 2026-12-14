@@ -387,7 +387,9 @@ export function FeedbackSheetProvider({ children }: { children: ReactNode }) {
             showCloseButton={false}
             // René's window, the rows that open the panel and links stay usable beside it: their clicks are their own.
             onPointerDownOutside={(e) => (downInChat.current || isTrigger(e.target) || isLink(e.target)) && e.preventDefault()}
-            onFocusOutside={(e) => (inChat(e.target) || isTrigger(e.target) || isLink(e.target)) && e.preventDefault()}
+            // Focus leaving is never the PO's click (a menu, a dialog, René's window taking it): only a click closes
+            // the panel (ADR-127 rule 4).
+            onFocusOutside={(e) => e.preventDefault()}
             // Esc in René's window is his; in a field the PO is editing (R5), it leaves the field, not the panel.
             onEscapeKeyDown={(e) => (inChat(document.activeElement) || isEditing(document.activeElement)) && e.preventDefault()}
             onCloseAutoFocus={(e) => {

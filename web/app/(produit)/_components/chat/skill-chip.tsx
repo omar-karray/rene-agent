@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronDown, LogOut, Pin, PinOff } from "lucide-react";
+import { ChevronDown, LogOut } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -24,8 +24,8 @@ import { focusKey } from "./subject-bar";
 
 /*
  * The skill chip (rev 2 layer 5, plan L6.1), beside the model chip under the composer: the thread's skill, one click to
- * choose another (`POST …/skill`), a pin to keep it (`PATCH …/skill`), « Quitter » (`DELETE …/skill`; the routes are
- * `lib/skill-switch.ts`). It replaces the banner that sat above the composer. The rules (states, words, the calm line)
+ * choose another (`POST …/skill`), « Quitter » (`DELETE …/skill`; the routes are `lib/skill-switch.ts`). No pin
+ * (ADR-127 (2), René logic 2). It replaces the banner that sat above the composer. The rules (states, words, the calm line)
  * are `lib/skill-chip.ts`. A change René's code makes in a turn reaches it through the stream (`chat-context.tsx`).
  * Neutral ink: the skill is a method René follows; violet stays for what the model writes.
  */
@@ -34,7 +34,6 @@ export type SkillChipModel = {
   view: SkillChipView;
   current: string | null;
   choose: (name: string) => void;
-  pin: (pinned: boolean) => void;
   leave: () => void;
 };
 
@@ -42,7 +41,7 @@ function errorKind(e: unknown): SkillErrorKind {
   return skillErrorKind(e instanceof ApiError ? e.status : null);
 }
 
-/** The chip's state: the thread's focus (the subject bar's query), the skills' list, and the three changes. */
+/** The chip's state: the thread's focus (the subject bar's query), the skills' list, and the two changes. */
 export function useSkillChip(assistant: Assistant, t: Dictionary): SkillChipModel {
   const { threadId, running, ensureThread } = assistant;
   const queryClient = useQueryClient();
@@ -73,16 +72,11 @@ export function useSkillChip(assistant: Assistant, t: Dictionary): SkillChipMode
     mutationFn: async (id: string) => ({ id, next: await assistantApi.leaveSkill(id) }),
     ...handlers,
   });
-  const pin = useMutation({
-    mutationFn: async ({ id, pinned }: { id: string; pinned: boolean }) => ({ id, next: await assistantApi.pinSkill(id, pinned) }),
-    ...handlers,
-  });
 
-  const pending: SkillPending = start.isPending ? "start" : leave.isPending ? "leave" : pin.isPending ? "pin" : null;
+  const pending: SkillPending = start.isPending ? "start" : leave.isPending ? "leave" : null;
   const view = skillChip(
     {
       skill,
-      pinned: read?.pinned === true,
       running,
       pending,
       skills: skills.isError ? "failed" : skills.isPending ? "loading" : skills.data,
@@ -96,9 +90,6 @@ export function useSkillChip(assistant: Assistant, t: Dictionary): SkillChipMode
     choose: (name) => {
       if (view.locked === null && choiceOf(skill, name)) start.mutate(name);
     },
-    pin: (pinned) => {
-      if (view.canPin && threadId !== null) pin.mutate({ id: threadId, pinned });
-    },
     leave: () => {
       if (view.canLeave && threadId !== null) leave.mutate(threadId);
     },
@@ -107,9 +98,8 @@ export function useSkillChip(assistant: Assistant, t: Dictionary): SkillChipMode
 
 /**
  * « Compétence ▾ » with no skill (muted, a ring: an offer, not a state), « Analyser les retours ▾ » with one, each
- * after its icon (`skill-icons.ts`), a pin icon before it when pinned; only the icons and the chevron when the composer
- * is narrow. The menu lists the skills (the current one checked), then Épingler / Désépingler and « Quitter », then one line on what a skill
- * does. While a turn runs it still opens, its choices closed with the reason on top.
+ * after its icon (`skill-icons.ts`); only the icon and the chevron when the composer is narrow. The menu lists the skills
+ * (the current one checked), then « Quitter », then one line on what a skill does. While a turn runs it still opens, its choices closed with the reason on top.
  */
 export function SkillChip({ chip, t }: { chip: SkillChipModel; t: Dictionary }) {
   const w = t.chat.skillChip;
@@ -131,7 +121,6 @@ export function SkillChip({ chip, t }: { chip: SkillChipModel; t: Dictionary }) 
               : "bg-muted font-medium text-foreground ring-border hover:bg-foreground/10 data-[state=open]:bg-foreground/10",
           )}
         >
-          {view.pinned && <Pin className="size-3 shrink-0" aria-hidden />}
           <SkillIcon name={chip.current} className="size-3 shrink-0" />
           <span className={cn("truncate", COMPACT_WORDS)} lang={title ? "fr" : undefined}>
             {view.label}
@@ -173,13 +162,6 @@ export function SkillChip({ chip, t }: { chip: SkillChipModel; t: Dictionary }) 
         {title && (
           <>
             <DropdownMenuSeparator />
-            <DropdownMenuItem disabled={!view.canPin} onSelect={() => chip.pin(!view.pinned)} className="items-start">
-              {view.pinned ? <PinOff className="mt-0.5" aria-hidden /> : <Pin className="mt-0.5" aria-hidden />}
-              <span className="flex min-w-0 flex-col gap-0.5">
-                <span>{view.pinned ? w.unpin : w.pin}</span>
-                <span className="text-[11px] leading-snug text-muted-foreground">{w.pinHint}</span>
-              </span>
-            </DropdownMenuItem>
             <DropdownMenuItem disabled={!view.canLeave} onSelect={chip.leave} aria-label={w.leaveLabel(title)}>
               <LogOut aria-hidden />
               {w.leave}

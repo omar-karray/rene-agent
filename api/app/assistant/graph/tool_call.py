@@ -71,7 +71,7 @@ async def tool_call(state: AssistantState, runtime: Context) -> AssistantState:
     offered: int | None = None  # René's draft offer, recorded by code (owner rule C)
     # The same read again in this turn: a short note, not a second copy (ADR-072), since a model may re-read
     # the same objects several times at a high token cost. Its data is still in the view, whole or abridged.
-    repeated = read_before(state, tool, args, ctx.toolset, results_limit(state, ctx.budget.results))
+    repeated = read_before(state, tool, args, ctx.toolset, *results_room(state, ctx.budget.results))
     try:
         result = repeated if repeated is not None else await tool.run(args, env)
     except ToolError as e:
@@ -150,23 +150,35 @@ def _after_code(state: AssistantState, call: Mapping[str, Any], error: str | Non
     return {"next": "agent", "intent": intent}
 
 
-def results_limit(state: AssistantState, budget: int) -> int:
+def results_room(state: AssistantState, budget: int) -> tuple[int, int | None]:
     """The tokens this turn's results were held to in the agent's last view (its window may leave less than
-    the results `budget`): what `read_before` reads the forms with. The budget before any agent call."""
+    the results `budget`), and the window's room for them when it shortened the newest: what `read_before`
+    reads the forms with. The budget, and no window, before any agent call."""
     views = [r for r in state.get("budget_log", []) if r.get("call") == "agent"]
-    limit = views[-1].get("kept", {}).get("results_limit") if views else None
-    return limit if isinstance(limit, int) else budget
+    kept = views[-1].get("kept", {}) if views else {}
+    limit, ceiling = kept.get("results_limit"), kept.get("results_ceiling")
+    return (limit if isinstance(limit, int) else budget), (ceiling if isinstance(ceiling, int) else None)
 
 
 ALREADY_READ = (
     "{keys} : déjà lu dans ce message avec les mêmes arguments, ses données sont plus haut{how} ; "
     "réponds avec elles, sans le relire"
 )
-HOW_SENT: dict[Level, str] = {"whole": "", "abridged": f" ({ABRIDGED_NOTE})", "keys": ""}
+HOW_SENT: dict[Level, str] = {
+    "whole": "",
+    "abridged": f" ({ABRIDGED_NOTE})",
+    "keys": "",
+    "cut": " (coupé à ses premières lignes pour la fenêtre du modèle : relis les autres par morceaux)",
+}
 
 
 def read_before(
-    state: AssistantState, tool: Tool, args: BaseModel, toolset: ToolSet, limit: int
+    state: AssistantState,
+    tool: Tool,
+    args: BaseModel,
+    toolset: ToolSet,
+    limit: int,
+    ceiling: int | None = None,
 ) -> ToolResult | None:
     """A note instead of a second read (ADR-072): when this call is the set's reader (`get_object`,
     `get_items`) with the same arguments as a read of this turn (the prefetch's included) that succeeded and
@@ -177,7 +189,7 @@ def read_before(
     calls = {c["id"]: c for m in turn if isinstance(m, AIMessage) for c in m.tool_calls}
     results = [m for m in turn if isinstance(m, ToolMessage)]
     wanted = args.model_dump()
-    for result, level in zip(results, levels(results, limit), strict=True):
+    for result, level in zip(results, levels(results, limit, ceiling), strict=True):
         call = calls.get(result.tool_call_id)
         data = data_of(result)
         if call is None or call["name"] != tool.name or "erreur" in data or level == "keys":

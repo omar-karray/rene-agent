@@ -13,7 +13,7 @@ import {
 } from "react";
 import { usePathname } from "next/navigation";
 import type { ChatEntry, ChatState } from "@/lib/assistant";
-import { turnClosed, withoutRepeats } from "@/lib/chat-view";
+import { turnClosed } from "@/lib/chat-view";
 import type { Heard } from "@/lib/heard";
 import {
   EMPTY_QUEUE,
@@ -70,18 +70,15 @@ const ItemContext = createContext<ItemApi | null>(null);
 function queueIds(entries: readonly ChatEntry[], turns: ReadonlySet<number>, holding: number | null = null): string[] {
   const ids: string[] = [];
   const count = new Map<string, number>();
-  for (const e of withoutRepeats(entries)) { // a line a card already says is not drawn: never waited for
+  for (const e of entries) {
     if (!turns.has(e.turn)) continue;
     if (e.kind === "tool") {
       if (e.turn !== holding && (e.story_id !== undefined || e.proposal_id != null || e.preview)) ids.push(cardId(e.id));
       continue;
     }
+    // a skill change says nothing (ADR-127 (1)); a kept « after » line was written when it was heard live
     const kind = e.kind === "answer" && e.guided ? "guided" : e.kind;
-    if (kind !== "guided" && kind !== "skill" && kind !== "after") continue;
-    if (e.kind === "after") {
-      ids.push(afterId(e.heard.id));
-      continue;
-    }
+    if (kind !== "guided") continue;
     const n = count.get(`${kind}-${e.turn}`) ?? 0;
     count.set(`${kind}-${e.turn}`, n + 1);
     ids.push(`${kind}-${e.turn}-${n}`);
@@ -91,9 +88,8 @@ function queueIds(entries: readonly ChatEntry[], turns: ReadonlySet<number>, hol
 
 /** The id of an entry of the thread in the queue (`Entry`'s wrapper reads it): null for what René does not write. */
 export function entryId(entry: ChatEntry, entries: readonly ChatEntry[]): string | null {
-  if (entry.kind === "after") return afterId(entry.heard.id);
   const kind = entry.kind === "answer" && entry.guided ? "guided" : entry.kind;
-  if (kind !== "guided" && kind !== "skill") return null;
+  if (kind !== "guided") return null;
   let n = 0;
   for (const e of entries) {
     if (e === entry) break;
@@ -106,7 +102,7 @@ export const cardId = (toolId: string) => `card-${toolId}`;
 export const afterId = (heardId: number) => `after-${heardId}`;
 
 /**
- * The thread's queue: the entries that arrive live in a turn (a guided step, a switch line, a card under a tool call)
+ * The thread's queue: the entries that arrive live in a turn (a guided step, a card under a tool call)
  * and the « after » lines heard live, written in order at `rate`. It waits while a free answer streams (`paused`), and
  * shows everything whole at once when the PO moves on: a new message, another thread, another page.
  */

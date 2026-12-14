@@ -7,13 +7,13 @@ import { useT } from "@/components/locale";
 import { ActionRow } from "@/components/kit/card/action-row";
 import { Note } from "@/components/kit/card/note";
 import { InfoChip } from "@/components/kit/info-chip";
+import { VoiceRule } from "@/components/kit/card/voice-rule";
 import { Button } from "@/components/ui/button";
 import { ApiError, api } from "@/lib/api";
 import { invalidateAfterWrite } from "@/lib/changes";
 import { formatKey } from "@/lib/keys";
 import type { StoryView, UserStory } from "@/lib/product";
 import {
-  appliedText,
   cardState,
   editedStory,
   fieldLines,
@@ -38,7 +38,10 @@ import { AtEnd, Typed, useTypingHold, useWriting, useWritten } from "./typing";
  *
  * The card keeps no row of its own: where it stands is read from the story now (`cardState`), so a reload shows it
  * applied, still to decide, or past. « Ignorer » leaves the story as it is; it lasts for the page. The kit's card
- * (`ChatCard`): waiting, an outline card with Appliquer · Ignorer in its footer band; decided, head and body only.
+ * (`ChatCard`): waiting, an outline card with Appliquer · Ignorer in its footer band; decided, it compacts to its head
+ * (its state chip) and « Annuler » while a deletion can be undone. What the click did is René's reaction in the thread,
+ * below (René logic 2): the story's own event for Appliquer and Annuler (`chat-view.ts` `splitHeard`), code's line
+ * under the card for Ignorer, which the server does not record.
  *
  * `raw`: the chip's `story_proposal` as the API sent it; a malformed one shows nothing.
  */
@@ -95,9 +98,11 @@ function ProposalOnStory({ proposal }: { proposal: StoryProposal }) {
   const status = ignored && state === "waiting" ? "rejected" : state;
   const answerable = status === "waiting" && now !== null && !restored;
 
+  const open = answerable && !ignored;
   return (
+    <>
     <ChatCard
-      kind={answerable && !ignored ? "draft" : "decided"}
+      kind={open ? "draft" : "decided"}
       head={
         <>
           <h3 className="flex min-w-0 flex-wrap items-baseline gap-x-2 font-semibold">
@@ -134,7 +139,7 @@ function ProposalOnStory({ proposal }: { proposal: StoryProposal }) {
         )
       }
     >
-      {proposal.kind === "edit" && proposal.before && proposal.after && (
+      {open && proposal.kind === "edit" && proposal.before && proposal.after && (
         <EditDiff before={proposal.before} after={proposal.after} fields={proposal.changed ?? []} />
       )}
 
@@ -144,22 +149,25 @@ function ProposalOnStory({ proposal }: { proposal: StoryProposal }) {
         </AtEnd>
       )}
 
-      {restored && <p className="text-xs text-muted-foreground">{w.restored(key)}</p>}
-      {!restored && status === "applied" && (
-        <div className="flex flex-wrap items-center gap-2">
-          <p className="text-xs text-ok">{appliedText(proposal, w)}</p>
-          {proposal.kind === "delete" && now !== null && (
-            <Button size="xs" variant="outline" disabled={undo.isPending} onClick={() => undo.mutate()}>
-              <Undo2 aria-hidden />
-              {undo.isPending ? w.undoing : w.undo}
-            </Button>
-          )}
+      {!restored && status === "applied" && proposal.kind === "delete" && now !== null && (
+        <div className="flex justify-end">
+          <Button size="xs" variant="outline" disabled={undo.isPending} onClick={() => undo.mutate()}>
+            <Undo2 aria-hidden />
+            {undo.isPending ? w.undoing : w.undo}
+          </Button>
         </div>
       )}
       {status === "stale" && <p className="text-xs text-muted-foreground">{w.stale}</p>}
       {apply.isError && <ErrorNote error={apply.error} byStatus={{ 409: w.stale }} />}
       {undo.isError && <ErrorNote error={undo.error} />}
     </ChatCard>
+    {/* « Ignorer »: no event to hear, code's line here, under the card (René logic 2) */}
+    {ignored && state === "waiting" && (
+      <VoiceRule className="text-sm leading-relaxed">
+        <p role="status">{t.chat.organise.ignored}</p>
+      </VoiceRule>
+    )}
+    </>
   );
 }
 

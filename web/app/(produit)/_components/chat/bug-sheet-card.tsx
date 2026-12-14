@@ -7,18 +7,11 @@ import { useT } from "@/components/locale";
 import { ActionRow, type MenuAction } from "@/components/kit/card/action-row";
 import { Note } from "@/components/kit/card/note";
 import { InfoChip } from "@/components/kit/info-chip";
-import { ReneSent } from "@/components/kit/rene-mark";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/lib/api";
-import {
-  askedToSendLine,
-  fixedLine,
-  reopenedLine,
-  sentLine,
-  type BugWords,
-} from "@/lib/bug-lines";
+import { askedToSendLine, fixedLine, reopenedLine, type BugWords } from "@/lib/bug-lines";
 import {
   cleanEdit,
   editValid,
@@ -44,41 +37,19 @@ import { AtEnd, Typed, useTypingHold, useWriting, useWritten } from "./typing";
 
 const at = (...path: number[]) => path.map((n) => String(n).padStart(3, "0")).join(".");
 
-/** What the PO last did on the card, for the line under it (written in the locale shown, at render). */
-type Done =
-  | { kind: "resume"; action: SheetAction; outcome: SheetOutcome }
-  | { kind: "retry"; outcome: SheetOutcome }
-  | { kind: "delete" }
-  | { kind: "restore" };
-
-/** The line after an action, and its tone: sent is good news, a failed send a calm warning, the rest plain. */
-function doneLine(w: BugWords, request: string, done: Done): { text: string; tone: "ok" | "warn" | "plain" } {
-  if (done.kind === "delete") return { text: w.deleted(request), tone: "plain" };
-  if (done.kind === "restore") return { text: w.restored(request), tone: "plain" };
-  const { outcome } = done;
-  if (outcome.push_error) return { text: w.sendFailed(request), tone: "warn" };
-  if (outcome.status === "pushed")
-    return { text: sentLine(w, request, outcome.plane_ref ?? null, outcome.priority ?? null), tone: "ok" };
-  if (done.kind === "retry") return { text: w.sendFailed(request), tone: "warn" };
-  if (done.action === "reject") return { text: w.rejected(request), tone: "plain" };
-  if (done.action === "edit") return { text: w.edited(request), tone: "plain" };
-  if (done.action === "regenerate") return { text: w.regenerated(request), tone: "plain" };
-  return { text: w.ready(request), tone: "plain" };
-}
-
-/** The line a sheet's stored state says, when the PO did nothing on this card: its send, its life in Plane. */
-function stateLine(w: BugWords, request: string, view: SheetView): { text: string; tone: "ok" | "warn" | "plain" } | null {
-  if (view.deleted_at) return { text: w.deleted(request), tone: "plain" };
-  if (view.status === "approved" && view.push_error) return { text: w.sendFailed(request), tone: "warn" };
-  if (view.status === "rejected") return { text: w.rejected(request), tone: "plain" };
+/**
+ * The sheet's life in Plane, when it has news of its own (fixed, reopened): a state, not the outcome of a click. What
+ * the PO's click did (sent, rejected, deleted, back) is René's reaction in the thread, below the card (René logic 2).
+ */
+function lifeLine(w: BugWords, request: string, view: SheetView): { text: string; tone: "ok" | "warn" } | null {
+  if (view.deleted_at) return null;
   const life = view.life;
   if (life?.stage === "fixed") return { text: fixedLine(w, request, view.plane_ref ?? null, life.accounts), tone: "ok" };
   if (life?.stage === "reopened") return { text: reopenedLine(w, request, life.new_reports), tone: "warn" };
-  if (view.status === "pushed") return { text: sentLine(w, request, view.plane_ref ?? null, null), tone: "ok" };
   return null;
 }
 
-const TONES = { ok: "text-ok", warn: "text-warn", plain: "text-muted-foreground" } as const;
+const TONES = { ok: "text-ok", warn: "text-warn" } as const;
 
 /**
  * A bug's sheet René drafted (`draft_bug_sheet`, rev 2 layer 4b), read from `GET /bugs/sheets/{id}` and shown whole,
@@ -87,8 +58,9 @@ const TONES = { ok: "text-ok", warn: "text-warn", plain: "text-muted-foreground"
  * the footer band (`ActionRow`): « Valider et envoyer dans Plane », the only high-contrast one, resumes the graph's
  * interrupt, the only path to Plane (AGENTS.md rule 4); « Modifier » edits the texts and step actions in place (the
  * customers' quotes stay as they are), and the sheet waits again; « Régénérer », « Rejeter » and « Supprimer » behind
- * « Autres choix », each with what it does. Decided, sent or deleted: head and body only, its line last with the one
- * answer it still offers (« Réessayer l'envoi », « Supprimer », « Annuler »).
+ * « Autres choix », each with what it does. Decided, sent or deleted, it compacts: its head, its chips and the one
+ * answer it still offers (« Réessayer l'envoi », « Supprimer », « Annuler »); what the click did is René's reaction in
+ * the thread, below (René logic 2), never a line inside the card.
  */
 export function BugSheetCard({ sheetId }: { sheetId: number }) {
   const t = useT();
@@ -98,7 +70,6 @@ export function BugSheetCard({ sheetId }: { sheetId: number }) {
   const queryKey = ["bug-sheet", sheetId];
   const sheet = useQuery({ queryKey, queryFn: () => api.bugSheet(sheetId), retry: false });
   const [editing, setEditing] = useState<SheetEdit | null>(null);
-  const [done, setDone] = useState<Done | null>(null);
 
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey }); // the facts, the preview, the life
@@ -109,10 +80,9 @@ export function BugSheetCard({ sheetId }: { sheetId: number }) {
   const decide = useMutation({
     mutationFn: ({ action, edit }: { action: SheetAction; edit?: SheetEdit }) =>
       api.resumeBugSheet(sheetId, action, edit),
-    onSuccess: (outcome, { action }) => {
+    onSuccess: (outcome) => {
       onOutcome(outcome);
       setEditing(null);
-      setDone({ kind: "resume", action, outcome });
       refresh();
     },
   });
@@ -120,7 +90,6 @@ export function BugSheetCard({ sheetId }: { sheetId: number }) {
     mutationFn: () => api.retryBugSheetSend(sheetId),
     onSuccess: (outcome) => {
       onOutcome(outcome);
-      setDone({ kind: "retry", outcome });
       refresh();
     },
   });
@@ -128,7 +97,6 @@ export function BugSheetCard({ sheetId }: { sheetId: number }) {
     mutationFn: () => api.deleteBugSheet(sheetId),
     onSuccess: (deletion) => {
       queryClient.setQueryData<SheetView>(queryKey, (view) => (view ? { ...view, deleted_at: deletion.deleted_at } : view));
-      setDone({ kind: "delete" });
       refresh();
     },
   });
@@ -136,7 +104,6 @@ export function BugSheetCard({ sheetId }: { sheetId: number }) {
     mutationFn: () => api.restoreBugSheet(sheetId),
     onSuccess: () => {
       queryClient.setQueryData<SheetView>(queryKey, (view) => (view ? { ...view, deleted_at: null } : view));
-      setDone({ kind: "restore" });
       refresh();
     },
   });
@@ -159,7 +126,7 @@ export function BugSheetCard({ sheetId }: { sheetId: number }) {
   const busy = decide.isPending || retry.isPending || remove.isPending || restore.isPending;
   const pushFailed = status === "approved" && Boolean(view.push_error) && !deleted;
   const deletable = (status === "draft" || status === "rejected") && !deleted;
-  const line = done ? doneLine(w, request, done) : stateLine(w, request, view);
+  const line = lifeLine(w, request, view);
   const accounts = body.accounts.flatMap((key) => {
     const ref = parseKey(key);
     return ref ? [ref] : [];
@@ -168,6 +135,7 @@ export function BugSheetCard({ sheetId }: { sheetId: number }) {
   const error = decide.error ?? retry.error ?? remove.error ?? restore.error;
 
   const answerable = waiting && !deleted && !editing;
+  const whole = (waiting && !deleted) || editing !== null; // decided, sent or deleted: the card compacts
   // A decided sheet's one answer left, beside its line: a failed send tried again, a rejected one deleted, a deleted one back.
   const after = pushFailed ? (
     <Button size="xs" variant="outline" disabled={busy || !written} onClick={() => retry.mutate()}>
@@ -256,7 +224,7 @@ export function BugSheetCard({ sheetId }: { sheetId: number }) {
           onCancel={() => setEditing(null)}
           onSave={() => decide.mutate({ action: "edit", edit: cleanEdit(editing) })}
         />
-      ) : (
+      ) : whole && (
         <AiBlock className="flex flex-col gap-3">
           <Field label={c.fields.impact} at={1}>
             <Typed at={at(1, 1)} text={body.impact} />
@@ -292,7 +260,7 @@ export function BugSheetCard({ sheetId }: { sheetId: number }) {
         </AiBlock>
       )}
 
-      {accounts.length > 0 && (
+      {whole && accounts.length > 0 && (
         <section className="flex flex-wrap items-center gap-2">
           <h4 className="text-xs font-medium text-muted-foreground">{c.fields.accounts}</h4>
           <span className="flex flex-wrap gap-1">
@@ -302,10 +270,12 @@ export function BugSheetCard({ sheetId }: { sheetId: number }) {
           </span>
         </section>
       )}
-      <section className="flex flex-wrap items-center gap-2">
-        <h4 className="text-xs font-medium text-muted-foreground">{c.fields.evidence}</h4>
-        <FeedbackRefs ids={body.evidence_ids} />
-      </section>
+      {whole && (
+        <section className="flex flex-wrap items-center gap-2">
+          <h4 className="text-xs font-medium text-muted-foreground">{c.fields.evidence}</h4>
+          <FeedbackRefs ids={body.evidence_ids} />
+        </section>
+      )}
 
       {answerable && (
         <AtEnd>
@@ -315,11 +285,7 @@ export function BugSheetCard({ sheetId }: { sheetId: number }) {
       {(line || after) && (
         <div className="flex flex-wrap items-center gap-2">
           {line && (
-            <p className={cn("flex items-center gap-1.5 text-xs", TONES[line.tone])}>
-              {/* the sent nod, once, when the PO's click just sent the sheet to Plane (the sealed `extra-sent`) */}
-              {done !== null && line.tone === "ok" && <ReneSent />}
-              {line.text}
-            </p>
+            <p className={cn("flex items-center gap-1.5 text-xs", TONES[line.tone])}>{line.text}</p>
           )}
           {after && <span className="ml-auto">{after}</span>}
         </div>

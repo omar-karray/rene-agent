@@ -1,5 +1,5 @@
 /**
- * « Analyser les retours » in René's chat, in French (TC.37, rev 2 layer 4a): every line code says of a guided step,
+ * « Analyser les retours » in the assistant's chat, in French (TC.37, rev 2 layer 4a): every line code says of a guided step,
  * copied verbatim from the conversation map §3.10 (the API's transcript, `assistant/guided/lines.py`, copies the same).
  * Code gives the keys and counts; singular and plural follow the count. The English twin is `guided-en.ts`; both are
  * walked by `lib/guided.test.ts`. Its imports name their files whole (`.ts`): `node --test` reads it as it is.
@@ -80,6 +80,7 @@ export const GUIDED_FR = {
     not_editable: "cette proposition n'a pas de titre à modifier.",
   } as Record<string, string>,
   answered: {
+    needEdited: "J'ai pris en compte votre modification du besoin : je vous propose à nouveau où il va.",
     placed: (need: string, request: string) => `C'est fait : le besoin « ${need} » rejoint ${request}.`,
     bug: (need: string, request: string) =>
       `C'est fait : le bug « ${need} » rejoint ${request} ; vous le retrouverez trié par gravité dans Priorisation › Bugs.`,

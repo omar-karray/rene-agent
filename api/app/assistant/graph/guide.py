@@ -13,8 +13,8 @@ next question points at it, and it is citable, with the request a need would joi
 shows is kept (`guided_shown`): a typed « oui » answers that card, and only while it is the session's.
 
 The skill ends with the session (rev 2 L6.3, `end_event`): once its queue went through, or on « Arrêter »,
-the thread leaves « Analyser les retours » and René says so (« Je quitte le mode Analyse. »), unless the PO
-pinned it. The session itself stays where it is: the « Reprendre » button, or `/analyser`, takes it on.
+the thread leaves « Analyser les retours », silently: the composer's chip says it (ADR-127 (1)). The session
+itself stays where it is: the « Reprendre » button, or `/analyser`, takes it on.
 """
 
 from collections.abc import Mapping, Sequence
@@ -29,7 +29,7 @@ from app.assistant.graph.events import say, status, tell_skill
 from app.assistant.graph.state import AssistantState, Context
 from app.assistant.guided.drive import DECISIONS, Driven, drive
 from app.assistant.guided.lines import payload, refs_of, session_note, step_text
-from app.assistant.guided.moves import SKILL, Asked, GuidedButton, Step, step_of
+from app.assistant.guided.moves import SKILL, Asked, GuidedButton, Step, on_subject, step_of
 from app.assistant.guided.port import GuidedSession
 from app.assistant.memory.focus import focus_of, start_turn
 from app.assistant.refs import ObjectRef, Refs, RefType
@@ -58,6 +58,8 @@ def guided_step(state: Mapping[str, Any], toolset: ToolSet) -> Step | None:
         in_skill=skill is not None and skill.name == SKILL,
         asked=None if asked is None else Asked.model_validate(asked),
     )
+    if step is not None and button is None:  # a bare `/analyser` starts on the subject (René logic 2)
+        step = on_subject(step, focus_of(state).primary)
     # rev 2 layer 4b: inside « Organiser les demandes », while a cleanup card is on screen, a typed word
     tidying = (
         skill is not None and skill.name == cleanup_moves.SKILL and state.get("cleanup_shown") is not None
@@ -101,7 +103,7 @@ async def guide(state: AssistantState, runtime: Context) -> AssistantState:
     focus = focus_of(state)
     feedback = [r for r in refs if r.type == "feedback"]
     focus = start_turn(focus, named=feedback) if feedback else focus
-    if (event := end_event(driven)) is not None:  # the skill ends here, unless the PO pinned it (L6.3)
+    if (event := end_event(driven)) is not None:  # the skill ends here (L6.3)
         focus, change = end_skill(focus, event)
         if change is not None:
             said = {**said, "entries": [*said["entries"], await tell_skill(ctx, state["turn"], change)]}

@@ -36,13 +36,12 @@ read recorded with why (`fallback`).
 **The read also loads a skill** (rev 2 L6.2, `skills/switch.py`): a change's read names its action
 (`actions.py`, a closed list), which code keeps only when the objects the PO named or pointed at fit it
 (`actions.fit_action`, else `unclear`; the kept one is what the turn records). When the read holds, the
-one skill that declares that action (`Skill.loads_on`) loads for this turn and the next ones, and René says
-so (« Je passe en mode Analyse. », a `skill` event, code's line). A pinned skill stays: no switch, René says
-he stays, and the turn runs in it with the base proposals (L6.4). `unclear`, a question, a read that does not
-hold: nothing loads. **An analysis opens itself**: once « Analyser les retours » is the turn's skill (loaded
-now or already active), an `analyse` or `reanalyse` read hands the turn to `guide` with the session opened
-on the feedback named (`moves.open_step`), as `/analyser FB-412` would: the route is `guided`, no model
-writes the answer.
+one skill that declares that action (`Skill.loads_on`) loads for this turn and the next ones: a `skill`
+event the composer's chip follows, no line in the thread (ADR-127 (1)). `unclear`, a question, a read that
+does not hold: nothing loads. **An analysis opens itself**: once « Analyser les retours » is the turn's skill
+(loaded now or already active), an `analyse` or `reanalyse` read hands the turn to `guide` with the session
+opened on the feedback named (`moves.open_step`), as `/analyser FB-412` would: the route is `guided`, no
+model writes the answer.
 
 **An acknowledgment confirms by code** (René logic 1, the owner's pick 4, 2026-12-12): the read sees the
 cards of this conversation the PO decided since their last message (`Asked.decided`, by key and outcome,
@@ -72,7 +71,7 @@ from app.assistant.graph.hints import WHAT_IF_NOTE
 from app.assistant.graph.state import PAGE_LABEL, AssistantContext, AssistantState, Context, PageContext
 from app.assistant.graph.story_turn import take_offer
 from app.assistant.guided.moves import SKILL as GUIDED_SKILL
-from app.assistant.guided.moves import Step, open_step
+from app.assistant.guided.moves import Step, on_subject, open_step
 from app.assistant.intent import (
     Asked,
     Reading,
@@ -217,9 +216,9 @@ async def read_intent(state: AssistantState, runtime: Context) -> AssistantState
         reading = await read_by_model(ctx.router, asked)
     named = [ref_of(r) for r in state.get("named", [])]
     reading = _kept(reading, named)
-    focus, change = load_skill(focus_of(state), _to_load(reading, named), subject=_subject(named))
+    focus, change = load_skill(focus_of(state), _to_load(reading, named))
     skill = active_skill({"focus": focus.to_state()}, ctx.toolset)
-    opened = _opened(reading, skill, named)
+    opened = _opened(reading, skill, named, focus.primary)
     # the tools this turn binds, by the read (`binding.SCOPE_BY_KIND`): code's paths call read tools only
     bound = bound_tools(
         ctx.toolset, ctx.writes, skill, scope_of(reading.kind, reading.source, reading.confidence)
@@ -251,7 +250,7 @@ async def read_intent(state: AssistantState, runtime: Context) -> AssistantState
         **({"spent": [*state.get("spent", []), reading.tokens]} if reading.source == "model" else {}),
         **({"budget_log": [*state.get("budget_log", []), *reports]} if reports else {}),
     }
-    if change is not None:  # René's switch, or his stay in the pinned skill: said before his answer
+    if change is not None:  # René's switch: the chip follows it, no line (ADR-127 (1))
         out |= {"focus": focus.to_state(), "entries": [await tell_skill(ctx, state["turn"], change)]}
     if opened is not None:  # `guide` runs the step and answers, by code
         return {**out, "guided": opened.model_dump(mode="json"), "next": "guide"}
@@ -271,7 +270,7 @@ async def _loaded_context(
 ) -> tuple[list[str], Refs]:
     """The context of a skill code loaded this turn (`guide.skill_context`: the analysis's session), so René
     has it in this turn, as `prepare` gives it to a skill already active; nothing when no skill was loaded."""
-    if change is None or change.reason != "auto" or change.pinned:
+    if change is None or change.reason != "auto":
         return [], {}
     return await skill_context(ctx.guided, skill, ctx.cleanup)
 
@@ -298,25 +297,22 @@ def _to_load(reading: Reading, named: Sequence[ObjectRef]) -> Skill | None:
     return skill_to_load(reading.action, reading.holds, [r.type for r in named], SKILLS.values())
 
 
-def _subject(named: Sequence[ObjectRef]) -> str | None:
-    """What a skill's own entry line names (« Je passe en mode Story, pour REQ-12. »): the first object the PO
-    named or pointed at in the message; None when they named none (rev 2 layer 4b)."""
-    return str(named[0]) if named else None
-
-
-def _opened(reading: Reading, skill: Skill | None, named: Sequence[ObjectRef]) -> Step | None:
+def _opened(
+    reading: Reading, skill: Skill | None, named: Sequence[ObjectRef], subject: ObjectRef | None = None
+) -> Step | None:
     """The guided session's opening an analysis read asks (`analyse`, `reanalyse`) on the feedback named,
-    when « Analyser les retours » is the turn's skill and the read holds; None otherwise (pinned in another
-    skill: no switch, René answers in it). Rev 2 layer 4b: the backlog's guided cleanup a `cleanup` read asks
-    (« fais le ménage dans le backlog »), inside « Organiser les demandes », when the PO named no object: on
-    one theme or request, René tidies it with the skill's tools."""
+    when « Analyser les retours » is the turn's skill and the read holds; None otherwise. Rev 2 layer 4b: the
+    backlog's guided cleanup a `cleanup` read asks (« fais le ménage dans le backlog »), inside
+    « Organiser les demandes », when the PO named no object: on one theme or request, René tidies it with
+    the skill's tools."""
     if not reading.holds or skill is None:
         return None
     if reading.action == "cleanup" and skill.name == CLEANUP_SKILL:
         return None if named else cleanup_open()
     if reading.action not in GUIDED_ACTIONS or skill.name != GUIDED_SKILL:
         return None
-    return open_step([int(r.id) for r in named if r.type == "feedback"])
+    # no feedback named: the subject's, when it is one, first (René logic 2, `moves.on_subject`)
+    return on_subject(open_step([int(r.id) for r in named if r.type == "feedback"]), subject)
 
 
 def _code_call(name: str, args: dict[str, Any], *, prefetch: bool = False) -> AssistantState:

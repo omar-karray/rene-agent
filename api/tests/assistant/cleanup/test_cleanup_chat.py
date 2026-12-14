@@ -23,9 +23,8 @@ from app.cleanup import session
 from app.cleanup.graph import CleanupContext
 from app.runtime.guided.steps import BusyWhat
 from tests.assistant.graph.test_tools_per_intent import intent_json
-from tests.assistant.support.chat import STOP, THREAD, Chat
+from tests.assistant.support.chat import THREAD, Chat
 from tests.cleanup.support import World
-from tests.support.fakes import answer_json
 
 
 def run(coroutine: Any) -> Any:
@@ -190,14 +189,14 @@ def test_fais_le_menage_again_while_a_card_waits_shows_the_card_in_course() -> N
     assert chat.told() == ["current", "card"] and chat.on_screen() == card
 
 
-def test_pinned_in_another_skill_no_cleanup_rene_answers_there() -> None:
-    chat = CleanupChat(
-        World(), intent_json("change", action="cleanup"), STOP, STOP, answer_json("Je reste sur le point.")
-    )
-    run(write_skill(chat.context(), THREAD, "point", pinned=True))
+def test_in_another_skill_fais_le_menage_switches_to_organiser_and_opens_the_cleanup() -> None:
+    """No pin holds a skill (ADR-127 (2)): the cleanup asked in « Le point » loads « Organiser »."""
+    chat = CleanupChat(World(), intent_json("change", action="cleanup"))
+    run(write_skill(chat.context(), THREAD, "point"))
     chat.ask("fais le ménage dans le backlog")
-    assert "guided" not in chat.answers()[-1]
-    assert run(session.session_view(chat.world.ctx)).status == "idle"
+    assert "guided" in chat.answers()[-1]
+    assert run(read_focus(chat.saver, THREAD)).skill == "organiser"
+    assert run(session.session_view(chat.world.ctx)).status != "idle"
 
 
 def test_no_session_here_is_said() -> None:

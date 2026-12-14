@@ -51,7 +51,6 @@ def test_the_focus_round_trips_through_plain_json() -> None:
         "primary": {"type": "request", "id": 11},
         "working_set": [{"type": "feedback", "id": 101}, {"type": "feedback", "id": 102}],
         "skill": None,
-        "pinned": False,
         "cards": [
             {"type": "request", "id": 11, "label": "Export Gantt PDF", "facts": {"rank": 1, "rice": 4.2}}
         ],
@@ -60,17 +59,13 @@ def test_the_focus_round_trips_through_plain_json() -> None:
     assert focus_of({}) == Focus() and focus_of({"focus": None}) == Focus()
 
 
-def test_the_pin_goes_with_its_skill_and_a_thread_before_the_pin_reads_unpinned() -> None:
-    """Rev 2 L6.4: the pin is the active skill's; another skill starts unpinned, the same one keeps it, and
-    nothing is pinned outside a skill. A checkpoint written before the pin existed has none."""
-    pinned = Focus(skill="organiser").pinned_to(True)
-    assert pinned.pinned and Focus.from_state(pinned.to_state()) == pinned
-    assert pinned.in_skill("organiser") == pinned
-    assert not pinned.in_skill("analyser").pinned and pinned.in_skill(None) == Focus()
-    assert not Focus().pinned_to(True).pinned  # outside a skill, nothing to pin
-    before_the_pin = {"primary": None, "working_set": [], "skill": "point", "cards": []}
-    assert Focus.from_state(before_the_pin) == Focus(skill="point")
-    assert not Focus.from_state({"skill": None, "pinned": True}).pinned
+def test_a_thread_written_with_a_pin_reads_without_it() -> None:
+    """The pin is gone (ADR-127, René logic 2): a checkpoint that kept one reads as its skill alone, and the
+    focus written back holds no pin."""
+    pinned = {"primary": None, "working_set": [], "skill": "organiser", "pinned": True, "cards": []}
+    focus = Focus.from_state(pinned)
+    assert focus == Focus(skill="organiser") and "pinned" not in focus.to_state()
+    assert focus.in_skill("organiser") is focus and focus.in_skill(None) == Focus()
 
 
 def test_a_module_keeps_its_key_as_its_id() -> None:

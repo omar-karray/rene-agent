@@ -12,7 +12,7 @@ from app.analysis.guided import session
 from app.changes.ops.release import ReleaseArgs
 from app.domain.changes import OperationRefused
 from tests.analysis.support.guided import PRAISE, SMS, TWO, World
-from tests.assistant.guided.test_guided import GuidedChat, chat_on
+from tests.assistant.guided.test_guided import GuidedChat, chat_on, set_subject
 from tests.assistant.support.chat import THREAD
 
 
@@ -169,3 +169,35 @@ def test_a_typed_oui_after_renes_card_replaced_the_sessions_decides_his_and_the_
     assert run(world.ctx.changes.proposal(his.id)).status == "applied"
     assert world.changes_store.tables.later == {need} and chat.step()["view"]["feedback_id"] == 2
     assert chat.step()["story"]["answered"]["outcome"] == "later"  # his card, as the PO decided it
+
+
+# ── René logic 2: `/analyser` on the subject (the owner's thread: the feedback they chose was passed over) ──
+
+
+def test_a_bare_analyse_on_a_feedback_subject_starts_with_it_then_the_queue() -> None:
+    chat = chat_on()  # five new feedback: without the subject, FB-1 would come first
+    set_subject(chat, 5)
+    chat.ask("/analyser")
+    view = chat.step()["view"]
+    assert (view["feedback_id"], view["progress"]["taken"], view["progress"]["total"]) == (5, 1, 5)
+    assert chat.step()["asked"] is None and chat.model.seen == []
+    chat.ask("oui")
+    chat.ask("oui")  # FB-5 holds two needs
+    assert chat.step()["view"]["feedback_id"] == 1  # then the rest of the queue, oldest first
+
+
+def test_a_feedback_subject_is_not_asked_new_or_partial() -> None:
+    world = World(TWO, SMS)
+    run(session.start(world.ctx, named=[1]))
+    world.decide("skip")  # FB-1 partial, FB-2 new: a bare `/analyser` would ask which first
+    chat = GuidedChat(world)
+    set_subject(chat, 2)
+    chat.ask("/analyser")
+    assert chat.step()["asked"] is None and chat.step()["view"]["feedback_id"] == 2
+
+
+def test_a_named_feedback_still_wins_over_the_subject() -> None:
+    chat = chat_on()
+    set_subject(chat, 4)
+    chat.ask("/analyser FB-2")
+    assert chat.step()["view"]["feedback_id"] == 2 and chat.step()["feedback_ids"] == [2]

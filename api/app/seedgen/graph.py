@@ -103,6 +103,9 @@ class SeedgenContext:
     known_texts: TextIndex = field(default_factory=TextIndex)
     known_people: frozenset[str] = frozenset()
     taken_names: frozenset[str] = frozenset()  # company names, `plain` form
+    invented: tuple[
+        str, ...
+    ] = ()  # the company names earlier batches invented, as written (the prompt lists them)
     taken_domains: frozenset[str] = frozenset()
     progress: Progress = field(default_factory=NoProgress)
     started: float = field(default_factory=time.perf_counter)
@@ -193,7 +196,7 @@ async def invent_companies(state: SeedgenState, runtime: Context) -> SeedgenStat
     try:
         result = await ctx.llm.structured(
             CompanyAnswer,
-            companies_messages(ctx.guard, ctx.canon, specs, _instruction(state)),
+            companies_messages(ctx.guard, ctx.canon, specs, _instruction(state), ctx.invented),
             check=companies_check(specs, ctx.taken_names, ctx.taken_domains),
         )
     except LLMOutputError as e:  # no company, no item from one: the others still get written
@@ -484,7 +487,8 @@ def prepare(
     people = [i.author.name for b in earlier for i in b.items] + [
         c.name for b in earlier for a in b.accounts for c in a.contacts
     ]
-    names = [a.name for a in canon.world.accounts] + [a.name for b in earlier for a in b.accounts]
+    invented = list(dict.fromkeys(a.name for b in earlier for a in b.accounts))
+    names = [a.name for a in canon.world.accounts] + invented
     domains = [a.domain for a in canon.world.accounts] + [a.domain for b in earlier for a in b.accounts]
     guard = CanonGuard(canon.corpus)
     return SeedgenContext(
@@ -498,6 +502,7 @@ def prepare(
         known_texts=TextIndex(texts),
         known_people=people_of(canon, people),
         taken_names=frozenset(plain(n) for n in names),
+        invented=tuple(guard.invented(n) for n in invented),
         taken_domains=frozenset(d.lower() for d in domains),
         progress=progress or NoProgress(),
     )

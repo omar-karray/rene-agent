@@ -27,6 +27,9 @@ from app.changes.ops.rename import RenameArgs
 from app.changes.service import Changes, Decision
 from app.domain.changes import Naming, Target
 from tests.assistant.support.chat import STOP, THREAD, Chat
+from tests.assistant.support.proposing import proposing_env
+from tests.assistant.support.turn_tools import refusal
+from tests.assistant.support.turn_tools import run as run_tool
 from tests.assistant.support.world import FakeData, FakeDrafts
 from tests.changes.support.fakes import MemoryChangeStore
 from tests.support.fakes import answer_json, tool_call
@@ -288,3 +291,14 @@ def test_the_other_already_so_refusals_state_their_fact_by_key() -> None:
     assert (
         run(refused(env, "has_story", move, [request])) == REFUSED["has_story"]
     )  # not a fact of « already »
+
+
+def test_a_rename_whose_card_waits_with_the_same_title_is_not_proposed_again() -> None:
+    # René logic 2: the same rename twice while its card waits is one card, said as a fact (ADR-125 (4)).
+    tool_env, _ = proposing_env(Proposals().store, writable={"request": frozenset({34})})
+    asked = {"ref": "REQ-34", "title": "Export complet du Gantt"}
+    first = run_tool("propose_rename", asked, tool_env).proposal_id
+    said = refusal("propose_rename", asked, tool_env)
+    assert f"proposition {first}" in said and "attend déjà" in said
+    other = {"ref": "REQ-34", "title": "Export du planning entier"}
+    assert run_tool("propose_rename", other, tool_env).proposal_id is not None  # another title: its own card

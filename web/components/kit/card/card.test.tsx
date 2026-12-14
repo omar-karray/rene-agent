@@ -47,6 +47,12 @@ test("three looks, each with its head on a band and the body under a hairline", 
   }
 });
 
+test("a card with an empty body is its head alone: the body hides, the head drops its line (René logic 2)", () => {
+  const html = render(<CardFrame look="outline" head="Head">{false}</CardFrame>);
+  assert.match(tag(html, 'data-slot="card-body"'), /empty:hidden/);
+  assert.match(tag(html, 'data-slot="card-head"'), /\[&amp;:has\(\+:empty\)\]:border-b-0/);
+});
+
 test("a footer band at the bottom, on the head's fill, when the card has one", () => {
   const html = render(
     <CardFrame look="outline" head="Head" footer={<span>steps</span>}>

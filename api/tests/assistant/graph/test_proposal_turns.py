@@ -212,3 +212,45 @@ def test_an_ok_with_no_card_decided_goes_the_normal_way() -> None:
     chat.ask("merci")
     (answer,) = chat.answers()
     assert answer["text"] == "Avec plaisir." and answer.get("noted") is None and answer["model"] is not None
+
+
+SECOND = "Export PDF et PNG du Gantt"  # the second rename, of REQ-34 (`test_rename.REQ`)
+
+
+def test_a_typed_oui_is_confirmed_by_code_and_a_second_rename_still_proposes() -> None:
+    """Bench session 230 (set C16B, q10 to q13): a rename, then « oui »; the model answered that « oui » with
+    « Je n'ai encore rien changé… » (the card it decided was not among the cards an acknowledgment confirms),
+    and the next rename imitated it with no tool. The typed « oui » is code's: it decides the card, reads the
+    acknowledgment and confirms it from the change log, no model call; the next rename proposes as the
+    first."""
+    chat = ProposingChat(
+        read("change", "rename"),
+        tool_call("propose_rename", ref="TH-1", title=AFTER),
+        STOP,
+        answer_json(WHY),
+        # turn 2, « oui »: nothing scripted, no model call
+        read("change", "rename"),  # turn 3
+        tool_call("propose_rename", ref="REQ-34", title=SECOND),
+        STOP,
+        answer_json("Ce titre dit ce que les clients demandent."),
+    )
+    turn_one(chat)
+    chat.events.clear()
+    seen = len(chat.model.seen)
+
+    chat.ask("oui")
+    assert len(chat.model.seen) == seen  # code read it, decided the card, confirmed it: no model call
+    (decide,) = [e for e in chat.events if e["type"] == "tool_call"]
+    assert decide["name"] == "decide_proposal" and decide["auto"] is True
+    (noted,) = chat.answers()
+    assert noted["text"] == NOTED and noted["noted"] is True and noted["model"] is None
+    intent = next(e for e in chat.events if e["type"] == "intent")
+    assert (intent["kind"], intent["source"], intent["route"]) == ("acknowledge", "code", "noted")
+
+    chat.events.clear()
+    chat.ask(f"Renomme REQ-34 en « {SECOND} »")
+    assert chat.calls() == ["propose_rename"]
+    history = "\n".join(str(m.content) for m in chat.model.seen[seen + 1])  # the agent's first call
+    assert NOTED in history and "rien changé" not in history
+    (answer,) = chat.answers()
+    assert answer["proposed_line"].startswith("Je vous propose de renommer la demande REQ-34")

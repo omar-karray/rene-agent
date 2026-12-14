@@ -1,7 +1,8 @@
 """The skill's switch by code (rev 2 L6, `app/assistant/skills/switch.py`), pure: which skill a clear action
-loads, the pin that stops the switch, the end event that unloads, the PO's own start, René's lines, and the
-triggers each skill declares in its own `SKILL.md`. The mechanism is generic: a skill that ships nowhere
-(`support/skills.py`) proves it beside the shipped ones."""
+loads, the end event that unloads (kept when the message names the skill's own objects), the PO's own
+start, no line and no pin (ADR-127, René logic 2), and the triggers each skill declares in its own
+`SKILL.md`. The mechanism is generic: a skill that ships nowhere (`support/skills.py`) proves it beside the
+shipped ones."""
 
 import pytest
 
@@ -17,10 +18,8 @@ from app.assistant.memory.focus import Focus
 from app.assistant.skills.model import SkillError, parse_skill
 from app.assistant.skills.registry import SKILLS
 from app.assistant.skills.switch import (
-    END_LINE,
-    STAY_LINE,
-    SWITCH_LINE,
     SkillChange,
+    acts_on,
     end_skill,
     load_skill,
     skill_to_load,
@@ -36,14 +35,14 @@ STORY = SKILLS["story"]
 
 
 def test_the_shipped_skills_declare_their_actions_and_ends_in_their_own_files() -> None:
-    assert ANALYSER.mode == "Analyse" and ANALYSER.ends_on == ("analysis_done", "analysis_stopped")
+    assert ANALYSER.ends_on == ("analysis_done", "analysis_stopped")
     assert ANALYSER.loads_on == ("analyse", "reanalyse")
     organise = ("merge", "move", "delete_request", "cleanup", "create_theme", "merge_theme", "delete_theme")
-    assert (ORGANISER.mode, ORGANISER.loads_on, ORGANISER.ends_on) == ("Organisation", organise, ())
+    assert (ORGANISER.loads_on, ORGANISER.ends_on) == (organise, ())
     # Point: started and left by the PO only (a question loads nothing; `/point` is the way in)
-    assert (POINT.mode, POINT.loads_on, POINT.ends_on) == ("Point du jour", (), ())
+    assert (POINT.loads_on, POINT.ends_on) == ((), ())
     # Story (rev 2 layer 4b): its four actions; a story or a bug's sheet sent, rejected or deleted ends it
-    assert (STORY.mode, set(STORY.loads_on)) == ("Story", STORY_ACTIONS)
+    assert set(STORY.loads_on) == STORY_ACTIONS
     assert STORY.ends_on == (
         "story_pushed",
         "story_rejected",
@@ -75,9 +74,9 @@ def test_a_trigger_or_an_end_code_cannot_read_is_refused_at_load(extra: str) -> 
         unshipped_skill(extra=extra)
 
 
-def test_a_skill_without_a_mode_says_its_title() -> None:
+def test_a_skill_with_no_trigger_is_started_and_left_by_the_po_only() -> None:
     bare = parse_skill(FRONT.format(name="nue") + "tools: [get_items]\n---\nLa méthode.")
-    assert bare.mode == "Rédiger une story" and bare.loads_on == () and bare.ends_on == ()
+    assert bare.loads_on == () and bare.ends_on == ()
 
 
 # ── Auto-load: the router's read and the objects named, never a word list ─────────────────────────
@@ -154,78 +153,64 @@ def test_every_action_but_unclear_says_what_it_acts_on() -> None:
     assert set(ANALYSER.loads_on) >= GUIDED_ACTIONS
 
 
-# ── The switch, the pin, the end: René's lines ─────────────────────────────────────────────────────
+# ── The switch and the end: no line, no pin (ADR-127) ──────────────────────────────────────────────────
 
 
-def test_rene_switches_with_his_line_and_a_new_skill_starts_unpinned() -> None:
+def test_rene_switches_by_a_change_the_chip_follows_with_no_line() -> None:
     focus, change = load_skill(Focus(skill="organiser"), ANALYSER)
-    assert (focus.skill, focus.pinned) == ("analyser", False)
-    assert change == SkillChange(
-        name="analyser",
-        pinned=False,
-        by="rene",
-        reason="auto",
-        line="Je passe en mode Analyse.",
-        left="organiser",  # the skill the switch left: the web names it without guessing
-    )
+    assert focus.skill == "analyser"
+    # the skill the switch left: the web names it without guessing
+    assert change == SkillChange(name="analyser", by="rene", reason="auto", left="organiser")
     assert load_skill(Focus(), ANALYSER)[1].left is None  # type: ignore[union-attr]  # none was active
-    assert load_skill(focus, ANALYSER) == (focus, None)  # already there: no change, no line
+    assert load_skill(focus, ANALYSER) == (focus, None)  # already there: no change
     assert load_skill(focus, None) == (focus, None)  # nothing to load: the skill stays (no off-topic rule)
+    assert change.note() == "le code a chargé la compétence « Analyser les retours » pour ce message"
 
 
-def test_pinned_rene_stays_and_says_so() -> None:
-    pinned = Focus(skill="organiser").pinned_to(True)
-    focus, change = load_skill(pinned, ANALYSER)
-    assert focus == pinned  # no switch
-    assert change == SkillChange(
-        name="organiser", pinned=True, by="rene", reason="auto", line="Je reste en Organisation (épinglée)."
-    )
-    assert change.left is None  # it stays: nothing is left
-    assert change.note() is not None and "épinglée par la PO" in change.note()  # type: ignore[operator]
-
-
-def test_the_end_event_unloads_the_skill_that_declares_it_never_while_pinned() -> None:
+def test_the_end_event_unloads_the_skill_that_declares_it() -> None:
     focus, change = end_skill(Focus(skill="analyser"), "analysis_stopped")
     assert focus == Focus() and change == SkillChange(
-        name=None,
-        pinned=False,
-        by="rene",
-        reason="end",
-        line="Je quitte le mode Analyse.",
-        left="analyser",
-        ended_on="analysis_stopped",
+        name=None, by="rene", reason="end", left="analyser", ended_on="analysis_stopped"
     )
-    pinned = Focus(skill="analyser").pinned_to(True)
-    assert end_skill(pinned, "analysis_done") == (pinned, None)
+    assert change.note() is None
     assert end_skill(Focus(skill="organiser"), "analysis_done") == (Focus(skill="organiser"), None)
     assert end_skill(Focus(), "analysis_done") == (Focus(), None)
 
 
-def test_the_po_s_own_start_has_no_line_and_no_pin_stops_it() -> None:
-    pinned = Focus(skill="organiser").pinned_to(True)
-    focus, change = start_skill(pinned, "analyser")
-    assert (focus.skill, focus.pinned) == ("analyser", False)
-    assert change == SkillChange(name="analyser", pinned=False, by="po", reason="start", line=None)
+@pytest.mark.parametrize("event", ["story_pushed", "story_rejected", "story_deleted", "bug_pushed"])
+def test_the_story_skill_ends_on_its_outcome_unless_the_message_names_its_work(event: str) -> None:
+    """« story REQ-295 » after a story was sent: a request, `draft_story`'s object: the skill goes on (the
+    owner's thread: it left and came back in one turn). A question naming nothing, or a theme: it ends."""
+    story = Focus(skill="story")
+    assert end_skill(story, event, ["request"]) == (story, None)  # type: ignore[arg-type]
+    assert end_skill(story, event, ["story"]) == (story, None)  # type: ignore[arg-type]
+    for named in ([], ["theme"]):
+        focus, change = end_skill(story, event, named)  # type: ignore[arg-type]
+        assert focus == Focus() and change is not None and change.ended_on == event
+
+
+def test_a_skill_acts_on_what_its_actions_take() -> None:
+    assert acts_on(STORY, ["request"]) and acts_on(STORY, ["story"]) and not acts_on(STORY, [])
+    assert not acts_on(STORY, ["request", "theme"]) and not acts_on(POINT, ["request"])
+    assert acts_on(ANALYSER, ["feedback"]) and not acts_on(ANALYSER, ["request"])
+
+
+def test_the_po_s_own_start_is_said_by_no_one() -> None:
+    focus, change = start_skill(Focus(skill="organiser"), "analyser")
+    assert focus.skill == "analyser"
+    assert change == SkillChange(name="analyser", by="po", reason="start")
     assert change.left is None
     assert change.note() is None  # the caller says it (« la PO a lancé … »)
     assert start_skill(focus, "analyser") == (focus, None)
 
 
-def test_the_lines_are_code_s_french_words_and_the_change_carries_what_the_chat_needs() -> None:
-    """The transcript's lines (French); the chat writes French or English from the same data."""
-    assert SWITCH_LINE.format(mode="Story") == "Je passe en mode Story."
-    assert STAY_LINE.format(mode="Analyse") == "Je reste en Analyse (épinglée)."
-    assert END_LINE.format(mode="Analyse") == "Je quitte le mode Analyse."
-    change = SkillChange(
-        name="analyser", pinned=False, by="rene", reason="auto", line="Je passe en mode Analyse."
-    )
+def test_the_change_carries_what_the_chip_needs_and_no_line() -> None:
+    change = SkillChange(name="analyser", by="rene", reason="auto")
     assert change.event() == {
         "type": "skill",
         "name": "analyser",
-        "pinned": False,
         "by": "rene",
         "reason": "auto",
-        "line": "Je passe en mode Analyse.",
         "left": None,
     }
     assert change.entry(3, "2026-12-04T09:00:00+00:00") == {
@@ -234,50 +219,19 @@ def test_the_lines_are_code_s_french_words_and_the_change_carries_what_the_chat_
         "at": "2026-12-04T09:00:00+00:00",
         **{k: v for k, v in change.event().items() if k != "type"},
     }
-
-
-# ── A skill's own lines (rev 2 layer 4b, map §1.5 and §5.1 F): the story skill's entry and exits ────────────
-
-
-def test_the_story_skill_enters_on_its_request_with_its_own_line() -> None:
-    focus, change = load_skill(Focus(), STORY, subject="REQ-12")
-    assert focus.skill == "story" and change is not None
-    assert change.line == "Je passe en mode Story, pour REQ-12."
-    assert change.event()["subject"] == "REQ-12"  # the chat writes the same line in English from it
-    # no subject named: the generic line, and the change carries no subject
-    plain = load_skill(Focus(), STORY)[1]
-    assert plain is not None and plain.line == "Je passe en mode Story." and "subject" not in plain.event()
-    # a skill without its own entry line ignores the subject
-    analyse = load_skill(Focus(), ANALYSER, subject="FB-3")[1]
-    assert analyse is not None and analyse.line == "Je passe en mode Analyse." and analyse.subject is None
-
-
-@pytest.mark.parametrize(
-    ("event", "ref", "line"),
-    [
-        ("story_pushed", "CAD-4", "La story est envoyée (CAD-4) : je quitte le mode Story."),
-        ("story_rejected", None, "La story est rejetée : je quitte le mode Story."),
-        ("story_deleted", None, "La story est supprimée : je quitte le mode Story."),
-    ],
-)
-def test_the_story_skill_ends_on_its_outcome_with_its_own_line(
-    event: str, ref: str | None, line: str
-) -> None:
-    focus, change = end_skill(Focus(skill="story"), event, ref)  # type: ignore[arg-type]
-    assert focus == Focus() and change is not None
-    assert (change.line, change.ended_on, change.ref, change.left) == (line, event, ref, "story")
-    pinned = Focus(skill="story").pinned_to(True)
-    assert end_skill(pinned, event, ref) == (pinned, None)  # type: ignore[arg-type]
+    end = SkillChange(name=None, by="rene", reason="end", left="story", ended_on="story_pushed")
+    assert end.event()["ended_on"] == "story_pushed"
 
 
 @pytest.mark.parametrize(
     "extra",
     [
-        'entry_line: "Je passe en mode {mode}."\n',  # an entry line names its subject
-        'entry_line: "Je passe en mode {mode}, pour {demande}."\n',  # only mode, sujet, ref
-        'end_lines: {analysis_done: "Fini : {mode}."}\n',  # an end the skill does not declare
+        'entry_line: "Je passe en mode {mode}, pour {sujet}."\n',  # the lines are gone (ADR-127)
+        'end_lines: {analysis_done: "Fini."}\n',
+        "holds_subject: true\n",  # no skill holds the subject
+        "mode: Analyse\n",
     ],
 )
-def test_a_skill_s_own_line_code_cannot_write_is_refused_at_load(extra: str) -> None:
+def test_a_line_a_lock_or_a_mode_in_a_skill_file_is_refused_at_load(extra: str) -> None:
     with pytest.raises(SkillError):
         unshipped_skill(extra=extra)

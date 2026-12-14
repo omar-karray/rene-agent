@@ -16,10 +16,18 @@ export type CardsLine = { kind: "cards"; turn: number; tools: ToolEntry[] };
 /** A change card the PO decided: its line, at the time they decided it (René logic 1). */
 export type DecisionLine = { kind: "decided"; turn: number; proposalId: number; at: string };
 /**
- * A thread as it is drawn, one line each: a run of consecutive tool calls of one turn is one block; every other entry
- * its own, and so are a turn's cards and a decision's line (drawn by the thread, not by `Entry`).
+ * René's reaction to the PO's click on another card of the thread (a story sent, a sheet rejected…), at the time of the
+ * click (René logic 2): the heard event's line, written by code (`lib/i18n/heard-fr.ts`), in the thread, never inside
+ * the card.
  */
-export type Segment = { kind: "tools"; turn: number; tools: ToolEntry[] } | { kind: "entry"; entry: OtherEntry | CardsLine | DecisionLine };
+export type ReactionLine = { kind: "reacted"; turn: number; heard: Heard };
+/**
+ * A thread as it is drawn, one line each: a run of consecutive tool calls of one turn is one block; every other entry
+ * its own, and so are a turn's cards, a decision's line and a reaction (drawn by the thread, not by `Entry`).
+ */
+export type Segment =
+  | { kind: "tools"; turn: number; tools: ToolEntry[] }
+  | { kind: "entry"; entry: OtherEntry | CardsLine | DecisionLine | ReactionLine };
 
 /** A chat change card the PO decided (its proposal's `decided_at`), for its line in the thread (`segments`). */
 export type Decided = { proposalId: number; at: string };
@@ -44,16 +52,23 @@ export function turnClosed(entries: readonly ChatEntry[], turn: number): boolean
 }
 
 /**
- * The thread as it is drawn (René logic 1, the owner's picks of 2026-12-12), in order:
+ * The thread as it is drawn (René logic 1, the owner's picks of 2026-12-12; René logic 2), in order:
  * - the consecutive tool calls of one turn grouped (« René a utilisé 3 outils »);
  * - René's words, then the cards of the turn right under them: the cards a turn's tools brought come after its answer
  *   (or what stopped it), nothing of the turn under them; a turn not closed yet keeps them at the thread's end, where
  *   the live turn shows them once its answer is there (`ChatThread`);
- * - each decided change card's line at the time the PO decided it: after the turn running, or last ended, then (a turn
- *   starts at its message's `at`), among that turn's « after » lines by time; the same rule as the API's for the
- *   « after » lines (`api/app/assistant/after_lines.py`), live and on a reload.
+ * - each decided change card's line, and each reaction to another card (`splitHeard`), at the time of the PO's click:
+ *   after the turn running, or last ended, then (a turn starts at its message's `at`), by time; live and on a reload.
+ *
+ * A skill change is drawn as nothing (ADR-127 (1)), and a kept « after » line is not drawn here: it is a reaction, or
+ * it goes to « Pendant ce temps » at the top (René logic 2).
  */
-export function segments(entries: readonly ChatEntry[], decided: readonly Decided[] = []): Segment[] {
+export function segments(
+  all: readonly ChatEntry[],
+  decided: readonly Decided[] = [],
+  reactions: readonly Heard[] = [],
+): Segment[] {
+  const entries = all.filter((e) => e.kind !== "after" && e.kind !== "skill");
   const closed = new Set(entries.filter(closes).map((e) => e.turn));
   const cards = new Map<number, ToolEntry[]>();
   for (const e of entries) {
@@ -61,25 +76,25 @@ export function segments(entries: readonly ChatEntry[], decided: readonly Decide
   }
   const starts = entries.flatMap((e) => (e.kind === "user" && !e.pending && e.at ? [{ turn: e.turn, at: Date.parse(e.at) }] : []));
   const follows = (at: number) => starts.reduce((turn, s) => (s.at <= at ? Math.max(turn, s.turn) : turn), 0);
-  let waiting = decided
-    .map((d) => ({ ...d, time: Date.parse(d.at) }))
+  const timed: { time: number; line: (turn: number) => DecisionLine | ReactionLine }[] = [
+    ...decided.map((d) => ({
+      time: Date.parse(d.at),
+      line: (turn: number): DecisionLine => ({ kind: "decided", turn, proposalId: d.proposalId, at: d.at }),
+    })),
+    ...reactions.map((h) => ({ time: Date.parse(h.at), line: (turn: number): ReactionLine => ({ kind: "reacted", turn, heard: h }) })),
+  ];
+  let waiting = timed
     .filter((d) => !Number.isNaN(d.time))
     .sort((a, b) => a.time - b.time)
-    .map((d) => ({ ...d, turn: follows(d.time) }));
+    .map((d) => ({ turn: follows(d.time), line: d.line(follows(d.time)) }));
 
   const out: Segment[] = [];
   const flush = (keep: (d: (typeof waiting)[number]) => boolean) => {
-    for (const d of waiting) {
-      if (!keep(d)) out.push({ kind: "entry", entry: { kind: "decided", turn: d.turn, proposalId: d.proposalId, at: d.at } });
-    }
+    for (const d of waiting) if (!keep(d)) out.push({ kind: "entry", entry: d.line });
     waiting = waiting.filter(keep);
   };
   for (const entry of entries) {
     if (entry.kind === "user") flush((d) => d.turn >= entry.turn); // a message still on its way comes after them too
-    if (entry.kind === "after") {
-      const at = Date.parse(entry.heard.at);
-      flush((d) => d.turn > entry.turn || (d.turn === entry.turn && !(d.time <= at)));
-    }
     const last = out.at(-1);
     if (entry.kind !== "tool") out.push({ kind: "entry", entry });
     else if (last?.kind === "tools" && last.turn === entry.turn) last.tools.push(entry);
@@ -127,38 +142,42 @@ export function answerParts(entry: Pick<AnswerEntry, "text" | "proposed_line">):
 }
 
 /**
- * The live « after » lines the thread does not hold yet, and none a card already says: once the thread is read again
- * (a reload, another tab, a conversation reopened), a line the stream told is in its entries, at its place, and is not
- * shown twice; a line about what a card of the latest turn shows (its story sent, its sheet rejected, its change
- * applied, from the card itself) is not shown at all: the card says it, in place (`toldByCard`, layer 4b join).
+ * What the thread heard of the PO's clicks elsewhere (rev 2 layer 2, L7.2), split once (René logic 2), the live lines
+ * and the kept ones (`after` entries, read again from the feed) merged by id:
+ * - `reactions`: a click on a story's card or a bug sheet's card of this thread (any turn): René's reaction, in the
+ *   thread at its time (`segments`); the card itself only compacts;
+ * - nothing for a change card of the thread: its own decision line tells it (`DecisionLine`, René logic 1);
+ * - `during`: everything else (a page's change, the Stories page, a run's S1 alarm), each once, newest first, for the
+ *   « Pendant ce temps » block at the top of the thread; a line the PO dismissed (`dismissed`) is not.
  */
-export function unheard(live: readonly Heard[], entries: readonly ChatEntry[]): readonly Heard[] {
-  const kept = new Set(entries.flatMap((e) => (e.kind === "after" ? [e.heard.id] : [])));
-  const cards = { ...cardsOf(entries, lastTurn(entries)), proposals: new Set(chatProposals(entries)) };
-  const shown = live.filter((h) => !kept.has(h.id) && !toldByCard(h, cards));
-  return shown.length === live.length ? live : shown;
-}
-
-/** The thread's entries without a kept « after » line that a card of the turn it follows already says (`unheard`). */
-export function withoutRepeats(entries: readonly ChatEntry[]): ChatEntry[] {
-  const byTurn = new Map<number, CardsShown>();
-  // René logic 1: a change card's decision is told by its own line in the thread, whatever turn brought the card
+export function splitHeard(
+  entries: readonly ChatEntry[],
+  live: readonly Heard[],
+  dismissed: ReadonlySet<number> = new Set(),
+): { reactions: Heard[]; during: Heard[] } {
+  const all = new Map<number, Heard>();
+  for (const e of entries) if (e.kind === "after") all.set(e.heard.id, e.heard);
+  for (const h of live) if (!all.has(h.id)) all.set(h.id, h);
+  const cards = cardsOf(entries);
   const proposals = new Set(chatProposals(entries));
-  return entries.filter((e) => {
-    if (e.kind !== "after") return true;
-    const cards = byTurn.get(e.turn) ?? { ...cardsOf(entries, e.turn), proposals };
-    byTurn.set(e.turn, cards);
-    return !toldByCard(e.heard, cards);
-  });
+  const reactions: Heard[] = [];
+  const during: Heard[] = [];
+  for (const h of all.values()) {
+    if (h.proposalId !== undefined && proposals.has(h.proposalId)) continue;
+    if (toldByCard(h, cards)) reactions.push(h);
+    else if (!dismissed.has(h.id)) during.push(h);
+  }
+  const time = (h: Heard) => Date.parse(h.at) || 0;
+  reactions.sort((a, b) => time(a) - time(b) || a.id - b.id);
+  during.sort((a, b) => time(b) - time(a) || b.id - a.id);
+  return { reactions, during };
 }
 
 /**
- * What a turn's cards show, each with its own outcome line: René's stories (« US-7 », `story-card.tsx`, and his cards
- * on a story), the bugs' sheets by their request (« REQ-34 », `bug-sheet-card.tsx`), his change cards by proposal.
+ * What the thread's cards show, each acted on by the PO: René's stories (« US-7 », `story-card.tsx`, and his cards on a
+ * story), the bugs' sheets by their request (« REQ-34 », `bug-sheet-card.tsx`), his change cards by proposal.
  */
 export type CardsShown = { stories: ReadonlySet<string>; bugs: ReadonlySet<string>; proposals: ReadonlySet<number> };
-
-const lastTurn = (entries: readonly ChatEntry[]) => entries.reduce((last, e) => Math.max(last, e.turn), 0);
 
 /** A tool call's `request` argument as a key: « REQ-34 » from « REQ-34 », « 34 » or 34; null for anything else. */
 function requestKey(raw: unknown): string | null {
@@ -167,12 +186,13 @@ function requestKey(raw: unknown): string | null {
   return found ? `REQ-${found[1]}` : null;
 }
 
-export function cardsOf(entries: readonly ChatEntry[], turn: number): CardsShown {
+/** The cards of a turn, or of the whole thread (`turn` absent). */
+export function cardsOf(entries: readonly ChatEntry[], turn?: number): CardsShown {
   const stories = new Set<string>();
   const bugs = new Set<string>();
   const proposals = new Set<number>();
   for (const e of entries) {
-    if (e.kind !== "tool" || e.turn !== turn || e.error) continue;
+    if (e.kind !== "tool" || (turn !== undefined && e.turn !== turn) || e.error) continue;
     if (e.story_id !== undefined) stories.add(`US-${e.story_id}`);
     if (e.story_proposal !== undefined) stories.add(`US-${e.story_proposal.story_id}`);
     const bug = e.bug_sheet_id !== undefined ? requestKey(e.args.request) : null;
@@ -183,9 +203,9 @@ export function cardsOf(entries: readonly ChatEntry[], turn: number): CardsShown
 }
 
 /**
- * Whether an « after » line tells what one of these cards already shows: a story's or a bug sheet's event names its
- * object first (« US-7 », or the bug's « REQ-34 »); a change or a decision names the card it answered. Anything else
- * (a page's own change, a run's S1 alarm) is the line's alone.
+ * Whether a heard event is about one of these cards: a story's or a bug sheet's event names its object first
+ * (« US-7 », or the bug's « REQ-34 »); a change or a decision names the card it answered. Anything else (a page's own
+ * change, a run's S1 alarm) is not a card's.
  */
 export function toldByCard(h: Heard, cards: CardsShown): boolean {
   if (h.type.startsWith("story.")) {

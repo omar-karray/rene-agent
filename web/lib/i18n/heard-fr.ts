@@ -1,7 +1,7 @@
 /**
- * René's « after » lines in French (rev 2 layer 2, L7.2; conversation map §7): what he says, by code, when the PO acts
- * elsewhere than in the open conversation. Warm and short, « vous », keys only (rule 11). The English twin is
- * `heard-en.ts`; both are walked per kind and outcome by `lib/heard.test.ts`. Its imports name their
+ * The assistant's « after » lines in French (rev 2 layer 2, L7.2; conversation map §7): what it says, by code, when
+ * the PO acts on a card or elsewhere than in the open conversation. Warm and short, « vous », keys only (rule 11). The
+ * English twin is `heard-en.ts`; both are walked per kind and outcome by `lib/heard.test.ts`. Its imports name their
  * files whole (`.ts`): `node --test` reads it as it is.
  */
 
@@ -79,6 +79,7 @@ function line(h: Heard): string {
 }
 
 export const HEARD_FR: HeardWords = {
+  during: "Pendant ce temps",
   region: "Ce que vous avez fait ailleurs",
   dismiss: "Masquer cette ligne",
   line,

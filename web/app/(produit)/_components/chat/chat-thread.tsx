@@ -20,7 +20,7 @@ import type { RunNotice } from "@/lib/activity";
 import { composerSend } from "@/lib/card-wait";
 import type { Heard } from "@/lib/heard";
 import { useChatModel } from "@/lib/chat-model";
-import { segments, turnClosed, unheard, withoutRepeats } from "@/lib/chat-view";
+import { segments, splitHeard, turnClosed } from "@/lib/chat-view";
 import { useDecided } from "./use-decided";
 import { GUIDED_TOOL, type GuidedButton } from "@/lib/guided";
 import { usableChoice } from "@/lib/health";
@@ -28,18 +28,17 @@ import type { Dictionary } from "@/lib/i18n/fr";
 import { DICTIONARIES } from "@/lib/i18n/locale";
 import { formatKey, parseKey } from "@/lib/keys";
 import { setWritingRate } from "@/lib/live-store";
-import { switchLines } from "@/lib/skill-switch";
 import { draftingLine } from "@/lib/story-lines";
 import { Entry, ToolGroup, TurnCards, type Streaming } from "./chat-entry";
 import { DecisionLine } from "./proposal-card";
 import { ModelChip, TokenControl, useLlmHealth, useModelChip } from "./composer-controls";
 import { MentionList, useMentionPicker } from "./mention-picker";
 import { RefLinks } from "./refs";
-import { AfterLines } from "./after-lines";
+import { DuringBlock, ReactionLine } from "./after-lines";
 import { RunNotices } from "./run-notices";
-import { SlashList, useCommandSkill, useSkills, useSlashPicker } from "./skill-bar";
+import { SlashList, useCommandSkill, useSlashPicker } from "./skill-bar";
 import { ChipErrorLine, SkillChip, useSkillChip } from "./skill-chip";
-import { SubjectBar, useSubject } from "./subject-bar";
+import { SubjectBar, useFollowScreen, useSubject } from "./subject-bar";
 import { TypingItem, TypingQueue, entryId, useTypingQueue } from "./typing";
 import { WRITING, WorkingRow, step, type WorkStatus } from "./writing-status";
 import { useCardWaiting } from "./use-card-wait";
@@ -50,6 +49,7 @@ const HINT_ID = "chat-composer-hint"; // the keys, described to the textarea
 const WAITS_ID = "chat-composer-waits"; // why « Envoyer » waits, described to the button
 const NO_NOTICES: readonly RunNotice[] = []; // one array: the scroll effect does not rerun at every render
 const NO_HEARD: readonly Heard[] = [];
+const NONE_DISMISSED: ReadonlySet<number> = new Set();
 
 export type ChatThreadProps = {
   /** The thread and its live stream (`useAssistant`), owned by the caller, which hooks its own `onEvent`. */
@@ -76,12 +76,15 @@ export type ChatThreadProps = {
   /** Hides a notice; without it no notice is shown (the console's panel). */
   onDismissNotice?: (id: number) => void;
   /**
-   * What the PO did elsewhere (rev 2 layer 2, L7.2), heard live: René's « after » lines, after his turn. Once the thread
-   * is read again, it holds them at their place, and they are not shown twice.
+   * What the PO did elsewhere or on a card (rev 2 layer 2, L7.2), heard live; the thread read again holds them too. Each
+   * is drawn once (René logic 2): René's reaction in the thread for a card of its own, else « Pendant ce temps » at the
+   * top.
    */
   heard?: readonly Heard[];
-  /** Hides an « after » line; without it none is shown (the console's panel). */
+  /** Hides a « Pendant ce temps » line; without it the live lines are not heard (the console's panel). */
   onDismissHeard?: (id: number) => void;
+  /** The lines the PO hid in this conversation, kept or live: never drawn again. */
+  dismissedHeard?: ReadonlySet<number>;
   /** Lends the thread's send to the frame (the product's `ChatApi.ask`); returns the unregister. */
   registerSend?: (send: (text: string) => boolean) => () => void;
 };
@@ -111,6 +114,7 @@ export function ChatThread({
   onDismissNotice,
   heard = NO_HEARD,
   onDismissHeard,
+  dismissedHeard = NONE_DISMISSED,
   registerSend,
 }: ChatThreadProps) {
   const locale = useLocale();
@@ -126,14 +130,16 @@ export function ChatThread({
   const page: Page = context?.page ?? "accueil";
   const selection = context?.selection ?? null;
   const subject = useSubject(assistant);
-  // A kept « after » line a card of its turn already says is not drawn (layer 4b join: no double line). The cards of a
-  // turn come under its answer; each change card the PO decided says so at the time they did (René logic 1).
+  useFollowScreen(subject, readOnly ? null : selection, assistant.threadId); // the open object is the subject (ADR-127)
+  // The cards of a turn come under its answer; each change card the PO decided says so at the time they did (René
+  // logic 1), and so does a click on any other card of the thread: René's reaction (René logic 2). What was heard of
+  // the PO elsewhere is « Pendant ce temps », once, at the top.
   const decided = useDecided(entries);
-  const laid = segments(withoutRepeats(entries), decided);
-  // René's switch lines, in the PO's locale; a skill change is not « the latest entry » René's question waits under.
-  const skills = useSkills(true).data;
-  const switchSaid = useMemo(() => switchLines(entries, skills ?? [], t.chat.skillSwitch), [entries, skills, t]);
-  const lastSaid = laid.findLastIndex((s) => !(s.kind === "entry" && (s.entry.kind === "skill" || s.entry.kind === "decided")));
+  const liveHeard = !readOnly && onDismissHeard ? heard : NO_HEARD;
+  const split = useMemo(() => splitHeard(entries, liveHeard, dismissedHeard), [entries, liveHeard, dismissedHeard]);
+  const laid = segments(entries, decided, split.reactions);
+  // A line said by code at the PO's click is not « the latest entry » René's question waits under.
+  const lastSaid = laid.findLastIndex((s) => !(s.kind === "entry" && (s.entry.kind === "decided" || s.entry.kind === "reacted")));
   const atWork = running && live !== null && toolsAtWork(live);
 
   // The answer being let out, at the model's pace: its entry once it landed, a draft entry before (same key: the
@@ -141,12 +147,13 @@ export function ChatThread({
   const { view: reveal, rate } = useReveal(assistant.chat, assistant.threadId);
   // The pages type René's rewrites at the pace he last wrote at here (live-text.tsx).
   useEffect(() => setWritingRate(rate), [rate]);
-  // Everything else René says in a live turn (a guided step, a card, a switch or « after » line), written in order at
-  // the same pace once the free answer is out (typing.tsx).
-  const shownHeard = useMemo(
-    () => (!readOnly && onDismissHeard ? unheard(heard, entries) : NO_HEARD),
-    [readOnly, onDismissHeard, heard, entries],
-  );
+  // Everything else René says in a live turn (a guided step, a card, a reaction or a « Pendant ce temps » line),
+  // written in order at the same pace once the free answer is out (typing.tsx): only the live lines drawn.
+  const shownHeard = useMemo(() => {
+    const drawn = new Set([...split.reactions, ...split.during].map((h) => h.id));
+    const shown = liveHeard.filter((h) => drawn.has(h.id));
+    return shown.length === liveHeard.length ? liveHeard : shown;
+  }, [split, liveHeard]);
   const typing = useTypingQueue({ chat: assistant.chat, heard: shownHeard, threadId: assistant.threadId, rate, paused: reveal !== null });
   const streaming: Streaming | null = reveal && {
     ...reveal,
@@ -227,6 +234,8 @@ export function ChatThread({
         }}
         className="scroll-thin min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4"
       >
+        {/* What the PO did elsewhere: once, at the top, newest first (René logic 2) */}
+        <DuringBlock heard={split.during} onDismiss={readOnly ? undefined : onDismissHeard} t={t} />
         {laid.length === 0 && !running ? (
           <div className="flex flex-col gap-4 pt-1">
             {/* René on the empty new conversation: the four turns into the eight (`intro-turn`), once, then at rest */}
@@ -258,6 +267,8 @@ export function ChatThread({
               )
             ) : segment.entry.kind === "decided" ? (
               <DecisionLine key={`decided-${segment.entry.proposalId}`} proposalId={segment.entry.proposalId} />
+            ) : segment.entry.kind === "reacted" ? (
+              <ReactionLine key={`reacted-${segment.entry.heard.id}`} heard={segment.entry.heard} t={t} />
             ) : (
               <TypingItem key={`${segment.entry.kind}-${segment.entry.turn}-${i}`} id={entryId(segment.entry, entries)}>
               <Entry
@@ -265,7 +276,6 @@ export function ChatThread({
                 onRetry={send}
                 onGuided={readOnly ? undefined : answerGuided}
                 latest={i === lastSaid && !live}
-                skillLine={switchSaid.get(segment.entry)}
                 streaming={
                   streaming && segment.entry.kind === "answer" && segment.entry.turn === streaming.turn ? streaming : undefined
                 }
@@ -281,8 +291,6 @@ export function ChatThread({
           </TypingItem>
         )}
         {live && !draftAnswer && !answered(entries, live) && <LiveTurn live={live} t={t} entries={entries} />}
-        {/* René's « after » lines wait for the end of his turn (conversation map §7). */}
-        {!readOnly && onDismissHeard && !running && <AfterLines heard={shownHeard} onDismiss={onDismissHeard} t={t} />}
         {!readOnly && onDismissNotice && (
           <RunNotices notices={notices} busy={running} onAsk={send} onDismiss={onDismissNotice} t={t} />
         )}
@@ -305,7 +313,7 @@ export function ChatThread({
             onPick={(option) => {
               // A thread exists: the picked object is the subject at once (the message's key would make it so).
               const key = parseKey(option.ref);
-              if (assistant.threadId === null || key === null || key.type === "run" || subject.busy || subject.heldBy !== null) return;
+              if (assistant.threadId === null || key === null || key.type === "run" || subject.busy) return;
               subject.choose({ type: key.type, id: key.id });
             }}
             t={t}

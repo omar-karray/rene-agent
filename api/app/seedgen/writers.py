@@ -13,7 +13,7 @@ module, author, date, length, sentiment and urgency; code builds every e-mail ad
 
 import re
 import unicodedata
-from collections.abc import Collection, Iterable, Sequence
+from collections.abc import Callable, Collection, Iterable, Sequence
 from typing import Protocol
 
 from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
@@ -114,10 +114,20 @@ def instruction_text(guard: CanonGuard, instruction: str | None) -> str:
     return NO_INSTRUCTION if instruction is None else guard.instruct(instruction)
 
 
+NONE_TAKEN = "aucun"  # a token: no earlier batch invented a company
+
+
 def companies_messages(
-    guard: CanonGuard, canon: Canon, specs: Sequence[CompanySpec], instruction: str | None = None
+    guard: CanonGuard,
+    canon: Canon,
+    specs: Sequence[CompanySpec],
+    instruction: str | None = None,
+    invented: Sequence[str] = (),
 ) -> list[BaseMessage]:
+    """The companies prompt: the canon's clients, the names earlier batches invented (`invented`, plain names
+    in a delimited block: data, not instructions), the companies to invent and the PO's instruction."""
     clients = guard.join(guard.join([a.name, a.industry, a.domain], " · ") for a in canon.world.accounts)
+    taken = guard.join(invented) if invented else NONE_TAKEN
     entreprises = guard.join(
         guard.join(
             [s.ref, canon.world.company.segments[s.segment].label, str(s.seats), canon.plan_name(s.plan)],
@@ -126,7 +136,11 @@ def companies_messages(
         for s in specs
     )
     return [
-        SystemMessage(guard.render(COMPANIES_PROMPT, "system", clients=clients, entreprises=entreprises)),
+        SystemMessage(
+            guard.render(
+                COMPANIES_PROMPT, "system", clients=clients, noms_pris=taken, entreprises=entreprises
+            )
+        ),
         HumanMessage(guard.render(COMPANIES_PROMPT, "user", consigne=instruction_text(guard, instruction))),
     ]
 
@@ -135,9 +149,18 @@ def companies_check(
     specs: Sequence[CompanySpec], taken_names: Collection[str], taken_domains: Collection[str]
 ) -> Check[CompanyAnswer]:
     """One entry per requested ref, in order; names and domains new (canon and earlier batches, in `plain`
-    form) and unique; domains on `.test`; no real name; one or two people each, named, all different."""
+    form) and unique; domains on `.test`; no real name; one or two people each, named, all different.
+
+    A name or a domain already taken is fed back once; when the retry still takes one, code renames it
+    (`unclashed`) instead of refusing the companies (René logic 2: « Vandoris Logistique existe déjà »,
+    twice, and every item of the new companies was dropped)."""
+    answers = 0
 
     def check(answer: CompanyAnswer) -> CompanyAnswer:
+        nonlocal answers
+        answers += 1
+        if answers > 1:  # the retry: a clash left is code's to fix
+            answer = unclashed(answer, taken_names, taken_domains)
         problems: list[str] = []
         refs = [c.ref for c in answer.companies]
         if refs != [s.ref for s in specs]:
@@ -172,6 +195,42 @@ def companies_check(
         )
 
     return check
+
+
+RENAMES = 50  # the numbered names code tries after the city, before it gives up
+
+
+def unclashed(
+    answer: CompanyAnswer, taken_names: Collection[str], taken_domains: Collection[str]
+) -> CompanyAnswer:
+    """The answer with each name or domain already taken (or twice in it) made new by code, the canon's way:
+    a forged word and its trade, so code adds the company's city (« Vandoris Logistique Nantes »,
+    `vandoris-nantes.test`), then a number when that is taken too. Pure; anything else is left as it is."""
+    names: set[str] = set(taken_names)
+    domains: set[str] = set(taken_domains)
+    fixed: list[NewCompany] = []
+    for company in answer.companies:
+        name = _free(company.name, company.city, " ", names, plain)
+        raw = company.domain.strip().lower()
+        stem = raw.removesuffix(".test")
+        domain = (
+            raw if stem == raw else _free(stem, ascii_slug(company.city, "-"), "-", domains, str, ".test")
+        )
+        names.add(plain(name))
+        domains.add(domain)
+        fixed.append(company.model_copy(update={"name": name, "domain": domain}))
+    return answer.model_copy(update={"companies": fixed})
+
+
+def _free(
+    base: str, place: str, sep: str, taken: Collection[str], key: Callable[[str], str], end: str = ""
+) -> str:
+    """`base` when it is free, else `base` then `place`, then numbered (`key`: the form `taken` holds)."""
+    candidates = [base, f"{base}{sep}{place}", *(f"{base}{sep}{place}{sep}{n}" for n in range(2, RENAMES))]
+    for candidate in candidates:
+        if key(candidate + end) not in taken:
+            return candidate + end
+    return base + end  # every one taken: the check refuses it, as before
 
 
 def customers_of(

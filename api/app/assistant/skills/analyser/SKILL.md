@@ -4,12 +4,10 @@ title: Analyser les retours
 description: Le code lit un à un les retours pas encore lus et propose où ranger chaque besoin ; la PO décide chaque proposition, René répond à ses questions entre deux.
 version: 3
 tools: [get_items, list_items, search, propose_need_change, propose_feedback_change]
-mode: Analyse
-holds_subject: true  # the feedback analysed / the request drafted: the chips cannot change it (owner, 2026-12-12)
 loads_on: [analyse, reanalyse]
 # René's router names the action (rev 2 L6.2, `assistant/actions.py`); code opens the session itself on it.
 ends_on: [analysis_done, analysis_stopped]
-# « Arrêter » ends the skill unless the PO pinned it (rev 2 L6.3, owner 2026-12-11): a typed « reprendre »
+# « Arrêter » ends the skill (rev 2 L6.3, owner 2026-12-11; no pin since ADR-127): a typed « reprendre »
 # after it is then a question for René, not a guided step; the « Reprendre » button or `/analyser` resumes.
 ---
 Le code mène l'analyse guidée : il lit le retour suivant, propose où ranger chacun de ses besoins (dans une

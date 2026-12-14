@@ -1,19 +1,18 @@
 """Changes the thread's skill by code (rev 2 L6): the PO's start, the load on a clear action, the end on the
-skill's own event, the pin that stops both, and the line René says. Pure: no I/O, no model.
+skill's own event. Pure: no I/O, no model.
 
-    change                                         by     reason  line (French, the transcript's)
-    the PO starts one in a message (command, a     po     start   none: they did it themselves
+    change                                         by     reason
+    the PO starts one in a message (command, a     po     start
       guided button)
-    a clear action loads one (`load_skill`)        rene   auto    « Je passe en mode Analyse. »
-    … while another is pinned: no switch           rene   auto    « Je reste en Organisation (épinglée). »
-    its end event (`end_skill`)                    rene   end     « Je quitte le mode Analyse. »
-    the PO starts, leaves or pins it with the API  po     start, leave, pin: between turns, no stream is open;
-                                                                  the route's answer is the change
+    a clear action loads one (`load_skill`)        rene   auto
+    its end event (`end_skill`)                    rene   end
+    the PO starts or leaves it with the API        po     start, leave: between turns, no stream is open;
+                                                          the route's answer is the change
 
-A change made in a turn is a `skill` event on the turn's stream and an entry in the thread (`SkillChange`):
-code's line for the PO, never an AIMessage and never the model's words; the model reads it as a trusted note
-(`note`). The chat writes the line in French or English from the change's data (`web/lib/i18n/`); `line` is
-the French one, the transcript's.
+**Said by no line** (ADR-127 (1), René logic 2): a change made in a turn is a `skill` event on the turn's
+stream, so the composer's chip follows it at once, and an entry in the thread (`SkillChange`) for its
+record; the chat writes nothing for it. The skill shows as the chip, never as « Je passe en mode … ». The
+model reads René's own change as a trusted note (`note`).
 
 **Auto-load** (`skill_to_load`, L6.2): from the router's read of the PO's change: the action it names
 (`actions.IntentAction`, a closed list in product words) and whether the read holds (code's own, or the
@@ -22,14 +21,13 @@ pointed at in the message (`actions.fit_action`: « analyse REQ-12 » is no anal
 Each skill declares the actions that load it (`Skill.loads_on`); exactly one skill must match, else none
 loads. `unclear`, a question, a read that does not hold: nothing loads. A base action (rename, a new request,
 a feedback out of the analysis or back in) loads nothing either: it is bound in every turn (ADR-112).
-**Unload** (`end_skill`, L6.3): on an event the skill declares (`Skill.ends_on`), never while pinned. No
-other rule leaves a skill: the PO's « Quitter », or another skill loaded.
-**A skill's own lines** (rev 2 layer 4b, map §1.5): on a subject, the skill's `entry_line` (« Je passe en mode
-Story, pour REQ-12. »); on an end event, its `end_lines` line (« La story est envoyée (CAD-4) : je quitte le
-mode Story. »); the change carries the `subject`, the event (`ended_on`) and its `ref` so the chat writes the
-same line in either language.
-**Pinned never refuses work** (L6.4): the pin stops the switch only. The turn runs in the pinned skill, whose
-binding keeps the base proposals (ADR-112), so a base action still runs; René says he stays.
+**Unload** (`end_skill`, L6.3): on an event the skill declares (`Skill.ends_on`), unless the PO's message
+names an object the skill acts on (`acts_on`: « story REQ-295 » after a story was sent keeps « Rédiger les
+stories »). No other rule leaves a skill: the PO's « Quitter », or another skill loaded.
+
+The pin (rev 2 L6.4) is gone with the lines (ADR-127 (2), René logic 2): René switches on a clear action, the
+PO leaves with « Quitter ». A thread's entries written before keep their `pinned` and `line`: the chat
+ignores them.
 """
 
 from collections.abc import Collection, Iterable
@@ -43,14 +41,8 @@ from app.assistant.skills.model import EndEvent, Skill
 from app.assistant.skills.registry import skill_named
 
 By = Literal["po", "rene"]  # who changed the skill: the PO, or René's code
-# Why: the PO started it, René's code loaded it on a clear action (or stayed, pinned), its end event, the PO
-# left it, the PO pinned or unpinned it. Added, never renamed: a thread's entries keep them.
-Reason = Literal["start", "auto", "end", "leave", "pin"]
-
-SWITCH_LINE = "Je passe en mode {mode}."
-STAY_LINE = "Je reste en {mode} (épinglée)."
-END_LINE = "Je quitte le mode {mode}."
-OWN_LINE_FIELDS = ("subject", "ended_on", "ref")  # what a skill's own line adds to a change (rev 2 layer 4b)
+# Why: the PO started it, René's code loaded it on a clear action, its end event, the PO left it.
+Reason = Literal["start", "auto", "end", "leave"]
 
 
 class SkillChange(BaseModel):
@@ -59,54 +51,40 @@ class SkillChange(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     name: str | None  # the skill active after the change; None: none
-    pinned: bool  # whether that skill is pinned
     by: By
     reason: Reason
-    line: str | None  # René's line, in French; None for a change the PO made
     # the skill the change leaves: set on an end and on René's switch from another skill, else None (the web
     # names it without guessing: an end's `name` is None)
     left: str | None = None
-    subject: str | None = None  # the key the skill loads for (« REQ-12 »), when its own entry line names it
     ended_on: EndEvent | None = None  # the end event, on an end (`reason: end`)
-    ref: str | None = None  # the key that end names (a sent story's Plane item, « CAD-4 »)
 
     def event(self) -> dict[str, Any]:
         """The live event (`type: skill`); the hub adds its `seq` and `run_id`."""
         return {"type": "skill", **self._shown()}
 
     def entry(self, turn: int, at: str) -> dict[str, Any]:
-        """The thread's entry, at its place among the turn's messages, for a reload."""
+        """The thread's entry, at its place among the turn's messages, for its record (none is drawn)."""
         return {"kind": "skill", "turn": turn, "at": at, **self._shown()}
 
     def _shown(self) -> dict[str, Any]:
-        """The change as the chat reads it: a skill's own line's fields only when it has them."""
-        return self.model_dump(exclude={k for k in OWN_LINE_FIELDS if getattr(self, k) is None})
+        """The change as the chat reads it: its end event only on an end."""
+        return self.model_dump(exclude=set() if self.ended_on is not None else {"ended_on"})
 
     def note(self) -> str | None:
-        """What the model is told of René's change, as a trusted note of the turn; None for the PO's own (its
-        caller says it, « la PO a lancé … »)."""
+        """What the model is told of René's load, as a trusted note of the turn; None for any other change
+        (the PO's own: its caller says it, « la PO a lancé … »; an end: the skill's tools are gone)."""
         skill = skill_named(self.name)
-        if self.line is None or skill is None:
+        if self.by != "rene" or self.reason != "auto" or skill is None:
             return None
-        if self.reason == "auto" and self.pinned:
-            return (
-                f"la compétence « {skill.title} » est épinglée par la PO : le code n'en change pas, et tu "
-                "fais quand même ce qu'elle demande avec les outils que tu as "
-                f"(dit à la PO : « {self.line} »)"
-            )
-        return (
-            f"le code a chargé la compétence « {skill.title} » pour ce message "
-            f"(dit à la PO : « {self.line} »)"
-        )
+        return f"le code a chargé la compétence « {skill.title} » pour ce message"
 
 
 def start_skill(focus: Focus, name: str) -> tuple[Focus, SkillChange | None]:
-    """The PO starts a skill in their message (a command, a guided button): the focus in it, unpinned, and the
-    change; the same skill again changes nothing. Their own act: no pin stops it."""
+    """The PO starts a skill in their message (a command, a guided button): the focus in it, and the change;
+    the same skill again changes nothing."""
     if focus.skill == name:
         return focus, None
-    started = focus.in_skill(name)
-    return started, SkillChange(name=name, pinned=False, by="po", reason="start", line=None)
+    return focus.in_skill(name), SkillChange(name=name, by="po", reason="start")
 
 
 def skill_to_load(
@@ -124,40 +102,26 @@ def skill_to_load(
     return found[0] if len(found) == 1 else None
 
 
-def load_skill(
-    focus: Focus, wanted: Skill | None, subject: str | None = None
-) -> tuple[Focus, SkillChange | None]:
-    """René's switch to the skill the action loads (`skill_to_load`): the focus in it and his line (the
-    skill's own on its `subject`, a key, when it has one); pinned in another, no switch and his line says he
-    stays; nothing to load, or the skill already active: no change."""
+def load_skill(focus: Focus, wanted: Skill | None) -> tuple[Focus, SkillChange | None]:
+    """René's switch to the skill the action loads (`skill_to_load`): the focus in it and the change; nothing
+    to load, or the skill already active: no change."""
     if wanted is None or wanted.name == focus.skill:
         return focus, None
-    current = skill_named(focus.skill)
-    if focus.pinned and current is not None:
-        line = STAY_LINE.format(mode=current.mode)
-        return focus, SkillChange(name=current.name, pinned=True, by="rene", reason="auto", line=line)
-    on = subject if wanted.entry_line is not None else None
-    line = SWITCH_LINE.format(mode=wanted.mode) if on is None else entry_line(wanted, on)
-    return focus.in_skill(wanted.name), SkillChange(
-        name=wanted.name, pinned=False, by="rene", reason="auto", line=line, left=focus.skill, subject=on
-    )
+    change = SkillChange(name=wanted.name, by="rene", reason="auto", left=focus.skill)
+    return focus.in_skill(wanted.name), change
 
 
-def entry_line(skill: Skill, subject: str) -> str:
-    """The skill's own entry line on `subject` (a key); its generic one when it has none."""
-    if skill.entry_line is None:
-        return SWITCH_LINE.format(mode=skill.mode)
-    return skill.entry_line.format(mode=skill.mode, sujet=subject)
+def acts_on(skill: Skill, named: Collection[str]) -> bool:
+    """Whether the PO's message names an object the skill works on: one of its actions fits the types they
+    named (`fit_action`), and they named one: « story REQ-295 » names a request, `draft_story`'s object."""
+    return bool(named) and any(fit_action(action, named) == action for action in skill.loads_on)
 
 
-def end_skill(focus: Focus, event: EndEvent, ref: str | None = None) -> tuple[Focus, SkillChange | None]:
-    """The active skill left on one of its own end events, with René's line (the skill's own for that event,
-    naming `ref` when the end names a key); pinned, or an event it does not declare: no change."""
+def end_skill(focus: Focus, event: EndEvent, named: Collection[str] = ()) -> tuple[Focus, SkillChange | None]:
+    """The active skill left on one of its own end events; an event it does not declare, or a message that
+    names an object it acts on (`acts_on`, the types the PO named): no change, the skill goes on."""
     skill = skill_named(focus.skill)
-    if skill is None or event not in skill.ends_on or focus.pinned:
+    if skill is None or event not in skill.ends_on or acts_on(skill, named):
         return focus, None
-    own = skill.end_line(event)
-    line = END_LINE.format(mode=skill.mode) if own is None else own.format(mode=skill.mode, ref=ref or "")
-    return focus.in_skill(None), SkillChange(
-        name=None, pinned=False, by="rene", reason="end", line=line, left=skill.name, ended_on=event, ref=ref
-    )
+    change = SkillChange(name=None, by="rene", reason="end", left=skill.name, ended_on=event)
+    return focus.in_skill(None), change

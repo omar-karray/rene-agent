@@ -2,7 +2,9 @@
 
 A long conversation and a turn of three tool rounds, in a window too small for all of it: before each call
 code cuts the history first (its older exchanges become one line it writes), then the results; no call's
-estimate passes its room. A call that cannot fit even so fails the turn in words, before anything is sent.
+estimate passes its room. A newest result the window cannot hold is cut too, its note saying so, and the turn
+goes on. A call that cannot fit even so (its fixed part and tool calls) fails the turn in words, before
+anything is sent.
 The window here is computed from what the same conversation needs in a wide one, so the test holds when a
 prompt grows.
 """
@@ -103,9 +105,25 @@ def test_a_window_too_small_for_a_first_question_fails_the_turn_in_words() -> No
     assert error["summary"] == TOO_SMALL.format(window=FRENCH_8192) and error["retryable"] is False
 
 
+def test_a_newest_result_too_big_for_the_window_is_cut_with_a_note_and_the_turn_goes_on() -> None:
+    # 14 Dec: the local model loaded with an 8k window; the organiser's `get_items` result pushed the agent's
+    # call past it and the turn failed. The window now shortens the newest result too, never the turn.
+    agent = [r for r in _wide() if r["call"] == "agent"]
+    size = window_for(max(map(fixed, agent)) + 300)  # the fixed part fits, not one newest result whole
+
+    chat, reports = conversation(size)
+
+    assert [r["call"] for r in reports] == ["agent"] * 4 + ["answer"]  # the turn went to its answer
+    assert all(r["total"] <= r["room"] for r in reports)
+    cut = [r for r in reports if "results_ceiling" in r["kept"]]
+    assert cut and all(r["kept"]["results"]["whole"] == 0 for r in cut)  # the window shortened the newest
+    sent = "\n".join(str(m.content) for seen in chat.model.seen[-len(reports) :] for m in seen)
+    assert "fenêtre de contexte du modèle" in sent  # and the model read that it was cut
+
+
 def test_a_turn_that_no_cut_fits_fails_in_words_without_sending_it() -> None:
     agent = [r for r in _wide() if r["call"] == "agent"]
-    size = window_for(max(map(fixed, agent)) + 50)  # the fixed part fits, not the newest result with it
+    size = window_for(max(map(fixed, agent)) + 50)  # the fixed part fits, not the tool calls with any result
 
     with pytest.raises(ContextOverflow) as raised:
         conversation(size)

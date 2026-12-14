@@ -1,5 +1,5 @@
 /**
- * « Analyser les retours » in René's chat, in English: the twin of `guided-fr.ts` (TC.37, rev 2 layer 4a). Imports as
+ * « Analyser les retours » in the assistant's chat, in English: the twin of `guided-fr.ts` (TC.37, rev 2 layer 4a). Imports as
  * there.
  */
 
@@ -69,6 +69,7 @@ export const GUIDED_EN = {
     not_editable: "this proposal has no title to edit.",
   } as Record<string, string>,
   answered: {
+    needEdited: "I have taken your edit of the need into account: here is where I propose it goes now.",
     placed: (need: string, request: string) => `Done: the need « ${need} » joins ${request}.`,
     bug: (need: string, request: string) =>
       `Done: the bug « ${need} » joins ${request}; you will find it sorted by severity in Prioritization › Bugs.`,

@@ -16,7 +16,9 @@ something else than the card:
   (`noted_line`: « C'est noté : le thème TH-124 s'appelle bien « … ». »).
 
 Which cards were decided since the PO's last message is code's own record (`Standing.decided`): the thread's
-recent proposals, against the ids the conversation already knew decided (`proposals_decided` in the state).
+recent proposals, against the ids the conversation already knew decided (`proposals_decided` in the state),
+and the card her typed « oui » / « non » just decided (René logic 2): code confirms it as it confirms a click,
+so no model answers over the card.
 """
 
 import logging
@@ -152,8 +154,8 @@ class Standing:
     notes: list[str]  # the trusted notes the model reads
     chips: list[dict[str, Any]]  # the typed « oui » / « non » code applied, as the turn's chip
     refs: Refs  # their targets: citable
-    # The cards the PO decided since their last message (on a card, on another screen; not this message's
-    # typed « oui »), oldest first: what an acknowledgment confirms and the focus reads again.
+    # The cards the PO decided since their last message (on a card, on another screen), then the one this
+    # message's typed « oui » / « non » decided: what an acknowledgment confirms and the focus reads again.
     decided: tuple[ProposalView, ...] = ()
     # Every decided proposal the thread holds now: the state's `proposals_decided`, read at the next turn.
     known: tuple[int, ...] = ()
@@ -176,6 +178,7 @@ async def proposals(
     notes: list[str] = []
     chips: list[dict[str, Any]] = []
     waiting = [p for p in recent if p.status == "waiting"]
+    fresh_ids = {p.id for p in fresh}
     if (typed := typed_decision(question)) is not None and waiting:
         if len(waiting) > 1:
             notes.append("plusieurs propositions attendent : la PO décide avec les boutons de chaque carte")
@@ -184,7 +187,8 @@ async def proposals(
             chips.append(chip)
             recent = [decided if p.id == decided.id else p for p in recent]
             notes.append(f"la PO a répondu « {typed_answer(question)} » à la proposition {decided.id}")
-    fresh_ids = {p.id for p in fresh}
+            if decided.status != "waiting":  # decided (a failed decision leaves it waiting: no line)
+                fresh.append(decided)
     notes.extend(_proposal_note(p, fresh=p.id in fresh_ids) for p in recent)
     # A need (`BES-n`, rev 2) is not one of René's citable types yet (layer 3): its card names its feedback.
     targets: list[Refs] = [{p.target.type: [p.target.id]} for p in recent if p.target.type != "need"]

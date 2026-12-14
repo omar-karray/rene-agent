@@ -181,3 +181,24 @@ def test_edit_need_is_refused_before_anything_runs() -> None:
 def test_a_need_is_named_with_edit_need_only() -> None:
     with pytest.raises(ValueError):
         GuidedDecision(proposal_id=1, action="apply", need=3)
+
+
+def test_an_edited_need_keeps_the_count_of_its_feedback() -> None:
+    """René logic 2, the owner's thread: they edited need 1 of 3, the next card read « Proposition 2 sur 4 ».
+    « Modifier le besoin » rewords that need: its card is not counted, the need is proposed again in its
+    place, and the feedback keeps as many proposals as it has needs (« Proposition 1 sur 2 » here)."""
+    world = World(TWO)
+    first = world.start()
+    assert (first.step, first.steps) == (1, 2)
+    edited, other = world.need_of(1)
+    assert run(world.ctx.changes.needs_of(first.proposal_id)) == (edited,)
+
+    view = world.decide("edit_need", statement="Exporter tout le diagramme de Gantt en PDF")
+    assert (view.step, view.steps) == (1, 2)  # the same place, the same count
+    assert world.need_of(1) == [edited, other]  # updated, not added
+    assert run(world.ctx.changes.needs_of(view.proposal_id)) == (edited,)
+
+    second = world.decide("apply")
+    assert (second.step, second.steps) == (2, 2)
+    done = world.decide("apply")
+    assert done.status == "done" and done.tally["applied"] == 2

@@ -3,9 +3,10 @@
  * sends `event: after` for a change made on a page, a card decided on the Flux panel, a story drafted, sent or deleted
  * from the Stories page (`api/app/activity/heard.py`). The server records each one in the fact's own transaction; the
  * web never reports them. The open chat writes René's « after » line from it, by code (no model call), in the PO's
- * locale (`lib/i18n/heard-fr.ts`, `heard-en.ts`), once his turn is over. The thread's checkpoint never stores them:
- * a reload reads them again from the feed, at their place between the messages (`AfterEntry`), and the live line the
- * reload already holds is not shown twice (`chat-view.ts` `unheard`). René's next turn reads the same events as notes.
+ * locale (`lib/i18n/heard-fr.ts`, `heard-en.ts`). The thread's checkpoint never stores them: a reload reads them again
+ * from the feed (`AfterEntry`). The chat draws each once (René logic 2, `chat-view.ts` `splitHeard`): a click on a card
+ * of the thread is René's reaction in the thread, at its time; anything else goes to « Pendant ce temps » at the top.
+ * René's next turn reads the same events as notes.
  *
  * One run event among them (rev 2 layer 4b, plan LB.5): an analysis, or a guided step, that made a bug S1 is heard by
  * whoever ran it, with its alarms (« Attention : FB-n signale un bug bloquant ; REQ-m passe en S1. », `lib/bug-lines.ts`).
@@ -64,6 +65,8 @@ export type Heard = {
 
 /** The words René's « after » lines are written with, one locale's. */
 export type HeardWords = {
+  /** The « Pendant ce temps » block's title, at the top of the thread (René logic 2). */
+  during: string;
   region: string;
   dismiss: string;
   line: (heard: Heard) => string;

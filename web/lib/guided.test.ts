@@ -14,6 +14,8 @@ import {
   movedLine,
   notesShown,
   progressShare,
+  replacedCard,
+  rereadCard,
   refusalLine,
   resumesItself,
   saidOf,
@@ -568,4 +570,32 @@ test("an edited need of a new request names which need (`need`)", () => {
 test("the chat is sent the skill's command on the feedback the PO asked for (the feed's « Analyser », the panel)", () => {
   assert.equal(analyseCommand("FB-501"), "/analyser FB-501");
   assert.equal(analyseCommand("FB-501 FB-502"), "/analyser FB-501 FB-502");
+});
+
+test("« Modifier le besoin » is said in the thread: the edit taken into account, in both locales (René logic 2)", () => {
+  const edited = told({ need_edited: true, took: [] }, { move: "edit_need" });
+  assert.deepEqual(said(edited), ["J'ai pris en compte votre modification du besoin : je vous propose à nouveau où il va."]);
+  assert.deepEqual(said(edited, EN), ["I have taken your edit of the need into account: here is where I propose it goes now."]);
+  // an entry written before the line: nothing said, as before
+  assert.deepEqual(said(told({ took: [] }, { move: "edit_need" })), []);
+});
+
+test("« Réanalyser » names the card it re-proposed in place of; the earlier card follows it (René logic 2)", () => {
+  const first = told({}, {}, { proposal_id: 11 });
+  const again = told({ rereading: 4, reread_card: 11 }, { move: "reread" }, { proposal_id: 12 });
+  const twice = told({ rereading: 4, reread_card: 12 }, { move: "reread" }, { proposal_id: 13 });
+  assert.equal(rereadCard(again), 11);
+  assert.equal(rereadCard(first), null);
+  assert.equal(rereadCard(told({ rereading: 4, reread_card: 11 }, { move: "reread", refused: "busy" })), null);
+  const replaced = new Map([
+    [11, again],
+    [12, twice],
+  ]);
+  // the first card shows the newest proposal of the reread chain, with that step's view (its buttons, its bar)
+  assert.equal(replacedCard(first, replaced), twice);
+  assert.equal(replacedCard(again, replaced), twice);
+  assert.equal(replacedCard(told({}, {}, { proposal_id: 99 }), replaced).view?.proposal_id, 99);
+  // a reread that failed keeps the same card: no loop
+  const failed = told({ rereading: 4, reread_card: 11 }, { move: "reread" }, { proposal_id: 11 });
+  assert.equal(replacedCard(first, new Map([[11, failed]])), failed);
 });
