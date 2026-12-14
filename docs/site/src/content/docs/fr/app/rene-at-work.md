@@ -66,6 +66,12 @@ Dans le plan, la cellule d'Impact d'une demande que René est en train de juger 
 
 Dans « Stories », une story en cours d'écriture montre la chaîne de ses étapes : « rédige la story », « relit la story (INVEST) », « corrige la story », « estime la story ». Le résultat dit « story rédigée », avec le nombre de révisions et les points, et « critères INVEST tenus » ou « à réviser ».
 
+Dans « Demandes » et dans le panneau d'une demande, une story que René rédige pour cette demande montre son étape sur la ligne de la demande et sur la ligne « Stories » du panneau (« rédige la story »), puis la story apparaît sans rechargement. [Demandes](/fr/app/requests/) décrit cette ligne.
+
+## Tout ce qui est montré est en phase
+
+Ce que René écrit n'est pas la seule chose que les écrans suivent. Un changement que la PO fait sur une page, dans le panneau latéral ou dans la discussion, un changement de René, et un changement venu d'un traitement ou d'une autre personne se voient partout, sans rechargement : un besoin rangé depuis le panneau est rangé sur la carte de la discussion et dans Flux ; la ligne d'état du panneau suit la ligne du retour. Les mots d'un besoin que la PO a reformulé sont aussitôt recherchés de nouveau.
+
 ## Quand une étape échoue
 
 Une étape qui n'a pas pu finir affiche une marque rouge et sa raison, suivies de « rien n'a changé ». L'objet garde ce qu'il avait.

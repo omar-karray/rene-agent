@@ -66,6 +66,12 @@ In the plan, the Impact cell of a request René is judging plays « évalue l'im
 
 In « Stories », a story being written shows the chain of its steps: « rédige la story » (drafts), « relit la story (INVEST) », « corrige la story » (fixes), « estime la story » (estimates). The result reads « story rédigée », with the number of revisions and the points, and « critères INVEST tenus » (INVEST criteria met) or « à réviser » (to revise).
 
+In « Demandes » and in a request's panel, a story René is writing for that request shows his step on the request's row and on the panel's « Stories » line (« rédige la story »), then the story appears with no reload. [Requests](/app/requests/#the-request-page) describes the line.
+
+## Everything shown is in step
+
+What René writes is not the only thing the screens follow. A change the PO makes on a page, in the side panel or in the chat, a change René makes, and a change from a run or from another person all show everywhere, with no reload: a need placed from the panel is placed on the chat's card and in Flux; the panel's state line follows the feedback's row. The words of a need the PO reworded are searched again at once.
+
 ## When a step fails
 
 A step that could not finish shows a red mark and its reason, followed by « rien n'a changé » (nothing changed). The object keeps what it had.

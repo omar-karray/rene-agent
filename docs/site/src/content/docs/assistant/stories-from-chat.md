@@ -43,7 +43,7 @@ The footer holds one row:
 | Button | What it does |
 |---|---|
 | « Valider tel quel » (Approve as is); « Envoi dans Plane… » while it works | Approves the story with no edit: it becomes one work item in Plane. This is the PO's own click; René has no way to do it. |
-| « Modifier » (Edit) | Opens the story in the side panel, beside the chat, in edit mode, to correct its words, read the checks (INVEST, estimate) and see the Plane preview. The chat never edits the words in the card. |
+| « Modifier » (Edit) | Opens the story in the side panel, beside the chat, with the focus on the title's pencil, to correct its words part by part, read the checks (INVEST, estimate) and see the Plane preview. The chat never edits the words in the card. |
 | « Régénérer » (Regenerate) | René writes the story again from the same evidence; the card shows « René la réécrit » and the line « Je réécris US-<n>… », and nothing is sent meanwhile. |
 | « ··· » | Opens two more choices: « Laisser de côté » (hint: « Elle reste dans Stories, « De côté » : reprenez-la quand vous voulez. ») and « Supprimer » (hint: « Annulable depuis le fil ou Stories. »). |
 
@@ -51,7 +51,6 @@ A card the PO decided closes in place and shows its state on its head:
 
 | State | Head | Button |
 |---|---|---|
-| In edit | « En modification », with the line « Je vous laisse la main sur US-<n>, dans le panneau. Je suis là si une phrase vous résiste. » | « Ouvrir le panneau » |
 | Set aside | « De côté » | « Reprendre » (take it back: it waits for validation again) |
 | Deleted | « Supprimée » | « Annuler » (brings it back) |
 | Sent | its status in Plane | – |

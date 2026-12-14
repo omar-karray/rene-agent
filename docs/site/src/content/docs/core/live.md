@@ -66,9 +66,13 @@ flowchart LR
 - `GET /live/work?kind=&id=` returns the snapshot a screen opens on: `now` (the objects a running step works on), `recent` (the `end` and `fail` rows of the last 30 seconds) and `last_id`, where the stream resumes. `kind` and `id` narrow it to one kind or one object, as a panel asks about its own object.
 - `GET /live/stream?after=` is a server-sent events stream (`event: work`, the row's id as the event id). It reads the table every second, so a run started from another process is seen too. A comment line every 15 seconds keeps proxies from closing a quiet stream, and `Last-Event-ID` resumes after a reconnect. Without either, it starts at the newest row, with no backlog.
 
-The web reducer is `web/lib/live-work.ts`.
+The web reducer is `web/lib/live-work.ts`. A story being drafted shows on its request: the latest step under way among the new story's draft (no id yet, keyed by its request) and the steps on the request's saved stories (critique, estimate), each naming `request_id`; the request's panel and its row in « Demandes » read it.
 
 The chat has its own stream, `GET /activity/stream?thread=`: it carries the PO's own actions made elsewhere, which René's open chat shows as short lines between the messages (the same events are read again when a conversation is reloaded). See [The assistant graph](/core/assistant/).
+
+## One refresh path for every write
+
+The page's own stream is `GET /activity/stream` without `thread`. Besides `notice` (a run of ingest, analysis or prioritize ended) and `after` (a change the signed-in person made elsewhere: another tab, the panel, the chat, a card they decided, a guided step), it sends the **`changed`** event: every change applied or undone and every story row that comes, goes or changes (`story.drafted`, `story.edited`, `story.deleted`, `story.restored`, `story.set_aside`, `story.taken_back`, `story.pushed`), whoever made it (René's, a run's, another person's), when no `after` line already carries it. A `changed` event holds the event id, its type, the actor, the operation and the object keys, never any words (customer text stays out of the stream). The web reads it, and every other source, through one table, `web/lib/refresh.ts`, which maps each kind of write to the views it refreshes (Flux, the feedback panel, the routes card, the history, requests, themes, the plan, stories, Home, the backlog, the chat's cards). A change to the analysis refreshes every view; a rename, a reprioritization and a story row refresh fewer. A test checks the whole sources × views matrix. No screen keeps a copy of the server's rows in its own state: Flux's panel reads its row by id from the feed's query, so its state line follows the data.
 
 ## Persistence
 

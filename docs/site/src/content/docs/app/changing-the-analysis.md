@@ -21,6 +21,7 @@ A **request** (« demande ») is a feature or a bug that one or more needs ask
 | « Déplacer vers… » (Move to…) | « Modifier » menu of a request | Pick a theme: the request joins it and stays there. |
 | « Pas une demande » (Not a request) | « Modifier » menu of a request | The request is deleted and its needs are set aside: no analysis groups them again. |
 | « Placer dans… » (Place in…) | Beside a need, in the request's list of needs | Pick a request: the need joins it and stays there. |
+| « Ranger » (File it) | Under every need in a feedback's panel | Opens the routes card: the PO moves the need to another request, to a new request, « Plus tard » or « Sans suite », previewed first. See [The routes card](/app/side-panel/#the-routes-card). A request's last need cannot leave it. |
 | « Changer le type » (Change the type) | Beside the kind tag of a request, in its panel | A feature becomes a bug and the other way round. A feature is ranked by RICE, a bug is triaged by severity; the request's needs change type with it. |
 | « Reformuler » (Reword) | Pencil on a need, in a feedback's panel | The PO's sentence is shown in place of René's, which is kept; a new reading does not replace it. |
 | « Scinder en deux… », « Fusionner avec un autre besoin… », « Supprimer le besoin… » (Split in two, Merge with another need, Delete the need) | « ⋯ » on a need | Splits a need in two (the first part keeps the need's key and place, the second is a new need), merges two needs of the same feedback, or deletes a need that the feedback does not express. |
@@ -37,6 +38,10 @@ The « Modifier » menu (« Modifier l'analyse de … ») sits beside the ke
 **Themes.** A theme can be created, renamed, merged into another theme and deleted when it is empty. « Nouveau thème » asks for a « Libellé », « Ses demandes » (a list filtered with « Filtrer les demandes ») and, optionally, « Résumé, en une phrase (facultatif) »; « Créer le thème » writes it, and a new analysis keeps it with its requests. A merge asks for the « Autre thème » and which one is kept (« Thème gardé », « Garder … »). Only an empty theme is deleted: otherwise the dialog says « Ce thème contient encore des demandes : fusionnez-le plutôt. »
 
 **Needs.** A need is edited in the panel of its feedback ([the side panel](/app/side-panel/)). Reword, split, merge and add keep the customer's words: each part of a split keeps its own quotes, and a merge keeps the quotes of both. A merge is possible only between two needs of the same feedback. A need taken out of its request is « Plus tard » or « Sans suite »: [Guided analysis](/app/guided-analysis/) explains the same two choices when René routes a need.
+
+**Moving a need from the panel.** « Ranger » under a need opens the routes card ([The side panel](/app/side-panel/#the-routes-card)): the need joins another request, opens a new one, or is set aside as « Plus tard » or « Sans suite ». The change is previewed before it is applied, applied as one change in the PO's history, and undone with « Annuler » like any other. When the request would be left with no need, the change is refused with « C'est le seul besoin de sa demande : fusionnez plutôt les deux demandes. »
+
+**Words changed, need searched again.** When a change rewords a need, adds one or splits or merges needs, the need is searched again at once, with the change itself: its position among the other needs is recomputed from the PO's words, so the routes card, the next analysis and René's next proposal read the new words straight away. If the search cannot run, the change is kept anyway, and the need is searched again at the next step that needs it.
 
 **After a change.** A change made in the panel shows « C'est fait : … » with « Annuler » ([Your edits and René's](/app/your-edits/)).
 

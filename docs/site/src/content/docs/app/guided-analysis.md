@@ -90,12 +90,13 @@ A feedback item with a need the PO has already validated is not read again: Ren�
 
 ### Step 2: where they go
 
-The card says « étape 2 sur 2 : où ils vont ». For each need still to place, code has chosen a route, and René writes one sentence under it, « Pourquoi » (why). Code decides every route; René only explains it. The routes are:
+The card says « étape 2 sur 2 : où ils vont ». The card lists every need still in play: the open ones, those kept « plus tard » (later) and those the documentation already answers. Nothing silently disappears between the two steps. For each need to place, code has chosen a route, and René writes one sentence under it, « Pourquoi » (why). Code decides every route; René only explains it. The routes are:
 
 - **it joins a request** (« peut rejoindre » that request, with its key), or **leaves one for another** (« peut quitter … pour rejoindre … ») when the PO moves a need that was already placed;
 - **a new request** (« une nouvelle demande (fonctionnalité) » or « (bug) »), with a title René drafts;
 - **« plus tard »**, kept with the needs still to settle;
-- **« sans suite »**, never proposed again.
+- **« sans suite »**, never proposed again;
+- **no request**, when the documentation already answers the need: « Déjà possible » or « Déjà livré » (the card says « Sans demande : la documentation y répond déjà. Rien n'est écrit. »). The documentation's citation is shown, René writes no sentence for it and no model is called. « Valider » writes nothing for this need. The PO may still route it like any other need, with the four choices below.
 
 When no request is close and none was written for the need, the why is code's, not the model's: « Aucune demande proche, et aucune rédigée pour lui. » A flagged feedback item gets « Retour signalé : rien n'est rédigé à partir de ses mots. » and its needs stay open.
 
@@ -106,21 +107,21 @@ For each need the PO may keep René's route or choose their own, one of four:
 3. « Une nouvelle demande »: a type (feature or bug), an optional theme (« aucun · facultatif », or « Sans thème »), and a title, René's draft or the PO's own;
 4. « Nulle part pour l'instant », which is « Plus tard » or « Sans suite ».
 
-A route the PO set carries the tag « votre choix ». The buttons: « Valider les n » (or « Valider » for one) applies every final route, each as a change in the PO's history (so each can be undone); « Plus tard » keeps all these needs for later. Applying is checked at the last moment: a need that moved in the meantime is left alone (« moved »: « déplacé entre-temps : rien appliqué »).
+A route the PO set carries the tag « votre choix ». The buttons: « Valider les n » (or « Valider » for one) applies every final route, each as a change in the PO's history (so each can be undone); « Plus tard » keeps all these needs for later. Applying is checked at the last moment: a need that moved in the meantime is left alone (« moved »: « déplacé entre-temps : rien appliqué »). A need placed or set aside while the card waits (from the panel, for instance) is left as it is, and the card says so before « Valider »: « Rangé entre-temps, « Valider » n'y touche plus : il est dans REQ-<n> » or « Mis sans suite entre-temps : « Valider » n'y touche plus. » When every need was settled meanwhile, René says « Plus rien à ranger pour FB-<n> : ses besoins ont été rangés entre-temps. » and the feedback is done.
 
 ### The end of a feedback item
 
-The card becomes « Analyse de FB-<n> terminée » with a tally (« 2 besoins · 1 rangé · 1 plus tard · … ») and one row per need (« rejoint … », « ouvre … », « plus tard, avec les besoins à traiter », « sans suite »). René says what was done: « C'est fait : le besoin 1 rejoint …, le besoin 2 ouvre …, le besoin 3 attend. » A bug goes to the « Bugs » view of Priorisation, sorted by severity.
+The card becomes « Analyse de FB-<n> terminée » with a tally (« 2 besoins · 1 rangé · 1 plus tard · … ») and one row per need (« rejoint … », « ouvre … », « plus tard, avec les besoins à traiter », « sans suite », « sans demande : déjà possible »). René says what was done: « C'est fait : le besoin 1 rejoint …, le besoin 2 ouvre …, le besoin 3 attend. » A need the documentation answers closes the line as « le besoin 4 reste sans demande : déjà possible » (or « déjà livré »), and the tally counts it (« 1 déjà couvert »). When nothing was written at all, the line begins « Rien à ranger : » instead of « C'est fait : ». A bug goes to the « Bugs » view of Priorisation, sorted by severity.
 
 Then the session pauses between two feedback items: « Retour suivant · FB-<n> » goes on (or « Terminer la file » at the last one), « Arrêter là » (Stop here) stops, and « Reprendre » brings the session back where it was. The PO reads the end line first.
 
 ### « Plus tard » and « Sans suite »
 
-« Plus tard » keeps a need (or all the needs of a feedback item) open: the feedback then reads « n besoins à traiter » (partial) in Flux and in the panel, and comes back with the next analysis, or from the panel, where the need shows « Gardé pour plus tard … » with « Ranger » (file it yourself) and « Traiter avec René ». « Sans suite » (No follow-up) closes the need: René does not propose it again, unless the PO puts it back.
+« Plus tard » keeps a need (or all the needs of a feedback item) open: the feedback then reads « n besoins à traiter » (partial) in Flux and in the panel, and comes back with the next analysis, or from the panel, where the need shows « Gardé pour plus tard … » with « Ranger » (file it yourself) and « Traiter avec René ». [The side panel](/app/side-panel/#the-routes-card) shows the same routes card under every need, at any time. « Sans suite » (No follow-up) closes the need: René does not propose it again, unless the PO puts it back.
 
 ## The panel and the chat are one step
 
-While a step waits, the feedback's side panel says « Analyse avec René · étape 1 sur 2 » (or « 2 sur 2 ») and shows the same choices under each need: what the PO decides in one place shows in the other. [The side panel](/app/side-panel/) describes the cards.
+While a step waits, the feedback's side panel says « Analyse avec René · étape 1 sur 2 » (or « 2 sur 2 ») and shows the same choices under each need: what the PO decides in one place shows in the other, at once and without reloading. A change made on a page, in the panel, in the chat or by René shows everywhere: the card of step 2 reads each need's place from the current data, so a need placed in the panel while the card waits is shown as placed. [The side panel](/app/side-panel/) describes the cards, and the routes card the panel offers outside a session.
 
 ## What a decision changes
 

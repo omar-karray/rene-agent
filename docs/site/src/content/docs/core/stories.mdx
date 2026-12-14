@@ -53,7 +53,7 @@ flowchart LR
 | `invest_critic` | model | Six fixed fields, one per INVEST letter, each a level (ok, fragile or ko), a reason and a fix. A fragile or ko level needs a fix; code decides whether the story passed |
 | `estimate` | model | Fibonacci points against the team's five reference stories; code checks that the comparisons agree with the points, and marks a story above 13 points for splitting |
 | `review` | the PO | `interrupt()` and nothing else |
-| `apply_edit` | code | Saves the PO's words while the story waits or is set aside, keeps the evidence as code set it, and marks the verdict and the estimate stale when the text changed; back to `review`, nothing sent |
+| `apply_edit` | code | Saves the PO's words while the story waits or is set aside (one part at a time: each pencil's save resumes the thread with the server's story and that one change, so the story is saved after every part and there is no whole-story form), keeps the evidence as code set it, and marks the verdict and the estimate stale when the text changed; back to `review`, nothing sent |
 | `approve` | code | Keeps the PO's edited words, and the evidence ids exactly as code set them |
 | `push_to_plane` | code | The Plane work item, idempotent |
 | `export` | code | The Markdown copy in storage, best effort |
