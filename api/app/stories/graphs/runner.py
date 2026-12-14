@@ -415,6 +415,7 @@ async def list_stories(
             batch_run_id=row.batch_run_id,
             drafted_at=row.drafted_at,
             request_title=row.request_title,
+            title_by=row.title_by,
             plane_issue_id=row.plane_issue_id,
             split_suggested=row.points is not None and split_suggested(row.points),
         )

@@ -28,12 +28,12 @@ The names René's draft-story tool imports (`Status`, `StoryRow`, `RequestNotFou
 shapes: `tests/stories/test_packages_contract.py` pins them.
 """
 
-from collections.abc import Callable, Collection
+from collections.abc import Callable, Collection, Sequence
 from datetime import datetime
 from typing import Any, Literal, Protocol
 
 from pydantic import BaseModel, ConfigDict
-from sqlalchemy import func, select, update
+from sqlalchemy import ColumnElement, func, literal, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.activity.log import stage
@@ -44,11 +44,12 @@ from app.db.models import CustomerRequest, Run, Story, StoryKind, StoryStatus
 from app.db.story_kinds import STORIES
 from app.domain.activity import NewEvent
 from app.domain.keys import format_key
-from app.domain.vocabulary import ActivityActor, ActivityType
+from app.domain.vocabulary import ActivityActor, ActivityType, WrittenBy
 from app.screens.provenance import RunRow, load_runs
 from app.stories.estimation.scale import Estimate
 from app.stories.model import StoryBasis, UserStory
 from app.stories.review.invest import InvestVerdict
+from app.stories.written_by import StoryField, edited_fields, title_by, title_by_po
 
 GRAPH_NAME = "stories"
 Status = Literal["draft", "approved", "pushed", "rejected"]
@@ -89,6 +90,7 @@ class StoryRecord(BaseModel):
     batch_run_id: int | None = None
     parent_story_id: int | None = None
     deleted_at: datetime | None = None  # soft-deleted (rev 2, ADR-114): out of every list, no decision
+    title_by: WrittenBy | None = None  # « po » while the PO's title edit stands (`written_by.py`)
 
 
 class StoryRow(BaseModel):
@@ -108,6 +110,7 @@ class StoryRow(BaseModel):
     batch_run_id: int | None = None
     drafted_at: datetime | None = None  # the start of the run that wrote the current text
     request_title: str | None = None  # the request's shown title (`changes.shown.request_title`)
+    title_by: WrittenBy | None = None  # « po » while the PO's title edit stands (`written_by.py`)
 
 
 class StoriesStore(Protocol):
@@ -228,18 +231,27 @@ def story_event(
     plane_issue_id: str | None = None,
     actor: ActivityActor = "po",
     plane_ref: str | None = None,
+    fields: Sequence[StoryField] = (),
 ) -> NewEvent:
     """`story.<told>`: the story and its request by key (only a story deleted with its request has none); a
     push keeps Plane's item id and key (« CAD-12 », a key, never text). The PO approves, rejects, edits and
     deletes; the push follows the PO's approval, and a failed one is told too; René drafts (`pipeline` when a
-    batch started the draft)."""
+    batch started the draft). An edit names the parts it changed (`fields`, `written_by.edited_fields`), which
+    is how a story's `title_by` is read."""
     refs: tuple[str, ...] = (format_key("story", story_id),)
     if request_id is not None:
         refs += (format_key("request", request_id),)
-    data = {"plane_issue_id": plane_issue_id} if plane_issue_id else {}
+    data: dict[str, Any] = {"plane_issue_id": plane_issue_id} if plane_issue_id else {}
     if plane_ref:
         data["plane_ref"] = plane_ref
+    if fields:
+        data["fields"] = list(fields)
     return NewEvent(EVENT_OF[told], actor, refs=refs, data=data)
+
+
+def drafted_by(run_id: int | None) -> ColumnElement[int | None] | None:
+    """A stored story's drafting run, as `title_by_po` reads it (None: none)."""
+    return None if run_id is None else literal(run_id)
 
 
 LIVE = Story.deleted_at.is_(None)  # every list and count reads live stories only (ADR-114)
@@ -343,7 +355,11 @@ class SqlStoriesStore:
             values["invest"] = invest.model_dump(mode="json")
         if estimate is not None:
             values["estimate"] = estimate.model_dump(mode="json")
+        stored = select(Story.payload).where(Story.id == story_id, STORIES).with_for_update()
         async with self._sessions() as session, session.begin():
+            before = (await session.execute(stored)).one_or_none()
+            if before is None:
+                return
             saved = (
                 update(Story)
                 .where(Story.id == story_id, STORIES)
@@ -352,7 +368,8 @@ class SqlStoriesStore:
             )
             found = (await session.execute(saved)).one_or_none()
             if found is not None:
-                await stage(session, story_event("edited", story_id, found.request_id))
+                fields = edited_fields(UserStory.model_validate(before.payload), story)
+                await stage(session, story_event("edited", story_id, found.request_id, fields=fields))
 
     async def delete_story(self, story_id: int) -> bool:
         marked = (
@@ -389,6 +406,8 @@ class SqlStoriesStore:
             row = await session.get(Story, story_id)
             if row is None or row.thread_id is None or row.kind != StoryKind.STORY:  # a sheet: `bugs/store`
                 return None
+            edited_title = title_by_po(literal(row.id), drafted_by(row.drafted_run_id))
+            edited = await session.scalar(select(edited_title))
             return StoryRecord.model_validate(  # the JSONB columns validated back into their models
                 {
                     "id": row.id,
@@ -406,6 +425,7 @@ class SqlStoriesStore:
                     "batch_run_id": row.batch_run_id,
                     "parent_story_id": row.parent_story_id,
                     "deleted_at": row.deleted_at,
+                    "title_by": title_by(bool(edited)),
                 }
             )
 
@@ -413,7 +433,7 @@ class SqlStoriesStore:
         self, status: Status | None = None, request_id: int | None = None
     ) -> list[StoryRow]:
         query = (
-            select(Story, Run.started_at, request_title())
+            select(Story, Run.started_at, request_title(), title_by_po(Story.id, Story.drafted_run_id))
             .join(CustomerRequest, CustomerRequest.id == Story.request_id)
             .outerjoin(Run, Run.id == Story.drafted_run_id)
             .where(STORIES, Story.thread_id.is_not(None), LIVE)
@@ -439,8 +459,9 @@ class SqlStoriesStore:
                 batch_run_id=row.batch_run_id,
                 drafted_at=drafted_at,
                 request_title=shown_title,
+                title_by=title_by(edited),
             )
-            for row, drafted_at, shown_title in rows
+            for row, drafted_at, shown_title, edited in rows
             if row.request_id is not None  # a live story always has one (`live_has_request`)
         ]
 

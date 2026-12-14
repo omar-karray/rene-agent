@@ -641,7 +641,7 @@ function useViewTitle(view: SheetView, lens: string | null): { text: string; po:
   if (view.kind === "request" && request.data) {
     return { text: request.data.title, po: titleByPo(request.data) };
   }
-  if (view.kind === "story" && story.data) return { text: story.data.story.title, po: false };
+  if (view.kind === "story" && story.data) return { text: story.data.story.title, po: titleByPo(story.data) };
   return null;
 }
 

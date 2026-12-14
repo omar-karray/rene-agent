@@ -29,7 +29,8 @@ import {
 import { editedFields, stateOf, storyCommand, type EditableField } from "@/lib/stories";
 import { cn } from "@/lib/utils";
 import { usePlan } from "../priorisation/use-plan";
-import { AiChip } from "./ai";
+import { AiChip, PoMark } from "./ai";
+import { titleByPo } from "@/lib/written-by";
 import { BacklogKey } from "./backlog-key";
 import { ChangeHistory } from "./changes";
 import { useChat, useChatSelection } from "./chat/chat-context";
@@ -240,6 +241,7 @@ function StoryWorkspace({
     <div className={cn("flex flex-col gap-6", frame !== "page" && "p-4")}>
       {frame !== "page" && (
         <h3 className="text-lg leading-[26px] font-semibold" lang="fr">
+          {titleByPo(view) && <PoMark className="mr-1.5 -mt-0.5 inline" />}
           {view.story.title}
         </h3>
       )}

@@ -415,6 +415,8 @@ export type StoryListItem = {
   drafted_at?: string | null;
   /** Its request's shown title (the PO's when they set one). */
   request_title?: string | null;
+  /** « po » while the PO's edit of the title stands (api/app/stories/written_by.py); null: the assistant's draft. */
+  title_by?: WrittenBy | null;
   /** Once sent: Plane's id, and the work item's reference from the backlog snapshot (null while Plane is unread). */
   plane_issue_id?: string | null;
   plane_ref?: string | null;
@@ -465,6 +467,8 @@ export type PlanePreview = {
  */
 export type StoryView = {
   story_id: number;
+  /** « po » while the PO's edit of the title stands (api/app/stories/written_by.py); null: the assistant's draft. */
+  title_by?: WrittenBy | null;
   /** Null only on a deleted story whose request was deleted after it: « Sans demande » (rev 2, ADR-114). */
   request_id: number | null;
   status: StoryStatus;

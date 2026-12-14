@@ -21,7 +21,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from app.domain.vocabulary import Channel, Segment
+from app.domain.vocabulary import Channel, Segment, WrittenBy
 from app.screens.provenance import GeneratedBy
 from app.stories.estimation.scale import Estimate
 from app.stories.model import NeedRef, UserStory
@@ -93,6 +93,7 @@ class StoryListItem(BaseModel):
     batch_run_id: int | None = None  # « lot RUN-412 », a fact of the row and a filter
     drafted_at: datetime | None = None  # when the current text was drafted (its run's start): the row's time
     request_title: str | None = None  # the request's shown title (the PO's when they set one)
+    title_by: WrittenBy | None = None  # « po » while the PO's title edit stands (`stories/written_by.py`)
     plane_issue_id: str | None = None  # once sent: Plane's id
     plane_ref: str | None = None  # « CAD-104 » once sent, from the backlog snapshot; None while unknown
     split_suggested: bool = False  # code's rule on the points (`estimation.scale.split_suggested`)
@@ -170,6 +171,7 @@ class StoryView(BaseModel):
     rank: int | None = None
     generated_by: GeneratedBy | None = None
     deleted_at: datetime | None = None
+    title_by: WrittenBy | None = None  # « po » while the PO's title edit stands (`stories/written_by.py`)
 
 
 class StoryDeletion(BaseModel):
