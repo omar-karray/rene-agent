@@ -271,9 +271,9 @@ def test_a_skill_step_s_message_starts_that_skill_by_its_command() -> None:
             started = command_in(step.po)
             assert (None if started is None else started.name) == step.skill, scenario.id
             if step.expect_tool in ("propose_merge", "propose_move", "propose_delete"):
-                # these tools are bound inside « Organiser les demandes » only; asked outside it, the action loads
-                # the skill (`skills/switch.skill_to_load`, its `loads_on`): no step is fenced by another skill
-                # (ADR-127 rule 2, W21)
+                # these tools are bound inside « Organiser les demandes » only; asked outside it, the
+                # action loads the skill (`skills/switch.skill_to_load`, its `loads_on`): no step is
+                # fenced by another skill (ADR-127 rule 2, W21)
                 assert step.expect_refusal != "skill", scenario.id
 
 
