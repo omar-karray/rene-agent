@@ -12,7 +12,12 @@ import {
   pruneWork,
   RECENT_MS,
   STALE_MS,
+  graphsAtWork,
+  judgingOf,
+  queueOf,
+  savedDraftsOf,
   stepLabel,
+  workingLabel,
   workLine,
   workOn,
   type LiveWorkState,
@@ -64,6 +69,7 @@ test("an object holds its latest row: the step going on, then what it found", ()
     phase: "end",
     since: Date.parse(end.at),
     outcome: { needs: 2, bugs: 1 },
+    facts: { needs: 2, bugs: 1 },
   });
   assert.equal(done.lastId, end.id);
   assert.equal(workOn(done, "feedback", 2), null);
@@ -235,10 +241,16 @@ test("requests, themes, ranks and stories each say what code stored", () => {
   const fr = (step: string, outcome: Record<string, unknown>) => outcomeLine(end(step, outcome), LIVE_FR);
   assert.equal(fr("write_requests", { title: "Export PDF des devis", kind: "bug" }), "« Export PDF des devis », bug");
   assert.equal(fr("write_requests", { split: ["a", "b"] }), "en 2 demandes");
-  assert.equal(fr("save_requests", { attached: 2 }), "2 rattachés");
+  assert.equal(fr("save_requests", { attached: 2 }), "a grandi · +2 besoins");
+  assert.equal(fr("attach_to_requests", { attached: 1 }), "a grandi · +1 besoin");
   assert.equal(fr("save_requests", {}), "enregistrée");
-  assert.equal(fr("match_to_backlog", { matched: "CAD-20" }), "déjà au backlog : CAD-20");
-  assert.equal(fr("match_to_backlog", {}), "pas dans le backlog");
+  assert.equal(fr("match_to_backlog", { backlog_key: "CAD-20" }), "au backlog : CAD-20");
+  assert.equal(fr("match_to_backlog", { backlog_key: null }), "rien de proche");
+  assert.equal(fr("match_to_backlog", { matched: "CAD-20" }), "au backlog : CAD-20"); // a row written before the key
+  assert.equal(fr("assign_to_themes", { requests: 2 }), "+2 demandes");
+  assert.equal(fr("draft", { request_id: 9, title: "Exporter le Gantt" }), "« Exporter le Gantt »");
+  assert.equal(fr("draft", { request_id: 9 }), "story rédigée");
+  assert.equal(fr("load_unread_feedback", {}), null);
   assert.equal(fr("name_themes", { title: "Exports" }), "« Exports »");
   assert.equal(fr("save_themes", { requests: 4 }), "4 demandes");
   assert.equal(fr("place_needs", { feedback_id: 3, request_id: 272 }), "rangé dans REQ-272");
@@ -264,8 +276,9 @@ test("the two languages name the same steps, reasons and codes, and the steps th
     assert.deepEqual(Object.keys(LIVE_EN[table]).sort(), Object.keys(LIVE_FR[table]).sort(), table);
   }
   const recorded = [
-    "fetch_mailpit", "fetch_storage_drops", "save_feedback", "read_feedback", "check_readings", "judge_needs",
-    "write_requests", "save_requests", "match_to_backlog", "assign_to_themes", "group_new_themes", "name_themes",
+    "fetch_mailpit", "fetch_storage_drops", "save_feedback", "load_unread_feedback", "read_feedback",
+    "check_readings", "save_readings", "judge_needs", "attach_to_requests", "write_requests", "save_requests",
+    "match_to_backlog", "assign_to_themes", "group_new_themes", "name_themes",
     "save_themes", "place_needs", "assess_impact", "propose_moscow", "explain_ranks", "draft", "invest_critic",
     "revise", "estimate",
   ];
@@ -275,4 +288,72 @@ test("the two languages name the same steps, reasons and codes, and the steps th
       assert.ok(reason in words.reasons, reason);
     }
   }
+});
+
+// ── What R7's screens read beyond one row ────────────────────────────────────────────────────────────
+
+test("an object keeps what this run's earlier steps found; another run starts again", () => {
+  const read = row({ object_id: 40, phase: "end", outcome: { needs: 2, bugs: 1 } });
+  const check = row({ object_id: 40, step: "check_readings", phase: "start" });
+  const state = fold([read, check]);
+  assert.deepEqual(workOn(state, "feedback", 40)?.facts, { needs: 2, bugs: 1 });
+  const again = applyWork(state, row({ object_id: 40, run_id: 9, phase: "start" }));
+  assert.deepEqual(workOn(again, "feedback", 40)?.facts, {});
+});
+
+test("a saved draft hands its facts to the object it becomes", () => {
+  const draft = { kind: "request" as const, object_id: null, draft: "feature-3" };
+  const writing = row({ ...draft, step: "write_requests", outcome: { needs: [1, 2], feedback: 2, accounts: 2 } });
+  const written = row({ ...draft, step: "write_requests", phase: "end", outcome: { title: "Export PDF", kind: "feature" } });
+  const saved = row({ ...draft, step: "save_requests", object_id: 300, phase: "end", outcome: { draft: "feature-3" } });
+  const state = fold([writing, written, saved]);
+  assert.equal(workOn(state, "request", 300)?.facts.title, "Export PDF");
+  assert.equal(workOn(state, "request", 300)?.facts.accounts, 2);
+  assert.deepEqual(savedDraftsOf(state, "request").map((d) => d.id), [300]); // its card stays until the list holds it
+  assert.deepEqual(savedDraftsOf(state, "theme"), []);
+});
+
+test("a story being drafted is a draft until its row exists", () => {
+  const drafting = row({ step: "draft", kind: "story", object_id: null, draft: "request-361", graph: "stories", outcome: { request_id: 361 } });
+  const state = fold([drafting]);
+  assert.deepEqual(draftsOf(state, "story").map((d) => d.facts.request_id), [361]);
+  const made = applyWork(state, row({ step: "draft", kind: "story", object_id: 31, draft: "request-361", phase: "end", graph: "stories", outcome: { title: "Signaler un jalon", draft: "request-361" } }));
+  assert.deepEqual(draftsOf(made, "story"), []);
+  assert.equal(workOn(made, "story", 31)?.facts.request_id, 361);
+});
+
+test("a feedback's needs judged now are counted from the needs' rows", () => {
+  const judge = (need: number, feedback: number, phase: "start" | "end" = "start") =>
+    row({ step: "judge_needs", kind: "need", object_id: need, phase, outcome: { feedback_id: feedback } });
+  const state = fold([judge(1000, 1), judge(1001, 1), judge(2000, 2), judge(2000, 2, "end")]);
+  assert.equal(judgingOf(state, 1)?.needs, 2);
+  assert.equal(judgingOf(state, 2), null);
+  assert.equal(judgingOf(state, 3), null);
+});
+
+test("a feedback in the queue says its place; the steps with a count say it", () => {
+  const queued = { step: "load_unread_feedback", phase: "start" as const, outcome: { position: 3, of: 12 } };
+  assert.deepEqual(queueOf(queued), { position: 3, of: 12 });
+  assert.equal(queueOf({ ...queued, phase: "end" }), null);
+  assert.equal(workingLabel(queued, LIVE_FR), "en file, 3e sur 12");
+  assert.equal(workingLabel({ ...queued, outcome: { position: 1, of: 2 } }, LIVE_FR), "en file, 1er sur 2");
+  assert.equal(workingLabel(queued, LIVE_EN), "queued, 3rd of 12");
+  assert.equal(workingLabel({ step: "attach_to_requests", outcome: { attached: 2 } }, LIVE_FR), "rattache 2 besoins");
+  assert.equal(workingLabel({ step: "assign_to_themes", outcome: { requests: 2 } }, LIVE_FR), "range 2 demandes ici");
+  assert.equal(workingLabel({ step: "match_to_backlog", outcome: {} }, LIVE_FR), "rapproche du backlog");
+});
+
+test("the graphs at work are those of the steps going on and of the results still shown", () => {
+  const state = fold([
+    row({ graph: "analyze", object_id: 1 }),
+    row({ graph: "prioritize", step: "assess_impact", kind: "request", object_id: 4, phase: "end" }),
+  ]);
+  assert.deepEqual([...graphsAtWork(state)].sort(), ["analyze", "prioritize"]);
+  assert.equal(graphsAtWork(EMPTY_WORK).size, 0);
+});
+
+test("the two languages carry the same chain and strip words", () => {
+  assert.deepEqual(Object.keys(LIVE_EN.chain).sort(), Object.keys(LIVE_FR.chain).sort());
+  assert.deepEqual(Object.keys(LIVE_EN.strip.working).sort(), Object.keys(LIVE_FR.strip.working).sort());
+  for (const step of Object.keys(LIVE_FR.chain)) assert.ok(step in LIVE_FR.steps, step);
 });

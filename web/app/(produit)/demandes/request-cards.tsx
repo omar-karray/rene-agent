@@ -1,6 +1,6 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useRef, useSyncExternalStore } from "react";
 import { ArrowRight, LayoutGrid, List as ListIcon, MessageSquareText } from "lucide-react";
 import { ObjectKey } from "@/components/object-key";
 import type { Dictionary } from "@/lib/i18n/fr";
@@ -12,11 +12,13 @@ import type { RowPhase } from "@/lib/live-changes";
 import { AiBlock, AiText } from "../_components/ai";
 import { PanelLink } from "../_components/feedback-sheet";
 import { PanelChip } from "../_components/object-chip";
-import { RequestBacklogState, RequestKindBadge } from "../_components/request-detail";
+import { RequestKindBadge } from "../_components/request-detail";
 import { SignalBadge } from "../_components/status";
 import { Num } from "../_components/text";
 import { IsolatedTag } from "../_components/request-tags";
 import { phaseClass, useLiveList, useLiveRow } from "../_components/live/live-text";
+import { useFlipLanding } from "../_components/live/rene-work";
+import { DraftRequestCard, RequestBacklogLine, RequestEvidenceWords, type RequestDraft } from "./request-live";
 import type { Joins } from "./request-table";
 
 /*
@@ -102,6 +104,7 @@ export function RequestCards({
   t,
   showTheme = true,
   label,
+  drafts = NO_DRAFTS,
 }: {
   requests: readonly CustomerRequest[];
   joins: Joins;
@@ -110,11 +113,20 @@ export function RequestCards({
   showTheme?: boolean;
   /** The id of the heading that names the grid. */
   label?: string;
+  /** The requests René writes now, first in the grid (`useRequestDrafts`); none where the grid is filtered. */
+  drafts?: readonly RequestDraft[];
 }) {
   // A live change's cards: a merged or removed request fades out at its place, a new one fades in.
   const cards = useLiveList(requests, requestKey);
+  // A draft René saved slides from its place first in the grid to its sorted one, once the list holds it.
+  const grid = useRef<HTMLUListElement>(null);
+  const order = [...drafts.map((d) => d.key), ...cards.map((c) => c.key)].join(" ");
+  useFlipLanding(grid, order, landingKeys(drafts));
   return (
-    <ul aria-labelledby={label} className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+    <ul ref={grid} aria-labelledby={label} className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      {drafts.map((draft) => (
+        <DraftRequestCard key={draft.key} draft={draft} t={t} />
+      ))}
       {cards.map(({ key, item: request, phase }) => (
         <RequestCard key={key} request={request} joins={joins} t={t} showTheme={showTheme} phase={phase} />
       ))}
@@ -130,6 +142,18 @@ export function RequestCards({
  * sit above that layer with their own action.
  */
 const requestKey = (request: CustomerRequest) => formatKey("request", request.id);
+
+const NO_DRAFTS: readonly RequestDraft[] = [];
+const landingCache = new WeakMap<readonly RequestDraft[], readonly string[]>();
+
+/** The keys of the drafts already saved (they slide once the list holds them), the same array for the same drafts. */
+function landingKeys(drafts: readonly RequestDraft[]): readonly string[] {
+  const held = landingCache.get(drafts);
+  if (held) return held;
+  const keys = drafts.filter((d) => d.id !== null).map((d) => d.key);
+  landingCache.set(drafts, keys);
+  return keys;
+}
 
 function RequestCard({
   request,
@@ -153,6 +177,7 @@ function RequestCard({
   return (
     <li
       aria-labelledby={titleId}
+      data-live-key={key}
       className={cn(
         "relative flex flex-col gap-3 rounded-xl border bg-background p-4 transition-colors hover:border-foreground/20",
         changed,
@@ -215,7 +240,7 @@ function RequestCard({
         ))}
 
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-        <RequestBacklogState request={request} t={t} />
+        <RequestBacklogLine request={request} t={t} />
         {stories.length > 0 && (
           <span className="inline-flex items-center gap-1.5 text-muted-foreground">
             {c.stories(stories.length)}
@@ -234,7 +259,7 @@ function RequestCard({
         )}
       >
         <MessageSquareText className="size-3.5 shrink-0" aria-hidden />
-        {t.themes.builtFrom(request.evidence_count, request.accounts)}
+        <RequestEvidenceWords request={request} t={t} />
         <ArrowRight className="size-3.5 shrink-0 transition-transform group-hover/from:translate-x-0.5" aria-hidden />
       </PanelLink>
     </li>

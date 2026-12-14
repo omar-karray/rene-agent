@@ -61,6 +61,7 @@ import { StoryPanel } from "./story-detail";
 import { SignalBadge } from "./status";
 import { Num, SectionLabel } from "./text";
 import { ThemePanel } from "./theme-detail";
+import { ReneStrip } from "./live/rene-work";
 import { useAnalyseFeedback, useFeedbackLive } from "./use-feedback-live";
 import { useMarkSeen } from "./use-seen";
 import { OnUrlSearch } from "./url-param";
@@ -742,6 +743,10 @@ function SheetBody({
           <X aria-hidden />
         </HeaderButton>
       </SheetHeader>
+      {/* René at work on the object the panel shows (R7 board 5, the strip): under the header, whatever the scroll. */}
+      {(view.kind === "request" || view.kind === "theme" || view.kind === "story") && (
+        <ReneStrip key={addressOf(view)} kind={view.kind} id={view.id} />
+      )}
       <div className="scroll-thin flex-1 overflow-y-auto p-5">
         {/* The PO's last edit in this panel (R5): what changed, « Annuler ». Above the view: it may have removed it. */}
         <DoneLine className="mb-4" />

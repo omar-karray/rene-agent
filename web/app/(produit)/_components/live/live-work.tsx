@@ -10,7 +10,8 @@
  * with `Last-Event-ID`. Results expire as the API's window does (`RECENT_MS`), one timer for the next expiry.
  */
 
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
+import { useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { useT } from "@/components/locale";
 import { api } from "@/lib/api";
 import {
@@ -18,6 +19,9 @@ import {
   applyWork,
   draftsOf,
   EMPTY_WORK,
+  graphsAtWork,
+  judgingOf,
+  savedDraftsOf,
   LIVE_WORK_STREAM_URL,
   nextExpiry,
   parseWorkEvent,
@@ -28,7 +32,9 @@ import {
   type DraftWork,
   type LiveWorkState,
   type ObjectWork,
+  type SavedDraft,
   type WorkKind,
+  type WorkRow,
 } from "@/lib/live-work";
 
 let state: LiveWorkState = EMPTY_WORK;
@@ -63,6 +69,9 @@ function subscribe(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
+/** Who hears each new row of the stream as it comes (a screen that reads its data again on some of them). */
+const rowListeners = new Set<(row: WorkRow) => void>();
+
 /**
  * The one stream: the snapshot, then every new row. Call it once (the product shell does, `LiveWorkStream`); the
  * screens read with `useReneOn` / `useReneDrafts`. Returns the whole state, for a view that lists everything.
@@ -74,7 +83,9 @@ export function useLiveWork(): LiveWorkState {
     const heard = (message: Event) => {
       if (!(message instanceof MessageEvent) || typeof message.data !== "string") return;
       const row = parseWorkEvent(message.data);
-      if (row !== null) update(applyWork(state, row));
+      if (row === null) return;
+      update(applyWork(state, row));
+      for (const l of rowListeners) l(row);
     };
     const follow = () => {
       if (closed) return;
@@ -137,4 +148,83 @@ export function useReneDrafts(kind: DraftKind): readonly DraftWork[] {
 export function useWorkLine(work: Pick<ObjectWork, "step" | "phase" | "outcome"> | null): string | null {
   const t = useT();
   return work === null ? null : workLine(work, t.live);
+}
+
+const NO_SAVED: readonly SavedDraft[] = [];
+const savedCache = new Map<DraftKind, { from: LiveWorkState; saved: readonly SavedDraft[] }>();
+
+/** The requests, themes or stories a save just made from René's drafts (30 s): a list bridges them until it refetches. */
+export function useReneSaved(kind: DraftKind): readonly SavedDraft[] {
+  return useSyncExternalStore(
+    subscribe,
+    () => {
+      const held = savedCache.get(kind);
+      if (held !== undefined && held.from === state) return held.saved;
+      const found = savedDraftsOf(state, kind);
+      const saved = found.length === 0 ? NO_SAVED : found;
+      savedCache.set(kind, { from: state, saved });
+      return saved;
+    },
+    () => NO_SAVED,
+  );
+}
+
+/** A feedback's needs being judged now: how many, and since when (ms); null when none. */
+export function useJudging(feedbackId: number): { needs: number; since: number } | null {
+  const told = useSyncExternalStore(
+    subscribe,
+    () => {
+      const j = judgingOf(state, feedbackId);
+      return j === null ? "" : `${j.needs}:${j.since}`;
+    },
+    () => "",
+  );
+  if (told === "") return null;
+  const [needs, since] = told.split(":").map(Number);
+  return { needs, since };
+}
+
+const NO_GRAPHS: ReadonlySet<string> = new Set();
+let graphsCache: { from: LiveWorkState; graphs: ReadonlySet<string> } | null = null;
+
+/** The graphs with work on screen now (a step going on, or a result of the last 30 s): a nav tab marks its run. */
+export function useGraphsAtWork(): ReadonlySet<string> {
+  return useSyncExternalStore(
+    subscribe,
+    () => {
+      if (graphsCache?.from === state) return graphsCache.graphs;
+      const found = graphsAtWork(state);
+      const graphs = found.size === 0 ? NO_GRAPHS : found;
+      graphsCache = { from: state, graphs };
+      return graphs;
+    },
+    () => NO_GRAPHS,
+  );
+}
+
+/**
+ * The queries a screen reads again when rows it cares about come (a reading saved, a request saved): at most once per
+ * `throttleMs`, after the first such row (the rows of a tick come together). From the stream, never a poll.
+ */
+export function useRefetchOnWork(matches: (row: WorkRow) => boolean, queryKeys: readonly QueryKey[], throttleMs = 1500) {
+  const queryClient = useQueryClient();
+  const latest = useRef({ matches, queryKeys });
+  useEffect(() => {
+    latest.current = { matches, queryKeys };
+  });
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const heard = (row: WorkRow) => {
+      if (timer !== null || !latest.current.matches(row)) return;
+      timer = setTimeout(() => {
+        timer = null;
+        for (const queryKey of latest.current.queryKeys) void queryClient.invalidateQueries({ queryKey });
+      }, throttleMs);
+    };
+    rowListeners.add(heard);
+    return () => {
+      rowListeners.delete(heard);
+      if (timer !== null) clearTimeout(timer);
+    };
+  }, [queryClient, throttleMs]);
 }

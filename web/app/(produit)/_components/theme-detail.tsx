@@ -16,7 +16,6 @@ import { cn } from "@/lib/utils";
 import { Sparkline } from "../analyse/sparkline";
 import { ChannelIcon } from "../flux/channel-icon";
 import { AiBlock } from "./ai";
-import { RequestEditMenu } from "./analysis-edit";
 import { useTriage } from "./bug-triage";
 import { useRequests } from "./catalog";
 import { ErrorNote } from "./error-note";
@@ -152,7 +151,7 @@ function ThemeRequestCards({ theme, t }: { theme: Theme; t: Dictionary }) {
     <ul aria-label={t.objects.theme.request(theme.requests.length)} className="flex flex-col gap-2">
       {cards.map(({ key, item: request, phase }) => (
         <LiveRow key={key} target={key} className={phaseClass(phase)}>
-          <ThemeRequestCard request={request} themeId={theme.id} bug={triage?.get(request.id)} t={t} />
+          <ThemeRequestCard request={request} bug={triage?.get(request.id)} t={t} />
         </LiveRow>
       ))}
     </ul>
@@ -169,12 +168,10 @@ function LiveRow({ target, className, children }: { target: string; className?: 
 
 function ThemeRequestCard({
   request,
-  themeId,
   bug,
   t,
 }: {
   request: Theme["requests"][number];
-  themeId: number;
   bug: BugTriage | undefined;
   t: Dictionary;
 }) {
@@ -183,15 +180,9 @@ function ThemeRequestCard({
   return (
     <EvidenceItem
       statement={
+        // The request's edits live in its own panel, never in a card (owner's rule, R5/R7): the chip opens it.
         <span className="flex min-w-0 items-center gap-2">
           <PanelChip type="request" id={request.id} fallback={request.title} className="max-w-full min-w-0 shrink" />
-          {/* Merge, move to another theme, « Pas une demande » (ADR-065), without leaving the theme. */}
-          <RequestEditMenu
-            request={{ id: request.id, title: request.title, theme_id: themeId }}
-            t={t}
-            icon
-            className="ml-auto size-6 text-muted-foreground"
-          />
         </span>
       }
       where={
@@ -300,12 +291,6 @@ export function ThemeRequest({
                     />
                   </>
                 )}
-                {/* Merge, move to another theme, « Pas une demande » (ADR-065), without leaving the theme. */}
-                <RequestEditMenu
-                  request={{ id: request.id, title: request.title, theme_id: theme.id }}
-                  t={t}
-                  className={cn("h-6", !row && "ml-auto")}
-                />
               </li>
             );
           })}

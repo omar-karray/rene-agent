@@ -107,5 +107,7 @@ def test_the_snapshot_reads_the_runs_going_on_and_the_window_on_the_databases_cl
     sql = str(now_query(Focus(kind="need", object_id=7)).compile(dialect=postgresql.dialect()))
     assert "DISTINCT ON (run_work.kind, run_work.object_id" in sql and "pg_locks" in sql
     assert "run.finished_at IS NULL" in sql and "anon_1.phase = " in sql
+    # The newest under the cap: a long queue written as the run began never hides the work going on.
+    assert "ORDER BY anon_1.id DESC" in sql
     recent = str(recent_query(Focus(), 30).compile(dialect=postgresql.dialect()))
     assert "run_work.at >= now() - make_interval(" in recent

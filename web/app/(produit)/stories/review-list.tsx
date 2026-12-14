@@ -1,7 +1,7 @@
 "use client";
 
 import { type Ref } from "react";
-import { Bug, Columns3, LayoutList, ListTodo } from "lucide-react";
+import { Bug, Check, ChevronRight, Columns3, LayoutList, ListTodo } from "lucide-react";
 import { ReneMark } from "@/components/kit/rene-mark";
 import { useLocale, useT } from "@/components/locale";
 import { ObjectKey } from "@/components/object-key";
@@ -21,7 +21,8 @@ import { PRIORITY_OF } from "@/lib/bugs";
 import { agoOf } from "@/lib/flux-inbox";
 import type { Dictionary } from "@/lib/i18n/fr";
 import { formatDateMinute, formatDayMonth } from "@/lib/i18n/locale";
-import { formatKey } from "@/lib/keys";
+import { draftKey, formatKey } from "@/lib/keys";
+import { workingLabel, type DraftWork, type ObjectWork, type WorkRow } from "@/lib/live-work";
 import { createLayoutStore } from "@/lib/layout-store";
 import {
   DEFAULT_STORY_LAYOUT,
@@ -47,6 +48,8 @@ import { cn } from "@/lib/utils";
 import { titleByPo } from "@/lib/written-by";
 import { PoMark } from "../_components/ai";
 import { LiveText, phaseClass, useLiveList, useLiveRow } from "../_components/live/live-text";
+import { useReneDrafts, useReneOn, useRefetchOnWork } from "../_components/live/live-work";
+import { Elapsed, ReneWorking, TypedText } from "../_components/live/rene-work";
 import { ReviewMark } from "../_components/review-parts";
 import { SignalBadge } from "../_components/status";
 import { AppliedFilters, FiltersButton, SearchBox, ViewBar } from "./review-filters";
@@ -60,6 +63,9 @@ import { AppliedFilters, FiltersButton, SearchBox, ViewBar } from "./review-filt
  *
  * Live (`_components/live/`): a story René drafts, or one restored, fades in with its title typed; a deleted one fades
  * out at its place; one the PO edits flashes, theirs. Keyed by the story's key (« US-7 »), as the stream names it.
+ * René at work (R7 board 6b, the run work log): a story he drafts shows in « En rédaction » before its row exists (its
+ * draft), and a story he works on says the step (his working mark, the step in violet, its time) with its chain on the
+ * right: « rédige › relit (INVEST) › corrige › estime », the steps done ✓, the current one his.
  */
 
 /** An item's live key: a story's own (« US-7 »); a bug's sheet is named by its request on the stream, never here. */
@@ -129,10 +135,15 @@ type ListProps = {
   labels: PaneLabels;
 };
 
+const STORY_DONE = (row: WorkRow) => row.kind === "story" && row.phase !== "start";
+const STORY_KEYS = [["stories"], ["story"]] as const;
+
 export function ReviewList(props: ListProps) {
   const { id, state, total, view, onView, counts, filters, onFilters, facets, layout, onLayout, labels } = props;
   const t = useT();
   const s = t.stories;
+  // Each step René ends on a story changes its row (its title, its INVEST, its points): the list is read again.
+  useRefetchOnWork(STORY_DONE, STORY_KEYS);
   return (
     <div className="@container/list h-full min-w-0">
       <Pane
@@ -168,6 +179,9 @@ export function ReviewList(props: ListProps) {
 function ListBody({ state, total, groups, view, onView, filters, onFilters, selected, onSelect, onDraft, now }: ListProps) {
   const t = useT();
   const s = t.stories;
+  // The stories René drafts now, before their row exists: first in « En rédaction » (where the view lists it).
+  const writing = useReneDrafts("story");
+  const drafts = view === "forYou" || view === "all" ? writing : NO_STORY_DRAFTS;
   if (state.kind === "loading") return <RowsSkeleton />;
   if (state.kind === "error") {
     return (
@@ -179,6 +193,13 @@ function ListBody({ state, total, groups, view, onView, filters, onFilters, sele
         <Button size="xs" variant="outline" className="self-start" onClick={state.onRetry}>
           {s.error.retry}
         </Button>
+      </div>
+    );
+  }
+  if (groups.length === 0 && drafts.length > 0) {
+    return (
+      <div className="pb-24">
+        <DraftingSection drafts={drafts} />
       </div>
     );
   }
@@ -217,16 +238,19 @@ function ListBody({ state, total, groups, view, onView, filters, onFilters, sele
     );
   }
   // Bottom padding: the floating assistant (bottom left) never hides the last row.
+  const drafting = groups.some((g) => g.group === "drafting");
   return (
     <div className="pb-24">
+      {!drafting && drafts.length > 0 && <DraftingSection drafts={drafts} />}
       {groups.map(({ group, items }) => (
         <section key={group ?? "all"} aria-label={group ? s.groups[group] : s.views.names[view]}>
           {group && (
             <h3 className="flex items-center gap-1.5 border-b px-4 pt-3 pb-1.5 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
               {s.groups[group]}
-              <span className="font-mono tabular-nums">{items.length}</span>
+              <span className="font-mono tabular-nums">{items.length + (group === "drafting" ? drafts.length : 0)}</span>
             </h3>
           )}
+          {group === "drafting" && drafts.length > 0 && <DraftStoryRows drafts={drafts} />}
           <ReviewRows items={items} now={now} selected={selected} onSelect={onSelect} />
         </section>
       ))}
@@ -294,11 +318,13 @@ export function ReviewRow({
   const t = useT();
   const live = item.kind === "story" ? liveKeyOf(item) : null;
   const changed = useLiveRow(live);
+  const work = useStoryAtWork(item);
   return (
     <li
       className={cn(
         "relative border-l-2 border-l-transparent transition-colors",
         open ? "border-l-foreground bg-muted/50" : "hover:bg-muted/40",
+        work && !open && "bg-ai-muted/50",
         changed,
         phaseClass(phase),
       )}
@@ -311,17 +337,23 @@ export function ReviewRow({
         className="flex w-full min-w-0 flex-col gap-1.5 px-4 py-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
       >
         <span className="flex min-w-0 items-center gap-2">
-          <ReviewMark state={reviewState(item)} />
-          {item.row.drafted_at && (
-            <span className="ml-auto shrink-0 text-muted-foreground">
-              <Ago at={item.row.drafted_at} now={now} />
+          {work ? <ReneWorking label={workingLabel(work, t.live)} /> : <ReviewMark state={reviewState(item)} />}
+          {work ? (
+            <span className="ml-auto shrink-0">
+              <Elapsed since={work.since} />
             </span>
+          ) : (
+            item.row.drafted_at && (
+              <span className="ml-auto shrink-0 text-muted-foreground">
+                <Ago at={item.row.drafted_at} now={now} />
+              </span>
+            )
           )}
         </span>
         <span lang="fr" className="line-clamp-2 text-sm leading-5 font-medium text-foreground">
           <ItemTitle item={item} />
         </span>
-        <ItemLine item={item} t={t} />
+        <ItemLine item={item} t={t} work={work} />
       </button>
     </li>
   );
@@ -339,7 +371,18 @@ export function ItemTitle({ item }: { item: ReviewItem }) {
 }
 
 /** Line 3, shared by the row and the board's card: the key or « Bug », the request, severity, the facts on the right. */
-export function ItemLine({ item, t, facts = "all" }: { item: ReviewItem; t: Dictionary; facts?: "all" | "first" }) {
+export function ItemLine({
+  item,
+  t,
+  facts = "all",
+  work = null,
+}: {
+  item: ReviewItem;
+  t: Dictionary;
+  facts?: "all" | "first";
+  /** René's step on the story now: its chain takes the facts' place. */
+  work?: ObjectWork | null;
+}) {
   const r = t.stories.row;
   const state = reviewState(item);
   const severity = item.kind === "bug" ? rowSeverity(item.row) : null;
@@ -362,7 +405,9 @@ export function ItemLine({ item, t, facts = "all" }: { item: ReviewItem; t: Dict
         </SignalBadge>
       )}
       <span className="ml-auto flex min-w-0 items-center gap-1 truncate text-right">
-        {state === "drafting" ? (
+        {work ? (
+          <StoryChain work={work} />
+        ) : state === "drafting" ? (
           <span className="truncate">{r.draftingFacts}</span>
         ) : (state === "sent" || state === "fixed" || state === "reopened") && planeRef ? (
           <>
@@ -434,5 +479,100 @@ export function Ago({ at, now }: { at: string; now: Date }) {
     <time dateTime={at} title={formatDateMinute(at, locale) ?? undefined} className="font-mono text-[11px] whitespace-nowrap tabular-nums">
       {text}
     </time>
+  );
+}
+
+// ── René at work on a story (R7 board 6b) ──────────────────────────────────────────────────────────
+
+const NO_STORY_DRAFTS: readonly DraftWork[] = [];
+
+/** The story graph's steps on a story, in order: the chain a row shows while René works on it. */
+const STORY_CHAIN = ["draft", "invest_critic", "revise", "estimate"] as const;
+
+/** René's step on a story now (a `start`); null when he is not on it. */
+function useStoryAtWork(item: ReviewItem): ObjectWork | null {
+  const work = useReneOn("story", item.kind === "story" ? item.row.story_id : null);
+  return work !== null && work.phase === "start" ? work : null;
+}
+
+/**
+ * « rédige › relit (INVEST) › corrige › estime »: the steps done in neutral with ✓ (code's: the PO sees how far the
+ * minute has gone), the current one in his violet with his working mark, the rest muted. A story whose critique
+ * passed skips « corrige »: it never gets its ✓.
+ */
+function StoryChain({ work }: { work: Pick<ObjectWork, "step" | "facts"> }) {
+  const t = useT();
+  const at = STORY_CHAIN.indexOf(work.step as (typeof STORY_CHAIN)[number]);
+  const skipped = work.facts.passed === true ? "revise" : null;
+  return (
+    <span className="flex min-w-0 items-center gap-1 truncate">
+      {STORY_CHAIN.map((step, i) => (
+        <span key={step} className="inline-flex shrink-0 items-center gap-1">
+          {i > 0 && <ChevronRight aria-hidden className="size-3 text-muted-foreground/60" />}
+          {i === at ? (
+            <ReneWorking label={t.live.chain[step]} />
+          ) : (
+            <span className="inline-flex items-center gap-0.5 text-muted-foreground">
+              {i < at && step !== skipped && <Check aria-hidden className="size-3" />}
+              {t.live.chain[step]}
+            </span>
+          )}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/** « En rédaction » with René's drafts only (no story of the view waits there yet). */
+function DraftingSection({ drafts }: { drafts: readonly DraftWork[] }) {
+  const t = useT();
+  const s = t.stories;
+  return (
+    <section aria-label={s.groups.drafting}>
+      <h3 className="flex items-center gap-1.5 border-b px-4 pt-3 pb-1.5 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
+        {s.groups.drafting}
+        <span className="font-mono tabular-nums">{drafts.length}</span>
+      </h3>
+      <DraftStoryRows drafts={drafts} />
+    </section>
+  );
+}
+
+/** A story René drafts, before its row exists: the step and its time, its title's place, « US-… », its request. */
+function DraftStoryRows({ drafts }: { drafts: readonly DraftWork[] }) {
+  const t = useT();
+  return (
+    <ul className="divide-y border-b">
+      {drafts.map((d) => {
+        const request = typeof d.facts.request_id === "number" ? d.facts.request_id : null;
+        const title = typeof d.facts.title === "string" && d.facts.title !== "" ? d.facts.title : null;
+        return (
+          <li key={`${d.run_id}:${d.draft}`} data-rene-draft="" aria-busy className="animate-in bg-ai-muted/50 duration-300 fade-in-0">
+            <div className="flex w-full min-w-0 flex-col gap-1.5 px-4 py-3">
+              <span className="flex min-w-0 items-center gap-2">
+                <ReneWorking label={workingLabel(d, t.live)} />
+                <span className="ml-auto shrink-0">
+                  <Elapsed since={d.since} />
+                </span>
+              </span>
+              {title !== null ? (
+                <span lang="fr" className="line-clamp-2 text-sm leading-5 font-medium text-foreground">
+                  <TypedText text={title} />
+                </span>
+              ) : (
+                <Skeleton aria-hidden className="h-4 w-4/5" />
+              )}
+              <span className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
+                <span className="shrink-0 font-mono">{draftKey("story")}</span>
+                {request !== null && <ObjectKey type="request" id={request} className="shrink-0 rounded border px-1 text-[11px]" />}
+                <span className="ml-auto flex min-w-0 truncate">
+                  <StoryChain work={d} />
+                </span>
+              </span>
+            </div>
+          </li>
+        );
+      })}
+    </ul>
   );
 }

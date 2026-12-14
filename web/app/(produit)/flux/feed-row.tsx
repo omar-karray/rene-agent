@@ -13,8 +13,11 @@ import { formatDateMinute, formatDayMonth } from "@/lib/i18n/locale";
 import { formatKey } from "@/lib/keys";
 import { cn } from "@/lib/utils";
 import { statementByPo } from "@/lib/written-by";
+import { outcomeLine, queueOf, workingLabel, type ObjectWork } from "@/lib/live-work";
 import { AiText } from "../_components/ai";
 import { LiveSwap } from "../_components/live/live-text";
+import { useJudging, useReneOn } from "../_components/live/live-work";
+import { ReneFound, ReneWorking } from "../_components/live/rene-work";
 import { BacklogKey } from "../_components/backlog-key";
 import { PANEL_TRIGGER } from "../_components/feedback-sheet";
 import { HOVER_CARD, OPEN_DELAY_MS } from "../_components/object-hover";
@@ -38,6 +41,10 @@ import { ChannelIcon } from "./channel-icon";
  * the chips), the key and the exact time in the tooltip.
  * States: hover tint; the keyboard's cursor (j/k) a ring; open (its panel shows it) a neutral rule on the left;
  * checked a tint and its box on.
+ * René at work on it (R7 board 1, A; the run work log, `useReneOn`): his line is the place. While a step works, the step
+ * replaces the line (his working mark, the step in violet, code's count and time); the result becomes the line for the
+ * API's 30 s, then today's line comes back, read again (the feed is refetched on the rows that save: `feed-column`).
+ * Queued in a run: today's « Non analysé », then « en file, 3e sur 12 » muted. Compact: the same words in the tail.
  */
 
 type Props = {
@@ -70,6 +77,9 @@ export function FeedRow({ item, now, density, mark, open, cursor, checked, selec
   const key = formatKey("feedback", item.id);
   const compact = density === "compact";
   const boxShown = selecting || checked;
+  const live = useLiveLine(item.id);
+  // His mark waves on the row while a step works on it (the compact line's glyph, the line's own mark)
+  const shownMark: MarkState = live?.kind === "working" ? "live" : mark;
   return (
     <li
       data-checked={checked || undefined}
@@ -130,13 +140,20 @@ export function FeedRow({ item, now, density, mark, open, cursor, checked, selec
           )}
         >
           <span className="sr-only">{unseen ? i.unopened : i.opened}</span>
-          {compact ? <CompactLine item={item} mark={mark} /> : <ComfortableLines item={item} now={now} />}
+          {compact ? <CompactLine item={item} mark={shownMark} /> : <ComfortableLines item={item} now={now} />}
         </button>
         {compact ? (
-          <CompactTail item={item} now={now} onOpen={onOpen} />
+          <CompactTail item={item} now={now} live={live} onOpen={onOpen} />
         ) : (
           <span id={reneId} className="flex min-h-[18px] min-w-0 items-center gap-x-2 text-xs">
-            <ReneLine item={item} mark={mark} onOpen={onOpen} />
+            {live === null || live.kind === "queue" ? (
+              <>
+                <ReneLine item={item} mark={mark} onOpen={onOpen} />
+                {live?.kind === "queue" && <span className="shrink-0 text-muted-foreground">· {live.label}</span>}
+              </>
+            ) : (
+              <LiveLineView live={live} />
+            )}
             <Links item={item} />
           </span>
         )}
@@ -186,13 +203,28 @@ function CompactLine({ item, mark }: { item: FeedItem; mark: MarkState }) {
   );
 }
 
-/** The compact line's end, above the row's button: the need count and chips (else a request apart), then the time. */
-function CompactTail({ item, now, onOpen }: { item: FeedItem; now: Date; onOpen: (need?: number) => void }) {
+/** The compact line's end, above the row's button: René's step or result while there is one, else the need count
+ * and chips (else a request apart), then the time. */
+function CompactTail({
+  item,
+  now,
+  live,
+  onOpen,
+}: {
+  item: FeedItem;
+  now: Date;
+  live: LiveLine | null;
+  onOpen: (need?: number) => void;
+}) {
   const chips = needChips(item);
   const loose = looseRequests(item)[0];
   return (
     <>
-      {chips.shown.length > 0 ? (
+      {live !== null ? (
+        <span className="flex max-w-64 min-w-0 shrink items-center text-xs @max-[35rem]/feed:hidden">
+          {live.kind === "queue" ? <span className="truncate text-muted-foreground">{live.label}</span> : <LiveLineView live={live} />}
+        </span>
+      ) : chips.shown.length > 0 ? (
         <span className="flex shrink-0 items-center gap-1.5 @max-[35rem]/feed:hidden">
           <NeedChips item={item} onOpen={onOpen} compact />
         </span>
@@ -548,4 +580,54 @@ function RequestKeyChip({ id }: { id: number }) {
       <ObjectKey type="request" id={id} />
     </span>
   );
+}
+
+// ── René at work on the row (R7, board 1) ───────────────────────────────────────────────────────────
+
+/** What René's line says of a step on the feedback: waiting in the queue, a step going on, a result, a failure. */
+type LiveLine =
+  | { kind: "queue"; label: string }
+  | { kind: "working"; label: string; count: number | null; since: number }
+  | { kind: "found"; text: string }
+  | { kind: "failed"; text: string };
+
+/** The reading's steps: their result is the reading's (its needs and bugs), whichever of them ended last. */
+const READING_STEPS: ReadonlySet<string> = new Set(["read_feedback", "check_readings", "save_readings"]);
+
+function foundOf(work: ObjectWork, words: ReturnType<typeof useT>["live"]): string | null {
+  if (work.phase === "end" && READING_STEPS.has(work.step)) {
+    return outcomeLine({ step: "read_feedback", phase: "end", outcome: work.facts }, words);
+  }
+  return outcomeLine(work, words);
+}
+
+/** The row's live line, from the work log: its needs judged (rows of its needs), else its own latest row. */
+function useLiveLine(feedbackId: number): LiveLine | null {
+  const t = useT();
+  const work = useReneOn("feedback", feedbackId);
+  const judging = useJudging(feedbackId);
+  if (judging !== null) {
+    return { kind: "working", label: t.live.steps.judge_needs, count: judging.needs, since: judging.since };
+  }
+  if (work === null) return null;
+  if (work.phase === "start") {
+    if (queueOf(work) !== null) return { kind: "queue", label: workingLabel(work, t.live) };
+    return { kind: "working", label: workingLabel(work, t.live), count: null, since: work.since };
+  }
+  const text = foundOf(work, t.live);
+  if (text === null) return null;
+  return work.phase === "fail" ? { kind: "failed", text } : { kind: "found", text };
+}
+
+function LiveLineView({ live }: { live: LiveLine }) {
+  switch (live.kind) {
+    case "queue":
+      return <span className="truncate text-muted-foreground">{live.label}</span>;
+    case "working":
+      return <ReneWorking label={live.label} count={live.count} since={live.since} />;
+    case "found":
+      return <ReneFound text={live.text} />;
+    case "failed":
+      return <ReneFound text={live.text} failed />;
+  }
 }

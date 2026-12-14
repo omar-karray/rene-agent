@@ -9,7 +9,8 @@ matched to the backlog.
   (`vocabulary.REQUESTABLE`: a known limit, a defect, a new capability; a need not grounded yet waits), and
   the saved requests with their needs' vectors (`RequestStore`).
 - `attach_to_requests` (code, `requests/group.attach`): an open need joins the saved request of its kind that
-  clustering would have merged it into; the request keeps its title, its evidence grows.
+  clustering would have merged it into; the request keeps its title, its evidence grows. Each growing request
+  is told to the work log from here to its save (« rattache 2 besoins »).
 - `group_new_needs` (code, `requests/group.new_groups`): the rest, per kind, average linkage at
   `NEED_DISTANCE`; a group may be one need.
 - `write_requests` (model, `requests/write.py`): one call per group; a low-cohesion group is partitioned by
@@ -44,7 +45,7 @@ from app.analysis.requests.model import NeedGroup, OpenNeed
 from app.analysis.requests.store import RequestStore, SavedRequest, saved_key
 from app.analysis.requests.write import Writing
 from app.analysis.requests.write import write_requests as write_texts
-from app.analysis.work import matching_watch, saved_requests, writing_watch
+from app.analysis.work import attaching_requests, matching_watch, saved_requests, writing_watch
 from app.core.embeddings import EmbeddingError
 from app.core.model_io import CallReport
 from app.runtime.work import Target
@@ -100,6 +101,7 @@ async def load_open_needs(state: PlanState, runtime: Context) -> PlanState:
 async def attach_to_requests(state: PlanState, runtime: Context) -> PlanState:
     """Open needs into the saved request clustering would have merged them into: code only."""
     attachment = attach(state.get("needs", []), state.get("saved", []), similarity=ATTACH_SIMILARITY)
+    attaching_requests(runtime.context.work, attachment.joins)
     return {
         "joins": attachment.joins,
         "left": list(attachment.left),

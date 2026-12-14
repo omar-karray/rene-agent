@@ -20,11 +20,13 @@ import {
 } from "@/lib/flux-inbox";
 import { analyseCommand, GUIDED_READING_KEY } from "@/lib/guided";
 import { formatKey } from "@/lib/keys";
+import type { WorkRow } from "@/lib/live-work";
 import { cn } from "@/lib/utils";
 import { Pane } from "@/components/workspace/pane";
 import { useMediaQuery } from "@/lib/layout-store";
 import { useChat } from "../_components/chat/chat-context";
 import { ErrorNote } from "../_components/error-note";
+import { useRefetchOnWork } from "../_components/live/live-work";
 import { useMarkSeen } from "../_components/use-seen";
 import { FeedRow } from "./feed-row";
 import { AppliedFilters, FiltersButton, SearchBox, ViewBar } from "./inbox-filters";
@@ -115,6 +117,10 @@ export function FeedColumn({
     void queryClient.invalidateQueries({ queryKey: ["feed"] });
     void queryClient.invalidateQueries({ queryKey: ["feed-counts"] });
   }, [follow.ends, queryClient]);
+
+  // A run's readings land row by row (R7): the feed and its counts are read again when a chunk's readings are saved
+  // or a feedback's needs judged, so its line settles into today's state as the result's 30 s end.
+  useRefetchOnWork(SETTLES_A_ROW, FEED_KEYS);
 
   // The next page loads when the end of the list comes into view inside the pane.
   useEffect(() => {
@@ -236,7 +242,8 @@ export function FeedColumn({
             item={item}
             now={now}
             density={prefs.density}
-            mark={rowMark(item, isReadingNow(item, readingId, running))}
+            // René's own steps come from the work log (the row's line, `useReneOn`); here only the chat's guided read
+            mark={rowMark(item, isReadingNow(item, readingId, false))}
             open={item.id === selectedId}
             cursor={item.id === cursor}
             checked={checked.has(item.id)}
@@ -422,3 +429,8 @@ function FeedSkeleton() {
     </ul>
   );
 }
+/** The work log's rows after which a row of the feed reads differently: a reading saved, a need judged. */
+const SETTLES_A_ROW = (row: WorkRow) =>
+  row.phase !== "start" && (row.step === "save_readings" || row.step === "judge_needs");
+const FEED_KEYS = [["feed"], ["feed-counts"]] as const;
+
