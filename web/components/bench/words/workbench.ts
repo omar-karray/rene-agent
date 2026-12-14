@@ -6,7 +6,7 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 
 export const workbench = {
   page: {
-    title: "Assistant workbench",
+    title: "Bench",
     tag: (target: string) => `dev tool · benches ${target}`,
     intro: (target: string) =>
       `Sets of questions to ask ${target}, generated from the live data or imported from a set file, with what a right answer calls and states, asked to one session per chat (a session is one model), every answer scored by code and graded by you, 1 to 5. The same sets run from a terminal, as sessions of this bench: `,

@@ -119,6 +119,16 @@ async def test_a_rerun_with_nothing_new_reads_and_embeds_nothing() -> None:
     assert (model.calls, embedder.calls) == (calls, embeds)  # neither the model nor the server reached
 
 
+async def test_a_feedback_out_of_the_analysis_is_never_read() -> None:
+    """« Hors analyse » (`feedback.excluded_at`): the batch skips it, as the guided queue does."""
+    store = MemoryReadingStore.of(SMS_AND_FILTERS, PDF_BUG, QUESTION)
+    store.out = {2}
+    report = await run_analysis(analysis_context(store, ReadingModel(sensible)), pipeline.GRAPH)
+
+    assert (report.pending, report.extracted) == (2, 2)
+    assert not store.rows[2].read and store.needs_of(2) == []
+
+
 async def test_an_ungrounded_quote_is_sent_back_once_with_the_problem() -> None:
     answers = iter(
         [reading(need("Notifications WhatsApp", "nous voulons WhatsApp")), sensible(SMS_AND_FILTERS)]

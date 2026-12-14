@@ -79,7 +79,7 @@ function RunPanel({ title, run, children }: { title: string; run: Followed & { r
 /** Why « Lancer l'analyse » waits, or null when it can start. */
 function analysisBlocked(ingest: Followed, analysis: Followed, anyRunning: boolean | undefined): string | null {
   if (isFollowing(ingest)) return "Waits for the ingest to finish.";
-  if (ingest.summary.end?.type === "error") return "The ingest failed: see its error above, then run it from the Runs page.";
+  if (ingest.summary.end?.type === "error") return "The ingest failed: see its error above, then run it again from Pipeline › Ingest.";
   if (isFollowing(analysis) || anyRunning) return "A run is going on: one at a time.";
   if (anyRunning === undefined) return "Checking what runs…";
   return null;
@@ -125,7 +125,7 @@ export function AfterLoad({ ingest }: { ingest: IngestStart }) {
           Lancer l&apos;analyse
         </Button>
         <p className="text-xs text-muted-foreground">
-          {blocked ?? "Reads each new feedback on the active model and groups it into themes. Prioritize stays on the Runs page."}
+          {blocked ?? "Reads each new feedback on the active model, then groups its needs into requests and themes. Prioritize has its own page: Pipeline › Prioritize."}
         </p>
       </div>
       {refusal && <p className="text-xs text-bad">{refusal}</p>}

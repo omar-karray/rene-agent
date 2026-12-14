@@ -1,21 +1,29 @@
 """The actions René's router names (rev 2 L6.2, owner 2026-12-11): one closed list in product words, read
 for a `change` only, and code's check of each against the objects the PO named. Pure: no I/O, no model.
 
-The router (`intent.py`, prompt `read_intent.md` v9) says which action a change asks, so code can load the
+The router (`intent.py`, prompt `read_intent.md` v10) says which action a change asks, so code can load the
 skill that does it (`skills/switch.py`, each skill's `loads_on`) and, for an analysis, open the guided session
 itself. The list is what code acts on, nothing more:
 
     analyse, reanalyse                      load « Analyser les retours »; code opens the session
     merge, move, delete_request, cleanup,   load « Organiser les demandes »
       create_theme, merge_theme,
-      delete_theme
+      delete_theme, correct_need,
+      change_bug
     rename, create_request, exclude,        base proposals (ADR-112): bound in every turn, load nothing
       include
     draft_story, edit_story,                load « Rédiger les stories » (rev 2 layer 4b); a « oui » to René's
       set_aside_story, delete_story         offer drafts by code (`graph/read_intent.py`); « laisser de
                                             côté » (ADR-127) was `reject_story` before read_intent v9
-    unclear                                 any other change (a priority, a need placed or corrected, a bug's
-                                            status), or one whose action cannot be told: loads nothing
+    unclear                                 any other change (a priority, a need placed in a request: base
+                                            proposals, ADR-112), or one whose action cannot be told: loads
+                                            nothing
+
+`correct_need` (a need the PO words, splits, merges, adds or deletes) and `change_bug` (a bug's status, its
+severity, « ce n'est pas un bug ») were `unclear` before read_intent v10, so no skill loaded and their
+proposals (skill-only tools) were out of reach: the owner's rule is that no skill fences an ask (2026-12-14).
+**An active skill that makes the change itself stays** (`PROPOSED_WITH`, `skills/switch.skill_to_load`): a
+need corrected during « Analyser les retours » keeps the analysis, whose list holds `propose_need_change`.
 
 **Code checks the read** (`fit_action`): an action is kept only when every object the PO named or pointed at
 in the message is of a type it acts on, and the action has the objects it needs (`ACTION_OBJECTS`); else it is
@@ -45,6 +53,8 @@ IntentAction = Literal[
     "edit_story",
     "set_aside_story",
     "delete_story",
+    "correct_need",
+    "change_bug",
     "unclear",
 ]
 INTENT_ACTIONS: tuple[IntentAction, ...] = get_args(IntentAction)
@@ -90,6 +100,28 @@ ACTION_OBJECTS: Final[Mapping[IntentAction, Acts]] = MappingProxyType(
         "edit_story": Acts(_STORIES),
         "set_aside_story": Acts(_STORIES),
         "delete_story": Acts(_STORIES),
+        "correct_need": Acts(frozenset({"feedback", "need"})),  # the feedback may be the subject
+        "change_bug": Acts(_REQUESTS),  # the bug may be the subject
+    }
+)
+
+# The tool a skill makes each of its actions with: an active skill whose list holds it does the change itself,
+# so no other skill is loaded for it (`skills/switch.skill_to_load`). The analysis and the cleanup are led by
+# code (no tool); the base actions are bound in every turn (ADR-112).
+PROPOSED_WITH: Final[Mapping[IntentAction, str]] = MappingProxyType(
+    {
+        "merge": "propose_merge",
+        "move": "propose_move",
+        "delete_request": "propose_delete",
+        "create_theme": "propose_theme",
+        "merge_theme": "propose_merge",
+        "delete_theme": "propose_delete",
+        "correct_need": "propose_need_change",
+        "change_bug": "propose_bug_change",
+        "draft_story": "draft_story",
+        "edit_story": "propose_story_edit",
+        "set_aside_story": "propose_story_set_aside",
+        "delete_story": "propose_story_delete",
     }
 )
 

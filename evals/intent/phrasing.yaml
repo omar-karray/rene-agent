@@ -12,7 +12,9 @@
 #   read: `draft_story`, `edit_story`, `set_aside_story`, `delete_story`, `rename`, `reprioritize`, `place`,
 #   `create`, `release`, `analyse`, `reanalyse`, `exclude`, `include`, `merge`, `move`, `delete_request`,
 #   `cleanup`, `create_theme`, `merge_theme`, `delete_theme`, `edit_need`, `split_need`, `merge_needs`,
-#   `add_need`, `delete_need`, `bug_severity`, `not_a_bug`, `draft_bug_sheet`, `simulate`, `point`, `none`.
+#   `add_need`, `delete_need`, `bug_severity`, `bug_status`, `not_a_bug`, `reclassify`, `draft_bug_sheet`,
+#   `simulate`, `point`, `none`. The router names a need's five as `correct_need` and a bug's four as
+#   `change_bug` (read_intent v10, `run.py`'s `LABEL_ACTION`).
 #   `draft_bug_sheet` (rev 2 layer 4b, ADR-123): the bug's sheet, drafted in the story skill; the router names
 #   it `draft_story` (`run.py`'s `LABEL_ACTION`).
 # - `skill`: the skill active after the message (`none`, `analyser`, `organiser`, `story`, `point`): the column
@@ -341,6 +343,13 @@ cases:
     kind: change
     action: delete_need
     skill: analyser
+  - id: nd-hors-analyse
+    why: "A need corrected with no skill active (owner 2026-12-14, « no skill fences an ask »): the router's
+      `correct_need` loads « Organiser les demandes », whose list holds `propose_need_change`."
+    message: "dans FB-958 le besoin c'est la paie des interimaires pas les conges"
+    kind: change
+    action: edit_need
+    skill: organiser
 
   # ── organise (loads `organiser` by itself on a clear action, L6, LT) ───────────────────────────────────────
   - id: or-fusione
@@ -414,17 +423,30 @@ cases:
 
   # ── bugs (LB) ─────────────────────────────────────────────────────────────────────────────────────────────
   - id: bg-severite
-    why: "The PO's severity over code's, with a reason: an override with a note, never a RICE change."
+    why: "The PO's severity over code's, with a reason: an override with a note, never a RICE change. The
+      router's `change_bug` loads « Organiser les demandes » (read_intent v10): its list holds the bug's card."
     message: "REQ-433 c'est un S1 pas un S3, ca bloque la facturation"
     kind: change
     action: bug_severity
-    skill: none
+    skill: organiser
   - id: bg-pas-un-bug
-    why: "« c'est pas un bug »: the request becomes a feature, its needs' kind follows."
+    why: "« c'est pas un bug »: the request becomes a feature, its needs' kind follows (`change_bug`)."
     message: "REQ-435 c'est pas un bug c'est une demande d'evolution"
     kind: change
     action: not_a_bug
-    skill: none
+    skill: organiser
+  - id: bg-pas-corrige
+    why: "A bug's status, « ne sera pas corrigé » with its reason: `change_bug`, never a priority."
+    message: "REQ-447 on le corrigera pas, c'est une limite connue du connecteur"
+    kind: change
+    action: bug_status
+    skill: organiser
+  - id: bg-vrai-bug
+    why: "The other way: a feature the PO says is a bug (`reclassify`, kind=bug), « evol » cut short."
+    message: "REQ-449 c'est un vrai bug en fait, pas une evol"
+    kind: change
+    action: reclassify
+    skill: organiser
 
   # ── a bug's sheet (LB.2, ADR-123): drafted in `story`, the router's `draft_story`; the send is the PO's click ─
   - id: bs-fiche-du-bug

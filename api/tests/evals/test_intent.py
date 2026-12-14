@@ -42,11 +42,12 @@ def cases(run: ModuleType) -> dict[str, Any]:
 
 
 def test_the_set_covers_each_intent_with_the_brief_s_cases(cases: dict[str, Any]) -> None:
-    assert len(cases) == 78
+    assert len(cases) == 80
     assert Counter(c.kind for c in cases.values()) == {
         "what_if": 17,
         "docs": 7,
-        "change": 15,  # three a story asked by the skill's word, no slash (René logic 2)
+        # three a story asked by the skill's word, no slash (René logic 2); two of read_intent v10
+        "change": 17,
         "question": 34,
         "acknowledge": 5,  # René logic 1, and a typed « oui » / « non » (René logic 2)
     }
@@ -191,14 +192,17 @@ def test_a_change_scores_the_action_it_names_beside_its_kind(
 
 
 def test_the_phrasing_labels_map_to_the_router_s_actions(run: ModuleType) -> None:
-    """The set's finer labels: `create` is `create_request`; a priority, a need, a bug, a placement are
-    `unclear` (no action of the router's list); a question or a what-if, none."""
+    """The set's finer labels: `create` is `create_request`; a need corrected is `correct_need`, a bug's
+    decision `change_bug` (read_intent v10); a priority, a placement are `unclear` (no action of the router's
+    list); a question or a what-if, none."""
     expected = {c.id: c.expected_action for c in run.load_cases(run.PHRASING)}
     assert expected["cr-nouvelle-demande"] == "create_request"
     assert expected["an-lance"] == "analyse" and expected["an-re-analyse-espace"] == "reanalyse"
     assert expected["or-fusione"] == "merge" and expected["th-supprime-vide"] == "delete_theme"
-    assert {expected[i] for i in ("pr-must-promesse", "pl-range-besoin", "nd-oubli", "bg-severite")} == {
-        "unclear"
+    assert {expected[i] for i in ("pr-must-promesse", "pl-range-besoin")} == {"unclear"}
+    assert {expected[i] for i in ("nd-oubli", "nd-meme-chose", "nd-hors-analyse")} == {"correct_need"}
+    assert {expected[i] for i in ("bg-severite", "bg-pas-un-bug", "bg-pas-corrige", "bg-vrai-bug")} == {
+        "change_bug"
     }
     assert expected["pt-depuis-hier"] is None and expected["wi-could-sans-accent"] is None
     # a bug's sheet is drafted in the story skill (ADR-123); René never sends it, so a send asked is `unclear`

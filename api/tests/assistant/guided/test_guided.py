@@ -255,7 +255,7 @@ def test_a_free_question_is_rene_s_the_session_waits_and_he_is_told_where_it_sta
     note = chat.screen_seen(0)
     assert "analyse guidée" in note and "Retour 1 sur 5 · FB-1" in note
     assert f"proposition {waiting.proposal_id} en attente de la PO : créer la demande" in note
-    assert "« Analyser les retours » (/analyser, version 3)" in chat.system_seen(0)
+    assert "« Analyser les retours » (/analyser, version 4)" in chat.system_seen(0)
     assert "guided" not in chat.answers()[-1]  # René's answer, violet, his chip
     after = run(session.session_view(chat.world.ctx))
     assert (after.status, after.proposal_id) == ("waiting", waiting.proposal_id)  # nothing moved

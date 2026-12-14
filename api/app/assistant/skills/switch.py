@@ -16,11 +16,13 @@ model reads René's own change as a trusted note (`note`).
 
 **Auto-load** (`skill_to_load`, L6.2): from the router's read of the PO's change: the action it names
 (`actions.IntentAction`, a closed list in product words) and whether the read holds (code's own, or the
-model's at high or medium confidence), checked by code against the types of the objects they named or
-pointed at in the message (`actions.fit_action`: « analyse REQ-12 » is no analysis); never from a word list.
-Each skill declares the actions that load it (`Skill.loads_on`); exactly one skill must match, else none
-loads. `unclear`, a question, a read that does not hold: nothing loads. A base action (rename, a new request,
-a feedback out of the analysis or back in) loads nothing either: it is bound in every turn (ADR-112).
+model's at high or medium confidence), checked by code against the types of the objects they named or pointed
+at in the message (`actions.fit_action`: « analyse REQ-12 » is no analysis); never from a word list. Each
+skill declares the actions that load it (`Skill.loads_on`); exactly one skill must match, else none loads. An
+active skill that makes the change itself (its list holds the action's tool, `actions.PROPOSED_WITH`) stays: a
+need corrected inside « Analyser les retours » never leaves the analysis. `unclear`, a question, a read that
+does not hold: nothing loads. A base action (rename, a new request, a feedback out of the analysis or back in)
+loads nothing either: it is bound in every turn (ADR-112).
 **Unload** (`end_skill`, L6.3): on an event the skill declares (`Skill.ends_on`), unless the PO's message
 names an object the skill acts on (`acts_on`: « story REQ-295 » after a story was sent keeps « Rédiger les
 stories »). No other rule leaves a skill: the PO's « Quitter », or another skill loaded.
@@ -35,7 +37,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict
 
-from app.assistant.actions import UNCLEAR, IntentAction, fit_action
+from app.assistant.actions import PROPOSED_WITH, UNCLEAR, IntentAction, fit_action
 from app.assistant.memory.focus import Focus
 from app.assistant.skills.model import EndEvent, Skill
 from app.assistant.skills.registry import skill_named
@@ -88,15 +90,22 @@ def start_skill(focus: Focus, name: str) -> tuple[Focus, SkillChange | None]:
 
 
 def skill_to_load(
-    action: IntentAction | None, holds: bool, named: Collection[str], skills: Iterable[Skill]
+    action: IntentAction | None,
+    holds: bool,
+    named: Collection[str],
+    skills: Iterable[Skill],
+    active: Skill | None = None,
 ) -> Skill | None:
     """The skill the PO's change loads by itself: the one that declares its `action`, once code kept the
     action against the types of what they `named` or pointed at in the message (`fit_action`); None when the
-    read does not hold, the action is unclear or none (not a change), or no skill or several declare it."""
+    read does not hold, the action is unclear or none (not a change), the `active` skill makes the change
+    itself (its tools hold the action's, `PROPOSED_WITH`), or no skill or several declare it."""
     if not holds or action is None:
         return None
     kept = fit_action(action, named)
     if kept == UNCLEAR:
+        return None
+    if active is not None and PROPOSED_WITH.get(kept) in active.tools:
         return None
     found = [s for s in skills if kept in s.loads_on]
     return found[0] if len(found) == 1 else None

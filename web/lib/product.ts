@@ -278,6 +278,8 @@ export type StoryLink = {
   /** Not pinned by `GET /requests/{id}` yet: read when present. */
   waiting?: boolean;
   push_error?: string | null;
+  /** « po » while the PO's edit of the title stands (api/app/stories/written_by.py); null: the assistant's draft. */
+  title_by?: WrittenBy | null;
 };
 
 /** `GET /requests/{id}[?lens=]`: the request's row in `GET /requests` with its neighbours in the chain. */

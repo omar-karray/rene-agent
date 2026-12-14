@@ -15,10 +15,11 @@ One cascade, derived here rather than stored, so it always reads the rows as the
 
 `kept` is the cascade in Python (the in-memory fakes and the tests read it); `kept_themes`, `kept_requests`,
 `kept_need` and `frozen_feedback` are its SQL twins, read by the reset (`console/reset.py`) and the reading
-(`analysis/reading/store.py`: reading again never replaces a frozen reading). `clears` says, for each name of
-`domain/reset.py`, which rows a reset that keeps the PO's work deletes or unlinks; `forget` clears the four
-facts, for the reset that forgets them (the console's « Also forget the PO's decisions »), after which the
-same statements clear everything, as before P6a.
+(`analysis/reading/store.py`: reading again never replaces a frozen reading). `in_analysis` and
+`need_in_analysis` keep a run off the feedback the PO took out (reading, grounding, requests stores). `clears`
+says, for each name of `domain/reset.py`, which rows a reset that keeps the PO's work deletes or unlinks;
+`forget` clears the six facts, for the reset that forgets them (the console's « Also forget the PO's
+decisions »), after which the same statements clear everything, as before P6a.
 """
 
 from collections.abc import Collection, Mapping
@@ -118,6 +119,20 @@ def frozen_feedback() -> ColumnElement[bool]:
     return or_(
         Feedback.reading_frozen_at.is_not(None),
         Feedback.id.in_(select(FeedbackNeed.feedback_id).where(kept_need()).correlate(None)),
+    )
+
+
+def in_analysis() -> ColumnElement[bool]:
+    """A feedback the PO left in the analysis (not « hors analyse »): the only feedback a run reads or
+    grounds."""
+    return Feedback.excluded_at.is_(None)
+
+
+def need_in_analysis() -> ColumnElement[bool]:
+    """A need whose feedback is in the analysis: the only needs a run places (no join: a subquery of its
+    own)."""
+    return FeedbackNeed.feedback_id.not_in(
+        select(Feedback.id).where(Feedback.excluded_at.is_not(None)).correlate(None)
     )
 
 

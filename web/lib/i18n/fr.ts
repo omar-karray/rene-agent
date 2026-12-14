@@ -1464,7 +1464,8 @@ export const fr = {
      */
     tools: {
       names: {
-        // Tool set v2 (the default), the proposals and the code's own calls.
+        // Every tool the API can call (`lib/assistant-tools.json`, checked by `i18n/tool-labels.test.ts`): the read tools,
+        // the proposals (base and skill-only), the drafts, and the code's own chip for a typed decision.
         get_items: "Lecture de fiches",
         list_items: "Liste",
         count_items: "Comptage",
@@ -1476,23 +1477,19 @@ export const fr = {
         draft_bug_sheet: "Fiche du bug",
         propose_rename: "Proposition de renommage",
         propose_priority: "Proposition de priorité",
+        propose_place: "Proposition de rattachement",
+        propose_create: "Proposition de nouvelle demande",
+        propose_feedback_change: "Proposition sur un retour",
         propose_merge: "Proposition de fusion",
         propose_move: "Proposition de déplacement",
         propose_delete: "Proposition « Pas une demande »",
+        propose_theme: "Proposition de nouveau thème",
+        propose_need_change: "Proposition de correction de besoin",
+        propose_bug_change: "Proposition sur un bug",
+        propose_story_edit: "Proposition de modification de story",
+        propose_story_set_aside: "Proposition : story laissée de côté",
+        propose_story_delete: "Proposition de suppression de story",
         decide_proposal: "Décision sur la proposition",
-        // Tool set v1, still chosen in the console and in older conversations.
-        search_feedback: "Recherche dans les retours",
-        count_feedback: "Comptage des retours",
-        get_themes: "Lecture des thèmes",
-        get_ranking: "Lecture du classement",
-        get_object: "Lecture d'une fiche",
-        search_backlog: "Recherche dans le backlog",
-        search_wiki: "Recherche dans le wiki Cadenza",
-        search_docs: `Recherche dans la documentation de ${BRAND.name}`,
-        get_product_modules: "Lecture des modules du produit",
-        list_accounts: "Liste des comptes clients",
-        explain_item: "Explication d'un score",
-        get_bug_triage: "Lecture du triage des bugs",
       } as Record<string, string>,
       /** `search`, by its `scope`. */
       search: {
@@ -2295,6 +2292,7 @@ export const fr = {
       showLabel: "Afficher le mot de passe",
       hideLabel: "Masquer le mot de passe",
       forgot: "Mot de passe oublié ?",
+      forgotLine: "Demandez un nouveau mot de passe à votre administrateur.",
       submit: "Se connecter",
       submitting: "Connexion…",
       invalid: "Identifiant ou mot de passe incorrect.",

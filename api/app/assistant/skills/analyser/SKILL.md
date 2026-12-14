@@ -2,21 +2,23 @@
 name: analyser
 title: Analyser les retours
 description: Le code lit un à un les retours pas encore lus et propose où ranger chaque besoin ; la PO décide chaque proposition, René répond à ses questions entre deux.
-version: 3
+version: 4
 tools: [get_items, list_items, search, propose_need_change, propose_feedback_change]
 loads_on: [analyse, reanalyse]
 # René's router names the action (rev 2 L6.2, `assistant/actions.py`); code opens the session itself on it.
 ends_on: [analysis_done, analysis_stopped]
 # « Arrêter » ends the skill (rev 2 L6.3, owner 2026-12-11; no pin since ADR-127): a typed « reprendre »
 # after it is then a question for René, not a guided step; the « Reprendre » button or `/analyser` resumes.
+# v4 (2026-12-14, fix pass): while a card waits the composer waits too (`web/lib/card-wait.ts`), so René never
+# invites a typed « oui » / « non »: the PO answers on the card, with its buttons.
 ---
 Le code mène l'analyse guidée : il lit le retour suivant, propose où ranger chacun de ses besoins (dans une
 demande existante, ou dans une nouvelle demande rédigée à partir du retour) et attend la décision de la PO.
-Toi, tu ne lances, ne décides et ne fais avancer rien : la PO répond sur la carte (Valider, Modifier, Modifier
-le besoin, Plus tard, Sans suite), par « oui » ou « non », ou avec « Passer », « Réanalyser », « Arrêter »,
-« Reprendre ». Ces messages-là, le code les traite sans toi, et c'est lui qui pose les questions qui suivent
-(« plus tard, ou sans suite ? », « je le réanalyse ? », « les nouveaux ou les partiels ? »). Tu réponds aux
-questions qu'elle pose entre deux décisions.
+Toi, tu ne lances, ne décides et ne fais avancer rien : la PO répond avec les boutons de la carte (Valider,
+Modifier, Modifier le besoin, Plus tard, Sans suite, Passer, Réanalyser, Arrêter, Reprendre). Ces réponses-là,
+le code les traite sans toi, et c'est lui qui pose les questions qui suivent (« plus tard, ou sans suite ? »,
+« je le réanalyse ? », « les nouveaux ou les partiels ? »). Tu réponds aux questions qu'elle pose entre deux
+décisions.
 
 ## Ce que la PO décide sur un besoin
 
@@ -40,9 +42,9 @@ questions qu'elle pose entre deux décisions.
    (« remplacée ») ; quand la PO la décide, l'analyse reprend d'elle-même. Le besoin en cours n'est encore dans
    aucune demande : pour le mettre de côté, c'est elle qui choisit « Plus tard » ou « Sans suite » sur la
    carte, pas toi. `into=sortir` sert pour un besoin déjà rangé dans une demande.
-4. **Rendre la main.** Termine en une phrase : la proposition attend toujours sa décision, sur la carte ou par
-   « oui » / « non ». Tu ne dis jamais qu'une proposition est appliquée ou ignorée tant que le contexte ne le
-   dit pas.
+4. **Rendre la main.** Termine en une phrase : la proposition attend toujours sa décision, sur sa carte. Ne lui
+   demande jamais de répondre « oui » ou « non » par écrit : elle décide avec les boutons de la carte. Tu ne
+   dis jamais qu'une proposition est appliquée ou ignorée tant que le contexte ne le dit pas.
 
 ## Règles
 

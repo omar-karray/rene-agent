@@ -90,11 +90,11 @@ export type ProviderHealth = {
   /** The product's models, those René's chat may choose (TC.14: `MISTRAL_MODELS`; the self-hosted server: its one).
    * Absent from an older API. */
   models?: string[];
-  /** The lab's extra models (TC.30: `MISTRAL_LAB_MODELS`), for the question workbench only. Absent from an older API. */
+  /** The lab's extra models (TC.30: `MISTRAL_LAB_MODELS`), for the bench and the generators only. Absent from an older API. */
   lab_models?: string[];
   latency_ms: number | null;
   detail: string;
-  /** Refused by the app whatever its health: the cloud provider until PII masking exists (TT.1). */
+  /** Refused by the app whatever its health; never today (a cloud provider's calls are always pseudonymised). */
   locked: boolean;
   /** Why it cannot be chosen now (Mistral without its key), English, from the API; null: it can. */
   refusal: string | null;

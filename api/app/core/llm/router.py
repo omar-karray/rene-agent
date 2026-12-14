@@ -259,7 +259,7 @@ class LLMRouter:
         return self._scope
 
     def for_scope(self, scope: Scope) -> LLMRouter:
-        """This router for a job of `scope` (TC.30): the lab's view (the generators, the question workbench)
+        """This router for a job of `scope` (TC.30): the lab's view (the generators, the bench)
         may also choose the lab's models. A view, as `for_graph`'s: the clients, gates and masker are shared,
         and a graph's view of it keeps its scope."""
         view = copy.copy(self)
@@ -281,7 +281,7 @@ class LLMRouter:
             return None
         if model in self.configs[name].lab_only:  # only a product job gets here with one
             return (
-                f"{model} is a lab model ({LAB_MODELS_KEY}): the generators and the question workbench "
+                f"{model} is a lab model ({LAB_MODELS_KEY}): the generators and the bench "
                 "may use it, not René's chat nor the analysis, prioritization and story graphs"
             )
         listed = ", ".join(allowed)

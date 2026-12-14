@@ -14,7 +14,7 @@ are rebuilt as often as models and prompts are tried. What each scope clears and
 - `GET /console/reset/run`: the last reset of this process and whether it still runs (`RunStatus`).
 
 What the PO shaped is kept unless `forget_po` (ADR-065): `app/changes/keep.py` says which rows, and each
-statement below clears only the others. With `forget_po`, the PO's four facts are cleared first, then the same
+statement below clears only the others. With `forget_po`, the PO's six facts are cleared first, then the same
 statements clear every row, as before P6a.
 
 Plane goes first, through `PlaneClient`, and only for work items tagged `external_source = po-copilot` (the
@@ -186,7 +186,7 @@ class LivePlaneItems:
 class ResetStore(Protocol):
     async def counts(self, chosen: ResetPlan) -> dict[str, int]:
         """Rows by name: every name of `domain/reset.py` but Plane's; a cleared name counts the rows this plan
-        clears (what the PO shaped left out, unless it forgets her decisions)."""
+        clears (what the PO shaped left out, unless it forgets their decisions)."""
         ...
 
     async def clear(self, chosen: ResetPlan) -> dict[str, int]:
@@ -398,7 +398,7 @@ def get_plane_items(settings: Annotated[Settings, Depends(get_settings)]) -> Pla
 
 class ResetBody(BaseModel):
     scope: Scope
-    forget_po: bool = False  # « Also forget the PO's decisions »: off, her work is kept
+    forget_po: bool = False  # « Also forget the PO's decisions »: off, their work is kept
 
 
 Store = Annotated[ResetStore, Depends(get_reset_store)]

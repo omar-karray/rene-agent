@@ -724,7 +724,7 @@ function detailOf(e: unknown): { detail: string; retryable: boolean } {
  * One thread, kept under `storageKey` in localStorage so a reload finds it again; its running turn is followed
  * wherever the tab goes while the component that holds the hook stays mounted (the product layout). `onEvent` sees
  * every server event as received (the console bench lists them). `origin` is recorded with each thread it creates.
- * `storageKey` null: nothing is kept, the caller shows the threads it chooses with `open` (the question workbench).
+ * `storageKey` null: nothing is kept, the caller shows the threads it chooses with `open` (the bench).
  */
 export function useAssistant(
   storageKey: string | null,

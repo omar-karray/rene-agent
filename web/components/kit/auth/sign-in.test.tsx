@@ -75,6 +75,18 @@ test("ready: the brand, two labelled fields with their autocomplete, a quiet « 
   assert.doesNotMatch(html, /data-arrival|data-denied/);
 });
 
+test("« forgot » without a link: a button that never submits and says its line in the live line, no flow", () => {
+  const html = render();
+  const forgot = tag(html, "data-forgot");
+  assert.match(forgot, /^<button/);
+  assert.equal(attr(forgot, "type"), "button");
+  assert.equal(attr(forgot, "aria-controls"), attr(tag(html, "aria-live="), "id"));
+  assert.ok(W.forgotLine.length > 0);
+  assert.doesNotMatch(line(html).text, new RegExp(W.forgotLine), "the line waits for the click");
+  const linked = tag(render("ready", { forgotHref: "/reset" }), "data-forgot");
+  assert.match(linked, /^<a href="\/reset"/);
+});
+
 test("the password's toggle: an eye icon, a button named by what it does that never submits, tied to its input", () => {
   const html = render();
   const toggle = tag(html, "data-password-toggle");

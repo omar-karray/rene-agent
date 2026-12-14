@@ -45,6 +45,7 @@ from app.backlog.snapshot import SnapshotCache
 from app.backlog.work_items import WorkItemLink, matched_work_item, snapshot_refs, work_item_link
 from app.core.settings import Settings, get_settings
 from app.db.session import get_sessionmaker
+from app.domain.vocabulary import WrittenBy
 from app.prioritization import ranking as plan_ranking
 from app.prioritization.context import PrioritizationContext
 from app.prioritization.routes import Context, Lens
@@ -104,6 +105,7 @@ class StoryLink(BaseModel):
     title: str  # the story's title, as drafted or as the PO approved it
     status: Status
     plane: WorkItemLink | None  # the work item it was pushed as; None: not pushed
+    title_by: WrittenBy | None = None  # « po » while the PO's title edit stands (`stories/written_by.py`)
 
 
 class RequestDetail(RequestView):
@@ -137,6 +139,7 @@ def story_links(rows: list[StoryRow], refs: dict[str, str], settings: Settings) 
             story_id=row.id,
             title=row.title,
             status=row.status,
+            title_by=row.title_by,
             plane=None
             if row.plane_issue_id is None
             else work_item_link(row.plane_issue_id, refs.get(row.plane_issue_id), settings),

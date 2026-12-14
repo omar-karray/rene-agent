@@ -16,6 +16,7 @@ import pytest
 
 from app.assistant.memory.focus import Focus
 from app.assistant.skills.registry import SKILLS as SHIPPED
+from app.assistant.skills.registry import skill_named
 from app.assistant.skills.switch import load_skill, skill_to_load
 from app.core.yaml_io import safe_load
 from tests.support import paths
@@ -50,7 +51,9 @@ ACTIONS = frozenset(
         "add_need",
         "delete_need",
         "bug_severity",
+        "bug_status",
         "not_a_bug",
+        "reclassify",
         "draft_bug_sheet",
         "simulate",
         "point",
@@ -136,15 +139,20 @@ def test_the_skill_column_replays_with_the_labelled_reads(run: ModuleType, raw: 
     thread is in after the message is the set's `skill` label, every case's. Layer 5's trigger (kind and
     object types) passed 32 of the 48 cases then; the action passes them all, the 4 organise cases of rev 2
     layer 4b (lane O) and the story skill's (« Rédiger les stories » ships in 4b, `skills/story/`), a bug's
-    sheet's among them (ADR-123: `draft_bug_sheet` is the router's `draft_story`, the layer 4b join)."""
+    sheet's among them (ADR-123: `draft_bug_sheet` is the router's `draft_story`, the layer 4b join). Since
+    read_intent v10 a need corrected and a bug decided load « Organiser les demandes », unless the analysis
+    is active: it corrects needs itself, and stays."""
     labels = {c["id"]: c["skill"] for c in raw}
     missed = []
     for case in run.load_cases(PHRASING):
         before = Focus(skill="analyser") if str(case.before or "").startswith("/analyser") else Focus()
         named = [r.type for r in case.designated]
-        after, _ = load_skill(before, skill_to_load(case.expected_action, True, named, SHIPPED.values()))
+        active = skill_named(before.skill)
+        loaded = skill_to_load(case.expected_action, True, named, SHIPPED.values(), active)
+        after, _ = load_skill(before, loaded)
         if (after.skill or "none") != labels[case.id]:
             missed.append(case.id)
     assert missed == []
     assert sum(c["skill"] == "story" for c in raw) == 19  # 14 stories, 5 bug sheets
-    assert len(raw) == 74  # 66, and the 8 bug cases of rev 2 layer 4b (`bs-*`)
+    # 66, the 8 bug cases of rev 2 layer 4b (`bs-*`), and 3 of read_intent v10 (a need, two bugs' decisions)
+    assert len(raw) == 77

@@ -47,6 +47,11 @@ export function answered(state: FormState, result: SignInResult): FormState {
   return { ...state, outcome: result.reason === "locked" ? "locked" : "error", loading: false };
 }
 
+/** What the line above the button says: the last try's outcome first, else, once « forgot » was asked, the way back. */
+export function lineOf(outcome: Outcome, forgotAsked: boolean): Outcome | "forgot" {
+  return outcome ?? (forgotAsked ? "forgot" : null);
+}
+
 /**
  * Where to go after signing in, when it is a path of this site: `/stories?story=3` yes; another site, a protocol-
  * relative `//host`, a backslash trick or anything that is not a path, no (an open redirect otherwise).

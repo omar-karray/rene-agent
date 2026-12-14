@@ -211,6 +211,23 @@ async def test_a_need_set_aside_later_is_never_placed_by_a_run() -> None:
     assert len(report.requests) == 3 and report.stopped is None
 
 
+async def test_the_needs_of_a_feedback_out_of_the_analysis_are_never_placed() -> None:
+    """« Hors analyse » (`feedback.excluded_at`): the batch leaves the feedback's needs where they are, as the
+    guided queue does; taken out mid-run, its needs are not placed by the save either."""
+    store = MemoryRequestStore(needs=digest_and_more(), unrequestable={8}, out={846})
+
+    def takes_out(during: MemoryRequestStore) -> None:
+        during.out |= {847}
+
+    store.before_save = takes_out
+    report = await run_analysis(context(store, Answers()), plan_requests.GRAPH)
+
+    assert next(n for n in store.needs if n.id == 5).request_id is None  # out before the run: never read
+    assert next(n for n in store.needs if n.id == 6).request_id is None  # out during the run: not placed
+    assert "Exporter le Gantt complet en PDF" not in {r.title for r in store.rows}
+    assert report.stopped is None
+
+
 async def test_the_po_deciding_during_a_run_keeps_their_decision_and_the_run_finishes() -> None:
     """Between the read and the save the PO sets the Gantt need aside, places the bug elsewhere and sets
     one SMS need aside: the run leaves them theirs, writes no empty request and centres SMS on what it
@@ -238,6 +255,7 @@ def test_what_a_run_reads_and_its_save_requires_leave_out_every_need_set_aside()
     condition = str(and_(*STILL_OPEN).compile(compile_kwargs={"literal_binds": True}))
     assert "request_id IS NULL" in condition
     assert "excluded_at IS NULL" in condition and "later_at IS NULL" in condition
+    assert "feedback.excluded_at IS NOT NULL" in condition  # its feedback not « hors analyse »
 
 
 async def test_evidence_is_one_row_per_request_and_feedback_never_a_flagged_quote_hidden() -> None:
