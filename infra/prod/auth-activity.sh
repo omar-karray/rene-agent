@@ -31,8 +31,11 @@ postgres=$(docker ps -q --filter "label=com.docker.compose.project=$PROJECT" \
 # A server still on a release before René's own sign-in (ADR-122, migration 0035) has no `auth_attempt`: Authelia
 # guards it and keeps the sign-ins in its log. Say so instead of a SQL error; the deploy that brings 0035 creates it.
 # shellcheck disable=SC2016 # expanded by the container's shell (the image's own variables)
-has_table=$(docker exec -i "$postgres" sh -c \
-  'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -X -q -At -c "select to_regclass('"'"'public.auth_attempt'"'"') is not null"')
+# No `-i`, and stdin closed: this script arrives on ssh's stdin (`bash -s`), and an exec reading it would swallow
+# the rest of the script, which would then end silently.
+has_table=$(docker exec "$postgres" sh -c \
+  'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -X -q -At -c "select to_regclass('"'"'public.auth_attempt'"'"') is not null"' \
+  </dev/null)
 if [[ $has_table != t ]]; then
   echo "This server's René has no sign-in record of his own yet: it runs a release from before his own sign-in"
   echo "(ADR-122, migration 0035). Authelia guards it, and its log holds the sign-ins: docker compose logs authelia,"
