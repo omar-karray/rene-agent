@@ -424,8 +424,14 @@ eval-baseline: ## Free-agent baseline (TB.1): make eval-baseline [RUNS=3] (≤ 1
 # TC.32 (ADR-094): the lead's sources (evals/assistant/golden/*.yaml, questions.yaml, focus.yaml, writes.yaml)
 # resolved on today's state, each written as its next version in evals/assistant/sets/ (0 model calls; refused
 # while a pipeline run changes the state). The console's « Resolve on today's state » runs the same route.
+# The bench CLI writes (it creates sessions, resolves sets): since ADR-122 a write must carry the gate's person,
+# so it runs on the host through the loopback `ops` entry point (Remote-User: ops), like `make e2e`; the API's own
+# port inside the container carries no person and is refused (403 session_required).
+OPS_API ?= http://copilot.localhost:8081/api
+BENCH_CLI := BENCH_API_URL=$(OPS_API) uv run --quiet --directory api python -m app.bench.cli
+
 bench-resolve: ## Resolve René's lead sets on today's state: make bench-resolve [SOURCE=golden|golden:ranking|questions|focus|writes] (0 calls)
-	$(COMPOSE) exec -T -e PYTHONPATH=/app copilot-api python -m app.bench.cli resolve $(if $(SOURCE),--source $(SOURCE))
+	$(BENCH_CLI) resolve $(if $(SOURCE),--source $(SOURCE))
 
 # TC.32 (ADR-094, ADR-120): René's chat on the bench, sessions of the console (live on its screen), scored by
 # the bench's code (René's checks) with the owner's gates. SET: a lead source (its latest resolved version;
@@ -435,7 +441,7 @@ bench-resolve: ## Resolve René's lead sets on today's state: make bench-resolve
 # partial, not_pass, not_asked, all) or questions ("q01 q05 q07-q09").
 eval-assistant: ## René's chat on the bench, a session per model: make eval-assistant [SET=questions|golden|golden:<area>|focus|writes|qs-…] [MODELS=local,mistral] [LIMIT=5] [REPEAT=3] [MODE=auto] [WRITES=1] [STRICT=1] · again in a session: SESSION=<id> [ONLY=not_pass|"q01 q05"]
 	@out=evals/runs/assistant-$$(date -u +%Y%m%dT%H%M%SZ).json; \
-	  $(COMPOSE) exec -T -e PYTHONPATH=/app copilot-api python -m app.bench.cli run \
+	  $(BENCH_CLI) run \
 	    $(if $(SESSION),--session $(SESSION) --only "$(or $(ONLY),all)",--set $(or $(SET),questions)) \
 	    $(if $(MODELS),--models $(MODELS)) $(if $(LIMIT),--limit $(LIMIT)) $(if $(REPEAT),--repeat $(REPEAT)) \
 	    $(if $(MODE),--mode $(MODE)) $(if $(WRITES),--writes) \
