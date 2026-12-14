@@ -54,3 +54,25 @@ make demo-reset    # restore it
 ## Definition of done (per task)
 Code + tests green + `make lint` clean + block page on the docs site updated in both languages (English first, French twin under `fr/`) + journal entry + endpoint/screen
 reachable in the running stack.
+
+## How we build (team-playbook)
+This project is built with the `team-playbook` skill (the owner's `claude-playbook` repository): the owner decides,
+the lead plans, briefs and reviews, agents build in worktrees. Profiles used: ai-agent-app · web-ui · docs-site.
+
+- **Philosophy:** layers from the foundations up, no quick fix on a live beta; the model reads and writes, code
+  computes (hard rules 1-5); every choice explainable.
+- **Art direction:** IBM Plex Sans and Mono; AI-written content in one violet with its model chip, numbers from code
+  neutral; épuré; the product in French first (rule 10).
+- **Design flow:** FigCraft (design, code, as-built); the analysis edit (pencil, in place) is the reference
+  pattern; validated screens are adapted, not redesigned.
+- **Gates:** `make test`, `make lint`, `cd web && pnpm typecheck && pnpm lint && pnpm test && pnpm build`,
+  `make docs-lint`; `make eval PROVIDER=local` (and `make eval-intent` / `eval-phrasing`) by the lead after a prompt
+  change, `PROVIDER=mistral` by the owner.
+- **Models:** a self-hosted OpenAI-compatible server, Mistral's API, Google AI Studio added in the console; builders
+  call none of them.
+- **Agents' rules:** written into each brief from the playbook's `templates/common-rules.md` and
+  `templates/ui-shots.md`; screenshots through its `scripts/ro-proxy.py` and `scripts/shot.mjs`.
+- **Records:** `docs/JOURNAL.md`, `docs/DECISIONS.md` (ADRs), `docs/PLAN.md`, `docs/TASKS.md`, `docs/reviews/`.
+- **The owner's word, added to the core list:** `make demo-bake` / `demo-reset`, `make docs-deploy`, migrations,
+  deploys and anything on the beta server, calls to cloud models, evals on Mistral or Google, changing the model
+  server.
