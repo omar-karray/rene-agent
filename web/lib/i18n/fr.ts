@@ -970,13 +970,10 @@ export const fr = {
       persona: "Persona",
       evidence: "Preuves (retours clients)",
     },
-    readOnly: "La persona et les preuves ne se modifient pas : vous corrigez les mots, pas les preuves.",
     criterion: (n: number) => `Critère ${n}`,
     addCriterion: "Ajouter un critère",
-    criteriaBounds: (min: number, max: number) => `Entre ${min} et ${max} critères.`,
     add: "Ajouter",
     remove: "Retirer",
-    none: "Aucun.",
     actions: {
       approve: "Valider et envoyer dans Plane",
       regenerate: "Régénérer",
@@ -986,18 +983,20 @@ export const fr = {
     working: { approve: "Envoi dans Plane…", take_back: "Reprise…" },
     exportKey: "Copie exportée :",
     setAside: "Mise de côté : elle reste dans Stories, « De côté ». Rien n'est parti dans Plane.",
-    /** The panel in edit mode (board 7): the marked fields, the PO's points beside the estimate, its three buttons. */
+    /** Each part edited in place (ADR-127 rule 5): its pencil, the field's keys, « + » and « Retirer », the points. */
     edit: {
-      chip: "Modification",
+      pencilLabel: (field: string, key: string) => `Modifier « ${field} » de ${key}`,
+      label: (field: string, key: string) => `${field} de ${key}`,
+      removeLabel: (item: string, key: string) => `Retirer « ${item} » de ${key}`,
+      addItemLabel: (field: string) => `Ajouter à « ${field} »`,
+      keys: "Entrée enregistre · Échap annule",
+      openNote: "Enregistrez ou annulez le champ ouvert.",
       points: "Points",
       pointsLabel: "Vos points pour cette story",
       pointsByRene: (n: number) => `${BRAND.name} : ${n}`,
       pointsRedo: "estimation à refaire ?",
       pointsNone: "pas d'estimation",
-      save: "Enregistrer",
-      approve: "Valider et envoyer dans Plane",
-      discard: "Annuler les modifications",
-      label: (field: string, key: string) => `${field} de ${key}`,
+      pointsKeys: "Une valeur enregistre · Échap annule",
     },
     fieldEdited: "modifié",
     state: {
@@ -1659,7 +1658,7 @@ export const fr = {
         "Brouillon en attente de votre décision. Relisez-le en entier : la story ne part dans Plane qu'à la validation.",
       openEditorLabel: (key: string) => `Ouvrir ${key} dans le panneau latéral`,
       approve: "Valider tel quel",
-      /** Footer A (board 7): « Modifier » opens the side panel in edit mode, never edits in the card. */
+      /** Footer A (board 7): « Modifier » opens the side panel on the title's pencil, never edits in the card. */
       edit: "Modifier",
       regenerate: "Régénérer",
       more: "···",
@@ -1676,11 +1675,6 @@ export const fr = {
       deleting: "Suppression…",
       takingBack: "Reprise…",
       undoing: "Annulation…",
-      /** The card while the panel edits the story: its chip, the way to the panel, the line under it. */
-      editing: "En modification",
-      openPanel: "Ouvrir le panneau",
-      editingLine: (key: string) =>
-        `Je vous laisse la main sur ${key}, dans le panneau. Je suis là si une phrase vous résiste.`,
       /** « Régénérer »: the card's chip and line while the story is written again. */
       rewriting: `${BRAND.name} la réécrit`,
       rewritingLine: (key: string) => `Je réécris ${key}…`,

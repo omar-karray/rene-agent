@@ -1,17 +1,30 @@
-// The story's edit mode (board 7, ADR-127 rule 5): the base each marked field is marked against (René's last words,
-// field by field), the PO's points beside René's estimate, and what « Enregistrer » sends. `node --test`, no DOM.
+// A story edited in place (ADR-127 rule 5): the base each marked field is marked against (René's last words, field by
+// field), the API's lengths, the story with one field changed, the PO's points beside René's estimate, and what a save
+// sends. `node --test`, no DOM.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { UserStory } from "./product.ts";
 import {
   POINT_SCALE,
+  TEXT_LENGTHS,
+  canAddCriterion,
+  canAddItem,
+  canRemoveCriterion,
   criterionBase,
+  criterionProblem,
   editBody,
   listItemBase,
+  partByPo,
   pointsOf,
   reneStory,
   storyByPo,
   textBase,
+  textProblem,
+  withCriterion,
+  withListItem,
+  withText,
+  withoutCriterion,
+  withoutListItem,
 } from "./story-edit.ts";
 
 const RENE: UserStory = {
@@ -62,10 +75,63 @@ test("the points: the PO's beside René's estimate, the PO's only when they diff
   assert.deepEqual([...POINT_SCALE], [1, 2, 3, 5, 8, 13, 21]);
 });
 
-test("« Enregistrer » sends what changed: the words, the points, both, or nothing", () => {
+test("a save sends what changed: the words, the points, both, or nothing", () => {
   assert.equal(editBody(RENE, RENE, 5, 5), null);
   assert.deepEqual(editBody(RENE, PO, 5, 5), { story: PO });
   assert.deepEqual(editBody(RENE, RENE, 5, 8), { points: 8 });
   assert.deepEqual(editBody(RENE, PO, null, 3), { story: PO, points: 3 });
   assert.equal(editBody(RENE, RENE, 5, null), null); // the PO never clears the points
+});
+
+test("a field is saved within the API's lengths; a list item only not empty", () => {
+  assert.equal(textProblem("Exporter le rapport", TEXT_LENGTHS.title), null);
+  assert.deepEqual(textProblem("  PDF ", TEXT_LENGTHS.title), { kind: "short", min: 5 }); // trimmed first
+  assert.deepEqual(textProblem("x".repeat(121), TEXT_LENGTHS.title), { kind: "too_long", max: 120 });
+  assert.deepEqual(textProblem("   ", TEXT_LENGTHS.as_a), { kind: "empty" });
+  assert.equal(textProblem("A"), null); // a list item: any words
+  assert.deepEqual(textProblem(""), { kind: "empty" });
+  // a criterion: its first part that cannot go, in reading order
+  assert.equal(criterionProblem({ given: "un rapport", when: "je clique", then: "il part" }), null);
+  assert.deepEqual(criterionProblem({ given: "un rapport", when: "ok", then: "" }), {
+    part: "when",
+    problem: { kind: "short", min: 3 },
+  });
+});
+
+test("one field changed, the rest of the story as the server holds it", () => {
+  const titled = withText(RENE, "title", "  Exporter le rapport mensuel en PDF ");
+  assert.equal(titled.title, "Exporter le rapport mensuel en PDF");
+  assert.equal(titled.acceptance_criteria, RENE.acceptance_criteria); // untouched, the same value
+  const changed = withCriterion(RENE, 1, { given: "un rapport vide ", when: "je clique sur Exporter", then: "un message le dit" });
+  assert.equal(changed.acceptance_criteria[1].given, "un rapport vide");
+  assert.equal(changed.acceptance_criteria.length, 2);
+  const added = withCriterion(RENE, 2, { given: "un rapport long", when: "j'exporte", then: "le PDF est paginé" });
+  assert.equal(added.acceptance_criteria.length, 3);
+  assert.equal(added.acceptance_criteria[2].then, "le PDF est paginé");
+  assert.equal(withoutCriterion(RENE, 0), null); // two is the fewest the API takes
+  assert.equal(withoutCriterion(added, 0)?.acceptance_criteria.length, 2);
+  assert.deepEqual(withListItem(RENE, "out_of_scope", 0, " l'export CSV ").out_of_scope, ["l'export CSV"]);
+  assert.deepEqual(withListItem(RENE, "dependencies", 0, "Le service PDF").dependencies, ["Le service PDF"]);
+  assert.deepEqual(withoutListItem(RENE, "open_questions", 0).open_questions, []);
+  assert.equal(RENE.out_of_scope.length, 1); // never in place
+});
+
+test("adding and removing stop at the API's bounds", () => {
+  assert.equal(canRemoveCriterion(RENE), false);
+  assert.equal(canAddCriterion(RENE), true);
+  const six = { ...RENE, acceptance_criteria: Array.from({ length: 6 }, () => RENE.acceptance_criteria[0]) };
+  assert.equal(canAddCriterion(six), false);
+  assert.equal(canRemoveCriterion(six), true);
+  assert.equal(canAddItem(RENE, "out_of_scope"), true);
+  assert.equal(canAddItem({ ...RENE, out_of_scope: ["a", "b", "c", "d", "e"] }, "out_of_scope"), false);
+});
+
+test("whose words each part shows: the PO's only where they differ from René's last ones", () => {
+  const view = { story: { ...PO, acceptance_criteria: [...RENE.acceptance_criteria, RENE.acceptance_criteria[0]] }, story_rene: RENE };
+  assert.equal(partByPo(view, "title"), true);
+  assert.equal(partByPo(view, "as_a"), false);
+  assert.equal(partByPo(view, { criterion: 0 }), false);
+  assert.equal(partByPo(view, { criterion: 2 }), true); // added by the PO
+  assert.equal(partByPo(view, { list: "out_of_scope", index: 0 }), false);
+  assert.equal(partByPo({ story: PO, story_rene: null }, "title"), false); // all René's while the API says so
 });
