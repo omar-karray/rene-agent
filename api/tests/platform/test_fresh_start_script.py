@@ -80,3 +80,35 @@ def test_no_sets_folder_is_nothing_to_move(tmp_path: Path) -> None:
     done = run(tmp_path, ["console_sets", "move_sets_aside"], "move_sets_aside")
     assert done.returncode == 0, done.stdout + done.stderr
     assert "none to move aside" in done.stdout
+
+
+def test_the_confirmation_reaches_the_prompt_after_a_docker_call() -> None:
+    """A docker compose exec forwards stdin to the container: it must read /dev/null, or it swallows the line
+    piped in (`echo "fresh start" | … run`, 2026-12-14) and the run stops before its first step."""
+    source = SCRIPT.read_text()
+    bodies = [
+        re.search(rf"^{name}\(\) \{{\n.*?^\}}\n", source, re.M | re.S)
+        or re.search(rf"^{name}\(\) \{{.*?\}}\n", source, re.M)
+        for name in ("api", "confirm")
+    ]
+    assert all(bodies), "fresh-start.sh has no api() or confirm()"
+    eating_dc = 'dc() { cat >/dev/null; }\nCONFIRMATION="fresh start"\n'
+    script = STUBS + eating_dc + "".join(b[0] for b in bodies if b) + "api app.x; confirm; echo confirmed\n"
+    done = subprocess.run(
+        ["bash", "-c", script],
+        input="fresh start\n",
+        env={"RENE_SHARED": "/nonexistent", "PATH": "/usr/bin:/bin"},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert done.returncode == 0 and "confirmed" in done.stdout, done.stdout + done.stderr
+    empty = subprocess.run(
+        ["bash", "-c", script],
+        input="",
+        env={"RENE_SHARED": "/nonexistent", "PATH": "/usr/bin:/bin"},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert empty.returncode == 1 and "aborted: nothing was changed" in empty.stdout

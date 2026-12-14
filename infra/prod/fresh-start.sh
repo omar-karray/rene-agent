@@ -51,8 +51,10 @@ on_exit() {
 }
 trap on_exit EXIT
 
+# Every docker compose call here reads /dev/null, never this script's stdin: an exec or a run forwards its
+# stdin to the container and would swallow the typed confirmation (or the line piped in) before `confirm`.
 # a module of René's API, in its running container (as `make seed` does): the same .env, the same clock
-api() { dc exec -T copilot-api python -m "$@"; }
+api() { dc exec -T copilot-api python -m "$@" </dev/null; }
 
 # The seed dates the dataset from DEMO_NOW (else the real clock) and the screens read the same value: the
 # running API's must be the .env's, or the data and the screens would disagree (rule 13). Prints the problem;
@@ -61,7 +63,7 @@ clock_problem() {
   local file running
   file=$(env_get DEMO_NOW)
   # shellcheck disable=SC2016 # expanded by the container's shell
-  if ! running=$(dc exec -T copilot-api sh -c 'printf %s "${DEMO_NOW:-}"'); then
+  if ! running=$(dc exec -T copilot-api sh -c 'printf %s "${DEMO_NOW:-}"' </dev/null); then
     echo "copilot-api is not running: start the stack first (docker compose up -d)"
   elif [[ "$file" != "$running" ]]; then
     echo "DEMO_NOW is '$file' in .env but '$running' in the running API: docker compose up -d copilot-api" \
@@ -110,7 +112,7 @@ move_sets_aside() {
     done <"$list"
     rm -f "$list"
     find /assistant/sets -mindepth 1 -maxdepth 1 -type d -empty -delete
-    echo "$n"' sh "$name")
+    echo "$n"' sh "$name" </dev/null)
   if ((n > 0)); then
     log "question sets moved aside: $n, to $RENE_SHARED/evals/assistant/$name"
   else
@@ -130,7 +132,8 @@ backup_first() {
 
 confirm() {
   local answer
-  read -r -p "This DELETES the beta's data (backup first). Type \"$CONFIRMATION\" to go on: " answer
+  # no input at all (end of stdin) reads as an empty answer: aborted, with the message
+  read -r -p "This DELETES the beta's data (backup first). Type \"$CONFIRMATION\" to go on: " answer || answer=
   [[ "$answer" == "$CONFIRMATION" ]] || die "aborted: nothing was changed"
 }
 
@@ -182,7 +185,7 @@ run() {
   api app.console.knowledge index \
     || log "WARNING: the knowledge index was not rebuilt; rerun it from the console's Knowledge card"
   log "restart copilot-api (nothing kept in memory from before the wipe)"
-  dc restart copilot-api >/dev/null
+  dc restart copilot-api </dev/null >/dev/null
   ops_get copilot.localhost /api/health/live || die "copilot-api does not answer after its restart"
   if $ingest; then
     log "ingest"
