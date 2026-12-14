@@ -98,8 +98,13 @@ class MailpitClient:
     async def message(self, mail_id: str) -> Mail:
         return Mail.model_validate(await self._json("GET", f"/message/{mail_id}"))
 
+    async def count(self) -> int:
+        """How many messages the mailbox holds, every tag and recipient (`total` of `GET /messages`)."""
+        page = await self._json("GET", "/messages", params={"limit": 1})
+        return int(page["total"])
+
     async def delete_all(self) -> None:
-        """Empties the inbox (demo reset before seeding)."""
+        """Empties the inbox (demo reset before seeding, the fresh start)."""
         await self._json("DELETE", "/messages")
 
     async def _json(self, method: str, path: str, **kwargs: Any) -> Any:

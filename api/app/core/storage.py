@@ -47,6 +47,7 @@ BackendName = Literal["s3", "local"]
 BACKENDS: tuple[BackendName, ...] = get_args(BackendName)
 HealthStatus = Literal["ok", "unreachable", "misconfigured"]
 
+PROBE_PREFIX = "probe/"  # the storage check's round trip (its object is deleted after)
 CONNECT_TIMEOUT_S = 3.0  # same budget as the LLM layer: a dead host fails fast
 READ_TIMEOUT_S = 10.0
 
@@ -306,6 +307,11 @@ class Storage:
     def backend(self) -> Backend:
         return self._backends[self.active]
 
+    @property
+    def backends(self) -> tuple[Backend, ...]:
+        """Every backend, the active one included (the fresh start clears them all)."""
+        return tuple(self._backends.values())
+
     def set_active(self, name: str) -> None:
         if name not in self._backends:
             raise ValueError(f"storage backend {name!r}: expected one of {sorted(self._backends)}")
@@ -346,7 +352,7 @@ async def _round_trip(storage: Storage, key: str, payload: bytes) -> str | None:
     """None when put → get → list → delete behaves, else what went wrong."""
 
     async def listed() -> bool:
-        return key in {o.key for o in await storage.list_objects("probe/")}
+        return key in {o.key for o in await storage.list_objects(PROBE_PREFIX)}
 
     await storage.put(key, payload, "text/plain; charset=utf-8")
     if await storage.get(key) != payload:
@@ -375,7 +381,7 @@ async def storage_check(storage: Storage) -> list[CheckLine]:
     delete round trip on the active one, under `probe/` (the probe object is deleted)."""
     report = await storage.health()
     lines = [_backend_line(h, storage.active) for h in report["backends"]]
-    key = f"probe/storage-check-{datetime.now(UTC):%Y%m%dT%H%M%S%f}.txt"
+    key = f"{PROBE_PREFIX}storage-check-{datetime.now(UTC):%Y%m%dT%H%M%S%f}.txt"
 
     async def round_trip() -> str:
         if problem := await _round_trip(storage, key, "storage check: é ✓".encode()):

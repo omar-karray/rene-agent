@@ -239,9 +239,9 @@ class PlaneClient:
         return WorkItem.model_validate(body)
 
     async def delete_work_item(self, project_id: str, item_id: str) -> bool:
-        """Delete one work item (Plane answers 204); False when it does not exist. Only the e2e run uses it,
-        to take back the stories a previous run pushed (G1): nothing in the product deletes from the
-        backlog."""
+        """Delete one work item (Plane answers 204); False when it does not exist. Operators' tools only
+        (the e2e run, « Reset analysis », the fresh start): nothing in the product deletes from the
+        backlog. Plane soft-deletes it, its comments with it; a deleted item's external id is free again."""
         try:
             await self._call("DELETE", f"/projects/{project_id}/work-items/{item_id}/")
         except PlaneNotFound:
@@ -285,6 +285,14 @@ class PlaneClient:
         )
         return Comment.model_validate(body)
 
+    async def delete_comment(self, project_id: str, item_id: str, comment_id: str) -> bool:
+        """Delete one comment (204); False when it does not exist. The fresh start only."""
+        try:
+            await self._call("DELETE", f"/projects/{project_id}/work-items/{item_id}/comments/{comment_id}/")
+        except PlaneNotFound:
+            return False
+        return True
+
     # intake
 
     async def intake_items(self, project_id: str) -> list[IntakeItem]:
@@ -316,6 +324,17 @@ class PlaneClient:
             detail = await self.set_external_ref(project_id, intake.issue, external_source, external_id)
             intake = intake.model_copy(update={"issue_detail": detail})
         return intake
+
+    async def delete_intake_item(self, project_id: str, issue_id: str) -> bool:
+        """Delete one intake ticket (204), addressed by its work item's id (`IntakeItem.issue`), not the
+        intake row's; False when it does not exist. Plane deletes the work item with it unless the ticket
+        was accepted (status 1): an accepted one's work item stays, a work item like any other. The fresh
+        start only."""
+        try:
+            await self._call("DELETE", f"/projects/{project_id}/intake-issues/{issue_id}/")
+        except PlaneNotFound:
+            return False
+        return True
 
     # transport: one place for errors, rate limits and pagination
 
