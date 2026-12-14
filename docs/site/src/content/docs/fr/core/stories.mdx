@@ -53,7 +53,7 @@ flowchart LR
 | `invest_critic` | modèle | Six champs fixes, un par lettre d'INVEST, chacun avec un niveau (ok, fragile ou ko), une raison et un correctif. Un niveau fragile ou ko exige un correctif ; le code décide si la story est passée |
 | `estimate` | modèle | Des points de Fibonacci par rapport aux cinq stories de référence de l'équipe ; le code vérifie que les comparaisons concordent avec les points, et marque une story au-dessus de 13 points pour découpage |
 | `review` | la PO | `interrupt()` et rien d'autre |
-| `apply_edit` | code | Enregistre les mots de la PO pendant que la story attend ou est laissée de côté, garde les preuves telles que le code les a fixées, et marque le verdict et l'estimation périmés quand le texte a changé ; retour à `review`, rien d'envoyé |
+| `apply_edit` | code | Enregistre les mots de la PO pendant que la story attend ou est laissée de côté (une partie à la fois : l'enregistrement de chaque crayon reprend le fil avec la story du serveur et ce seul changement, donc la story est enregistrée après chaque partie et il n'y a pas de formulaire de story entière), garde les preuves telles que le code les a fixées, et marque le verdict et l'estimation périmés quand le texte a changé ; retour à `review`, rien d'envoyé |
 | `approve` | code | Conserve les mots modifiés par la PO, et les identifiants de preuve exactement tels que le code les a fixés |
 | `push_to_plane` | code | Le work item Plane, idempotent |
 | `export` | code | La copie Markdown dans le stockage, au mieux |

@@ -54,11 +54,15 @@ sequenceDiagram
 
 Le panneau latéral est l'endroit où l'on lit et modifie un objet ; la discussion est l'endroit où René en parle et propose.
 
-- « Modifier » sur une carte de story ouvre la story dans le panneau latéral, en mode modification. La carte affiche « En modification » avec « Ouvrir le panneau » tant que le panneau la modifie.
+- « Modifier » sur une carte de story ouvre la story dans le panneau latéral, avec le focus sur le crayon du titre. Les mots s'y modifient partie par partie, jamais dans la carte ([Stories](/fr/app/stories/)).
 - Une fiche de bug se modifie dans sa carte : « Modifier » y édite les champs sur place.
 - Une carte de changement se décide sur la carte elle-même.
 
 Tant qu'une carte du fil attend la PO (une proposition, une carte d'étape de l'analyse guidée, une carte du ménage), « Envoyer » et Entrée sont désactivés, avec la raison « Répondez d'abord à la carte » à côté du bouton. Une story ou une fiche de bug en attente de validation ne bloque pas la zone de saisie : la PO peut demander à René de la corriger dans ses mots.
+
+## Tout reste en phase
+
+La discussion, le panneau et les pages montrent un seul état. Un changement fait sur une page, dans le panneau latéral, dans la discussion (une carte décidée, une étape guidée) ou par René se voit partout aussitôt, sans rechargement : les listes, la ligne d'état et les routes du panneau, le plan, l'historique et les cartes de la discussion relisent les données. Il en va de même d'un changement fait par un traitement ou par une autre personne. Quand René rédige une story, son brouillon se voit dans le panneau de la demande et dans « Demandes » pendant qu'il écrit. Les mots d'un besoin changés par la PO sont aussitôt recherchés de nouveau : la prochaine réponse de René et la carte des routes les lisent déjà.
 
 ## Vous et René utilisez les mêmes opérations
 

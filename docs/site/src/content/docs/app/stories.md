@@ -92,16 +92,17 @@ A story opens in the reading pane, in the side panel when opened from another sc
 5. **The Plane preview** (« Aperçu Plane »), folded, and « Détails » with the history.
 6. **The decision bar** at the foot while the story needs the PO ([The decision](#the-decision)).
 
-**Editing the words.** « Modifier » opens the edit mode: each field is edited against René's last words, with the marked edit (the PO's words on the PO's colour inside René's text, [Your edits and René's](/app/your-edits/)). The PO's own points sit beside René's estimate, on the same scale: « Vos points pour cette story », with « René : 5 » beside them and « estimation à refaire ? » when the PO's points differ from his. Each field changed is marked « modifié » (edited). The editable fields:
+**Editing the words.** Each part of the story has a pencil, shown on hover or focus, like a need's « Reformuler ». The PO clicks it and the field takes the text's place, with the marked edit (the PO's words on the PO's colour inside René's text, [Your edits and René's](/app/your-edits/)). <kbd>Enter</kbd> saves that one part, <kbd>Esc</kbd> cancels it; the hint under the field says « Entrée enregistre · Échap annule ». There is no separate edit mode and no « Enregistrer » button: each part is saved as soon as it is confirmed, and the story stays where it is, waiting. The parts with a pencil:
 
 - « Titre » (Title).
-- The sentence « En tant que » … « je veux » … « afin que » … (As a … I want … so that …).
-- « Critères d'acceptation » (Acceptance criteria): 2 to 6 criteria (« Entre 2 et 6 critères. »), each numbered « Critère 1 » and made of « Étant donné » (Given), « quand » (when) and « alors » (then). « Ajouter un critère » adds one, « Retirer » removes one, within the bounds.
-- « Hors périmètre » (Out of scope), « Dépendances » (Dependencies), « Questions ouvertes » (Open questions): lists of up to 5 lines; « Ajouter » adds a line; an empty list reads « Aucun. ».
+- The sentence « En tant que » … « je veux » … « afin que » …: each of its three parts has its own pencil.
+- « Critères d'acceptation » (Acceptance criteria): 2 to 6 criteria, each numbered and made of « Étant donné » (Given), « quand » (when) and « alors » (then). A pencil opens the three parts of a criterion together (<kbd>Tab</kbd> goes from one to the next, <kbd>Enter</kbd> in any of them saves the criterion). A « + » after the last criterion adds one (« Ajouter un critère »), and a ✕ (« Retirer ») removes one at once, within the bounds.
+- « Hors périmètre » (Out of scope), « Dépendances » (Dependencies), « Questions ouvertes » (Open questions): lists of up to 5 lines; each line has its pencil and its ✕, and a « + » adds a line.
+- The points: « Vos points pour cette story » (Your points for this story), a row of values on the same scale as René's estimate, with « René : 5 » beside them and « estimation à refaire ? » when the PO's points differ from his. Picking a value saves it, <kbd>Esc</kbd> cancels.
 
-« Persona » is shown and never edited, and the evidence cannot be edited either: « La persona et les preuves ne se modifient pas : vous corrigez les mots, pas les preuves. » (The persona and the evidence cannot be edited: you edit the words, not the proof.) While the PO edits, the bar says how many fields changed: « 2 champs modifiés : ils partiront avec la validation. » Three buttons end the edit: « Enregistrer » keeps the story where it is, with the PO's words and points; « Valider et envoyer dans Plane » saves and approves in one step; « Annuler les modifications » drops them. A decided story (approved or sent) is read-only. If a change is refused (a field is empty or too short) the screen says « La story modifiée a été refusée : vérifiez qu'aucun champ n'est vide ou trop court. »
+Each part the PO changed is marked « modifié » (edited). « Persona » is shown and never edited, and the evidence cannot be edited either: the PO corrects the words, not the proof. While a field is open, the decision bar waits and says « Enregistrez ou annulez le champ ouvert. » (Save or cancel the open field.): the story cannot be approved with a half-edited part. A decided story (approved or sent) is read-only. A story set aside stays editable. If a change is refused (a field is empty or too short), the screen says « La story modifiée a été refusée : vérifiez qu'aucun champ n'est vide ou trop court. »
 
-The same edit mode opens from René's card in the chat. René's estimate stays beside the PO's points; they travel with the story (see [The Plane preview](#the-plane-preview)) and, once the story is approved, they are its points in [Prioritization](/app/prioritization/).
+« Modifier » on René's card in the chat opens the story in the side panel with the title's pencil focused; the words are never edited in the card. René's estimate stays beside the PO's points; they travel with the story (see [The Plane preview](#the-plane-preview)) and, once the story is approved, they are its points in [Prioritization](/app/prioritization/).
 
 ## The checks
 
@@ -153,7 +154,6 @@ While a story waits, the decision bar sits at the foot of the reading pane, with
 | Control | What happens |
 |---|---|
 | « Valider et envoyer dans Plane » (Approve and send to Plane); « Envoi dans Plane… » while it works | The story, with the PO's edits and points, becomes one work item in Plane. The pane then shows « Envoyée dans Plane : CAD-<n> » with « Ouvrir dans Plane » and « Copie exportée : » followed by the key of the Markdown copy kept in storage. If Plane does not answer when the pane is read, it says « Plane ne répond pas : la référence et le lien s'afficheront à son retour. La story est bien envoyée. » |
-| « Modifier » (Edit) | Opens the edit mode ([Reading a draft](#reading-a-draft)). |
 | « Autres choix » (More choices) | Opens « Régénérer », « Laisser de côté » and « Supprimer », each with its hint. |
 | « Régénérer » (Regenerate); « Nouvelle rédaction… » | « René la rédige à nouveau à partir des mêmes retours ; rien ne part d'ici là. » The new draft goes through the same checks and waits again. |
 | « Laisser de côté » (Set aside) | « Elle reste dans Stories, « De côté » : reprenez-la quand vous voulez. » The story is kept, editable, and nothing goes to Plane. |

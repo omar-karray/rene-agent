@@ -24,7 +24,7 @@ The same rule marks a value the PO fixed, such as the Impact of a request in the
 
 When the PO edits a text René wrote, the two writers' words stay readable inside one text. René's words keep their violet. The PO's added words sit on the PO's colour. Words the PO removed stay visible as removed. Assistive technology hears the same thing: « ajouté par vous » (added by you), « retiré » (removed), « fin » (end), and a summary such as « Écrit par vous. » (Written by you.) when no word of René's is left, or « n mots de vous » (n words of yours) on a text the two share.
 
-You see this on a need's sentence once reworded, and on a story in edit mode, where the PO's changes show next to René's text.
+You see this on a need's sentence once reworded, and on each part of a story the PO edited, where the PO's changes show inside René's text.
 
 ## Where you edit
 
@@ -33,7 +33,7 @@ You see this on a need's sentence once reworded, and on a story in edit mode, wh
 - **A title**. A request's title or a theme's name has a pencil beside it in the panel's title (« Renommer la demande », « Renommer le thème »). Click it and the title becomes a field. The hint under it says « Entrée enregistre · Échap annule »: Enter saves, Esc leaves the title as it was. A title cannot be empty and has a length limit; the field says so.
 - **A need.** A pencil « Reformuler » rewords it; the « ⋯ » menu splits, merges, sets it aside or deletes it, and « Ajouter un besoin » adds one René did not read.
 - **A request, a theme, a feedback, a bug.** Change a request's type, merge or delete a theme, create a theme, take a feedback out of the analysis, set a bug's severity and status. [Changing the analysis](/app/changing-the-analysis/) lists each operation and its refusals, and [Bugs and bug sheets](/app/bugs/) covers a bug.
-- **A story.** « Modifier » on a story opens its edit mode, with the marked edit ([Stories](/app/stories/)).
+- **A story.** Each part of a story (title, the sentence, each criterion, each list item, the points) has a pencil; the field takes the text's place, with the marked edit. <kbd>Enter</kbd> saves that part, <kbd>Esc</kbd> cancels ([Stories](/app/stories/)). « Modifier » on René's card in the chat opens the story in the panel on the title's pencil.
 
 ## « C'est fait » and « Annuler »
 

@@ -136,7 +136,7 @@ flowchart LR
 
 ## Opening a feedback
 
-A click on a row, a click on a need chip, or <kbd>o</kbd> opens the feedback in [the side panel](/app/side-panel/), over the backlog pane, and keeps the row selected. The backlog scrolls to the first item the feedback reaches and lights every item it reaches: a quiet tint and a neutral rule, with the count of linked items in the pane's header. In the panel, a backlog reference has a button « Voir &lt;ref&gt; dans le backlog » (Show &lt;ref&gt; in the backlog) that closes the panel and shows the item. The panel shows, for this feedback, the links that come from comments and Intake tickets too.
+A click on a row, a click on a need chip, or <kbd>o</kbd> opens the feedback in [the side panel](/app/side-panel/), over the backlog pane, and keeps the row selected. The backlog scrolls to the first item the feedback reaches and lights every item it reaches: a quiet tint and a neutral rule, with the count of linked items in the pane's header. In the panel, a backlog reference has a button « Voir &lt;ref&gt; dans le backlog » (Show &lt;ref&gt; in the backlog) that closes the panel and shows the item. The panel shows, for this feedback, the links that come from comments and Intake tickets too. The panel's state line (« Pas encore lu par René », « Besoin à décider », « n besoins à traiter », « Lecture de René »…) is live: it follows the feedback's row in the feed, so it changes by itself when René starts or finishes reading, or when a need is settled from the panel, the chat or another page, with no reload.
 
 <kbd>Esc</kbd> works from the inside out: it closes the panel first; then, one press at a time, it unchecks the checked rows, clears the chosen feedback, then clears the backlog filter.
 

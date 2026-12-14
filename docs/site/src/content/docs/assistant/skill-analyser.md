@@ -14,7 +14,7 @@ Code leads the analysis, not the model. It reads the next feedback, and the PO a
 For each feedback, two steps:
 
 1. **Step 1, the needs** (« étape 1 sur 2 : les besoins »). René has read the feedback and lists its needs. The PO reads them, judges one otherwise, makes it a bug or a feature, removes one, or adds one (« Ajouter un besoin », by quoting the feedback's words). The words of a need are edited in the panel. Then « Valider les besoins ».
-2. **Step 2, where each need goes** (« étape 2 sur 2 : où ils vont »). Code has chosen a route for every need; under it, René writes one sentence of why (« Pourquoi »). A route is: join an existing request (« peut rejoindre … »), become a new request (a feature or a bug, with a title René wrote and the PO can change, and an optional theme), or go nowhere for now (« Plus tard » or « Sans suite »). The PO accepts René's route or picks another: another request (searched by key or words), a new request, or nowhere for now. Each choice is sent at once. Then « Valider » (« Valider les n » when there are several needs).
+2. **Step 2, where each need goes** (« étape 2 sur 2 : où ils vont »). Code has chosen a route for every need still in play, including the ones the documentation already answers; under it, René writes one sentence of why (« Pourquoi »). A route is: join an existing request (« peut rejoindre … »), become a new request (a feature or a bug, with a title René wrote and the PO can change, and an optional theme), or go nowhere for now (« Plus tard » or « Sans suite »). A need the documentation answers (« Déjà possible », « Déjà livré ») is on the card too, with its citation and no sentence from René: it takes no request and « Valider » writes nothing for it, but the PO may route it anyway. The PO accepts René's route or picks another: another request (searched by key or words), a new request, or nowhere for now. Each choice is sent at once. Then « Valider » (« Valider les n » when there are several needs).
 
 ## Starting
 
@@ -68,7 +68,9 @@ The buttons:
 | « Plus tard » | Both | Keeps the feedback's needs for later; the feedback stays partial and they return with the needs to handle. |
 | « Autres choix » | Both | « Réanalyser » (read the feedback again; the needs the PO kept stay), « Sortir le retour de l'analyse » (it is not proposed again; « Remettre dans l'analyse » brings it back). |
 
-Once a step is behind, its card folds to its head: « Besoins de FB-<n> validés » (with « n reformulés par vous »), then « Analyse de FB-<n> terminée » with a line per need (« rejoint », « ouvre », « plus tard, avec les besoins à traiter », « sans suite »). An older card of the thread folds too: the latest one answers.
+Once a step is behind, its card folds to its head: « Besoins de FB-<n> validés » (with « n reformulés par vous »), then « Analyse de FB-<n> terminée » with a line per need (« rejoint », « ouvre », « plus tard, avec les besoins à traiter », « sans suite », « sans demande : déjà possible »). An older card of the thread folds too: the latest one answers.
+
+A need placed or set aside while the card waits (in the panel, for instance) is shown as such and left alone: « Rangé entre-temps, « Valider » n'y touche plus : il est dans … ». When nothing is left to place, René says « Plus rien à ranger pour FB-<n> : ses besoins ont été rangés entre-temps. » After « Valider », his line is « C'est fait : le besoin 1 rejoint …, le besoin 2 ouvre …, le besoin 3 attend. », with « le besoin 4 reste sans demande : déjà possible » for an answered need, or « Rien à ranger : … » when nothing was written.
 
 **What « Plus tard » and « Sans suite » mean.** « Plus tard » keeps a need open, in no request, and its feedback partial; it comes back. « Sans suite » sets it aside for good: René does not propose it again. The PO decides at the click, never René.
 

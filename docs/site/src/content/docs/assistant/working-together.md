@@ -54,11 +54,15 @@ sequenceDiagram
 
 The side panel is where an object is read and edited; the chat is where René talks about it and proposes.
 
-- « Modifier » on a story card opens the story in the side panel in edit mode. The card shows « En modification » with « Ouvrir le panneau » while the panel edits it.
+- « Modifier » on a story card opens the story in the side panel with the focus on the title's pencil. The words are edited there, part by part, never in the card ([Stories](/app/stories/)).
 - A bug sheet is edited in its card: « Modifier » there edits the fields in place.
 - A change card is decided on the card itself.
 
 While a card of the thread waits for the PO (a proposal, a step card of the guided analysis, a cleanup card), « Envoyer » and Enter are disabled, with the reason « Répondez d'abord à la carte » beside the button. A story or a bug sheet waiting for validation does not block the composer: the PO can ask René to correct it in their words.
+
+## Everything stays in sync
+
+Chat, panel and pages show one state. A change made on a page, in the side panel, in the chat (a card the PO decided, a guided step) or by René shows everywhere at once, with no reload: the lists, the panel's state line and routes, the plan, the history and the chat's cards read the data again. The same holds for a change made by a run or by another person. When René is writing a story, its draft shows on the request's panel and in « Demandes » while he writes. A need's words changed by the PO are searched again at once, so René's next answer and the routes card already read them.
 
 ## You and René use the same operations
 

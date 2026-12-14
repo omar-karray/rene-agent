@@ -92,16 +92,17 @@ Une story s'ouvre dans le volet de lecture, dans le panneau latéral quand on l'
 5. **L'aperçu Plane** (« Aperçu Plane »), replié, et « Détails » avec l'historique.
 6. **La barre de décision** au pied tant que la story attend la PO ([La décision](#la-décision)).
 
-**Modifier les mots.** « Modifier » ouvre le mode édition : chaque champ se modifie face aux derniers mots de René, avec la modification marquée (les mots de la PO sur la couleur de la PO à l'intérieur du texte de René, [Vos modifications et celles de René](/fr/app/your-edits/)). Les points de la PO se trouvent à côté de l'estimation de René, sur la même échelle : « Vos points pour cette story », avec « René : 5 » à côté et « estimation à refaire ? » quand les points de la PO diffèrent des siens. Chaque champ changé est marqué « modifié ». Les champs modifiables :
+**Modifier les mots.** Chaque partie de la story porte un crayon, visible au survol et au focus, comme le « Reformuler » d'un besoin. La PO le clique et le champ prend la place du texte, avec la modification marquée (les mots de la PO sur la couleur de la PO à l'intérieur du texte de René, [Vos modifications et celles de René](/fr/app/your-edits/)). <kbd>Entrée</kbd> enregistre cette partie, <kbd>Échap</kbd> l'annule ; l'aide sous le champ dit « Entrée enregistre · Échap annule ». Il n'y a ni mode édition à part ni bouton « Enregistrer » : chaque partie est enregistrée dès qu'elle est confirmée, et la story reste où elle est, en attente. Les parties qui ont un crayon :
 
 - « Titre ».
-- La phrase « En tant que » … « je veux » … « afin que » ….
-- « Critères d'acceptation » : de 2 à 6 critères (« Entre 2 et 6 critères. »), numérotés « Critère 1 » et composés de « Étant donné », « quand » et « alors ». « Ajouter un critère » en ajoute un, « Retirer » en enlève un, dans ces bornes.
-- « Hors périmètre », « Dépendances », « Questions ouvertes » : des listes de 5 lignes au plus ; « Ajouter » ajoute une ligne ; une liste vide affiche « Aucun. ».
+- La phrase « En tant que » … « je veux » … « afin que » … : chacune de ses trois parties a son crayon.
+- « Critères d'acceptation » : de 2 à 6 critères, numérotés et composés de « Étant donné », « quand » et « alors ». Un crayon ouvre ensemble les trois parties d'un critère (<kbd>Tab</kbd> passe de l'une à l'autre, <kbd>Entrée</kbd> dans n'importe laquelle enregistre le critère). Un « + » après le dernier critère en ajoute un (« Ajouter un critère »), et une croix ✕ (« Retirer ») en enlève un aussitôt, dans ces bornes.
+- « Hors périmètre », « Dépendances », « Questions ouvertes » : des listes de 5 lignes au plus ; chaque ligne a son crayon et sa croix ✕, et un « + » ajoute une ligne.
+- Les points : « Vos points pour cette story », une rangée de valeurs sur la même échelle que l'estimation de René, avec « René : 5 » à côté et « estimation à refaire ? » quand les points de la PO diffèrent des siens. Choisir une valeur l'enregistre, <kbd>Échap</kbd> annule.
 
-« Persona » s'affiche sans se modifier, et les preuves non plus : « La persona et les preuves ne se modifient pas : vous corrigez les mots, pas les preuves. » Pendant la modification, la barre dit combien de champs ont changé : « 2 champs modifiés : ils partiront avec la validation. » Trois boutons terminent la modification : « Enregistrer » garde la story où elle est, avec les mots et les points de la PO ; « Valider et envoyer dans Plane » enregistre et valide d'un coup ; « Annuler les modifications » les abandonne. Une story décidée (validée ou envoyée) est en lecture seule. Si une modification est refusée (un champ est vide ou trop court), l'écran dit « La story modifiée a été refusée : vérifiez qu'aucun champ n'est vide ou trop court. »
+Chaque partie changée par la PO est marquée « modifié ». « Persona » s'affiche sans se modifier, et les preuves non plus : la PO corrige les mots, pas les preuves. Tant qu'un champ est ouvert, la barre de décision attend et dit « Enregistrez ou annulez le champ ouvert. » : la story ne peut pas être validée avec une partie à moitié modifiée. Une story décidée (validée ou envoyée) est en lecture seule. Une story mise de côté reste modifiable. Si une modification est refusée (un champ est vide ou trop court), l'écran dit « La story modifiée a été refusée : vérifiez qu'aucun champ n'est vide ou trop court. »
 
-Le même mode édition s'ouvre depuis la carte de René dans la conversation. L'estimation de René reste à côté des points de la PO ; ils voyagent avec la story (voir [L'aperçu Plane](#laperçu-plane)) et, une fois la story validée, ce sont ses points dans [Priorisation](/fr/app/prioritization/).
+« Modifier » sur la carte de René dans la conversation ouvre la story dans le panneau latéral, sur le crayon du titre ; les mots ne se modifient jamais dans la carte. L'estimation de René reste à côté des points de la PO ; ils voyagent avec la story (voir [L'aperçu Plane](#laperçu-plane)) et, une fois la story validée, ce sont ses points dans [Priorisation](/fr/app/prioritization/).
 
 ## Les contrôles
 
@@ -153,7 +154,6 @@ Tant qu'une story attend, la barre de décision se tient au pied du volet de lec
 | Contrôle | Ce qui se passe |
 |---|---|
 | « Valider et envoyer dans Plane » ; « Envoi dans Plane… » pendant l'envoi | La story, avec les corrections et les points de la PO, devient un élément de travail dans Plane. Le volet affiche alors « Envoyée dans Plane : CAD-<n> » avec « Ouvrir dans Plane » et « Copie exportée : » suivi de la clé de la copie Markdown gardée en stockage. Si Plane ne répond pas quand le volet est lu, il dit « Plane ne répond pas : la référence et le lien s'afficheront à son retour. La story est bien envoyée. » |
-| « Modifier » | Ouvre le mode édition ([Lire un brouillon](#lire-un-brouillon)). |
 | « Autres choix » | Ouvre « Régénérer », « Laisser de côté » et « Supprimer », chacun avec son texte d'aide. |
 | « Régénérer » ; « Nouvelle rédaction… » | « René la rédige à nouveau à partir des mêmes retours ; rien ne part d'ici là. » Le nouveau brouillon passe les mêmes contrôles et attend à son tour. |
 | « Laisser de côté » | « Elle reste dans Stories, « De côté » : reprenez-la quand vous voulez. » La story est gardée, modifiable, et rien ne part dans Plane. |

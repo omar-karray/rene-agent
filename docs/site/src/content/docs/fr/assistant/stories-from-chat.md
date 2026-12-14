@@ -43,7 +43,7 @@ Le pied de carte tient en une rangée :
 | Bouton | Ce qu'il fait |
 |---|---|
 | « Valider tel quel » ; « Envoi dans Plane… » pendant l'opération | Valide la story sans modification : elle devient un élément de travail dans Plane. C'est le clic de la PO elle-même ; René n'a aucun moyen de le faire. |
-| « Modifier » | Ouvre la story dans le panneau latéral, à côté de la discussion, en mode modification, pour corriger ses mots, lire les contrôles (INVEST, estimation) et voir l'aperçu Plane. La discussion ne modifie jamais les mots dans la carte. |
+| « Modifier » | Ouvre la story dans le panneau latéral, à côté de la discussion, sur le crayon du titre, pour corriger ses mots partie par partie, lire les contrôles (INVEST, estimation) et voir l'aperçu Plane. La discussion ne modifie jamais les mots dans la carte. |
 | « Régénérer » | René récrit la story à partir des mêmes preuves ; la carte affiche « René la réécrit » et la ligne « Je réécris US-<n>… », et rien n'est envoyé d'ici là. |
 | « ··· » | Ouvre deux autres choix : « Laisser de côté » (indication : « Elle reste dans Stories, « De côté » : reprenez-la quand vous voulez. ») et « Supprimer » (indication : « Annulable depuis le fil ou Stories. »). |
 
@@ -51,7 +51,6 @@ Une carte que la PO a décidée se referme sur place et montre son état sur son
 
 | État | En-tête | Bouton |
 |---|---|---|
-| En modification | « En modification », avec la ligne « Je vous laisse la main sur US-<n>, dans le panneau. Je suis là si une phrase vous résiste. » | « Ouvrir le panneau » |
 | Mise de côté | « De côté » | « Reprendre » (la reprendre : elle attend de nouveau sa validation) |
 | Supprimée | « Supprimée » | « Annuler » (la remet) |
 | Envoyée | son statut dans Plane | – |

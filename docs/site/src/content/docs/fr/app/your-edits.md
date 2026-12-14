@@ -24,7 +24,7 @@ La même règle marque une valeur que la PO a fixée, comme l'Impact d'une deman
 
 Quand la PO modifie un texte écrit par René, les mots des deux auteurs restent lisibles dans un seul texte. Les mots de René gardent leur violet. Les mots ajoutés par la PO sont posés sur la couleur de la PO. Les mots que la PO a retirés restent visibles comme retirés. Les technologies d'assistance disent la même chose : « ajouté par vous », « retiré », « fin », et un résumé comme « Écrit par vous. » quand il ne reste aucun mot de René, ou « n mots de vous » sur un texte que les deux se partagent.
 
-On le voit sur la phrase d'un besoin reformulé, et sur une story en mode modification, où les changements de la PO apparaissent à côté du texte de René.
+On le voit sur la phrase d'un besoin reformulé, et sur chaque partie de story que la PO a modifiée, où les changements de la PO apparaissent dans le texte de René.
 
 ## Où modifier
 
@@ -33,7 +33,7 @@ On le voit sur la phrase d'un besoin reformulé, et sur une story en mode modifi
 - **Un titre.** Le titre d'une demande ou le nom d'un thème a un crayon à côté dans le titre du panneau (« Renommer la demande », « Renommer le thème »). Cliquez : le titre devient un champ. L'indication sous le champ dit « Entrée enregistre · Échap annule » : Entrée enregistre, Échap laisse le titre comme il était. Un titre ne peut pas être vide et a une longueur maximale ; le champ le dit.
 - **Un besoin.** Un crayon « Reformuler » le reformule ; le menu « ⋯ » le scinde, le fusionne, le met de côté ou le supprime, et « Ajouter un besoin » en ajoute un que René n'a pas lu.
 - **Une demande, un thème, un retour, un bug.** Changer le type d'une demande, fusionner ou supprimer un thème, créer un thème, sortir un retour de l'analyse, fixer la gravité et le statut d'un bug. [Corriger l'analyse](/fr/app/changing-the-analysis/) liste chaque opération et ses refus, et [Bugs et fiches de bug](/fr/app/bugs/) traite d'un bug.
-- **Une story.** « Modifier » sur une story ouvre son mode modification, avec la modification marquée ([Stories](/fr/app/stories/)).
+- **Une story.** Chaque partie d'une story (titre, phrase, chaque critère, chaque élément de liste, points) a un crayon ; le champ prend la place du texte, avec la modification marquée. <kbd>Entrée</kbd> enregistre cette partie, <kbd>Échap</kbd> l'annule ([Stories](/fr/app/stories/)). « Modifier » sur la carte de René dans la conversation ouvre la story dans le panneau, sur le crayon du titre.
 
 ## « C'est fait » et « Annuler »
 

@@ -90,12 +90,13 @@ Un retour qui porte un besoin déjà validé par la PO n'est pas relu : René ga
 
 ### Étape 2 : où ils vont
 
-La carte dit « étape 2 sur 2 : où ils vont ». Pour chaque besoin à ranger, le code a choisi une route, et René écrit une phrase dessous, « Pourquoi ». Le code décide chaque route ; René ne fait que l'expliquer. Les routes sont :
+La carte dit « étape 2 sur 2 : où ils vont ». La carte liste chaque besoin encore en jeu : les besoins ouverts, ceux gardés « plus tard » et ceux auxquels la documentation répond déjà. Rien ne disparaît en silence entre les deux étapes. Pour chaque besoin à ranger, le code a choisi une route, et René écrit une phrase dessous, « Pourquoi ». Le code décide chaque route ; René ne fait que l'expliquer. Les routes sont :
 
 - **il rejoint une demande** (« peut rejoindre » cette demande, avec sa clé), ou **quitte une demande pour une autre** (« peut quitter … pour rejoindre … ») quand la PO déplace un besoin déjà rangé ;
 - **une nouvelle demande** (« une nouvelle demande (fonctionnalité) » ou « (bug) »), avec un titre que René rédige ;
 - **« plus tard »**, gardé avec les besoins à traiter ;
-- **« sans suite »**, qui n'est plus jamais proposé.
+- **« sans suite »**, qui n'est plus jamais proposé ;
+- **aucune demande**, quand la documentation répond déjà au besoin : « Déjà possible » ou « Déjà livré » (la carte dit « Sans demande : la documentation y répond déjà. Rien n'est écrit. »). La citation de la documentation est affichée, René n'écrit aucune phrase pour ce besoin et aucun modèle n'est appelé. « Valider » n'écrit rien pour lui. La PO peut quand même le ranger comme un autre besoin, avec les quatre choix ci-dessous.
 
 Quand aucune demande n'est proche et qu'aucune n'a été rédigée pour le besoin, le pourquoi est celui du code, pas du modèle : « Aucune demande proche, et aucune rédigée pour lui. » Un retour signalé reçoit « Retour signalé : rien n'est rédigé à partir de ses mots. » et ses besoins restent ouverts.
 
@@ -106,21 +107,21 @@ Pour chaque besoin, la PO peut garder la route de René ou choisir la sienne, pa
 3. « Une nouvelle demande » : un type (fonctionnalité ou bug), un thème facultatif (« aucun · facultatif », ou « Sans thème »), et un titre, le brouillon de René ou celui de la PO ;
 4. « Nulle part pour l'instant », qui est « Plus tard » ou « Sans suite ».
 
-Une route fixée par la PO porte l'étiquette « votre choix ». Les boutons : « Valider les n » (ou « Valider » pour un seul) applique chaque route définitive, chacune comme une modification de l'historique de la PO (donc annulable) ; « Plus tard » garde tous ces besoins pour plus tard. L'application est vérifiée au dernier moment : un besoin qui a bougé entre-temps est laissé tel quel (« déplacé entre-temps : rien appliqué »).
+Une route fixée par la PO porte l'étiquette « votre choix ». Les boutons : « Valider les n » (ou « Valider » pour un seul) applique chaque route définitive, chacune comme une modification de l'historique de la PO (donc annulable) ; « Plus tard » garde tous ces besoins pour plus tard. L'application est vérifiée au dernier moment : un besoin qui a bougé entre-temps est laissé tel quel (« déplacé entre-temps : rien appliqué »). Un besoin rangé ou mis de côté pendant que la carte attend (depuis le panneau, par exemple) est laissé tel quel, et la carte le dit avant « Valider » : « Rangé entre-temps, « Valider » n'y touche plus : il est dans REQ-<n> » ou « Mis sans suite entre-temps : « Valider » n'y touche plus. » Quand tous les besoins ont été réglés entre-temps, René dit « Plus rien à ranger pour FB-<n> : ses besoins ont été rangés entre-temps. » et le retour est terminé.
 
 ### La fin d'un retour
 
-La carte devient « Analyse de FB-<n> terminée » avec un bilan (« 2 besoins · 1 rangé · 1 plus tard · … ») et une ligne par besoin (« rejoint … », « ouvre … », « plus tard, avec les besoins à traiter », « sans suite »). René dit ce qui a été fait : « C'est fait : le besoin 1 rejoint …, le besoin 2 ouvre …, le besoin 3 attend. » Un bug va dans la vue « Bugs » de Priorisation, trié par gravité.
+La carte devient « Analyse de FB-<n> terminée » avec un bilan (« 2 besoins · 1 rangé · 1 plus tard · … ») et une ligne par besoin (« rejoint … », « ouvre … », « plus tard, avec les besoins à traiter », « sans suite », « sans demande : déjà possible »). René dit ce qui a été fait : « C'est fait : le besoin 1 rejoint …, le besoin 2 ouvre …, le besoin 3 attend. » Un besoin auquel la documentation répond ferme la ligne par « le besoin 4 reste sans demande : déjà possible » (ou « déjà livré »), et le bilan le compte (« 1 déjà couvert », ligne « sans demande : déjà possible »). Quand rien n'a été écrit, la ligne commence par « Rien à ranger : » au lieu de « C'est fait : ». Un bug va dans la vue « Bugs » de Priorisation, trié par gravité.
 
 La session s'arrête ensuite entre deux retours : « Retour suivant · FB-<n> » continue (ou « Terminer la file » au dernier), « Arrêter là » arrête, et « Reprendre » ramène la session où elle en était. La PO lit d'abord la ligne de fin.
 
 ### « Plus tard » et « Sans suite »
 
-« Plus tard » garde un besoin (ou tous les besoins d'un retour) ouvert : le retour se lit alors « n besoins à traiter » (partiel) dans Flux et dans le panneau, et revient avec la prochaine analyse, ou depuis le panneau, où le besoin affiche « Gardé pour plus tard … » avec « Ranger » (le ranger soi-même) et « Traiter avec René ». « Sans suite » clôt le besoin : René ne le propose plus, sauf si la PO le remet.
+« Plus tard » garde un besoin (ou tous les besoins d'un retour) ouvert : le retour se lit alors « n besoins à traiter » (partiel) dans Flux et dans le panneau, et revient avec la prochaine analyse, ou depuis le panneau, où le besoin affiche « Gardé pour plus tard … » avec « Ranger » (le ranger soi-même) et « Traiter avec René ». [Le panneau latéral](/fr/app/side-panel/#la-carte-des-routes) montre la même carte des routes sous chaque besoin, à tout moment. « Sans suite » clôt le besoin : René ne le propose plus, sauf si la PO le remet.
 
 ## Le panneau et la discussion sont une seule étape
 
-Tant qu'une étape attend, le panneau latéral du retour dit « Analyse avec René · étape 1 sur 2 » (ou « 2 sur 2 ») et montre les mêmes choix sous chaque besoin : ce que la PO décide à un endroit se voit à l'autre. [Le panneau latéral](/fr/app/side-panel/) décrit les cartes.
+Tant qu'une étape attend, le panneau latéral du retour dit « Analyse avec René · étape 1 sur 2 » (ou « 2 sur 2 ») et montre les mêmes choix sous chaque besoin : ce que la PO décide à un endroit se voit à l'autre, aussitôt et sans recharger. Un changement fait sur une page, dans le panneau, dans la discussion ou par René se voit partout : la carte de l'étape 2 lit la place de chaque besoin dans les données du moment, donc un besoin rangé dans le panneau pendant que la carte attend est affiché comme rangé. [Le panneau latéral](/fr/app/side-panel/) décrit les cartes, et la carte des routes qu'il offre en dehors d'une session.
 
 ## Ce qu'une décision change
 
