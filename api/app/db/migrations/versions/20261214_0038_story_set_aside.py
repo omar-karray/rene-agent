@@ -80,11 +80,20 @@ def _set_check(table: str, name: str, condition: str) -> None:
 
 
 def _story_status(before: str, after: str, *, length: int) -> None:
-    """Both checks dropped, the rows moved, the column sized, the checks put back on the new set."""
+    """Both checks dropped, the rows moved, the column sized, the checks put back on the new set. The column
+    grows before the rows take the longer word and shrinks only after they gave it back (Postgres refuses a
+    value longer than the column: `set_aside` is 9 characters, the column 8)."""
     op.drop_constraint(op.f("ck_story_status"), "story", type_="check")
     op.drop_constraint(op.f("ck_story_deleted_unsent"), "story", type_="check")
-    op.execute(sa.text(f"UPDATE story SET status = '{after}' WHERE status = '{before}'"))
-    op.alter_column("story", "status", type_=sa.String(length=length), existing_nullable=False)
+
+    def move() -> None:
+        op.execute(sa.text(f"UPDATE story SET status = '{after}' WHERE status = '{before}'"))
+
+    def size() -> None:
+        op.alter_column("story", "status", type_=sa.String(length=length), existing_nullable=False)
+
+    for step in (size, move) if len(after) > len(before) else (move, size):
+        step()
 
 
 def upgrade() -> None:
