@@ -65,16 +65,19 @@ seed_shared_dirs() {
 # The golden question sets (TC.19, ADR-074) are the lead's, in git: every release brings its own into the shared
 # sets folder, replacing the copy there, so production benches the release's version. The console reads them and
 # refuses to edit them (`provider: golden`, read-only); the sets it writes in production have other ids and stay.
+# The folder belongs to the API's user once a switch has handed it over (shared_dirs_writable), so deployer cannot
+# write into it: the copy runs as root in the release's own API image, which hands the files back to `copilot`.
 ship_golden_sets() {
-  local release=$1 f n=0
-  local from=$release/evals/assistant/sets to=$RENE_SHARED/evals/assistant/sets
-  for f in "$from"/qs-*.yaml; do
-    if [[ -f "$f" ]] && grep -qx 'provider: golden' "$f"; then
-      cp -f "$f" "$to/"
-      n=$((n + 1))
-    fi
-  done
-  log "golden question sets shipped: $n"
+  local sha=$1 release=$2
+  # shellcheck disable=SC2016 # expanded by the container's shell, not this one
+  RENE_TAG=$sha dc_in "$release" run --rm --no-deps -T -u root \
+    -v "$release/evals/assistant/sets:/golden:ro" copilot-api sh -c '
+      n=0
+      for f in /golden/qs-*.yaml; do
+        if [ -f "$f" ] && grep -qx "provider: golden" "$f"; then cp -f "$f" /repo/evals/assistant/sets/ && n=$((n + 1)); fi
+      done
+      chown -R copilot:copilot /repo/evals/assistant/sets
+      echo "golden question sets shipped: $n"'
 }
 
 health() {
@@ -123,7 +126,6 @@ activate() {
   preflight
   ln -sfn "$RENE_SHARED/.env" "$release/.env"
   seed_shared_dirs "$release"
-  ship_golden_sets "$release"
   old=$(tag_of "$RENE_ROOT/current")
   log "deploy $old -> $sha (by $ACTOR)"
 
@@ -138,6 +140,7 @@ activate() {
     docker image inspect "$image" >/dev/null 2>&1 \
       || die "image $image is not on this server: its pull failed and it was not loaded (release.sh load)"
   done
+  ship_golden_sets "$sha" "$release"
 
   if [[ "$old" != none ]]; then
     log "dump both databases before migrating (backups/pre-deploy/$sha)"
