@@ -19,7 +19,15 @@ Every route reads the signed-in person's own session (ADR-116, `session.session_
   Ignorer (`reject`) from a card parked before rev 2. The answer to a proposal that is not the one on screen
   resumes nothing (a double click applies once). 404 for an unknown proposal, 422 for an edit refused (an
   operation with no title, a title empty, too long or unchanged; a need not on the card, or words refused).
+  The two-step analysis (ADR-127) answers its step's card with `{feedback_id, stage, action, route?}`
+  (`graph.StageAnswer`): « Valider », a need's route, « Plus tard », « Réanalyser », « Sortir le retour de
+  l'analyse », « Arrêter »; 422 for a route of a need not on the card.
 - `POST /analysis/guided/resume`: « Reprendre » a paused session where it stopped, or a crashed one.
+- `GET /analysis/routes/{feedback_id}` (ADR-127, owner 2026-12-14): the panel's routes card for one feedback,
+  whether or not a session runs: each need wherever it is now, with code's route (`routing.page_routes`: the
+  automated run's join rule, the nearest request, « reste dans REQ-n » for a need in a request, the
+  documentation's answer), no model call and nothing written. The PO's « Ranger » then applies their route
+  through `POST /changes`, as any change made on a page. Not refused while a run works: it reads only.
 
 409 while a step of the person's session runs, and while another run that uses the model or rewrites the
 analysis goes on (an analysis, a prioritization, a story batch, a reset): the same rule as `POST
@@ -44,13 +52,15 @@ from app.analysis.guided import session
 from app.analysis.guided.claims import SqlClaimStore
 from app.analysis.guided.decisions import NeedEditRefused
 from app.analysis.guided.facts import SqlFactsReader
-from app.analysis.guided.graph import GRAPH_NAME, GuidedContext, GuidedDecision
+from app.analysis.guided.graph import GRAPH_NAME, GuidedContext, GuidedDecision, StageAnswer
 from app.analysis.guided.queue import Scope
+from app.analysis.guided.routing import PageRoute, RouteRefused, page_routes
 from app.analysis.guided.session import Busy, GuidedView, session_of
+from app.analysis.requests.store import RequestStore, SqlRequestStore
 from app.changes.graph import After
 from app.changes.ops.base import ChoiceRefused, EditRefused
-from app.changes.service import Changes, ProposalNotFound, ProposalView
-from app.changes.store import SqlChangeStore
+from app.changes.routes import get_changes
+from app.changes.service import ProposalNotFound, ProposalView
 from app.core.settings import Settings, get_settings
 from app.db.checkpointer import shared_checkpointer
 from app.db.session import get_sessionmaker
@@ -63,6 +73,7 @@ from app.runtime.graph_runs import (
     get_prioritize_runner,
     get_reset_runner,
 )
+from app.runtime.guided.steps import BUSY_DETAIL, BusyWhat
 
 router = APIRouter(tags=["analysis"])
 
@@ -92,7 +103,7 @@ async def get_guided_context(
     sessions = get_sessionmaker()
     return GuidedContext(
         analysis=make(llm),
-        changes=Changes(SqlChangeStore(sessions)),
+        changes=get_changes(),
         checkpointer=await shared_checkpointer(),
         facts=SqlFactsReader(sessions),
         claims=SqlClaimStore(sessions),
@@ -122,22 +133,32 @@ def get_guided_follow(
     return follow
 
 
+def busy_what(
+    analysis: GraphRunner, prioritize: GraphRunner, reset: GraphRunner, batch: GraphRunner
+) -> BusyWhat | None:
+    """Which run keeps a step from running now, or None: a step reads and places on the one model, from the
+    requests another run rewrites, so one at a time. The panel's routes and René's chat (TC.37) ask the same
+    question."""
+    running: tuple[tuple[GraphRunner, BusyWhat], ...] = (
+        (analysis, "analysis"),
+        (prioritize, "prioritize"),
+        (reset, "reset"),
+        (batch, "batch"),
+    )
+    return next((what for runner, what in running if runner.busy), None)
+
+
 def busy_reason(
     analysis: GraphRunner, prioritize: GraphRunner, reset: GraphRunner, batch: GraphRunner
 ) -> str | None:
-    """Why a step cannot run now, or None: a step reads and places on the one model, from the requests another
-    run rewrites, so one at a time. The panel's routes and René's chat (TC.37) ask the same question."""
-    for runner, what in ((analysis, "an analysis"), (prioritize, "a prioritize run"), (reset, "a reset")):
-        if runner.busy:
-            return f"{what} is running: continue once it is done"
-    if batch.busy:
-        return "a story batch is drafting: continue once it is done"
-    return None
+    """`busy_what` in the routes' words (the 409's detail), or None."""
+    what = busy_what(analysis, prioritize, reset, batch)
+    return None if what is None else BUSY_DETAIL[what]
 
 
-def busy_now() -> str | None:
-    """`busy_reason` on this process's runners, for a caller outside a route (René's chat, TC.37)."""
-    return busy_reason(get_analysis_runner(), get_prioritize_runner(), get_reset_runner(), get_batch_runner())
+def busy_now() -> BusyWhat | None:
+    """`busy_what` on this process's runners, for a caller outside a route (René's chat, TC.37)."""
+    return busy_what(get_analysis_runner(), get_prioritize_runner(), get_reset_runner(), get_batch_runner())
 
 
 def refuse_while_busy(
@@ -159,6 +180,26 @@ async def _stepped(step: Coroutine[Any, Any, GuidedView]) -> GuidedView:
         return await step
     except Busy as e:
         raise HTTPException(status_code=409, detail=str(e)) from e
+
+
+def get_request_store() -> RequestStore:
+    return SqlRequestStore(get_sessionmaker())
+
+
+class FeedbackRoutes(BaseModel):
+    """The panel's routes card for one feedback: every need's line, in reading order (`PageRoute`)."""
+
+    feedback_id: int
+    routes: list[PageRoute]
+
+
+@router.get("/analysis/routes/{feedback_id}")
+async def feedback_routes(
+    feedback_id: int, store: Annotated[RequestStore, Depends(get_request_store)]
+) -> FeedbackRoutes:
+    needs = await store.needs_in_place(feedback_id)
+    routes = page_routes(needs, await store.saved_requests()) if needs else []
+    return FeedbackRoutes(feedback_id=feedback_id, routes=routes)
 
 
 @router.get("/analysis/guided")
@@ -187,7 +228,7 @@ async def guided_start(ctx: Guided, body: Annotated[GuidedStart | None, Body()] 
 
 
 @router.post("/analysis/guided/decision", dependencies=[Free])
-async def guided_decision(decision: GuidedDecision, ctx: Guided) -> GuidedView:
+async def guided_decision(decision: GuidedDecision | StageAnswer, ctx: Guided) -> GuidedView:
     try:
         return await _stepped(session.decide(ctx, decision))
     except ProposalNotFound as e:
@@ -196,6 +237,8 @@ async def guided_decision(decision: GuidedDecision, ctx: Guided) -> GuidedView:
         raise HTTPException(status_code=422, detail=f"not_editable: {e}") from e
     except NeedEditRefused as e:
         raise HTTPException(status_code=422, detail=f"need: {e}") from e
+    except RouteRefused as e:
+        raise HTTPException(status_code=422, detail=f"route: {e}") from e
     except ChoiceRefused as e:
         raise HTTPException(status_code=422, detail=f"choice: {e}") from e
     except TitleRefused as e:

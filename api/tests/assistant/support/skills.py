@@ -13,7 +13,7 @@ ON_STORIES = "loads_on: [draft_story]\n"
 
 def unshipped_skill(name: str = "story", extra: str = ON_STORIES) -> Skill:
     """A skill read from its front matter as the registry reads a `SKILL.md`; `extra`, its trigger lines."""
-    return parse_skill(FRONT.format(name=name) + f"tools: [get_items]\nmode: Story\n{extra}---\nLa méthode.")
+    return parse_skill(FRONT.format(name=name) + f"tools: [get_items]\n{extra}---\nLa méthode.")
 
 
 @contextmanager

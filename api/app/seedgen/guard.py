@@ -12,7 +12,10 @@ Allowed pieces, checked one by one when a prompt is rendered (`render`, `join`):
 - this run's own text (`remember`): what the cloud model answered in this run (fictional by construction,
   since it only ever saw the canon) and the check messages code wrote about it;
 - the PO's instruction for the batch (`instruct`): their own sentence, typed in the console, which the
-  settings already refused when it held an e-mail address, a URL or a phone number (`core/instruction.py`).
+  settings already refused when it held an e-mail address, a URL or a phone number (`core/instruction.py`);
+- the names of the companies earlier batches invented (`invented`): this generator's own output, fiction by
+  construction (its model only ever saw the canon), listed in the companies prompt as names already taken
+  (René logic 2).
 
 Anything else, a feedback text from the database or the frozen dataset for instance, raises `CanonViolation`
 before a byte leaves the machine. The guard is per run: what one run remembers is gone with it.
@@ -85,6 +88,11 @@ class CanonGuard:
         """The PO's instruction for the batch: allowed in this run's prompts, delimited there (`writers`)."""
         self._known.add(instruction.strip())
         return instruction
+
+    def invented(self, name: str) -> str:
+        """A company name an earlier batch invented: allowed in this run's prompts, as a taken name."""
+        self._known.add(name.strip())
+        return name
 
     def render(self, prompt: Prompt, part: Literal["system", "user"], **values: str) -> str:
         """A part of a seedgen prompt with its slots filled by allowed pieces: the only text `__call__` lets

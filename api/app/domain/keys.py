@@ -19,7 +19,8 @@ Prefixes are the same in French and English. Written in upper case with a hyphen
 hyphen, a space or nothing between (« fb382 », « REQ 34 »). Wiki and docs sections keep `wiki:123` and
 `doc:456`, a module `module:<key>` (`assistant/refs.py`): they are not rows the PO numbers.
 
-Pure: no I/O. The web's twin is `web/lib/keys.ts`; both read this table.
+Pure: no I/O. The web's twin is `web/lib/keys.ts`, every type but `need`: a need has no panel nor chip of its
+own, so the web writes its key where it needs one (`BES-<n>`, `lib/po-edits.ts`, `lib/cleanup.ts`).
 """
 
 import re

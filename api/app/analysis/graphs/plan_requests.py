@@ -9,7 +9,8 @@ matched to the backlog.
   (`vocabulary.REQUESTABLE`: a known limit, a defect, a new capability; a need not grounded yet waits), and
   the saved requests with their needs' vectors (`RequestStore`).
 - `attach_to_requests` (code, `requests/group.attach`): an open need joins the saved request of its kind that
-  clustering would have merged it into; the request keeps its title, its evidence grows.
+  clustering would have merged it into; the request keeps its title, its evidence grows. Each growing request
+  is told to the work log from here to its save (« rattache 2 besoins »).
 - `group_new_needs` (code, `requests/group.new_groups`): the rest, per kind, average linkage at
   `NEED_DISTANCE`; a group may be one need.
 - `write_requests` (model, `requests/write.py`): one call per group; a low-cohesion group is partitioned by
@@ -20,6 +21,9 @@ matched to the backlog.
   saved unchecked and the next run matches them.
 - `save_requests`: one transaction (`RequestStore.save_requests`): requests, each need's `request_id`,
   backlog checks, centroids, evidence derived from the needs.
+
+Each request is told to the run's work log (ADR-126): under its group's key while it is written and matched
+(a `draft`), then under its id from its save on.
 
 A re-run with nothing open groups nothing and calls no model. Compiled as `plan_requests`, it is a node of the
 `analyze` run (`pipeline.py`) and runs alone too: `python -m app.analysis.graphs.plan_requests`.
@@ -38,11 +42,13 @@ from app.analysis.requests.backlog import MATCH_FLOOR, need_for_matching, saved_
 from app.analysis.requests.group import ATTACH_SIMILARITY, NEED_DISTANCE, attach, new_groups
 from app.analysis.requests.match import BacklogMatch, BacklogUnavailable, match_needs
 from app.analysis.requests.model import NeedGroup, OpenNeed
-from app.analysis.requests.store import RequestStore, SavedRequest
+from app.analysis.requests.store import RequestStore, SavedRequest, saved_key
 from app.analysis.requests.write import Writing
 from app.analysis.requests.write import write_requests as write_texts
+from app.analysis.work import attaching_requests, matching_watch, saved_requests, writing_watch
 from app.core.embeddings import EmbeddingError
 from app.core.model_io import CallReport
+from app.runtime.work import Target
 
 
 class PlanOutput(TypedDict, total=False):
@@ -95,6 +101,7 @@ async def load_open_needs(state: PlanState, runtime: Context) -> PlanState:
 async def attach_to_requests(state: PlanState, runtime: Context) -> PlanState:
     """Open needs into the saved request clustering would have merged them into: code only."""
     attachment = attach(state.get("needs", []), state.get("saved", []), similarity=ATTACH_SIMILARITY)
+    attaching_requests(runtime.context.work, attachment.joins)
     return {
         "joins": attachment.joins,
         "left": list(attachment.left),
@@ -116,6 +123,7 @@ async def write_requests(state: PlanState, runtime: Context) -> PlanState:
         state.get("groups", []),
         taken_titles=[s.title for s in state.get("saved", [])],
         on_call=_log(ctx, "write_requests"),
+        watch=writing_watch(ctx.work),
     )
     return {
         "writing": writing,
@@ -135,8 +143,10 @@ def after_write_requests(state: PlanState) -> str:
 async def match_to_backlog(state: PlanState, runtime: Context) -> PlanState:
     """The new requests, and saved ones never checked, against the live backlog: shortlist, then judge."""
     ctx = runtime.context
-    needs = [need_for_matching(r, state.get("needs", [])) for r in state["writing"].written]
-    needs += [saved_for_matching(s) for s in state.get("saved", []) if not s.checked and s.need_vectors]
+    written = state["writing"].written
+    unchecked = [s for s in state.get("saved", []) if not s.checked and s.need_vectors]
+    needs = [need_for_matching(r, state.get("needs", [])) for r in written]
+    needs += [saved_for_matching(s) for s in unchecked]
     if not needs:
         return {"matches": {}}
     try:
@@ -147,8 +157,15 @@ async def match_to_backlog(state: PlanState, runtime: Context) -> PlanState:
         vectors = await asyncio.to_thread(ctx.embedder.embed, [i.title for i in items]) if items else []
     except EmbeddingError as e:  # as if Plane were down: saved unchecked, matched next run
         return {"matches": {}, "backlog_error": f"embeddings: {e}"}
+    targets: dict[str, Target] = {r.key: r.key for r in written} | {saved_key(s.id): s.id for s in unchecked}
     matching = await match_needs(
-        ctx.router, needs, items, vectors, floor=MATCH_FLOOR, on_call=_log(ctx, "match_to_backlog")
+        ctx.router,
+        needs,
+        items,
+        vectors,
+        floor=MATCH_FLOOR,
+        on_call=_log(ctx, "match_to_backlog"),
+        watch=matching_watch(ctx.work, targets, {i.id: i.ref for i in items}),
     )
     return {
         "matches": matching.matches,
@@ -162,10 +179,12 @@ async def save_requests(state: PlanState, runtime: Context) -> PlanState:
     """Requests, needs' links, backlog checks, centroids and evidence: one transaction."""
     ctx = runtime.context
     writing = state.get("writing", Writing())
-    ids = await _store(ctx).save_requests(
-        writing.written, state.get("joins", {}), state.get("matches", {}), ctx.run_id
-    )
-    recovered = [i for i, r in zip(ids, writing.written, strict=True) if r.recovered]
+    joins = state.get("joins", {})
+    saved = await _store(ctx).save_requests(writing.written, joins, state.get("matches", {}), ctx.run_id)
+    saved_requests(ctx.work, writing.written, saved, joins)
+    # None: every need of that request was decided by the PO during the run, so it was not written.
+    ids = [i for i in saved if i is not None]
+    recovered = [i for i, r in zip(saved, writing.written, strict=True) if i is not None and r.recovered]
     return {"requests": ids, "recovered": recovered}
 
 

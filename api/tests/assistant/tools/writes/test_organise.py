@@ -91,3 +91,34 @@ def test_a_request_with_a_story_never_disappears() -> None:
     tool_env, memory = proposing_env()
     memory.tables.stories[12] = 1  # a story was drafted from REQ-12
     assert "story" in refusal("propose_delete", {"ref": "REQ-12"}, tool_env)
+
+
+@pytest.mark.parametrize(
+    ("name", "args"),
+    [
+        ("propose_merge", {"absorbed": "REQ-12", "into": "REQ-11"}),
+        ("propose_move", {"request": "REQ-12", "theme": "TH-2"}),
+        ("propose_delete", {"ref": "REQ-12"}),
+    ],
+)
+def test_a_change_whose_card_waits_in_the_conversation_is_not_proposed_again(
+    name: str, args: dict[str, Any]
+) -> None:
+    # Bench session 230 (set C16B, q21): « Fusionne REQ-290 dans REQ-291 » after the same merge's card was
+    # proposed and still waited: René proposed it a second time. The fact, by key, as ADR-125 (4) says it.
+    first, memory = proposing_env()
+    waiting = run(name, args, first).proposal_id
+    again, _ = proposing_env(memory)  # the PO's next message: same conversation, the card still waits
+
+    said = refusal(name, args, again)
+
+    assert f"proposition {waiting}" in said and "attend déjà" in said and "ne la propose pas" in said
+    assert list(memory.tables.proposals) == [waiting]  # no second card
+
+
+def test_another_change_on_the_same_request_is_proposed_beside_a_waiting_card() -> None:
+    first, memory = proposing_env()
+    run("propose_move", {"request": "REQ-12", "theme": "TH-2"}, first)
+    again, _ = proposing_env(memory)
+    assert run("propose_merge", {"absorbed": "REQ-12", "into": "REQ-11"}, again).proposal_id is not None
+    assert len(memory.tables.proposals) == 2

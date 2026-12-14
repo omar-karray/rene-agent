@@ -19,21 +19,27 @@ from langchain_core.messages import AIMessage, HumanMessage
 from app.analysis.guided import session
 from app.analysis.guided.graph import GuidedContext
 from app.analysis.guided.routes import get_guided_context, refuse_while_busy
-from app.assistant.checkpoint import read_focus, read_thread, write_pin
-from app.assistant.graph.build import GRAPH
+from app.assistant.checkpoint import read_focus, read_thread, write_skill
+from app.assistant.graph.build import GRAPH, compiled, thread_config
 from app.assistant.graph.state import AssistantContext
+from app.assistant.guided.lines import BUSY_BY
 from app.assistant.guided.moves import GuidedButton, Step, session_word, step_of
 from app.assistant.guided.port import SessionPort
+from app.assistant.memory.focus import Focus
 from app.assistant.memory.history import CODE_SAID
 from app.assistant.refs import ObjectRef
 from app.assistant.skills.registry import SKILLS
 from app.assistant.tools.sets.toolset import SKILL_TOOLS, WRITE_TOOLS
 from app.assistant.tools.sets.v2 import V2
 from app.assistant.turn import TurnOutcome, run_turn
+from app.runtime.guided.steps import BUSY_DETAIL, BusyWhat
 from tests.analysis.support.guided import FLAGGED, PRAISE, SMS, TWO, World
 from tests.assistant.support.api import connect, follow, thread_of
 from tests.assistant.support.chat import STOP, THREAD, Chat
 from tests.support.fakes import answer_json
+
+# The one-proposal-at-a-time path (before ADR-127), kept for the sessions parked on one of its cards.
+pytestmark = pytest.mark.usefixtures("one_proposal_path")
 
 
 class GuidedChat(Chat):
@@ -42,7 +48,7 @@ class GuidedChat(Chat):
     def __init__(self, world: World, *script: Any) -> None:
         super().__init__(*script)
         self.world = world
-        self.busy: str | None = None
+        self.busy: BusyWhat | None = None
 
     def context(self) -> AssistantContext:
         async def opened() -> GuidedContext:
@@ -66,6 +72,13 @@ class GuidedChat(Chat):
 
 def chat_on(*texts: str, script: tuple[Any, ...] = ()) -> GuidedChat:
     return GuidedChat(World(*texts), *script)
+
+
+def set_subject(chat: GuidedChat, feedback_id: int) -> None:
+    """The thread's subject, as the PO's chip or the panel they opened sets it (René logic 2)."""
+    focus = Focus(primary=ObjectRef("feedback", feedback_id))
+    graph = compiled(chat.saver)
+    asyncio.run(graph.aupdate_state(thread_config(THREAD), {"focus": focus.to_state()}, as_node="answer"))
 
 
 # ── What a message asks: code reads it, never the model ────────────────────────────────────────────
@@ -242,7 +255,7 @@ def test_a_free_question_is_rene_s_the_session_waits_and_he_is_told_where_it_sta
     note = chat.screen_seen(0)
     assert "analyse guidée" in note and "Retour 1 sur 5 · FB-1" in note
     assert f"proposition {waiting.proposal_id} en attente de la PO : créer la demande" in note
-    assert "« Analyser les retours » (/analyser, version 3)" in chat.system_seen(0)
+    assert "« Analyser les retours » (/analyser, version 4)" in chat.system_seen(0)
     assert "guided" not in chat.answers()[-1]  # René's answer, violet, his chip
     after = run(session.session_view(chat.world.ctx))
     assert (after.status, after.proposal_id) == ("waiting", waiting.proposal_id)  # nothing moved
@@ -269,6 +282,22 @@ def test_stop_then_resume_comes_back_to_the_same_card_and_skip_passes_the_feedba
         "Retour suivant. J'ai analysé FB-2 : j'y trouve 1 besoin."
     )
     assert chat.world.requests.rows == [] and chat.model.seen == []
+
+
+def test_a_card_s_button_is_kept_as_the_po_s_decision_not_as_a_message_to_draw() -> None:
+    """ADR-127 (1), the owner's pick: a card click gets no echo bubble; the thread still records what the PO
+    decided, as data (the user entry and its live event carry the button), and a typed word carries none."""
+    chat = chat_on(TWO, SMS)
+    chat.ask("/analyser")
+    chat.ask("Arrêter")
+    chat.press("Reprendre", action="resume")
+
+    users = [e for e in chat.events if e["type"] == "user"]
+    assert [u.get("button") for u in users] == [None, None, {"action": "resume"}]
+    thread = run(read_thread(chat.context(), THREAD))
+    assert thread is not None
+    said = [(e["text"], e.get("button")) for e in thread.entries if e["kind"] == "user"]
+    assert said == [("/analyser", None), ("Arrêter", None), ("Reprendre", {"action": "resume"})]
 
 
 def test_the_command_on_a_stopped_session_resumes_it_and_a_done_one_starts_over() -> None:
@@ -349,10 +378,20 @@ def test_a_step_while_one_runs_or_while_another_run_goes_on_is_refused_with_why(
     assert (chat.step()["refused"], chat.step()["view"]["proposal_id"]) == ("busy", waiting)
     assert "déjà en cours" in chat.text() and chat.world.changes_store.entries == []
 
-    chat.busy = "an analysis is running: continue once it is done"
+    chat.busy = "analysis"
     chat.ask("oui")
-    assert chat.step()["refused"] == "busy" and chat.step()["detail"] == chat.busy
-    assert chat.world.changes_store.entries == []
+    assert chat.step()["refused"] == "busy" and chat.step()["detail"] == BUSY_DETAIL["analysis"]
+    assert BUSY_BY["analysis"] in chat.text() and chat.world.changes_store.entries == []
+
+
+@pytest.mark.parametrize("what", ["analysis", "prioritize", "reset", "batch"])
+def test_a_refusal_names_the_run_in_the_way_and_never_ends_on_a_stale_queue_line(what: BusyWhat) -> None:
+    chat = chat_on()
+    chat.ask("/analyser")
+    chat.busy = what
+    chat.ask("oui")
+    assert chat.step()["refused"] == "busy" and chat.step()["detail"] == BUSY_DETAIL[what]
+    assert BUSY_BY[what] in chat.text() and "terminée" not in chat.text().replace(BUSY_BY[what], "")
 
 
 def test_a_button_for_a_card_no_longer_on_screen_decides_nothing() -> None:
@@ -379,9 +418,9 @@ def test_a_refused_title_a_resume_with_nothing_stopped_and_oui_with_nothing_wait
     chat.ask("Reprendre")
     assert chat.step()["refused"] == "not_paused"
 
-    run(write_pin(chat.context(), THREAD, True))  # pinned: the skill outlives its queue (rev 2 L6.3)
-    chat.ask("oui")  # applies the one card; the queue is done
+    chat.ask("oui")  # applies the one card; the queue is done, and so is the skill
     assert chat.step()["view"]["status"] == "done"
+    run(write_skill(chat.context(), THREAD, "analyser"))  # the PO starts it again (no pin, ADR-127)
     chat.ask("oui")
     assert chat.step()["refused"] == "nothing_waiting" and chat.text().startswith("Aucune proposition")
 
@@ -523,6 +562,41 @@ def test_reanalyser_typed_or_pressed_reads_the_feedback_again() -> None:
     card = chat.step()["view"]["proposal_id"]
     chat.press("Réanalyser", action="reread", proposal_id=card)
     assert chat.step()["view"]["tally"]["reread"] == 2 and chat.step()["view"]["feedback_id"] == 1
+
+
+def test_modifier_le_besoin_is_said_in_the_thread_and_the_count_stays() -> None:
+    """René logic 2 (the owner's thread): the PO edited need 1 of 2; René says he takes the edit into account,
+    and the card that follows is that need's again, « proposition 1 sur 2 », never one more."""
+    chat = chat_on(TWO, SMS)
+    chat.ask("/analyser")
+    card = chat.step()["view"]["proposal_id"]
+    assert (chat.step()["view"]["step"], chat.step()["view"]["steps"]) == (1, 2)
+
+    chat.press(
+        "Modifier le besoin", action="edit_need", proposal_id=card, statement="Exporter tout le Gantt en PDF"
+    )
+    step = chat.step()
+    assert step["story"]["need_edited"] is True and step["story"]["answered"] is None
+    assert chat.text().startswith(
+        "J'ai pris en compte votre modification du besoin : je vous propose à nouveau où il va."
+    )
+    assert (step["view"]["step"], step["view"]["steps"]) == (1, 2)
+    assert "proposition 1 sur 2" in chat.text() and chat.model.seen == []
+
+
+def test_reanalyser_names_the_card_it_proposes_again_in_place_of() -> None:
+    """René logic 2: « Réanalyser » updates the card on screen in place, René's answer under it, no second
+    card. The step names the card the PO pressed it on (`reread_card`), so the chat draws the new proposal in
+    that card's place."""
+    chat = chat_on(TWO, SMS)
+    chat.ask("/analyser")
+    pressed = chat.step()["view"]["proposal_id"]
+    chat.press("Réanalyser", action="reread", proposal_id=pressed)
+    step = chat.step()
+    assert step["story"]["reread_card"] == pressed
+    assert step["view"]["proposal_id"] not in (None, pressed)  # the new reading's proposal
+    chat.ask("oui")
+    assert chat.step()["story"]["reread_card"] is None  # any other step names none
 
 
 # ── Rev 2 layer 0: the beta's failures, expected to fail until their layer (strict: unmark them then) ────

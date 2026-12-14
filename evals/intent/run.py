@@ -93,8 +93,14 @@ EXPECTED_ROUTE: Mapping[str, Route] = {"what_if": "simulation", "docs": "docs"} 
 KEYS = re.compile(r"\b(?:REQ|TH|FB|US)-\d+\b")
 BOUND = tuple(bound_tools(V2, False, None, UNSURE))  # v2's tools, writes off: the product's default
 # A label of the phrasing set whose action the router names by another word (`actions.IntentAction`): a bug's
-# sheet is drafted in the story skill (ADR-123), so its ask is the router's `draft_story`.
-LABEL_ACTION: Mapping[str, str] = {"create": "create_request", "draft_bug_sheet": "draft_story"}
+# sheet is drafted in the story skill (ADR-123), so its ask is the router's `draft_story`; a need's five
+# corrections are its `correct_need`, a bug's status, severity and kind its `change_bug` (read_intent v10).
+LABEL_ACTION: Mapping[str, str] = {
+    "create": "create_request",
+    "draft_bug_sheet": "draft_story",
+    **dict.fromkeys(("edit_need", "split_need", "merge_needs", "add_need", "delete_need"), "correct_need"),
+    **dict.fromkeys(("bug_severity", "bug_status", "not_a_bug", "reclassify"), "change_bug"),
+}
 
 
 # ── The cases ───────────────────────────────────────────────────────────────────────────────────────
@@ -112,11 +118,14 @@ class Case:
     designated: tuple[ObjectRef, ...]
     action: str | None = None  # the case's label (what René must do); a change's is required
     about: str | None = None  # a question about the ranking or the bugs' triage; None: neither
+    # René logic 1: the cards the PO decided since their last message, as code writes them for the reader
+    # (`graph/proposals.decided_cards`: « proposition <n> sur TH-<n> : appliquée »); none: no card decided
+    decided: tuple[str, ...] = ()
 
     @property
     def expected_action(self) -> str | None:
         """The action the router must name (`expected_action`): none but for a change; a label outside the
-        router's list is `unclear` (the phrasing set's finer labels: a priority, a need, a bug)."""
+        router's list is `unclear` (the phrasing set's finer labels: a priority, a need placed)."""
         if self.kind != "change" or self.action is None:
             return None
         named = LABEL_ACTION.get(self.action, self.action)
@@ -128,7 +137,7 @@ class Case:
             selection = {"type": self.selection.type, "id": self.selection.id}
             page = PageContext.model_validate({"page": "priorisation", "selection": selection})
         screen, _ = screen_of(page)
-        return Asked(self.message, self.before, screen, self.designated)
+        return Asked(self.message, self.before, screen, self.designated, self.decided)
 
     def allowed(self) -> list[int]:
         """The requests a simulation may change: those designated, and the one selected."""
@@ -170,6 +179,7 @@ def _case(raw: Mapping[str, Any]) -> Case:
         designated=tuple(dict.fromkeys(parse_ref(k) for k in keys)),
         action=None if raw.get("action") is None else str(raw["action"]),
         about=None if about is None else str(about),
+        decided=tuple(str(line) for line in raw.get("decided") or ()),
     )
 
 

@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { ChatEntry, ChatState } from "@/lib/assistant";
+import { answerParts } from "@/lib/chat-view";
 import {
   advance,
   CHUNK_MS,
@@ -105,7 +106,8 @@ export function useReveal(chat: ChatState, threadId: string | null): Revealing {
         lastRate.current = measured;
         setRate(measured);
       }
-      s = { ...s, rev: retarget(s.rev ?? start(), answer.text, true), landed: true };
+      // the model's part only: code's sentence for the turn's cards is drawn whole above it (René logic 1)
+      s = { ...s, rev: retarget(s.rev ?? start(), answerParts(answer).why, true), landed: true };
     } else if (!answer && live && live.turn === s.turn && live.text !== s.seen) {
       const text = live.text;
       let rev = s.rev ?? start();

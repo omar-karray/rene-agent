@@ -55,6 +55,7 @@ SECTION_5 = {
     "run",
     "llm_system_prompt",
     "llm_call",
+    "run_work",  # what each step of a run did to each object (0037, ADR-126)
     "chat_thread",
     "knowledge_chunk",
     "feedback_need",
@@ -67,6 +68,7 @@ SECTION_5 = {
     "activity_event",
     "eval_run",
     "feedback_claim",
+    "feedback_seen",  # Flux as the PO's inbox: who opened which feedback (0036)
     "provider",
     "provider_secret",
     "model",
@@ -92,6 +94,17 @@ def foreign_keys(table: str) -> set[tuple[str, str]]:
 
 def test_the_tables_are_exactly_those_of_section_5() -> None:
     assert set(TABLES) == SECTION_5
+
+
+def test_a_runs_work_is_its_own_record_and_goes_with_it() -> None:
+    assert foreign_keys("run_work") == {("run_id", "run.id")}
+    assert "ON DELETE CASCADE" in ddl("run_work") and "outcome JSONB DEFAULT '{}' NOT NULL" in ddl("run_work")
+
+
+def test_a_seen_mark_is_one_person_s_on_one_feedback_and_goes_with_it() -> None:
+    assert {c.name for c in TABLES["feedback_seen"].primary_key} == {"person", "feedback_id"}
+    assert foreign_keys("feedback_seen") == {("feedback_id", "feedback.id")}
+    assert "ON DELETE CASCADE" in ddl("feedback_seen")
 
 
 def test_a_call_belongs_to_its_run_and_its_instructions_are_stored_once() -> None:
@@ -241,7 +254,7 @@ def test_feedback_ranges_are_checked() -> None:
 
 def test_defaults_for_new_rows() -> None:
     assert "status VARCHAR(10) DEFAULT 'new' NOT NULL" in ddl("request")
-    assert "status VARCHAR(8) DEFAULT 'draft' NOT NULL" in ddl("story")
+    assert "status VARCHAR(9) DEFAULT 'draft' NOT NULL" in ddl("story")  # `set_aside` (0038)
     assert "stats JSONB DEFAULT '{}' NOT NULL" in ddl("run")
 
 
@@ -389,7 +402,7 @@ def test_a_story_may_be_deleted_softly_never_once_sent() -> None:
         checks("story").items()
         >= {
             "ck_story_live_has_request": "request_id IS NOT NULL OR deleted_at IS NOT NULL",
-            "ck_story_deleted_unsent": "deleted_at IS NULL OR status IN ('draft', 'rejected')",
+            "ck_story_deleted_unsent": "deleted_at IS NULL OR status IN ('draft', 'set_aside')",
         }.items()
     )
 

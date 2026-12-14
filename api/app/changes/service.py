@@ -17,7 +17,8 @@ Each method is one transaction (`ChangeStore.transaction`):
   operation's `reserves`): `create`'s request, `create_theme`'s theme, `add_need`'s and `split_need`'s need;
 - the rows an operation reads are loaded under a row lock, with each need's request and each request's theme
   (`_load`), so two changes to one row run one after the other;
-- the writes run in order, then what is derived from the needs follows (`ChangeTx.refresh`, G2);
+- the writes run in order; a need they left without a vector is embedded again, in process (`vectors.py`,
+  rule 12); then what is derived from the needs follows (`ChangeTx.refresh`, G2): on apply and undo alike;
 - `decide` is idempotent: a decided proposal returns its outcome and writes nothing (the proposal row is
   locked, and `change_log.proposal_id` is unique). Rows that changed since the proposal make it `stale`;
 - `undo` applies an entry's inverse with no model call, once, while its rows are as it left them; it writes an
@@ -61,6 +62,7 @@ from app.changes.store import (
     NewProposal,
     ProposalRow,
 )
+from app.changes.vectors import EmbedderOf, embed_stale
 from app.domain.activity import NewEvent
 from app.domain.changes import (
     ChangeDetail,
@@ -81,6 +83,7 @@ from app.domain.changes import (
     SetFeedbackOut,
     SetNeedKind,
     SetNeedQuotes,
+    SetNeedResolution,
     SetNeeds,
     SetNeedStatement,
     SetOwn,
@@ -153,6 +156,7 @@ class NewRequest(BaseModel):
     description: str
     needs: tuple[int, ...]
     run: int | None = None
+    theme: int | None = None  # the theme the PO chose for it (the two-step analysis, ADR-127); None: none
 
 
 class Decision(BaseModel):
@@ -450,9 +454,14 @@ async def _load(tx: ChangeTx, refs: Iterable[str], *, lock: bool) -> World:
     return World(requests=requests, themes=themes, needs=needs, feedback=feedback, run=run)
 
 
-async def _execute(tx: ChangeTx, writes: Iterable[Write], refresh: Iterable[int]) -> None:
+async def _execute(
+    tx: ChangeTx, writes: Iterable[Write], refresh: Iterable[int], embedder: EmbedderOf | None = None
+) -> None:
+    """The writes in order; the needs they left without a vector embedded (`vectors.embed_stale`); then what
+    is derived from the needs (`refresh`) reads the vectors as they are now."""
     for write in writes:
         await _write(tx, write)
+    await embed_stale(tx, embedder)
     await tx.refresh(sorted(set(refresh)))
 
 
@@ -498,6 +507,8 @@ async def _write(tx: ChangeTx, write: Write) -> None:
             await tx.set_severity(request_id, severity, note)
         case LinkStories(story_ids, request_id):
             await tx.link_stories(story_ids, request_id)
+        case SetNeedResolution(need_id, resolution):
+            await tx.set_need_resolution(need_id, resolution)
         case _:
             assert_never(write)
 
@@ -644,7 +655,7 @@ async def _set_aside(
     if (need.later, need.excluded) == (choice == "later", choice == "excluded"):
         return 1
     change = release.change(args, world)
-    await _execute(tx, change.writes, change.refresh)
+    await _execute(tx, change.writes, change.refresh)  # a release drops no vector
     entry = NewEntry(
         actor=actor,
         via=via,
@@ -680,8 +691,12 @@ async def _release(tx: ChangeTx, keys: Iterable[str]) -> list[str]:
 
 
 class Changes:
-    def __init__(self, store: ChangeStore) -> None:
+    """`embedder`: what embeds a need a change left without a vector (`vectors.py`, built when first needed);
+    None: none is made, the vector waits for a safety net (the tests' default)."""
+
+    def __init__(self, store: ChangeStore, embedder: EmbedderOf | None = None) -> None:
         self._store = store
+        self._embedder = embedder
 
     # On a page ─────────────────────────────────────────────────────────────────────────────────────
 
@@ -698,27 +713,39 @@ class Changes:
             return Preview(operation=op.name, refused=e.reason, reason=str(e))
         return Preview(operation=op.name, detail=op.detail(change.before, change.after, undo=False))
 
-    async def apply_now(self, args: OperationArgs) -> ChangeView:
+    async def apply_now(
+        self,
+        args: OperationArgs,
+        *,
+        actor: ChangeActor = "po",
+        via: ChangeVia = "screen",
+        thread_id: str | None = None,
+    ) -> ChangeView:
         """The PO applies an operation on a page: at once, logged (actor `po`, via `screen`), undoable. A
-        waiting card that proposed this very change closes « déjà fait par vous » (`done`). Raises `NotBuilt`,
+        waiting card that proposed this very change closes « déjà fait par vous » (`done`). The two-step
+        analysis's cards apply theirs the same way (ADR-127): a need's one-click answer in the chat (`via`
+        `chat`, its `thread_id`: the thread tells it, never « Pendant ce temps »), and the routes the PO
+        validated (`actor` `rene` for René's route as he proposed it, `po` for theirs). Raises `NotBuilt`,
         `TargetNotFound`, `OperationRefused`, `TitleRefused`."""
         op = on_page(args.operation)
         async with self._store.transaction() as tx:
             args = await _reserve(tx, op, args)
             world = await _load(tx, op.reads(args), lock=True)
             change = op.change(args, world)
-            await _execute(tx, change.writes, change.refresh)
+            await _execute(tx, change.writes, change.refresh, self._embedder)
             entry = await _log(
                 tx,
                 NewEntry(
-                    actor="po",
-                    via="screen",
+                    actor=actor,
+                    via=via,
                     operation=op.name,
                     targets=change.targets,
                     before=change.before,
                     after=change.after,
                     inverse=change.inverse,
+                    thread_id=thread_id,
                 ),
+                thread_id,
             )
             await _follow(tx, op, args)
             return change_view(entry, None, None)
@@ -809,7 +836,7 @@ class Changes:
                     change = op.change(args, world)
                 except (OperationRefused, TargetNotFound):  # a rule that held when proposed no longer does
                     return proposal_view(await close(row, "stale"), None)
-                await _execute(tx, change.writes, change.refresh)
+                await _execute(tx, change.writes, change.refresh, self._embedder)
                 entry = await _log(
                     tx,
                     NewEntry(
@@ -931,7 +958,7 @@ class Changes:
                     raise UndoRefused(refused)
                 assert inverse is not None
                 before, after = operation(entry.operation).undo_log(entry.before, entry.after, world)
-                await _execute(tx, inverse.writes, inverse.refresh)
+                await _execute(tx, inverse.writes, inverse.refresh, self._embedder)
                 undo = await _log(
                     tx,
                     NewEntry(
@@ -948,6 +975,16 @@ class Changes:
                 return change_view(undo, None, "not_undoable")
         except AlreadyLogged as e:  # undone by another process meanwhile
             raise UndoRefused("already_undone") from e
+
+    async def entry(self, entry_id: int) -> ChangeView | None:
+        """One change-log entry as a history line shows it (the chat tells a PO change back by it, ADR-127);
+        None when there is no such entry. Its undo state is not computed: a line, not a button."""
+        async with self._store.transaction() as tx:
+            found = await tx.entry(entry_id)
+            if found is None:
+                return None
+            undone = found.id in await tx.undoers([found.id])
+        return change_view(found, None, "already_undone" if undone else "not_undoable")
 
     async def withdraw_thread(self, thread_id: str) -> Withdrawn:
         """Takes back what a workbench thread wrote (ADR-100), so a scenario never leaves its changes to the

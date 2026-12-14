@@ -5,19 +5,24 @@
  * undo, and what became of a request that no longer exists.
  *
  * Keys: `["changes", target]` (a target's history), `["proposal", id]` (a chat card), `["change-preview", args]`,
- * `["fate", target]`. A rename, a decision or an undo changes a title every screen shows: `invalidateTitles` marks
- * those screens' queries stale; an operation changes what the analysis holds: `invalidateAnalysis`.
+ * `["fate", target]`. What a write refreshes is one table, `lib/refresh.ts`, the same whoever made the write and
+ * wherever (`invalidateAfterWrite`). Each change the page applies goes into the live memory first
+ * (`lib/live-store.ts`), so the screens play it as it lands.
  */
 import type { Priority } from "./organise-lines";
 import {
   useMutation,
+  useQueries,
   useQuery,
   useQueryClient,
   type QueryClient,
 } from "@tanstack/react-query";
 import { api } from "./api";
+import { rememberChange } from "./live-store";
 import type { OverrideInput } from "./plan";
-import type { GeneratedBy } from "./product";
+import { mergeEntries } from "./po-edits";
+import type { GeneratedBy, Resolution } from "./product";
+import { staleAfter, type WriteKind } from "./refresh";
 
 /** What the PO renames on a page. */
 export type TargetType = "request" | "theme";
@@ -51,6 +56,8 @@ export type ChangeOperation =
   | "merge_needs"
   | "add_need"
   | "delete_need"
+  /** The PO's verdict on a need over grounding's (the two-step analysis, ADR-127). */
+  | "judge_need"
   // and the bugs.
   | "bug_status"
   | "bug_severity"
@@ -81,7 +88,9 @@ export type Refusal =
   | "unchanged"
   | "same_need"
   /** bug_status, bug_severity: the request is a feature. */
-  | "not_bug";
+  | "not_bug"
+  /** judge_need: the need is in a request, and the verdict asks for none (take it out first). */
+  | "placed";
 /** Where a need goes when it leaves a request: « Plus tard » or « Sans suite » (the PO's choice). */
 export type NeedAside = "later" | "excluded";
 export type NeedKind = "feature" | "bug";
@@ -148,6 +157,8 @@ export type OperationArgs =
   | { operation: "delete"; request: number; choice?: NeedAside }
   | { operation: "place"; need: number; request: number }
   | { operation: "release"; need: number; choice: NeedAside }
+  /** A new request from needs held anywhere (L2.3): the PO's kind and title; René's description absent (empty). */
+  | { operation: "create"; kind: NeedKind; title: string; description: string; needs: number[]; theme?: number }
   | { operation: "exclude"; feedback: number }
   | { operation: "include"; feedback: number }
   | { operation: "create_theme"; label: string; summary?: string; requests: number[] }
@@ -158,6 +169,7 @@ export type OperationArgs =
   | { operation: "merge_needs"; absorbed: number; into: number; statement: string }
   | { operation: "add_need"; feedback: number; kind: NeedKind; statement: string; quotes: string[] }
   | { operation: "delete_need"; need: number }
+  | { operation: "judge_need"; need: number; resolution: Resolution | null }
   | { operation: "bug_status"; request: number; status: BugStatus; note?: string }
   | { operation: "bug_severity"; request: number; severity: Severity | null; note?: string }
   | { operation: "reclassify"; request: number; kind: NeedKind }
@@ -272,65 +284,24 @@ export function titleProblem(
   return null;
 }
 
-// Every screen that shows a request's title or a theme's label (first element of its query key).
-const TITLE_KEYS = new Set([
-  "request",
-  "requests",
-  "theme",
-  "themes",
-  "plan",
-  "plan-preview",
-  "triage",
-  "insights-summary",
-  "feedback",
-  "feedback-list",
-  "backlog",
-  "home-since",
-  "overview",
-  "stories",
-  "changes",
-  "proposal",
-]);
-
+/** A rename (or a title the PO typed on a card): every screen that shows a request's title or a theme's label. */
 export function invalidateTitles(queryClient: QueryClient): Promise<void> {
-  return queryClient.invalidateQueries({
-    predicate: (q) => TITLE_KEYS.has(String(q.queryKey[0])),
-  });
+  return invalidateAfterWrite(queryClient, "rename");
 }
 
-// Besides the titles, what an operation changes: a request's evidence, what became of a request.
-const ANALYSIS_KEYS = new Set([
-  ...TITLE_KEYS,
-  "request-evidence",
-  "fate",
-  "change-preview",
-]);
-
-/** A merge, a move, « Pas une demande », a placement or their undo: every screen of the analysis goes stale. */
+/** A change to the analysis whose operation is not known here: every screen of the analysis goes stale. */
 export function invalidateAnalysis(queryClient: QueryClient): Promise<void> {
-  return queryClient.invalidateQueries({
-    predicate: (q) => ANALYSIS_KEYS.has(String(q.queryKey[0])),
-  });
+  return invalidateAfterWrite(queryClient, "proposal");
 }
 
-// A priority change moves requests in the plan; the chat's focus cards carry titles and ranks too.
-const PLAN_KEYS = ["ranking", "plan", "priorities", "assistant-focus"];
-// A story drafted in the chat: the stories screens, its request (its story list, its effort), the plan.
-const STORY_KEYS = new Set(["stories", "story", "request", "requests", "home-since", "overview", ...PLAN_KEYS]);
-const RENAME_KEYS = new Set([...TITLE_KEYS, ...PLAN_KEYS]);
-const OPERATION_KEYS = new Set([...ANALYSIS_KEYS, ...PLAN_KEYS]);
-
-/** What a write in the chat touched: a drafted story, a decided proposal of one operation, or one not known yet. */
-export type WriteKind = "story" | ChangeOperation | "proposal";
+export type { WriteKind };
 
 /**
- * After a write from the chat (René v2.3): a story drafted, a proposal applied with its card or with a typed « oui »
- * (`decide_proposal`, whose operation the event does not say: `proposal`, every analysis screen). The screens that
- * show the touched objects go stale, so the page behind René's window shows the change without a reload.
+ * After a write, wherever it was made (the page, René's chat, another tab, a run): the screens that show what it
+ * touched go stale (`lib/refresh.ts`, one table for every path), so every view shows the change without a reload.
  */
 export function invalidateAfterWrite(queryClient: QueryClient, kind: WriteKind): Promise<void> {
-  const keys = kind === "story" ? STORY_KEYS : kind === "rename" ? RENAME_KEYS : OPERATION_KEYS;
-  return queryClient.invalidateQueries({ predicate: (q) => keys.has(String(q.queryKey[0])) });
+  return queryClient.invalidateQueries({ predicate: (q) => staleAfter(kind, q.queryKey) });
 }
 
 export const historyKey = (target: string) => ["changes", target] as const;
@@ -343,12 +314,30 @@ export function useHistory(target: string) {
   });
 }
 
+/**
+ * Several targets' logs as one, newest first (a feedback's and its needs': R5): each its own query, so an edit that
+ * marks one stale refreshes it. `error`: the first that failed.
+ */
+export function useHistories(targets: readonly string[]) {
+  return useQueries({
+    queries: targets.map((target) => ({ queryKey: historyKey(target), queryFn: () => api.changes(target) })),
+    combine: (results) => ({
+      isPending: results.some((r) => r.isPending),
+      error: results.find((r) => r.error)?.error ?? null,
+      data: mergeEntries(results.map((r) => r.data ?? [])),
+    }),
+  });
+}
+
 /** The PO renames on the page (actor `po`, via `screen`). */
 export function useRename(type: TargetType, id: number) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (title: string) => api.rename(type, id, title),
-    onSuccess: () => invalidateTitles(queryClient),
+    onSuccess: (view: ChangeView) => {
+      rememberChange(view); // before the refetch: the title that changes finds its change (lib/live-changes.ts)
+      return invalidateTitles(queryClient);
+    },
   });
 }
 
@@ -357,7 +346,10 @@ export function useUndo(via: ChangeVia = "screen") {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (entryId: number) => api.undoChange(entryId, via),
-    onSuccess: () => invalidateAnalysis(queryClient),
+    onSuccess: (view: ChangeView) => {
+      rememberChange(view);
+      return invalidateAfterWrite(queryClient, view.operation);
+    },
   });
 }
 
@@ -377,8 +369,12 @@ export function usePreview(args: OperationArgs | null) {
 export function useApply() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (args: OperationArgs) => api.applyChange(args),
-    onSuccess: () => invalidateAnalysis(queryClient),
+    mutationFn: (args: OperationArgs | { args: OperationArgs; threadId: string }) =>
+      "args" in args ? api.applyChange(args.args, args.threadId) : api.applyChange(args),
+    onSuccess: (view: ChangeView) => {
+      rememberChange(view);
+      return invalidateAfterWrite(queryClient, view.operation);
+    },
   });
 }
 

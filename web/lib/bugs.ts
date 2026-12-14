@@ -58,7 +58,11 @@ export type SendPreview = {
 
 export type LifeView = { stage: BugLife; fixed_at: string | null; new_reports: number; accounts: string[] };
 
-export type SheetAction = "approve" | "reject" | "regenerate" | "edit";
+/**
+ * The PO's decision on a sheet (ADR-127, the stories' rule): a draft is approved, set aside (« Laisser de côté »),
+ * regenerated or edited; a set-aside sheet is taken back (« Reprendre ») or edited.
+ */
+export type SheetAction = "approve" | "set_aside" | "take_back" | "regenerate" | "edit";
 
 /** `GET /bugs/sheets/{id}`. */
 export type SheetView = {
@@ -90,6 +94,27 @@ export type SheetOutcome = {
   plane_ref?: string | null;
   priority?: Priority | null;
   push_error?: string | null;
+};
+
+/**
+ * `GET /bugs/sheets`: a sheet as the Stories list shows it, beside the stories. `severity` is code's triage when the
+ * sheet was drafted, `severity_po` the PO's now; `life` once sent and the Plane mirror could be read.
+ */
+export type SheetListItem = {
+  sheet_id: number;
+  request_id: number;
+  title: string;
+  status: StoryStatus;
+  waiting: boolean;
+  push_error?: string | null;
+  drafted_at?: string | null;
+  request_title?: string | null;
+  severity?: Severity | null;
+  severity_po?: Severity | null;
+  accounts: number;
+  plane_issue_id?: string | null;
+  plane_ref?: string | null;
+  life?: LifeView | null;
 };
 
 export type SheetDeletion = {
@@ -185,4 +210,14 @@ export function cleanEdit(edit: SheetEdit): SheetEdit {
     actual: edit.actual.trim(),
     module: named === "" ? null : named,
   };
+}
+
+/**
+ * What « Revoir avec René » puts in the composer for a bug's sheet: the bug's key, no command. No skill or command is
+ * a sheet's own: the story skill drafts sheets too, but its command (`/story`) says stories, and a sheet is not one.
+ * The key makes the bug the conversation's subject once sent (the pane already selects it); the PO writes the rest
+ * and sends it themselves, nothing is sent alone.
+ */
+export function sheetReviewDraft(requestKey: string): string {
+  return `${requestKey} `;
 }

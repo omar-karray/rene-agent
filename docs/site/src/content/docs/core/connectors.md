@@ -9,7 +9,7 @@ René reads feedback where the PO receives it and writes approved stories where 
 
 | Client | Used for | Where |
 |---|---|---|
-| `PlaneClient` | Projects, work items, intake, comments: ingestion, seeding, pushing approved stories, the operator's reset | `api/app/connectors/plane.py` |
+| `PlaneClient` | Projects, work items, intake, comments: ingestion, seeding, pushing approved stories and bug sheets, the operator's reset | `api/app/connectors/plane.py` |
 | `MailpitClient` | The support inbox: reading customer e-mails, emptying it on a demo reset | `api/app/connectors/mailpit.py` |
 | SMTP sender | Sending the weekly digest through Mailpit's SMTP | `api/app/connectors/smtp.py` |
 | `Storage` | Drops, raw archive, story exports: an `s3` or a `local` backend | `api/app/core/storage.py` |
@@ -41,7 +41,9 @@ Plane is the PO's backlog. `PlaneClient` lives in one file, with one base URL an
 | `created_at` cannot be set, and a comment's author is always the API key's user | Relayed text carries its sender and date on its first line, a « De : » paragraph as a helpdesk forward would; the dataset's dates live in René's database |
 | An API key is rate-limited | On a 429 the client waits for the limit to reset (at most 60 seconds) and retries, at most twice |
 
-Every item René creates in Plane carries `external_source` and `external_id`, so re-running a seed or a push never creates a second item. The same pair lets the operator's reset delete only what René created.
+Every item René creates in Plane carries `external_source` and `external_id`, so re-running a seed or a push never creates a second item: a story's is `story-<id>`, a bug sheet's is `bug-<id>`. A bug sheet is created in the **backlog** with `create_work_item`, never in the intake, where customer feedback arrives. The same pair lets the operator's reset delete only what René created.
+
+**The backlog mirror.** `api/app/backlog/snapshot.py` keeps a read-only snapshot of the project's work items (reference, title, state and its group, `completed_at`, who wrote it) and its intake, cached in process for about a minute (10 seconds after a failure, so a Plane that is down is not hammered). The pages read it, and so does a sent bug's life: a bug is `fixed` once its item is in Plane's completed group, and `reopened` when a counted report arrives after (see [Bug sheets](/core/bugs/)). When Plane cannot be read, nothing leaves the bug reserve. When the snapshot changes between two reads, the API records the counts as an activity event.
 
 Plane's webhooks arrive at `POST /webhooks/plane`. When a secret is configured, the receiver verifies the HMAC-SHA256 signature over the raw body and refuses an unsigned or mis-signed delivery. It keeps the last 50 deliveries in memory for the console and does nothing else with them.
 
@@ -56,7 +58,7 @@ Plane's webhooks arrive at `POST /webhooks/plane`. When a secret is configured, 
 
 One bucket holds three prefixes: `drops/` (in-app feedback dropped as JSON files and read by the ingest graph), `raw/` (a copy of every ingested payload, kept as evidence and best effort, so it never blocks ingestion) and `exports/` (the Markdown copy of each approved story). Graph checkpoints and feedback rows are in Postgres, embeddings in pgvector.
 
-The active backend switches at runtime with `PUT /storage/active`, like the model provider, and `GET /health/storage` reports the reachability of both. `boto3` is synchronous, so every call runs in a worker thread and the event loop never waits on the network.
+The active backend switches at runtime with `PUT /storage/active`, which only an administrator may call, and `GET /health/storage` reports the reachability of both. `boto3` is synchronous, so every call runs in a worker thread and the event loop never waits on the network.
 
 ## The Cadenza wiki
 
@@ -72,6 +74,6 @@ make storage-check      # both storage backends: health and a put/get/list/delet
 ## Related
 
 - [Ingest](/core/ingest/): how the feedback read through these clients is normalised and stored.
-- [The story graph](/core/stories/): the approved story pushed to Plane.
+- [The story graph](/core/stories/) and [Bug sheets](/core/bugs/): what is pushed to Plane.
 - [Knowledge](/core/knowledge/): how the wiki is indexed and searched.
 - [Stack](/core/stack/): the services behind these clients.

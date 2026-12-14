@@ -5,24 +5,26 @@ import { useQueryClient } from "@tanstack/react-query";
 import { CircleAlert, CircleCheck, CirclePause, X } from "lucide-react";
 import { ObjectKey } from "@/components/object-key";
 import { Button } from "@/components/ui/button";
-import { ACTIVITY_STREAM_URL, parseNotice, type NoticeOutcome, type RunNotice } from "@/lib/activity";
+import { ACTIVITY_STREAM_URL, parseNotice, toldInChat, type NoticeOutcome, type RunNotice } from "@/lib/activity";
 import { parseHeard, type Heard } from "@/lib/heard";
 import type { Dictionary } from "@/lib/i18n/fr";
 import { cn } from "@/lib/utils";
 
 /*
  * A run's end, in the open conversation (René v2 P4, ADR-064, D5): `GET /activity/stream` pushes it, the chat shows
- * a chip written by code (« Analyse terminée · voir »), and the PO's click sends a ready-made question. René never
- * starts a turn by himself: a notice only waits for that click. UI only: never stored in the thread's checkpoint.
+ * a chip written by code (« Classement mis à jour · voir »), and the PO's click sends a ready-made question. René never
+ * starts a turn by himself: a notice only waits for that click. UI only: never stored in the thread's checkpoint. Only
+ * the runs the PO starts are told (`toldInChat`): ingest and the batch analysis are the console's (the owner, 2026-12-12).
  */
 
 export const MAX_NOTICES = 3;
-export const MAX_HEARD = 5; // René's « after » lines kept below the thread, newest last
+export const MAX_HEARD = 20; // the « after » events heard live in this conversation, newest last (René logic 2)
 
 /**
  * The stream, open while there is a conversation, for that conversation (`?thread=`: its own events are not told
  * again): the last `MAX_NOTICES` notices and, rev 2 layer 2 (L7.2), the last `MAX_HEARD` « after » events, what the PO
- * did elsewhere (a page, the Flux panel, the Stories page), each newest last. A new conversation starts with none.
+ * did elsewhere or on a card (a page, the Flux panel, the Stories page), each newest last, and the ids of the lines the
+ * PO hid (the ✕ of « Pendant ce temps », René logic 2). A new conversation starts with none.
  * Each after event also refreshes the proposal cards: one may have closed « déjà fait par vous ». `onNotice` hears
  * each notice or line as it comes (the pill's unread dot). EventSource reconnects by itself and resumes after its last
  * event (`Last-Event-ID`); an API without the stream closes it.
@@ -31,6 +33,7 @@ export function useRunNotices(threadId: string | null, onNotice?: () => void) {
   const queryClient = useQueryClient();
   const [notices, setNotices] = useState<RunNotice[]>([]);
   const [heard, setHeard] = useState<Heard[]>([]);
+  const [dismissedHeard, setDismissedHeard] = useState<ReadonlySet<number>>(new Set());
   const listener = useRef(onNotice);
   useEffect(() => {
     listener.current = onNotice;
@@ -42,6 +45,7 @@ export function useRunNotices(threadId: string | null, onNotice?: () => void) {
     setNoticesOf(threadId);
     setNotices([]);
     setHeard([]);
+    setDismissedHeard(new Set());
   }
 
   useEffect(() => {
@@ -52,7 +56,7 @@ export function useRunNotices(threadId: string | null, onNotice?: () => void) {
     const receive = (message: Event) => {
       const raw = data(message);
       const notice = raw === null ? null : parseNotice(raw);
-      if (!notice) return;
+      if (!notice || !toldInChat(notice)) return;
       setNotices((current) =>
         current.some((n) => n.id === notice.id) ? current : [...current, notice].slice(-MAX_NOTICES),
       );
@@ -76,8 +80,9 @@ export function useRunNotices(threadId: string | null, onNotice?: () => void) {
   }, [threadId, queryClient]);
 
   const dismiss = useCallback((id: number) => setNotices((current) => current.filter((n) => n.id !== id)), []);
-  const dismissHeard = useCallback((id: number) => setHeard((current) => current.filter((h) => h.id !== id)), []);
-  return { notices, dismiss, heard, dismissHeard };
+  // a line kept in the thread is hidden too: by id, not only from the live list
+  const dismissHeard = useCallback((id: number) => setDismissedHeard((current) => new Set(current).add(id)), []);
+  return { notices, dismiss, heard, dismissHeard, dismissedHeard };
 }
 
 const ICONS: Record<NoticeOutcome, typeof CircleCheck> = {

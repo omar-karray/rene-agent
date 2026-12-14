@@ -47,6 +47,12 @@ test("three looks, each with its head on a band and the body under a hairline", 
   }
 });
 
+test("a card with an empty body is its head alone: the body hides, the head drops its line (René logic 2)", () => {
+  const html = render(<CardFrame look="outline" head="Head">{false}</CardFrame>);
+  assert.match(tag(html, 'data-slot="card-body"'), /empty:hidden/);
+  assert.match(tag(html, 'data-slot="card-head"'), /\[&amp;:has\(\+:empty\)\]:border-b-0/);
+});
+
 test("a footer band at the bottom, on the head's fill, when the card has one", () => {
   const html = render(
     <CardFrame look="outline" head="Head" footer={<span>steps</span>}>
@@ -107,11 +113,11 @@ test("disabled holds every control, the menu button too; no items, no menu", () 
   assert.doesNotMatch(render(<ActionRow actions={[]} menu={{ label: "More", items: [] }} />), /More/);
 });
 
-test("a described menu item: its icon on the title's line, the title, its line muted under it", () => {
+test("a described menu item: its icon on the title's line, the title, its line muted under it; a danger one in red", () => {
   // An item outside its menu renders nothing on the server (Radix's collection): the markup is checked in the browser;
   // here its pieces are the component's own, so the test reads the source's contract.
   const source = readFileSync(join(import.meta.dirname, "action-row.tsx"), "utf8");
-  assert.match(source, /<DropdownMenuItem className="items-start"/);
+  assert.match(source, /className=\{cn\("items-start", item\.danger && "text-destructive /);  // « Supprimer »: red
   assert.match(source, /mt-0\.5 size-4/);
   assert.match(source, /line-clamp-2 text-\[11px\] leading-snug text-muted-foreground/);
   assert.equal(typeof MenuActionItem, "function");

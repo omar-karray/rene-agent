@@ -1,7 +1,7 @@
 /** The sign-in's states (the auth kit): views from the address, the form's moves, the return path kept safe. */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { answered, formStateOf, parseView, safeReturnPath, submitted, SIGN_IN_VIEWS } from "./states";
+import { answered, formStateOf, lineOf, parseView, safeReturnPath, submitted, SIGN_IN_VIEWS } from "./states";
 
 test("a view from the address: the known ones, anything else is the plain form", () => {
   for (const view of SIGN_IN_VIEWS) assert.equal(parseView(view), view);
@@ -32,4 +32,11 @@ test("the return path: a path of this site only", () => {
   for (const bad of ["https://elsewhere.example/", "//elsewhere.example", "/\\elsewhere.example", "javascript:alert(1)", "stories", "", null, 42, "/a\nb", `/${"x".repeat(600)}`]) {
     assert.equal(safeReturnPath(bad), null, String(bad));
   }
+});
+
+test("the line above the button: the last try's outcome first, else the way back once « forgot » was asked", () => {
+  assert.equal(lineOf(null, false), null);
+  assert.equal(lineOf(null, true), "forgot");
+  assert.equal(lineOf("error", true), "error");
+  assert.equal(lineOf("locked", false), "locked");
 });

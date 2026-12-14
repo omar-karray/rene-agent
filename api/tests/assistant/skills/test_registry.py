@@ -31,6 +31,21 @@ def test_every_shipped_skill_parses_adds_at_most_seven_known_tools_and_is_listed
     assert V2.tokens(True, SKILLS["point"].tools) < V2.tokens(False)
 
 
+def test_a_skill_s_method_names_only_tools_its_turns_bind() -> None:
+    """A tool the method names in backticks is one a turn in the skill binds, writes on: its own list, or a
+    base proposal it never takes away (`propose_place`, `propose_create` in « Analyser les retours » are base
+    ones). The analyser's text names them and its list does not: they are still in reach (fix pass, item
+    9)."""
+    every = {*V2.reads, *WRITE_TOOLS, *SKILL_TOOLS}
+    for skill in SKILLS.values():
+        named = set(re.findall(r"`([a-z_]+)`", skill.body)) & every
+        assert named <= set(V2.bound(True, skill.tools)), (
+            skill.name,
+            named - set(V2.bound(True, skill.tools)),
+        )
+    assert {"propose_place", "propose_create"} <= set(V2.bound(True, SKILLS["analyser"].tools))
+
+
 def test_a_skill_file_without_front_matter_or_with_too_many_tools_is_refused(tmp_path: Path) -> None:
     with pytest.raises(SkillError):
         parse_skill("no front matter")

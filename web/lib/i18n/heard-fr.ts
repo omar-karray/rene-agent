@@ -1,13 +1,13 @@
 /**
- * René's « after » lines in French (rev 2 layer 2, L7.2; conversation map §7): what he says, by code, when the PO acts
- * elsewhere than in the open conversation. Warm and short, « vous », keys only (rule 11). The English twin is
- * `heard-en.ts`; both are walked per kind and outcome by `lib/heard.test.ts`. Its imports name their
+ * The assistant's « after » lines in French (rev 2 layer 2, L7.2; conversation map §7): what it says, by code, when
+ * the PO acts on a card or elsewhere than in the open conversation. Warm and short, « vous », keys only (rule 11). The
+ * English twin is `heard-en.ts`; both are walked per kind and outcome by `lib/heard.test.ts`. Its imports name their
  * files whole (`.ts`): `node --test` reads it as it is.
  */
 
 import type { ChangeOperation } from "../changes";
 import { alarmLine, bugHeardLine, isBugEvent } from "../bug-lines.ts";
-import { keyList, type Heard, type HeardWords } from "../heard.ts"; // with its extension: `node --test` loads it
+import { keyList, type EditedPart, type Heard, type HeardWords } from "../heard.ts"; // with its extension: `node --test` loads it
 import { BUG_FR } from "./bug-fr.ts";
 import { factsOfHeard, organiseLine, undoneLine } from "../organise-lines.ts";
 import { ORGANISE_FR } from "./organise-fr.ts";
@@ -39,12 +39,21 @@ const OPERATIONS: Record<ChangeOperation, string> = {
   merge_needs: "fusion de besoins",
   add_need: "ajout d'un besoin",
   delete_need: "suppression du besoin",
+  judge_need: "verdict sur le besoin",
   bug_status: "statut du bug",
   bug_severity: "sévérité du bug",
   reclassify: "changement de type",
 };
 
 const keys = (h: Heard) => keyList(h.refs, "et");
+
+/** A story edit's parts, as the PO's line names them. */
+const PARTS: Record<EditedPart, string> = {
+  title: "le titre",
+  description: "la description",
+  criteria: "les critères",
+  points: "les points",
+};
 const change = (h: Heard) => (h.operation ? OPERATIONS[h.operation] : "modification");
 
 function line(h: Heard): string {
@@ -62,15 +71,23 @@ function line(h: Heard): string {
         ? `La proposition sur ${keys(h)} était périmée (l'analyse a changé entre-temps) : rien n'a été appliqué.`
         : `Entendu, je laisse tout en l'état : rien n'a changé (${keys(h)}).`;
     case "story.drafted":
-      return `La story ${story} est prête : elle attend votre validation.`;
-    case "story.rejected":
+      return h.again
+        ? `J'ai réécrit ${story} : elle attend votre validation.`
+        : `La story ${story} est prête : elle attend votre validation.`;
+    case "story.rejected": // an event from before migration 0038
       return `Story ${story} rejetée : rien n'a été envoyé dans Plane.`;
+    case "story.set_aside":
+      return `${story} est mise de côté : elle reste dans Stories, « De côté », et se reprend quand vous voulez.`;
+    case "story.taken_back":
+      return `${story} est reprise : elle attend votre validation.`;
     case "story.pushed":
       return `C'est envoyé : la story ${story} est dans Plane${h.planeRef ? `, ${h.planeRef}` : ""}.`;
     case "story.push_failed":
       return `L'envoi de ${story} dans Plane n'a pas abouti, mais rien n'est perdu : vous pouvez le relancer avec « Réessayer l'envoi ».`;
     case "story.edited":
-      return `C'est noté : la story ${story} est modifiée, elle attend votre validation.`;
+      return h.fields?.length
+        ? `Noté : vous avez changé ${keyList(h.fields.map((f) => PARTS[f]), "et")} de ${story}.`
+        : `C'est noté : la story ${story} est modifiée, elle attend votre validation.`;
     case "story.deleted":
       return `C'est fait : la story ${story} est supprimée. Vous pouvez la remettre avec « Annuler ».`;
     case "story.restored":
@@ -79,6 +96,7 @@ function line(h: Heard): string {
 }
 
 export const HEARD_FR: HeardWords = {
+  during: "Pendant ce temps",
   region: "Ce que vous avez fait ailleurs",
   dismiss: "Masquer cette ligne",
   line,

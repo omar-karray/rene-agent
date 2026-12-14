@@ -13,7 +13,7 @@ import { ApiError, jsonBody, request } from "./api";
 import { invalidateAfterWrite, type WriteKind } from "./changes";
 import { formatKey, parseKey, type KeyType } from "./keys";
 import type { ChatChoice } from "./chat-choice";
-import { GUIDED_KEY, type GuidedButton, type GuidedEntry } from "./guided";
+import type { GuidedButton, GuidedEntry } from "./guided";
 import { afterEntryOf, type AfterEntry } from "./heard";
 import { skillEntryOf, skillRoutes, type SkillChange, type SkillEntry, type SkillRoute } from "./skill-switch";
 import type { StoryLine, StoryProposal } from "./story-lines";
@@ -94,6 +94,14 @@ export type AnswerBody = {
   guided?: GuidedEntry; // rev 2 layer 4b: the backlog's cleanup too (`flow: "cleanup"`, lib/cleanup.ts)
   // code's own answer after its draft on the PO's « oui » (rev 2 L5.1): the card's line, written in the PO's locale
   story_line?: StoryLine;
+  /**
+   * René logic 1: the turn's tools made change cards; code wrote their sentence (« Je vous propose de renommer le thème
+   * TH-124 « … » en « … ». »), first in `text`; the rest of `text` is the model's why, if its check passed
+   * (`answerParts`). Code's sentence is drawn neutral, the why violet.
+   */
+  proposed_line?: string;
+  /** René logic 1: code's confirmation of a card decided since the PO's last message (« ok » after it): no model. */
+  noted?: boolean;
   at: string;
 };
 /**
@@ -114,7 +122,7 @@ type Sequenced = { seq: number; run_id: number | null };
 export type AssistantEvent = Sequenced &
   (
     // context: the screen the message was sent from (« depuis REQ-12 »), null when none was sent
-    | { type: "user"; index: number; text: string; at: string; context?: PageContext | null }
+    | { type: "user"; index: number; text: string; at: string; context?: PageContext | null; button?: GuidedButton }
     | ({ type: "status" } & Status)
     // auto: code fetched it before the model, for an object the PO named (the prefetch, « trouvé par René »)
     | { type: "tool_call"; id: string; name: string; args: Record<string, unknown>; auto?: boolean }
@@ -134,13 +142,15 @@ export type AssistantEvent = Sequenced &
         auto?: boolean;
       }
     | { type: "token"; text: string }
+    // René logic 1: code's sentence for the turn's cards, sent before the model's why streams (`proposed_line`)
+    | { type: "line"; text: string }
     | { type: "reset"; reason: "check" | "fallback" }
     | ({ type: "answer" } & AnswerBody)
     | ({ type: "usage" } & TurnUsage)
     // a failed turn (ADR-081): `summary` the short line code wrote, `detail` the technical one; `turn` null when
     // the thread could not be written
     | { type: "error"; turn?: number | null; detail: string; summary?: string; retryable: boolean }
-    // the thread's skill changed in the turn, or René stayed in a pinned one (rev 2 L6, lib/skill-switch.ts)
+    // the thread's skill changed in the turn: the chip follows it, no line is said (ADR-127 (1), lib/skill-switch.ts)
     | ({ type: "skill" } & SkillChange)
     | { type: "done"; reason: DoneReason }
   );
@@ -150,6 +160,7 @@ export const EVENT_TYPES = [
   "tool_call",
   "tool_result",
   "token",
+  "line",
   "reset",
   "answer",
   "usage",
@@ -160,10 +171,19 @@ export const EVENT_TYPES = [
 
 /**
  * What a thread shows, in order. `tool.summary` is null while the tool runs; `pending` marks a message not sent yet;
- * `context` the screen a message was sent from.
+ * `context` the screen a message was sent from; `button` the card's button the message is (a guided step's, TC.37):
+ * the PO's decision kept as data, drawn as no bubble (ADR-127 (1), `chat-view.isCardClick`).
  */
 export type ChatEntry =
-  | { kind: "user"; turn: number; text: string; at: string | null; pending?: boolean; context?: PageContext | null }
+  | {
+      kind: "user";
+      turn: number;
+      text: string;
+      at: string | null;
+      pending?: boolean;
+      context?: PageContext | null;
+      button?: GuidedButton;
+    }
   | {
       kind: "tool";
       turn: number;
@@ -188,7 +208,7 @@ export type ChatEntry =
   | { kind: "error"; turn: number; detail: string; summary?: string | null; retryable: boolean; question: string | null }
   // René's « after » line, read again from the feed at each read of the thread (rev 2 layer 2, lib/heard.ts)
   | AfterEntry
-  // a change of the thread's skill: René's switch line when his code made it (rev 2 L6, lib/skill-switch.ts)
+  // a change of the thread's skill, kept for its record: drawn as nothing (ADR-127 (1), lib/skill-switch.ts)
   | SkillEntry;
 
 export type ThreadState = {
@@ -226,16 +246,14 @@ export type FocusRef = { type: FocusType; id: number | string };
 export type FocusItem = FocusRef & { ref: string; label: string | null; facts: Record<string, string | number | boolean> };
 /**
  * What the conversation is about (`GET /assistant/threads/{id}/focus`, René v2 P1, ADR-061 amended): the subject is
- * the PO's (the object they named in a message, or chose with the chip above the composer); the working set is René's
- * last list, kept for « les autres » and never shown. An edit sends the working set back as it was read.
+ * the PO's: the object open in the panel, or one they named in a message (ADR-127 (2): no lock, a skill never pins it);
+ * the working set is René's last list, kept for « les autres » and never shown. An edit sends the working set back as
+ * it was read.
  */
 export type ThreadFocus = {
   primary: FocusItem | null;
   working_set: FocusItem[];
   skill: SkillView | null;
-  /** The skill is pinned (rev 2 L6.4): René never switches from it nor leaves it; false outside a skill. Absent from an
-   * older API: not pinned. */
-  pinned?: boolean;
 };
 
 /**
@@ -248,8 +266,6 @@ export type SkillView = {
   description: string;
   command: string;
   version: number;
-  /** The short name René's switch line says (« Analyse »; rev 2 L6.5). Absent from an older API: the title. */
-  mode?: string;
 };
 
 /** Where a request goes when a hypothetical change is applied to the plan, computed by code (`ranking.preview`). */
@@ -366,11 +382,9 @@ export const assistantApi = {
   skills: () => request<SkillView[]>("/assistant/skills"),
   /** Starts a skill in the thread (`target`: a key, REQ-12 or TH-3), unpinned unless `pinned`; 404 unknown skill, 409
    * while a turn runs, 422 a bad target. */
-  startSkill: (id: string, name: string, options?: { target?: string; pinned?: boolean }) =>
+  startSkill: (id: string, name: string, options?: { target?: string }) =>
     skillCall(skillRoutes.start(id, name, options)),
-  /** Pins the skill or unpins it (rev 2 L6.4); 404 no skill in the thread, 409 while a turn runs. */
-  pinSkill: (id: string, pinned: boolean) => skillCall(skillRoutes.pin(id, pinned)),
-  /** « Quitter »: the thread leaves its skill and its pin; 409 while a turn runs. */
+  /** « Quitter »: the thread leaves its skill; 409 while a turn runs. */
   leaveSkill: (id: string) => skillCall(skillRoutes.leave(id)),
   /** The `@` picker: an exact key or number first, then by words; `q` empty, the first few of each type. */
   refs: (q: string) => request<RefOption[]>(`/assistant/refs?${new URLSearchParams({ q })}`),
@@ -385,7 +399,15 @@ export const assistantApi = {
  * text is a draft: code checks it once it is whole, and only the `answer` event is the message (the one the thread
  * keeps). `retried`: code refused a first draft, this one is its correction.
  */
-export type Live = { turn: number | null; runId: number | null; status: Status | null; text: string; retried: boolean };
+export type Live = {
+  turn: number | null;
+  runId: number | null;
+  status: Status | null;
+  text: string;
+  retried: boolean;
+  /** Code's sentence for the turn's cards, before the model's why (`line` event); null: none (yet). */
+  line?: string | null;
+};
 export type ChatState = { entries: ChatEntry[]; live: Live | null; lastSeq: number };
 export const EMPTY_CHAT: ChatState = { entries: [], live: null, lastSeq: 0 };
 
@@ -393,7 +415,7 @@ export const EMPTY_CHAT: ChatState = { entries: [], live: null, lastSeq: 0 };
 export type LocalAction =
   | { type: "local:load"; entries: ChatEntry[] }
   | { type: "local:attach" } // a new subscription replays the current turn: its seqs count again
-  | { type: "local:sent"; text: string; context: PageContext | null }
+  | { type: "local:sent"; text: string; context: PageContext | null; button?: GuidedButton | null }
   | { type: "local:send_failed"; text: string; detail: string; retryable: boolean }
   | { type: "local:lost" }; // the stream ended without `done` (API restarted): the checkpoint will say what is left
 
@@ -424,7 +446,15 @@ export function reduce(state: ChatState, action: ChatAction): ChatState {
         ...state,
         entries: [
           ...state.entries,
-          { kind: "user", turn: lastTurn(state.entries) + 1, text: action.text, at: null, pending: true, context: action.context },
+          {
+            kind: "user",
+            turn: lastTurn(state.entries) + 1,
+            text: action.text,
+            at: null,
+            pending: true,
+            context: action.context,
+            ...(action.button ? { button: action.button } : {}),
+          },
         ],
         live: IDLE,
       };
@@ -452,7 +482,8 @@ export function reduce(state: ChatState, action: ChatAction): ChatState {
     case "user": {
       // The turn starts again from its first event: drop what the checkpoint or an earlier replay showed of it.
       const kept = state.entries.filter((e) => e.turn < action.index && !isPending(e));
-      const user: ChatEntry = { kind: "user", turn: action.index, text: action.text, at: action.at, context: action.context };
+      const { index, text, at, context, button } = action;
+      const user: ChatEntry = { kind: "user", turn: index, text, at, context, ...(button ? { button } : {}) };
       return { ...seen, entries: [...kept, user], live: { ...IDLE, turn: action.index, runId: action.run_id } };
     }
     case "status": {
@@ -476,11 +507,14 @@ export function reduce(state: ChatState, action: ChatAction): ChatState {
     }
     case "token":
       return { ...seen, live: { ...live, text: live.text + action.text } };
+    case "line":
+      return { ...seen, live: { ...live, line: action.text } };
     case "reset":
       // The draft is cleared, never kept beside its correction: the PO reads one text at a time.
       return { ...seen, live: { ...live, text: "", retried: live.retried || action.reason === "check" } };
     case "answer": {
-      const { text, refs, provider, model, seconds, fallback, clarify, dropped_links, tools, guided, at } = action;
+      const { text, refs, provider, model, seconds, fallback, clarify, dropped_links, tools, guided, proposed_line, noted, at } =
+        action;
       const answer: ChatEntry = {
         kind: "answer",
         turn,
@@ -495,9 +529,15 @@ export function reduce(state: ChatState, action: ChatAction): ChatState {
         ...(dropped_links?.length ? { dropped_links } : {}),
         ...(tools ? { tools } : {}),
         ...(guided ? { guided } : {}),
+        ...(proposed_line ? { proposed_line } : {}),
+        ...(noted ? { noted } : {}),
         at,
       };
-      return { ...seen, entries: [...state.entries, answer], live: { ...live, text: "", status: null, retried: false } };
+      return {
+        ...seen,
+        entries: [...state.entries, answer],
+        live: { ...live, text: "", status: null, retried: false, line: null },
+      };
     }
     case "usage": {
       const { input_tokens, output_tokens, calls, context_tokens, context_window } = action;
@@ -516,8 +556,8 @@ export function reduce(state: ChatState, action: ChatAction): ChatState {
     }
     case "skill": {
       // At its place among the turn's events, as a reload reads it from the thread (`at`: the thread's, not the event's).
-      const { name, pinned, by, reason, line } = action;
-      const change: ChatEntry = { kind: "skill", turn, at: null, name, pinned, by, reason, line };
+      const { name, by, reason, left, ended_on } = action;
+      const change: ChatEntry = { kind: "skill", turn, at: null, name, by, reason, left, ...(ended_on ? { ended_on } : {}) };
       return { ...seen, entries: [...state.entries, change] };
     }
     case "done": {
@@ -672,9 +712,7 @@ function writeOf(event: AssistantEvent): WriteKind | null {
  * and the feed go stale, as after a step from the Flux panel, which shows the same session.
  */
 function refreshAfterGuided(queryClient: QueryClient): void {
-  void queryClient.invalidateQueries({ queryKey: GUIDED_KEY });
-  void queryClient.invalidateQueries({ queryKey: ["feed"] });
-  void invalidateAfterWrite(queryClient, "proposal");
+  void invalidateAfterWrite(queryClient, "proposal"); // the guided view (`GUIDED_KEY`) and the feed among them
 }
 
 function detailOf(e: unknown): { detail: string; retryable: boolean } {
@@ -686,7 +724,7 @@ function detailOf(e: unknown): { detail: string; retryable: boolean } {
  * One thread, kept under `storageKey` in localStorage so a reload finds it again; its running turn is followed
  * wherever the tab goes while the component that holds the hook stays mounted (the product layout). `onEvent` sees
  * every server event as received (the console bench lists them). `origin` is recorded with each thread it creates.
- * `storageKey` null: nothing is kept, the caller shows the threads it chooses with `open` (the question workbench).
+ * `storageKey` null: nothing is kept, the caller shows the threads it chooses with `open` (the bench).
  */
 export function useAssistant(
   storageKey: string | null,
@@ -782,7 +820,7 @@ export function useAssistant(
 
   const send = useCallback(
     async (text: string, context: PageContext | null, choice: ChatChoice | null = null, guided: GuidedButton | null = null) => {
-      dispatch({ type: "local:sent", text, context });
+      dispatch({ type: "local:sent", text, context, button: guided });
       let id = threadId;
       try {
         id = await ensureThread();

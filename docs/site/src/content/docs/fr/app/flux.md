@@ -14,52 +14,73 @@ sidebar:
 
 Le titre de l'écran est « Flux ». Son sous-titre dit ce qu'il contient : les retours clients à gauche, à mesure qu'ils arrivent, avec la lecture de René, et le backlog Plane à droite ; cliquez un retour pour l'ouvrir dans le panneau et voir où il a mené, ou un élément du backlog pour ne garder que les retours derrière lui.
 
-Deux volets se tiennent côte à côte autour d'un séparateur : « Retours » (le fil, à gauche) et « Backlog Plane » (le backlog, à droite). Ils partagent les contrôles de tout espace à deux volets : faire glisser le séparateur, double-cliquer dessus pour rétablir la répartition (environ 7 contre 5 par défaut), replier un volet en rail avec le bouton de son en-tête ou avec <kbd>[</kbd> (le fil) et <kbd>]</kbd> (le backlog). [Lire un écran](/fr/app/reading-a-screen/) liste les touches. Sous 1100 px de large, les volets deviennent deux onglets sous « Colonne affichée », « Retours » et « Backlog Plane ». La disposition est mémorisée par navigateur.
+Deux volets se tiennent côte à côte autour d'un séparateur : « Retours » (le fil, à gauche) et « Backlog Plane » (le backlog, à droite). Ils partagent les contrôles de tout espace à deux volets : faire glisser le séparateur, double-cliquer dessus pour rétablir la répartition (environ 7 contre 5 par défaut), replier un volet en rail avec le bouton de son en-tête ou avec <kbd>[</kbd> (le fil) et <kbd>]</kbd> (le backlog). [Lire un écran](/fr/app/reading-a-screen/) liste les touches. Sous 1100 px de large, les volets deviennent deux onglets sous « Colonne affichée », « Retours » et « Backlog Plane ». La largeur des volets est gardée dans le navigateur d'une visite à l'autre ; un repli ne dure que le temps de la visite.
 
 Les deux volets sont nommés « Retours clients » et « Backlog Plane » pour les lecteurs d'écran, et le groupe de boutons d'outils est nommé « Ouvrir les outils ».
 
-Deux boutons se tiennent dans l'en-tête de la page :
+Deux sortes de boutons se tiennent dans l'en-tête de la page :
 
-- « Recevoir un retour client » fait écrire un message client fictif par l'agent générateur ; la PO le relit, l'envoie, puis l'analyse avec René dans la discussion. Voir [Recevoir un retour client](#recevoir-un-retour-client) plus bas. Le bouton est toujours là : recevoir un retour n'attend jamais René, ni René le retour.
+- « Recevoir un retour client » est un outil de test pour les admins et les relecteurs : il fait écrire un message client fictif par l'agent générateur (ou par la PO) ; la PO le relit et l'envoie, et il arrive dans son canal. Rien ne part dans la discussion de René. Voir [Recevoir un retour client](#recevoir-un-retour-client) plus bas. Seuls les admins et les relecteurs peuvent l'utiliser.
 - « Ouvrir Mailpit » et « Ouvrir Plane » ouvrent la boîte support et le backlog de l'équipe, chacun dans un nouvel onglet. Un bouton est masqué quand l'API n'a pas d'adresse pour cet outil. Leurs infobulles disent « La boîte support : les e-mails des clients, tels qu'ils arrivent. S'ouvre dans un nouvel onglet. » et « Le backlog de l'équipe, dans Plane. S'ouvre dans un nouvel onglet. »
 
 ## Le fil
 
-Le fil liste chaque retour, le plus récent d'abord. Dans les données de démo, il en contient 557. Il en charge 30 à la fois pendant le défilement : « Afficher les suivants » charge la page suivante à la main, « Chargement des suivants… » s'affiche pendant le chargement, et « Vous avez tout vu. » termine la liste. Le nombre à côté du titre du volet est le total qui correspond aux filtres.
+Le fil est la boîte de réception de la PO : tous les retours, du plus récent au plus ancien, chargés 30 par 30 au fil du défilement. « Afficher les suivants » charge la page suivante à la main, « Chargement des suivants… » s'affiche pendant le chargement, et « Vous avez tout vu. » termine la liste. Le nombre à côté du titre du volet est le nombre de retours qui correspondent à la vue et aux filtres.
 
-### Filtres
+### Les vues
 
-La barre d'outils sous le titre du volet restreint le fil :
+Sous le titre du volet, « Vues » est une barre de cinq vues, chacune avec son nombre : « À lire » (les retours que la PO n'a pas ouverts), « Non analysés » (René ne les a pas lus), « Analysés », « Signalés » et « Tous ». La vue par défaut est « Tous » : les lignes non ouvertes se repèrent à leur point. Un volet trop étroit pour la barre montre les vues dans un menu.
 
-| Contrôle | Effet |
+### Recherche et filtres
+
+« Rechercher… » (rechercher dans le texte des retours) garde les retours dont le texte contient les mots ; la liste se met à jour un tiers de seconde après la fin de la frappe. Le bouton « Filtres », avec un badge qui compte ce qui est appliqué, ouvre un menu en sections, chaque valeur avec son nombre :
+
+| Section | Valeurs |
 |---|---|
-| Champ de recherche « Rechercher… » (« Rechercher dans le texte des retours ») | Garde les retours dont le texte contient les mots ; la liste se met à jour un tiers de seconde après l'arrêt de la frappe |
-| « Période » | « Toute la période », « 7 derniers jours », « 30 derniers jours » ou « 90 derniers jours » |
-| « Type » | « Tous les types », ou un type : « Bug », « Demande de fonctionnalité », « Ergonomie », « Question », « Compliment », « Risque de départ » |
-| « Canaux » | Quatre boutons à bascule : « E-mail », « Ticket Intake », « Commentaire Plane » et « In-app » ; plusieurs peuvent être actifs à la fois |
+| « État de l'analyse » | « Pas encore lu par René », « Besoin à décider », « Besoins à traiter », « Analysé », « Hors analyse » |
+| « Canal » | « E-mail », « Ticket Intake », « Commentaire Plane », « In-app » ; plusieurs peuvent être cochés |
+| « Type » | « Demande de fonctionnalité », « Bug », « Mixte » (un message qui porte les deux types à la fois), puis tout autre type que des retours portent : « Ergonomie », « Question », « Compliment », « Risque de départ » |
+| « Période » | « Toute la période », « 7 derniers jours », « 30 derniers jours », « 90 derniers jours » (une seule à la fois) |
+| « Compte ou segment » | « TPE / PME », « ETI », « Grand compte » |
+| « Lien » | « Lié à une demande », « Sans demande », « Dans Plane », « Pas dans Plane », « Derrière un bug S1 » |
 
-Une pastille « Derrière &lt;réf&gt; » apparaît à côté du titre du volet quand vous avez choisi un élément du backlog (voir plus bas) ; son ✕ « Retirer le filtre &lt;réf&gt; » la retire. « Effacer les filtres » remet tout à zéro.
+Chaque filtre appliqué s'affiche en pastille sous la zone de recherche (« Canal : E-mail »), avec sa croix « Retirer le filtre … » ; « Tout effacer » les retire tous. Une pastille « Derrière &lt;réf&gt; » apparaît à côté du titre du volet quand un élément du backlog est choisi (voir plus bas) ; sa croix « Retirer le filtre &lt;réf&gt; » la retire.
+
+### L'affichage du volet
+
+Le bouton « Affichage du volet », dans l'en-tête du volet, porte deux choix gardés dans le navigateur : « Disposition », « Barre de vues » (une barre au-dessus de la liste) ou « Rail de vues » (un rail de vues à gauche de la liste, qui se replie en menu sur un volet étroit), et « Densité », « Confortable » (trois lignes par retour) ou « Compacte » (une ligne par retour, la clé et l'heure exacte dans l'infobulle).
 
 ### Une ligne
 
-Chaque ligne montre, de gauche à droite et de haut en bas :
+Chaque ligne, en densité confortable, montre de haut en bas :
 
-- le canal (icône et nom), la date et l'heure d'arrivée, et le compte avec son segment (« TPE / PME », « ETI », « Grand compte »), ou « Sans compte identifié » quand l'expéditeur n'est pas un client connu ; « relayé par l'équipe » marque un message écrit par l'équipe Cadenza pour un client ; le drapeau ambre « Signalé » marque un message adressé à une IA, que René lit comme une donnée et n'exécute jamais ;
-- la clé du retour (`FB-<n>`), une petite pastille, à droite ;
-- les deux premières lignes du message, avec les mots du client ;
-- la lecture de René sur une ligne violette : le type, « urgence 2/3 » et les thèmes auxquels le retour appartient ; un message que René n'a pas encore lu est marqué comme un e-mail non lu : un point bleu dans la marge, son texte en demi-gras, et « Pas encore lu par René » en bleu sur cette ligne ;
-- à droite, une flèche et les références Plane des éléments du backlog qu'il atteint.
+- **Qui et quand** : le canal (icône et nom), l'heure d'arrivée en temps relatif (« 12 min », « 3 h », « hier », puis une date ; la date exacte dans l'infobulle), le compte avec son segment, ou « Sans compte identifié » quand l'expéditeur n'est pas un client connu ; « relayé par l'équipe » marque un message écrit par l'équipe Cadenza pour un client ; le drapeau ambre « Signalé » marque un message adressé à une IA, que René lit comme une donnée sans jamais lui obéir ; la clé du retour en petite pastille, à droite.
+- **Les mots** : les deux premières lignes du message, dans les mots du client.
+- **La ligne de René** : la marque de René, le nombre de besoins à partir de 2 (« 2 besoins »), le type, l'urgence (« urgence 2/3 »), puis une pastille par besoin qui dit où il en est : la clé de sa demande, « à décider », « plus tard » ou « sans suite ». Trois pastilles au plus, puis « +N ». La carte au survol d'une pastille nomme le besoin (« Besoin 2 sur 3 ») et sa phrase ; un clic sur une pastille ouvre le panneau sur la carte de ce besoin. Un message signalé n'a pas de pastille. Quand René n'a pas lu le retour, la ligne dit « Pas encore lu par René » ; les autres états sont « Besoin à décider », « n besoins à traiter », « Hors analyse » et « En cours d'analyse par … » (la session d'une autre personne).
+- À droite de la ligne, une flèche et les références Plane des éléments du backlog que le retour atteint.
 
-La ligne sélectionnée a un filet neutre à gauche et une teinte légère. Le violet est réservé à ce que le modèle a écrit.
+**Deux états qui ne se mélangent jamais.** La gouttière de gauche est celle de la PO : un point neutre et un texte de graisse moyenne (« Non ouvert ») tant que la PO n'a pas ouvert le retour, puis normal (« Ouvert »). La ligne de René est celle de René. Ouvrir un retour dans le panneau le marque comme ouvert ; « Marquer comme non lu » / « Marquer comme lu », sur la ligne, dans la barre de sélection ou avec <kbd>u</kbd>, le remet en arrière ou en avant. Quand René travaille sur un retour pendant un traitement, la ligne montre son étape et « en file, 3e sur 12 » pendant qu'il attend ; voir [René au travail](/fr/app/rene-at-work/).
+
+La ligne choisie a un filet neutre à gauche et une teinte claire, et le curseur du clavier a un anneau. Le violet est réservé à ce que le modèle a écrit.
+
+### Sélectionner plusieurs retours
+
+Au survol, une case apparaît dans la gouttière de gauche de la ligne ; dès qu'une ligne est cochée, chaque ligne montre sa case (<kbd>Maj</kbd>-clic coche une plage). La barre de sélection remplace alors la recherche : « Tout cocher » ou « Décocher tout », le nombre (« 3 sélectionnés »), « Marquer comme lu » et « Marquer comme non lu », et « Envoyer à l'analyse », qui ouvre la discussion de René et envoie `/analyser FB-<a> FB-<b>` pour les retours cochés que René n'a pas lus. Le bouton est grisé quand aucune ligne cochée n'attend l'analyse. [Analyse guidée](/fr/app/guided-analysis/) prend le relais.
+
+### Clavier
+
+Le fil a ses propres touches, comme un client de messagerie. Elles n'agissent jamais pendant une saisie dans un champ, avec un modificateur autre que <kbd>Maj</kbd>, ni sous une boîte de dialogue ou un menu : <kbd>j</kbd> / <kbd>k</kbd> déplacent le curseur (avec <kbd>Maj</kbd>, elles étendent la sélection ; panneau ouvert, il suit le curseur), <kbd>o</kbd> ou <kbd>Entrée</kbd> ouvre, <kbd>u</kbd> marque lu ou non lu (<kbd>U</kbd> : toute la vue lue), <kbd>x</kbd> coche, <kbd>a</kbd> envoie les lignes cochées à l'analyse, <kbd>/</kbd> va à la recherche et <kbd>?</kbd> ouvre « Raccourcis clavier », une feuille qui les liste. <kbd>[</kbd> et <kbd>]</kbd> replient les volets. Une ligne « Raccourcis » au pied du volet montre les principaux. [Lire un écran](/fr/app/reading-a-screen/) en donne le tableau.
 
 ### États
 
 | État | Ce que dit le fil |
 |---|---|
 | Rien d'ingéré | « Aucun retour pour l'instant : les canaux n'ont pas encore été lus. » |
-| Les filtres ne trouvent rien | « Aucun retour ne correspond à ces filtres. » avec « Effacer les filtres » |
-| L'élément choisi n'a aucun retour | « Aucun retour connu derrière &lt;réf&gt;. » |
+| Les filtres ne donnent rien | « Aucun retour ne correspond à ces filtres. » avec « Effacer les filtres » |
+| Tout est lu, dans la vue « À lire » | « Vous avez tout lu. Les nouveaux retours arriveront ici. » avec un lien « Voir tous les retours » |
+| L'élément du backlog choisi n'a aucun retour | « Aucun retour connu derrière &lt;réf&gt;. » |
 | Plane ne répond pas | Une note au-dessus de la liste : « Plane ne répond pas : les liens par commentaire et par ticket Intake n'apparaissent pas pour l'instant. » Le reste du fil reste utilisable. |
+| Un marquage de lecture n'a pas été enregistré | « Le marquage n'a pas été enregistré : réessayez. » |
 | L'API échoue | Une note rouge avec le détail technique, comme décrit dans [Lire un écran](/fr/app/reading-a-screen/) |
 
 Pendant le chargement de la première page, des lignes grises tiennent la place.
@@ -115,54 +136,66 @@ flowchart LR
 
 ## Ouvrir un retour
 
-Un clic sur une ligne ouvre le retour dans [le panneau latéral](/fr/app/side-panel/), par-dessus le volet du backlog, et garde la ligne sélectionnée. Le backlog défile jusqu'au premier élément que le retour atteint et allume tous ceux qu'il atteint : une teinte légère et un filet neutre, avec le nombre d'éléments liés dans l'en-tête du volet. Dans le panneau, une référence du backlog a un bouton « Voir &lt;réf&gt; dans le backlog » qui ferme le panneau et montre l'élément. Le panneau montre, pour ce retour, aussi les liens qui viennent des commentaires et des tickets Intake.
+Un clic sur une ligne, un clic sur la pastille d'un besoin, ou <kbd>o</kbd> ouvre le retour dans le [panneau latéral](/fr/app/side-panel/), par-dessus le volet du backlog, et garde la ligne sélectionnée. Le backlog défile jusqu'au premier élément que le retour atteint et allume chaque élément atteint : une teinte discrète et un filet neutre, avec le nombre d'éléments liés dans l'en-tête du volet. Dans le panneau, une référence du backlog a un bouton « Voir &lt;réf&gt; dans le backlog » qui ferme le panneau et montre l'élément. Le panneau montre, pour ce retour, les liens qui viennent aussi des commentaires et des tickets Intake. La ligne d'état du panneau (« Pas encore lu par René », « Besoin à décider », « n besoins à traiter », « Lecture de René »…) est vivante : elle suit la ligne du retour dans le fil, donc elle change d'elle-même quand René commence ou finit de lire, ou quand un besoin est réglé depuis le panneau, la discussion ou une autre page, sans rechargement.
 
-<kbd>Échap</kbd> efface la sélection ; une seconde fois, il efface le filtre du backlog.
+<kbd>Échap</kbd> va de l'intérieur vers l'extérieur : il ferme d'abord le panneau ; puis, à chaque appui, il décoche les lignes cochées, efface le retour choisi, puis efface le filtre du backlog.
 
 ## Recevoir un retour client
 
-Le bouton « Recevoir un retour client » suit un nouveau message, de son arrivée à son analyse. Le message est **fictif** : c'est l'agent générateur, le même que celui de la console, qui l'écrit, pas René, et rien n'y vient d'un vrai client. Toute personne connectée peut s'en servir, relecteurs compris.
+Le bouton « Recevoir un retour client » est un outil pour tester René, réservé aux **admins et aux relecteurs**. Il suit un nouveau message depuis son écriture jusqu'à son arrivée, et éventuellement jusqu'à son analyse. Le message est **fictif** et rien n'y vient d'un vrai client. Rien n'est envoyé dans la fenêtre de discussion de René.
 
-1. **L'agent générateur l'écrit.** Une fenêtre s'ouvre, titrée « Un retour client arrive », et dit « L'agent générateur écrit un retour client… » pendant que le générateur écrit un message. Le code tire tout sauf les mots : le canal et le type suivent les proportions des données de démonstration, le client est un compte connu ou, environ une fois sur trois, une nouvelle entreprise, et le module est l'un de ceux de Cadenza. Environ **une fois sur cinq**, le message contient une consigne adressée à une IA : un test de sécurité du chemin « Signalé ».
-2. **La PO le relit.** La fenêtre porte la marque ambre des générateurs, la ligne « Écrit par l'agent générateur » et une puce ambre avec le modèle qui a écrit le message (par exemple « mistral · mistral-medium »). Sa description dit « Un retour fictif, écrit par l'agent générateur, pas par René. Relisez-le, modifiez-le si vous le souhaitez, puis envoyez-le : il arrivera dans son canal comme un vrai retour, et René l'analysera avec vous dans le chat. » Elle montre le message dans un champ modifiable, « Message du client » (4 000 caractères au plus), avec son « Objet » au-dessus pour un e-mail ou un ticket Intake. À côté, sous « Choisi par le code », elle montre le « Canal », le « Client » (marqué « nouveau client » s'il est nouveau), l'« Auteur » et son rôle, le « Type », « Sous l'élément » pour un commentaire Plane, et « Reçu le » : le moment où le message a été écrit, maintenant. Une dernière ligne dit soit « Contient une consigne adressée à l'IA (test de sécurité) », soit « Aucune consigne adressée à l'IA ».
-3. **La PO décide.** « Valider et envoyer » envoie le message tel qu'il est, modifié ou non ; « Régénérer » le met de côté et en demande un autre ; « Annuler », la croix ou <kbd>Échap</kbd> n'envoie rien.
-4. **Il arrive.** La même fenêtre suit le message, et la page derrière elle ne change pas : « L'agent générateur écrit un retour client », « Le retour arrive par e-mail » (ou « par un ticket Intake », « par un commentaire Plane », « par le widget in-app ») pendant son trajet et la lecture des canaux. Le message arrive dans son canal comme n'importe quel autre : Mailpit, l'Intake de Plane, un commentaire sous un élément du backlog, ou le dépôt in-app.
-5. **René l'analyse avec vous.** Une fois lu, la fenêtre se ferme, la nouvelle ligne est en haut du fil avec son point bleu de non-lu, et la fenêtre de discussion de René s'ouvre et envoie d'elle-même `/analyser FB-<n>` (`n` est la clé du nouveau retour). La session guidée démarre dans la discussion sur ce retour en premier, puis poursuit avec les autres retours non lus, du plus ancien au plus récent. Si une réponse est encore en cours d'écriture dans la discussion à ce moment-là, la commande est placée dans la zone de saisie pour que la PO l'envoie. Voir [Analyse guidée](/fr/app/guided-analysis/).
+Le premier choix de la fenêtre est « Qui écrit le retour » : « Générer » ou « Écrire ».
 
-Le message est daté du moment où il a été écrit : il est donc toujours le plus récent du fil, quelle que soit la date des données de démonstration.
+**« Générer » : l'agent générateur l'écrit.** L'agent générateur, le même que celui de la console, écrit le message avec le modèle choisi sous « Modèle » (menu « Le modèle du générateur »). Un modèle auto-hébergé est décrit par « Auto-hébergé : rien ne quitte la machine, pas de masquage » ; un modèle cloud par « Cloud : le garde du canon masque et refuse tout texte hors canon ». Seuls les modèles vérifiés pour les réponses JSON sont proposés ; s'il n'y en a aucun, la fenêtre dit d'utiliser « Écrire » ou de vérifier un modèle dans la console. Sous « Réglages tirés par le code », la fenêtre montre ce que le code a décidé avant que le modèle écrive : le canal et le type (selon les proportions des données de démo), le client (un compte connu ou, environ une fois sur trois, une nouvelle entreprise : « Nouveau client »), le « Module » (l'un de ceux de Cadenza, ou « Au hasard »), l'auteur et la date. « Tirer à nouveau » tire de nouveau les réglages, et chacun peut être changé. Un interrupteur « Glisser une consigne adressée à l'IA » transforme le message en test de sécurité : René doit le signaler, jamais le suivre. Le champ « Consigne (facultatif) » oriente le rédacteur (par exemple « un client pressé, qui mélange deux demandes »). Un aperçu repliable, « Ce qui est envoyé au modèle », montre les appels exactement tels qu'ils partiront, après masquage quand le modèle est un modèle cloud, en lecture seule. Puis « Générer ».
 
-**Un à la fois.** Un seul message est en route à la fois, pour tout le monde. Pendant qu'une autre personne en prépare un, le bouton est grisé et son texte au survol dit « Un autre utilisateur prépare un retour client : réessayez dans un instant. » Un message laissé dans la fenêtre sans réponse pendant 15 minutes est mis de côté, et le bouton redevient libre. Le bouton attend aussi quand René est occupé par une lecture des canaux, une analyse, une priorisation ou le générateur de la console (« René est occupé… : réessayez dans un instant. »).
+**« Écrire » : la PO l'écrit.** Aucun modèle n'est appelé : le texte part tel qu'il est écrit. La PO choisit le « Type attendu », le « Client » (un compte connu ou « Aucun compte »), l'« Auteur », et pour un commentaire Plane l'élément du backlog où il va (« Sous l'élément du backlog »), puis « Relire ».
 
-**Quand une analyse guidée est déjà en cours.** Rien ne bloque : la PO peut recevoir un autre retour à tout moment. Le nouveau retour rejoint alors la session en cours : René le prend en arrivant au bout de sa file, après les retours qui y sont déjà, sans nouvelle session.
+**La relecture.** La fenêtre montre le message dans un champ modifiable, « Message du client » (4 000 caractères au plus), avec son « Objet » au-dessus pour un e-mail ou un ticket Intake. Le bandeau dit « Écrit par l'agent générateur » ou « Écrit par vous », et les faits à côté disent qui les a choisis : « Choisi par le code » ou « Choisi par vous » (le « Canal », le « Client », l'« Auteur », le « Type », « Sous l'élément » pour un commentaire Plane, et « Reçu le » : le moment où le message a été écrit, maintenant). Une dernière ligne dit « Contient une consigne adressée à l'IA (test de sécurité) » ou « Aucune consigne adressée à l'IA ». Le texte généré est une donnée client : il est affiché comme du texte et jamais suivi.
 
-**Quand quelque chose échoue**, la fenêtre ou le volet dit quoi, en mots simples, avec le détail technique dessous et « Réessayer » : « Le générateur n'a pas pu écrire le retour. », « Le retour écrit n'a pas passé les contrôles du générateur, deux fois : régénérez-en un autre. », « Le retour n'a pas pu être livré dans son canal. Rien n'est perdu : réessayez. » ou « Le retour est parti, mais René ne l'a pas retrouvé en lisant les canaux. » Sans le modèle cloud, la fenêtre dit « Le modèle cloud n'est pas configuré : René ne peut pas écrire de retour client. »
+**« Après l'envoi »** est le choix de la PO, gardé dans le navigateur : « Laisser non lu » (par défaut : le retour arrive non lu dans Flux et rien d'autre ne démarre) ou « Lancer l'analyse » (une fois le retour arrivé, l'analyse du pipeline démarre et lit tous les retours non lus, celui-ci compris).
+
+**La PO décide.** « Valider et envoyer » envoie le message tel qu'il est, modifié ou non ; « Régénérer » le met de côté et en demande un autre ; « Modifier les réglages » revient aux réglages ; « Annuler », la croix ou <kbd>Échap</kbd> n'envoie rien.
+
+**Il arrive.** La fenêtre suit le message par étapes : « Écrit par l'agent générateur » (ou « Écrit par vous »), « Le retour arrive par e-mail » (ou « par un ticket Intake », « par un commentaire Plane », « par le widget in-app »), « Lu par l'ingestion » et, si elle est choisie, « L'analyse démarre ». Le message atteint son canal comme n'importe quel autre : Mailpit, l'Intake de Plane, un commentaire sous un élément du backlog, ou le dépôt in-app. À la fin, la fenêtre dit « &lt;clé&gt; est arrivé dans Flux » et, pour « Laisser non lu », « Il attend non lu dans Flux, en haut de la liste. » avec un bouton pour l'ouvrir. Avec l'analyse choisie, la fenêtre dit « Le modèle lit les nouveaux retours un par un. Vous pouvez fermer : l'analyse continue, et le retour montre sa lecture dès qu'elle arrive. » La page derrière ne change pas. Si l'analyse ne peut pas démarrer (un autre traitement est en cours), la fenêtre dit « L'analyse n'a pas pu démarrer (un autre traitement est en cours) : le retour reste non lu. »
+
+Le message est daté du moment où il a été écrit : il est donc toujours le plus récent du fil, quelle que soit la date réglée pour les données de démo.
+
+**Un seul à la fois.** Un seul message est en route à la fois, pour tout le monde. Tant qu'une autre personne en prépare un, le bouton est grisé et son texte au survol dit « Un autre utilisateur prépare un retour client : réessayez dans un instant. » Un message laissé dans la fenêtre sans réponse pendant 15 minutes est mis de côté, et le bouton est de nouveau libre. Le bouton attend aussi quand René est occupé par une lecture des canaux, une analyse, une priorisation ou le générateur de la console (« René est occupé… : réessayez dans un instant. »).
+
+**Quand quelque chose échoue**, la fenêtre dit quoi, en mots simples, avec le détail technique dessous et « Réessayer » : « Le générateur n'a pas pu écrire le retour. Réessayez dans un instant. », « Le retour écrit n'a pas passé les contrôles du générateur, deux fois : régénérez-en un autre. », « Le retour n'a pas pu être livré dans son canal. Rien n'est perdu : réessayez. » ou « Le retour est parti, mais René ne l'a pas retrouvé en lisant les canaux. » Quand aucun modèle ne peut en écrire, la fenêtre dit « Aucun modèle ne peut écrire de retour pour l'instant : utilisez « Écrire ». »
 
 <figure class="diagram">
 
 ```mermaid
 flowchart LR
   accTitle: Recevoir un retour client
-  accDescr: L'agent générateur écrit un message fictif, la PO le relit et l'envoie, il arrive dans son canal et il est lu, puis l'analyse guidée démarre sur lui dans la discussion de René.
-  prepare[L'agent générateur écrit le message]
+  accDescr: L'agent générateur ou la PO écrit un message fictif, la PO le relit et l'envoie, il arrive dans son canal et l'ingestion le lit ; le choix de la PO décide ensuite si l'analyse démarre ou si le retour reste non lu.
+  write[L'agent générateur<br/>ou la PO l'écrit]
   review[La PO le relit]
   deliver[Il arrive dans son canal]
-  read[René lit les canaux]
-  guided[Analyse guidée sur lui dans la discussion]
-  prepare --> review --> deliver --> read --> guided
-  class prepare,deliver,read,guided step
-  class review po
+  read[L'ingestion le lit]
+  choice[Le choix de la PO<br/>après l'envoi]
+  analyse[L'analyse démarre]
+  unread[Laissé non lu dans Flux]
+  write --> review --> deliver --> read --> choice
+  choice -- Lancer l'analyse --> analyse
+  choice -- Laisser non lu --> unread
+  class write,deliver,read,analyse step
+  class review,choice po
+  class unread src
 ```
 
-<figcaption>La relecture de la PO, en ambre, est la seule étape qui attend ; le reste se fait tout seul.</figcaption>
+<figcaption>La relecture et le choix de la PO, en ambre, sont les seules étapes qui attendent ; le message ne va jamais dans la discussion de René.</figcaption>
 </figure>
 
-## L'analyse guidée depuis Flux
+## Analyser depuis Flux
 
-Flux ne contient plus de panneau pour l'analyse guidée : l'analyse se passe dans la discussion de René. Flux la lance pour la PO avec « Recevoir un retour client » (sur le nouveau retour) ; `/analyser` dans la discussion reprend une session là où elle s'est arrêtée. René lit les retours non lus un par un et propose où ranger chaque besoin ; la PO décide de chaque proposition dans la discussion, et rien ne change sans elle. Voir [Analyse guidée](/fr/app/guided-analysis/) et [/analyser : analyser les retours](/fr/assistant/skill-analyser/).
+L'analyse des retours se passe dans la discussion de René. Flux la lance pour la PO depuis le fil : « Envoyer à l'analyse » (ou <kbd>a</kbd>) sur des lignes cochées, ou « Analyser » / « Décider avec René » dans le panneau, envoie `/analyser` à René, qui lit les retours un par un et propose où va chaque besoin ; la PO décide chaque étape dans la discussion ou dans le panneau, et rien ne change sans elle. [Analyse guidée](/fr/app/guided-analysis/) décrit les deux étapes. La fenêtre d'exemple n'envoie jamais rien dans la discussion : son « Lancer l'analyse » démarre à la place l'analyse du pipeline.
 
 ## À lire aussi
 
 - [Analyse guidée](/fr/app/guided-analysis/) : ranger les nouveaux retours un par un avec René.
+- [René au travail](/fr/app/rene-at-work/) : les lignes de file et d'étape sur les lignes pendant un traitement.
 - [Le panneau latéral](/fr/app/side-panel/) : ce que montre un retour, et où il a mené.
 - [Connecteurs](/fr/core/connectors/) : comment les e-mails, Intake, les commentaires et Plane sont lus.
 - [Demandes](/fr/app/requests/) : les demandes rapprochées d'un élément du backlog.

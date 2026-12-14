@@ -9,9 +9,15 @@ Every screen of René App mixes three authors: René (a language model), the cod
 
 ## AI-written content is violet
 
-Whatever the model judged or wrote is set in one violet accent: the reading of a feedback item, a theme's name and summary, a request's title and description, an Impact level and its justification, the explanation of a rank, a story's text, an answer in the chat. A long block gets a thin violet rule on its left; a short text inline gets a small spark before it.
+Whatever the model judged or wrote is set in one violet accent: the reading of a feedback item, a theme's name and summary, a request's title and description, an Impact level and its justification, the explanation of a rank, a story's text, an answer in the chat. A long block gets a thin violet rule on its left; a short text inline gets René's mark before it, a small mark of the product.
 
-A spark before a title means René named it (a theme's name, a request's title). When the PO renames a theme or a request herself, the spark disappears and the text carries « fixé par la PO » (set by the PO) in a muted tone; a new analysis does not replace a title the PO chose.
+## Two colours, two writers
+
+The PO's own words have their own colour: a pale yellow-green, with a small person mark and the chip « Vous » (You). A title René wrote carries René's mark in violet; when the PO renames a theme or a request, the title takes the PO's colour and mark, and its tooltip says « Renommé par vous » (Renamed by you). Other tooltips are « Modifié par vous » (Changed by you) and « Reformulé par vous » (Reworded by you).
+
+The mark goes to whoever wrote the final words, and the change history decides: a René proposal the PO applied as written stays René's; a text the PO then reworded is the PO's. A new analysis never replaces a title the PO chose. Next to an Impact level the PO set, the mark « fixé par la PO » (set by the PO) says the same.
+
+When the PO edits a text René wrote, the PO's words sit on their colour inside René's text, so a reader sees which words are whose. [Your edits and René's](/app/your-edits/) describes this marked edit and where each edit happens. While René is working, rows, cards and the navigation show it live: [René at work](/app/rene-at-work/).
 
 A draft story waiting for review says « Brouillon écrit par le modèle : relisez-le et corrigez-le avant de valider. » (Draft written by the model: read it and correct it before approving.)
 
@@ -43,13 +49,13 @@ Counts, accounts, Reach, Confidence, RICE, ranks, severities, points of capacity
 
 Where the contrast teaches something, a small dashed « calculé » (computed) mark sits beside a value. It appears, for instance, next to a RICE score, whose Impact factor is violet because the model judged it. Its tooltip says « Calculé par le code à partir des données, sans modèle. » (Computed by the code from the data, without a model.)
 
-When the PO overrides a judgment (an Impact level, an Effort, a MoSCoW ceiling), the value leaves the violet and takes a small « fixé par la PO » mark. The model's value is never lost: the PO can go back to it. See [Adjusting the plan](/app/adjusting-the-plan/).
+When the PO overrides a judgment (an Impact level, an Effort, a MoSCoW ceiling), the value leaves the violet and takes a small « fixé par la PO » mark. A bug's severity works the same way: the badge keeps the severity computed by code and shows the PO's beside it, « Gravité du code : S2 · La vôtre : S1 » for instance, with the person mark on the PO's value; « Celle du calcul » in the severity dialog removes the PO's. See [Bugs and bug sheets](/app/bugs/). The model's value is never lost: the PO can go back to it. See [Adjusting the plan](/app/adjusting-the-plan/).
 
 ## Evidence ids
 
 Every theme, score and story keeps the feedback that justifies it. Each feedback item has an id of the form `FB-<n>`, shown as a small monospaced chip; requests, themes and stories have their own (`REQ-<n>`, `TH-<n>`, `US-<n>`). Work items in Plane keep their Plane reference. The prefix tells what the id names; the number alone means nothing.
 
-Clicking an id, a title or a row opens the object in [the side panel](/app/side-panel/), without leaving the page. A feedback id names a message; the panel then shows the customer's words, René's reading of them, and where they led.
+Clicking an id, a title or a row opens the object in [the side panel](/app/side-panel/), without leaving the page. The panel closes only on the PO's own click outside it, on its ✕ or on <kbd>Esc</kbd>. A feedback id names a message; the panel then shows the customer's words, René's reading of them, and where they led.
 
 ## Status badges
 
@@ -74,8 +80,11 @@ The chat's model chip and the model choice in « Réglages » use status words
 - **Drag the divider** to set the width of the panes; the layout is stored per browser. « Largeur des colonnes » (Width of the columns) is its name for screen readers, and its tooltip says « Glisser pour régler la largeur, double-clic pour revenir à la répartition par défaut (flèches au clavier). » (Drag to set the width, double-click to return to the default split, arrow keys on the keyboard.)
 - **Double-click the divider**, or press <kbd>Enter</kbd> on it, to return to the default split.
 - **With the keyboard**, focus the divider and use the arrow keys (<kbd>←</kbd> <kbd>→</kbd> on a vertical divider, <kbd>↑</kbd> <kbd>↓</kbd> on a horizontal one); <kbd>Shift</kbd> makes the steps bigger; <kbd>Home</kbd> and <kbd>End</kbd> go to the limits.
+- **The width and the fold.** In « Flux » the width of the panes is kept in the browser from one visit to the next; a fold lasts only for the visit.
 - **Fold a pane** with the button in its header: « Replier « Retours » » (Fold "Retours"). A folded pane becomes a slim rail; « Déplier « Retours » » (Unfold) brings it back. Only one pane is folded at a time. <kbd>[</kbd> folds the first pane and <kbd>]</kbd> the second, when the window is at least 1100 px wide and the focus is not in a text field.
 - **Below 1100 px** the two panes become two tabs, one visible at a time.
+
+« Stories » is a two-pane workspace too: the list and the reading of the selected story or bug sheet. Under 1100 px its panes become the tabs « Stories » and « Lecture » (Reading).
 
 ## Hover cards
 
@@ -85,6 +94,7 @@ Pausing the pointer on an object chip (or focusing it with the keyboard) opens a
 - a theme: its full name and its size;
 - a story: its title and its status;
 - a work item: its Plane reference and title;
+- a title the PO changed shows the chip « Vous »;
 - a feedback item: its channel, date and account (a company, never a person), and the first words of its text. A flagged feedback item says so and shows no extract.
 
 The key inside the card opens the object in the side panel too. No card appears for the object the panel already shows.
@@ -114,17 +124,28 @@ An amber note (instead of red) marks an expected refusal, such as a run already 
 | <kbd>Enter</kbd> | Chat message box | Sends the message |
 | <kbd>Shift</kbd> <kbd>Enter</kbd> | Chat message box | New line |
 | <kbd>Esc</kbd> | Side panel | Closes the panel and gives the focus back to what opened it |
-| <kbd>Esc</kbd> | « Flux » | Clears the selected feedback, then the backlog filter |
+| <kbd>Esc</kbd> | « Flux » | Closes the panel first; then clears the checked rows, then the chosen feedback, then the backlog filter |
+| <kbd>Esc</kbd> | A field being edited in the panel | Leaves the field; the panel stays open |
+| <kbd>j</kbd> / <kbd>k</kbd> | « Flux » | Next / previous feedback; with <kbd>Shift</kbd>, extends the selection |
+| <kbd>o</kbd> or <kbd>Enter</kbd> | « Flux » | Opens the feedback in the panel |
+| <kbd>u</kbd> / <kbd>U</kbd> | « Flux » | Marks the feedback read or unread / marks the whole view read |
+| <kbd>x</kbd> | « Flux » | Checks the feedback |
+| <kbd>a</kbd> | « Flux » | Sends the checked feedback to René's analysis |
+| <kbd>/</kbd> | « Flux » and « Stories » | Goes to the search field |
+| <kbd>?</kbd> | « Flux » | Opens the sheet « Raccourcis clavier » (Keyboard shortcuts) |
+| <kbd>J</kbd> / <kbd>K</kbd> | « Stories » (list layout) | Next / previous story or bug sheet |
 | <kbd>Tab</kbd> / <kbd>Shift</kbd> <kbd>Tab</kbd> | Side panel | Loops inside the panel |
 | <kbd>[</kbd> / <kbd>]</kbd> | Two-pane workspaces (1100 px and wider) | Folds or unfolds the first / the second pane |
 | <kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd>, <kbd>Shift</kbd>, <kbd>Home</kbd>, <kbd>End</kbd>, <kbd>Enter</kbd> | Focused divider | Moves, moves further, goes to a limit, resets the split |
 | <kbd>↑</kbd> <kbd>↓</kbd>, <kbd>Enter</kbd> or <kbd>Tab</kbd>, <kbd>Esc</kbd> | `@` picker and `/` menu in the chat | Moves, picks, closes |
 
-The chat's other keys (window sizes, history, threads) are on [The chat window](/assistant/window/).
+The feed keys never act while the PO is typing in a field, with a modifier other than <kbd>Shift</kbd>, or under a dialog or a menu. The chat's other keys (window sizes, history, threads) are on [The chat window](/assistant/window/).
 
 ## Related
 
 - [The side panel](/app/side-panel/): the one panel that opens every object of the chain.
+- [Your edits and René's](/app/your-edits/): the PO's colour, the marked edit, undo.
+- [René at work](/app/rene-at-work/): what the screens show while René works.
 - [René's method](/method/): who judges, who computes, and why the colours mean what they mean.
 - [The chat window](/assistant/window/): the keys and sizes of René's window.
 - [Adjusting the plan](/app/adjusting-the-plan/): how a PO's value replaces a model's.

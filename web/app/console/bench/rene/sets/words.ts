@@ -23,8 +23,15 @@ const LAYER: Record<SetLayer | "follow_up", string> = {
   follow_up: "Follow-ups",
 };
 
-/** A tool's set as its chip and its hint say it: v1, the classic tools; v2, the six; or both. */
-const SET_BADGE: Record<string, string> = { v1: "v1 (classic tools)", v2: "v2 (the six)", both: "both sets" };
+/**
+ * A tool's vocabulary as its chip and its hint say it (the API's `sets`: `v1`, a word the questions use, scored on the
+ * live tools' calls; `v2`, a tool the assistant binds; or both).
+ */
+const SET_BADGE: Record<string, string> = {
+  v1: "a question word, scored on the live tools' calls",
+  v2: "a live tool",
+  both: "a live tool, also a question word",
+};
 const setOf = (sets: readonly string[]) => (sets.length > 1 ? "both" : (sets[0] ?? "v1"));
 
 export const RENE_SETS = {
@@ -63,9 +70,9 @@ export const RENE_SETS = {
       all: "all (draft_story only when ticked)",
       ticked: (n: number) => `${n} ticked · clear`,
       setTitle: (sets: readonly string[]) => SET_BADGE[setOf(sets)] ?? sets.join(" + "),
-      setBadge: (sets: readonly string[]) => (setOf(sets) === "both" ? "·both" : setOf(sets) === "v2" ? "·v2" : ""),
+      setBadge: (sets: readonly string[]) => (setOf(sets) === "both" ? "·both" : setOf(sets) === "v2" ? "·live" : ""),
       optIn: " · opt-in, starts a real draft",
-      help: "·v2: in v2 (the six) only · ·both: in both sets · plain: v1 (classic tools) only. A question is kept when one of its tools, in either set, is ticked.",
+      help: "·live: a tool the assistant binds · ·both: a live tool, also a question word · plain: a question word only, scored on the live tools' calls. A question is kept when one of its tools is ticked.",
     },
     subjects: {
       legend: "Subjects",

@@ -63,7 +63,8 @@ export function RunPanel({
         <h2 className="text-sm font-medium">{title}</h2>
         {aside}
       </div>
-      <RunProgress summary={summary} elapsed={elapsed} text={text} />
+      {/* A product run is the assistant's work: its mark and violet on the running step, the bar violet (R7). */}
+      <RunProgress summary={summary} elapsed={elapsed} text={text} agent />
       <div
         className={cn(
           "rounded-md border px-3 py-2 text-sm",

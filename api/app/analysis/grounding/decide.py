@@ -4,6 +4,10 @@
   judged against: code decides it alone (`decided_by_code`), `defect` when the reading read it as a bug (a
   defect needs no page to exist: the customer says something fails), else `new` (nothing documents it), and
   marks it `skipped`. No model call is spent on a need the documentation cannot speak to.
+- **The fallback.** A feedback whose verdicts the model got wrong twice (code's check refused them: a
+  resolution other than `new` citing no section, a section outside those shown) is decided by code on the same
+  rule (`fallback_by_code`), marked `fallback`: left ungrounded, its needs would never reach a request (the
+  planner takes grounded needs only) and the next run would ask the same model the same thing again.
 - **The kind after grounding** (`kind_after`) follows from what the documentation says, so the model is never
   asked the same thing twice: a `defect` is a `bug` (a documented capability that fails); a `known_limit` is a
   `feature` (a documented limit is something to build, even when the customer describes it as broken: the
@@ -69,6 +73,30 @@ def decided_by_code(
         cited=(),
         reason=skipped_reason(best_score(sections), floor),
         skipped=True,
+    )
+
+
+FALLBACK_REASON = (
+    "Le modèle n'a pas pu justifier son verdict deux fois de suite : le code a tranché seul, sans citer la "
+    "documentation."
+)
+
+
+def fallback_by_code(feedback_id: int, need: NeedToGround, sections: Sequence[Section]) -> Grounding:
+    """The grounding of a need whose verdict the model got wrong twice: the floor's rule (`defect` if read as
+    a bug, else `new`), nothing cited, marked `fallback` so the run and the evals can count it."""
+    resolution: Resolution = "defect" if need.read_kind == "bug" else "new"
+    return Grounding(
+        need_id=need.id,
+        feedback_id=feedback_id,
+        resolution=resolution,
+        kind=kind_after(resolution, need.read_kind),
+        read_kind=need.read_kind,
+        sections=tuple((s.id, s.score) for s in sections),
+        cited=(),
+        reason=FALLBACK_REASON,
+        skipped=False,
+        fallback=True,
     )
 
 

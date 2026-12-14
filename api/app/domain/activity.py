@@ -554,7 +554,9 @@ def _change_line(events: Sequence[Event]) -> str:
 # What happened to a story, and by whom or where: « rédigée par René », « envoyée dans Plane ».
 STORY_DONE: dict[str, tuple[str, str]] = {
     "story.drafted": ("rédigée", "par René"),
-    "story.rejected": ("rejetée", "par la PO"),
+    "story.rejected": ("rejetée", "par la PO"),  # before 0038 (ADR-127): its old rows
+    "story.set_aside": ("mise de côté", "par la PO"),
+    "story.taken_back": ("reprise", "par la PO"),
     "story.approved": ("validée", "par la PO"),
     "story.pushed": ("envoyée", "dans Plane"),
     # rev 2 (ADR-114): its kinds are in the vocabulary from layer 1; the story graph writes them from layer 4b

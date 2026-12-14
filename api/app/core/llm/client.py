@@ -175,6 +175,14 @@ class LLMClient:
             }
         return message.model_copy(update=update) if update else message
 
+    def outgoing(self, messages: Sequence[BaseMessage]) -> list[BaseMessage]:
+        """The messages as `structured` sends them, through this client's one-way gate (`redactor`): what the
+        generator's preview shows (ADR-109), built by the call's own redaction. A client with a PII masker has
+        no fixed answer (its placeholders are drawn per call): it refuses."""
+        if self._masker is not None:
+            raise ValueError(f"{self.config.name}: a masked client's messages change per call")
+        return [self._redact(m) for m in messages]
+
     def _unavailable(self, e: Exception) -> LLMUnavailable:
         """The provider's failure as `LLMUnavailable`, its text cut and scrubbed of the provider's key (a 401
         quotes part of it). When the text held a piece of the key, the provider's own exception is not

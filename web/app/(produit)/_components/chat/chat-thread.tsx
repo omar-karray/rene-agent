@@ -4,7 +4,9 @@ import { useEffect, useLayoutEffect, useMemo, useRef, type FormEvent, type RefOb
 import { ArrowUp, Square } from "lucide-react";
 import { ReneHero } from "@/components/kit/rene-hero";
 import { useLocale } from "@/components/locale";
+import { VoiceRule } from "@/components/kit/card/voice-rule";
 import { Button } from "@/components/ui/button";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import {
   MAX_QUESTION_CHARS,
   type Assistant,
@@ -15,33 +17,39 @@ import {
   type RefOption,
 } from "@/lib/assistant";
 import type { RunNotice } from "@/lib/activity";
+import { composerSend } from "@/lib/card-wait";
 import type { Heard } from "@/lib/heard";
 import { useChatModel } from "@/lib/chat-model";
-import { segments, unheard, withoutRepeats } from "@/lib/chat-view";
+import { segments, splitHeard, turnClosed } from "@/lib/chat-view";
+import { useDecided } from "./use-decided";
 import { GUIDED_TOOL, type GuidedButton } from "@/lib/guided";
 import { usableChoice } from "@/lib/health";
 import type { Dictionary } from "@/lib/i18n/fr";
 import { DICTIONARIES } from "@/lib/i18n/locale";
 import { formatKey, parseKey } from "@/lib/keys";
-import { switchLines } from "@/lib/skill-switch";
+import { setWritingRate } from "@/lib/live-store";
 import { draftingLine } from "@/lib/story-lines";
-import { Entry, ToolGroup, type Streaming } from "./chat-entry";
+import { Entry, ToolGroup, TurnCards, type Streaming } from "./chat-entry";
+import { DecisionLine } from "./proposal-card";
 import { ModelChip, TokenControl, useLlmHealth, useModelChip } from "./composer-controls";
 import { MentionList, useMentionPicker } from "./mention-picker";
 import { RefLinks } from "./refs";
-import { AfterLines } from "./after-lines";
+import { DuringBlock, ReactionLine } from "./after-lines";
 import { RunNotices } from "./run-notices";
-import { SlashList, useCommandSkill, useSkills, useSlashPicker } from "./skill-bar";
+import { SlashList, useCommandSkill, useSlashPicker } from "./skill-bar";
 import { ChipErrorLine, SkillChip, useSkillChip } from "./skill-chip";
-import { SubjectBar, useSubject } from "./subject-bar";
+import { SubjectBar, useFollowScreen, useSubject } from "./subject-bar";
 import { TypingItem, TypingQueue, entryId, useTypingQueue } from "./typing";
 import { WRITING, WorkingRow, step, type WorkStatus } from "./writing-status";
+import { useCardWaiting } from "./use-card-wait";
 import { useReveal } from "./use-reveal";
 
 const STICK_PX = 48; // within this of the bottom, new lines keep the view at the bottom
 const HINT_ID = "chat-composer-hint"; // the keys, described to the textarea
+const WAITS_ID = "chat-composer-waits"; // why « Envoyer » waits, described to the button
 const NO_NOTICES: readonly RunNotice[] = []; // one array: the scroll effect does not rerun at every render
 const NO_HEARD: readonly Heard[] = [];
+const NONE_DISMISSED: ReadonlySet<number> = new Set();
 
 export type ChatThreadProps = {
   /** The thread and its live stream (`useAssistant`), owned by the caller, which hooks its own `onEvent`. */
@@ -68,12 +76,15 @@ export type ChatThreadProps = {
   /** Hides a notice; without it no notice is shown (the console's panel). */
   onDismissNotice?: (id: number) => void;
   /**
-   * What the PO did elsewhere (rev 2 layer 2, L7.2), heard live: René's « after » lines, after his turn. Once the thread
-   * is read again, it holds them at their place, and they are not shown twice.
+   * What the PO did elsewhere or on a card (rev 2 layer 2, L7.2), heard live; the thread read again holds them too. Each
+   * is drawn once (René logic 2): René's reaction in the thread for a card of its own, else « Pendant ce temps » at the
+   * top.
    */
   heard?: readonly Heard[];
-  /** Hides an « after » line; without it none is shown (the console's panel). */
+  /** Hides a « Pendant ce temps » line; without it the live lines are not heard (the console's panel). */
   onDismissHeard?: (id: number) => void;
+  /** The lines the PO hid in this conversation, kept or live: never drawn again. */
+  dismissedHeard?: ReadonlySet<number>;
   /** Lends the thread's send to the frame (the product's `ChatApi.ask`); returns the unregister. */
   registerSend?: (send: (text: string) => boolean) => () => void;
 };
@@ -82,7 +93,8 @@ export type ChatThreadProps = {
  * René's conversation (T7.5): the thread (questions with the screen they were sent from, a turn's tool calls in one
  * row, the violet answers with their provenance chip and folded sources, story cards, the turn's draft as it streams),
  * the subject bar (ADR-061, amended) and the composer (the input frame with the model menu, the tokens and send or
- * stop, the keys below). One component, two frames: René's window in the product
+ * stop, the keys below). While a card waits on the PO's decision (`useCardWaiting`), the composer still takes their
+ * words, but « Envoyer » and Enter wait, the reason beside the button: the card is answered first (the owner, 2026-12-12). One component, two frames: René's window in the product
  * (chat-window.tsx: pill, docked or floating; it keeps the thread mounted in every state, so the scroll stays) and
  * the console's Assistant page (a fixed panel beside the event stream). It speaks the product locale in both
  * (ADR-025, addendum).
@@ -102,6 +114,7 @@ export function ChatThread({
   onDismissNotice,
   heard = NO_HEARD,
   onDismissHeard,
+  dismissedHeard = NONE_DISMISSED,
   registerSend,
 }: ChatThreadProps) {
   const locale = useLocale();
@@ -117,27 +130,35 @@ export function ChatThread({
   const page: Page = context?.page ?? "accueil";
   const selection = context?.selection ?? null;
   const subject = useSubject(assistant);
-  // A kept « after » line a card of its turn already says is not drawn (layer 4b join: no double line).
-  const laid = segments(withoutRepeats(entries));
-  // René's switch lines, in the PO's locale; a skill change is not « the latest entry » René's question waits under.
-  const skills = useSkills(true).data;
-  const switchSaid = useMemo(() => switchLines(entries, skills ?? [], t.chat.skillSwitch), [entries, skills, t]);
-  const lastSaid = laid.findLastIndex((s) => !(s.kind === "entry" && s.entry.kind === "skill"));
+  useFollowScreen(subject, readOnly ? null : selection, assistant.threadId); // the open object is the subject (ADR-127)
+  // The cards of a turn come under its answer; each change card the PO decided says so at the time they did (René
+  // logic 1), and so does a click on any other card of the thread: René's reaction (René logic 2). What was heard of
+  // the PO elsewhere is « Pendant ce temps », once, at the top.
+  const decided = useDecided(entries);
+  const liveHeard = !readOnly && onDismissHeard ? heard : NO_HEARD;
+  const split = useMemo(() => splitHeard(entries, liveHeard, dismissedHeard), [entries, liveHeard, dismissedHeard]);
+  const laid = segments(entries, decided, split.reactions);
+  // A line said by code at the PO's click is not « the latest entry » René's question waits under.
+  const lastSaid = laid.findLastIndex((s) => !(s.kind === "entry" && (s.entry.kind === "decided" || s.entry.kind === "reacted")));
   const atWork = running && live !== null && toolsAtWork(live);
 
   // The answer being let out, at the model's pace: its entry once it landed, a draft entry before (same key: the
   // same element carries on, nothing is drawn again).
   const { view: reveal, rate } = useReveal(assistant.chat, assistant.threadId);
-  // Everything else René says in a live turn (a guided step, a card, a switch or « after » line), written in order at
-  // the same pace once the free answer is out (typing.tsx).
-  const shownHeard = useMemo(
-    () => (!readOnly && onDismissHeard ? unheard(heard, entries) : NO_HEARD),
-    [readOnly, onDismissHeard, heard, entries],
-  );
+  // The pages type René's rewrites at the pace he last wrote at here (live-text.tsx).
+  useEffect(() => setWritingRate(rate), [rate]);
+  // Everything else René says in a live turn (a guided step, a card, a reaction or a « Pendant ce temps » line),
+  // written in order at the same pace once the free answer is out (typing.tsx): only the live lines drawn.
+  const shownHeard = useMemo(() => {
+    const drawn = new Set([...split.reactions, ...split.during].map((h) => h.id));
+    const shown = liveHeard.filter((h) => drawn.has(h.id));
+    return shown.length === liveHeard.length ? liveHeard : shown;
+  }, [split, liveHeard]);
   const typing = useTypingQueue({ chat: assistant.chat, heard: shownHeard, threadId: assistant.threadId, rate, paused: reveal !== null });
   const streaming: Streaming | null = reveal && {
     ...reveal,
     status: live?.retried ? step(t.chat.draft.retried) : live && live.text !== "" ? liveStatus(live, t, entries) : null,
+    line: live?.turn === reveal.turn ? (live.line ?? null) : null,
   };
   const landed = reveal !== null && entries.some((e) => e.kind === "answer" && e.turn === reveal.turn);
   const draftAnswer = streaming && !landed && (streaming.text !== "" || streaming.held) ? streaming : null;
@@ -154,6 +175,8 @@ export function ChatThread({
   const commandSkill = useCommandSkill(assistant.threadId);
   const skillChip = useSkillChip(assistant, t);
   const modelChip = useModelChip(running, t);
+  const cardWaits = useCardWaiting(entries, !readOnly);
+  const sendable = composerSend(draft, running, cardWaits);
 
   /** Sends `text` as the PO's message; false when nothing was sent (empty, or a turn still running). */
   function send(text: string): boolean {
@@ -178,10 +201,16 @@ export function ChatThread({
     await assistant.send(said, context, llm.data ? usableChoice(llm.data, choice) : choice, button);
   }
 
-  function submit(e: FormEvent) {
-    e.preventDefault();
+  /** The composer's own send (its button, Enter): not while a card waits; the words stay in the field then. */
+  function sendDraft() {
+    if (!sendable.can) return;
     send(draft);
     setDraft("");
+  }
+
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    sendDraft();
   }
 
   const keys = fixed ? t.chat.hintFixed : t.chat.hint;
@@ -205,6 +234,8 @@ export function ChatThread({
         }}
         className="scroll-thin min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4"
       >
+        {/* What the PO did elsewhere: once, at the top, newest first (René logic 2) */}
+        <DuringBlock heard={split.during} onDismiss={readOnly ? undefined : onDismissHeard} t={t} />
         {laid.length === 0 && !running ? (
           <div className="flex flex-col gap-4 pt-1">
             {/* René on the empty new conversation: the four turns into the eight (`intro-turn`), once, then at rest */}
@@ -229,6 +260,15 @@ export function ChatThread({
           laid.map((segment, i) =>
             segment.kind === "tools" ? (
               <ToolGroup key={`tools-${segment.turn}-${i}`} tools={segment.tools} working={atWork && i === laid.length - 1} />
+            ) : segment.entry.kind === "cards" ? (
+              // the live turn's cards wait for its answer: they come right under it (typing.tsx holds them till then)
+              live !== null && live.turn === segment.entry.turn && !turnClosed(entries, segment.entry.turn) ? null : (
+                <TurnCards key={`cards-${segment.entry.turn}`} tools={segment.entry.tools} />
+              )
+            ) : segment.entry.kind === "decided" ? (
+              <DecisionLine key={`decided-${segment.entry.proposalId}`} proposalId={segment.entry.proposalId} />
+            ) : segment.entry.kind === "reacted" ? (
+              <ReactionLine key={`reacted-${segment.entry.heard.id}`} heard={segment.entry.heard} t={t} />
             ) : (
               <TypingItem key={`${segment.entry.kind}-${segment.entry.turn}-${i}`} id={entryId(segment.entry, entries)}>
               <Entry
@@ -236,7 +276,6 @@ export function ChatThread({
                 onRetry={send}
                 onGuided={readOnly ? undefined : answerGuided}
                 latest={i === lastSaid && !live}
-                skillLine={switchSaid.get(segment.entry)}
                 streaming={
                   streaming && segment.entry.kind === "answer" && segment.entry.turn === streaming.turn ? streaming : undefined
                 }
@@ -252,8 +291,6 @@ export function ChatThread({
           </TypingItem>
         )}
         {live && !draftAnswer && !answered(entries, live) && <LiveTurn live={live} t={t} entries={entries} />}
-        {/* René's « after » lines wait for the end of his turn (conversation map §7). */}
-        {!readOnly && onDismissHeard && !running && <AfterLines heard={shownHeard} onDismiss={onDismissHeard} t={t} />}
         {!readOnly && onDismissNotice && (
           <RunNotices notices={notices} busy={running} onAsk={send} onDismiss={onDismissNotice} t={t} />
         )}
@@ -270,10 +307,7 @@ export function ChatThread({
           <Composer
             value={draft}
             onChange={setDraft}
-            onSend={() => {
-              send(draft);
-              setDraft("");
-            }}
+            onSend={sendDraft}
             busy={running}
             composerRef={composerRef}
             onPick={(option) => {
@@ -285,9 +319,9 @@ export function ChatThread({
             t={t}
           />
           {/* One row inside the frame, as in Claude Code: the model and the skill on the left; the tokens, then send or stop. */}
-          <div className="flex items-center gap-2 px-2 pb-2">
+          <div className="@container/composer flex items-center gap-2 px-2 pb-2">
             <div className="flex min-w-0 flex-1 items-center gap-1.5">
-              {/* The model keeps its words; the skill's title is the one cut when the window is narrow. */}
+              {/* Near the window's minimum the skill chip keeps its icon and chevron, the model chip its name (skill-icons.tsx). */}
               {modelChip && (
                 <div className="flex shrink-0">
                   <ModelChip chip={modelChip} t={t} />
@@ -296,21 +330,17 @@ export function ChatThread({
               <SkillChip chip={skillChip} t={t} />
             </div>
             <TokenControl entries={entries} />
+            {sendable.blocked && (
+              <span id={WAITS_ID} className="min-w-0 shrink truncate text-[11px] text-muted-foreground">
+                {t.chat.sendWaits}
+              </span>
+            )}
             {running ? (
               <Button type="button" size="icon-sm" variant="outline" onClick={() => void assistant.stop()} aria-label={t.chat.stop} title={t.chat.stop}>
                 <Square className="fill-current" aria-hidden />
               </Button>
             ) : (
-              <Button
-                type="submit"
-                size="icon-sm"
-                disabled={!draft.trim()}
-                aria-label={t.chat.send}
-                title={t.chat.send}
-                className="bg-ai text-ai-foreground hover:bg-ai/90 focus-visible:border-ai focus-visible:ring-ai/40 disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100"
-              >
-                <ArrowUp aria-hidden />
-              </Button>
+              <SendButton label={t.chat.send} waits={sendable.blocked ? t.chat.sendWaits : null} disabled={!sendable.can} />
             )}
           </div>
         </div>
@@ -322,6 +352,39 @@ export function ChatThread({
         </p>
       </form>
     </RefLinks>
+  );
+}
+
+/**
+ * « Envoyer »: René's violet. While a card waits it is disabled, its tooltip says why (the span holds the tooltip: a
+ * disabled button hears no pointer), and the button is described by the reason written beside it.
+ */
+function SendButton({ label, waits, disabled }: { label: string; waits: string | null; disabled: boolean }) {
+  const button = (
+    <Button
+      type="submit"
+      size="icon-sm"
+      disabled={disabled}
+      aria-label={label}
+      aria-describedby={waits ? WAITS_ID : undefined}
+      title={waits ? undefined : label}
+      className="bg-ai text-ai-foreground hover:bg-ai/90 focus-visible:border-ai focus-visible:ring-ai/40 disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100"
+    >
+      <ArrowUp aria-hidden />
+    </Button>
+  );
+  if (!waits) return button;
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span className="inline-flex shrink-0" data-slot="send-waits">
+          {button}
+        </span>
+      </TooltipTrigger>
+      <TooltipContent side="top" align="end">
+        {waits}
+      </TooltipContent>
+    </Tooltip>
   );
 }
 
@@ -376,7 +439,7 @@ function Composer({
           if (slash.onKeyDown(e) || picker.onKeyDown(e)) return;
           if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
             e.preventDefault();
-            if (!busy) onSend(); // while an answer runs, Enter waits: the button is Stop
+            if (!busy) onSend(); // while an answer runs, Enter waits (the button is Stop); so it does while a card waits
           }
         }}
         className="scroll-thin block max-h-45 min-h-10 w-full resize-none field-sizing-content bg-transparent px-3 pt-2.5 pb-1 text-sm outline-none placeholder:text-muted-foreground"
@@ -430,6 +493,12 @@ function LiveTurn({ live, t, entries }: { live: Live; t: Dictionary; entries: re
   const status = live.retried ? step(t.chat.draft.retried) : liveStatus(live, t, entries);
   return (
     <div className="flex flex-col gap-2" aria-busy>
+      {/* code's sentence for the turn's cards (René logic 1): first, before the model's why streams under it */}
+      {live.line && (
+        <VoiceRule lang="fr" className="text-sm leading-relaxed">
+          <p>{live.line}</p>
+        </VoiceRule>
+      )}
       {status && <WorkingRow status={status} turn={live.turn} t={t} className="text-xs" />}
     </div>
   );

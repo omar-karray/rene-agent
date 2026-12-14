@@ -50,28 +50,29 @@ Le panneau "Events" liste chaque événement du fil tel que le serveur l'envoie 
 
 Le panneau "Model calls" affiche "after a turn has started" tant qu'aucun tour n'existe. Ensuite il montre la clé d'exécution du tour et deux boutons à bascule, `agent` et `answer`, les deux nœuds du graphe `assistant` qui appellent le modèle. En presser un ouvre le journal des appels de ce nœud : les appels tels qu'envoyés et tels que répondus, comme décrit dans [Exécutions et graphes](/fr/console/runs/#le-journal-des-appels-dune-étape-du-modèle). Pendant le tour, le panneau dit "Shown once the turn ends."
 
-## Jeu d'outils de l'assistant (valeurs de réglage v1 et v2)
+## Jeu d'outils de l'assistant
 
-Le **jeu d'outils** est la liste des outils de lecture que René peut appeler. C'est un réglage, pas un contrôle de cette page : la variable d'environnement `ASSISTANT_TOOLS` prend `v1` ou `v2`, et `v2` est la valeur par défaut.
+René a un seul jeu d'outils de lecture. La variable d'environnement `ASSISTANT_TOOLS` prend une seule valeur, `v2` (le défaut). Une exécution de l'assistant enregistre le jeu qu'elle a utilisé.
 
-| Valeur | Outils |
+| Sorte | Outils |
 |---|---|
-| `v2` | Six outils de lecture généraux : `get_items`, `list_items`, `count_items`, `search`, `get_method`, `get_activity` ; plus `simulate_ranking` (un « et si » sur le plan, jamais enregistré) et `draft_story`. |
-| `v1` | Treize outils de lecture nommés : `search_feedback`, `count_feedback`, `get_themes`, `get_ranking`, `get_object`, `search_backlog`, `search_wiki`, `search_docs`, `get_product_modules`, `list_accounts`, `get_bug_triage`, `get_method`, `get_activity` ; plus `draft_story`. |
+| Lecture | `get_items`, `list_items`, `count_items`, `search`, `get_method`, `get_activity`, `simulate_ranking` (une simulation sur le plan, jamais enregistrée) et `draft_story`. |
+| Propositions de base (écritures activées, dans tout tour qui demande un changement et dans chaque compétence) | `propose_rename`, `propose_priority`, un besoin rangé ou mis de côté, une nouvelle demande à partir d'un besoin, un retour sorti de l'analyse ou remis. |
 
-Les anciens noms `classic` et `six` sont lus comme `v1` et `v2`. Un message peut porter sa propre valeur `tools` ; seul l'[Assistant workbench](/fr/console/assistant-workbench/) l'envoie, pour comparer un modèle sur les deux jeux. La page Assistant elle-même utilise toujours le réglage global. Une exécution de l'assistant enregistre le jeu utilisé.
+Une compétence ajoute ses outils à ceux de base ; elle n'en retire aucun. Le Bench peut lancer une question avec son propre jeu d'outils ; la page Assistant utilise le réglage global.
 
 ## Compétences listées dans l'assistant
 
-Une **compétence** (« skill ») est un mode guidé que la PO démarre en tapant sa commande comme premier mot d'un message. L'API les liste à `GET /assistant/skills` (nom, titre, description, commande). Chaque compétence déclare les outils qu'elle peut utiliser.
+Une **compétence** (« skill ») est un mode guidé avec sa méthode et ses outils en plus. La PO en démarre une par sa commande comme premier mot d'un message, depuis la puce de compétence, ou par une demande claire en mots : le routeur de René lit la demande et le code charge la compétence qui convient, donc aucune compétence ne refuse une demande. Une compétence se termine d'elle-même sur son événement de fin. L'API les liste à `GET /assistant/skills` (nom, titre, description, commande, version).
 
-| Commande | Titre | Ce qu'elle fait | Outils autorisés |
+| Commande | Titre | Ce qu'elle fait | Outils qu'elle ajoute aux outils de lecture |
 |---|---|---|---|
-| `/analyser` | "Analyser les retours" | Le code lit un à un les retours pas encore lus et propose où ranger chaque besoin ; la PO décide chaque proposition, René répond à ses questions entre deux décisions. | `get_items`, `list_items`, `search` |
-| `/organiser` | "Organiser les demandes" | René regarde une demande ou les demandes d'un thème et propose un changement à la fois (fusion, déplacement, renommage, « Pas une demande »), que la PO décide sur sa carte. | `get_items`, `list_items`, `search`, `propose_rename`, `propose_merge`, `propose_move`, `propose_delete` |
-| `/point` | "Point du jour" | Ce qui a changé depuis la dernière visite de la PO et ce qui attend sa décision, en trois paragraphes courts, chaque chiffre venant d'un outil. | `get_activity`, `list_items`, `count_items`, `get_items` |
+| `/analyser` | "Analyser les retours" | Le code lit un à un les retours pas encore lus en deux étapes (les besoins, puis où va chacun) et la PO décide sur chaque carte ; René répond aux questions entre deux décisions. Chargée aussi par « analyse FB-<n> » en mots. Se termine quand l'analyse est finie ou arrêtée. | `propose_need_change`, `propose_feedback_change` |
+| `/organiser` | "Organiser les demandes" | René regarde une demande ou un thème et propose un changement à la fois, et mène le ménage du backlog (« fais le ménage »). Chargée par une fusion, un déplacement, une suppression, un ménage, ou un thème à créer, fusionner ou supprimer. | `propose_merge`, `propose_move`, `propose_delete`, `propose_theme`, `propose_need_change`, `propose_bug_change` |
+| `/point` | "Point du jour" | Ce qui a changé depuis la dernière visite de la PO et ce qui attend sa décision, en trois paragraphes courts, chaque chiffre venant d'un outil. Ne propose un changement que si on le lui demande. | `get_activity`, `list_items`, `count_items`, `get_items` (lecture seule) |
+| `/story` | "Rédiger les stories" | Une user story pour une demande, ou une fiche de bug pour un bug ; puis modifier, laisser de côté ou supprimer une story sur une carte. Chargée par un brouillon, une modification, une mise de côté ou une suppression de story en mots. Se termine quand la story ou la fiche est envoyée, laissée de côté ou supprimée. L'envoi dans Plane reste le clic de la PO. | `draft_story`, `draft_bug_sheet`, `propose_story_edit`, `propose_story_set_aside`, `propose_story_delete` |
 
-Un mot précédé d'une barre oblique qui ne nomme aucune compétence est du texte ordinaire. Seul le message de la PO peut démarrer une compétence ; un texte client ne le peut pas. Une compétence se démarre avec `POST /assistant/threads/{id}/skill` et se quitte avec `DELETE /assistant/threads/{id}/skill` ; les deux sont refusés (409) pendant un tour.
+Un mot précédé d'une barre oblique qui ne nomme aucune compétence est du texte ordinaire. Seul le message de la PO peut démarrer une compétence ; un texte client ne le fait jamais. Une compétence se démarre avec `POST /assistant/threads/{id}/skill` et se quitte avec `DELETE /assistant/threads/{id}/skill` ; les deux sont refusés (409) pendant qu'un tour tourne. La puce sous la zone de saisie affiche "Compétence ▾" quand aucune n'est active, sinon le titre de la compétence.
 
 ## Fils de l'assistant, y compris les fils de la console
 
@@ -87,7 +88,7 @@ Le bouton d'historique ouvre une liste de conversations passées, la plus récem
 | « Supprimer » | Demande « Supprimer cette conversation ? Son texte est effacé partout. » puis, une fois confirmé, efface le texte partout ; les exécutions et leurs numéros restent. Refusé pendant que sa réponse tourne (« Arrêtez la réponse en cours avant de supprimer cette conversation. »). |
 | États vide et d'erreur | « Aucune conversation pour l'instant. », « Aucune conversation ne contient « <requête> ». », « Les conversations ne peuvent pas être chargées. » |
 
-Un fil enregistre son **origine** : `product` pour la fenêtre de René dans l'application, `console` pour cette page. Les deux sortes figurent dans la même liste, pour retrouver une conversation d'où qu'on vienne. Le chat est stocké par l'API : un redémarrage de l'API au milieu d'un tour termine le tour, et le message suivant répare le fil.
+Un fil enregistre son **origine** : `product` pour la fenêtre de René dans l'application, `console` pour cette page. Les deux sortes figurent dans la même liste, pour retrouver une conversation d'où qu'on vienne. Les conversations sont par personne : l'historique ne liste que celles de la personne connectée, et le fil d'une autre personne répond 404. Le chat est stocké par l'API : un redémarrage de l'API au milieu d'un tour termine le tour, et le message suivant répare le fil.
 
 Écrit : renommer et supprimer modifient le fil enregistré.
 
@@ -95,15 +96,15 @@ Points d'accès : `POST /assistant/threads` avec `{origin}` (201), `POST /assist
 
 ## Interrupteur d'écritures de l'assistant
 
-L'**interrupteur d'écritures** décide si René peut proposer des changements dans le chat. C'est un réglage, pas un contrôle de cette page : la variable d'environnement `ASSISTANT_WRITES` vaut `false` par défaut.
+L'**interrupteur d'écritures** décide si René peut proposer des changements dans le chat. C'est un réglage, pas un contrôle de cette page : la variable d'environnement `ASSISTANT_WRITES` vaut `false` par défaut. Il lie ensemble les propositions de chaque compétence et le ménage du backlog.
 
 | Valeur | Comportement |
 |---|---|
-| `false` | René ne dispose d'aucun outil de changement. Il lit et rédige des stories, et ne propose rien. Renommer sur les pages de l'application et annuler un changement fonctionnent dans les deux cas. |
-| `true` | René peut proposer le renommage d'une demande ou d'un thème et un changement de priorité. Une proposition ne change rien tant que la PO ne l'applique pas avec le bouton de sa carte. |
+| `false` | René ne dispose d'aucun outil de changement et ne mène aucun ménage. Il lit, rédige des stories et des fiches de bug, et ne propose rien. Renommer sur les pages de l'application et annuler un changement fonctionnent dans les deux cas. |
+| `true` | René peut proposer les changements de base dans tout tour qui en demande un, les propositions de chaque compétence dans la compétence, et mène le ménage. Une proposition ne change rien tant que la PO ne l'a pas décidée sur sa carte. |
 
-La **lecture de l'intention** est aussi un réglage : `ASSISTANT_INTENT` vaut `true` par défaut et fait lire à René ce que veut la PO avant que l'agent choisisse un outil (une simulation, une question sur la documentation de René, un changement, toute autre question). Mettez `false` pour envoyer chaque tour directement à l'agent. La lecture ne s'applique qu'au jeu de six outils, et pas dans une compétence que la PO a démarrée.
+La **lecture de l'intention** est aussi un réglage : `ASSISTANT_INTENT` vaut `true` par défaut. Le routeur de René lit chaque message d'abord (les règles du code, sinon une lecture du modèle) et nomme l'une de cinq intentions : une simulation (le code la lance), une question sur la documentation de René (le code la cherche), un changement (le code charge la bonne compétence ou ouvre l'analyse guidée), une question (l'agent lit avec des outils), ou un accusé de réception d'une carte qui vient d'être décidée (le code répond « C'est noté »). Mettez `false` pour envoyer chaque tour directement à l'agent. Dans une compétence, la compétence mène ses outils.
 
-La compétence `/organiser` propose des changements avec ses propres outils, toujours décidés par la PO sur la carte. Le banc de questions a une option sous "Launch options" pour les questions qui écrivent ; elle exige `ASSISTANT_WRITES` activé, et les saute sinon.
+Le Bench a une option sous "Run options", "Ask the <n> questions that write", pour les questions qui proposent ou rédigent ; elles changent des données, donc elles ne tournent que si les écritures de la cible sont activées, et sont sautées sinon. Voir [Bench](/fr/console/bench/).
 
-Source : `web/app/console/assistant/bench.tsx`, `web/app/console/assistant/page.tsx`, `web/app/(produit)/_components/chat/chat-history.tsx`, `api/app/assistant/routes.py`, `api/app/assistant/tools/sets/names.py`, `api/app/assistant/tools/sets/v1.py`, `api/app/assistant/tools/sets/v2.py`, `api/app/assistant/skills/`, `api/app/assistant/threads.py`, `.env.example`
+Source : `web/app/console/assistant/bench.tsx`, `web/app/console/assistant/page.tsx`, `web/app/(produit)/_components/chat/chat-history.tsx`, `web/components/bench/words/workbench.ts`, `api/app/assistant/routes.py`, `api/app/assistant/tools/sets/names.py`, `api/app/assistant/tools/sets/toolset.py`, `api/app/assistant/tools/writes/tools.py`, `api/app/assistant/skills/*/SKILL.md`, `api/app/assistant/threads.py`, `api/app/assistant/dependencies.py`, `.env.example`

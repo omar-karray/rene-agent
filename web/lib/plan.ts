@@ -12,8 +12,18 @@
  * `generated_by`). The helpers below only group, filter and compare what the API gave: never a score, a rank or a
  * capacity computed here. They import types only, so `node --test` runs them as they are (plan.test.ts).
  */
+import type { BugLife, BugStatus } from "./bugs";
 import type { ChangeActor, ChangeVia, ProposalStatus, UndoRefusal } from "./changes";
-import type { GeneratedBy, ImpactLevel, Moscow, MoscowReason, Quadrant, Segment, Severity } from "./product";
+import type {
+  GeneratedBy,
+  ImpactLevel,
+  Moscow,
+  MoscowReason,
+  Quadrant,
+  Segment,
+  Severity,
+  StoryStatus,
+} from "./product";
 
 // ── Closed vocabularies (rules/factors.py, rules/plan.py, rules/scoring.py) ──────────────────────────
 
@@ -196,13 +206,33 @@ export type FeatureItem = {
   generated_by?: GeneratedBy | null;
 };
 
+/** Where a bug's latest live sheet stands (`views.BugSheetState`). */
+export type BugSheetState = {
+  id: number;
+  status: StoryStatus;
+  /** « CAD-214 », once sent and read in the mirror. */
+  plane_ref?: string | null;
+  /** Once sent, when the mirror has its work item. */
+  life?: BugLife | null;
+  /** Reports since the fix (`reopened`). */
+  new_reports?: number;
+};
+
 export type BugItem = {
   position: number;
   request_id: number;
   key: string;
   title: string;
   theme_id?: number | null;
+  /** The effective one: the PO's when they set one, else code's. */
   severity: Severity;
+  /** Code's triage, before the PO's. Absent from an older API. */
+  code_severity?: Severity;
+  severity_po?: Severity | null;
+  /** The PO's decision before sending; « à trier » when nothing is decided. */
+  status?: BugStatus;
+  /** null: no live sheet. */
+  sheet?: BugSheetState | null;
   /** S1: « à traiter maintenant ». */
   now: boolean;
   blocking: boolean;
@@ -232,6 +262,8 @@ export type PlanView = {
   cut_line: number;
   features: FeatureItem[];
   bugs: BugItem[];
+  /** Out of the lane: fixed in Plane (not reopened), or « ne sera pas corrigé ». Absent from an older API. */
+  bugs_out?: BugItem[];
   unscored: PlanNotRanked[];
   /** « nouvelles demandes non évaluées : n ». */
   not_judged: number;
@@ -429,11 +461,18 @@ export function movesById(preview: PreviewView | null | undefined): Map<number, 
   return new Map((preview?.moves ?? []).map((m) => [m.request_id, m]));
 }
 
-/** What the PO is trying on one request: only the fields she set, before they are compared with the plan. */
-export type Draft = { impact_level?: ImpactLevel; effort_points?: number; moscow?: Moscow };
+/** The values the PO may try on one request (the panel's « Simuler » fields). */
+export type DraftValues = { impact_level?: ImpactLevel; effort_points?: number; moscow?: Moscow };
+
+/**
+ * What the PO is trying on one request: only the fields they set, before they are compared with the plan. `sprint`: a
+ * pin tried by dropping a card on another column of the cards view (« Mettre dans le prochain sprint », « Pas ce
+ * sprint »).
+ */
+export type Draft = DraftValues & { sprint?: SprintChange };
 
 /** The value a field shows now: the PO's override when set, else the plan's. */
-export function currentOf(item: FeatureItem): Required<Draft> {
+export function currentOf(item: FeatureItem): Required<DraftValues> {
   return {
     impact_level: item.override?.impact_level ?? item.impact.level,
     effort_points: item.override?.effort_points ?? item.effort.points,
@@ -442,8 +481,9 @@ export function currentOf(item: FeatureItem): Required<Draft> {
 }
 
 /**
- * The preview's `changes`: each draft with the fields equal to what the plan shows dropped, and the drafts left empty
- * dropped. Requests no longer in the plan are dropped too. Equality only.
+ * The preview's `changes`: each draft with the fields equal to what the plan shows dropped (a pin equal to the PO's
+ * pin now, `none` when there is none), and the drafts left empty dropped. Requests no longer in the plan are dropped
+ * too. Equality only.
  */
 export function changeInputs(drafts: ReadonlyMap<number, Draft>, features: readonly FeatureItem[]): ChangeInput[] {
   const byId = new Map(features.map((f) => [f.request_id, f]));
@@ -456,6 +496,7 @@ export function changeInputs(drafts: ReadonlyMap<number, Draft>, features: reado
     if (draft.impact_level !== undefined && draft.impact_level !== now.impact_level) input.impact_level = draft.impact_level;
     if (draft.effort_points !== undefined && draft.effort_points !== now.effort_points) input.effort_points = draft.effort_points;
     if (draft.moscow !== undefined && draft.moscow !== now.moscow) input.moscow = draft.moscow;
+    if (draft.sprint !== undefined && draft.sprint !== (pinOf(item) ?? "none")) input.sprint = draft.sprint;
     if (Object.keys(input).length > 1) inputs.push(input);
   }
   return inputs;

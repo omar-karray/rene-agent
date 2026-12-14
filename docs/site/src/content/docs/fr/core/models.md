@@ -5,32 +5,54 @@ sidebar:
   order: 130
 ---
 
-Cette page décrit comment René parle aux modèles de langage : les deux fournisseurs, la façon dont un graphe obtient son modèle, l'endroit où les embeddings sont calculés, et comment chaque appel renvoie un objet validé. Elle s'adresse aux développeurs et aux relecteurs techniques. Un seul module de l'API, `api/app/core/llm.py`, parle aux modèles de chat ; le reste du code ne sait jamais quel modèle répond. Une étape demande un objet d'un type donné et reçoit cet objet, validé, avec les mesures de l'appel.
+Cette page décrit comment René parle aux modèles de langage : les fournisseurs et le catalogue de modèles, la façon dont un graphe obtient son modèle, l'endroit où les embeddings sont calculés, et comment chaque appel renvoie un objet validé. Elle s'adresse aux développeurs et aux relecteurs techniques. Un seul paquet de l'API, `api/app/core/llm/`, parle aux modèles de chat, et seuls ses `adapters/` importent une classe de modèle de chat ; le reste du code ne sait jamais quel modèle répond. Une étape demande un objet d'un type donné et reçoit cet objet, validé, avec les mesures de l'appel.
 
-## Deux fournisseurs
+## Fournisseurs
+
+Un **fournisseur** est une donnée, pas du code : une ligne du catalogue avec un protocole, une URL de base, une concurrence, une classe de confidentialité et, pour une API cloud, une clé scellée. Le code qui parle aux modèles est un paquet, `api/app/core/llm/` :
+
+| Module | Rôle |
+|---|---|
+| `config` | La configuration d'un fournisseur et les lecteurs de `.env` |
+| `adapters/` | Un constructeur de modèle de chat par **protocole** (`openai_compatible`, `mistral`) : les seuls modules qui importent une classe de modèle de chat |
+| `calls` | Ce qu'un appel prend et renvoie : réponses structurées, tours d'outils, événements de flux, tokens |
+| `client` | Les appels d'un fournisseur derrière sa barrière de concurrence ; un fournisseur tiers y est masqué |
+| `quirks/` | Ce qu'un modèle fait que son protocole n'attend pas, défait par le code |
+| `health`, `check`, `errors` | La sonde de vivacité du fournisseur (aucun texte client envoyé), `make llm-check`, les échecs |
+| `router` | Les fournisseurs du processus, et le fournisseur et le modèle sur lesquels tourne chaque graphe |
+
+Un fournisseur nomme son protocole, jamais son produit : un serveur qui parle un protocole connu est de la configuration, pas du code.
+
+**Les deux fournisseurs de l'environnement**, `local` et `mistral`, sont importés une fois dans le catalogue et sont en lecture seule dans la console (ils se modifient dans `.env`).
 
 | Fournisseur | Ce que c'est | Modèle par défaut |
 |---|---|---|
-| `local` | Tout serveur compatible OpenAI que nous hébergeons : LM Studio sur un Mac mini dans la démo. Un autre serveur, c'est un changement de `LOCAL_LLM_URL` et `LOCAL_LLM_MODEL` | `google/gemma-4-26b-a4b-qat` |
-| `mistral` | L'API cloud de Mistral, derrière le masquage décrit dans [Confidentialité](/fr/core/privacy/) | `mistral-medium-2604`, un id daté épinglé |
+| `local` | Tout serveur compatible OpenAI que nous hébergeons. Un autre serveur, c'est un changement de `LOCAL_LLM_URL` et `LOCAL_LLM_MODEL` (l'identifiant du modèle est laissé vide dans `.env.example` : il nomme le modèle que le serveur charge) | celui du serveur |
+| `mistral` | L'API cloud de Mistral, derrière le masquage décrit dans [Confidentialité](/fr/core/privacy/) | un id daté épinglé |
 
-`LLM_PROVIDER` fixe le fournisseur par défaut (`local`). La ligne qui compte n'est pas local ou distant mais **un serveur que nous exploitons ou une API cloud** : le serveur auto-hébergé peut changer de machine, et l'API cloud est l'endroit où le texte client échapperait à notre contrôle, c'est donc là que se place le masquage. Un client cloud ne peut pas être construit sans masqueur, et le routeur de René lui donne le masqueur de données personnelles.
+**Les fournisseurs ajoutés dans la console.** Un administrateur ajoute un fournisseur avec son protocole, son URL de base et, s'il en faut une, sa clé. Un nouveau fournisseur est **tiers** sauf si un administrateur confirme qu'il est auto-hébergé, et chaque appel à un fournisseur tiers est masqué (règle stricte 12, selon la classe et jamais selon le nom). Le client cloud ne peut pas être construit sans masqueur. C'est la classe de confidentialité qui décide : le serveur auto-hébergé peut changer de machine, et une API cloud est l'endroit où le texte client échapperait à notre contrôle. Une clé est scellée en AES-GCM sous la clé maître `SECRETS_KEY`, liée à son fournisseur, en écriture seule (aucune route ne la renvoie) ; `make secrets-rotate` re-scelle chaque clé sous une nouvelle clé maître. Voir les pages de la console ([Fournisseurs](/fr/console/providers/), [Modèles](/fr/console/models/), [Affectations](/fr/console/assignments/)).
 
-Deux périmètres partagent les fournisseurs. Le **produit** (le chat de René, les graphes d'analyse, de priorisation et de stories) tourne sur les modèles listés dans `MISTRAL_MODELS` et sur l'unique modèle du serveur auto-hébergé. Le **labo** (le générateur de retours, l'atelier de questions) peut aussi utiliser les modèles de `MISTRAL_LAB_MODELS`, essayés là et tenus hors du produit ; un travail du produit refuse un modèle du labo et dit pourquoi.
+**Le catalogue et sa vérification.** Chaque modèle d'un fournisseur est une ligne du catalogue : son id servi, sa fenêtre de contexte, son plafond de sortie, ses capacités et ses particularités. Un modèle est **vérifié** par une sonde de ce qu'un graphe exige de lui : appels d'outils et JSON structuré pour l'assistant, JSON structuré pour les autres (`GET /console/llm/needs` liste les besoins, `POST /console/llm/models/{id}/verify` lance la sonde). Un modèle dont la dernière vérification n'a pas passé les besoins d'un graphe ne peut pas lui être affecté : la requête répond 409 avec la raison, et le sélecteur le grise.
 
-Réglages que la couche encode : la réflexion est désactivée pour les appels structurés (activée, le modèle bouclait à l'intérieur du JSON), la sortie est plafonnée à 2 000 tokens, un serveur injoignable échoue après 3 secondes de connexion au lieu de rester suspendu, et le serveur auto-hébergé reçoit une requête à la fois (`LLM_LOCAL_CONCURRENCY`, 1 par défaut ; la barrière du cloud est à 4 par défaut). Un échec de transport lève une erreur immédiatement, sans nouvel essai caché : l'appelant, ou la PO, décide de la suite.
+Les **particularités** (quirks) sont ce qu'un modèle fait que son protocole n'attend pas, chacune défaite par un module et activée par modèle : `strip_thought` (retirer du flux le raisonnement visible d'un modèle) et `recover_tool_calls` (reconstruire un appel d'outil qu'un modèle a écrit en texte). Un modèle reçoit celles connues de sa famille en entrant dans le catalogue, et la console les modifie.
+
+Deux périmètres partagent les fournisseurs. Le **produit** (le chat de René, les graphes d'analyse, de priorisation et de stories) tourne sur les modèles du catalogue marqués pour lui. Le **labo** (le générateur de retours, l'atelier de questions) peut aussi utiliser des modèles tenus hors du produit ; un travail du produit refuse un modèle du labo et dit pourquoi. Les deux générateurs, le générateur de retours et le rédacteur de jeux de questions, se choisissent dans la console et ne tournent que sur un fournisseur cloud, derrière le masquage et, pour le générateur de données, la garde du canon.
+
+Réglages que la couche encode : la réflexion est désactivée pour les appels structurés (activée, le modèle bouclait à l'intérieur du JSON), la sortie est plafonnée à 2 000 tokens, un serveur injoignable échoue après 3 secondes de connexion au lieu de rester suspendu, et un fournisseur reçoit autant de requêtes à la fois que sa concurrence (1 par défaut pour le serveur auto-hébergé). Un échec de transport lève une erreur immédiatement, sans nouvel essai caché : l'appelant, ou la PO, décide de la suite. Les ids et fenêtres de contexte de modèles montrés dans la console sont des exemples de ce qu'un serveur sert ; aucun n'est une exigence.
 
 ## Le modèle par graphe
 
 Le passage d'un graphe demande son modèle au routeur une seule fois, au démarrage, et le garde. Le choix, par ordre de priorité :
 
 1. Le choix propre de la PO pour le chat, quand elle en a fait un.
-2. Le choix de la console pour ce graphe (une ligne de `model_assignment`).
+2. L'affectation de la console pour ce graphe : une ligne de `model_assignment` qui nomme un fournisseur et un modèle du catalogue.
 3. Le défaut de l'environnement, `LLM_PROVIDER`.
 
-Au sein du fournisseur, le modèle suit le même ordre : le modèle de la PO, sinon celui de la console si son fournisseur est celui utilisé, sinon le défaut du fournisseur. Un modèle hors de la liste autorisée du fournisseur est refusé.
+La console affecte le modèle des graphes qui appellent un modèle de chat : `analyze`, `prioritize`, `stories` et `assistant`, avec `PUT /console/models/{graph}`, ainsi que les deux générateurs. Le choix s'applique au passage suivant ; un passage en cours garde le fournisseur et le modèle avec lesquels il a démarré, enregistrés dans `run.provider` et `run.model`. La requête est refusée (409, avec la raison) pour un graphe dont le modèle ne se choisit pas là, un fournisseur qui ne peut pas tourner maintenant, un modèle absent du catalogue ou dont la vérification a échoué aux besoins du graphe. `GET /console/models` montre aussi le dernier score d'évaluation conservé de chaque graphe par fournisseur et par modèle, pour choisir sur des chiffres.
 
-La console fixe le modèle des quatre graphes qui appellent un modèle de chat pour René : `analyze`, `prioritize`, `stories` et `assistant`, avec `PUT /console/models/{graph}`. Le choix s'applique au passage suivant ; un passage en cours garde le fournisseur et le modèle avec lesquels il a démarré, enregistrés dans `run.provider` et `run.model`. La requête est refusée (409, avec la raison) pour un graphe dont le modèle ne se choisit pas là, un fournisseur qui ne peut pas tourner maintenant, ou un modèle non autorisé. `GET /console/models` montre aussi le dernier score d'évaluation conservé de chaque graphe par fournisseur et par modèle, pour choisir sur des chiffres. Ne se choisissent pas là : `ingest` (aucun appel au modèle), le générateur de retours et le rédacteur de jeux de questions (Mistral d'abord, hors de René), et les embeddings.
+Certains graphes n'ont pas d'affectation propre. Les **fiches de bug** tournent sur le modèle choisi pour `stories`, et l'**analyse guidée** sur celui choisi pour `analyze`. Ne se choisissent pas là : `ingest` (aucun appel au modèle) et les embeddings.
+
+La **fenêtre de contexte** d'un modèle, tirée du catalogue, alimente le budget de l'assistant : la place de chaque appel est la fenêtre moins le plafond de sortie et une marge ([Le graphe de l'assistant](/fr/core/assistant/#budget)).
 
 ## Le modèle de discussion par navigateur
 

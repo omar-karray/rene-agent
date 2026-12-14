@@ -1,69 +1,81 @@
 ---
 title: Fournisseurs
-description: Ce que sont les deux fournisseurs de modèles, comment la console montre leur configuration et l'état du masquage des données personnelles, et comment fonctionne le test de connexion.
+description: Ce qu'est un fournisseur de modèles dans la console, comment en ajouter, modifier, tester et supprimer un, comment sa clé est scellée et jamais réaffichée, et comment la confidentialité décide si ses appels sont masqués.
 sidebar:
-  order: 180
+  order: 165
 ---
 
-La page Providers de la console (`/console/settings/providers`) montre où tourne chaque modèle et ce qui le configure. Elle est en lecture seule : les clés et les adresses vivent dans le fichier `.env` et ne sont jamais saisies, affichées ni modifiées dans une page web. Un fournisseur est un endroit où tournent des modèles. René en a deux : un serveur de modèles auto-hébergé compatible OpenAI (LM Studio sur un Mac mini dans la démo) et l'API Mistral. Le modèle que chaque graphe appelle se choisit sur [Modèles](/fr/console/models/).
+La page Providers de la console (`/console/settings/providers`) montre où tourne chaque modèle, sa clé et s'il répond maintenant. Un fournisseur est un endroit où tournent des modèles : un serveur auto-hébergé compatible OpenAI (LM Studio, `llama-server --jinja` de llama.cpp, Ollama, vLLM) ou une API cloud comme Mistral. Les fournisseurs sont des données : ceux de l'environnement sont déclarés dans `.env`, les autres sont ajoutés et conservés dans la console. Le catalogue des modèles est sur [Modèles](/fr/console/models/) ; le modèle que chaque graphe appelle se choisit sur [Affectations](/fr/console/assignments/).
 
-Le titre de la page est "Providers". Son texte indique "Where each model runs and what configures it, read-only. Which model each graph calls is chosen on Models." La page appelle `GET /console/providers` une fois au chargement ; elle ne fait aucun appel réseau vers les fournisseurs. Le test de connexion est la seule action : `POST /console/providers/{id}/check`.
+La page a deux sections : "Inference" ("The servers and APIs that answer the graphs' calls") et "Embeddings" ("Text turned into vectors for search: in process or self-hosted, never a cloud API"). Le bouton "Add a provider" est en haut à droite. La page lit `GET /console/llm/providers` et, pour chaque fournisseur activé, `GET /console/llm/providers/{id}/connection` à l'ouverture.
 
-## Les deux fournisseurs
+## Les cartes de fournisseurs
 
-La page montre une carte par fournisseur et une carte pour les embeddings. Une carte de fournisseur a un titre avec son libellé, son identifiant (`local` pour le serveur auto-hébergé, `mistral` pour l'API Mistral) et son genre ("self-hosted" ou "cloud"). L'étiquette "not configured" apparaît en ambre quand la configuration du fournisseur est incomplète.
+Chaque fournisseur est une carte, repliée sur une ligne : son nom et son identifiant, son état, son modèle par défaut ("default model <modèle>" ou "no default model") et ses actions. Un clic sur la carte déplie ses faits.
 
-| Ligne d'une carte de fournisseur | Signification |
+L'état lit "connected", "checking…", "not tested", "failing" ou "disabled", avec la latence ("120 ms") et la marque "key set" ou "no key".
+
+| Action | Ce qu'elle fait |
 |---|---|
-| "Base URL" | L'adresse sur laquelle le fournisseur est appelé, sans identifiants, requête ni fragment. "not set" quand elle est vide. |
-| "Default model" | Le modèle utilisé quand un graphe n'en nomme aucun. "not set" quand il est vide. |
-| "Product models" | Les modèles qu'un graphe ou la PO peut choisir pour le chat de René, l'analyse, la priorisation et les stories. "none" quand il n'y en a pas. |
-| "Lab models" | Des modèles supplémentaires réservés aux outils de développement (les générateurs et l'atelier de l'assistant). La ligne apparaît quand le fournisseur en a. |
-| "Concurrency" | Combien de requêtes tournent en même temps, écrit "`<n>` at a time". Chaque fournisseur a une seule porte. |
-| "PII masking" | "every call (rule 12)" pour le fournisseur cloud ; "not needed: the text stays on our server" pour l'auto-hébergé. |
+| "Test" ("Testing…" pendant qu'il tourne) | Lit les modèles que le fournisseur sert (`GET {base}/models`) et n'envoie aucun texte. Il met aussi à jour les fenêtres des modèles du catalogue d'après ce que le fournisseur annonce (jamais celle posée par la PO). Ouvert à toute personne connectée, relecteurs compris. Désactivé pour un fournisseur désactivé. |
+| "Add models…" | Ouvre la boîte de [Modèles](/fr/console/models/#add-models) sur ce fournisseur. Désactivé tant que le fournisseur est désactivé ("Enable the provider to add its models"). |
+| "⋯" | Fournisseur de la console seulement : "Edit", "Set key" (ou "Replace key" quand une clé existe), "Enable" ou "Disable", et "Delete". |
 
-Sous les lignes, la liste ".env keys" nomme chaque clé de configuration du fournisseur et indique "set" ou "not set". La valeur n'est jamais affichée, pas même en partie. Une clé qui porte un secret est étiquetée "· secret". Les clés du fournisseur auto-hébergé sont `LOCAL_LLM_URL`, `LOCAL_LLM_API_KEY`, `LOCAL_LLM_MODEL`, `LOCAL_LLM_LABEL` et `LLM_LOCAL_CONCURRENCY` ; celles du fournisseur Mistral sont `MISTRAL_API_KEY`, `MISTRAL_MODEL`, `MISTRAL_MODELS`, `MISTRAL_LAB_MODELS`, `MISTRAL_BASE_URL` et `LLM_CLOUD_CONCURRENCY`. Quand un fournisseur ne peut pas être choisi maintenant, la carte indique "Cannot be chosen now:" suivi de la raison, par exemple une clé Mistral absente.
+Un fournisseur déclaré dans `.env` affiche "Set in .env" au lieu de "⋯" et reste en lecture seule dans la console ("From .env: edited there, then restart the API"). La page dit aussi comment appliquer un tel changement : modifier `.env`, recréer `copilot-api` (un simple redémarrage ne le recharge pas), puis "Test".
 
-Le fournisseur auto-hébergé est n'importe quel serveur compatible OpenAI. Il doit offrir `/chat/completions` avec appels d'outils et sortie `json_schema`, `/models` et `/embeddings`. Un serveur qui ne tient qu'un modèle par processus sert les embeddings depuis une seconde instance, réglée par `EMBEDDINGS_URL`. Changer de serveur ne modifie que `.env`.
+### Les faits d'une carte
 
-### Comment on change de fournisseur
+Dépliée, une carte liste :
 
-Un changement de configuration est une modification de `.env`, puis la commande `docker compose up -d copilot-api` (un simple redémarrage ne la recharge pas), puis "Test connection". La page le dit dans une carte en pointillés en bas, sous le texte "Keys and URLs live in .env, never in this page: a secret typed into a browser would end up in places it should not."
-
-### La carte des embeddings
-
-La carte "Embeddings" porte l'en-tête "always self-hosted or in process, never a cloud API". Ses lignes :
-
-| Ligne | Signification |
+| Fait | Signification |
 |---|---|
-| "Backend" | "model server" ou "in process". |
-| "Model" | Le nom du modèle d'embeddings. |
-| "Runs on" | "in process (fastembed), no server", "its own server (EMBEDDINGS_URL)", ou "the self-hosted LLM's server (EMBEDDINGS_URL not set)". |
-| "Base URL" | Affichée seulement quand un serveur répond aux embeddings. |
+| "Protocol" | "Mistral API" ou "OpenAI-compatible". |
+| "Privacy" | "Cloud: every call masked (rule 12)" ou "Self-hosted: its calls are not masked". |
+| "Base URL" | L'adresse où le fournisseur est appelé, sans identifiants, requête ni fragment ; "not set" quand vide. |
+| "Key" | Jamais la valeur : "set" avec l'endroit où elle est gardée ("sealed in the console", ou "in .env (<NOM>)"), ou "no key". Un administrateur voit aussi qui l'a posée et quand. |
+| "Reads from .env" | Pour un fournisseur d'`.env` : chaque nom de configuration avec "set" ou "not set", jamais une valeur. |
+| "Concurrency" | Combien d'appels tournent en même temps, "<n> at a time". |
+| "Last read" | Le dernier "Test" : son état ("ok", "not OpenAI-compatible", "refused", "unreachable"), la latence, et les comptes "<n> served · <n> in the catalog · <n> new". |
+| "Catalog" | "<n> models in the catalog", un lien vers la page Models filtrée sur ce fournisseur. |
 
-La carte liste ses clés `.env` de la même façon (`EMBEDDINGS_BACKEND`, `EMBEDDINGS_MODEL`, `EMBEDDINGS_URL`, `EMBEDDINGS_API_KEY`). Quand un serveur répond, elle ajoute "Its connection test runs with the self-hosted provider's « Test connection »."
+Quand le fournisseur ne peut pas tourner maintenant, la carte dit "Cannot run now: <raison>", par exemple un fournisseur cloud dont la clé manque. La ligne de test lit "Answers", "Answers slowly", "Refused" (vérifier la clé), "Unreachable" (vérifier l'URL de base) ou "Not OpenAI-compatible" (vérifier l'URL de base).
 
-## L'état du masquage des données personnelles
+## Confidentialité : quels appels sont masqués
 
-La ligne "PII masking" indique si les appels d'un fournisseur sont pseudonymisés avant de quitter la pile. Chaque appel au fournisseur Mistral est masqué, quel que soit le modèle Mistral qui répond : les noms de personnes et d'organisations clientes connus de René, les adresses e-mail, les numéros de téléphone et les URL deviennent des marqueurs comme `[PERSONNE_1]` ou `[EMAIL_1]`, et la réponse est restaurée au retour. Le fournisseur auto-hébergé n'a pas besoin de masquage, puisque le texte reste sur le serveur auto-hébergé. Le masquage est du code, dans `app/core/redaction.py` ; ce n'est pas un réglage et la console ne peut pas le désactiver.
+La classe de confidentialité d'un fournisseur décide si le texte qu'il reçoit est d'abord pseudonymisé. Le masquage suit la classe, jamais le nom du fournisseur.
 
-Un nom absent des données propres de René n'est pas détecté : le masquage reconnaît des noms connus au lieu de deviner. Pour vérifier le résultat, `make pii-check` parcourt chaque appel Mistral du journal d'appels à la recherche de noms, d'adresses e-mail, de numéros de téléphone et d'URL et attend zéro résultat ; la page Utilities de la console lance la même vérification.
+- "Cloud" (tiers) : chaque appel est masqué à la sortie. Les noms de personnes et d'organisations clientes connus de René, les adresses e-mail, les numéros de téléphone et les URL deviennent des marqueurs comme `[PERSONNE_1]` ou `[EMAIL_1]`, et la réponse est rétablie au retour. C'est du code dans `app/core/redaction.py`, pas un réglage.
+- "Self-hosted" : le texte reste sur un serveur que vous faites tourner, ses appels ne sont donc pas masqués.
 
-## Le test de connexion
+Un fournisseur ajouté dans la console est "Cloud", masqué, sauf si un administrateur confirme qu'il est auto-hébergé en cochant "This server is ours." (l'API refuse `self-hosted` sans cette confirmation). Un nom qui n'apparaît pas dans les données de René n'est pas détecté, puisque le masquage reconnaît des noms connus au lieu de deviner. `make pii-check` scanne les appels consignés sur Mistral à la recherche de noms, d'adresses e-mail, de numéros de téléphone et d'URL et attend zéro résultat ; la page Utilities lance le même contrôle.
 
-Chaque carte de fournisseur a un bouton "Test connection" (il indique "Testing…" pendant l'exécution). Writes: rien. Il demande au fournisseur sa liste de modèles (`GET {base}/models`, sans aucun texte client et avec un délai de connexion de 3 secondes) et n'enregistre rien dans l'état de René.
+## Add a provider
 
-"Test connection" est ouvert à toute personne connectée, relecteurs compris : il demande au serveur quels modèles il sert et n'écrit rien.
+"Add a provider" ouvre une seule boîte : "Pick a starting point, then check that it answers."
 
-Le résultat apparaît sous le bouton avec un point d'état :
-
-| État | Signification |
+| Champ | Signification |
 |---|---|
-| "ok" | Le fournisseur a répondu et sert ses modèles. |
-| "model missing" | Le fournisseur a répondu mais ne sert pas l'un des modèles dont René a besoin. |
-| "misconfigured" | La configuration du fournisseur est incomplète, par exemple une clé ou une adresse. |
-| "unreachable" | Le fournisseur n'a pas répondu. |
+| "Start from" | "Your own server" ("Any OpenAI-compatible server") ou un préréglage (un protocole et une classe de confidentialité). |
+| "Id" | 1 à 16 lettres minuscules, chiffres ou tirets intérieurs ; il préfixe ses modèles (`<id>/…`) et ne change plus ensuite. |
+| "Name" | Le libellé affiché sur les cartes. |
+| "Protocol" | "Mistral API" ou "OpenAI-compatible". |
+| "Base URL" | Sans clé dedans : la clé a son propre champ. |
+| "Privacy" | "Cloud" ("every call is pseudonymised on the way out") ou "Self-hosted" ("the text stays on your server, so calls are not masked") ; l'auto-hébergé demande la case "This server is ours." |
+| "Key" | "Paste" : scellée aussitôt avec `SECRETS_KEY` et jamais réaffichée, même à un administrateur. ".env" : le nom d'une variable d'environnement que l'API lit (la poser là, puis redémarrer). "None" : un serveur qui ne demande aucune clé. |
+| "Concurrency" | Appels en même temps, de 1 à 32. |
 
-Le résultat montre aussi la latence en millisecondes et une ligne de détail. Une liste donne chaque modèle autorisé, les modèles du labo après ceux du produit, avec les marques "default", "lab only", et "served" ou "not served". Pour le fournisseur auto-hébergé, une ligne "Embeddings" montre le modèle d'embeddings, s'il est "served", et s'il est "on its own server" ou "on the same server". Un pli "`<n>` models served" liste chaque identifiant de modèle que le fournisseur annonce. Une requête en échec affiche son message d'erreur sous le bouton. L'API répond 404 pour un identifiant de fournisseur inconnu.
+"Add provider" l'enregistre ; les champs à remplir sont listés sous le bouton ("To fill: …"). Une fois ajouté, "Test" sur sa carte lit `/models`. "Edit" change le nom, l'URL de base, la concurrence et la confidentialité ; seul ce qui a changé est envoyé. Une clé se remplace depuis sa carte ("Set key" / "Replace key", "New key", "Save key") : "Sealed with SECRETS_KEY at once; never shown again, not even to an admin." Écrit : `POST /console/llm/providers`, `PATCH /console/llm/providers/{id}`, `PUT /console/llm/providers/{id}/key`.
 
-Source: `web/app/console/settings/providers/page.tsx`, `web/app/console/settings/providers/providers-settings.tsx`, `api/app/console/providers.py`, `api/app/console/privacy.py`, `api/app/core/redaction.py`
+## Delete a provider
+
+"Delete" demande "Delete <id>?" : la clé du fournisseur et ses modèles partent avec lui. La suppression est refusée (409, avec les graphes nommés) tant qu'un graphe a un de ses modèles affecté : le réaffecter d'abord sur Assignments. Les fournisseurs d'`.env` ne peuvent pas être supprimés.
+
+## La carte Embeddings
+
+La carte "Embeddings" est en lecture seule ("Set in .env"). Ses faits : "Backend" ("in process (fastembed), no server" ou "a model server"), "Runs on" ("its own server (EMBEDDINGS_URL)" ou "the self-hosted LLM's server (EMBEDDINGS_URL not set)"), "Base URL" quand un serveur répond, "Reads from .env" (`EMBEDDINGS_BACKEND`, `EMBEDDINGS_MODEL`, `EMBEDDINGS_URL`, `EMBEDDINGS_API_KEY` : set ou not set) et, pour un serveur, "Last read" ("served" ou "not served", avec la latence). Son "Test" lit le `/models` du même serveur.
+
+## Les clés
+
+Une clé n'apparaît jamais dans une réponse, une erreur, une ligne de journal ni le fil d'activité : elle est scellée avec `SECRETS_KEY` au moment où elle est soumise. `make secrets-rotate` crée une nouvelle `SECRETS_KEY`, re-scelle la clé de chaque fournisseur de la console, écrit `.env` et redémarre l'API. Chaque écriture de cette page est celle d'un administrateur ; un relecteur peut utiliser "Test" et voit les autres actions grisées ("Read-only: an admin changes this"). Voir [Comptes en lecture seule](/fr/console/#comptes-en-lecture-seule).
+
+Source : `web/app/console/settings/providers/providers-settings.tsx`, `web/components/kit/console/providers.tsx`, `web/components/kit/console/provider-form.tsx`, `web/components/kit/console/words.ts` (`PROVIDERS`, `PROVIDER_FORM`, `KEY_MODAL`, `TEST_LINE`), `api/app/kit/console/routes.py`, `api/app/kit/llm/catalog.py`, `api/app/core/redaction.py`, `Makefile` (`secrets-rotate`, `pii-check`)

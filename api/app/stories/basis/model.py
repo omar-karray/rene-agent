@@ -4,6 +4,8 @@
   (`request.centroid`, migration 0014) to order them, the theme's problems, the backlog match, the ranking.
 - `StoryInput` is what the draft step reads and the thread's state keeps (JSON, no vector): the needs shown,
   in order, numbered from 1, and the theme's problems, numbered from 1. It replaces v1's `StoryRequest`.
+- `CitedNeed` is a need a story cites as its page shows it (« Pourquoi »): René's statement, the customer's
+  quotes, the feedback's channel and the account it came from.
 """
 
 from typing import Literal
@@ -74,3 +76,17 @@ class StoryInput(_Frozen):
     backlog: BacklogLink | None = None
     ranking_run_id: int | None = None
     rank: int | None = None
+
+
+class CitedNeed(_Frozen):
+    """A need a story cites, read back for its page: the row's id, its words, where it came from."""
+
+    need_id: int
+    ref: NeedRef
+    statement: str  # model text
+    quotes: tuple[str, ...]  # the customer's, verbatim
+    module: str | None = None
+    channel: Channel
+    account_id: str | None = None  # None: the sender matched no account
+    account_name: str | None = None
+    segment: Segment | None = None

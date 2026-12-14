@@ -80,7 +80,7 @@ def test_required_checks_follow_the_active_provider() -> None:
 def test_a_locked_provider_is_disabled_whatever_its_server_says() -> None:
     assert provider_verdict({"status": "ok"}, locked=True) == (
         "disabled",
-        "verrouillé jusqu'à la pseudonymisation (TT.1)",
+        "verrouillé jusqu'à la pseudonymisation",
     )
 
 

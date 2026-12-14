@@ -5,9 +5,9 @@ sidebar:
   order: 70
 ---
 
-The "Reset analysis" action puts the pipeline back before Analysis. It erases what René derived from the feedback (readings, requests, themes, scores, stories and his own work items in Plane) so that Analysis and Prioritize can rebuild it. The feedback itself is the fixed input and is never touched. This page is for the person driving the console who wants to re-run the pipeline, for instance after changing a model or a prompt.
+The "Reset analysis" action puts the pipeline back before Analysis. It erases what René derived from the feedback (readings, requests, themes, scores, stories and bug sheets, and his own work items in Plane) so that Analysis and Prioritize can rebuild it. The feedback itself is the fixed input and is never touched. This page is for the person driving the console who wants to re-run the pipeline, for instance after changing a model or a prompt.
 
-A **reset** is one run of the graph named `reset`, recorded in the run history like any other run. A **scope** is the depth of the reset: "From grouping" or "From reading". The **PO's decisions** are the themes, requests and needs that the PO shaped by hand in the app (renamed, merged, moved, placed, or marked « Pas une demande »).
+A **reset** is one run of the graph named `reset`, recorded in the run history like any other run. A **scope** is the depth of the reset: "From grouping" or "From reading". The **PO's decisions** are the themes, requests and needs that the PO shaped by hand in the app (renamed, merged, moved, placed, worded, set aside with « Sans suite » or « Plus tard », or taken out of the analysis with « Hors analyse »).
 
 ## Starting a reset from the Analysis page
 
@@ -48,7 +48,7 @@ Every reset clears the same derived data. The names below are the line names of 
 |---|---|---|
 | "plane work items" | René's own work items in Plane (the stories the PO approved and pushed). Deleted first. | both |
 | "scores" | René's scores and the PO's overrides of them. | both |
-| "stories" | The story drafts and approved stories; the paused thread of each story goes with it. | both |
+| "stories" | The story drafts, the approved stories and the bug sheets (a bug sheet is a story of kind bug); the paused thread of each one goes with it. | both |
 | "evidence" | The feedback ids kept as evidence of requests and themes. | both |
 | "need links" | The link from each need to its request is set back to empty, so every need is open again. The needs stay. | both |
 | "requests" | The requests. | both |
@@ -72,14 +72,16 @@ Every reset keeps the same base data. The names below are the line names of the 
 | "model calls" | The call log of every run. |
 | "chat threads" | The conversations with René. |
 
-By default a reset also keeps the PO's decisions, which appear as four more lines under "Keeps":
+By default a reset also keeps the PO's decisions, which appear as six more lines under "Keeps":
 
 | Line in "Keeps" | What it holds |
 |---|---|
 | "PO-kept themes" | Themes the PO shaped. A kept theme keeps its requests. |
 | "PO-kept requests" | Requests the PO renamed, merged into, moved or placed needs into. A kept request keeps its needs and its theme link; a kept request in a theme that is not kept stays, without a theme. |
-| "not-a-request needs" | Needs the PO marked « Pas une demande ». They stay set aside. |
-| "frozen readings" | Feedback holding a kept need. Its reading is frozen, so a reset from reading does not empty a kept request. |
+| "not-a-request needs" | Needs the PO set aside with « Sans suite » (no follow-up). The dialog still names this line "not-a-request needs". They stay set aside. |
+| "later needs" | Needs the PO set aside with « Plus tard » (later). They stay set aside. |
+| "frozen readings" | Feedback whose reading is the PO's. Every operation of the PO on a need (wording it, splitting, merging, adding, deleting, placing it) freezes the reading of its feedback, so a reset from reading never empties a kept request or loses a need the PO wrote. A feedback holding a kept need is frozen too. |
+| "out-of-analysis feedback" | Feedback the PO took out of the analysis with « Hors analyse ». The row is never deleted by a reset; only the reset that forgets the PO's decisions brings it back. |
 
 <figure class="diagram">
 
@@ -109,12 +111,12 @@ flowchart LR
 
 ## The "Also forget the PO's decisions" option
 
-The checkbox "Also forget the PO's decisions" is off by default. Its description in the dialog reads: "Off: the themes and requests she renamed, merged, moved or placed needs into stay as she left them, and the needs she marked « Pas une demande » stay aside. On: they are cleared too, like everything else."
+The checkbox "Also forget the PO's decisions" is off by default. Its description in the dialog reads: "Off: the themes and requests she renamed, merged, moved or placed needs into stay as she left them, and the needs she marked « Pas une demande » stay aside. On: they are cleared too, like everything else." The dialog's words predate the finer marks: "kept" covers all six decisions listed under "Keeps" (the needs set aside with « Sans suite » or « Plus tard », and the feedback taken out of the analysis with « Hors analyse », stay aside too).
 
 When the box is ticked:
 
-- the four lines "PO-kept themes", "PO-kept requests", "not-a-request needs" and "frozen readings" move from "Keeps" to "Clears";
-- the four marks are cleared first, then the same statements clear every row, so nothing the PO shaped survives;
+- the six lines "PO-kept themes", "PO-kept requests", "not-a-request needs", "later needs", "frozen readings" and "out-of-analysis feedback" move from "Keeps" to "Clears";
+- the six marks are cleared first, then the same statements clear every row, so nothing the PO shaped survives;
 - with "From reading", every feedback is read again, so the sentence of the dialog counts all feedback instead of all but the frozen ones.
 
 Writes: with the box ticked, also clears the PO's marks on themes, requests, needs and readings.

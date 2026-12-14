@@ -2,8 +2,9 @@
 
 Each probe has its own short timeout and turns any failure into a `down` card, so one slow service never
 blocks the page. Probes read versions and counts only: no secret, no customer text, no write (the ones
-`/health` also needs live in `app/platform/probes.py`). Components not built yet are listed as `planned` with
-the task that will add them, so the page is also a map of the plan.
+`/health` also needs live in `app/platform/probes.py`). Components not built yet are listed as `planned`, so
+the page is also a map of what is to come. A cloud model is never locked: its calls are always pseudonymised
+(hard rule 12), so its card says nothing of a lock.
 """
 
 import asyncio
@@ -253,8 +254,6 @@ async def collect(
                 "health": h["status"],
                 **({"detail": h["detail"]} if h["detail"] else {}),
             }
-            if llm.locked(h["provider"]):
-                details["in the app"] = "locked until PII redaction (TT.1)"
             if h["provider"] == report["active"]:
                 details["active"] = "yes"
             cards.append(
@@ -371,8 +370,8 @@ COMPONENTS: dict[str, Component] = {
 }
 
 PLANNED = [
-    _c("prefect", "Prefect", "apps", "Scheduled flows (digest, re-ingest)", task="TS.1"),
-    _c("bookstack", "BookStack", "integrations", "Product wiki (Cadenza docs)", task="TS.1"),
+    _c("prefect", "Prefect", "apps", "Scheduled flows (digest, re-ingest)"),
+    _c("bookstack", "BookStack", "integrations", "Product wiki (Cadenza docs)"),
 ]
 
 

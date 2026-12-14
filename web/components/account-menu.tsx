@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { LogOut, Settings, UserRound } from "lucide-react";
+import { Activity, LogOut, Settings, UserRound } from "lucide-react";
+import { panelStore, setPanelPrefs } from "@/components/activity-panel/store";
 import { HEADER_CONTROL } from "@/components/header-control";
 import { useLocale } from "@/components/locale";
 import {
@@ -11,9 +12,11 @@ import {
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
+  DropdownMenuSwitchItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { initials, roleOf, signOutKind, type Account } from "@/lib/account";
+import { initials, isAdmin, roleOf, signOutKind, type Account } from "@/lib/account";
+import { PANEL_WORDS } from "@/lib/activity-panel";
 import { api } from "@/lib/api";
 import { SIGNED_OUT_HREF, signOut } from "@/lib/auth";
 import type { Dictionary } from "@/lib/i18n/fr";
@@ -29,6 +32,8 @@ type Words = Dictionary["shell"]["account"];
  * (`POST /api/auth/sign-out`, lib/auth) then opens René's sign-in in its signed-out view. Without the sign-in
  * (`AUTH_GATE=off`, the loopback entry): « Session locale », and « Se déconnecter » only opens that view (there is no
  * session to end). Worded in the product's locale, or in `locale` when given (the console is English only, ADR-025).
+ * An admin also gets « Activity panel », the developer's activity window turned on or off for this browser (English
+ * in both locales: a developer tool, like the console).
  */
 export function AccountMenu({
   settingsHref,
@@ -81,8 +86,31 @@ export function AccountMenu({
             </Link>
           </DropdownMenuItem>
         )}
+        {account && isAdmin(account) && (
+          <>
+            {/* a developer tool, last: out of the way of the person's own items */}
+            <DropdownMenuSeparator />
+            <ActivityPanelToggle />
+          </>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
+  );
+}
+
+/** « Activity panel »: on opens the window (bottom right), off takes it away; remembered per browser. */
+function ActivityPanelToggle() {
+  const on = panelStore.useLayout().enabled;
+  return (
+    <DropdownMenuSwitchItem
+      lang="en"
+      checked={on}
+      onCheckedChange={(checked) => setPanelPrefs(checked ? { enabled: true, mode: "open" } : { enabled: false })}
+      title={PANEL_WORDS.toggleHint}
+    >
+      <Activity aria-hidden />
+      {PANEL_WORDS.toggle}
+    </DropdownMenuSwitchItem>
   );
 }
 

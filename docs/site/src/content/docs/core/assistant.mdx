@@ -11,7 +11,7 @@ This page describes the `assistant` graph that runs René's chat: what one turn 
 
 <SystemFilm chapter="assistant" />
 
-A **turn** is one PO message and René's answer. A **thread** is a conversation, checkpointed in Postgres under `chat-<uuid>`.
+A **turn** is one PO message and René's answer. A **thread** is a conversation, checkpointed in Postgres under `chat-<uuid>` and owned by the person who signed in.
 
 ## The turn graph
 
@@ -22,7 +22,7 @@ The chat is a small hand-written loop rather than a prebuilt agent, so every mod
 ```mermaid
 flowchart TD
   accTitle: The assistant graph
-  accDescr: Prepare runs first. A step of the guided analysis goes to guide, a bare number naming several objects goes to clarify; code answers both with no model call. Otherwise read_intent reads what the PO wants, by code's rules or one model call. A what-if or a question on René's own docs takes code's own call in the tools node, then goes straight to the answer. A change, a question, or a read that does not hold goes to the agent, which picks one tool per round, at most 4 rounds, before the answer, which code checks.
+  accDescr: Prepare runs first. A step of the guided analysis goes to guide, a bare number naming several objects goes to clarify; code answers both with no model call. Otherwise read_intent reads what the PO wants, by code's rules or one model call. A what-if or a question on René's own docs takes code's own call in the tools node, then goes straight to the answer. A read that opens a guided analysis step goes to guide, and an acknowledgment of a decided card goes straight to the answer. A change, a question, or a read that does not hold goes to the agent, which picks one tool per round, at most 4 rounds, before the answer, which code checks.
   prepare[prepare<br/>code]
   guide[guide<br/>code]
   clarify[clarify<br/>code]
@@ -35,6 +35,8 @@ flowchart TD
   prepare --> intent
   intent -- what-if, René's docs --> tools
   intent -- change, question --> agent
+  intent -- a guided step --> guide
+  intent -- an acknowledgment --> answer
   agent --> tools
   tools -- the agent's call --> agent
   tools -- code's call --> answer
@@ -49,7 +51,7 @@ flowchart TD
 - **`prepare`** (code) does everything before the model's first call. It adds the PO's message and trusted notes (the page, the selection, where each story of the thread stands, the thread's proposals), settles a bare number such as « #382 » by code, starts the skill a command names, resolves what the PO's words point at and fetches those objects (at most 3), and tells the model what happened since the PO's last message.
 - **`guide`** (code) runs a step of the guided analysis with no model call.
 - **`clarify`** (code) asks which object a bare number names when it names several.
-- **`read_intent`** (code, else one model call) reads what the PO wants before any tool runs; see [Reading the intent](#reading-the-intent). It sends the turn to code's own call in `tools` (a what-if, a question on René's docs) or to `agent`.
+- **`read_intent`** (code, else one model call) reads what the PO wants before any tool runs; see [Reading the intent](#reading-the-intent). It sends the turn to code's own call in `tools` (a what-if, a question on René's docs), to `guide` (a read that opens the guided analysis), to `answer` (an acknowledgment of a decided card) or to `agent`.
 - **`agent`** (model) picks one tool with native tool calling. Its arguments are validated by code; an invalid call gets one retry, with the error as its answer. A turn has at most 4 tool rounds and a bounded number of model calls in tool turns.
 - **`tools`** (code) runs the tool and wraps its result as delimited data inside `<donnees_outil>`. The same read twice in one turn returns a short note instead of a second copy. After the agent's call it returns to `agent`; after code's own call it goes to `answer`, or back to `agent` when the tool refused the call.
 - **`answer`** (model) writes a structured answer: the text first, so it streams first, then the references it cites as keys.
@@ -58,30 +60,37 @@ Node names are part of every stored checkpoint, so they do not change.
 
 ## Reading the intent
 
-Before any tool runs, `read_intent` decides what the PO's message asks for. There are four intents, a closed list:
+Before any tool runs, `read_intent` decides what the PO's message asks for. There are five intents, a closed list (`api/app/assistant/intent.py`):
 
 | Intent | The PO | Path |
 |---|---|---|
-| `what_if` | supposes a change to the plan to see its effect: « que donnerait REQ-127 en Must ? » | Code calls `simulate_ranking` with the change read, then the answer is written from its result |
-| `docs` | asks how René himself works: his app, his console, his documentation | Code calls `search` on this documentation with her message, then the answer |
-| `change` | asks for a real change: « passe REQ-127 en Must » | The agent loop, with a note that says to propose it (`propose_priority`, `propose_rename`) when `ASSISTANT_WRITES` is on, or that René cannot propose it here |
-| `question` | asks anything else | The agent loop, with every read tool |
+| `what_if` | supposes a change to the plan to see its effect: « que donnerait `REQ-<n>` en Must ? » | Code calls `simulate_ranking` with the change read, then the answer is written from its result |
+| `docs` | asks how René himself works: his app, his console, his documentation | Code calls `search` on this documentation with the message, then the answer |
+| `change` | asks for a real change: « passe `REQ-<n>` en Must » | The agent loop, with the write tools; the read also names the **action** (below) |
+| `question` | asks anything else | The agent loop, with the read tools. A question whose answer is the ranking or the bug triage says so (`about`), and code reads that list first, as a prefetch |
+| `acknowledge` | only acknowledges: « ok », « merci », « c'est fait » | Right after a card of this conversation was decided, code confirms it from the change log with no model call and no tool. With no card decided, the agent loop answers as for a question |
 
-**Code reads first.** When exactly one of code's rules reads the message (a supposition, René's docs, a computation asked), and, for a what-if, the message says exactly one change once (a MoSCoW category or an Effort in points for the one request she named, or a horizon in sprints), the intent is read with no model call.
+A message that acknowledges and also asks something is the other intent: « ok mais renomme aussi `TH-<n>` » is a change.
 
-**Otherwise, one model call.** The model of the turn, on the same provider, reads the message with the prompt `read_intent.md` and answers in a fixed schema: the intent, a confidence (`high`, `medium`, `low`) and, for a what-if, the arguments of `simulate_ranking` itself, so the read cannot hold anything the tool does not take. The answer is validated, with one retry that feeds the error back; on the Mistral API the call is pseudonymised like every other.
+**Code reads first.** When one of code's rules reads the message alone, no model is called; for a what-if, only when code also reads its one change. Three readings of code's own come before the rules: a typed « oui » or « non » that decided a card of this conversation is an acknowledgment; a skill command with only keys after it (« /organiser `REQ-<n>` ») names objects, not a change, so it is a question; and a « oui » right after such a command accepts what René offered, which is a change.
 
-**What it reads.** Only what the PO typed or code wrote: her message, her message before it, her page and her selection as keys, and the keys code resolved from her words and the conversation's subject. Never a tool's result and never a title, so customer text cannot change the path.
+**Otherwise, one model call.** The model of the turn, on the same provider, reads the message with the prompt `read_intent.md` and answers in a fixed schema: the intent, a confidence (`high`, `medium`, `low`), for a what-if the arguments of `simulate_ranking` itself, for a question what it is `about`, and for a change its action. The answer is validated with one retry that feeds the error back; on a cloud provider the call is masked like every other.
 
-**Code decides the path.** A what-if takes code's own call only when the read holds: the confidence is not `low`, a change is read, each request it changes is one she named, pointed at, has selected or is talking about, and that request exists. René's docs take code's own call when `search` is bound. Anything else goes to the agent loop, with the reason kept; the PO never sees an error. A bare number that names several objects is still answered by `clarify` first, before any read.
+**What it reads.** Only what the PO typed or code wrote: the message, the message before it, the page and the selection as keys, the keys code resolved from the words and the conversation's subject, and the cards of this conversation the PO decided since the last message. Never a tool's result and never a title, so customer text cannot change the path.
 
-Code's own call runs in the `tools` node like any call: its chip is marked as made by code, its result is read and cited the same way, and it takes none of the agent's rounds. The answer is checked as on every turn, so a what-if's figures are the simulation's. When the tool refuses the call (a bug, a request outside the plan, a change that changes nothing), the turn goes back to the agent loop.
+**Code decides the path.** A what-if takes code's own call only when the read holds: confidence not `low`, a change read, each request it changes one the PO named, pointed at, selected or is talking about, and that request exists. René's docs take code's own call when `search` is bound. Anything else goes to the agent loop, with the reason kept; the PO never sees an error. A bare number that names several objects is answered by `clarify` first.
 
-The read is visible in three places: a live `intent` event, `stats.intent` on the turn's run, and the « Intent read first » line of an answer's trace in the console's workbench. The `ASSISTANT_INTENT` setting turns the step on (the default) or off; with it off, with the named set of thirteen tools (which has no `simulate_ranking`), and inside a skill the PO started, the turn goes from `prepare` straight to `agent`, as before. `make eval-intent PROVIDER=local|mistral` measures the read on 40 labelled messages: intent per kind, the what-if's arguments, the path, the share of reads that fall back to the agent, and the seconds per model read.
+### Actions and skills
 
-## Tool sets
+For a `change`, the read names one **action** from a closed list in product words (`api/app/assistant/actions.py`): `analyse`, `reanalyse`, `create_request`, `exclude`, `include`, `merge`, `move`, `rename`, `delete_request`, `create_theme`, `merge_theme`, `delete_theme`, `cleanup`, `draft_story`, `edit_story`, `set_aside_story`, `delete_story`, or `unclear` for any other change or one that cannot be told. Code checks the action against the objects the PO named: it is kept only when every named object is of a type the action acts on, and `analyse REQ-<n>` cannot be an analysis, since René reads feedback, not requests. The action then loads the skill that does it, and for an analysis code opens the guided session itself (see Skills below).
 
-The read tools in the default set are general: each takes a type, so one tool covers every object.
+The read is visible in three places: a live `intent` event, `stats.intent` on the turn's run, and the « Intent read first » line of an answer's trace in the console. The `ASSISTANT_INTENT` setting turns the step on (the default) or off; with it off, the turn goes from `prepare` straight to `agent`. `make eval-intent` measures the read on 78 labelled messages and `make eval-phrasing` on 74 rephrasings; see [Quality and evals](/core/quality/).
+
+## Tool binding and tool set
+
+A turn binds the tools its intent needs, read from the intent's typed answer and never from the PO's words (`api/app/assistant/graph/binding.py`): a `question` or an `acknowledge` binds the read tools; a `change`, a `what_if` and `docs` bind the read tools and the write tools; a read that does not hold, or no read, binds everything so the PO is never stranded. A question's prompt therefore drops the write tools' schemas. A change misread as a question gets no write tool: René says he can propose it if the PO asks, and the answer check refuses any change announced that no tool made.
+
+There is one tool set. The read tools are general: each takes a type, so one tool covers every object.
 
 | Tool | Reads |
 |---|---|
@@ -92,29 +101,46 @@ The read tools in the default set are general: each takes a type, so one tool co
 | `get_method` | The method as the code applies it: rules, formulas, thresholds, with a worked example |
 | `get_activity` | What changed since a conversation's last visit |
 | `simulate_ranking` | A what-if over the plan, by code, never saved |
-| `draft_story` | Starts the stories graph, only when the PO's own message asks for a story, at most once per turn |
+| `draft_story` | Starts the stories graph, only when the PO's own message asks for a story, at most once per turn; a draft already waiting comes back with an offer of another |
 
-Three more tools write a proposal and nothing else: `propose_rename` and `propose_priority`, bound only when the `ASSISTANT_WRITES` setting is on, and `propose_merge`, `propose_move` and `propose_delete`, bound only inside the organising skill. The `ASSISTANT_TOOLS` setting chooses between this default set and a named set of thirteen tools; the write tools are the same in both.
+The **write tools** each write a proposal and nothing else, and are bound only when the `ASSISTANT_WRITES` setting is on (`api/app/assistant/tools/writes/tools.py`). The **base** ones are bound in every turn: `propose_rename`, `propose_priority`, `propose_place`, `propose_create` and `propose_feedback_change`. A **skill** adds its own: `propose_merge`, `propose_move`, `propose_delete`, `propose_theme`, `propose_need_change` and `propose_bug_change` (organising), `propose_story_edit`, `propose_story_set_aside`, `propose_story_delete` and `draft_bug_sheet` (stories).
 
-There is **no Plane tool**. A story reaches Plane only through the stories graph's pause.
+There is **no Plane tool**. A story or a bug sheet reaches Plane only through its graph's pause, on the PO's click.
 
 Tools that read customer text or published pages count as untrusted for two guards: the focus moves only on what a call chose before any customer text was read, and a write may name only an object the PO named, had on screen, or saw in the conversation before such text was read.
 
 ## Skills
 
-A **skill** is a guided method the PO starts, never the model. Each skill is a folder under `api/app/assistant/skills/` with a `SKILL.md`: a front matter (name, French title, one-line description, version, a list of at most 7 tools) and a body written in French as the method.
+A **skill** is a guided method with its own tools and instructions. Each skill is a folder under `api/app/assistant/skills/` with a `SKILL.md`: a front matter (name, French title, description, version, its tools, `loads_on`, `ends_on`) and a body written in French as the method. A skill lists at most 16 tools in all and adds at most 7 of its own to the base set.
 
-| Skill | Command | What it does |
+| Skill | Title | What it does |
 |---|---|---|
-| `analyser` | `/analyser` | Code drives the guided analysis; René answers the PO's questions between two decisions with read tools |
-| `organiser` | `/organiser` | René proposes one change at a time on requests, each decided on its card |
-| `point` | `/point` | René reports what changed since the PO's last visit and what waits for her, every figure from a tool |
+| `analyser` | « Analyser les retours » | Code drives the guided analysis; René answers the PO's questions between decisions with read tools |
+| `organiser` | « Organiser les demandes » | René proposes one change at a time on requests, themes, needs and bugs, each decided on its card; also the backlog cleanup |
+| `point` | « Point du jour » | René reports what changed since the PO's last visit and what waits for them, bugs first, every figure from a tool |
+| `story` | « Rédiger les stories » | René drafts the story of a request, or the sheet of a bug, then proposes cards to edit, set aside or delete it |
 
-**Progressive disclosure.** The system prompt lists each skill's title and description. When the PO starts one, by a command in her message or a button (`POST /assistant/threads/{id}/skill`), code records its name in the thread's focus, loads its body into the system prompt and narrows the bound tools to its list. « Quitter » (`DELETE …/skill`) clears it. The model never starts, suggests or leaves a skill, so a customer text cannot start one either.
+**Progressive disclosure.** The system prompt lists each skill's title and description. A skill loads in two ways: the PO starts it with a command (`/analyser`, `/organiser`, `/point`, `/story`) or the API (`POST /assistant/threads/{id}/skill`), or **code loads it on a clear action** from the router's read (`api/app/assistant/skills/switch.py`): each skill declares the actions that load it (`loads_on`), and exactly one skill must match, else none loads. A skill ends on an event it declares (`ends_on`: the analysis stopped, a story sent, set aside or deleted), unless the next message names an object the skill acts on; « Quitter » (`DELETE …/skill`) leaves it. There is no pin and no skill refuses an ask: whatever skill is on, René proposes what is asked. A change of skill is a `skill` event on the turn's stream, so the composer's chip follows it, and the chat writes no line for it. The model never starts, suggests or leaves a skill, so a customer text cannot start one either.
 
 ## Proposals and the changes graph
 
 When a write tool is bound and the PO asked for the change, the tool writes a `change_proposal` row and nothing else. The `changes` graph for that proposal pauses at an `interrupt()`, and only the PO's decision applies it: the card's buttons (`POST /proposals/{id}/decision`) or a typed « oui » or « non » that code reads. The model never applies anything. Code tells the model where each recent proposal stands, as trusted notes. See [Changes and undo](/core/changes/).
+
+A turn whose tools made a card has code's own sentence first (« Je vous propose de renommer le thème `TH-<n>` « … » en « … ». »), sent live before the model streams; the model only says why after it, and its text may not deny the card nor offer it again. Refused twice, the model's text is dropped and the PO reads code's sentence alone: the card is the confirmation.
+
+A story or a bug sheet drafted from the chat comes back as a card of its own, resuming its graph ([The story graph](/core/stories/), [Bug sheets](/core/bugs/)). `draft_story` and `draft_bug_sheet` start the graph, and the PO's decision on the card resumes it.
+
+## The subject
+
+Each thread has a **subject**: the objects the conversation is about, kept as the thread's focus (`api/app/assistant/memory/focus.py`; `GET` and `PUT /assistant/threads/{id}/focus`). It follows the screen the PO is on, and `prepare` refreshes the cards it carries (`fresh_cards`) so the model sees where each stands now.
+
+## The name and the person
+
+Threads belong to the person who signed in: the history lists a person's own conversations. The PO's display name reaches the model only on a self-hosted provider; a cloud provider never gets it (`api/app/assistant/turn.py`).
+
+## Card clicks and the after-lines
+
+A card the PO decides by a click is not a chat message: it writes no bubble. René's open chat hears the PO's own actions made elsewhere (a push from the Stories screen, a rename on a page, a card decided on the feedback panel) as short lines between the messages, from the activity stream (`GET /activity/stream?thread=`, `api/app/activity/heard.py`). The same lines are read again from the feed when a conversation is reloaded, at their place between the messages (`api/app/assistant/after_lines.py`); the web writes them in French or English from codes and keys, so the model never sees them. A console conversation hears none.
 
 ## Answer check and fallback
 
@@ -123,7 +149,8 @@ The `answer` call is checked by code before the PO reads it. The check refuses a
 - cites an object no tool showed (a wiki or docs section only counts once a tool of this turn rendered it);
 - links a key to another object, or names a section by words that are not its heading;
 - writes a figure that is not in the data the turn read;
-- rewrites a story the PO already sees on its card.
+- rewrites a story the PO already sees on its card;
+- announces a change that no tool made, or, when the turn made a card, denies that card or offers it again (`api/app/assistant/answers/promises.py`).
 
 Before each check, code removes links to objects the turn never read, keeping their words. A refusal is fed back in French for one retry (the PO's view resets). On the last attempt code mends a section link whose words do not name the section. If the answer is refused twice, code writes the answer itself with no model call: a short question built from the turn's objects (« Je ne suis pas sûr de ce que vous cherchez à propos de… »), with what the tools returned folded under it. When the PO asked René to compute and the refusal was a figure no data gave, code says René does not compute and lists the figures it read.
 
@@ -135,17 +162,21 @@ A turn runs in a background task of the API, so a closed tab never stops it. Eve
 
 ## Budget
 
-Code enforces what each model call may hold and reports it per call in the run's stats. Tokens are estimated as characters divided by 4, rounded up: a written rule, never a tokenizer.
+Code enforces what each model call may hold and reports it per call in the run's stats (`api/app/assistant/memory/budget.py`). Tokens are estimated as characters divided by 4, rounded up: a written rule, never a tokenizer.
+
+**The window** is that of the model that answers: the chosen catalog model's context window, else the `CONTEXT_WINDOW` setting, else 8,192 tokens. A call's **room** is the window less the model's output cap and less a margin of a quarter of what the output leaves, so an estimate within the room stays within the window on any text the server counts at 3 characters a token or more.
+
+Before every model call, code fits the blocks in this order: the history gives way first, then this turn's tool results, then the focus at its limit. The instructions, the tool specs, the question and the newest tool result are never cut. A call that does not fit even so raises `ContextOverflow`, which the turn reports in words.
 
 | Block | Limit in tokens | When over |
 |---|---|---|
 | Instructions and tool specs | 1,500 | Reported only: the text is fixed |
 | Focus (the working set) | 400 | Lines past the limit become « et N autres » |
-| History | 1,200 | The oldest exchanges are left out; the newest is always kept |
+| History | 1,200 | The newest exchanges that fit are kept; older ones become one line written by code |
 | This turn's tool results | 4,000 | The newest is kept whole, older ones abridged to their facts, then to their keys |
 | Total | 8,000 | Reported |
 
-The history holds the last 6 exchanges, each question followed by one line per tool result of its turn. With a `CONTEXT_WINDOW` setting, a call that reaches 80 % of the model's context length is logged as a warning.
+The history holds the last 6 exchanges, each question followed by one line per tool result of its turn. A call that reaches 80 % of the room is logged as a warning.
 
 ## Related
 

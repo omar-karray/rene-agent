@@ -23,7 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.analysis.grounding.decide import GroundedNeed, feedback_columns_after
 from app.analysis.grounding.model import FeedbackToGround, Grounding, NeedToGround
-from app.changes.keep import frozen_feedback
+from app.changes.keep import frozen_feedback, in_analysis
 from app.db.models import Feedback, FeedbackNeed
 from app.domain.vocabulary import CHANNELS, NEED_KINDS, RESOLUTIONS, Channel, NeedKind, Resolution
 
@@ -74,18 +74,22 @@ class SqlGroundingStore:
 
     async def ungrounded(self, ids: Collection[int] = (), *, again: bool = False) -> list[FeedbackToGround]:
         n, f = FeedbackNeed, Feedback
-        query = select(
-            f.id,
-            f.channel,
-            f.suspicious_instruction,
-            n.id,
-            n.position,
-            n.kind,
-            n.grounding,
-            n.statement,
-            n.quotes,
-            n.module,
-        ).join(f, f.id == n.feedback_id)
+        query = (
+            select(
+                f.id,
+                f.channel,
+                f.suspicious_instruction,
+                n.id,
+                n.position,
+                n.kind,
+                n.grounding,
+                n.statement,
+                n.quotes,
+                n.module,
+            )
+            .join(f, f.id == n.feedback_id)
+            .where(in_analysis())
+        )  # never a feedback « hors analyse »
         if not (again and ids):
             query = query.where(n.resolution.is_(None))
         else:  # grounding again never touches a reading the PO froze (ADR-065)

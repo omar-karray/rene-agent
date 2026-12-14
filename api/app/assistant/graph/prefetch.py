@@ -62,3 +62,22 @@ async def prefetch(
         entries.append({"kind": "tool", "turn": turn, "args": args, **chip})
         found = merge_refs(found, result.refs)
     return messages, entries, found, cards
+
+
+async def fresh_cards(ctx: AssistantContext, refs: Sequence[ObjectRef]) -> list[Card]:
+    """The focus cards of objects changed since the PO's last message, read again by code with the set's
+    reader (René logic 1): no call in the transcript and no chip, the card only, so the focus block and the
+    labels beside the keys say what the object is now. An object gone, or a failed reader, keeps its card."""
+    tool = ctx.toolset.read_tool
+    cards: list[Card] = []
+    for ref in refs:
+        try:
+            parsed = tool.spec.args.model_validate(ctx.toolset.read_args(ref))
+            result = await tool.run(parsed, ctx.tools)
+        except ToolError:
+            continue
+        except Exception:  # the database, Plane: the old card stays, the turn goes on
+            log.exception("fresh card of %s failed", ref)
+            continue
+        cards.extend(returned(tool, parsed, result)[1])
+    return cards

@@ -211,6 +211,7 @@ class ChangeOperation(StrEnum):
     BUG_STATUS = "bug_status"  # `request.bug_status`
     BUG_SEVERITY = "bug_severity"  # `request.po_severity` and its note
     RECLASSIFY = "reclassify"  # « ce n'est pas un bug », or the reverse
+    JUDGE_NEED = "judge_need"  # the PO's verdict on a need (0039, ADR-127)
 
 
 class ProposalStatus(StrEnum):
@@ -331,7 +332,7 @@ class ActivityType(StrEnum):
     CHANGE_APPLIED = "change.applied"  # a `change_log` entry (ADR-063)
     CHANGE_UNDONE = "change.undone"
     STORY_DRAFTED = "story.drafted"
-    STORY_REJECTED = "story.rejected"
+    STORY_REJECTED = "story.rejected"  # before 0038 (ADR-127): kept for old rows, no longer written
     STORY_APPROVED = "story.approved"
     STORY_PUSHED = "story.pushed"
     BACKLOG_CHANGED = "backlog.changed"  # a diff of the Plane snapshot
@@ -351,6 +352,8 @@ class ActivityType(StrEnum):
     STORY_RESTORED = "story.restored"  # a deleted story put back (0030)
     PROVIDER_DELETED = "provider.deleted"  # a console provider, its models and its key (0031)
     MODEL_DELETED = "model.deleted"  # a model removed from the catalog (0031)
+    STORY_SET_ASIDE = "story.set_aside"  # « Laisser de côté » (0038, ADR-127): kept, editable
+    STORY_TAKEN_BACK = "story.taken_back"  # « Reprendre »: a set-aside story waits for the PO again (0038)
 
 
 class ActivityActor(StrEnum):
@@ -366,15 +369,37 @@ class StoryStatus(StrEnum):
     DRAFT = "draft"
     APPROVED = "approved"
     PUSHED = "pushed"
-    REJECTED = "rejected"  # the PO declined the draft at the interrupt (T6.4)
+    # Set aside by the PO at the review (ADR-127, 0038; `rejected` before): kept, editable, taken back with
+    # « Reprendre »; its thread still waits at the review (`graphs/story.set_aside`).
+    SET_ASIDE = "set_aside"
 
 
 class StoryKind(StrEnum):
     """Mirrors `domain.vocabulary.StoryKind` (0029, ADR-119): a bug sheet lives in the story store, on the
-    story graph's pattern (review, edit, reject, soft delete, the send behind the PO's `interrupt()`)."""
+    story graph's pattern (review, edit, set aside, soft delete, the send behind the PO's `interrupt()`)."""
 
     STORY = "story"
     BUG = "bug"
+
+
+class WorkKind(StrEnum):
+    """Mirrors `domain.vocabulary.WorkKind` (0037, ADR-126): the object a run's step works on."""
+
+    FEEDBACK = "feedback"
+    NEED = "need"
+    REQUEST = "request"
+    THEME = "theme"
+    STORY = "story"
+    BUG = "bug"
+
+
+class WorkPhase(StrEnum):
+    """Mirrors `domain.vocabulary.WorkPhase` (0037, ADR-126): a step began on the object, finished it, or
+    failed on it."""
+
+    START = "start"
+    END = "end"
+    FAIL = "fail"
 
 
 class NeedOrigin(StrEnum):
@@ -461,6 +486,36 @@ class Run(Base):
     stats: Mapped[dict[str, Any]] = mapped_column(server_default="{}")
 
 
+class RunWork(Base):
+    """What each step of a run did to each object (R7, ADR-126, `app/runtime/work.py`): the screens' live view
+    of René at work (« lit le retour », then « 1 bug trouvé »), and the record an admin agent reads to go from
+    an object to the run, the step and the model call that touched it.
+
+    Written by the graphs, one row per object as a step begins on it (`start`) and as it finishes it
+    (`end`, `fail`), batched per tick. `id` is the live stream's sequence (`GET /live/stream`). `object_id` is
+    null only for a request or theme written before it has an id: `draft` is then its run-local key, and the
+    save's row carries both, mapping the draft to its id. `outcome` is written by code: codes, numbers and
+    ids, and René's own words only (a title he wrote), never the customer's text nor a prompt. `call_seq`:
+    the `llm_call.seq` of the run that served the object. The run's own record: it goes with its run
+    (cascade), kept by « Reset analysis » like the run and its model calls, and baked by `make demo-bake` with
+    them."""
+
+    __tablename__ = "run_work"
+    __table_args__ = (Index(None, "run_id", "id"), Index(None, "kind", "object_id", "id"))
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    at: Mapped[datetime] = mapped_column(server_default=func.now())
+    run_id: Mapped[int] = mapped_column(ForeignKey("run.id", ondelete="CASCADE"))
+    graph: Mapped[str] = mapped_column(String(32))  # the run's `graph`
+    step: Mapped[str] = mapped_column(String(64))  # the graph node, verb + object (`read_feedback`)
+    kind: Mapped[WorkKind] = mapped_column(choice(WorkKind, "kind"))
+    object_id: Mapped[int | None]
+    draft: Mapped[str | None] = mapped_column(String(32))
+    phase: Mapped[WorkPhase] = mapped_column(choice(WorkPhase, "phase"))
+    outcome: Mapped[dict[str, Any]] = mapped_column(server_default="{}")
+    call_seq: Mapped[int | None]
+
+
 class LlmSystemPrompt(Base):
     """The instructions part of a model call, stored once per distinct text (TC.4): a run of 273 calls with
     the same rendered prompt keeps one row, referenced by its SHA-256."""
@@ -542,6 +597,21 @@ class Feedback(Base):
     # (`exclude`; `include` brings it back). Not `reading_frozen_at`, which keeps a reading the PO shaped:
     # this one keeps the feedback out of every « analyse » queue. Written by `app/changes/` only.
     excluded_at: Mapped[datetime | None]
+
+
+class FeedbackSeen(Base):
+    """A feedback one person has opened (Flux as the PO's inbox, 0036): the row is the « ouvert » mark, its
+    absence « non ouvert ». A person's reading state, not a change to the analysis: written by
+    `PUT /feed/seen` only (`app/screens/seen.py`), never by `/changes`, with no change-log line. `person`
+    is the acting user (`activity.scope.acting_user`, the same id ADR-116's claims hold); `seen_at` is the
+    project's clock (rule 13, `DEMO_NOW`), never the database's: hence no server default. Baked with the
+    demo state."""
+
+    __tablename__ = "feedback_seen"
+
+    person: Mapped[str] = mapped_column(String(64), primary_key=True)
+    feedback_id: Mapped[int] = mapped_column(ForeignKey("feedback.id", ondelete="CASCADE"), primary_key=True)
+    seen_at: Mapped[datetime]
 
 
 class FeedbackClaim(Base):
@@ -752,7 +822,7 @@ class Story(Base):
     """A user story and its LangGraph thread: the PO's approval resumes `thread_id` (`interrupt()`).
 
     Rev 2 (0029, ADR-114, ADR-119): a request may hold several; a bug sheet is a row of `kind` `bug`, on the
-    same graph. A draft or a rejected story may be soft-deleted (`deleted_at`; never one approved or sent,
+    same graph. A draft or a set-aside story may be soft-deleted (`deleted_at`; never one approved or sent,
     `deleted_unsent`): its thread stays parked and « Annuler » clears the mark. A deleted story no longer
     holds its request (`domain.changes.removable` counts live stories only), so the request may be merged or
     deleted: its `request_id` then becomes NULL (`ON DELETE SET NULL`), which only a deleted story may hold
@@ -762,7 +832,7 @@ class Story(Base):
     __tablename__ = "story"
     __table_args__ = (
         CheckConstraint("request_id IS NOT NULL OR deleted_at IS NOT NULL", name="live_has_request"),
-        CheckConstraint("deleted_at IS NULL OR status IN ('draft', 'rejected')", name="deleted_unsent"),
+        CheckConstraint("deleted_at IS NULL OR status IN ('draft', 'set_aside')", name="deleted_unsent"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)

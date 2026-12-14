@@ -4,7 +4,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  analyseCommand,
   askChoices,
+  betweenOf,
+  endParts,
+  finalRoute,
+  routedCounts,
+  routeWhere,
+  stageCard,
+  stageLines,
   askLine,
   askOpen,
   canStart,
@@ -13,12 +21,15 @@ import {
   movedLine,
   notesShown,
   progressShare,
+  replacedCard,
+  rereadCard,
   refusalLine,
   resumesItself,
   saidOf,
   stateLines,
   stepButtons,
   storyLines,
+  passedItems,
   tallyItems,
   type CardAnswer,
   type GuidedAsked,
@@ -27,6 +38,8 @@ import {
   type GuidedTook,
   type GuidedView,
   type GuidedWords,
+  type NeedRoute,
+  type Routed,
 } from "./guided.ts";
 import { GUIDED_EN } from "./i18n/guided-en.ts";
 import { GUIDED_FR } from "./i18n/guided-fr.ts";
@@ -59,9 +72,21 @@ test("the tally lists only what happened, in a fixed order", () => {
   assert.deepEqual(tallyItems({ stale: 1, applied: 2, rejected: 0, skipped: 3 }), [
     { outcome: "applied", n: 2 },
     { outcome: "skipped", n: 3 },
-    { outcome: "stale", n: 1 },
   ]);
   assert.deepEqual(tallyItems({}), []);
+});
+
+test("« Vos décisions » counts only the PO's: a card passed over is said apart, a replaced one not at all", () => {
+  // the analysis changed under a card, or another person took its feedback: code passed it, the PO decided nothing
+  assert.deepEqual(tallyItems({ stale: 2 }), []);
+  assert.deepEqual(passedItems({ stale: 2 }), [{ outcome: "stale", n: 2 }]);
+  // René's card replaced the session's, and the PO validated his: one click, one decision (not « 1 remplacée » beside)
+  assert.deepEqual(tallyItems({ applied: 1, replaced: 1 }), [{ outcome: "applied", n: 1 }]);
+  assert.deepEqual(passedItems({ applied: 1, replaced: 1 }), []);
+  // « déjà faite par vous »: the PO made the change on a page, their decision
+  assert.deepEqual(tallyItems({ done: 1 }), [{ outcome: "done", n: 1 }]);
+  assert.equal(FR.passedLabel, "Sans votre décision");
+  assert.equal(EN.passedLabel, "Without your decision");
 });
 
 test("only a quiet pause resumes by itself, and never once the PO asked to stop", () => {
@@ -126,12 +151,11 @@ test("a finished entry, or a refusal with no session, offers nothing", () => {
 
 // ── Rev 2 layer 4a: the tally, the card's answers, René's question ──────────────────────────────────
 
-test("the tally lists « plus tard », « sans suite » and « remplacée » after the outcomes before them", () => {
+test("the tally lists « plus tard » and « sans suite » after the outcomes before them", () => {
   assert.deepEqual(tallyItems({ excluded: 1, applied: 1, replaced: 2, later: 3 }), [
     { outcome: "applied", n: 1 },
     { outcome: "later", n: 3 },
     { outcome: "excluded", n: 1 },
-    { outcome: "replaced", n: 2 },
   ]);
   assert.equal(FR.tally.later(1), "1 gardé pour plus tard");
   assert.equal(FR.tally.later(2), "2 gardés pour plus tard");
@@ -550,4 +574,124 @@ test("a refused need edit says so; a named refusal with no key says « ce retour
 
 test("an edited need of a new request names which need (`need`)", () => {
   assert.equal(saidOf({ action: "edit_need", statement: "Exporter", need: 42 }, FR), "Modifier le besoin : « Exporter »");
+});
+
+test("the chat is sent the skill's command on the feedback the PO asked for (the feed's « Analyser », the panel)", () => {
+  assert.equal(analyseCommand("FB-501"), "/analyser FB-501");
+  assert.equal(analyseCommand("FB-501 FB-502"), "/analyser FB-501 FB-502");
+});
+
+test("« Modifier le besoin » is said in the thread: the edit taken into account, in both locales (René logic 2)", () => {
+  const edited = told({ need_edited: true, took: [] }, { move: "edit_need" });
+  assert.deepEqual(said(edited), ["J'ai pris en compte votre modification du besoin : je vous propose à nouveau où il va."]);
+  assert.deepEqual(said(edited, EN), ["I have taken your edit of the need into account: here is where I propose it goes now."]);
+  // an entry written before the line: nothing said, as before
+  assert.deepEqual(said(told({ took: [] }, { move: "edit_need" })), []);
+});
+
+test("« Réanalyser » names the card it re-proposed in place of; the earlier card follows it (René logic 2)", () => {
+  const first = told({}, {}, { proposal_id: 11 });
+  const again = told({ rereading: 4, reread_card: 11 }, { move: "reread" }, { proposal_id: 12 });
+  const twice = told({ rereading: 4, reread_card: 12 }, { move: "reread" }, { proposal_id: 13 });
+  assert.equal(rereadCard(again), 11);
+  assert.equal(rereadCard(first), null);
+  assert.equal(rereadCard(told({ rereading: 4, reread_card: 11 }, { move: "reread", refused: "busy" })), null);
+  const replaced = new Map([
+    [11, again],
+    [12, twice],
+  ]);
+  // the first card shows the newest proposal of the reread chain, with that step's view (its buttons, its bar)
+  assert.equal(replacedCard(first, replaced), twice);
+  assert.equal(replacedCard(again, replaced), twice);
+  assert.equal(replacedCard(told({}, {}, { proposal_id: 99 }), replaced).view?.proposal_id, 99);
+  // a reread that failed keeps the same card: no loop
+  const failed = told({ rereading: 4, reread_card: 11 }, { move: "reread" }, { proposal_id: 11 });
+  assert.equal(replacedCard(first, new Map([[11, failed]])), failed);
+});
+
+// ── The two-step analysis (ADR-127, board 5) ─────────────────────────────────────────────────────────
+
+const routed = (n: number, to: Routed["to"], request: number | null, done = true): Routed => ({
+  need: 100 + n,
+  n,
+  to,
+  request,
+  opened: to === "new",
+  by: "rene",
+  done,
+});
+
+test("the end line says each need, the placed ones first, then those that wait (board 5)", () => {
+  const all = [routed(1, "request", 306), routed(2, "later", null), routed(3, "new", 372)];
+  const told = { told: "routes_validated" as const, feedback_id: 931, routed: all };
+  assert.deepEqual(stageLines(told, FR), [
+    "C'est fait : le besoin 1 rejoint REQ-306, le besoin 3 ouvre REQ-372, le besoin 2 attend.",
+  ]);
+  assert.deepEqual(stageLines(told, EN), ["Done: need 1 joins REQ-306, need 3 opens REQ-372, need 2 waits."]);
+  assert.deepEqual(endParts([routed(1, "request", 306, false)], FR), [
+    "le besoin 1 avait changé entre-temps : rien n'est appliqué",
+  ]);
+  assert.deepEqual(routedCounts(all), { placed: 2, later: 1, excluded: 0, answered: 0, stale: 0 });
+});
+
+test("a need the documentation answers: « reste sans demande : déjà possible », last; nothing written says so", () => {
+  const answered = { ...routed(2, "answered", null), resolution: "exists" as const };
+  const all = [routed(1, "request", 306), answered];
+  assert.deepEqual(stageLines({ told: "routes_validated", feedback_id: 931, routed: all }, FR), [
+    "C'est fait : le besoin 1 rejoint REQ-306, le besoin 2 reste sans demande : déjà possible.",
+  ]);
+  const shipped = { ...routed(1, "answered", null), resolution: "shipped" as const };
+  assert.deepEqual(stageLines({ told: "routes_validated", feedback_id: 931, routed: [shipped] }, FR), [
+    "Rien à ranger : le besoin 1 reste sans demande : déjà livré.",
+  ]);
+  assert.deepEqual(stageLines({ told: "routes_validated", feedback_id: 931, routed: [shipped] }, EN), [
+    "Nothing to place: need 1 stays without a request: already shipped.",
+  ]);
+  assert.equal(routeWhere({ to: "answered", request: null, kind: null, resolution: "exists" }, FR), "déjà possible");
+  assert.deepEqual(routedCounts(all), { placed: 1, later: 0, excluded: 0, answered: 1, stale: 0 });
+});
+
+test("step 2 with nothing left to route: every need was placed on a page while step 1 waited", () => {
+  assert.deepEqual(stageLines({ told: "settled_meanwhile", feedback_id: 931 }, FR), [
+    "Plus rien à ranger pour FB-931 : ses besoins ont été rangés entre-temps.",
+  ]);
+});
+
+test("a need's change is told back by code, its number as the card shows it", () => {
+  const noted = (operation: string, extra: object = {}) =>
+    stageLines({ told: "noted", feedback_id: 931, operation, n: 2, ...extra }, FR, { known_limit: "Limite connue" });
+  assert.deepEqual(noted("edit_need", { after: "Exporter le Gantt" }), ["Noté : vous avez reformulé le besoin 2."]);
+  assert.deepEqual(noted("edit_need", { after: "bug" }), ["Noté : le besoin 2 est maintenant un bug."]);
+  assert.deepEqual(noted("delete_need"), ["Besoin 2 retiré."]);
+  assert.deepEqual(noted("judge_need", { after: "known_limit" }), ["Noté : vous jugez le besoin 2 « Limite connue »."]);
+  assert.deepEqual(noted("release", { choice: "later" }), [
+    "Besoin 2 : plus tard, selon vous. Il revient avec les besoins à traiter de FB-931.",
+  ]);
+});
+
+test("the PO's route is kept beside René's, and said as theirs", () => {
+  const route: NeedRoute = {
+    need: 7,
+    n: 3,
+    near: 290,
+    suggested: { to: "request", request: 290, kind: null, title: null, draft: null, theme: null, why: null },
+    chosen: { to: "new", request: null, kind: "feature", title: "Export PDF", draft: null, theme: null, why: null },
+    why: null,
+  };
+  assert.equal(finalRoute(route).to, "new");
+  const told = { told: "routed_one" as const, feedback_id: 931, route: { n: 3, to: "new" as const, request: null, kind: "feature" as const, title: "Export PDF", by_rene: false } };
+  assert.deepEqual(stageLines(told, FR), [
+    "Besoin 3 : une nouvelle demande, selon vous. Je propose le titre « Export PDF » ; il se modifie dans le panneau.",
+  ]);
+});
+
+test("a step's card shows while its step waits; between two feedback, « Retour suivant » takes the next", () => {
+  const needs: GuidedStep = { move: "open", refused: null, detail: null, view: view({ proposal_id: null, stage: "needs" }) };
+  assert.deepEqual(stageCard(needs), { kind: "needs", feedbackId: 1 });
+  assert.deepEqual(stepButtons(needs, view({ proposal_id: null, stage: "needs" })), { decide: false, aside: [] });
+  const paused = view({ status: "paused", proposal_id: null, pause: { reason: "between", detail: null }, next_feedback: 2 });
+  const between: GuidedStep = { move: "validate", refused: null, detail: null, view: paused };
+  assert.equal(stageCard(between), null);
+  assert.deepEqual(betweenOf(between, paused), { next: 2 });
+  assert.deepEqual(stateLines(between, FR), []);
 });

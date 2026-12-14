@@ -28,6 +28,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.analysis.graphs import pipeline as analysis
+from app.analysis.guided import graph as guided
 from app.analysis.need_reader import kind_rows
 from app.assistant.graph.build import GRAPH as ASSISTANT_GRAPH
 from app.bench.sets import generate as questiongen
@@ -55,12 +56,12 @@ GRAPHS: Mapping[str, tuple[CompiledStateGraph[Any, Any, Any, Any], str]] = {
     "analyze": (
         analysis.GRAPH,
         "Read each new feedback's needs with the model, ground them in the wiki, write them as requests "
-        "matched to the backlog, then group the requests into themes the model names (analysis v2).",
+        "matched to the backlog, then group the requests into themes the model names.",
     ),
     "prioritize": (
         prioritize.GRAPH,
         "Judge each new or changed feature's Impact with the model, score RICE in code, propose a MoSCoW "
-        "ceiling, rank and place by capacity in code, explain the features in the horizon (TV.1).",
+        "ceiling, rank and place by capacity in code, explain the features in the horizon.",
     ),
     "stories": (
         story.GRAPH,
@@ -69,7 +70,7 @@ GRAPHS: Mapping[str, tuple[CompiledStateGraph[Any, Any, Any, Any], str]] = {
     "draft_stories": (
         story_batch.GRAPH,
         "Draft the top N features of the plan, one `stories` thread each, waiting for the PO; code selects "
-        "and skips (bug, story, backlog, rejected, in flight). No model call of its own.",
+        "and skips (bug, story, backlog, set aside, in flight). No model call of its own.",
     ),
     "assistant": (
         ASSISTANT_GRAPH,
@@ -95,6 +96,13 @@ GRAPHS: Mapping[str, tuple[CompiledStateGraph[Any, Any, Any, Any], str]] = {
         bug_sheet.GRAPH,
         "Draft a bug's sheet from its reporters' exact words, pause for the PO's review, and send it to "
         "Plane only on the PO's click.",
+    ),
+    # Rev 2 (ADR-113, ADR-127): the PO's guided analysis, one feedback at a time in two steps (its needs,
+    # then where each goes), listed so its model steps' prompts are named in the console's call log.
+    guided.GRAPH_NAME: (
+        guided.GRAPH,
+        "The PO's guided analysis: each feedback read and grounded, its needs settled, then a route for each "
+        "need chosen by code and explained by René, each step waiting for the PO.",
     ),
 }
 MAX_RUNS = 200
@@ -180,7 +188,7 @@ class DataView(BaseModel):
     by_kind: dict[str, int]  # processed feedback, each under every kind it carries (v2: Flux's split)
     in_themes: int  # distinct feedback linked to a theme
     themes: list[ThemeView]  # largest first
-    needs: int = 0  # analysis v2: needs read
+    needs: int = 0  # the analysis: needs read
     needs_by_resolution: dict[str, int] = {}  # what grounding found; "ungrounded": not checked yet
 
 

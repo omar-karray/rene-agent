@@ -26,9 +26,9 @@ listed apart, ADR-114), a theme lists its requests, a need says whether it waits
 **Writes.** A small closed vocabulary the store executes in order (`SetOwn`, `Keep`, `SetTheme`, `SetNeeds`,
 `DeleteRequest`, `InsertRequest`, `SetPriority`), JSON both ways, so an inverse is a list of writes too. Rev 2
 adds the writes its operations need (`REV2_WRITES`): a feedback out of the analysis and back, a theme put back
-whole or deleted, a need's own facts (the PO's sentence, its kind, its quotes; put back whole or deleted), a
-feedback's reading frozen, a bug's facts, a request's kind, and soft-deleted stories linked back to a request
-whose delete is undone. The store executes every one (`changes.store`).
+whole or deleted, a need's own facts (the PO's sentence, its kind, its quotes, their verdict; put back whole
+or deleted), a feedback's reading frozen, a bug's facts, a request's kind, and soft-deleted stories linked
+back to a request whose delete is undone. The store executes every one (`changes.store`).
 `Keep` marks a row the PO shaped: « Reset analysis » keeps it (ADR-065). The mark is sticky: an undo restores
 the row, never the mark, since another of the PO's changes may rest on it; a reset that forgets the PO's
 decisions clears it. `FreezeReading` is the same for a feedback whose needs the PO corrected (ADR-118): the
@@ -61,11 +61,13 @@ from app.domain.keys import format_key, parse_key
 from app.domain.vocabulary import (
     BUG_STATUSES,
     NEED_KINDS,
+    RESOLUTIONS,
     SEVERITIES,
     BugStatus,
     NeedAside,
     NeedKind,
     NeedOrigin,
+    Resolution,
     Severity,
 )
 from app.prioritization.overrides.model import Override
@@ -170,7 +172,8 @@ UndoRefusal = Literal["not_undoable", "already_undone", "target_gone", "changed_
 # customer's exact words (`not_verbatim`, LN); a need in no request cannot be released from one
 # (`not_placed`, L4.6); a change to what already holds (`unchanged`: a feedback already out or in, a need
 # already so worded, a bug already at that status or severity, a request already of that kind); a need merged
-# into itself (`same_need`); a bug's own action on a feature request (`not_bug`, LB).
+# into itself (`same_need`); a bug's own action on a feature request (`not_bug`, LB); a verdict that asks for
+# no request on a need a request holds (`placed`, `judge_need`, ADR-127: the PO takes it out first).
 Refusal = Literal[
     "same_request",
     "same_theme",
@@ -187,6 +190,7 @@ Refusal = Literal[
     "unchanged",
     "same_need",
     "not_bug",
+    "placed",
 ]
 REFUSALS: tuple[Refusal, ...] = get_args(Refusal)
 
@@ -622,6 +626,15 @@ class SetNeedKind:
 
 
 @dataclass(frozen=True)
+class SetNeedResolution:
+    """The PO's verdict on a need over grounding's (`judge_need`; None: not judged). Grounding's reason and
+    cited sections stay where they are: the log says the verdict is the PO's."""
+
+    need_id: int
+    resolution: Resolution | None
+
+
+@dataclass(frozen=True)
 class SetNeedQuotes:
     """A need's quotes, each one verbatim in its feedback (checked by the operation): a split or a merge."""
 
@@ -684,6 +697,7 @@ Write = (
     | SetBugStatus
     | SetSeverity
     | LinkStories
+    | SetNeedResolution
 )
 # The writes rev 2 adds (see the docstring).
 REV2_WRITES: tuple[type[Write], ...] = (
@@ -700,6 +714,7 @@ REV2_WRITES: tuple[type[Write], ...] = (
     SetBugStatus,
     SetSeverity,
     LinkStories,
+    SetNeedResolution,
 )
 
 
@@ -746,6 +761,8 @@ def write_json(write: Write) -> dict[str, Any]:
             return {"op": "severity", "request": request_id, "severity": severity, "note": note}
         case LinkStories(story_ids, request_id):
             return {"op": "link_stories", "ids": list(story_ids), "request": request_id}
+        case SetNeedResolution(need_id, resolution):
+            return {"op": "need_resolution", "need": need_id, "resolution": resolution}
 
 
 def write_of(data: Mapping[str, Any]) -> Write:
@@ -795,6 +812,8 @@ def _rev2_write_of(op: str, data: Mapping[str, Any]) -> Write:
         return SetSeverity(int(data["request"]), _maybe(data["severity"], SEVERITIES), data["note"])
     if op == "link_stories":
         return LinkStories(tuple(int(i) for i in data["ids"]), int(data["request"]))
+    if op == "need_resolution":
+        return SetNeedResolution(int(data["need"]), _maybe(data["resolution"], RESOLUTIONS))
     raise ValueError(f"unknown write {op!r}")
 
 

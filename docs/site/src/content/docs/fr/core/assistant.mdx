@@ -11,7 +11,7 @@ Cette page décrit le graphe `assistant` qui fait tourner le chat de René : ce 
 
 <SystemFilm chapter="assistant" />
 
-Un **tour** est un message de la PO et la réponse de René. Un **fil** est une conversation, sauvegardée par points de reprise dans Postgres sous `chat-<uuid>`.
+Un **tour** est un message de la PO et la réponse de René. Un **fil** est une conversation, sauvegardée par points de reprise dans Postgres sous `chat-<uuid>`, et appartient à la personne connectée.
 
 ## Le graphe d'un tour
 
@@ -22,7 +22,7 @@ Le chat est une petite boucle écrite à la main plutôt qu'un agent prêt à l'
 ```mermaid
 flowchart TD
   accTitle: Le graphe de l'assistant
-  accDescr: Prepare s'exécute en premier. Une étape de l'analyse guidée va vers guide, un numéro seul qui désigne plusieurs objets va vers clarify ; le code répond dans les deux cas, sans appel au modèle. Sinon read_intent lit ce que veut la PO, par les règles du code ou un appel au modèle. Une simulation ou une question sur la documentation de René passe par l'appel du code dans le nœud tools, puis va droit à la réponse. Une modification, une question, ou une lecture qui ne tient pas va vers l'agent, qui choisit un outil par tour, au plus 4 tours, avant la réponse, que le code vérifie.
+  accDescr: Prepare s'exécute en premier. Une étape de l'analyse guidée va vers guide, un numéro seul qui désigne plusieurs objets va vers clarify ; le code répond dans les deux cas, sans appel au modèle. Sinon read_intent lit ce que veut la PO, par les règles du code ou un appel au modèle. Une simulation ou une question sur la documentation de René passe par l'appel du code dans le nœud tools, puis va droit à la réponse. Une lecture qui ouvre une étape guidée va vers guide, et l'accusé de réception d'une carte décidée va droit à la réponse. Une modification, une question, ou une lecture qui ne tient pas va vers l'agent, qui choisit un outil par tour, au plus 4 tours, avant la réponse, que le code vérifie.
   prepare[prepare<br/>code]
   guide[guide<br/>code]
   clarify[clarify<br/>code]
@@ -35,6 +35,8 @@ flowchart TD
   prepare --> intent
   intent -- simulation, doc de René --> tools
   intent -- modification, question --> agent
+  intent -- une étape guidée --> guide
+  intent -- un accusé de réception --> answer
   agent --> tools
   tools -- appel de l'agent --> agent
   tools -- appel du code --> answer
@@ -49,7 +51,7 @@ flowchart TD
 - **`prepare`** (code) fait tout ce qui précède le premier appel au modèle. Il ajoute le message de la PO et des notes de confiance (la page, la sélection, l'état de chaque story du fil, les propositions du fil), règle par le code un numéro seul comme « #382 », démarre la compétence qu'une commande nomme, résout ce que désignent les mots de la PO et récupère ces objets (3 au plus), et indique au modèle ce qui s'est passé depuis le dernier message de la PO.
 - **`guide`** (code) exécute une étape de l'analyse guidée sans appel au modèle.
 - **`clarify`** (code) demande quel objet un numéro seul désigne quand il en désigne plusieurs.
-- **`read_intent`** (code, sinon un appel au modèle) lit ce que veut la PO avant tout outil ; voir [Lire l'intention](#lire-lintention). Il envoie le tour vers l'appel du code dans `tools` (une simulation, une question sur la documentation de René) ou vers `agent`.
+- **`read_intent`** (code, sinon un appel au modèle) lit ce que veut la PO avant tout outil ; voir [Lire l'intention](#lire-lintention). Il envoie le tour vers l'appel du code dans `tools` (une simulation, une question sur la documentation de René), vers `guide` (une lecture qui ouvre l'analyse guidée), vers `answer` (l'accusé de réception d'une carte décidée) ou vers `agent`.
 - **`agent`** (modèle) choisit un outil par appel d'outil natif. Ses arguments sont validés par le code ; un appel invalide a une nouvelle tentative, avec l'erreur pour réponse. Un tour compte au plus 4 tours d'outils et un nombre borné d'appels au modèle dans les tours d'outils.
 - **`tools`** (code) exécute l'outil et enveloppe son résultat comme donnée délimitée dans `<donnees_outil>`. La même lecture faite deux fois dans un tour renvoie une courte note au lieu d'une seconde copie. Après l'appel de l'agent, il revient à `agent` ; après l'appel du code, il passe à `answer`, ou revient à `agent` quand l'outil a refusé l'appel.
 - **`answer`** (modèle) écrit une réponse structurée : le texte d'abord, pour qu'il s'affiche en premier, puis les références qu'il cite sous forme de clés.
@@ -58,30 +60,37 @@ Les noms de nœuds font partie de chaque point de reprise stocké : ils ne chang
 
 ## Lire l'intention
 
-Avant tout outil, `read_intent` décide de ce que demande le message de la PO. Il y a quatre intentions, une liste fermée :
+Avant tout outil, `read_intent` décide de ce que demande le message de la PO. Il y a cinq intentions, une liste fermée (`api/app/assistant/intent.py`) :
 
 | Intention | La PO | Chemin |
 |---|---|---|
-| `what_if` | suppose un changement du plan pour en voir l'effet : « que donnerait REQ-127 en Must ? » | Le code appelle `simulate_ranking` avec le changement lu, puis la réponse est écrite à partir de son résultat |
+| `what_if` | suppose un changement du plan pour en voir l'effet : « que donnerait `REQ-<n>` en Must ? » | Le code appelle `simulate_ranking` avec le changement lu, puis la réponse est écrite à partir de son résultat |
 | `docs` | demande comment marche René lui-même : son application, sa console, sa documentation | Le code appelle `search` sur cette documentation avec son message, puis la réponse |
-| `change` | demande un vrai changement : « passe REQ-127 en Must » | La boucle de l'agent, avec une note qui dit de le proposer (`propose_priority`, `propose_rename`) quand `ASSISTANT_WRITES` est activé, ou que René ne peut pas le proposer ici |
-| `question` | demande autre chose | La boucle de l'agent, avec tous les outils de lecture |
+| `change` | demande un vrai changement : « passe `REQ-<n>` en Must » | La boucle de l'agent, avec les outils d'écriture ; la lecture nomme aussi l'**action** (ci-dessous) |
+| `question` | demande autre chose | La boucle de l'agent, avec les outils de lecture. Une question dont la réponse est le classement ou le tri des bugs le dit (`about`), et le code lit d'abord cette liste, en préchargement |
+| `acknowledge` | accuse seulement réception : « ok », « merci », « c'est fait » | Juste après qu'une carte de cette conversation a été décidée, le code la confirme à partir du journal des changements, sans appel au modèle ni outil. Sans carte décidée, la boucle de l'agent répond comme pour une question |
 
-**Le code lit d'abord.** Quand une seule des règles du code lit le message (une supposition, la documentation de René, un calcul demandé) et, pour une simulation, que le message dit un seul changement, une seule fois (une catégorie MoSCoW ou un Effort en points pour la seule demande qu'elle a nommée, ou un horizon en sprints), l'intention est lue sans appel au modèle.
+Un message qui accuse réception et demande aussi quelque chose est l'autre intention : « ok mais renomme aussi `TH-<n>` » est un changement.
 
-**Sinon, un appel au modèle.** Le modèle du tour, chez le même fournisseur, lit le message avec le prompt `read_intent.md` et répond dans un schéma fixe : l'intention, une confiance (`high`, `medium`, `low`) et, pour une simulation, les arguments de `simulate_ranking` lui-même, si bien que la lecture ne peut rien contenir que l'outil n'accepte pas. La réponse est validée, avec une nouvelle tentative qui renvoie l'erreur ; sur l'API Mistral, l'appel est pseudonymisé comme tous les autres.
+**Le code lit d'abord.** Quand une des règles du code lit le message seul, aucun modèle n'est appelé ; pour une simulation, seulement quand le code lit aussi son unique changement. Trois lectures propres au code passent avant les règles : un « oui » ou un « non » saisi qui a décidé une carte de cette conversation est un accusé de réception ; une commande de compétence suivie seulement de clés (« /organiser `REQ-<n>` ») nomme des objets, pas un changement, donc une question ; et un « oui » juste après une telle commande accepte ce que René a proposé, ce qui est un changement.
 
-**Ce qu'il lit.** Seulement ce que la PO a écrit ou ce que le code a écrit : son message, son message précédent, sa page et sa sélection sous forme de clés, et les clés que le code a résolues à partir de ses mots et du sujet de la conversation. Jamais le résultat d'un outil, jamais un titre : un texte client ne peut pas changer le chemin.
+**Sinon, un appel au modèle.** Le modèle du tour, chez le même fournisseur, lit le message avec le prompt `read_intent.md` et répond dans un schéma fixe : l'intention, une confiance (`high`, `medium`, `low`), pour une simulation les arguments de `simulate_ranking` lui-même, pour une question ce dont elle parle (`about`), et pour un changement son action. La réponse est validée avec une nouvelle tentative qui renvoie l'erreur ; chez un fournisseur cloud, l'appel est masqué comme tous les autres.
 
-**Le code décide du chemin.** Une simulation passe par l'appel du code seulement quand la lecture tient : la confiance n'est pas `low`, un changement est lu, chaque demande qu'il change est une demande qu'elle a nommée, désignée, sélectionnée ou dont elle parle, et cette demande existe. La documentation de René passe par l'appel du code quand `search` est lié. Tout le reste va à la boucle de l'agent, la raison conservée ; la PO ne voit jamais d'erreur. Un numéro seul qui désigne plusieurs objets reçoit toujours d'abord la question de `clarify`, avant toute lecture.
+**Ce qu'il lit.** Seulement ce que la PO a écrit ou ce que le code a écrit : le message, le message précédent, la page et la sélection sous forme de clés, les clés que le code a résolues à partir des mots et du sujet de la conversation, et les cartes de cette conversation que la PO a décidées depuis le dernier message. Jamais le résultat d'un outil, jamais un titre : un texte client ne peut pas changer le chemin.
 
-L'appel du code s'exécute dans le nœud `tools` comme tout appel : sa pastille est marquée comme faite par le code, son résultat est lu et cité de la même façon, et il ne prend aucun des tours de l'agent. La réponse est vérifiée comme à chaque tour : les chiffres d'une simulation sont ceux de la simulation. Quand l'outil refuse l'appel (un bug, une demande hors du plan, un changement qui ne change rien), le tour revient à la boucle de l'agent.
+**Le code décide du chemin.** Une simulation passe par l'appel du code seulement quand la lecture tient : la confiance n'est pas `low`, un changement est lu, chaque demande qu'il change est une demande que la PO a nommée, désignée, sélectionnée ou dont elle parle, et cette demande existe. La documentation de René passe par l'appel du code quand `search` est lié. Tout le reste va à la boucle de l'agent, la raison conservée ; la PO ne voit jamais d'erreur. Un numéro seul qui désigne plusieurs objets reçoit d'abord la question de `clarify`.
 
-La lecture est visible à trois endroits : un événement `intent` en direct, `stats.intent` sur le run du tour, et la ligne « Intent read first » de la trace d'une réponse dans l'atelier de la console. Le réglage `ASSISTANT_INTENT` active l'étape (par défaut) ou la désactive ; désactivée, avec le jeu nommé de treize outils (qui n'a pas `simulate_ranking`), et dans une compétence que la PO a démarrée, le tour va de `prepare` directement à `agent`, comme avant. `make eval-intent PROVIDER=local|mistral` mesure la lecture sur 40 messages étiquetés : l'intention par type, les arguments de la simulation, le chemin, la part des lectures qui retombent sur l'agent, et les secondes par lecture du modèle.
+### Actions et compétences
 
-## Jeux d'outils
+Pour un `change`, la lecture nomme une **action** dans une liste fermée en mots du produit (`api/app/assistant/actions.py`) : `analyse`, `reanalyse`, `create_request`, `exclude`, `include`, `merge`, `move`, `rename`, `delete_request`, `create_theme`, `merge_theme`, `delete_theme`, `cleanup`, `draft_story`, `edit_story`, `set_aside_story`, `delete_story`, ou `unclear` pour tout autre changement ou un changement dont l'action ne peut être dite. Le code vérifie l'action au regard des objets que la PO a nommés : elle n'est gardée que si chaque objet nommé est d'un type sur lequel l'action agit, et `analyse REQ-<n>` ne peut pas être une analyse, puisque René lit des retours, pas des demandes. L'action charge alors la compétence qui la fait, et pour une analyse le code ouvre lui-même la session guidée (voir Compétences plus bas).
 
-Les outils de lecture du jeu par défaut sont généraux : chacun prend un type, si bien qu'un seul outil couvre tous les objets.
+La lecture est visible à trois endroits : un événement `intent` en direct, `stats.intent` sur le run du tour, et la ligne « Intent read first » de la trace d'une réponse dans la console. Le réglage `ASSISTANT_INTENT` active l'étape (par défaut) ou la désactive ; désactivée, le tour va de `prepare` directement à `agent`. `make eval-intent` mesure la lecture sur 78 messages étiquetés et `make eval-phrasing` sur 74 reformulations ; voir [Qualité et évaluations](/fr/core/quality/).
+
+## Liaison des outils et jeu d'outils
+
+Un tour lie les outils que son intention exige, lue dans la réponse typée de l'intention et jamais dans les mots de la PO (`api/app/assistant/graph/binding.py`) : une `question` ou un `acknowledge` lie les outils de lecture ; un `change`, un `what_if` et `docs` lient les outils de lecture et les outils d'écriture ; une lecture qui ne tient pas, ou l'absence de lecture, lie tout pour que la PO ne soit jamais coincée. Le prompt d'une question laisse donc de côté les schémas des outils d'écriture. Un changement lu à tort comme une question ne reçoit aucun outil d'écriture : René dit qu'il peut le proposer si la PO le demande, et la vérification de la réponse refuse tout changement annoncé qu'aucun outil n'a fait.
+
+Il y a un seul jeu d'outils. Les outils de lecture sont généraux : chacun prend un type, si bien qu'un seul outil couvre tous les objets.
 
 | Outil | Lit |
 |---|---|
@@ -92,29 +101,46 @@ Les outils de lecture du jeu par défaut sont généraux : chacun prend un type,
 | `get_method` | La méthode telle que le code l'applique : règles, formules, seuils, avec un exemple chiffré |
 | `get_activity` | Ce qui a changé depuis la dernière visite d'une conversation |
 | `simulate_ranking` | Un scénario « et si » sur le plan, calculé par le code, jamais enregistré |
-| `draft_story` | Démarre le graphe des stories, uniquement quand le propre message de la PO demande une story, au plus une fois par tour |
+| `draft_story` | Démarre le graphe des stories, uniquement quand le propre message de la PO demande une story, au plus une fois par tour ; un brouillon déjà en attente revient avec la proposition d'un autre |
 
-Trois outils de plus écrivent une proposition et rien d'autre : `propose_rename` et `propose_priority`, liés seulement quand le réglage `ASSISTANT_WRITES` est activé, et `propose_merge`, `propose_move` et `propose_delete`, liés seulement dans la compétence d'organisation. Le réglage `ASSISTANT_TOOLS` choisit entre ce jeu par défaut et un jeu nommé de treize outils ; les outils d'écriture sont les mêmes dans les deux.
+Les **outils d'écriture** écrivent chacun une proposition et rien d'autre, et ne sont liés que si le réglage `ASSISTANT_WRITES` est activé (`api/app/assistant/tools/writes/tools.py`). Ceux **de base** sont liés à chaque tour : `propose_rename`, `propose_priority`, `propose_place`, `propose_create` et `propose_feedback_change`. Une **compétence** ajoute les siens : `propose_merge`, `propose_move`, `propose_delete`, `propose_theme`, `propose_need_change` et `propose_bug_change` (organisation), `propose_story_edit`, `propose_story_set_aside`, `propose_story_delete` et `draft_bug_sheet` (stories).
 
-Il n'y a **aucun outil Plane**. Une story n'atteint Plane que par la pause du graphe des stories.
+Il n'y a **aucun outil Plane**. Une story ou une fiche de bug n'atteint Plane que par la pause de son graphe, au clic de la PO.
 
 Les outils qui lisent du texte client ou des pages publiées comptent comme non fiables pour deux garde-fous : le focus ne bouge que sur ce qu'un appel a choisi avant qu'aucun texte client soit lu, et une écriture ne peut nommer qu'un objet que la PO a nommé, qu'elle avait à l'écran ou qu'elle a vu dans la conversation avant qu'un tel texte soit lu.
 
 ## Compétences
 
-Une **compétence** est une méthode guidée que la PO démarre, jamais le modèle. Chaque compétence est un dossier sous `api/app/assistant/skills/` avec un `SKILL.md` : un en-tête (nom, titre français, description d'une ligne, version, liste d'au plus 7 outils) et un corps écrit en français qui décrit la méthode.
+Une **compétence** est une méthode guidée avec ses propres outils et ses propres instructions. Chaque compétence est un dossier sous `api/app/assistant/skills/` avec un `SKILL.md` : un en-tête (nom, titre français, description, version, ses outils, `loads_on`, `ends_on`) et un corps écrit en français qui décrit la méthode. Une compétence liste 16 outils au plus en tout et en ajoute 7 au plus à elle seule au jeu de base.
 
-| Compétence | Commande | Ce qu'elle fait |
+| Compétence | Titre | Ce qu'elle fait |
 |---|---|---|
-| `analyser` | `/analyser` | Le code conduit l'analyse guidée ; René répond aux questions de la PO entre deux décisions avec des outils de lecture |
-| `organiser` | `/organiser` | René propose un changement à la fois sur les demandes, chacun décidé sur sa carte |
-| `point` | `/point` | René indique ce qui a changé depuis la dernière visite de la PO et ce qui l'attend, chaque chiffre venant d'un outil |
+| `analyser` | « Analyser les retours » | Le code conduit l'analyse guidée ; René répond aux questions de la PO entre deux décisions avec des outils de lecture |
+| `organiser` | « Organiser les demandes » | René propose un changement à la fois sur les demandes, les thèmes, les besoins et les bugs, chacun décidé sur sa carte ; aussi le ménage du backlog |
+| `point` | « Point du jour » | René indique ce qui a changé depuis la dernière visite de la PO et ce qui l'attend, bugs d'abord, chaque chiffre venant d'un outil |
+| `story` | « Rédiger les stories » | René rédige la story d'une demande, ou la fiche d'un bug, puis propose des cartes pour la modifier, la laisser de côté ou la supprimer |
 
-**Divulgation progressive.** Le prompt système liste le titre et la description de chaque compétence. Quand la PO en démarre une, par une commande dans son message ou un bouton (`POST /assistant/threads/{id}/skill`), le code enregistre son nom dans le focus du fil, charge son corps dans le prompt système et restreint les outils liés à sa liste. « Quitter » (`DELETE …/skill`) l'efface. Le modèle ne démarre, ne suggère ni ne quitte jamais une compétence : un texte client est donc incapable d'en démarrer une.
+**Divulgation progressive.** Le prompt système liste le titre et la description de chaque compétence. Une compétence se charge de deux façons : la PO la démarre par une commande (`/analyser`, `/organiser`, `/point`, `/story`) ou par l'API (`POST /assistant/threads/{id}/skill`), ou **le code la charge sur une action claire** lue par le routeur (`api/app/assistant/skills/switch.py`) : chaque compétence déclare les actions qui la chargent (`loads_on`), et exactement une compétence doit correspondre, sinon aucune ne se charge. Une compétence se termine sur un événement qu'elle déclare (`ends_on` : l'analyse arrêtée, une story envoyée, laissée de côté ou supprimée), sauf si le message suivant nomme un objet sur lequel elle agit ; « Quitter » (`DELETE …/skill`) la quitte. Il n'y a pas d'épinglage et aucune compétence ne refuse une demande : quelle que soit la compétence active, René propose ce qu'on lui demande. Un changement de compétence est un événement `skill` sur le flux du tour, si bien que la pastille du composeur le suit, et le chat n'écrit aucune ligne pour lui. Le modèle ne démarre, ne suggère ni ne quitte jamais une compétence : un texte client est donc incapable d'en démarrer une.
 
 ## Propositions et graphe des modifications
 
-Quand un outil d'écriture est lié et que la PO a demandé le changement, l'outil écrit une ligne `change_proposal` et rien d'autre. Le graphe `changes` de cette proposition s'arrête à un `interrupt()`, et seule la décision de la PO l'applique : les boutons de la carte (`POST /proposals/{id}/decision`) ou un « oui » ou un « non » saisi que le code lit. Le modèle n'applique jamais rien. Le code indique au modèle où en est chaque proposition récente, sous forme de notes de confiance. Voir [Changements et annulation](/fr/core/changes/).
+Quand un outil d'écriture est lié et que la PO a demandé le changement, l'outil écrit une ligne `change_proposal` et rien d'autre. Le graphe `changes` de cette proposition s'arrête à un `interrupt()`, et seule la décision de la PO l'applique : les boutons de la carte (`POST /proposals/{id}/decision`) ou un « oui » ou un « non » saisi que le code lit. Le modèle n'applique jamais rien. Le code indique au modèle où en est chaque proposition récente, sous forme de notes de confiance. Voir [Modifications et annulation](/fr/core/changes/).
+
+Un tour dont les outils ont fait une carte commence par la phrase propre au code (« Je vous propose de renommer le thème `TH-<n>` « … » en « … ». »), envoyée en direct avant que le modèle écrive ; le modèle dit seulement pourquoi, après elle, et son texte ne peut ni nier la carte ni la proposer de nouveau. Refusé deux fois, le texte du modèle est abandonné et la PO lit la seule phrase du code : la carte est la confirmation.
+
+Une story ou une fiche de bug rédigée depuis le chat revient sous la forme d'une carte à elle, qui reprend son graphe ([Le graphe des stories](/fr/core/stories/), [Fiches de bug](/fr/core/bugs/)). `draft_story` et `draft_bug_sheet` démarrent le graphe, et la décision de la PO sur la carte le reprend.
+
+## Le sujet
+
+Chaque fil a un **sujet** : les objets dont parle la conversation, gardés comme focus du fil (`api/app/assistant/memory/focus.py` ; `GET` et `PUT /assistant/threads/{id}/focus`). Il suit l'écran où se trouve la PO, et `prepare` rafraîchit les cartes qu'il porte (`fresh_cards`) pour que le modèle voie où en est chacune maintenant.
+
+## Le nom et la personne
+
+Les fils appartiennent à la personne connectée : l'historique liste les conversations de chacun. Le nom affiché de la PO n'arrive au modèle que chez un fournisseur auto-hébergé ; un fournisseur cloud ne le reçoit jamais (`api/app/assistant/turn.py`).
+
+## Clics sur les cartes et lignes d'après
+
+Une carte que la PO décide d'un clic n'est pas un message du chat : elle n'écrit aucune bulle. Le chat ouvert de René entend les actions de la PO faites ailleurs (un envoi depuis l'écran Stories, un renommage sur une page, une carte décidée sur le panneau d'un retour) comme de courtes lignes entre les messages, à partir du flux d'activité (`GET /activity/stream?thread=`, `api/app/activity/heard.py`). Ces mêmes lignes sont relues dans le fil d'activité au rechargement d'une conversation, à leur place entre les messages (`api/app/assistant/after_lines.py`) ; le web les écrit en français ou en anglais à partir de codes et de clés, si bien que le modèle ne les voit jamais. Une conversation de la console n'en entend aucune.
 
 ## Vérification de la réponse et repli
 
@@ -123,7 +149,8 @@ L'appel `answer` est vérifié par le code avant que la PO le lise. La vérifica
 - cite un objet qu'aucun outil n'a montré (une section du wiki ou de la documentation ne compte qu'une fois qu'un outil de ce tour l'a restituée) ;
 - relie une clé à un autre objet, ou nomme une section par des mots qui ne sont pas son titre ;
 - écrit un chiffre qui n'est pas dans les données lues pendant le tour ;
-- réécrit une story que la PO voit déjà sur sa carte.
+- réécrit une story que la PO voit déjà sur sa carte ;
+- annonce un changement qu'aucun outil n'a fait, ou, quand le tour a fait une carte, la nie ou la propose de nouveau (`api/app/assistant/answers/promises.py`).
 
 Avant chaque vérification, le code retire les liens vers les objets que le tour n'a jamais lus, en gardant leurs mots. Un refus est renvoyé en français pour une nouvelle tentative (la vue de la PO est réinitialisée). À la dernière tentative, le code corrige un lien de section dont les mots ne nomment pas la section. Si la réponse est refusée deux fois, le code écrit lui-même la réponse, sans appel au modèle : une courte question construite à partir des objets du tour (« Je ne suis pas sûr de ce que vous cherchez à propos de… »), avec ce que les outils ont renvoyé replié dessous. Quand la PO a demandé à René de calculer et que le refus portait sur un chiffre qu'aucune donnée ne fournit, le code dit que René ne calcule pas et liste les chiffres qu'il a lus.
 
@@ -135,17 +162,21 @@ Un tour s'exécute dans une tâche de fond de l'API : un onglet fermé ne l'arr�
 
 ## Budget
 
-Le code impose ce que chaque appel au modèle peut contenir et le rapporte par appel dans les statistiques du run. Les tokens sont estimés comme le nombre de caractères divisé par 4, arrondi au supérieur : une règle écrite, jamais un tokenizer.
+Le code impose ce que chaque appel au modèle peut contenir et le rapporte par appel dans les statistiques du run (`api/app/assistant/memory/budget.py`). Les tokens sont estimés comme le nombre de caractères divisé par 4, arrondi au supérieur : une règle écrite, jamais un tokenizer.
+
+**La fenêtre** est celle du modèle qui répond : la fenêtre de contexte du modèle choisi dans le catalogue, sinon le réglage `CONTEXT_WINDOW`, sinon 8 192 tokens. La **place** d'un appel est la fenêtre moins le plafond de sortie du modèle, moins une marge d'un quart de ce que la sortie laisse : une estimation dans la place reste dans la fenêtre sur tout texte que le serveur compte à 3 caractères le token ou plus.
+
+Avant chaque appel au modèle, le code ajuste les blocs dans cet ordre : l'historique cède d'abord, puis les résultats d'outils de ce tour, puis le focus à sa limite. Les instructions, les spécifications des outils, la question et le résultat d'outil le plus récent ne sont jamais coupés. Un appel qui ne tient pas même ainsi lève `ContextOverflow`, que le tour rapporte en mots.
 
 | Bloc | Limite en tokens | Au-delà |
 |---|---|---|
 | Instructions et spécifications des outils | 1 500 | Seulement rapporté : le texte est fixe |
 | Focus (l'ensemble de travail) | 400 | Les lignes au-delà de la limite deviennent « et N autres » |
-| Historique | 1 200 | Les échanges les plus anciens sont omis ; le plus récent est toujours gardé |
+| Historique | 1 200 | Les échanges les plus récents qui tiennent sont gardés ; les plus anciens deviennent une ligne écrite par le code |
 | Résultats d'outils de ce tour | 4 000 | Le plus récent est gardé entier, les plus anciens abrégés à leurs faits, puis à leurs clés |
 | Total | 8 000 | Rapporté |
 
-L'historique contient les 6 derniers échanges, chaque question étant suivie d'une ligne par résultat d'outil de son tour. Avec un réglage `CONTEXT_WINDOW`, un appel qui atteint 80 % de la longueur de contexte du modèle est consigné comme un avertissement.
+L'historique contient les 6 derniers échanges, chaque question étant suivie d'une ligne par résultat d'outil de son tour. Un appel qui atteint 80 % de la place est consigné comme un avertissement.
 
 ## À lire aussi
 

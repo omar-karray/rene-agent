@@ -7,6 +7,10 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
 import type { Dictionary } from "@/lib/i18n/fr";
 import { CHANNELS, themeRequest, type BugTriage, type Theme } from "@/lib/product";
+import { draftKey, formatKey } from "@/lib/keys";
+import { workingLabel, type ObjectWork, type WorkRow } from "@/lib/live-work";
+import { titleByPo } from "@/lib/written-by";
+import type { RowPhase } from "@/lib/live-changes";
 import { cn } from "@/lib/utils";
 import { AiBlock, AiChip, AiText } from "../_components/ai";
 import { BacklogSentence } from "../_components/backlog-key";
@@ -15,6 +19,9 @@ import { SeverityBadge, useTriage } from "../_components/bug-triage";
 import { ErrorNote } from "../_components/error-note";
 import { PanelLink, useFeedbackSheet } from "../_components/feedback-sheet";
 import { PanelChip } from "../_components/object-chip";
+import { phaseClass, useLiveList, useLiveRow } from "../_components/live/live-text";
+import { useReneDrafts, useReneOn, useReneSaved, useRefetchOnWork } from "../_components/live/live-work";
+import { ReneWorking, TypedText, useFlipLanding, WorkLine } from "../_components/live/rene-work";
 import { SIGNAL_TEXT, SignalBadge } from "../_components/status";
 import { Num, SectionLabel } from "../_components/text";
 import type { Fresh } from "./analysis-run";
@@ -22,6 +29,9 @@ import { ChannelIcon } from "../flux/channel-icon";
 import { Sparkline } from "./sparkline";
 
 const SENTIMENT_SIDES = ["negative", "neutral", "positive", "unknown"] as const;
+const NO_THEMES: readonly Theme[] = [];
+const themeKey = (theme: Theme) => formatKey("theme", theme.id);
+const requestKey = (request: { id: number }) => formatKey("request", request.id);
 
 /**
  * Analyse › Thèmes (T7.1; the Thèmes page until TU.7): the themes only, one compact card each, largest first (the
@@ -33,6 +43,12 @@ const SENTIMENT_SIDES = ["negative", "neutral", "positive", "unknown"] as const;
 export function ThemesBody({ t, fresh, onOutside }: { t: Dictionary; fresh: Fresh; onOutside: () => void }) {
   const themes = useQuery({ queryKey: ["themes"], queryFn: api.themes });
   const triage = useTriage();
+  // A live change's cards: a merged or deleted theme fades out at its place, a new one fades in.
+  const cards = useLiveList(themes.data ?? NO_THEMES, themeKey);
+  // The themes René forms now (R7 board 4): first in the grid; once saved, until the list read again holds them.
+  const drafts = useThemeDrafts(themes.data);
+  const grid = useRef<HTMLUListElement>(null);
+  useFlipLanding(grid, [...drafts.map((d) => d.key), ...cards.map((c) => c.key)].join(" "), landingOf(drafts));
 
   if (themes.isPending) {
     return (
@@ -55,10 +71,14 @@ export function ThemesBody({ t, fresh, onOutside }: { t: Dictionary; fresh: Fres
   return (
     <section aria-labelledby="analyse-themes" className="flex flex-col gap-2">
       <SectionLabel id="analyse-themes">{t.themes.count(themes.data.length)}</SectionLabel>
-      <ul className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {themes.data.map((theme) => (
+      <ul ref={grid} className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+        {drafts.map((draft) => (
+          <DraftThemeCard key={draft.key} draft={draft} t={t} />
+        ))}
+        {cards.map(({ key, item: theme, phase }) => (
           <ThemeCard
-            key={theme.id}
+            key={key}
+            phase={phase}
             theme={theme}
             bug={triageOf(theme, triage)}
             isNew={fresh.created.has(theme.id)}
@@ -99,6 +119,7 @@ function OutsideThemes({ t, onOutside }: { t: Dictionary; onOutside: () => void 
 }
 
 function ThemeCard({
+  phase,
   theme,
   bug,
   isNew,
@@ -106,6 +127,8 @@ function ThemeCard({
   joined,
   t,
 }: {
+  /** A live change brings it (fades in) or takes it (fades out, at its place). */
+  phase: RowPhase;
   theme: Theme;
   bug: BugTriage | undefined;
   /** Created by the analysis that just ended (an injected signal's theme): outlined and labelled. */
@@ -121,17 +144,22 @@ function ThemeCard({
   useEffect(() => {
     if (scrollTo) ref.current?.scrollIntoView({ behavior: "smooth", block: "center" });
   }, [scrollTo]);
-  const requests = theme.requests;
+  const requests = useLiveList(theme.requests, requestKey);
+  const key = formatKey("theme", theme.id);
+  const changed = useLiveRow(key);
   const titleId = `theme-${theme.id}`;
   return (
     <li
       ref={ref}
       aria-labelledby={titleId}
+      data-live-key={key}
       className={cn(
         // The whole card opens the theme's panel: the title's button stretches over it (`after:inset-0`), and the
         // card's other controls sit above that layer (`relative z-10`), so each keeps its own action.
         "relative flex flex-col gap-4 rounded-xl border bg-background p-5 transition-colors hover:border-foreground/20",
         isNew && "border-info-dot ring-2 ring-info-line",
+        changed,
+        phaseClass(phase),
       )}
     >
       <div className="flex items-start justify-between gap-4">
@@ -144,8 +172,8 @@ function ThemeCard({
               aria-label={t.objects.panel.openTheme(theme.label)}
               className="rounded underline-offset-4 outline-none after:absolute after:inset-0 after:rounded-xl after:content-[''] hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
             >
-              {/* René's name carries his mark; the PO's own label (ADR-063) none. */}
-              <AiText lang="fr" po={theme.generated_label != null}>
+              {/* René's name carries his mark; the PO's own label (ADR-063) the PO's. A change plays as it lands. */}
+              <AiText lang="fr" po={titleByPo(theme)} live={{ target: key }}>
                 {theme.label}
               </AiText>
             </PanelLink>
@@ -189,13 +217,17 @@ function ThemeCard({
           <ArrowRight className="size-3.5 shrink-0 transition-transform group-hover/from:translate-x-0.5" aria-hidden />
         </button>
         <div className="flex flex-col gap-2">
-          <p className="text-xs font-medium text-muted-foreground">{t.objects.theme.request(requests.length)}</p>
+          <p className="flex min-w-0 items-center gap-2 text-xs font-medium text-muted-foreground">
+            {t.objects.theme.request(theme.requests.length)}
+            {/* René ranging requests here (`assign_to_themes`), then how many joined, on the line they join */}
+            <ThemeRequestsWork themeId={theme.id} />
+          </p>
           {requests.length > 0 ? (
             // Each request as the chat's chip (its key, René's mark, its title; its card, with its kind, on hover),
             // one per line: above the card's stretched link, so a chip opens its request, not the theme.
             <ul className="flex min-w-0 flex-col items-start gap-1.5">
-              {requests.map((request) => (
-                <li key={request.id} className="relative z-10 flex max-w-full min-w-0">
+              {requests.map(({ key: k, item: request, phase: p }) => (
+                <li key={k} className={cn("relative z-10 flex max-w-full min-w-0", phaseClass(p))}>
                   <PanelChip type="request" id={request.id} fallback={request.title} className="max-w-full" />
                 </li>
               ))}
@@ -316,4 +348,100 @@ export function ThemeCounts({
       </dl>
     </>
   );
+}
+
+// ── René forming a theme (R7 board 4) ───────────────────────────────────────────────────────────────
+
+/** A theme being formed, or just saved and not yet in the list. */
+type ThemeDraft = { key: string; id: number | null; work: ObjectWork };
+
+const SAVES_A_THEME = (row: WorkRow) => row.kind === "theme" && row.phase === "end" && row.step === "save_themes";
+const THEME_KEYS = [["themes"], ["theme"], ["requests"]] as const;
+
+function useThemeDrafts(themes: readonly Theme[] | undefined): ThemeDraft[] {
+  const drafts = useReneDrafts("theme");
+  const saved = useReneSaved("theme");
+  useRefetchOnWork(SAVES_A_THEME, THEME_KEYS);
+  const held = new Set(themes?.map((th) => th.id));
+  return [
+    ...drafts.map((d) => ({ key: `draft:${d.run_id}:${d.draft}`, id: null, work: d })),
+    ...saved.filter((s) => !held.has(s.id)).map((s) => ({ key: formatKey("theme", s.id), id: s.id, work: s.work })),
+  ];
+}
+
+const landingCache = new WeakMap<readonly ThemeDraft[], readonly string[]>();
+function landingOf(drafts: readonly ThemeDraft[]): readonly string[] {
+  const held = landingCache.get(drafts);
+  if (held) return held;
+  const keys = drafts.filter((d) => d.id !== null).map((d) => d.key);
+  landingCache.set(drafts, keys);
+  return keys;
+}
+
+const requestIdsOf = (work: ObjectWork): number[] =>
+  Array.isArray(work.facts.request_ids) ? work.facts.request_ids.filter((v): v is number => typeof v === "number") : [];
+
+/**
+ * A theme René forms: first in the grid, a dashed edge, the step (« regroupe les demandes », « nomme le thème ») and
+ * its time in his violet, the title typed in once named (the shimmer before), « Ses demandes · 3 réunies » with each
+ * request as a chip ringed in his violet; at the save today's « Nouveau thème » card takes its place.
+ */
+function DraftThemeCard({ draft, t }: { draft: ThemeDraft; t: Dictionary }) {
+  const { work } = draft;
+  const title = typeof work.facts.title === "string" && work.facts.title !== "" ? work.facts.title : null;
+  const ids = requestIdsOf(work);
+  return (
+    <li
+      data-live-key={draft.key}
+      data-rene-draft=""
+      aria-busy={draft.id === null}
+      className="relative flex animate-in flex-col gap-4 self-start rounded-xl border border-dashed border-ai/40 bg-background p-5 duration-300 fade-in-0"
+    >
+      <AiBlock className="flex min-w-0 flex-col gap-2">
+        <span className="flex min-w-0 items-center gap-2 text-xs">
+          {draft.id !== null && <span className="font-mono text-muted-foreground">{formatKey("theme", draft.id)}</span>}
+          {draft.id === null && title === null && <span className="font-mono text-muted-foreground">{draftKey("theme")}</span>}
+          {work.phase === "start" && <ReneWorking label={workingLabel(work, t.live)} since={work.since} />}
+        </span>
+        {title !== null ? (
+          <h3 lang="fr" className="leading-snug font-semibold">
+            <AiText lang="fr">
+              <TypedText text={title} />
+            </AiText>
+          </h3>
+        ) : (
+          <Skeleton aria-hidden className="h-4 w-3/5" />
+        )}
+        <div aria-hidden className="flex flex-col gap-1.5">
+          <Skeleton className="h-3 w-full" />
+          <Skeleton className="h-3 w-2/5" />
+        </div>
+      </AiBlock>
+      {ids.length > 0 && (
+        <div className="flex flex-col gap-2">
+          <p className="text-xs font-medium text-muted-foreground">
+            {t.objects.theme.request(ids.length)} · <span className="font-normal">{t.live.gathered(ids.length)}</span>
+          </p>
+          <ul className="flex min-w-0 flex-col items-start gap-1.5">
+            {ids.map((id) => (
+              <li key={id} className="relative z-10 flex max-w-full min-w-0">
+                {/* gathered by René: his ring until the theme is saved */}
+                <PanelChip type="request" id={id} className="max-w-full ring-1 ring-ai/40" />
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </li>
+  );
+}
+
+/** The steps that work on a saved theme's requests (`assign_to_themes`, then its save). */
+const RANGING: ReadonlySet<string> = new Set(["assign_to_themes", "save_themes"]);
+
+/** On « Ses demandes »: « range 2 demandes ici » while René ranges them, « +2 demandes » for the 30 s after. */
+function ThemeRequestsWork({ themeId }: { themeId: number }) {
+  const work = useReneOn("theme", themeId);
+  if (work === null || !RANGING.has(work.step)) return null;
+  return <WorkLine work={work} className="ml-auto font-normal" />;
 }

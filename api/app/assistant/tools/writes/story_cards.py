@@ -1,4 +1,4 @@
-"""René's cards on a story (rev 2 layer 4b, plan L5.3 and L5.4, ADR-114): edit, reject, delete; bound in
+"""René's cards on a story (rev 2 layer 4b, plan L5.3 and L5.4, ADR-114): edit, set aside, delete; bound in
 « Rédiger les stories » only (`SKILL_TOOLS`).
 
 A story is not a change operation (ADR-114: a model drafts it, Plane receives it, a send cannot be undone):
@@ -11,8 +11,9 @@ with the story's own routes, which check again when they run:
   (the graph keeps them too, `stories/graphs/story.CODE_FIELDS`), and checks the criteria count. Appliquer
   resumes the story's review with `edit` (`POST /stories/{id}/resume`): the edit lives in the graph's state
   and survives the approval;
-- reject (`propose_story_reject`): Appliquer resumes the review with `reject`; it ends the story's thread;
-- delete (`propose_story_delete`): a draft or a rejected story, soft (`DELETE /stories/{id}`), « Annuler »
+- set aside (`propose_story_set_aside`, ADR-127, « Laisser de côté »): Appliquer
+  resumes the review with `set_aside`; the story is kept, editable, and taken back with « Reprendre »;
+- delete (`propose_story_delete`): a draft or a set-aside story, soft (`DELETE /stories/{id}`), « Annuler »
   puts it back (`POST /stories/{id}/restore`).
 
 The guards are the proposals' (`writes/proposal.py`): writes on, one card per message, the PO asks for a
@@ -55,7 +56,7 @@ EDITABLE: dict[str, str] = {
     "dependances": "dependencies",
     "questions": "open_questions",
 }
-STATUS_WORDS = {"draft": "brouillon", "approved": "validée", "pushed": "envoyée", "rejected": "rejetée"}
+STATUS_WORDS = {"draft": "brouillon", "approved": "validée", "pushed": "envoyée", "set_aside": "de côté"}
 
 
 class StoryArgs(StrictArgs):
@@ -99,7 +100,7 @@ async def _sent_as(env: ToolEnv, card: StoryCard) -> str:
 
 
 def _waiting(key: ObjectRef, card: StoryCard) -> None:
-    """An edit or a reject decides the story's review: refused when it no longer waits there."""
+    """An edit or a set aside decides the story's review: refused when it no longer waits there."""
     if not card.waiting:
         raise ToolError(NOT_WAITING.format(story=key, status=STATUS_WORDS.get(card.status, card.status)))
 
@@ -162,7 +163,7 @@ def _result(
 
 OPERATION: dict[ProposalKind, str] = {
     "edit": "modifier la story",
-    "reject": "rejeter la story",
+    "set_aside": "laisser la story de côté",
     "delete": "supprimer la story",
 }
 
@@ -192,14 +193,15 @@ async def propose_story_edit(args: ProposeStoryEditArgs, env: ToolEnv) -> ToolRe
     )
 
 
-async def propose_story_reject(args: StoryArgs, env: ToolEnv) -> ToolResult:
-    """A card that rejects a waiting story: nothing goes to Plane, the story's thread ends."""
+async def propose_story_set_aside(args: StoryArgs, env: ToolEnv) -> ToolResult:
+    """A card that sets a waiting story aside (« Laisser de côté », ADR-127): nothing goes to Plane, the story
+    is kept and editable."""
     key, card = await _story_card(env, args.story)
     _waiting(key, card)
-    return _result("reject", key, card, {})
+    return _result("set_aside", key, card, {})
 
 
 async def propose_story_delete(args: StoryArgs, env: ToolEnv) -> ToolResult:
-    """A card that deletes a draft or a rejected story, softly: « Annuler » puts it back."""
+    """A card that deletes a draft or a set-aside story, softly: « Annuler » puts it back."""
     key, card = await _story_card(env, args.story)
     return _result("delete", key, card, {"annulable": "« Annuler » la remet"})

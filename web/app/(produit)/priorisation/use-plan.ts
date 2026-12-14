@@ -2,7 +2,7 @@
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
-import { invalidateAnalysis } from "@/lib/changes";
+import { invalidateAnalysis, type ChangeView } from "@/lib/changes";
 import type { Draft, OverrideInput, PreviewRequest } from "@/lib/plan";
 
 /*
@@ -20,6 +20,19 @@ export function usePlan(lens: string | null, enabled = true) {
     queryFn: () => api.plan(lens),
     placeholderData: keepPreviousData,
     enabled,
+  });
+}
+
+/**
+ * The plan under a trial horizon (`sprints`; null: none tried), read for its capacity only: the meter redraws from
+ * it while the what-if's moves come from the preview. A GET, never saved.
+ */
+export function useTrialPlan(lens: string | null, sprints: number | null) {
+  return useQuery({
+    queryKey: ["plan", lens, "trial", sprints],
+    queryFn: () => api.plan(lens, sprints),
+    enabled: sprints !== null,
+    placeholderData: keepPreviousData,
   });
 }
 
@@ -54,19 +67,32 @@ export class OverrideRefused extends Error {
 
 /**
  * « Appliquer »: each correction previewed by the change log (`POST /changes/preview`), then written
- * (`POST /changes`), one request after the other; the first refusal stops the rest and names its request.
+ * (`POST /changes`), one request after the other; the first refusal stops the rest and names its request. Answers
+ * the entries written, for « Annuler ».
  */
 export function useApplyOverrides() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (writes: readonly OverrideWrite[]) => {
+      const entries: ChangeView[] = [];
       for (const write of writes) {
         const args = { operation: "reprioritize", request: write.requestId, override: write.override } as const;
         const preview = await api.previewChange(args);
         if (preview.refused) throw new OverrideRefused(write.key);
-        await api.applyChange(args);
+        entries.push(await api.applyChange(args));
       }
-      return writes.length;
+      return entries;
+    },
+    onSettled: () => invalidatePlan(queryClient),
+  });
+}
+
+/** « Annuler » right after « Appliquer »: each entry's inverse through the change log, the last written first. */
+export function useUndoOverrides() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (entries: readonly ChangeView[]) => {
+      for (const entry of [...entries].reverse()) await api.undoChange(entry.id);
     },
     onSettled: () => invalidatePlan(queryClient),
   });

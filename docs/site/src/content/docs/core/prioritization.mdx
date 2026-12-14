@@ -96,6 +96,16 @@ A judgment stores the **fingerprint** of what the model read: a hash of the requ
 
 A judgment also stores the **facts** it was written against: needs, accounts, Reach, Confidence, RICE, rank, category, lens, the feature capacity and the prompt versions. A rationale is stale when one of those facts differs now, with numbers compared at 9 decimals; the screen then marks it as written before the latest feedback. Each run keeps its whole plan's positions, so the next plan can show movement against the previous run, for the plain plan only (no lens, default horizon).
 
+## The bug reserve
+
+Bugs are not scored by RICE. Code triages them by severity, and the PO's decisions shape the reserve (`api/app/changes/ops/bug_status.py`, `bug_severity.py`, `reclassify.py`; `api/app/prioritization/bug_states.py`):
+
+- **The PO's status.** A bug starts « à trier » (nothing decided). The PO sets « à corriger », which takes it a place in the bug reserve of the plan, or « ne sera pas corrigé », which needs a reason, kept in the change log.
+- **The PO's severity.** Code's severity (S1 to S3, counted in accounts) stays computed; the PO may set their own beside it, with a note, and theirs counts. Lifting it brings code's back.
+- **« Ce n'est pas un bug »** (`reclassify`). The request becomes a feature, ranked by RICE from then on, its needs' kind following; a bug's own facts do not survive the change, and the log keeps them for « Annuler ». The reverse turns a feature into a bug, except a feature with the PO's own priority, which is refused (`has_po_priority`).
+- **Sending.** A bug becomes a work item through its bug sheet ([Bug sheets](/core/bugs/)). The plan reads the sheet and, once it is sent, its item in the backlog mirror; Plane is never waited on, and a mirror that does not answer leaves the item unknown.
+- **A sent bug's life.** `fixed` once its item is done in Plane: it leaves the bug reserve. `reopened` when a counted report arrives after the fix: it returns. When Plane is unreachable, nothing leaves the reserve.
+
 ## Pins
 
 The PO can pin a request **in** or **out** of the next sprint. A pin is a field of the request's override, with the Impact level, the Effort and the ceiling, stored as the `details` of a PO `score` row and logged as a `reprioritize` change with its inverse, so it is undone like any change. A pin acts on the next-sprint line only: pinned-in features go above the line first, code fills the room left in plan order and skips pinned-out ones, and MoSCoW over the horizon is computed as without pins. Pinned-in points above the sprint's points are reported, never dropped. A reset keeps the overrides of requests the PO prioritised; see [Changes and undo](/core/changes/).

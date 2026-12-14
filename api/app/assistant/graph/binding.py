@@ -6,7 +6,7 @@ needs, read from `read_intent`'s typed answer (`state["intent"]`), never from th
 `SCOPE_BY_KIND`, gives each intent kind its scope; a read that does not hold binds everything:
 
     reading (kind, confidence)              binds
-    question, by code or high/medium        the read tools (inside a skill: the read tools of its list)
+    question, acknowledge, code/high/medium the read tools (inside a skill: the read tools of its list)
     change, what_if, docs, idem             the read tools and the write tools (inside a skill: its list)
     low confidence, refused, or no read     the read tools and the write tools: never strand the PO
 
@@ -53,6 +53,7 @@ SCOPE_BY_KIND: Final[Mapping[IntentKind, Scope]] = MappingProxyType(
         "change": "reads+writes",  # the base proposals, and inside a skill its own
         "what_if": "reads+writes",  # code's own path; when it falls back to the loop, the loop as before
         "docs": "reads+writes",  # idem
+        "acknowledge": "reads",  # « ok », « merci »: nothing to change (René logic 1)
     }
 )
 # A read that does not hold (low confidence, refused twice) or no read (the router off, a set it does not

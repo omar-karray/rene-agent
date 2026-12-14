@@ -10,6 +10,7 @@ import { ApiError } from "@/lib/api";
 import type { Dictionary } from "@/lib/i18n/fr";
 import { DICTIONARIES, formatNumber, type Locale } from "@/lib/i18n/locale";
 import { useRequestDetail } from "@/lib/objects";
+import { titleByPo } from "@/lib/written-by";
 import { placeOf, type FeatureItem } from "@/lib/plan";
 import type { RequestDetail } from "@/lib/product";
 import { AiBlock, AiChip, Computed } from "../../_components/ai";
@@ -111,7 +112,7 @@ function Header({ request, t }: { request: RequestDetail; t: Dictionary }) {
       </p>
       {/* Written by the model (write_requests), French in both locales: its thin violet rule. The title is the PO's
           own once she renames it (ADR-063): plain, marked, the generated one beside it. */}
-      <NamedHeading type="request" id={request.id} shown={request.title} generated={request.generated_title}>
+      <NamedHeading type="request" id={request.id} shown={request.title} generated={request.generated_title} byPo={titleByPo(request)}>
         <AiBlock>
           <p className="text-muted-foreground">{request.description}</p>
         </AiBlock>

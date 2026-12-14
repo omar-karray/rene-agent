@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, type ReactElement } from "react";
+import { useEffect, useRef, useState, type ReactElement } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,7 @@ import {
   type ThreadFocus,
 } from "@/lib/assistant";
 import type { Dictionary } from "@/lib/i18n/fr";
+import { removalStands } from "@/lib/subject-edit";
 import { cn } from "@/lib/utils";
 import { FadeRow } from "../fade-row";
 import { KeyTitle } from "../object-chip";
@@ -41,15 +42,19 @@ export type Subject = {
   /** Makes `ref` the subject; a thread is created first when there is none. */
   choose: (ref: FocusRef) => void;
   clear: () => void;
+  /** No chip may change the subject now: a turn runs (to choose), or an edit is on its way. */
   busy: boolean;
+  /** The × waits: only an edit on its way (a turn running does not stop it). */
+  clearing: boolean;
   failed: string | null;
 };
 
 /**
- * The conversation's subject (ADR-061, amended 2026-12-07): read from the thread's focus, changed only by the PO (the
- * chips here, a key picked with `@`). An edit writes the focus (`PUT …/focus`) with René's working set sent back as it
- * was read: the PO changes the subject, never René's memory of its last list. Read again when a turn ends (a key
- * the PO wrote made its object the subject).
+ * The conversation's subject (ADR-061, amended 2026-12-07; ADR-127 (2)): read from the thread's focus, changed only by
+ * the PO: the object they open (`useFollowScreen`), the chips here, a key picked with `@`. No skill holds it, no lock.
+ * An edit writes the focus (`PUT …/focus`) with René's working set sent back as it was read: the PO changes the
+ * subject, never René's memory of its last list. Read again when a turn ends (a key the PO wrote made its object the
+ * subject). Its × works during a turn too: the removal waits for the turn's end (`lib/subject-edit.ts`).
  */
 export function useSubject(assistant: Assistant): Subject {
   const { threadId, running, ensureThread } = assistant;
@@ -61,13 +66,6 @@ export function useSubject(assistant: Assistant): Subject {
     retry: false,
   });
 
-  const wasRunning = useRef(running);
-  useEffect(() => {
-    if (wasRunning.current && !running && threadId)
-      void queryClient.invalidateQueries({ queryKey: focusKey(threadId) });
-    wasRunning.current = running;
-  }, [running, threadId, queryClient]);
-
   const edit = useMutation({
     mutationFn: async (primary: FocusRef | null) => {
       const id = await ensureThread();
@@ -76,14 +74,64 @@ export function useSubject(assistant: Assistant): Subject {
     },
     onSuccess: ({ id, focus: next }) => queryClient.setQueryData<ThreadFocus>(focusKey(id), next),
   });
+  const { mutate } = edit;
 
+  // A removal asked while a turn runs: the chip hides it at once; it is written once the focus is read after the turn,
+  // if the subject is still the one removed (`lib/subject-edit.ts`).
+  const [pending, setPending] = useState<FocusRef | null>(null);
+  const pendingRef = useRef<FocusRef | null>(null);
+  const wasRunning = useRef(running);
+  useEffect(() => {
+    if (wasRunning.current && !running && threadId) {
+      void queryClient.invalidateQueries({ queryKey: focusKey(threadId) }).then(() => {
+        const removed = pendingRef.current;
+        if (removed === null) return;
+        pendingRef.current = null;
+        setPending(null);
+        const now = queryClient.getQueryData<ThreadFocus>(focusKey(threadId))?.primary ?? null;
+        if (removalStands(removed, now)) mutate(null);
+      });
+    }
+    wasRunning.current = running;
+  }, [running, threadId, queryClient, mutate]);
+
+  const primary = focus.data?.primary ?? null;
+  const shown = threadId === null || (pending !== null && same(pending, primary)) ? null : primary;
   return {
-    item: threadId === null ? null : (focus.data?.primary ?? null),
+    item: shown,
     choose: (ref) => edit.mutate(bare(ref)),
-    clear: () => edit.mutate(null),
+    clear: () => {
+      if (primary === null) return;
+      if (!running) return edit.mutate(null);
+      pendingRef.current = bare(primary);
+      setPending(bare(primary));
+    },
     busy: running || edit.isPending,
+    clearing: edit.isPending,
     failed: edit.isError ? (edit.error instanceof Error ? edit.error.message : String(edit.error)) : null,
   };
+}
+
+/**
+ * The subject follows the panel (ADR-127 (2), René logic 2): an object the PO opens while the conversation exists
+ * becomes its subject, once no turn runs (a turn's end, an edit on its way: then). What was open when the conversation
+ * was opened or started is not: the PO's message names its subject first. Closing the panel changes nothing here: it
+ * clears « À l'écran » (`useChatSelection`), and the × removes the subject.
+ */
+export function useFollowScreen(subject: Subject, selection: Selection | null, threadId: string | null): void {
+  const opened = selection ? `${selection.type}:${selection.id}` : null;
+  const seen = useRef({ thread: threadId, opened });
+  const { busy, choose, item } = subject;
+  useEffect(() => {
+    const last = seen.current;
+    if (last.thread !== threadId) {
+      seen.current = { thread: threadId, opened }; // another conversation: what is open now is its starting point
+      return;
+    }
+    if (opened === last.opened || threadId === null || busy) return; // nothing newly opened, or not now: later
+    seen.current = { thread: threadId, opened };
+    if (selection !== null && !same(selection, item)) choose(selection);
+  }, [opened, threadId, busy, selection, item, choose]);
 }
 
 /** The subject's words: its key, René's mark and title, or a module's type word and label. */
@@ -91,11 +139,13 @@ function SubjectFace({
   item,
   title,
   mark,
+  po,
   t,
 }: {
   item: FocusItem;
   title: string | null;
   mark: boolean;
+  po: boolean;
   t: Dictionary;
 }) {
   const ref = refOf(item);
@@ -106,7 +156,7 @@ function SubjectFace({
       </span>
     );
   }
-  return <KeyTitle value={ref} title={title} mark={mark} />;
+  return <KeyTitle value={ref} title={title} mark={mark} po={po} />;
 }
 
 function wordsOf(item: FocusItem, title: string | null): string {
@@ -130,7 +180,8 @@ function Hover({ value, hint, children }: { value: Ref | null; hint: string; chi
  * sending it with the next messages until another object is opened (`onDismissScreen`). Nothing when there is neither.
  * The chips sit on one line that scrolls sideways, so a long title never pushes the composer down. Each chip shows its
  * object's card on hover and focus (TU.9), in place of the browser's tooltip.
- * Read-only while a turn runs: the API refuses an edit then.
+ * While a turn runs the × still takes the subject off (written at the turn's end) and « À l'écran » waits. No lock: no
+ * skill holds the subject (ADR-127 (2)).
  */
 export function SubjectBar({
   subject,
@@ -170,13 +221,13 @@ export function SubjectBar({
           // The card opens on the chip's hover and when its × takes the focus (focus events bubble to the chip).
           <Hover value={subjectRef} hint={t.chat.subject.hint}>
             <span className="inline-flex h-6 max-w-64 min-w-0 shrink-0 items-baseline gap-1 rounded-md border border-foreground/25 bg-muted pl-1.5 leading-[22px] whitespace-nowrap">
-              <SubjectFace item={item} title={subjectTitle} mark={subjectFace.mark} t={t} />
+              <SubjectFace item={item} title={subjectTitle} mark={subjectFace.mark} po={subjectFace.po} t={t} />
               <Button
                 type="button"
                 variant="ghost"
                 size="icon-xs"
                 className="shrink-0 self-center text-muted-foreground"
-                disabled={subject.busy}
+                disabled={subject.clearing}
                 onClick={subject.clear}
                 aria-label={t.chat.subject.clear(subjectWords)}
               >
@@ -201,7 +252,7 @@ export function SubjectBar({
                 className="inline-flex h-full min-w-0 items-baseline gap-1 rounded-md pl-1.5 leading-[22px] whitespace-nowrap outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed"
               >
                 <span className="shrink-0">{t.chat.subject.screen}</span>
-                <KeyTitle value={screen} title={screenTitle} mark={screenFace.mark} />
+                <KeyTitle value={screen} title={screenTitle} mark={screenFace.mark} po={screenFace.po} />
               </button>
             </Hover>
             {onDismissScreen && (

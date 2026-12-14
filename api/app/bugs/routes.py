@@ -4,16 +4,23 @@ send, delete and restore. The graph and its rules are `app/bugs/`; this module m
 - `POST /bugs/sheets {request_id}`: the bug's sheet, drafted and paused at the PO's review (201), or the one
   already waiting. 404 for no such request; 422 for a feature or a bug with no need to rest on; 409 once the
   bug's sheet is in Plane (`sheet_id`, `plane_issue_id`). Nothing is written to Plane.
-- `GET /bugs/sheets?request_id=`: the request's live sheets, newest first.
+- `GET /bugs/sheets?request_id=`: the live sheets, newest first, one request's or every request's (the Stories
+  list shows them beside the stories): whether each waits for the PO, code's severity as drafted and the
+  PO's now, the accounts, when it was drafted; once sent, its work item's reference and its life from the
+  mirror. The views' counts and the filters are the screen's.
 - `GET /bugs/sheets/{id}`: the sheet as stored, code's facts now (severity, the PO's, the accounts), and
   while it waits exactly what Plane would receive (`preview`); once sent, its work item (`plane_ref`,
   `plane_url`) and its life read from the mirror (`life`: sent, fixed with the accounts to tell, reopened).
 - `POST /bugs/sheets/{id}/resume {action, sheet?}`: `approve` (sent to Plane: the only way there),
-  `reject`, `regenerate`, or `edit` (the PO's words saved; the sheet waits again). 409 unless it waits; 422
+  `set_aside` (« Laisser de côté », ADR-127: kept and editable), `take_back` (« Reprendre »: it waits
+  again), `regenerate`, or `edit` (the PO's words saved; the sheet stays where it was). The stories' rule: a
+  draft waiting takes `approve`, `set_aside`, `regenerate` and `edit`; a set-aside sheet `take_back` and
+  `edit` (`runner.ACTIONS`); anything else is 409, a deleted sheet included, and so is a `take_back` while
+  another sheet holds the bug. The old `reject` is no action any more (422): only the web sent it. 422 also
   for an edit that rewrites a customer's quote. A send that fails answers 200, `approved` with `push_error`.
 - `POST /bugs/sheets/{id}/send`: retries a failed send on the same thread; 409 when there is none.
-- `DELETE /bugs/sheets/{id}`, `POST /bugs/sheets/{id}/restore`: the soft delete of a draft or a rejected
-  sheet, and its undo.
+- `DELETE /bugs/sheets/{id}`, `POST /bugs/sheets/{id}/restore`: the soft delete of a draft or a set-aside
+  sheet, and its undo (the sheet comes back as it stood).
 """
 
 from functools import lru_cache
@@ -34,12 +41,14 @@ from app.bugs.life import life_of, life_view
 from app.bugs.model import EditRefused
 from app.bugs.runner import (
     AlreadySent,
+    AnotherSheetHolds,
     NotDeletable,
     NotRestorable,
     NotRetryable,
     NotWaiting,
     SheetNotFound,
     delete_sheet,
+    list_sheets,
     provenance,
     restore_sheet,
     resume_sheet,
@@ -49,8 +58,8 @@ from app.bugs.runner import (
     start_sheet,
     waiting_sheet,
 )
-from app.bugs.store import SheetRecord, SheetRow, SqlSheetStore
-from app.bugs.views import SheetDecision, SheetDeletion, SheetOutcome, SheetView
+from app.bugs.store import SheetRecord, SqlSheetStore
+from app.bugs.views import SheetDecision, SheetDeletion, SheetListItem, SheetOutcome, SheetView
 from app.connectors.plane import PlaneClient
 from app.core.clock import now
 from app.core.llm import LLMOutputError, LLMUnavailable
@@ -125,8 +134,27 @@ async def draft_sheet(body: SheetRequest, ctx: Ctx) -> SheetOutcome | JSONRespon
 
 
 @router.get("/sheets")
-async def sheets(request_id: int, ctx: Ctx) -> list[SheetRow]:
-    return await ctx.store.sheets_of(request_id)
+async def sheets(ctx: Ctx, cache: Cache, request_id: int | None = None) -> list[SheetListItem]:
+    """The live sheets, newest first, one request's or all; a sent one with its work item's reference and its
+    life, read from the backlog mirror (Plane is read only when a row was sent)."""
+    rows = await list_sheets(ctx, request_id)
+    sent = [i for row in rows if (i := row.plane_issue_id)]
+    if not sent:
+        return rows
+    mirror = await cache.within(PLANE_WAIT_S)
+    if mirror is None:  # Plane unreadable: the ids, no reference, no life (nothing guessed)
+        return rows
+    items = {item.id: item for item in mirror.items if item.id in sent}
+    shown = []
+    for row in rows:
+        item = items.get(row.plane_issue_id or "")
+        if item is not None:
+            facts = await ctx.facts.facts(row.request_id)
+            row = row.model_copy(
+                update={"plane_ref": item.ref, "life": life_view(life_of(item, facts), facts)}
+            )
+        shown.append(row)
+    return shown
 
 
 @router.get("/sheets/{sheet_id}")
@@ -166,12 +194,13 @@ async def get_sheet(
 
 @router.post("/sheets/{sheet_id}/resume")
 async def resume(sheet_id: int, decision: SheetDecision, ctx: Ctx) -> SheetOutcome:
-    """The PO's decision: approve (sent to Plane), reject, regenerate, or edit (saved, waits again)."""
+    """The PO's decision: approve (sent to Plane), set aside, take back, regenerate, or edit (saved, nothing
+    sent)."""
     try:
         return await resume_sheet(ctx, sheet_id, decision)
     except SheetNotFound as e:
         raise HTTPException(status_code=404, detail=str(e)) from e
-    except NotWaiting as e:
+    except (NotWaiting, AnotherSheetHolds) as e:
         raise HTTPException(status_code=409, detail=str(e)) from e
     except EditRefused as e:
         raise HTTPException(status_code=422, detail=str(e)) from e

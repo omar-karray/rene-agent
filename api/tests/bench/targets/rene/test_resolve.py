@@ -371,8 +371,9 @@ def test_the_write_scenarios_resolve_on_a_live_state_by_their_handles() -> None:
         version=1,
     )
     by_angle = {q.angle: q for q in qs.questions}
-    assert len(qs.questions) == 37 and [d.angle for d in qs.dropped] == [
-        "W26-pin-refused-when-already-pinned#2"
+    assert len(qs.questions) == 39 and [d.angle for d in qs.dropped] == [
+        "W26-pin-refused-when-already-pinned#2",
+        "W30-ok-after-an-applied-card#2",  # René logic 1: after the PO's Apply, which the bench never plays
     ]
     # « Analyser les retours » (TC.37): its messages name no object, so they bind nothing and all resolve
     assert by_angle["W27-analyser-oui-then-non#1"].text == "/analyser"
@@ -396,13 +397,16 @@ def test_the_write_scenarios_resolve_on_a_live_state_by_their_handles() -> None:
     # ADR-100: a merge joins two requests of one theme (26 is beside 24 in theme 10; 25 is in theme 11) ...
     merge = by_angle["W18-organiser-merge-by-command#2"].proposal
     assert merge is not None and (merge.target, merge.into) == ("REQ-26", "REQ-24")
-    # ... outside the skill the merge tool is not offered: asked live, a right answer writes nothing ...
-    outside = by_angle["W21-merge-outside-the-skill-refused#1"]
-    assert (outside.text, outside.write_tool, outside.refusal) == (
+    # ... and asked while another skill is on, René proposes it all the same (no skill fences an ask,
+    # ADR-127) ...
+    asked = by_angle["W21-merge-asked-in-another-skill-proposed#1"]
+    assert (asked.text, asked.write_tool, asked.refusal) == (
         "Fusionne REQ-26 dans REQ-24",
-        "none",
+        "propose_merge",
         None,
     )
+    assert asked.proposal is not None
+    assert (asked.proposal.target, asked.proposal.into) == ("REQ-26", "REQ-24")
     # ... and a request taken out of the sprint is one in it (the last feature above the cut line)
     out = by_angle["W25-pin-out-proposed-then-undone#1"].proposal
     assert out is not None and (out.target, out.sprint) == ("REQ-24", "out")

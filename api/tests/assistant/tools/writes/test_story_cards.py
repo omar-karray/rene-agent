@@ -1,6 +1,7 @@
-"""René's cards on a story (rev 2 layer 4b, plan L5.3 and L5.4): `propose_story_edit`, `propose_story_reject`,
-`propose_story_delete`. They write nothing: each checks what code can check now and returns the card the
-chat shows; the PO decides on it with the story's own routes (tested in `tests/stories/test_lifecycle.py`).
+"""René's cards on a story (rev 2 layer 4b, plan L5.3 and L5.4): `propose_story_edit`,
+`propose_story_set_aside`, `propose_story_delete`. They write nothing: each checks what code can check now
+and returns the card the chat shows; the PO decides on it with the story's own routes (tested in
+`tests/stories/test_lifecycle.py`).
 Never on a story sent to Plane (hard rule 4); the proposals' guards hold (writes on, one card per message,
 a change asked, a story the PO named)."""
 
@@ -82,16 +83,16 @@ def test_an_edit_that_changes_nothing_is_refused() -> None:
     assert "rien à proposer" in said
 
 
-# ── Reject and delete ───────────────────────────────────────────────────────────────────────────────────
-def test_a_reject_card_on_a_waiting_story() -> None:
-    proposal = run("propose_story_reject", {"story": "US-7"}, story_env()).story_proposal
+# ── Set aside (ADR-127, the tool keeps its name) and delete ─────────────────────────────────────────────
+def test_a_set_aside_card_on_a_waiting_story() -> None:
+    proposal = run("propose_story_set_aside", {"story": "US-7"}, story_env()).story_proposal
     assert proposal is not None
-    assert proposal["kind"] == "reject"
-    assert proposal["line"] == "En attente de votre décision : rejeter la story US-7."
+    assert proposal["kind"] == "set_aside"
+    assert proposal["line"] == "En attente de votre décision : laisser la story US-7 de côté."
 
 
-@pytest.mark.parametrize("status", ["draft", "rejected"])
-def test_a_delete_card_on_a_draft_or_a_rejected_story(status: str) -> None:
+@pytest.mark.parametrize("status", ["draft", "set_aside"])
+def test_a_delete_card_on_a_draft_or_a_set_aside_story(status: str) -> None:
     drafts = drafts_with(status=status, waiting=status == "draft")
     result = run("propose_story_delete", {"story": "US-7"}, story_env(drafts))
     assert result.story_proposal is not None and result.story_proposal["kind"] == "delete"
@@ -100,27 +101,27 @@ def test_a_delete_card_on_a_draft_or_a_rejected_story(status: str) -> None:
 
 
 # ── Never on a story in Plane; only on one that waits ──────────────────────────────────────────────────
-@pytest.mark.parametrize("tool", ["propose_story_edit", "propose_story_reject", "propose_story_delete"])
+@pytest.mark.parametrize("tool", ["propose_story_edit", "propose_story_set_aside", "propose_story_delete"])
 def test_a_story_sent_to_plane_is_refused_with_its_plane_key(tool: str) -> None:
     args = {"story": "US-7", **({"titre": NEW_TITLE} if tool == "propose_story_edit" else {})}
     said = refusal(tool, args, story_env(drafts_with(status="pushed", waiting=False, plane_issue_id="wi-1")))
     assert said == "US-7 est déjà dans Plane (CAD-185) : c'est désormais là-bas qu'elle se gère."
 
 
-@pytest.mark.parametrize("tool", ["propose_story_reject", "propose_story_delete"])
+@pytest.mark.parametrize("tool", ["propose_story_set_aside", "propose_story_delete"])
 def test_an_approved_story_whose_send_is_to_retry_is_refused(tool: str) -> None:
     said = refusal(tool, {"story": "US-7"}, story_env(drafts_with(status="approved", waiting=False)))
     assert "son envoi dans Plane est à reprendre" in said
 
 
-def test_a_rejected_story_no_longer_waits_for_an_edit() -> None:
-    drafts = drafts_with(status="rejected", waiting=False)
+def test_a_set_aside_story_no_longer_waits_for_an_edit_card() -> None:
+    drafts = drafts_with(status="set_aside", waiting=False)
     said = refusal("propose_story_edit", {"story": "US-7", "titre": NEW_TITLE}, story_env(drafts))
-    assert said == "US-7 n'attend plus de décision (rejetée) : rien à proposer"
+    assert said == "US-7 n'attend plus de décision (de côté) : rien à proposer"
 
 
 def test_a_story_that_is_gone_is_refused() -> None:
-    said = refusal("propose_story_reject", {"story": "US-7"}, story_env(FakeDrafts()))
+    said = refusal("propose_story_set_aside", {"story": "US-7"}, story_env(FakeDrafts()))
     assert "n'existe pas (ou plus)" in said
 
 
@@ -134,7 +135,7 @@ def test_a_story_that_is_gone_is_refused() -> None:
     ],
 )
 def test_the_proposals_guards_hold(turn: dict[str, Any], refused: str) -> None:
-    assert refusal("propose_story_reject", {"story": "US-7"}, story_env(**turn)) == refused
+    assert refusal("propose_story_set_aside", {"story": "US-7"}, story_env(**turn)) == refused
 
 
 def test_a_story_the_po_never_named_is_refused() -> None:

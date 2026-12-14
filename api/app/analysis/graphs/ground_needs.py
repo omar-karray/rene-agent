@@ -10,8 +10,9 @@
   `search_wiki` uses). The model server off, or the wiki not indexed: `stopped`, nothing of the chunk saved.
 - `judge_needs` (model): one call per feedback, every need above the floor with its sections
   (`grounding/judge.py`, prompt `judge_needs`), one retry with the code check's problems; a need below the
-  floor is decided by code, with no call. An answer invalid twice leaves the feedback's needs ungrounded (the
-  next run tries again); the provider unreachable stops the run, the feedback judged so far still saved.
+  floor is decided by code, with no call. An answer invalid twice: code decides those needs on the floor's
+  rule, marked `fallback` (`decide.fallback_by_code`), so they still reach the requests; the provider
+  unreachable stops the run, the feedback judged so far still saved.
 - `save_groundings`: each need's resolution, grounding and corrected kind, and the touched feedback's derived
   columns, one transaction (`grounding/store.py`); then the next chunk, or END when every feedback is grounded
   or the run stopped.
@@ -37,6 +38,7 @@ from app.analysis.grounding.model import FeedbackToGround, Grounding, Section
 from app.analysis.grounding.retrieve import EmptyIndex, retrieve
 from app.analysis.grounding.store import GroundingStore
 from app.analysis.reading.select import Selection, selected
+from app.analysis.work import judged_outcome
 from app.core.embeddings import EmbeddingError
 from app.core.llm import LLMUnavailable
 from app.retrieval.knowledge_search import KnowledgeSearch
@@ -48,7 +50,7 @@ class GroundOutput(TypedDict, total=False):
     ungrounded: int  # needs the run set out to ground
     grounded: int  # needs grounded and saved, by the model or by code
     ground_skipped: int  # of which decided by code, below the floor, with no model call
-    ground_failed: int  # needs whose feedback got an answer invalid twice: left ungrounded
+    ground_failed: int  # needs whose feedback got an answer invalid twice: decided by code's fallback
     resolutions: dict[str, int]  # the saved resolutions, counted
     stopped: str | None  # the provider or the model server became unreachable, or the wiki is not indexed
 
@@ -108,10 +110,14 @@ async def judge_needs(state: GroundState, runtime: Context) -> GroundState:
     judged: list[Grounding] = []
     failed = 0
     for item in state.get("chunk", []):
+        for need in item.needs:
+            ctx.work.start("judge_needs", "need", need.id, {"feedback_id": item.id})
         try:
             result: Judged = await judge_feedback(ctx.router, item, retrieved, ctx.ground_floor)
         except LLMUnavailable as e:
             return {"judged": judged, "ground_failed": failed, "stopped": str(e)}
+        for grounding in result.groundings:
+            ctx.work.end("judge_needs", "need", grounding.need_id, judged_outcome(grounding))
         if result.call is not None:
             c = result.call
             ctx.log_call(

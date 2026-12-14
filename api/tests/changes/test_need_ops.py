@@ -8,6 +8,7 @@ import pytest
 from app.changes.ops.add_need import AddNeedArgs
 from app.changes.ops.delete_need import DeleteNeedArgs
 from app.changes.ops.edit_need import EditNeedArgs
+from app.changes.ops.judge_need import JudgeNeedArgs
 from app.changes.ops.merge_needs import MergeNeedsArgs
 from app.changes.ops.split_need import NeedPart, SplitNeedArgs
 from app.domain.changes import TargetNotFound, parse_ref
@@ -160,3 +161,40 @@ def test_a_need_the_po_shaped_survives_a_reset() -> None:
     memory.reset()
     kept = need(memory, 5)
     assert kept is not None and kept.po_statement == "Exporter une image du planning"
+
+
+# ── judge_need (ADR-127: the PO's verdict) ─────────────────────────────────────────────────────────
+
+
+def test_judge_need_sets_the_po_s_verdict_freezes_the_reading_and_undoes() -> None:
+    memory = with_text()
+    open_one = 5  # read from feedback 105, in no request
+    entry = apply(memory, JudgeNeedArgs(need=open_one, resolution="known_limit"))
+    judged = need(memory, open_one)
+    assert judged is not None and judged.row is not None and judged.row.resolution == "known_limit"
+    assert 105 in memory.tables.frozen
+    assert (entry.operation, entry.detail.before, entry.detail.after) == ("judge_need", "", "known_limit")
+    assert entry.detail.need is not None and entry.detail.need.id == open_one
+    undo(memory, entry)
+    back = need(memory, open_one)
+    assert back is not None and back.row is not None and back.row.resolution is None
+
+
+def test_judge_need_to_the_same_verdict_is_refused() -> None:
+    memory = with_text()
+    apply(memory, JudgeNeedArgs(need=6, resolution="new"))
+    assert refused(memory, JudgeNeedArgs(need=6, resolution="new")) == "unchanged"
+
+
+def test_a_need_in_a_request_keeps_a_verdict_that_asks_for_one() -> None:
+    memory = with_text()  # needs 1 and 6 are in REQ-34
+    assert refused(memory, JudgeNeedArgs(need=1, resolution="exists")) == "placed"
+    apply(memory, JudgeNeedArgs(need=1, resolution="defect"))  # still asks for a request: taken
+
+
+def test_a_verdict_that_asks_for_nothing_takes_an_open_need_out_of_the_routes() -> None:
+    memory = with_text()
+    apply(memory, JudgeNeedArgs(need=5, resolution="shipped"))
+    assert 5 in memory.tables.requests.unrequestable
+    apply(memory, JudgeNeedArgs(need=5, resolution="new"))
+    assert 5 not in memory.tables.requests.unrequestable

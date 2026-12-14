@@ -1,5 +1,5 @@
 /**
- * René's bug lines and the bug sheet card in English: the twin of `bug-fr.ts` (the product dictionary's `chat.bug`).
+ * The assistant's bug lines and the bug sheet card in English: the twin of `bug-fr.ts` (the product dictionary's `chat.bug`).
  */
 
 import { BRAND } from "../brand.ts";
@@ -36,8 +36,11 @@ export const BUG_EN: BugWords = {
     one: (request) => `${request} seems to be back: one new report since the fix. I'm moving it back to triage.`,
     many: (request, k) => `${request} seems to be back: ${k} new reports since the fix. I'm moving it back to triage.`,
   },
+  setAside: (request) =>
+    `The sheet of bug ${request} is set aside: it stays in Stories, “Set aside”, and you can take it back whenever you like.`,
+  takenBack: (request) => `The sheet of bug ${request} is taken back: it awaits your approval.`,
   rejected: (request) => `Sheet of bug ${request} rejected: nothing was sent to Plane.`,
-  edited: (request) => `Noted: the sheet of bug ${request} is edited, it awaits your approval.`,
+  edited: (request) => `Noted: the sheet of bug ${request} is edited.`,
   regenerated: (request) => `Here is a new draft of the sheet of bug ${request}: it awaits your approval.`,
   deleted: (request) => `Done: the sheet of bug ${request} is deleted. You can bring it back with « Undo ».`,
   restored: (request) => `Undone: the sheet of bug ${request} is back.`,
@@ -45,6 +48,15 @@ export const BUG_EN: BugWords = {
     `Sending bug ${request} to Plane did not go through, but nothing is lost: you can try again with « Retry sending ».`,
   notWaiting: "This sheet no longer awaits a decision.",
   backlogVia: `bug sheet sent by ${BRAND.name}`,
+  sheetState: {
+    none: "no sheet yet",
+    waiting: "sheet awaiting your approval",
+    sent: (planeRef) => (planeRef ? `in Plane · ${planeRef}` : "in Plane"),
+    fixed: "fixed",
+    back: (reports) => `seems back · ${reports} ${reports > 1 ? "reports" : "report"}`,
+  },
+  draftSheet: "Draft the sheet",
+  draftAsk: (request) => `Draft the bug sheet for ${request}.`,
   card: {
     label: (request) => `Sheet of bug ${request}`,
     loading: "Loading the bug sheet…",
@@ -66,25 +78,39 @@ export const BUG_EN: BugWords = {
     approve: "Approve and send to Plane",
     approving: "Sending to Plane…",
     edit: "Edit",
+    more: "···",
+    moreLabel: (request) => `More choices for the sheet of bug ${request}`,
     save: "Save",
     saving: "Saving…",
     cancelEdit: "Cancel",
     regenerate: "Regenerate",
     regenerating: "Redrafting…",
-    reject: "Reject",
-    rejecting: "Rejecting…",
+    setAside: "Set aside",
+    settingAside: "Setting aside…",
+    takeBack: "Take back",
+    takingBack: "Taking back…",
     delete: "Delete",
+    deleting: "Deleting…",
     restore: "Undo",
+    restoring: "Undoing…",
+    deleted: "Deleted",
     retry: "Retry sending",
     retrying: "Sending again…",
     removeStep: "Remove the step",
     removeStepLabel: (n) => `Remove step ${n}`,
     openPlane: (ref) => `Open ${ref} in Plane`,
+    hints: {
+      regenerate: `${BRAND.name} drafts the sheet again from the same feedback; nothing is sent meanwhile.`,
+      setAside: "It stays in Stories, “Set aside”: take it back whenever you like.",
+      delete: "Undoable from the thread or Stories.",
+    },
     errors: {
       notFound: "This sheet cannot be found: it may have been deleted.",
       editRefused: "Edit refused: the customers' words cannot change, and every text must stay readable.",
       notDeletable: "An approved sheet, or one sent to Plane, cannot be deleted.",
       notRetryable: "No send to retry for this sheet.",
+      notRestorable: "The sheet cannot come back: its bug was deleted meanwhile.",
+      takeBack: "Another sheet of this bug is under way: set it aside or delete it before taking this one back.",
     },
   },
 };

@@ -82,7 +82,7 @@ async def test_a_batch_is_written_with_labels_derived_by_code(canon: Canon, tmp_
 
     assert [b.batch for b in list_batches(tmp_path)] == [batch.batch]
     assert len(batch.items) == 8 and batch.dropped == []
-    assert batch.prompts == {"seedgen_companies": "3", "seedgen_draft": "5"}
+    assert batch.prompts == {"seedgen_companies": "4", "seedgen_draft": "5"}
     assert batch.usage.calls == 9 and batch.usage.input_tokens == 9000  # 1 companies + 8 drafts, as reported
     assert (batch.provider, batch.model) == ("mistral", "mistral-medium-2604")
     for item in batch.items:
@@ -180,3 +180,36 @@ async def test_without_an_instruction_the_block_says_none(canon: Canon, tmp_path
     batch = await _run(canon, tmp_path, GenerateSettings(count=2, seed=1, new_company_share=0.0), model)
     assert all("<consigne_po>\naucune\n</consigne_po>" in str(user.content) for _, user in model.sent)
     assert batch.settings.instruction is None
+
+
+async def test_a_name_an_earlier_batch_took_is_listed_then_renamed_by_code(
+    canon: Canon, tmp_path: Path
+) -> None:
+    """René logic 2 (the owner's generator): « Vandoris Logistique existe déjà », twice, and the items were
+    refused. The companies prompt now lists the names earlier batches took; a retry that still clashes is
+    renamed by code (the company's city after its name), never dropped."""
+    settings = GenerateSettings(count=4, seed=5, new_company_share=0.5)
+    first = await _run(canon, tmp_path, settings, FictionModel())
+    taken = {a.name for a in first.accounts}
+    assert taken and first.dropped == []
+
+    model = FictionModel()  # it answers the same names again, the retry too
+    context = prepare(
+        llm_for=fiction_client(model),
+        canon=canon,
+        repo_dir=REPO,
+        out_dir=tmp_path,
+        batch_id="gen-20261205-111500-CD34",
+        tag="CD34",
+        created_at=AT,
+    )
+    second = await generate(settings, context)
+
+    prompt = str(model.sent[0][0].content)
+    listed = prompt.split("<noms_pris>\n")[1].split("</noms_pris>")[0]
+    assert all(name in listed for name in taken)
+    assert second.dropped == [] and len(second.accounts) == len(first.accounts)
+    for account in second.accounts:
+        assert account.name not in taken and account.name.endswith(" Tours")
+        assert account.domain.endswith(".test")
+    assert not {a.domain for a in second.accounts} & {a.domain for a in first.accounts}

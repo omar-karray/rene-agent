@@ -8,11 +8,13 @@ import { ObjectKey } from "@/components/object-key";
 import { ActionRow, type ActionTone, type CardAction } from "@/components/kit/card/action-row";
 import { CardFrame } from "@/components/kit/card/card-frame";
 import { Note } from "@/components/kit/card/note";
+import { VoiceRule } from "@/components/kit/card/voice-rule";
 import { InfoChip } from "@/components/kit/info-chip";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { ApiError, api } from "@/lib/api";
+import { rememberProposal } from "@/lib/live-store";
 import type { PreviewView } from "@/lib/assistant";
 import {
   MAX_TITLE,
@@ -140,8 +142,12 @@ export function ProposalCard({
       setEditing(null);
       if (view === null) return;
       queryClient.setQueryData(["proposal", proposalId], view);
-      // Applied: every screen that shows the touched objects goes stale (the page behind the chat shows the change).
-      if (view.status === "applied") void invalidateAfterWrite(queryClient, view.operation);
+      // Applied: the change goes into the live memory, then every screen that shows the touched objects goes stale
+      // (the page behind the chat plays it: René's words rewritten as he writes them, the PO's edit at once).
+      if (view.status === "applied") {
+        rememberProposal(view);
+        void invalidateAfterWrite(queryClient, view.operation);
+      }
     },
   });
 
@@ -189,6 +195,11 @@ export function ProposalCard({
   // A new request exists once applied: until then its key names nothing to open. A need (BES-n) has no panel yet.
   const exists = (view.operation !== "create" || view.status === "applied") && target.type !== "need";
   const open = answerable && editing !== null;
+  // A card the PO decided closes in place to its compact state (René logic 1, the owner's pick of 2026-12-12): its
+  // head with its state chip, and « Annuler » while it can be undone. What was done is René's line in the thread, never
+  // in the card (René logic 2): a chat card's at the time of the click (`DecisionLine`), a guided step's in the step's
+  // own answer (« C'est fait : le besoin … rejoint REQ-n », said once).
+  const compact = view.status === "applied" || view.status === "rejected";
 
   return (
     <Framed
@@ -226,7 +237,7 @@ export function ProposalCard({
     >
       {/* « Remplacée »: René's own card for that need, below in the thread, is the one to decide. A rename's title
           form holds its « Avant » itself; the need's form takes the quote's place. */}
-      {!(open && editing === "title" && rename) && (
+      {!compact && !(open && editing === "title" && rename) && (
         <div className={cn(view.status === "replaced" && "opacity-60")}>
           <Diff view={view} preview={preview} t={t} withQuote={!(open && editing === "need")} />
         </div>
@@ -277,7 +288,6 @@ export function ProposalCard({
       )}
 
       {view.status === "applied" && <Applied view={view} />}
-      {view.status === "rejected" && <p className="text-xs text-muted-foreground">{t.chat.organise.ignored}</p>}
       {view.status === "stale" && <p className="text-xs text-warn">{rename ? p.stale : p.staleChange}</p>}
       {view.status === "done" && <p className="text-xs text-muted-foreground">{p.done}</p>}
       {view.status === "replaced" &&
@@ -299,18 +309,20 @@ export function ProposalCard({
 
 /**
  * The kit's card in this kind's look (`CHAT_CARD_LOOKS`), with the step bar in its footer band when the look has one,
- * else just below the card.
+ * else just below the card; then `after`, René's line on what the card did.
  */
 function Framed({
   kind,
   head,
   steps,
+  after,
   children,
   ...props
 }: {
   kind: ChatCardKind;
   head: ReactNode;
   steps?: ReactNode;
+  after?: ReactNode;
   children: ReactNode;
   "aria-busy"?: boolean;
   "aria-label"?: string;
@@ -321,11 +333,13 @@ function Framed({
       {children}
     </CardFrame>
   );
-  if (footer || steps == null) return card;
+  const below = footer ? null : steps;
+  if (below == null && !after) return card;
   return (
     <div className="flex flex-col gap-2">
       {card}
-      {steps}
+      {below}
+      {after}
     </div>
   );
 }
@@ -528,7 +542,7 @@ function Diff({
         <dt className="text-xs text-muted-foreground">{p.after}</dt>
         <dd className="flex items-center gap-1.5">
           <ArrowRight className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
-          <AiText lang="fr">
+          <AiText lang="fr" className="text-ai">
             <Typed at="002.001" text={view.after} />
           </AiText>
         </dd>
@@ -565,8 +579,8 @@ function Diff({
       {/* The need's own words: two needs of one feedback joining one request are two different cards. */}
       {need && withQuote && (
         <p className="text-sm">
-          <AiText lang="fr">
-            <Typed at="002.001" text={`« ${need.statement} »`} />
+          <AiText lang="fr" className="text-ai">
+            <Typed at="002.001" text={need.statement} />
           </AiText>
         </p>
       )}
@@ -579,7 +593,7 @@ function Diff({
             </span>
           )}
           {values.before && <ArrowRight className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />}
-          <span>
+          <span className="text-ai">
             <Typed at="002.003" text={word(values.after)} />
           </span>
         </p>
@@ -641,7 +655,7 @@ function CreateDiff({ view, t }: { view: ProposalView; t: Dictionary }) {
                 >
                   <ObjectKey type="feedback" label={need.feedback_key} className="text-xs" />
                 </button>
-                <AiText lang="fr">
+                <AiText lang="fr" className="text-ai">
                   <Typed at={`002.${String(i + 2).padStart(3, "0")}`} text={need.statement} />
                 </AiText>
               </li>
@@ -907,9 +921,49 @@ function Segmented<V extends string | null>({
 }
 
 /**
- * What was applied and, while the change can still be undone, its « Annuler » (via the chat). A rename says the title
- * applied; a need taken out of its request, where it went (the PO's choice, §3.10 H); the other operations say
- * « Appliquée » (the card above still shows what they did).
+ * René's « C'est fait » line for an applied card (the conversation map §4.1 C, §2.2 D; rev 2 layer 4b), as a page's
+ * change says it; none for a need taken out of its request (the card says where it went) or an operation it does not tell.
+ */
+/**
+ * René's line on a chat card the PO decided (René logic 1): « C'est fait : … » for a change applied, « Entendu, je
+ * laisse tout en l'état » for one ignored, in his rule, at its place in the thread: the time of the click, live as on a
+ * reload (`segments`). Code's words from the proposal's own record, in the PO's locale; never the model's.
+ */
+export function DecisionLine({ proposalId }: { proposalId: number }) {
+  const t = useT();
+  const proposal = useProposal(proposalId);
+  const view = proposal.data;
+  if (!view) return null;
+  const line =
+    view.status === "applied"
+      ? (doneLine(view, t) ?? releasedLine(view, t) ?? t.changes.proposal.appliedChange)
+      : view.status === "rejected"
+        ? t.chat.organise.ignored
+        : null;
+  if (line === null) return null;
+  return (
+    <VoiceRule className="text-sm leading-relaxed">
+      <p role="status">
+        <TypedKeys at="000" text={line} />
+      </p>
+    </VoiceRule>
+  );
+}
+
+/** A need taken out of its request, applied: where it went, the PO's choice (§3.10 H). */
+function releasedLine(view: ProposalView, t: Dictionary): string | null {
+  const { choice, need, source } = view.detail;
+  return view.operation === "release" && choice && need && source ? t.changes.proposal.released[choice](need.statement, source.key) : null;
+}
+
+function doneLine(view: ProposalView, t: Dictionary): string | null {
+  if (view.operation === "release" && view.detail.choice) return null;
+  return organiseLine(factsOfProposal(view), t.chat.organise);
+}
+
+/**
+ * An applied card's « Annuler » (via the chat), while the change can still be undone, and the note once it was. What
+ * was applied is René's line in the thread (René logic 2), never a line here.
  */
 function Applied({ view }: { view: ProposalView }) {
   const t = useT();
@@ -918,25 +972,15 @@ function Applied({ view }: { view: ProposalView }) {
   const undo = useUndo("chat");
   const entry = history.data?.find((e) => e.id === view.entry_id);
   const rename = view.operation === "rename";
-  const { choice, need, source } = view.detail;
-  // The « C'est fait » line of the conversation map (§4.1 C, §2.2 D; rev 2 layer 4b), as a page's change says it.
-  const done = organiseLine(factsOfProposal(view), t.chat.organise);
-  const said =
-    view.operation === "release" && choice && need && source
-      ? p.released[choice](need.statement, source.key)
-      : (done ?? (rename ? p.applied(view.applied ?? "") : p.appliedChange));
   return (
-    <div className="flex flex-col gap-2">
-      <p className="flex flex-wrap items-center gap-2 text-xs text-ok">
-        <span lang="fr">
-          <Typed at="003" text={said} />
-        </span>
-        {entry?.undo.possible && (
-          <Button size="xs" variant="outline" className="ml-auto text-foreground" disabled={undo.isPending} onClick={() => undo.mutate(entry.id)}>
+    <div className="flex flex-col gap-2 empty:hidden">
+      {entry?.undo.possible && (
+        <div className="flex justify-end">
+          <Button size="xs" variant="outline" disabled={undo.isPending} onClick={() => undo.mutate(entry.id)}>
             {rename ? p.undo : p.undoChange}
           </Button>
-        )}
-      </p>
+        </div>
+      )}
       {entry?.undone_by != null && <p className="text-xs text-muted-foreground">{rename ? p.undone : p.undoneChange}</p>}
       {undo.isError && <ErrorNote error={undo.error} byStatus={{ 409: t.changes.history.undoConflict }} tone="warn" />}
     </div>

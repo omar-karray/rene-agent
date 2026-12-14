@@ -41,7 +41,9 @@ REPORTS = {2: [report(20, "A", urgency=3), report(21, "C", "enterprise", urgency
 RULES = TriageRules(blocking_accounts=2, large_accounts=5)
 
 
-def story(story_id: int, request: int, status: Status, plane_issue_id: str | None = None) -> StoryRow:
+def story(
+    story_id: int, request: int, status: Status, plane_issue_id: str | None = None, *, po_title: bool = False
+) -> StoryRow:
     return StoryRow(
         id=story_id,
         request_id=request,
@@ -51,12 +53,17 @@ def story(story_id: int, request: int, status: Status, plane_issue_id: str | Non
         points=None,
         invest_passed=None,
         plane_issue_id=plane_issue_id,
+        title_by="po" if po_title else None,
     )
 
 
 class FakeStories:
     def __init__(self) -> None:
-        self.rows = [story(3, 1, "draft"), story(2, 3, "rejected"), story(1, 1, "pushed", "w-31")]
+        self.rows = [
+            story(3, 1, "draft", po_title=True),
+            story(2, 3, "set_aside"),
+            story(1, 1, "pushed", "w-31"),
+        ]
 
     async def list_stories(
         self, status: Status | None = None, request_id: int | None = None
@@ -196,15 +203,18 @@ def test_a_bug_reads_the_same_lane_under_any_lens(plane: Plane, plans: Prioritiz
 
 
 def test_its_stories_come_newest_first_with_the_work_item_a_pushed_one_became(plane: Plane) -> None:
+    """Each with who wrote its title (ADR-127 rule 5): « po » while the PO's edit stands, else René's
+    draft."""
     stories = get("/requests/1")["stories"]
 
     assert stories == [
-        {"story_id": 3, "title": "Story 3", "status": "draft", "plane": None},
+        {"story_id": 3, "title": "Story 3", "status": "draft", "plane": None, "title_by": "po"},
         {
             "story_id": 1,
             "title": "Story 1",
             "status": "pushed",
             "plane": {"id": "w-31", "ref": "CAD-31", "url": url("CAD-31")},
+            "title_by": None,
         },
     ]
 
@@ -216,7 +226,7 @@ def test_without_plane_a_pushed_story_keeps_its_id_and_the_page_still_answers(pl
 
 
 def test_a_request_with_no_pushed_story_never_waits_on_plane(plane: Plane) -> None:
-    assert [s["status"] for s in get("/requests/3")["stories"]] == ["rejected"]
+    assert [s["status"] for s in get("/requests/3")["stories"]] == ["set_aside"]
     assert plane.reads == 0
 
 

@@ -18,34 +18,52 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, ArrowUpRight, Check, ChevronRight, Copy, X } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, Check, ChevronRight, Copy, ExternalLink, Mail, MailOpen, MoreHorizontal, X } from "lucide-react";
 import { useLocale } from "@/components/locale";
 import { ObjectKey } from "@/components/object-key";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { api, type FeedbackFilter } from "@/lib/api";
 import type { Dictionary } from "@/lib/i18n/fr";
 import { DICTIONARIES, formatDate, type Locale } from "@/lib/i18n/locale";
 import { formatKey } from "@/lib/keys";
+import { titleByPo } from "@/lib/written-by";
 import { EVIDENCE_PAGE_SIZE, requestPath, useRequestDetail, useStoryDetail, useThemeDetail } from "@/lib/objects";
 import type { FeedbackItem, GeneratedBy, Quote } from "@/lib/product";
 import { cn } from "@/lib/utils";
 import type { WhatIf } from "../priorisation/use-plan";
+import { ReneIcon } from "@/components/kit/rene-mark";
 import { AiChip, AiText } from "./ai";
 import { useChat, useChatSelection } from "./chat/chat-context";
+import { DoneLine, DoneScope } from "./edit/done";
+import { useAnalysisSwitch } from "./edit/feedback-edit";
+import { useTitleRename } from "./edit/title-edit";
+import { PANEL_EDIT } from "./edit/need-edit";
+import { ThemeActions } from "./edit/theme-edit";
 import { ErrorNote } from "./error-note";
 import { EVIDENCE_ANCHOR, EvidencePanel, Pager } from "./evidence-panel";
-import { FeedbackFacts, type FluxBacklog } from "./feedback-detail";
+import { FeedbackBody, FeedbackSkeleton, type PageStatus } from "./feedback-detail";
+import type { FluxBacklog } from "./feedback-route";
 import { FadeRow } from "./fade-row";
 import { CHIP, PanelChip } from "./object-chip";
 import { ObjectHover } from "./object-hover";
-import { RequestPanel } from "./request-detail";
+import { RequestActions, RequestPanel } from "./request-detail";
 import { StoryPanel } from "./story-detail";
 import { SignalBadge } from "./status";
 import { Num, SectionLabel } from "./text";
 import { ThemePanel } from "./theme-detail";
+import { ReneStrip } from "./live/rene-work";
+import { useAnalyseFeedback, useFeedbackLive } from "./use-feedback-live";
+import { useMarkSeen } from "./use-seen";
 import { OnUrlSearch } from "./url-param";
 
 /*
@@ -82,8 +100,12 @@ export type PanelObject = (typeof PANEL_OBJECTS)[number];
 const PANEL_PARAMS = [...PANEL_OBJECTS, "evidence"] as const;
 type PanelParam = (typeof PANEL_PARAMS)[number];
 
+/** A need of a feedback to bring into view: its position in the reading (Flux's need chips). */
+export type NeedFocus = { need: number };
+
 export type SheetView =
-  | { kind: "feedback"; id: number }
+  /** `focus`: scrolled to that need's card (a need chip clicked on Flux's row). */
+  | { kind: "feedback"; id: number; focus?: NeedFocus }
   /** `focus: "feedback"`: scrolled to the theme's feedback list (« Voir les n retours »). */
   | { kind: "theme"; id: number; focus?: "feedback" }
   /** A feature request (« demande »). `focus: "why"`: scrolled to « Pourquoi ce rang ? ». */
@@ -105,6 +127,8 @@ export type SheetView =
 export type PanelPage = {
   /** Flux: a feedback's own backlog links (comments and Intake tickets included), shown in its panel. */
   feedbackBacklog?: (feedbackId: number) => FluxBacklog | undefined;
+  /** Flux: the feedback's analysis state as its row says it (partial, out, another person's session). */
+  feedbackStatus?: (feedbackId: number) => PageStatus | undefined;
   /**
    * Priorisation (and a request's page): the lens the plan is shown under, so a request's place and « Pourquoi ? »
    * follow it; on Priorisation, the page's what-if, which the request panel's « Simuler » fields feed.
@@ -183,6 +207,11 @@ function isTrigger(target: EventTarget | null): boolean {
  */
 function isLink(target: EventTarget | null): boolean {
   return target instanceof Element && target.closest("a[href]") !== null;
+}
+
+/** Whether an element sits in a field the PO is editing in the panel (a need's sentence, a title). */
+function isEditing(element: Element | null): boolean {
+  return element?.closest(`[${PANEL_EDIT}]`) != null;
 }
 
 export function useFeedbackSheet(): SheetApi | null {
@@ -358,8 +387,11 @@ export function FeedbackSheetProvider({ children }: { children: ReactNode }) {
             showCloseButton={false}
             // René's window, the rows that open the panel and links stay usable beside it: their clicks are their own.
             onPointerDownOutside={(e) => (downInChat.current || isTrigger(e.target) || isLink(e.target)) && e.preventDefault()}
-            onFocusOutside={(e) => (inChat(e.target) || isTrigger(e.target) || isLink(e.target)) && e.preventDefault()}
-            onEscapeKeyDown={(e) => inChat(document.activeElement) && e.preventDefault()}
+            // Focus leaving is never the PO's click (a menu, a dialog, René's window taking it): only a click closes
+            // the panel (ADR-127 rule 4).
+            onFocusOutside={(e) => e.preventDefault()}
+            // Esc in René's window is his; in a field the PO is editing (R5), it leaves the field, not the panel.
+            onEscapeKeyDown={(e) => (inChat(document.activeElement) || isEditing(document.activeElement)) && e.preventDefault()}
             onCloseAutoFocus={(e) => {
               e.preventDefault();
               if (returnTo.current?.isConnected) returnTo.current.focus();
@@ -367,19 +399,21 @@ export function FeedbackSheetProvider({ children }: { children: ReactNode }) {
             }}
             onKeyDown={loopFocus}
             style={dock ? { maxWidth: `min(36rem, calc(100vw - ${dock}px))` } : undefined}
-            className="w-full gap-0 p-0 shadow-xl data-[side=right]:sm:max-w-xl"
+            className="gap-0 p-0 shadow-xl data-[side=right]:w-full data-[side=right]:sm:max-w-xl"
           >
             {top && (
               <PanelPageContext.Provider value={page}>
                 <InPanelContext.Provider value>
-                  <SheetBody
-                    view={top.view}
-                    below={stack.at(-2)?.view ?? null}
-                    trail={stack.map((e) => e.view)}
-                    onBack={back}
-                    onBackTo={backTo}
-                    onClose={close}
-                  />
+                  <DoneScope>
+                    <SheetBody
+                      view={top.view}
+                      below={stack.at(-2)?.view ?? null}
+                      trail={stack.map((e) => e.view)}
+                      onBack={back}
+                      onBackTo={backTo}
+                      onClose={close}
+                    />
+                  </DoneScope>
                 </InPanelContext.Provider>
               </PanelPageContext.Provider>
             )}
@@ -606,11 +640,11 @@ function useViewTitle(view: SheetView, lens: string | null): { text: string; po:
   const theme = useThemeDetail(view.kind === "theme" ? view.id : null);
   const request = useRequestDetail(view.kind === "request" ? view.id : null, lens);
   const story = useStoryDetail(view.kind === "story" ? view.id : null);
-  if (view.kind === "theme" && theme.data) return { text: theme.data.label, po: theme.data.generated_label != null };
+  if (view.kind === "theme" && theme.data) return { text: theme.data.label, po: titleByPo(theme.data) };
   if (view.kind === "request" && request.data) {
-    return { text: request.data.title, po: request.data.generated_title != null };
+    return { text: request.data.title, po: titleByPo(request.data) };
   }
-  if (view.kind === "story" && story.data) return { text: story.data.story.title, po: false };
+  if (view.kind === "story" && story.data) return { text: story.data.story.title, po: titleByPo(story.data) };
   return null;
 }
 
@@ -684,44 +718,43 @@ function SheetBody({
             <ArrowLeft aria-hidden />
           </HeaderButton>
         )}
-        <div className={cn("flex min-w-0 flex-1 items-center gap-2", !below && "pl-2")}>
-          <SheetTitle ref={heading} tabIndex={-1} className="line-clamp-2 min-w-0 text-base leading-snug font-semibold outline-none">
-            {title ? (
-              // René's name or title carries his mark; the PO's own (ADR-063) none.
-              <AiText lang="fr" po={title.po}>
-                {title.text}
-              </AiText>
-            ) : (
-              name
-            )}
-          </SheetTitle>
-          {view.kind !== "list" && (
-            // The reference beside the name, and its copy button (to paste into René's chat).
-            <span className="flex shrink-0 items-center gap-0.5 text-xs text-muted-foreground">
-              {title && view.kind !== "evidence" && (
-                <span className="whitespace-nowrap">
-                  {p.kinds[view.kind]} <ObjectKey type={view.kind} id={view.id} />
-                </span>
-              )}
-              {/* The key, what René reads: « TH-1 » pasted into the chat names this theme and nothing else. */}
-              <CopyRef reference={keyOf(view)} />
-            </span>
-          )}
-        </div>
+        <PanelHeading
+          key={addressOf(view)}
+          view={view}
+          title={title}
+          name={name}
+          heading={heading}
+          indent={!below}
+          t={t}
+        />
         <SheetDescription className="sr-only">{name}</SheetDescription>
         {href && (
           <HeaderButton label={p.openPage} labelFull={p.openPageLabel(name)} href={href} newTab>
             <ArrowUpRight aria-hidden />
           </HeaderButton>
         )}
+        {/* A feedback's actions: the PO's « ouvert » mark first (Flux spec § 0.1: opening it here marks it opened,
+            « Marquer comme non lu » sets it back), then « Plus d'actions ». */}
+        {view.kind === "feedback" && <SeenToggle key={view.id} id={view.id} t={t} />}
+        {view.kind === "feedback" && <FeedbackActions id={view.id} t={t} />}
+        {/* A request's « Plus d'actions »: its edits (merge, move, « Pas une demande »), « Voir dans Priorisation ». */}
+        {view.kind === "request" && <RequestActions key={view.id} id={view.id} />}
+        {/* A theme's: merge it with another, delete it (R5). */}
+        {view.kind === "theme" && <ThemeActions key={view.id} id={view.id} />}
         <HeaderButton label={p.close} onClick={onClose}>
           <X aria-hidden />
         </HeaderButton>
       </SheetHeader>
+      {/* René at work on the object the panel shows (R7 board 5, the strip): under the header, whatever the scroll. */}
+      {(view.kind === "request" || view.kind === "theme" || view.kind === "story") && (
+        <ReneStrip key={addressOf(view)} kind={view.kind} id={view.id} />
+      )}
       <div className="scroll-thin flex-1 overflow-y-auto p-5">
+        {/* The PO's last edit in this panel (R5): what changed, « Annuler ». Above the view: it may have removed it. */}
+        <DoneLine className="mb-4" />
         <PanelTrail views={trail} onBackTo={onBackTo} t={t} />
         {view.kind === "feedback" ? (
-          <FeedbackView id={view.id} locale={locale} t={t} />
+          <FeedbackView id={view.id} focus={view.focus ?? null} locale={locale} t={t} />
         ) : view.kind === "theme" ? (
           <ThemePanel key={view.id} id={view.id} focus={view.focus ?? null} />
         ) : view.kind === "request" ? (
@@ -735,6 +768,68 @@ function SheetBody({
         )}
       </div>
     </>
+  );
+}
+
+/**
+ * The panel's title: the object's name or title (René's mark, or the PO's), its key and copy button; for a request or a
+ * theme, « Renommer » beside it on hover and focus (R5: the PO edits titles here, never in a card or a row), the field
+ * taking the title's place while they type. Keyed by the view: a new view never inherits an open field.
+ */
+function PanelHeading({
+  view,
+  title,
+  name,
+  heading,
+  indent,
+  t,
+}: {
+  view: SheetView;
+  title: { text: string; po: boolean } | null;
+  name: string;
+  heading: RefObject<HTMLHeadingElement | null>;
+  indent: boolean;
+  t: Dictionary;
+}) {
+  const p = t.objects.panel;
+  const renamed = view.kind === "request" || view.kind === "theme" ? view : null;
+  const rename = useTitleRename({ type: renamed?.kind ?? "request", id: renamed?.id ?? 0, shown: title?.text ?? "", t });
+  const editing = renamed !== null && rename.editor !== undefined;
+  return (
+    <div className={cn("group/title flex min-w-0 flex-1 items-center gap-2", indent && "pl-2")}>
+      <SheetTitle
+        ref={heading}
+        tabIndex={-1}
+        className={cn("line-clamp-2 min-w-0 text-base leading-snug font-semibold outline-none", editing && "sr-only")}
+      >
+        {title ? (
+          // René's name or title carries his mark; the PO's own (ADR-063) the PO's. A change plays here as it lands.
+          <AiText key={addressOf(view)} lang="fr" po={title.po} live={view.kind !== "list" ? { target: keyOf(view) } : undefined}>
+            {title.text}
+          </AiText>
+        ) : (
+          name
+        )}
+      </SheetTitle>
+      {editing && rename.editor}
+      {renamed && title && !editing && (
+        <span className="-ml-1 opacity-0 transition-opacity group-hover/title:opacity-100 group-has-[button:focus-visible]/title:opacity-100 [@media(hover:none)]:opacity-100">
+          {rename.button}
+        </span>
+      )}
+      {view.kind !== "list" && !editing && (
+        // The reference beside the name, and its copy button (to paste into René's chat).
+        <span className="flex shrink-0 items-center gap-0.5 text-xs text-muted-foreground">
+          {title && view.kind !== "evidence" && (
+            <span className="whitespace-nowrap">
+              {p.kinds[view.kind]} <ObjectKey type={view.kind} id={view.id} />
+            </span>
+          )}
+          {/* The key, what René reads: « TH-1 » pasted into the chat names this theme and nothing else. */}
+          <CopyRef reference={keyOf(view)} />
+        </span>
+      )}
+    </div>
   );
 }
 
@@ -781,10 +876,90 @@ function HeaderButton({
   );
 }
 
-function FeedbackView({ id, locale, t }: { id: number; locale: Locale; t: Dictionary }) {
+/**
+ * The PO's « ouvert » mark on the feedback shown (Flux spec § 0.1): the panel opening it marks it opened for the person
+ * (`PUT /feed/seen`), once per feedback shown; « Marquer comme non lu » sets it back (and « Marquer comme lu » again),
+ * the panel staying open.
+ */
+function SeenToggle({ id, t }: { id: number; t: Dictionary }) {
+  const { mark } = useMarkSeen();
+  const [seen, setSeen] = useState(true);
+  useEffect(() => {
+    void mark([id], true);
+  }, [id, mark]);
+  const i = t.flux.inbox;
+  const label = seen ? i.markUnread : i.markRead;
+  return (
+    <Button
+      variant="ghost"
+      size="xs"
+      className="shrink-0 text-muted-foreground hover:text-foreground"
+      onClick={() => {
+        void mark([id], !seen);
+        setSeen(!seen);
+      }}
+    >
+      {seen ? <Mail aria-hidden /> : <MailOpen aria-hidden />}
+      {label}
+    </Button>
+  );
+}
+
+/**
+ * « Plus d'actions » on a feedback: René's analysis of it in the chat (« Analyser », or « Réanalyser » once read), its
+ * page in the tool it came from, and the PO's « Sortir de l'analyse » / « Remettre dans l'analyse » (R5). Read from the
+ * same query as the panel's body.
+ */
+function FeedbackActions({ id, t }: { id: number; t: Dictionary }) {
+  const ft = t.feedback;
+  const query = useQuery({ queryKey: ["feedback", id], queryFn: () => api.feedback(id) });
+  const analyse = useAnalyseFeedback(id);
+  const status = usePanelPageContext()?.feedbackStatus?.(id)?.status;
+  const analysis = useAnalysisSwitch({ feedback: id, status, t });
+  const url = query.data?.source.url ?? null;
+  if (!query.data) return null;
+  return (
+    <>
+      <DropdownMenu modal={false}>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="icon-sm" className="shrink-0" aria-label={ft.moreActions}>
+                <MoreHorizontal aria-hidden />
+              </Button>
+            </DropdownMenuTrigger>
+          </TooltipTrigger>
+          <TooltipContent>{ft.moreActions}</TooltipContent>
+        </Tooltip>
+        <DropdownMenuContent align="end">
+          {analyse && (
+            <DropdownMenuItem onSelect={analyse}>
+              <ReneIcon aria-hidden />
+              {query.data.analysed ? ft.reanalyse : ft.analyse}
+            </DropdownMenuItem>
+          )}
+          {url && (
+            <DropdownMenuItem asChild>
+              <a href={url} target="_blank" rel="noreferrer">
+                <ExternalLink aria-hidden />
+                {ft.openSource}
+              </a>
+            </DropdownMenuItem>
+          )}
+          {(analyse || url) && <DropdownMenuSeparator />}
+          {analysis.item}
+        </DropdownMenuContent>
+      </DropdownMenu>
+      {analysis.dialog}
+    </>
+  );
+}
+
+function FeedbackView({ id, focus, locale, t }: { id: number; focus: NeedFocus | null; locale: Locale; t: Dictionary }) {
   const sheet = useFeedbackSheet();
   const page = usePanelPageContext();
   const query = useQuery({ queryKey: ["feedback", id], queryFn: () => api.feedback(id) });
+  const live = useFeedbackLive(id, query.data ? { analysed: query.data.analysed, dataAt: query.dataUpdatedAt } : null);
   // On Flux, « Voir dans le backlog » closes the panel, which covers the backlog column, and shows the item there.
   const flux = page?.feedbackBacklog?.(id);
   const backlog = useMemo<FluxBacklog | undefined>(
@@ -798,9 +973,19 @@ function FeedbackView({ id, locale, t }: { id: number; locale: Locale; t: Dictio
       },
     [flux, sheet],
   );
-  if (query.isPending) return <Skeleton className="h-72 w-full rounded-lg" />;
+  if (query.isPending) return <FeedbackSkeleton />;
   if (query.isError) return <ErrorNote error={query.error} byStatus={{ 404: t.feedback.notFound }} />;
-  return <FeedbackFacts feedback={query.data} backlog={backlog} locale={locale} t={t} />;
+  return (
+    <FeedbackBody
+      feedback={query.data}
+      live={live}
+      page={page?.feedbackStatus?.(id)}
+      backlog={backlog}
+      needFocus={focus}
+      locale={locale}
+      t={t}
+    />
+  );
 }
 
 /**

@@ -16,10 +16,12 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import {
   targetKey,
   useApply,
@@ -35,7 +37,9 @@ import {
 import type { Dictionary } from "@/lib/i18n/fr";
 import { DICTIONARIES } from "@/lib/i18n/locale";
 import { formatKey } from "@/lib/keys";
+import { editLine, isPanelOperation } from "@/lib/po-edits";
 import type { RequestNeed } from "@/lib/product";
+import { statementByPo } from "@/lib/written-by";
 import { AiText } from "./ai";
 import { useRequests, useThemes } from "./catalog";
 import { ErrorNote } from "./error-note";
@@ -62,8 +66,24 @@ const ICONS: Record<PageOperation, typeof GitMerge> = {
   place: CornerDownRight,
 };
 
-/** « Modifier » on a request: merge, move, « Pas une demande », each in its dialog. */
-export function RequestEditMenu({ request, t, className }: { request: EditedRequest; t: Dictionary; className?: string }) {
+/**
+ * « Modifier » on a request: merge, move, « Pas une demande », each in its dialog. `icon`: a ⋯ button named « Plus
+ * d'actions » (the side panel's header, a card's corner), its name in a tooltip; `extra`: menu items after the edits
+ * (« Voir dans Priorisation » in the panel's header).
+ */
+export function RequestEditMenu({
+  request,
+  t,
+  className,
+  icon = false,
+  extra,
+}: {
+  request: EditedRequest;
+  t: Dictionary;
+  className?: string;
+  icon?: boolean;
+  extra?: ReactNode;
+}) {
   const e = t.changes.edit;
   const [open, setOpen] = useState<Exclude<PageOperation, "place"> | null>(null);
   const close = (next: boolean) => !next && setOpen(null);
@@ -71,13 +91,26 @@ export function RequestEditMenu({ request, t, className }: { request: EditedRequ
   return (
     <>
       <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="sm" className={className} aria-label={e.menuLabel(key)}>
-            <MoreHorizontal aria-hidden />
-            {e.menu}
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent>
+        {icon ? (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon-sm" className={className} aria-label={t.objects.panel.moreActionsOn(key)}>
+                  <MoreHorizontal aria-hidden />
+                </Button>
+              </DropdownMenuTrigger>
+            </TooltipTrigger>
+            <TooltipContent>{t.objects.panel.moreActions}</TooltipContent>
+          </Tooltip>
+        ) : (
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" size="sm" className={className} aria-label={e.menuLabel(key)}>
+              <MoreHorizontal aria-hidden />
+              {e.menu}
+            </Button>
+          </DropdownMenuTrigger>
+        )}
+        <DropdownMenuContent align={icon ? "end" : undefined}>
           {(["merge", "move", "delete"] as const).map((op) => {
             const Icon = ICONS[op];
             return (
@@ -87,6 +120,12 @@ export function RequestEditMenu({ request, t, className }: { request: EditedRequ
               </DropdownMenuItem>
             );
           })}
+          {extra && (
+            <>
+              <DropdownMenuSeparator />
+              {extra}
+            </>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
       {open === "merge" && <MergeDialog request={request} onOpenChange={close} t={t} />}
@@ -258,6 +297,26 @@ function MoveDialog({
   );
 }
 
+/** « Placer dans… » on one need (a request's evidence card in the side panel): the button and its dialog. */
+export function PlaceNeed({ need, from, t }: { need: RequestNeed; from: number; t: Dictionary }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button
+        variant="ghost"
+        size="xs"
+        className="shrink-0 text-muted-foreground hover:text-foreground"
+        onClick={() => setOpen(true)}
+        aria-label={t.changes.needs.placeLabel(formatKey("feedback", need.feedback_id))}
+      >
+        <CornerDownRight aria-hidden />
+        {t.changes.edit.actions.place}
+      </Button>
+      {open && <PlaceDialog need={need} from={from} onOpenChange={setOpen} t={t} />}
+    </>
+  );
+}
+
 /** « Placer dans… »: one need into another request. */
 function PlaceDialog({
   need,
@@ -362,7 +421,9 @@ export function RequestNeeds({
                   {need.flagged ? (
                     <span className="text-xs text-muted-foreground">{n.flagged}</span>
                   ) : (
-                    <AiText lang="fr">{need.statement}</AiText>
+                    <AiText lang="fr" po={statementByPo(need)} poTitle={t.ai.rewordedByYou}>
+                      {need.statement}
+                    </AiText>
                   )}
                 </span>
                 <Button variant="ghost" size="xs" onClick={() => setPlacing(need)} aria-label={n.placeLabel(key)}>
@@ -427,7 +488,10 @@ function named(value: Named | null): string | null {
   return value ? `${value.key} « ${value.title} »` : null;
 }
 
-/** One line for a change other than a rename, from what the API kept of it; null: nothing to say beyond the titles. */
+/**
+ * One line for a change other than a rename, from what the API kept of it (the previews, the history, the « C'est fait »
+ * line); null: nothing to say beyond the titles.
+ */
 export function changeLine(operation: ChangeOperation, detail: ChangeDetail, t: Dictionary): string | null {
   const d = t.changes.detail;
   const subject = named(detail.subject);
@@ -445,6 +509,7 @@ export function changeLine(operation: ChangeOperation, detail: ChangeDetail, t: 
     case "create":
       return subject ? d.create(subject, detail.needs ?? 0) : null;
     default:
-      return null;
+      // Rev 2's operations (a need, a feedback in or out, a kind, a theme, a bug's triage): lib/po-edits.ts words them.
+      return isPanelOperation(operation) ? editLine(operation, detail, t.changes.po.lines) : null;
   }
 }

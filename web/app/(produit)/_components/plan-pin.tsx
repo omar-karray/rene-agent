@@ -96,10 +96,11 @@ export function SprintPinControl({
   const [open, setOpen] = useState<SprintChange | null>(null);
   return (
     <section aria-labelledby={`pin-${item.request_id}`} className="flex flex-col gap-1.5 text-sm">
-      <SectionLabel id={`pin-${item.request_id}`} className="flex items-center gap-1.5">
+      {/* A quiet sub-label, as « Pourquoi ce rang ? » around it (the panel's direction: no uppercase title). */}
+      <h3 id={`pin-${item.request_id}`} className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
         {p.label}
         <PinMarker pin={pin} t={t} />
-      </SectionLabel>
+      </h3>
       <p className={pin === null ? "text-xs text-muted-foreground" : undefined}>{pin === null ? p.none : p.state[pin]}</p>
       {pin === "in" && item.moscow.category === "wont" && <p className={cn("text-xs", SIGNAL_TEXT.attention)}>{p.wont}</p>}
       <div className="flex flex-wrap gap-2">

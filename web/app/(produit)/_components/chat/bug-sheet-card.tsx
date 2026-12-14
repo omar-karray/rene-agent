@@ -2,21 +2,16 @@
 
 import { useState, type FormEvent, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, PencilLine, RefreshCw, RotateCcw, Send, Trash2, Undo2, X } from "lucide-react";
+import { Check, PauseCircle, RotateCcw, Trash2, Undo2, X } from "lucide-react";
 import { useT } from "@/components/locale";
+import { ActionRow } from "@/components/kit/card/action-row";
+import { Note } from "@/components/kit/card/note";
 import { InfoChip } from "@/components/kit/info-chip";
-import { ReneSent } from "@/components/kit/rene-mark";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/lib/api";
-import {
-  askedToSendLine,
-  fixedLine,
-  reopenedLine,
-  sentLine,
-  type BugWords,
-} from "@/lib/bug-lines";
+import { askedToSendLine, fixedLine, reopenedLine, type BugWords } from "@/lib/bug-lines";
 import {
   cleanEdit,
   editValid,
@@ -36,53 +31,40 @@ import { cn } from "@/lib/utils";
 import { AiBlock, AiChip } from "../ai";
 import { ErrorNote } from "../error-note";
 import { FeedbackRefs } from "../feedback-sheet";
+import { ChatCard, ChatCardLoading } from "./chat-card";
 import { RefChip } from "./refs";
 import { AtEnd, Typed, useTypingHold, useWriting, useWritten } from "./typing";
 
 const at = (...path: number[]) => path.map((n) => String(n).padStart(3, "0")).join(".");
 
-/** What the PO last did on the card, for the line under it (written in the locale shown, at render). */
-type Done =
-  | { kind: "resume"; action: SheetAction; outcome: SheetOutcome }
-  | { kind: "retry"; outcome: SheetOutcome }
-  | { kind: "delete" }
-  | { kind: "restore" };
-
-/** The line after an action, and its tone: sent is good news, a failed send a calm warning, the rest plain. */
-function doneLine(w: BugWords, request: string, done: Done): { text: string; tone: "ok" | "warn" | "plain" } {
-  if (done.kind === "delete") return { text: w.deleted(request), tone: "plain" };
-  if (done.kind === "restore") return { text: w.restored(request), tone: "plain" };
-  const { outcome } = done;
-  if (outcome.push_error) return { text: w.sendFailed(request), tone: "warn" };
-  if (outcome.status === "pushed")
-    return { text: sentLine(w, request, outcome.plane_ref ?? null, outcome.priority ?? null), tone: "ok" };
-  if (done.kind === "retry") return { text: w.sendFailed(request), tone: "warn" };
-  if (done.action === "reject") return { text: w.rejected(request), tone: "plain" };
-  if (done.action === "edit") return { text: w.edited(request), tone: "plain" };
-  if (done.action === "regenerate") return { text: w.regenerated(request), tone: "plain" };
-  return { text: w.ready(request), tone: "plain" };
-}
-
-/** The line a sheet's stored state says, when the PO did nothing on this card: its send, its life in Plane. */
-function stateLine(w: BugWords, request: string, view: SheetView): { text: string; tone: "ok" | "warn" | "plain" } | null {
-  if (view.deleted_at) return { text: w.deleted(request), tone: "plain" };
-  if (view.status === "approved" && view.push_error) return { text: w.sendFailed(request), tone: "warn" };
-  if (view.status === "rejected") return { text: w.rejected(request), tone: "plain" };
+/**
+ * The sheet's life in Plane, when it has news of its own (fixed, reopened): a state, not the outcome of a click. What
+ * the PO's click did (sent, set aside, taken back, deleted, back) is René's reaction in the thread, below the card
+ * (René logic 2).
+ */
+function lifeLine(w: BugWords, request: string, view: SheetView): { text: string; tone: "ok" | "warn" } | null {
+  if (view.deleted_at) return null;
   const life = view.life;
   if (life?.stage === "fixed") return { text: fixedLine(w, request, view.plane_ref ?? null, life.accounts), tone: "ok" };
   if (life?.stage === "reopened") return { text: reopenedLine(w, request, life.new_reports), tone: "warn" };
-  if (view.status === "pushed") return { text: sentLine(w, request, view.plane_ref ?? null, null), tone: "ok" };
   return null;
 }
 
-const TONES = { ok: "text-ok", warn: "text-warn", plain: "text-muted-foreground" } as const;
+const TONES = { ok: "text-ok", warn: "text-warn" } as const;
 
 /**
  * A bug's sheet René drafted (`draft_bug_sheet`, rev 2 layer 4b), read from `GET /bugs/sheets/{id}` and shown whole,
  * from the story card's pattern: the model's words in violet (title, impact, steps, expected, actual, module), code's
- * facts plain (severity, accounts, evidence). « Valider et envoyer dans Plane » resumes the graph's interrupt, the
- * only path to Plane (AGENTS.md rule 4); « Modifier » edits the texts and step actions in place (the customers'
- * quotes stay as they are), and the sheet waits again.
+ * facts plain (severity, accounts, evidence). The kit's card (`ChatCard`): waiting, an outline card with its answers in
+ * the footer band (`ActionRow`), the story card's footer A (ADR-127, one way of working): « Valider et envoyer dans
+ * Plane », the only high-contrast one, resumes the graph's interrupt, the only path to Plane (AGENTS.md rule 4);
+ * « Modifier » edits the texts and step actions in place (the customers' quotes stay as they are; a sheet has no side
+ * panel in the chat yet); « Régénérer »; « ··· » holds « Laisser de côté » (kept, taken back with « Reprendre ») and
+ * « Supprimer » in red (soft, « Annuler » restores it).
+ *
+ * Decided, it compacts to its head: « De côté » with « Reprendre », « Supprimée » (the title struck) with « Annuler »,
+ * or its status, and a failed send's « Réessayer l'envoi ». What a click did is René's reaction in the thread, below
+ * (René logic 2, `chat-view.ts` `splitHeard`): the sheet's own event, never a line inside the card.
  */
 export function BugSheetCard({ sheetId }: { sheetId: number }) {
   const t = useT();
@@ -92,7 +74,6 @@ export function BugSheetCard({ sheetId }: { sheetId: number }) {
   const queryKey = ["bug-sheet", sheetId];
   const sheet = useQuery({ queryKey, queryFn: () => api.bugSheet(sheetId), retry: false });
   const [editing, setEditing] = useState<SheetEdit | null>(null);
-  const [done, setDone] = useState<Done | null>(null);
 
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey }); // the facts, the preview, the life
@@ -103,18 +84,17 @@ export function BugSheetCard({ sheetId }: { sheetId: number }) {
   const decide = useMutation({
     mutationFn: ({ action, edit }: { action: SheetAction; edit?: SheetEdit }) =>
       api.resumeBugSheet(sheetId, action, edit),
-    onSuccess: (outcome, { action }) => {
+    onSuccess: (outcome) => {
       onOutcome(outcome);
       setEditing(null);
-      setDone({ kind: "resume", action, outcome });
       refresh();
     },
+    onError: refresh, // refused (409): the sheet moved on meanwhile; show the card as it stands now
   });
   const retry = useMutation({
     mutationFn: () => api.retryBugSheetSend(sheetId),
     onSuccess: (outcome) => {
       onOutcome(outcome);
-      setDone({ kind: "retry", outcome });
       refresh();
     },
   });
@@ -122,7 +102,6 @@ export function BugSheetCard({ sheetId }: { sheetId: number }) {
     mutationFn: () => api.deleteBugSheet(sheetId),
     onSuccess: (deletion) => {
       queryClient.setQueryData<SheetView>(queryKey, (view) => (view ? { ...view, deleted_at: deletion.deleted_at } : view));
-      setDone({ kind: "delete" });
       refresh();
     },
   });
@@ -130,7 +109,6 @@ export function BugSheetCard({ sheetId }: { sheetId: number }) {
     mutationFn: () => api.restoreBugSheet(sheetId),
     onSuccess: () => {
       queryClient.setQueryData<SheetView>(queryKey, (view) => (view ? { ...view, deleted_at: null } : view));
-      setDone({ kind: "restore" });
       refresh();
     },
   });
@@ -141,15 +119,7 @@ export function BugSheetCard({ sheetId }: { sheetId: number }) {
   useTypingHold("000", writing && sheet.isPending);
   if (sheet.isPending) {
     if (!writing) return <p className="text-xs text-muted-foreground">{c.loading}</p>;
-    return (
-      <article aria-busy aria-label={c.loading} className="flex flex-col gap-3 rounded-lg border bg-background p-3 text-sm">
-        <span className="chip-shimmer block h-4 w-3/4 rounded-sm" />
-        {[100, 92, 96, 60].map((width) => (
-          <span key={width} className="chip-shimmer block h-3.5 rounded-sm" style={{ width: `${width}%` }} />
-        ))}
-        <span className="chip-shimmer block h-8 w-44 rounded-md" />
-      </article>
-    );
+    return <ChatCardLoading label={c.loading} />;
   }
   if (sheet.isError) return <ErrorNote error={sheet.error} byStatus={{ 404: c.errors.notFound }} />;
 
@@ -158,10 +128,10 @@ export function BugSheetCard({ sheetId }: { sheetId: number }) {
   const requestId = facts?.request_id ?? view.request_id;
   const request = requestId === null ? "" : formatKey("request", requestId);
   const deleted = Boolean(view.deleted_at);
+  const aside = status === "set_aside" && !deleted;
   const busy = decide.isPending || retry.isPending || remove.isPending || restore.isPending;
   const pushFailed = status === "approved" && Boolean(view.push_error) && !deleted;
-  const deletable = (status === "draft" || status === "rejected") && !deleted;
-  const line = done ? doneLine(w, request, done) : stateLine(w, request, view);
+  const line = lifeLine(w, request, view);
   const accounts = body.accounts.flatMap((key) => {
     const ref = parseKey(key);
     return ref ? [ref] : [];
@@ -169,22 +139,96 @@ export function BugSheetCard({ sheetId }: { sheetId: number }) {
   const pending = (action: SheetAction) => decide.isPending && decide.variables?.action === action;
   const error = decide.error ?? retry.error ?? remove.error ?? restore.error;
 
+  const answerable = waiting && !deleted && !editing;
+  const whole = (waiting && !deleted) || editing !== null; // decided, set aside, sent or deleted: the card compacts
+  // A failed send's one answer left, beside its line (a set-aside or deleted sheet answers in its head).
+  const after = pushFailed ? (
+    <Button size="xs" variant="outline" disabled={busy || !written} onClick={() => retry.mutate()}>
+      <RotateCcw aria-hidden />
+      {retry.isPending ? c.retrying : c.retry}
+    </Button>
+  ) : null;
+  const chip = deleted ? c.deleted : pending("regenerate") ? c.regenerating : t.stories.statuses[status];
+  const menuLabel = pending("set_aside") ? c.settingAside : remove.isPending ? c.deleting : c.more;
+
   return (
-    <article
+    <ChatCard
+      kind={waiting && !deleted ? "draft" : "decided"}
       aria-label={c.label(request)}
-      className={cn("flex flex-col gap-3 rounded-lg border bg-background p-3 text-sm", deleted && "opacity-70")}
+      head={
+        // The title whole on its line; under it who wrote it, where it stands, and a compact card's one answer.
+        <div className="flex min-w-0 flex-col gap-1">
+          <h3
+            className={cn("font-semibold leading-snug", deleted && "text-muted-foreground line-through decoration-muted-foreground/60")}
+            lang="fr"
+          >
+            <Typed at={at(0)} text={body.title} />
+          </h3>
+          <AtEnd>
+            <span className="flex flex-wrap items-center gap-1.5">
+              <AiChip by={generated_by} />
+              <InfoChip>{chip}</InfoChip>
+              {deleted && (
+                <Button size="xs" variant="outline" className="ml-auto" disabled={busy} onClick={() => restore.mutate()}>
+                  <Undo2 aria-hidden />
+                  {restore.isPending ? c.restoring : c.restore}
+                </Button>
+              )}
+              {aside && !editing && (
+                <Button
+                  size="xs"
+                  variant="outline"
+                  className="ml-auto"
+                  disabled={busy || !written}
+                  onClick={() => decide.mutate({ action: "take_back" })}
+                >
+                  <Undo2 aria-hidden />
+                  {pending("take_back") ? c.takingBack : c.takeBack}
+                </Button>
+              )}
+            </span>
+          </AtEnd>
+        </div>
+      }
+      footer={
+        answerable && (
+          <ActionRow
+            disabled={busy || !written}
+            actions={[
+              {
+                id: "approve",
+                label: pending("approve") ? c.approving : c.approve,
+                tone: "primary",
+                onSelect: () => decide.mutate({ action: "approve" }),
+              },
+              { id: "edit", label: c.edit, onSelect: () => setEditing(sheetEditOf(body)) },
+              { id: "regenerate", label: c.regenerate, tone: "quiet", onSelect: () => decide.mutate({ action: "regenerate" }) },
+            ]}
+            menu={{
+              label: menuLabel,
+              ariaLabel: c.moreLabel(request),
+              items: [
+                {
+                  id: "set_aside",
+                  label: c.setAside,
+                  description: c.hints.setAside,
+                  icon: PauseCircle,
+                  onSelect: () => decide.mutate({ action: "set_aside" }),
+                },
+                {
+                  id: "delete",
+                  label: c.delete,
+                  description: c.hints.delete,
+                  icon: Trash2,
+                  danger: true,
+                  onSelect: () => remove.mutate(),
+                },
+              ],
+            }}
+          />
+        )
+      }
     >
-      <header className="flex flex-wrap items-start justify-between gap-2">
-        <h3 className="font-semibold leading-snug" lang="fr">
-          <Typed at={at(0)} text={body.title} />
-        </h3>
-        <AtEnd>
-          <span className="flex items-center gap-1.5">
-            <AiChip by={generated_by} />
-            <InfoChip>{t.stories.statuses[status]}</InfoChip>
-          </span>
-        </AtEnd>
-      </header>
       <AtEnd>
         <div className="flex flex-wrap items-center gap-1.5">
           <InfoChip>{c.severityCode(facts?.severity ?? body.severity)}</InfoChip>
@@ -210,7 +254,7 @@ export function BugSheetCard({ sheetId }: { sheetId: number }) {
           onCancel={() => setEditing(null)}
           onSave={() => decide.mutate({ action: "edit", edit: cleanEdit(editing) })}
         />
-      ) : (
+      ) : whole && (
         <AiBlock className="flex flex-col gap-3">
           <Field label={c.fields.impact} at={1}>
             <Typed at={at(1, 1)} text={body.impact} />
@@ -246,7 +290,7 @@ export function BugSheetCard({ sheetId }: { sheetId: number }) {
         </AiBlock>
       )}
 
-      {accounts.length > 0 && (
+      {whole && accounts.length > 0 && (
         <section className="flex flex-wrap items-center gap-2">
           <h4 className="text-xs font-medium text-muted-foreground">{c.fields.accounts}</h4>
           <span className="flex flex-wrap gap-1">
@@ -256,82 +300,44 @@ export function BugSheetCard({ sheetId }: { sheetId: number }) {
           </span>
         </section>
       )}
-      <section className="flex flex-wrap items-center gap-2">
-        <h4 className="text-xs font-medium text-muted-foreground">{c.fields.evidence}</h4>
-        <FeedbackRefs ids={body.evidence_ids} />
-      </section>
+      {whole && (
+        <section className="flex flex-wrap items-center gap-2">
+          <h4 className="text-xs font-medium text-muted-foreground">{c.fields.evidence}</h4>
+          <FeedbackRefs ids={body.evidence_ids} />
+        </section>
+      )}
 
-      {waiting && !editing && !deleted && (
+      {answerable && (
         <AtEnd>
-          <p className="rounded-md bg-muted/60 px-2 py-1.5 text-xs">
-            {preview ? askedToSendLine(w, request, body.steps.length, preview.priority) : w.ready(request)}
-          </p>
+          <Note align="start">{preview ? askedToSendLine(w, request, body.steps.length, preview.priority) : w.ready(request)}</Note>
         </AtEnd>
       )}
-      {!editing && (
-        <footer className="flex flex-wrap items-center gap-2">
-          {waiting && !deleted && (
-            <>
-              <Button size="sm" disabled={busy || !written} onClick={() => decide.mutate({ action: "approve" })}>
-                <Send aria-hidden />
-                {pending("approve") ? c.approving : c.approve}
-              </Button>
-              <Button size="sm" variant="outline" disabled={busy || !written} onClick={() => setEditing(sheetEditOf(body))}>
-                <PencilLine aria-hidden />
-                {c.edit}
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={busy || !written}
-                onClick={() => decide.mutate({ action: "regenerate" })}
-              >
-                <RefreshCw aria-hidden className={cn(pending("regenerate") && "animate-spin")} />
-                {pending("regenerate") ? c.regenerating : c.regenerate}
-              </Button>
-              <Button size="sm" variant="ghost" disabled={busy || !written} onClick={() => decide.mutate({ action: "reject" })}>
-                <X aria-hidden />
-                {pending("reject") ? c.rejecting : c.reject}
-              </Button>
-            </>
+      {(line || after) && (
+        <div className="flex flex-wrap items-center gap-2">
+          {line && (
+            <p className={cn("flex items-center gap-1.5 text-xs", TONES[line.tone])}>{line.text}</p>
           )}
-          {pushFailed && (
-            <Button size="sm" variant="outline" disabled={busy || !written} onClick={() => retry.mutate()}>
-              <RotateCcw aria-hidden />
-              {retry.isPending ? c.retrying : c.retry}
-            </Button>
-          )}
-          {deletable && (
-            <Button size="sm" variant="ghost" disabled={busy || !written} onClick={() => remove.mutate()}>
-              <Trash2 aria-hidden />
-              {c.delete}
-            </Button>
-          )}
-          {deleted && (
-            <Button size="sm" variant="outline" disabled={busy} onClick={() => restore.mutate()}>
-              <Undo2 aria-hidden />
-              {c.restore}
-            </Button>
-          )}
-        </footer>
-      )}
-      {line && (
-        <p className={cn("flex items-center gap-1.5 text-xs", TONES[line.tone])}>
-          {/* the sent nod, once, when the PO's click just sent the sheet to Plane (the sealed `extra-sent`) */}
-          {done !== null && line.tone === "ok" && <ReneSent />}
-          {line.text}
-        </p>
+          {after && <span className="ml-auto">{after}</span>}
+        </div>
       )}
       {error && (
         <ErrorNote
           error={error}
           byStatus={{
-            409: remove.isError ? c.errors.notDeletable : retry.isError ? c.errors.notRetryable : w.notWaiting,
+            409: restore.isError
+              ? c.errors.notRestorable
+              : remove.isError
+                ? c.errors.notDeletable
+                : retry.isError
+                  ? c.errors.notRetryable
+                  : decide.variables?.action === "take_back"
+                    ? c.errors.takeBack
+                    : w.notWaiting,
             422: c.errors.editRefused,
           }}
         />
       )}
-    </article>
+    </ChatCard>
   );
 }
 

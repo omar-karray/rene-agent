@@ -49,7 +49,7 @@ Une source qui échoue (Plane arrêté, stockage injoignable) enregistre une `er
 - `account_id` vient du domaine de l'e-mail de l'expéditeur : chaque compte client possède un domaine, donc un nouveau collègue qui écrit au support reste ce client.
 - `content_hash` identifie le même auteur disant les mêmes mots (à la casse et aux espaces près), d'un canal à l'autre.
 
-Plane ne peut porter ni l'expéditeur ni une date passée ; le texte relayé dans Plane commence donc par un paragraphe fixe qui contient l'expéditeur et la date, comme le fait un transfert de helpdesk, et l'ingestion le relit. Un commentaire Plane sans cette ligne a été tapé par l'équipe Cadenza et n'est pas un retour client : il est ignoré. Un ticket Intake sans cette ligne est conservé, avec un expéditeur inconnu.
+Plane ne peut porter ni l'expéditeur ni une date passée ; le texte relayé dans Plane commence donc par un paragraphe fixe qui contient l'expéditeur et la date, comme le fait un transfert de helpdesk, et l'ingestion le relit. Un commentaire Plane sans cette ligne a été tapé par l'équipe Cadenza et n'est pas un retour client : il est ignoré. Il en va de même de chaque commentaire sous un work item propre à René, une story ou une fiche de bug qu'il a envoyée (reconnue à sa `external_source`) : ce qui s'y dit est le travail de l'équipe sur son item, jamais un nouveau retour client. Un ticket Intake sans cette ligne est conservé, avec un expéditeur inconnu.
 
 ## Stockage
 
@@ -57,7 +57,13 @@ Plane ne peut porter ni l'expéditeur ni une date passée ; le texte relayé dan
 
 `archive_payloads` s'exécute en dernier et seulement pour les lignes qui viennent d'être insérées : il copie chaque charge brute sous le préfixe `raw/` du bucket, une seule fois, comme preuve. L'archivage est au mieux : une panne du stockage ne fait donc jamais perdre une ligne.
 
+`save_feedback` informe aussi le journal de travail du run, une entrée par retour amené : `new` quand ce run l'a enregistré, sinon l'id du retour qui le contenait déjà (les mêmes mots venus d'un autre canal). Il n'enregistre que des canaux et des codes ([René en direct](/fr/core/live/)).
+
 Un passage est enveloppé dans une ligne `run`, avec les comptes par canal dans ses statistiques, et sa trace se termine par le même rapport. `make ingest` et `POST /ingest/run` appellent le même code. Une seule ingestion à la fois (409 sinon), et aucune pendant que la console charge le jeu de données.
+
+## Retour de test depuis Flux
+
+Le « Recevoir un retour client » de Flux livre un retour fictif pour tester, écrit par le générateur ou par la personne qui teste. Une fois relu par la PO, l'API le livre dans son canal, puis lance l'ingestion, qui le lit comme n'importe quel autre message. Les administrateurs et les relecteurs peuvent tous deux l'utiliser (`POST /flux/sample/send` ; voir [API](/fr/core/api/)). Il est refusé tant qu'une ingestion, une analyse ou un chargement tourne, et l'élément est daté du moment réel où il a été écrit. La personne laisse ensuite le retour non lu ou lance l'analyse.
 
 ## Idempotence
 

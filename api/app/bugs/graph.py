@@ -2,22 +2,28 @@
 the story graph's pattern (`stories/graphs/story.py`). Wiring only.
 
   START ─ load_bug ─ draft ─ review ⏸ ─┬─ approve ─ send_to_plane ─ END
-                       ▲               ├─ reject ─ END
+                       ▲               │
                        └───────────────┤ regenerate
                        review ⏸ ─ edit ─ apply_edit ─ review ⏸
+                       review ⏸ ─ set_aside ─ review ⏸          (ADR-127)
+                       review ⏸ ─ take_back ─ review ⏸
 
 - `load_bug`: the draft's input (`basis.bug_input`): `NotABug` for a feature, `NoNeedToShow` with no need.
 - `draft`: one model call, checked by code (`drafting/`); the row is created, or rewritten on a regenerate.
 - `review`: `interrupt()` and nothing else (hard rule 4): LangGraph re-runs an interrupted node from its
   start.
-- `apply_edit`: the PO's words saved while the sheet waits (`model.with_edit`: the facts stay code's, a
-  quote stays the customer's); back to `review`, nothing sent.
+- `apply_edit`: the PO's words saved while the sheet waits or stays set aside (`model.with_edit`: the facts
+  stay code's, a quote stays the customer's); back to `review`, the status as it was, nothing sent.
 - `approve`: the PO's words when they sent them with the approval, status `approved`.
 - `send_to_plane`: the payload by code (`delivery.bug_payload`) with the priority from the severity that
   counts **now** (the PO may have overridden it after the draft); idempotent. **A failed send** records
   `push_error` and raises, leaving the thread pending at this node; `runner.retry_send` resumes it there.
   Only a thread that passed `approve` reaches it: the PO's click is the only way to Plane.
-- `reject`: status `rejected`; nothing was sent.
+- `set_aside` (ADR-127, « Laisser de côté », was `reject`): status `set_aside`, `story.set_aside` told with
+  the sheet's kind, and back to `review`: the sheet is kept and stays editable (`edit`); `take_back`
+  (« Reprendre ») puts it back to `draft`, waiting for the PO, with `story.taken_back`. The stories' rule, one
+  way of working: which action a sheet takes in which status is the runner's (`runner.ACTIONS`), and a
+  thread that ended at the old `reject` node is reopened at `review` by the runner (`runner.reopen`).
 """
 
 from typing import Any, TypedDict
@@ -90,7 +96,13 @@ async def review(state: SheetState) -> SheetState:
     return {"decision": SheetDecision.model_validate(answer).model_dump(mode="json")}
 
 
-AFTER_REVIEW = {"approve": "approve", "reject": "reject", "regenerate": "draft", "edit": "apply_edit"}
+AFTER_REVIEW = {
+    "approve": "approve",
+    "set_aside": "set_aside",
+    "take_back": "take_back",
+    "regenerate": "draft",
+    "edit": "apply_edit",
+}
 
 
 def after_review(state: SheetState) -> str:
@@ -157,9 +169,16 @@ async def send_to_plane(state: SheetState, runtime: Context) -> SheetState:
     }
 
 
-async def reject(state: SheetState, runtime: Context) -> SheetState:
-    await runtime.context.store.update_sheet(state["sheet_id"], status="rejected")
-    return {"status": "rejected"}
+async def set_aside(state: SheetState, runtime: Context) -> SheetState:
+    """« Laisser de côté »: kept, editable, back at the review (the runner lets it `edit`, `take_back`)."""
+    await runtime.context.store.update_sheet(state["sheet_id"], status="set_aside")
+    return {"status": "set_aside"}
+
+
+async def take_back(state: SheetState, runtime: Context) -> SheetState:
+    """« Reprendre »: the set-aside sheet waits for the PO's decision again."""
+    await runtime.context.store.take_back(state["sheet_id"])
+    return {"status": "draft"}
 
 
 def build_graph() -> StateGraph[SheetState, BugsContext, SheetState, SheetState]:
@@ -170,15 +189,19 @@ def build_graph() -> StateGraph[SheetState, BugsContext, SheetState, SheetState]
     graph.add_node("apply_edit", apply_edit)
     graph.add_node("approve", approve)
     graph.add_node("send_to_plane", send_to_plane)
-    graph.add_node("reject", reject)
+    graph.add_node("set_aside", set_aside)
+    graph.add_node("take_back", take_back)
     graph.add_edge(START, "load_bug")
     graph.add_edge("load_bug", "draft")
     graph.add_edge("draft", "review")
-    graph.add_conditional_edges("review", after_review, ["approve", "reject", "draft", "apply_edit"])
+    graph.add_conditional_edges(
+        "review", after_review, ["approve", "set_aside", "take_back", "draft", "apply_edit"]
+    )
     graph.add_edge("apply_edit", "review")
+    graph.add_edge("set_aside", "review")
+    graph.add_edge("take_back", "review")
     graph.add_edge("approve", "send_to_plane")
     graph.add_edge("send_to_plane", END)
-    graph.add_edge("reject", END)
     return graph
 
 

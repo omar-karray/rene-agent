@@ -2,12 +2,12 @@
 scripted chat model, the router and the proposals on:
 
 - the PO's « oui » to René's story offer is code's own `draft_story` call: no read of the intent, no model
-  round, the story skill loaded with its entry line, code's own answer (the card's line);
+  round, the story skill loaded (no line: the chip says it, ADR-127 (1)), code's own answer (the card's line);
 - a waiting draft handed back is an offer of another story: « oui » drafts it beside the waiting one;
 - the beta's two story threads (3921ae00 turns 12-18, 0fad061d), replayed: each ask gives a card;
 - « Rédiger les stories » ends at the PO's next message once its story was sent, rejected or deleted on its
-  card, with its own exit line; a pinned skill stays. A bug's sheet drafted there ends it the same way, with
-  the sheet's own lines (ADR-123).
+  card, silently; a message naming another request (« story REQ-14 ») keeps it (René logic 2). A bug's sheet
+  drafted there ends it the same way, with its own events (ADR-123).
 
 The PO's words in the replays are the beta's, as typed (a replay of a failure, not phrasing-set text).
 """
@@ -18,7 +18,7 @@ from typing import Any
 
 from langchain_core.messages import AIMessage
 
-from app.assistant.checkpoint import read_entries, read_focus, write_skill
+from app.assistant.checkpoint import read_focus
 from app.assistant.graph.build import compiled, thread_config
 from app.assistant.graph.state import AssistantContext, PageContext, Selection
 from app.assistant.memory.focus import Focus
@@ -61,8 +61,10 @@ class StoryChat(RoutedChat):
     def skill_events(self) -> list[dict[str, Any]]:
         return [e for e in self.events if e["type"] == "skill"]
 
-    def skill_lines(self) -> list[str]:
-        return [e["line"] for e in self.skill_events()]
+    def skill_ends(self) -> list[str]:
+        """The end events of the skill's changes (no change carries a line, ADR-127 (1))."""
+        assert all("line" not in e for e in self.skill_events())
+        return [e["ended_on"] for e in self.skill_events() if e["reason"] == "end"]
 
     def drafted(self) -> list[dict[str, Any]]:
         """The `draft_story` chips that showed a card."""
@@ -120,10 +122,11 @@ def test_oui_to_rene_s_offer_drafts_by_code_with_no_model_round() -> None:
     assert [e["story_id"] for e in chat.drafted()] == [21]
 
 
-def test_oui_loads_the_story_skill_with_its_entry_line_on_the_request() -> None:
+def test_oui_loads_the_story_skill_with_no_line() -> None:
     chat = offered_then_oui()
-    assert (chat.focus().skill, chat.focus().pinned) == ("story", False)
-    assert chat.skill_lines() == ["Je passe en mode Story, pour REQ-12."]
+    assert chat.focus().skill == "story"
+    assert [(e["name"], e["reason"]) for e in chat.skill_events()] == [("story", "auto")]
+    assert chat.skill_ends() == []
     assert all("Je passe en mode" not in said for said in chat.said())  # a switch line is never a message
 
 
@@ -163,7 +166,7 @@ def test_a_story_asked_by_name_loads_the_story_skill_on_that_request() -> None:
     )
     chat.ask("une story pour REQ-12")
     assert chat.focus().skill == "story"
-    assert chat.skill_lines() == ["Je passe en mode Story, pour REQ-12."]
+    assert [e["name"] for e in chat.skill_events()] == ["story"]
     assert chat.drafts.started == [12]
 
 
@@ -231,20 +234,20 @@ def test_the_skill_ends_at_the_next_message_once_its_story_was_sent_with_the_pla
     chat.decide(21, "pushed", plane_issue_id="wi-1")  # the PO's click on « Valider et envoyer dans Plane »
     chat.ask("merci")
     assert chat.focus().skill is None
-    assert chat.skill_lines()[-1] == "La story est envoyée (CAD-185) : je quitte le mode Story."
+    assert chat.skill_ends() == ["story_pushed"]
 
 
-def test_the_skill_ends_on_a_rejected_or_deleted_story_with_its_own_line() -> None:
+def test_the_skill_ends_on_a_set_aside_or_deleted_story() -> None:
     for decide, line in [
-        (lambda c: c.decide(21, "rejected"), "La story est rejetée : je quitte le mode Story."),
-        (lambda c: c.delete(21), "La story est supprimée : je quitte le mode Story."),
+        (lambda c: c.decide(21, "set_aside"), "story_set_aside"),
+        (lambda c: c.delete(21), "story_deleted"),
     ]:
         chat = offered_then_oui()
         chat.model.script.extend([intent_json("question"), STOP, STOP, answer_json("Bien.")])
         decide(chat)
         chat.ask("ok")
         assert chat.focus().skill is None
-        assert chat.skill_lines()[-1] == line
+        assert chat.skill_ends() == [line]
 
 
 def test_the_skill_stays_while_its_story_waits() -> None:
@@ -254,27 +257,22 @@ def test_the_skill_stays_while_its_story_waits() -> None:
     assert chat.focus().skill == "story" and len(chat.skill_events()) == 1
 
 
-def test_a_pinned_story_skill_stays_after_its_story_was_sent() -> None:
-    chat = StoryChat(
-        intent_json("change"),
-        tool_call("draft_story", request="REQ-12"),
-        STOP,
-        answer_json("Le brouillon attend votre validation."),
-        intent_json("question"),
-        STOP,
-        STOP,
-        answer_json("Avec plaisir."),
-    )
-    run(write_skill(chat.context(), THREAD, "story", pinned=True))
-    chat.ask("une story pour REQ-12")
+def test_a_story_asked_for_another_request_after_one_was_sent_keeps_the_skill() -> None:
+    """The owner's thread (René logic 2): US-27 sent to Plane, then « story REQ-295 » typed without the
+    slash; René left « Rédiger les stories » and came back in the same turn, or stayed out when the read did
+    not hold. A message naming a request the skill drafts for keeps it, whatever the read: no end, no
+    switch, the skill's tools bound in that turn."""
+    chat = offered_then_oui()
+    chat.model.script.extend([intent_json("question"), STOP, answer_json("Bien.")])
     chat.decide(21, "pushed", plane_issue_id="wi-1")
-    chat.ask("merci")
-    assert (chat.focus().skill, chat.focus().pinned) == ("story", True)
-    assert [e for e in run(read_entries(chat.saver, THREAD)) if e["kind"] == "skill"] == []
+    chat.ask("story REQ-14")
+    assert chat.focus().skill == "story"
+    assert chat.skill_ends() == [] and len(chat.skill_events()) == 1  # the « oui »'s load only
+    assert "draft_story" in chat.offered()[-1]
 
 
 # ── A bug's sheet ends the story skill too (ADR-123) ───────────────────────────────────────────────────
-def sheet_drafted(*, pinned: bool = False) -> StoryChat:
+def sheet_drafted() -> StoryChat:
     """« fais la fiche du bug de REQ-14 » in « Rédiger les stories »: the sheet's card waits for the PO."""
     chat = StoryChat(
         intent_json("change", action="draft_story"),
@@ -282,8 +280,6 @@ def sheet_drafted(*, pinned: bool = False) -> StoryChat:
         STOP,
         answer_json("La fiche du bug [Push Android](REQ-14) attend votre validation."),
     )
-    if pinned:
-        run(write_skill(chat.context(), THREAD, "story", pinned=True))
     chat.ask("fais la fiche du bug de REQ-14")
     assert chat.sheets.asked == [14] and chat.focus().skill == "story"
     return chat
@@ -295,26 +291,20 @@ def test_the_skill_ends_at_the_next_message_once_its_sheet_was_sent_with_the_pla
     chat.sheets.decide(14, "pushed", plane_issue_id="wi-1")  # the PO's « Valider et envoyer dans Plane »
     chat.ask("merci")
     assert chat.focus().skill is None
-    [ended] = [e for e in chat.skill_events() if e.get("reason") == "end"]
-    assert ended["line"] == "La fiche du bug est envoyée (CAD-185) : je quitte le mode Story."
-    assert (ended["ended_on"], ended["ref"]) == ("bug_pushed", "CAD-185")
+    assert chat.skill_ends() == ["bug_pushed"]
 
 
-def test_the_skill_ends_on_a_rejected_or_deleted_sheet_with_its_own_line() -> None:
-    for decide, line, ref in [
-        (
-            lambda c: c.sheets.decide(14, "rejected"),
-            "La fiche du bug est rejetée : je quitte le mode Story.",
-            "REQ-14",
-        ),
-        (lambda c: c.sheets.delete(14), "La fiche du bug est supprimée : je quitte le mode Story.", None),
+def test_the_skill_ends_on_a_set_aside_or_deleted_sheet() -> None:
+    for decide, ended in [
+        (lambda c: c.sheets.decide(14, "set_aside"), "bug_set_aside"),
+        (lambda c: c.sheets.delete(14), "bug_deleted"),
     ]:
         chat = sheet_drafted()
         chat.model.script.extend([intent_json("question"), STOP, STOP, answer_json("Bien.")])
         decide(chat)
         chat.ask("ok")
         assert chat.focus().skill is None
-        assert (chat.skill_lines()[-1], chat.skill_events()[-1].get("ref")) == (line, ref)
+        assert chat.skill_ends() == [ended]
 
 
 def test_the_skill_stays_while_its_sheet_waits_and_watches_it_across_turns() -> None:
@@ -325,13 +315,4 @@ def test_the_skill_stays_while_its_sheet_waits_and_watches_it_across_turns() -> 
     chat.sheets.decide(14, "pushed", plane_issue_id="wi-1")
     chat.ask("et maintenant ?")  # the sheet waited at the last message: still watched, two turns on
     assert chat.focus().skill is None
-    assert chat.skill_lines()[-1] == "La fiche du bug est envoyée (CAD-185) : je quitte le mode Story."
-
-
-def test_a_pinned_story_skill_stays_after_its_sheet_was_sent() -> None:
-    chat = sheet_drafted(pinned=True)
-    chat.model.script.extend([intent_json("question"), STOP, STOP, answer_json("Avec plaisir.")])
-    chat.sheets.decide(14, "pushed", plane_issue_id="wi-1")
-    chat.ask("merci")
-    assert (chat.focus().skill, chat.focus().pinned) == ("story", True)
-    assert [e for e in run(read_entries(chat.saver, THREAD)) if e["kind"] == "skill"] == []
+    assert chat.skill_ends() == ["bug_pushed"]

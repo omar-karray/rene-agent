@@ -7,6 +7,7 @@
  */
 
 import type { BugItem, FeatureItem, NotRankedReason } from "./plan";
+import type { WrittenBy } from "./written-by";
 
 export const CHANNELS = ["email", "intake", "comment", "inapp"] as const;
 export type Channel = (typeof CHANNELS)[number];
@@ -41,6 +42,8 @@ export type RequestSummary = {
   status: RequestStatus;
   matched_ref: string | null;
   generated_by?: GeneratedBy | null; // title and description
+  /** Who wrote the title shown (lib/written-by.ts); null: the analysis's own. */
+  title_by?: WrittenBy | null;
 };
 
 export type Quote = { feedback_id: number; text: string; channel: Channel; segment: Segment | null };
@@ -72,6 +75,8 @@ export type Theme = {
   generated_by?: GeneratedBy | null;
   /** The generated label, when the PO set her own (`label` is then hers, ADR-063); null otherwise. */
   generated_label?: string | null;
+  /** Who wrote the label shown (lib/written-by.ts): the PO's column also holds the assistant's accepted rename. */
+  title_by?: WrittenBy | null;
 };
 
 /** A theme's request of one kind, when it has one (TU.8: at most one feature and one bug request per theme). */
@@ -96,6 +101,8 @@ export type CustomerRequest = {
   generated_by?: GeneratedBy | null;
   /** The generated title, when the PO set her own (`title` is then hers, ADR-063); null otherwise. */
   generated_title?: string | null;
+  /** Who wrote the title shown (lib/written-by.ts): the PO's column also holds the assistant's accepted rename. */
+  title_by?: WrittenBy | null;
 };
 
 // ── One feedback and lists of them (T7.1, app/screens/feedback.py): the side sheet ──────────────────
@@ -136,7 +143,55 @@ export type FeedbackDetail = Omit<FeedbackItem, "quote"> & {
   analysed: boolean;
   /** The extraction run (`read_feedback`): kind, urgency, sentiment, key quote, needs and the flag are its reading. */
   generated_by: GeneratedBy | null;
+  /** Its needs one by one (analysis v2, `ReadingView`); null for a feedback read before v2, or not read. */
+  reading: ReadingView | null;
 };
+
+/** What grounding found of a need against the product's documentation (ADR-059); null while not grounded. */
+export type Resolution = "exists" | "known_limit" | "shipped" | "defect" | "new";
+export const RESOLUTIONS = ["exists", "known_limit", "shipped", "defect", "new"] as const satisfies readonly Resolution[];
+
+/** One need René read in a feedback (`api/app/analysis/views.py NeedView`). */
+export type NeedView = {
+  id: number;
+  feedback_id: number;
+  /** Its place in the reading, from 0. */
+  position: number;
+  kind: "feature" | "bug";
+  /** The sentence shown: René's (AI-written), or the PO's when they corrected it. */
+  statement: string;
+  /** Who wrote it (lib/written-by.ts); null: the analysis's own. */
+  statement_by?: WrittenBy | null;
+  /** René's last words for it while the PO's stand: what the marked edit marks the PO's words against. */
+  statement_rene?: string | null;
+  /** The customer's own words, verbatim (the reading checks they are copies of the text). */
+  quotes: string[];
+  module: string | null;
+  /** The request it backs; null while open, or answered by the documentation. */
+  request_id: number | null;
+  resolution: Resolution | null;
+  /** The knowledge sections the grounding verdict cites. */
+  cited: number[];
+  /** Grounding's one French sentence: AI-written. */
+  reason: string | null;
+  /** Its feedback is flagged (`suspicious_instruction`): its words never reach a model. */
+  flagged: boolean;
+  /**
+   * Set aside now (the two-step analysis, ADR-127, board 6): « plus tard » or « sans suite », since when, who chose it
+   * (`rene`: his route the PO validated; null: no entry says it), and René's reason when the route was his.
+   */
+  aside?: NeedAsideView | null;
+};
+
+export type NeedAsideView = {
+  choice: "later" | "excluded";
+  at: string;
+  by: "po" | "rene" | "pipeline" | null;
+  why: "no_request" | "flagged" | null;
+};
+
+/** A feedback's reading, its needs in reading order; `mixed`: open needs of both kinds (code's). */
+export type ReadingView = { needs: NeedView[]; mixed: boolean };
 
 /** `GET /insights/summary`: the Tableau de bord tiles (TU.7; `watch` is no longer shown). */
 export type WatchItem = {
@@ -223,6 +278,8 @@ export type StoryLink = {
   /** Not pinned by `GET /requests/{id}` yet: read when present. */
   waiting?: boolean;
   push_error?: string | null;
+  /** « po » while the PO's edit of the title stands (api/app/stories/written_by.py); null: the assistant's draft. */
+  title_by?: WrittenBy | null;
 };
 
 /** `GET /requests/{id}[?lens=]`: the request's row in `GET /requests` with its neighbours in the chain. */
@@ -246,6 +303,10 @@ export type RequestNeed = {
   feedback_id: number;
   position: number;
   statement: string;
+  /** Who wrote the sentence shown, René or the PO (lib/written-by.ts). */
+  statement_by?: WrittenBy | null;
+  /** René's last words for it while the PO's stand (lib/written-by.ts `statementBase`). */
+  statement_rene?: string | null;
   /** The feedback is flagged as an instruction to an AI: its words are never shown here. */
   flagged: boolean;
 };
@@ -305,7 +366,8 @@ export type UserStory = {
 /** A need by its stable key: its feedback and its position in that feedback's reading. */
 export type NeedRef = { feedback_id: number; position: number };
 
-export const STORY_STATUSES = ["draft", "approved", "pushed", "rejected"] as const;
+/** `set_aside`: « De côté » (ADR-127, was `rejected`): kept, editable, taken back with « Reprendre ». */
+export const STORY_STATUSES = ["draft", "approved", "pushed", "set_aside"] as const;
 export type StoryStatus = (typeof STORY_STATUSES)[number];
 
 /** INVEST, as the critic judged it (api/app/stories/review/invest.py, T6.2): always the six criteria, in this order. */
@@ -366,8 +428,19 @@ export type StoryListItem = {
   points: number | null;
   invest_passed: boolean | null;
   push_error?: string | null;
-  /** The batch that drafted it (« Lot … » grouping); null: drafted alone. */
+  /** The batch that drafted it (« lot RUN-412 », a fact of the row and a filter); null: drafted alone. */
   batch_run_id?: number | null;
+  /** When its current text was drafted (the drafting run's start): the row's time. */
+  drafted_at?: string | null;
+  /** Its request's shown title (the PO's when they set one). */
+  request_title?: string | null;
+  /** « po » while the PO's edit of the title stands (api/app/stories/written_by.py); null: the assistant's draft. */
+  title_by?: WrittenBy | null;
+  /** Once sent: Plane's id, and the work item's reference from the backlog snapshot (null while Plane is unread). */
+  plane_issue_id?: string | null;
+  plane_ref?: string | null;
+  /** Code's rule on the points (api/app/stories/estimation/scale.py `split_suggested`). */
+  split_suggested?: boolean;
 };
 
 /** A need the story rests on, as the evidence block shows it (`stories/views.NeedCited`). */
@@ -381,6 +454,11 @@ export type NeedCited = {
   /** The customer's, verbatim (neutral, quoted). */
   quotes: string[];
   module?: string | null;
+  channel?: Channel | null;
+  /** The account it came from; null: the sender matched no account. */
+  account_id?: string | null;
+  account_name?: string | null;
+  segment?: Segment | null;
 };
 
 /** « Problème traité » : « problème 2 sur 3 du thème ». */
@@ -408,17 +486,28 @@ export type PlanePreview = {
  */
 export type StoryView = {
   story_id: number;
+  /** « po » while the PO's edit of the title stands (api/app/stories/written_by.py); null: the assistant's draft. */
+  title_by?: WrittenBy | null;
   /** Null only on a deleted story whose request was deleted after it: « Sans demande » (rev 2, ADR-114). */
   request_id: number | null;
   status: StoryStatus;
   waiting: boolean;
   story: UserStory;
+  /**
+   * The assistant's last text while the PO's words stand (ADR-127 rule 5, read from the story's own thread): what the
+   * marked edit marks each field against. Null while the text shown is the assistant's.
+   */
+  story_rene?: UserStory | null;
+  /** The points now: the PO's when they set them (ADR-127); the assistant's stay in `estimate.points`. */
+  points?: number | null;
   /** The cited needs; [] for a story drafted before TV.1. */
   needs?: NeedCited[];
   problem?: ProblemView | null;
   counts?: EvidenceCounts | null;
   /** « N nouveaux retours depuis la rédaction »; null: not computed. */
   new_since_draft?: number | null;
+  /** Those retours, by feedback id. */
+  new_feedback_ids?: number[];
   invest: InvestVerdict | null;
   invest_failure: string | null;
   estimate: Estimate | null;
@@ -487,13 +576,13 @@ export function outcomeView(outcome: StoryOutcome, requestId: number | null): St
 
 // ── A batch of stories (`draft_stories`, TV.1 S3) ───────────────────────────────────────────────────
 
-export const SKIP_REASONS = ["bug", "has_story", "in_backlog", "rejected", "in_flight"] as const;
+export const SKIP_REASONS = ["bug", "has_story", "in_backlog", "set_aside", "in_flight"] as const;
 export type SkipReason = (typeof SKIP_REASONS)[number];
 export type BatchItemOutcome = "drafted" | "skipped" | "failed";
 export type BatchStatus = "running" | "done" | "failed" | "stopped";
 
 /** `POST /stories/batch`: the top N of the plan (decision 12: N = 5 by default). */
-export type BatchRequest = { n: number; lens?: string | null; include_rejected?: boolean };
+export type BatchRequest = { n: number; lens?: string | null; include_set_aside?: boolean };
 export const BATCH_DEFAULT = 5;
 export const BATCH_MAX = 20;
 
@@ -526,7 +615,11 @@ export type BatchReport = {
   items: BatchItem[];
 };
 
-export type StoryAction = "approve" | "reject" | "regenerate";
+/**
+ * The PO's decision at the review (ADR-127): a draft is approved, set aside (« Laisser de côté ») or regenerated; a
+ * set-aside story is taken back (« Reprendre »). Editing is `api.editStory`.
+ */
+export type StoryAction = "approve" | "set_aside" | "take_back" | "regenerate";
 
 /** `DELETE /stories/{id}` and `POST /stories/{id}/restore`: where the story stands after the call (ADR-114). */
 export type StoryDeletion = {

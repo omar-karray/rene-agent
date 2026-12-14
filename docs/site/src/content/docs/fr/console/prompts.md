@@ -15,18 +15,20 @@ Lecture seule : la page n'a aucun bouton qui écrit. Un prompt change dans git, 
 
 La page s'ouvre sur le titre "Prompts" et le texte "Every prompt file, the graph and nodes that send it, the schema its answer fills, and its use from the call log. Click one for its text, its customer-text slots and its last calls." Une ligne dessous indique "Read-only: a prompt changes in git (`api/app/prompts/`), then `make eval` (rule 6)."
 
-La liste est découpée en groupes, un tableau par groupe. Un groupe est un graphe (un pipeline LangGraph) listé dans l'ordre du pipeline, puis deux groupes pour les prompts qui n'appartiennent à aucun graphe.
+La liste est découpée en groupes, un tableau par groupe. Un groupe est un graphe (un pipeline LangGraph) Les groupes se suivent dans l'ordre ci-dessous : les graphes du pipeline d'abord, puis les deux groupes de prompts qui n'appartiennent à aucun graphe, puis les groupes des deux graphes que la PO conduit pas à pas.
 
 | Groupe | Ce qu'il contient |
 |---|---|
 | `analyze` | Les prompts de l'analyse : lecture des retours, jugement des besoins, rédaction des demandes, rapprochement avec le backlog, nommage des thèmes. |
 | `prioritize` | Les prompts qui évaluent l'impact, proposent le MoSCoW et expliquent les rangs. |
 | `story` | Les prompts qui rédigent, critiquent, révisent et estiment une user story. |
-| `assistant` | Le prompt système, la relance (nudge) et le prompt de réponse du chat de René. |
+| `assistant` | Les prompts du chat de René : `read_intent` (le routeur qui lit le message de la PO quand les règles du code ne suffisent pas), le prompt système, la relance (nudge) et le prompt de réponse. |
 | `seedgen` | Les deux prompts du générateur de jeu de données (entreprises, brouillons de retours). |
 | `questiongen` | Les deux prompts du générateur de jeux de questions (une question, un titre de jeu). |
 | `shared` | "Sent by the LLM client itself, in any node: the one retry of a structured call." (l'unique nouvel essai d'un appel structuré, envoyé par le client LLM lui-même, dans n'importe quel nœud) |
 | `eval` | "Not used by the product: the free-agent baseline that make eval-baseline measures." (le point de comparaison « agent libre » que mesure `make eval-baseline`, absent du produit) |
+| `guided_analysis` | `explain_routes` : la phrase de René par besoin sur une carte de routes de l'analyse guidée, qui dit pourquoi le code a choisi cette route. Le code vérifie que chaque besoin est couvert une fois et qu'aucun chiffre n'est inventé, et ne laisse jamais la phrase changer une route. |
+| `bug_sheet` | `draft_bug_sheet` : la fiche d'un bug rédigée à partir de ses besoins (titre, impact, étapes avec chacune les mots exacts d'un signalement, attendu, constaté, module). Le code vérifie les citations mot pour mot et écrit la gravité, les comptes et les preuves. |
 
 Chaque tableau a six colonnes.
 
@@ -95,4 +97,4 @@ Les comptes sont calculés par la base de données, pas par le modèle. La basel
 
 Pages de console liées : [Runs](/fr/console/runs/) pour le journal d'appels, [Utilities](/fr/console/utilities/) pour les évaluations d'étapes.
 
-Source: `web/app/console/prompts/page.tsx`, `web/app/console/prompts/prompts-page.tsx`, `web/app/console/prompts/prompt-detail.tsx`, `web/app/console/_components/prompt-link.tsx`, `web/app/console/runs/calls-panel.tsx`, `api/app/console/prompts.py`, `api/app/console/prompt_usage.py`, `api/app/prompts/*.md`
+Source: `web/app/console/prompts/page.tsx`, `web/app/console/prompts/prompts-page.tsx`, `web/app/console/prompts/prompt-detail.tsx`, `web/app/console/_components/prompt-link.tsx`, `web/app/console/runs/calls-panel.tsx`, `api/app/console/prompts.py`, `api/app/console/prompt_usage.py`, `api/app/prompts/*.md` (dont `read_intent.md`, `explain_routes.md`, `draft_bug_sheet.md`)

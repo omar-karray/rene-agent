@@ -22,7 +22,7 @@ The "Runs" tab lists the most recent 30 runs, newest first, from the stage pages
 |---|---|
 | (chevron) | Click the row to open or close the run. |
 | "#" | The run key, `RUN-<n>`. |
-| "run" | A state dot (done, failed, running) and the graph name: `ingest`, `analyze`, `prioritize`, `stories`, `draft_stories`, `assistant`, `changes`, `seed`, `reset`, `knowledge` and so on. |
+| "run" | A state dot (done, failed, running) and the graph name: `ingest`, `analyze`, `prioritize`, `stories`, `draft_stories`, `bug_sheet`, `guided_analysis`, `assistant`, `changes`, `seed`, `reset`, `knowledge` and so on. |
 | "model" | The provider and model of the run as a violet chip, or "no model". |
 | "started" | The start time in the browser's locale. |
 | "duration" | Seconds, or minutes and seconds. "running?" when the run has no end time. |
@@ -143,6 +143,8 @@ The "Graphs" tab draws every graph the console knows, from the compiled graph it
 | `changes` | A change René proposed in the chat: paused for the PO's decision, applied by code. No model call. |
 | `seedgen` | Developer tool outside René: fictional Cadenza feedback drafted on the cloud model. |
 | `questiongen` | Console tool: questions to evaluate René, with expected facts picked by code. |
+| `bug_sheet` | Drafts a bug's sheet from its reporters' exact words, pauses for the PO's review, sends it to Plane only on the PO's click. |
+| `guided_analysis` | The PO's guided analysis: each feedback read and grounded, its needs settled, then a route for each need chosen by code and explained by René, each step waiting for the PO. |
 
 Each card holds:
 
@@ -150,7 +152,7 @@ Each card holds:
 |---|---|
 | Title | The graph name and a badge "N nodes". |
 | Summary | One sentence on the graph. |
-| Model chip with dropdown | For the graphs whose model the console chooses (`analyze`, `prioritize`, `stories`, `assistant`): the provider and model for the next run, and the latest eval scores. See [Models](/console/models/). |
+| Model chip with dropdown | For the graphs whose model the console chooses (`analyze`, `prioritize`, `stories`, `assistant`): the provider and model for the next run, and the latest eval scores. A bug sheet runs on the "Stories" model and the guided analysis on the "Analysis" model, so those two cards have no chip of their own. The two generators (`seedgen`, `questiongen`) carry an amber chip that lists Mistral models only. A model the graph cannot take is greyed with its reason. See [Assignments](/console/assignments/). |
 | Diagram | The graph as a Mermaid picture. Dashed arrows are decided at run time. |
 | "Prompts by node" | For each node that calls the model, links to the prompt files it sends. |
 | Footer | "Last run RUN-<n>: <what it did>." or "Never run yet." |

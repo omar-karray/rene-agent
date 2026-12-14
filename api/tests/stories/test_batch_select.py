@@ -32,7 +32,7 @@ def test_the_first_n_features_in_plan_order_are_chosen() -> None:
         ({"kind": "bug"}, "bug"),
         ({"story_id": 5}, "has_story"),
         ({"backlog_ref": "CAD-7"}, "in_backlog"),
-        ({"rejected": True}, "rejected"),
+        ({"set_aside": True}, "set_aside"),
         ({"in_flight": True}, "in_flight"),
     ],
 )
@@ -49,8 +49,8 @@ def test_each_skip_names_its_reason_and_the_next_request_takes_the_place(
     [
         ({"kind": "bug", "in_flight": True, "story_id": 5}, "bug"),
         ({"in_flight": True, "story_id": 5, "backlog_ref": "CAD-7"}, "in_flight"),
-        ({"story_id": 5, "backlog_ref": "CAD-7", "rejected": True}, "has_story"),
-        ({"backlog_ref": "CAD-7", "rejected": True}, "in_backlog"),
+        ({"story_id": 5, "backlog_ref": "CAD-7", "set_aside": True}, "has_story"),
+        ({"backlog_ref": "CAD-7", "set_aside": True}, "in_backlog"),
     ],
 )
 def test_one_reason_per_skip_the_first_that_holds(changes: dict[str, Any], reason: str) -> None:
@@ -59,13 +59,13 @@ def test_one_reason_per_skip_the_first_that_holds(changes: dict[str, Any], reaso
     assert skips == (Skip(request_id=10, reason=reason),)  # type: ignore[arg-type]
 
 
-def test_a_rejected_request_is_drafted_again_only_when_asked() -> None:
-    plan = [candidate(10, 1, rejected=True), candidate(20, 2)]
+def test_a_set_aside_request_is_drafted_again_only_when_asked() -> None:
+    plan = [candidate(10, 1, set_aside=True), candidate(20, 2)]
 
-    assert select_batch(plan, 2, include_rejected=True) == ((10, 20), ())
+    assert select_batch(plan, 2, include_set_aside=True) == ((10, 20), ())
     # asked or not, a request in the backlog stays skipped
-    plan = [candidate(10, 1, rejected=True, backlog_ref="CAD-7")]
-    assert select_batch(plan, 1, include_rejected=True) == ((), (Skip(request_id=10, reason="in_backlog"),))
+    plan = [candidate(10, 1, set_aside=True, backlog_ref="CAD-7")]
+    assert select_batch(plan, 1, include_set_aside=True) == ((), (Skip(request_id=10, reason="in_backlog"),))
 
 
 def test_wont_is_outside_the_horizon_neither_chosen_nor_skipped() -> None:
@@ -121,7 +121,7 @@ def row(story_id: int, request_id: int, status: str, waiting: bool = False) -> S
 
 def test_a_request_keeps_its_newest_waiting_approved_or_pushed_story() -> None:
     rows = [  # newest first, as `list_stories` answers
-        row(9, 1, "rejected"),
+        row(9, 1, "set_aside"),
         row(8, 1, "pushed"),
         row(7, 2, "draft", waiting=True),
         row(6, 3, "draft", waiting=False),  # its run failed before the review: no story to keep

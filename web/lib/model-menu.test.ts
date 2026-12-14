@@ -59,6 +59,7 @@ test("no choice: the chip names the console's model, « Par défaut » is checke
   const v = view({ health: health(), choice: null, running: false });
   assert.ok(v);
   assert.equal(v.label, "lumen-4 · Local");
+  assert.deepEqual([v.name, v.where], ["lumen-4", "Local"]);
   assert.equal(v.ariaLabel, "Modèle : lumen-4 · Local. Changer de modèle");
   assert.equal(v.title, "acme/lumen-4-26b-a4b-qat");
   assert.equal(v.value, DEFAULT_VALUE);

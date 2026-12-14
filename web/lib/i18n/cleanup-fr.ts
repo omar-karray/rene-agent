@@ -1,5 +1,5 @@
 /**
- * The guided cleanup in René's chat, in French (LT 5c, rev 2 layer 4b): every line code says of a cleanup step, the
+ * The guided cleanup in the assistant's chat, in French (LT 5c, rev 2 layer 4b): every line code says of a cleanup step, the
  * same words as the API's transcript (`api/app/assistant/cleanup/lines.py`). Code gives the keys and counts; singular
  * and plural follow the count. The English twin is `cleanup-en.ts`; both are walked by `lib/cleanup.test.ts`. Its
  * imports name their files whole (`.ts`): `node --test` reads it as it is.
@@ -122,6 +122,11 @@ export const CLEANUP_FR: CleanupWords = {
   card: (at: number, of: number, line: string) => `Point ${at} sur ${of} · ${line}`,
   stopped: (left: number) => `Je m'arrête là : il reste ${plural(left, "point", "points")}. « Reprendre » revient où vous en étiez.`,
   done,
+  hints: {
+    skip: "Passer ce point : il reviendra au prochain ménage.",
+    stop: "Arrêter le ménage : « Reprendre » revient où vous en étiez.",
+    resume: "Reprendre le ménage au point où vous l'aviez laissé.",
+  },
   crashed: "Le ménage s'est interrompu sur une erreur de mon côté : rien n'est perdu. « Reprendre » repart du même point.",
   refused: {
     not_on_screen: "Cette carte n'est plus celle à l'écran : le ménage a avancé depuis. Voici le point en cours.",

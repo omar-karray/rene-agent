@@ -20,7 +20,7 @@ The « Thèmes » tab starts with a count (« 25 thèmes » in the demo data
 
 | Element | What it is | Who writes it |
 |---|---|---|
-| The theme's name | Opens the theme in the [side panel](/app/side-panel/) | René (violet), or the PO if the theme was renamed |
+| The theme's name | Opens the theme in the [side panel](/app/side-panel/) | René (violet, with René's mark), or the PO if the theme was renamed or created by them (the PO's colour, with the person mark and the chip « Vous ») |
 | The first user problem, then « + n autres problèmes » | The pain the customers describe | René (violet) |
 | A provenance chip | The model and the run that named the theme | Shown by the screen |
 | A sparkline, captioned « 8 sem. » | Feedback per week over the last 8 weeks, oldest first | Computed by code |
@@ -34,6 +34,14 @@ A click anywhere on a card opens the theme in the side panel; the buttons inside
 The backlog badge of the feature request reads « Déjà au backlog : CAD-<n> » when the request was matched to an existing work item, « Au backlog : CAD-<n> » when a story the PO approved created it, and « Pas encore au backlog » otherwise. The « Retour signalé » badge counts the feedback that contained instructions addressed to an AI. Such a feedback is read once as data, never shown to a model again and never counted in a score; it still counts in the theme's volume. The badge's hover text says so: « Contient des instructions adressées à l'IA. Lu une fois comme donnée à l'extraction, qui l'a signalé ; jamais remontré à un modèle ensuite, jamais compté dans le score. Il reste compté dans le volume du thème. »
 
 Before any analysis ran, the tab says « Aucun thème pour l'instant : les retours n'ont pas encore été analysés. ». At the end of the list, a link such as « 21 demandes hors thème → » opens the second tab; its hover text says « Des demandes nées de retours trop isolés pour former un thème : l'onglet « Hors thème » les liste. »
+
+### New theme
+
+The header of « Analyse » carries « Nouveau thème ». It opens a dialog with « Libellé » (the name), « Ses demandes » (the requests the theme holds, filtered with « Filtrer les demandes »; each request shows the key of its theme, or « hors thème ») and « Résumé, en une phrase (facultatif) ». At least one request is required (« Choisissez au moins une demande. »). « Créer le thème » writes it, and the page shows « C'est fait : … » with « Annuler ». The new theme appears in the list with the PO's colour and mark, and a new analysis keeps it with its requests. [Changing the analysis](/app/changing-the-analysis/) lists the other operations on themes (rename, merge, delete when empty).
+
+## While René works
+
+When an analysis runs, the cards of « Analyse » change live ([René at work](/app/rene-at-work/)): a draft theme card appears while René gathers requests (« regroupe les demandes »), then names it (« nomme le thème »), with the count of requests gathered (« n réunies »); an existing theme that receives requests shows « range n demandes ici »; a theme merged or deleted fades out at its place. René's mark also sits beside « Analyse » in the navigation while a run works on the page (« travaille sur cette page »).
 
 ## Rising themes
 
@@ -70,7 +78,7 @@ A theme that cannot be found, for example because a re-analysis replaced it, say
 
 ## Running the analysis
 
-The « Analyse » screen starts no run itself: it follows the analysis that is running when the page opens. A run is started from the developer console ([Analysis in the console](/console/analysis/)), and the page finds it again after a reload. While it runs, a panel under the header, titled « Analyse des retours · run #n », follows five steps, each with a state:
+The « Analyse » screen starts no run itself: it follows the analysis that is running when the page opens. A run is started from the developer console ([Analysis in the console](/console/analysis/)) or, in the PO's app, from the dialog « Recevoir un retour client » of « Flux » with « Lancer l'analyse » ([Flux](/app/flux/)); the page finds it again after a reload. While it runs, a panel under the header, titled « Analyse des retours · RUN-<n> », follows five steps, each with a state:
 
 1. « Lecture des retours » (reading the feedback)
 2. « Vérification dans la documentation » (checking the needs against the documentation)
@@ -91,6 +99,7 @@ To place new feedback one at a time instead of running the whole analysis, use [
 
 ## Related
 
+- [René at work](/app/rene-at-work/): what the screens show while a run works.
 - [Requests](/app/requests/): the catalogue of every request, features and bugs.
 - [Changing the analysis](/app/changing-the-analysis/): rename, merge, move, set aside, undo.
 - [The side panel](/app/side-panel/): the theme and request views opened from a card.

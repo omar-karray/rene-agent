@@ -25,6 +25,7 @@ from app.bugs.store import SentSheet, SheetRecord, SheetRow
 from app.connectors.plane import Priority
 from app.core.llm import LLMRouter
 from app.core.redaction import Names, Pseudonymizer, StaticNames
+from app.domain.vocabulary import Severity
 from app.screens.provenance import RunRow
 from app.stories.basis.model import DraftNeed, NeedCandidate, RequestForDraft
 from app.stories.model import NeedRef
@@ -118,6 +119,7 @@ class MemorySheetStore:
         self.stats: dict[int, dict[str, Any]] = {}
         self.events: list[tuple[str, int, dict[str, Any]]] = []
         self.gone: set[int] = set()  # requests deleted after their sheet
+        self.po_severity: dict[int, Severity] = {}  # the PO's override, by request (`request.po_severity`)
 
     async def create_sheet(
         self, request_id: int, thread_id: str, sheet: dict[str, Any], *, drafted_run_id: int
@@ -158,7 +160,7 @@ class MemorySheetStore:
         }
         update |= {k: v for k, v in given.items() if v is not None}
         self.records[sheet_id] = record.model_copy(update=update)
-        if status in ("approved", "pushed", "rejected") and status != record.status:
+        if status in ("approved", "pushed", "set_aside") and status != record.status:
             data = {"plane_ref": plane_ref, "priority": priority} if status == "pushed" else {}
             self.events.append((status, sheet_id, data))
         if push_error is not None:
@@ -168,9 +170,15 @@ class MemorySheetStore:
         self.records[sheet_id] = self.records[sheet_id].model_copy(update={"sheet": sheet})
         self.events.append(("edited", sheet_id, {}))
 
+    async def take_back(self, sheet_id: int) -> None:
+        record = self.records[sheet_id]
+        if record.status == "set_aside":
+            self.records[sheet_id] = record.model_copy(update={"status": "draft"})
+            self.events.append(("taken_back", sheet_id, {}))
+
     async def delete_sheet(self, sheet_id: int) -> bool:
         record = self.records.get(sheet_id)
-        if record is None or record.deleted_at is not None or record.status not in ("draft", "rejected"):
+        if record is None or record.deleted_at is not None or record.status not in ("draft", "set_aside"):
             return False
         self.records[sheet_id] = record.model_copy(update={"deleted_at": NOW})
         self.events.append(("deleted", sheet_id, {}))
@@ -199,19 +207,23 @@ class MemorySheetStore:
             key=lambda r: r.id,
         )
 
-    async def sheets_of(self, request_id: int) -> list[SheetRow]:
+    async def sheets_of(self, request_id: int | None = None) -> list[SheetRow]:
         return [
             SheetRow(
                 id=r.id,
-                request_id=request_id,
+                request_id=r.request_id,
                 thread_id=r.thread_id,
                 title=str(r.sheet.get("title", "")),
                 status=r.status,
                 plane_issue_id=r.plane_issue_id,
                 push_error=r.push_error,
+                drafted_at=None if (run := self.runs.get(r.drafted_run_id or 0)) is None else run.started_at,
+                severity=r.sheet.get("severity"),
+                severity_po=self.po_severity.get(r.request_id),
+                accounts=len(r.sheet.get("accounts") or ()),
             )
             for r in reversed(self._live())
-            if r.request_id == request_id
+            if r.request_id is not None and (request_id is None or r.request_id == request_id)
         ]
 
     async def sent(self) -> list[SentSheet]:

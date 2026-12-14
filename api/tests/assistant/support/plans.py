@@ -123,6 +123,7 @@ def bug(position: int, request_id: int, title: str, severity: str) -> BugItem:
         key=f"REQ-{request_id}",
         title=title,
         severity=severity,  # type: ignore[arg-type]
+        code_severity=severity,  # type: ignore[arg-type]
         now=severity == "S1",
         blocking=True,
         large=severity == "S1",

@@ -12,17 +12,24 @@ import pytest
 from langgraph.checkpoint.memory import InMemorySaver
 
 from app.assistant.graph.state import AssistantContext, PageContext, Selection
+from app.assistant.refs import ObjectRef
 from app.assistant.tools.env import ToolEnv
 from app.assistant.tools.live import ChatProposals
 from app.assistant.tools.result import ToolError, ToolResult
 from app.assistant.tools.sets.registry import TOOLSETS
 from app.assistant.tools.sets.toolset import WRITE_TOOLS
+from app.assistant.tools.writes.proposal import REFUSED, refused
 from app.assistant.tools.writes.rename import ProposeRenameArgs, target_of
 from app.changes.graph import ChangesContext
+from app.changes.ops.move import MoveArgs
+from app.changes.ops.release import ReleaseArgs
 from app.changes.ops.rename import RenameArgs
 from app.changes.service import Changes, Decision
 from app.domain.changes import Naming, Target
 from tests.assistant.support.chat import STOP, THREAD, Chat
+from tests.assistant.support.proposing import proposing_env
+from tests.assistant.support.turn_tools import refusal
+from tests.assistant.support.turn_tools import run as run_tool
 from tests.assistant.support.world import FakeData, FakeDrafts
 from tests.changes.support.fakes import MemoryChangeStore
 from tests.support.fakes import answer_json, tool_call
@@ -119,7 +126,12 @@ def test_a_proposal_returns_its_card_and_writes_nothing_else() -> None:
         # Named only in customer text: never shown before customer words were read, never named by the PO.
         ({"ref": "REQ-99", "title": "Gratuit"}, {}, "ni nommé par la PO"),
         ({"ref": "TH-2", "title": "X"}, {"writable": {"request": [2]}}, "ni nommé par la PO"),
-        ({"ref": "REQ-34", "title": "Export PDF du Gantt"}, {}, "déjà le titre affiché"),
+        # René logic 1: « already so » states the fact, by key and title
+        (
+            {"ref": "REQ-34", "title": "Export PDF du Gantt"},
+            {},
+            "REQ-34 s'appelle déjà « Export PDF du Gantt »",
+        ),
         ({"ref": "REQ-77", "title": "X"}, {"writable": {"request": [77]}}, "REQ-77 n'existe pas"),
     ],
 )
@@ -188,7 +200,10 @@ def test_flag_on_rene_proposes_and_the_po_decides_next_turn() -> None:
     chat.events.clear()
     chat.ask("Et maintenant ?")
     notes = chat.screen_seen(len(chat.model.seen) - 1)
-    assert "proposition 1 : renommer demande 34 (REQ-34)" in notes and "appliquée" in notes
+    assert (
+        "proposition 1 : renommer la demande REQ-34 « Export PDF du Gantt » en « Export PDF et PNG »" in notes
+    )
+    assert "appliquée, décidée par la PO depuis son dernier message" in notes  # René logic 1: fresh
     (entry,) = chat.proposals.store.entries
     assert (entry.actor, entry.via, entry.thread_id) == ("rene", "chat", THREAD)
 
@@ -247,3 +262,43 @@ def test_a_typed_oui_with_two_proposals_waiting_decides_nothing() -> None:
     assert not [c for c in chat.chips() if c["name"] == "decide_proposal"]
     assert proposals.store.entries == []
     assert "plusieurs propositions attendent" in chat.screen_seen(0)
+
+
+def test_already_so_states_the_fact_and_the_proposal_that_did_it() -> None:
+    """René logic 1: the PO asks again for the title a card of this conversation applied; the refusal says
+    what is true, by key and title, and which proposal did it, never « rien n'a changé »."""
+    _, proposals = call({"ref": "REQ-34", "title": "Export PDF et PNG"})
+    assert run(proposals.port.decide(1, Decision(action="apply"))).status == "applied"
+    with pytest.raises(ToolError) as refused:
+        call({"ref": "REQ-34", "title": "Export PDF et PNG"}, proposals=proposals)
+    assert str(refused.value) == (
+        "REQ-34 s'appelle déjà « Export PDF et PNG » (proposition 1 appliquée) : rien à proposer"
+    )
+
+
+def test_the_other_already_so_refusals_state_their_fact_by_key() -> None:
+    env = ToolEnv(data=FakeData(), drafts=FakeDrafts())
+    request, theme = ObjectRef("request", 34), ObjectRef("theme", 1)
+    move = MoveArgs(request=34, theme=1)
+    assert (
+        run(refused(env, "same_theme", move, [request, theme]))
+        == "REQ-34 est déjà dans TH-1 : rien à proposer"
+    )
+    release = ReleaseArgs(need=2080, choice="later")
+    assert run(refused(env, "unchanged", release, [ObjectRef("feedback", 208)])).startswith(
+        "FB-208 : c'est déjà le cas"
+    )
+    assert (
+        run(refused(env, "has_story", move, [request])) == REFUSED["has_story"]
+    )  # not a fact of « already »
+
+
+def test_a_rename_whose_card_waits_with_the_same_title_is_not_proposed_again() -> None:
+    # René logic 2: the same rename twice while its card waits is one card, said as a fact (ADR-125 (4)).
+    tool_env, _ = proposing_env(Proposals().store, writable={"request": frozenset({34})})
+    asked = {"ref": "REQ-34", "title": "Export complet du Gantt"}
+    first = run_tool("propose_rename", asked, tool_env).proposal_id
+    said = refusal("propose_rename", asked, tool_env)
+    assert f"proposition {first}" in said and "attend déjà" in said
+    other = {"ref": "REQ-34", "title": "Export du planning entier"}
+    assert run_tool("propose_rename", other, tool_env).proposal_id is not None  # another title: its own card

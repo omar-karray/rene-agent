@@ -34,6 +34,8 @@ from pydantic import BaseModel
 from app.analysis.graphs import pipeline as analysis
 from app.analysis.grounding import judge as analysis_judge
 from app.analysis.grounding.schema import GroundingAnswer
+from app.analysis.guided import explain as guided_explain
+from app.analysis.guided import graph as guided
 from app.analysis.reading import read as analysis_read
 from app.analysis.reading.schema import FeedbackReading
 from app.analysis.requests import match as request_match
@@ -98,7 +100,8 @@ def _node(
     return Usage(prompt.name, "graph", graph.name, (node,), sent_as, schema, note)
 
 
-# In pipeline order: the console lists them as declared.
+# In pipeline order (analysis, prioritization, stories and bugs, the assistant), then the dev tools, the
+# shared retry and the eval: the console lists them as declared.
 USAGES: tuple[Usage, ...] = (
     _node(
         analysis.GRAPH,
@@ -138,6 +141,15 @@ USAGES: tuple[Usage, ...] = (
         "refuses a label that reads like another theme's.",
     ),
     # Prioritize v2's prompts (TV.1 V2), the only prioritization since the W3 cutover.
+    # The guided analysis (ADR-127): René's why under each route of the guided analysis's step 2.
+    _node(
+        guided.GRAPH,
+        "explain_routes",
+        guided_explain.PROMPT,
+        guided_explain.RouteReasons,
+        "One sentence per need of a routes card, by its number: why the route code chose; code checks every "
+        "need once and no invented figure, and never lets it change a route.",
+    ),
     _node(
         prioritize.GRAPH,
         "assess_impact",
@@ -192,13 +204,23 @@ USAGES: tuple[Usage, ...] = (
         story_estimate.EstimateAnswer,
         "Fibonacci points, by comparison with the canon's reference stories.",
     ),
+    # The bug's sheet (ADR-123).
+    _node(
+        bug_sheet.GRAPH,
+        "draft",
+        bug_drafting.PROMPT,
+        BugSheetDraft,
+        "A bug's sheet from its needs: title, impact, steps each with a reporter's exact words, expected, "
+        "actual, module; code checks the quotes verbatim and writes severity, accounts and evidence.",
+    ),
     _node(
         ASSISTANT_GRAPH,
         "read_intent",
         assistant_intent.PROMPT,
         assistant_intent.IntentAnswer,
-        "The PO's intent (what-if, René's docs, a change, a question), its confidence and a what-if's "
-        "simulation arguments, when code's own rules do not read it (TC.36); code takes the path.",
+        "The PO's intent (what-if, René's docs, a change, a question, an acknowledgment of a card they just "
+        "decided), its confidence and a what-if's simulation arguments, when code's own rules do not read it "
+        "(TC.36); code takes the path.",
     ),
     _node(
         ASSISTANT_GRAPH,
@@ -212,8 +234,8 @@ USAGES: tuple[Usage, ...] = (
         "agent",
         assistant_views.NUDGE,
         None,
-        "Added once to the agent's view when its first round called no tool, naming the bound set's read "
-        "tools (v1 or v2, ADR-075, ADR-084); the answer is the agent's.",
+        "Added once to the agent's view when its first round called no tool, naming the bound read tools "
+        "(ADR-075); the answer is the agent's.",
         sent_as="message",
     ),
     _node(
@@ -271,15 +293,6 @@ USAGES: tuple[Usage, ...] = (
         "instructions",
         None,
         "The free agent of `make eval-baseline` (ADR-002): its output format is described, not enforced.",
-    ),
-    # Rev 2 layer 4b (ADR-123): the bug's sheet.
-    _node(
-        bug_sheet.GRAPH,
-        "draft",
-        bug_drafting.PROMPT,
-        BugSheetDraft,
-        "A bug's sheet from its needs: title, impact, steps each with a reporter's exact words, expected, "
-        "actual, module; code checks the quotes verbatim and writes severity, accounts and evidence.",
     ),
 )
 
@@ -373,6 +386,12 @@ USER_SLOTS: Mapping[str, SlotSource] = {
         True,
         "groupe",
     ),
+    "carte": SlotSource(
+        "a routes card of the guided analysis: each need's statement and a customer quote, the request it "
+        "joins or René wrote (titles, descriptions, statements written from customer words), code's counts",
+        True,
+        "carte",
+    ),
     "demande": SlotSource(
         "the request a story is drafted from: its title and description, model text written from customer "
         "words",
@@ -422,6 +441,12 @@ USER_SLOTS: Mapping[str, SlotSource] = {
     "precedent": SlotSource("the PO's own message before this one in the thread, or « (aucun) »", False),
     "designes": SlotSource(
         "the objects code resolved from the PO's words and the conversation's subject: typed keys only",
+        False,
+    ),
+    # René logic 1: the cards the PO decided since their last message, so « ok » after one reads as noted
+    "decidees": SlotSource(
+        "the change cards of this conversation the PO decided since their last message, written by code: "
+        "proposal id, target key and outcome only, no title, or « (aucune) »",
         False,
     ),
     # René's volatile blocks, at the end of the PO's message (ADR-061: the prompt cache)

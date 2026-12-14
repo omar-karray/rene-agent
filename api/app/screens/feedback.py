@@ -33,10 +33,21 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.analysis.need_reader import need_views
 from app.analysis.views import NeedView, ReadingView
+from app.changes.asides import read_asides
 from app.changes.shown import request_title, theme_label
+from app.changes.written_by import read_written
 from app.core.links import source_url
 from app.core.settings import Settings, get_settings
-from app.db.models import Account, CustomerRequest, Evidence, Feedback, Run, Theme, feedback_theme
+from app.db.models import (
+    Account,
+    CustomerRequest,
+    Evidence,
+    Feedback,
+    FeedbackNeed,
+    Run,
+    Theme,
+    feedback_theme,
+)
 from app.db.session import get_sessionmaker
 from app.domain.vocabulary import Channel, FeedbackKind, Segment
 from app.prioritization.rules.scoring import SentimentClass, sentiment_class
@@ -362,7 +373,13 @@ class SqlFeedbackReader:
 
     async def needs_of(self, feedback_id: int) -> list[NeedView]:
         async with self._sessions() as session:
-            return await need_views(session, feedback_ids=[feedback_id])
+            # who wrote each sentence shown, and who set each need aside and why, from the change log
+            ids = await session.execute(
+                select(FeedbackNeed.id).where(FeedbackNeed.feedback_id == feedback_id)
+            )
+            asides = await read_asides(session, list(ids.scalars()))
+            written = await read_written(session)
+            return await need_views(session, feedback_ids=[feedback_id], written=written, asides=asides)
 
     async def channel_counts(self) -> dict[Channel, int]:
         query = select(Feedback.channel, func.count()).group_by(Feedback.channel)

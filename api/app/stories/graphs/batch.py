@@ -8,7 +8,7 @@ graph. Wiring only.
 
 - `select_requests` (code): `batch.select.select_batch` on the current plan, under the lens asked: the plan's
   features inside the horizon, each read once for its kind, shown title and backlog match; the request's
-  stories (`kept_stories`), the PO's rejections and the drafts in flight say which to skip.
+  stories (`kept_stories`), the stories the PO set aside and the drafts in flight say which to skip.
 - `draft_each` (code): `runner.start_story` for the next selected request, **its own thread and its own
   interrupt** (rule 4 per story: the batch approves nothing, it fills the review queue). One request per pass,
   so the live trace counts them (`select_requests` → `selected`, each `draft_each` → `items`: « 2/5 »). A
@@ -48,7 +48,7 @@ RUN_GRAPH = BATCH_GRAPH  # the `run` row's graph, named by the runner that opens
 class BatchState(TypedDict, total=False):
     n: int
     lens: str | None
-    include_rejected: bool
+    include_set_aside: bool
     started_at: str  # the run row's start (ISO 8601), for the report
     candidates: list[
         dict[str, Any]
@@ -80,7 +80,7 @@ async def select_requests(state: BatchState, runtime: Context) -> BatchState:
         raise RuntimeError("no plan reader in the stories context: a batch cannot select")
     plan = await ctx.plan(state.get("lens"))
     kept = kept_stories(await list_stories(ctx))
-    rejected = await ctx.store.rejected_request_ids()
+    set_aside = await ctx.store.set_aside_request_ids()
     candidates: list[BatchCandidate] = []
     for feature in plan.features:
         if feature.moscow.category == "wont":  # « Pas cet horizon »
@@ -98,12 +98,12 @@ async def select_requests(state: BatchState, runtime: Context) -> BatchState:
                 category=feature.moscow.category,
                 story_id=kept.get(feature.request_id),
                 backlog_ref=None if request.backlog is None else request.backlog.ref,
-                rejected=feature.request_id in rejected,
+                set_aside=feature.request_id in set_aside,
                 in_flight=IN_FLIGHT.running(feature.request_id),
             )
         )
     selected, skips = select_batch(
-        candidates, state["n"], include_rejected=state.get("include_rejected", False)
+        candidates, state["n"], include_set_aside=state.get("include_set_aside", False)
     )
     by_id = {c.request_id: c for c in candidates}
     return {

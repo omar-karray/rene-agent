@@ -60,6 +60,7 @@ from app.db.session import dispose_engine, get_sessionmaker
 from app.evalruns.routes import router as evalruns_router
 from app.ingest.routes import router as ingest_router
 from app.kit.console.routes import router as kit_console_router
+from app.live.routes import router as live_router
 from app.platform.health import router as health_router
 from app.platform.llm import router as llm_router
 from app.platform.storage import router as storage_router
@@ -75,6 +76,7 @@ from app.screens.home import router as home_router
 from app.screens.insights import router as insights_router
 from app.screens.picker import router as picker_router
 from app.screens.requests import router as request_router
+from app.screens.seen import router as seen_router
 from app.screens.triage import router as triage_router
 from app.seedgen.routes import router as seedgen_router
 from app.seedgen.sample import router as sample_router
@@ -149,6 +151,7 @@ app = FastAPI(
 app.dependency_overrides.update(LISTENERS)
 app.include_router(health_router)
 app.include_router(activity_router)  # who did what (console), run ends for the chat's notices (ADR-064)
+app.include_router(live_router)  # René live: what each run does to each object now (R7, ADR-126)
 app.include_router(me_router)  # the signed-in person, for the account menu (ADR-071)
 app.include_router(auth_router)  # René's own sign-in, and the forward-auth Traefik asks (ADR-122)
 app.include_router(webhooks_router)
@@ -207,6 +210,7 @@ app.include_router(picker_router)  # René's `@` picker: objects named by key or
 app.include_router(home_router)
 app.include_router(strategy_router)
 app.include_router(feed_router)
+app.include_router(seen_router)  # the PO's « ouvert » marks on the feed (Flux as an inbox)
 app.include_router(backlog_router)
 app.include_router(knowledge_router)  # a section of the wiki or the docs, for René's chips
 app.include_router(bugs_router)  # rev 2 layer 4b, LB: a bug's sheet, sent to Plane on the PO's click

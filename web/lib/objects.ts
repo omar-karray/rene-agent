@@ -45,6 +45,12 @@ export function useStories(enabled = true) {
   return useQuery({ queryKey: ["stories"], queryFn: () => api.stories(), enabled });
 }
 
+/** Every bug sheet, newest first: the Stories list shows them beside the stories. Under `["stories", …]`, so what makes
+ * the stories stale (a decision, René's card) makes them stale too. */
+export function useBugSheets(enabled = true) {
+  return useQuery({ queryKey: ["stories", "bug-sheets"], queryFn: () => api.bugSheets(), enabled });
+}
+
 /** One story; `id` null: nothing asked. The same entry as the Stories editor's. */
 export function useStoryDetail(id: number | null) {
   return useQuery({

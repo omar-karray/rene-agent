@@ -81,13 +81,26 @@ def _why_html(why: Why) -> list[str]:
     return parts
 
 
-def to_html(story: UserStory, estimate: Estimate | None = None, why: Why | None = None) -> str:
-    """The Plane description. With `why`, its « Pourquoi » section closes it instead of the evidence line."""
+def points_line(points: int | None, estimate: Estimate | None) -> str | None:
+    """The PO's points (ADR-127), when they set points other than René's estimate: « Points : 8, choisis
+    par la PO. »; None otherwise (the estimate's line says the points)."""
+    if points is None or (estimate is not None and points == estimate.points):
+        return None
+    return f"Points : {points}, choisis par la PO."
+
+
+def to_html(
+    story: UserStory, estimate: Estimate | None = None, why: Why | None = None, *, points: int | None = None
+) -> str:
+    """The Plane description. With `why`, its « Pourquoi » section closes it instead of the evidence line;
+    with the PO's `points`, their line comes before René's estimate."""
     parts = [f"<p>{escape(story.sentence())}</p>"]
     for heading, items in _sections(story):
         if items:
             parts.append(f"<h3>{escape(heading)}</h3>")
             parts.append("<ul>" + "".join(f"<li>{escape(item)}</li>" for item in items) + "</ul>")
+    if (line := points_line(points, estimate)) is not None:
+        parts.append(f"<p>{escape(line)}</p>")
     if estimate is not None:  # model text (sub-story titles): escaped like the rest
         parts.append(f"<p>{escape(estimate_line(estimate))}</p>")
     if why is None:

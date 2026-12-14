@@ -46,12 +46,13 @@ from app.screens.feed import (
     get_feed_reader,
     grouped_count_query,
 )
+from app.screens.seen import get_seen_marks
 from tests.assistant.support.chat import STOP, Chat
 from tests.assistant.support.counts import Recorder, where
 from tests.assistant.support.world import FakeData, FakeDrafts
 from tests.backlog.support.routes import ROWS, FakeLinks
 from tests.prioritization.support.rules import RULES
-from tests.screens.support.feed import NOW, FakeReader, Plane, sql
+from tests.screens.support.feed import NOW, FakeReader, FakeSeenMarks, Plane, sql
 from tests.support.fakes import answer_json, tool_call
 
 ACCOUNTS = [
@@ -182,8 +183,16 @@ def flux() -> Iterator[FakeReader]:
     app.dependency_overrides[get_snapshot_cache] = lambda: SnapshotCache(Plane())
     app.dependency_overrides[get_scoring_rules] = lambda: RULES
     app.dependency_overrides[get_now] = lambda: NOW
+    app.dependency_overrides[get_seen_marks] = FakeSeenMarks
     yield fake
-    for dependency in (get_feed_reader, links_dependency, get_snapshot_cache, get_scoring_rules, get_now):
+    for dependency in (
+        get_feed_reader,
+        links_dependency,
+        get_snapshot_cache,
+        get_scoring_rules,
+        get_now,
+        get_seen_marks,
+    ):
         app.dependency_overrides.pop(dependency, None)
 
 

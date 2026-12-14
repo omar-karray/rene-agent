@@ -11,12 +11,14 @@ René répond aux questions sur les retours, les demandes, les thèmes, le plan,
 
 Au-dessus de la zone de saisie, la **barre de sujet** (« Sujet ») nomme l'unique objet dont parle la conversation : un retour (« Retour »), une demande (« Demande »), un thème (« Thème »), une story (« Story »), un élément du backlog (« Backlog »), un compte (« Compte »), un traitement (« Traitement »), une section du wiki (« Wiki »), une section de la documentation (« Doc ») ou un module du produit (« Module »). René lit le sujet en premier : une question courte comme « pourquoi est-elle à ce rang ? » est donc comprise.
 
-Seule la PO change le sujet ; René ne le fait jamais. L'indication de la barre le dit : le sujet change quand la PO écrit une clé (ou la cite avec `@`), choisit l'objet à l'écran, ou le retire.
+Le sujet suit l'écran et les choix de la PO ; René ne le change jamais. Il change quand la PO ouvre un objet dans le panneau latéral pendant que la conversation tourne, écrit une clé dans un message, cite un objet avec `@`, choisit l'objet à l'écran, ou le retire. Aucune compétence ne le retient ni ne le verrouille.
 
-- Une puce avec la clé et le titre de l'objet montre le sujet. « Ne plus parler de « … » » le retire.
-- Quand un objet est ouvert à l'écran (dans le panneau latéral ou sur sa propre page) sans être le sujet, une seconde puce le signale « À l'écran ». Un clic en fait le sujet (« Parler de « … », ouvert à l'écran »). Sa croix, « Ne plus envoyer « … » avec vos messages, jusqu'au prochain objet ouvert », empêche René de le recevoir avec les messages, jusqu'à l'ouverture d'un autre objet.
+- Une puce avec la clé et le titre de l'objet montre le sujet. « Ne plus parler de « … » » (sa croix) le retire, même pendant que René répond : le retrait est écrit à la fin de la réponse.
+- Quand un objet est ouvert à l'écran (dans le panneau latéral ou sur sa propre page) sans être le sujet, une seconde puce en pointillés le signale « À l'écran ». Un clic en fait le sujet (« Parler de « … », ouvert à l'écran »). Sa croix, « Ne plus envoyer « … » avec vos messages, jusqu'au prochain objet ouvert », empêche René de le recevoir avec les messages, jusqu'à l'ouverture d'un autre objet. Fermer le panneau efface « À l'écran » ; le sujet reste jusqu'à sa croix.
 - Sous un message de la PO, « depuis » nomme l'objet qui était ouvert à l'écran à l'envoi.
 - Quand le sujet ne peut pas être changé, la barre dit « Le sujet n'a pas pu être changé. »
+
+Les règles du sujet et des autres comportements de chaque tour sont résumées sur [René et vous, sur les mêmes objets](/fr/assistant/working-together/).
 
 ## Mentionner un objet
 
@@ -25,16 +27,16 @@ Taper `@` dans la zone de saisie ouvre le **sélecteur** d'objets à citer. Tape
 | Touche | Ce qu'elle fait |
 |---|---|
 | <kbd>↑</kbd> <kbd>↓</kbd> | Parcourir les lignes. |
-| <kbd>Entrée</kbd> ou <kbd>Tab</kbd> | Insérer la clé de l'objet à la place du `@…` et en faire le sujet. |
+| <kbd>Entrée</kbd> ou <kbd>Tab</kbd> | Insérer la clé de l'objet à la place du `@…` et en faire le sujet (tout de suite dans une conversation déjà commencée ; dans une nouvelle, à l'envoi du message). |
 | <kbd>Échap</kbd> | Fermer la liste jusqu'à ce que ce `@` disparaisse. |
 
 La liste s'appelle « Objets à citer ». Pendant la recherche elle dit « Recherche… », sans résultat « Aucun objet ne correspond. », et si la recherche échoue « La recherche ne répond pas. » Son pied dit « ↑ ↓ pour choisir · Entrée ou Tab pour citer · Échap pour fermer ».
 
-Une clé tapée à la main fonctionne de la même façon : `REQ-<n>` pour une demande, `FB-<n>` un retour, `TH-<n>` un thème, `US-<n>` une story, `CAD-<n>` un élément du backlog, `ACC-<n>` un compte. Un numéro nu comme « #382 » est cherché par le code dans chaque type ; quand il désigne plusieurs objets, René demande lequel (voir [Quand un nombre est ambigu](#quand-un-nombre-est-ambigu)).
+Une clé tapée à la main fonctionne de la même façon : `REQ-<n>` pour une demande, `FB-<n>` un retour, `TH-<n>` un thème, `US-<n>` une story, `CAD-<n>` un élément du backlog, `ACC-<n>` un compte. Un numéro nu comme « #<n> » est cherché par le code dans chaque type ; quand il désigne plusieurs objets, René demande lequel (voir [Quand un nombre est ambigu](#quand-un-nombre-est-ambigu)).
 
 ## Les suggestions de départ
 
-Un fil vide affiche « Pour commencer » avec deux ou trois questions toutes prêtes pour l'écran où se trouve la PO. Un clic envoie la question.
+Un fil vide affiche « Pour commencer » avec des questions toutes prêtes pour l'écran où se trouve la PO, quatre au plus, celles de l'objet sélectionné en premier. Un clic envoie la question.
 
 | Écran | Suggestions |
 |---|---|
@@ -43,7 +45,8 @@ Un fil vide affiche « Pour commencer » avec deux ou trois questions toutes pr�
 | « Priorisation » | « Pourquoi la première demande est-elle en tête ? », « Quelles sont les cinq premières demandes en RICE ? », « Quels bugs sont classés à part ? » |
 | « Stories » | « Rédige une story pour la demande en tête du classement », « Quels retours justifient la demande en tête ? » |
 | « Flux » | « Quels sujets ressortent le plus des retours ? », « Y a-t-il des bugs critiques ? » |
-| « Réglages » et « État du système » | « Quels sujets ressortent le plus des retours ? », « Quelles demandes sont en tête du classement ? » |
+| « Réglages » | « Quels sujets ressortent le plus des retours ? », « Quelles demandes sont en tête du classement ? » |
+| « État du système » | « Quels sujets ressortent le plus des retours ? », « Y a-t-il des bugs critiques ? » |
 
 Quand un objet est sélectionné, ses suggestions passent en premier. Un retour : « Quels autres retours disent la même chose que … ? ». Une demande : « Pourquoi la demande … est-elle à ce rang ? » et « Rédige une story pour la demande … ». Un thème : « Résume le thème … et ses citations » et « Quels comptes parlent du thème … ? ». Une story : « Où en est la story … ? ». Les `…` remplacent la clé de l'objet.
 
@@ -63,51 +66,70 @@ René lit par ces outils. Chaque puce affiche l'étiquette de l'appel, jamais le
 | « Activité de René » | Ce qui s'est passé dans René sur une période : les traitements (quand, combien de temps, comment ils se sont terminés, ce qu'ils ont produit) et les actions (lots, ajustements du plan, modifications, stories, réglages). |
 | « Simulation du classement » | Un « et si » sur le plan : une demande avec un autre Impact, un autre Effort ou un autre MoSCoW, une autre lentille ou un autre horizon. Le code rend la ligne de coupe avant et après et les demandes qui bougent ; rien n'est enregistré. |
 | « Brouillon de story » | La story d'une demande ([Rédiger une story dans la discussion](/fr/assistant/stories-from-chat/)). |
-| « Proposition de renommage », « Proposition de priorité » et, dans `/organiser`, « Proposition de fusion », « Proposition de déplacement », « Proposition « Pas une demande » » | Une modification à décider sur une carte ([Les propositions](/fr/assistant/proposals/)). |
-| « Décision sur la proposition » | Un « oui » ou un « non » tapé que le code a appliqué. |
+| « Fiche du bug » | La fiche d'une demande de bug ([/story](/fr/assistant/skill-story/)). |
+| « Proposition de renommage », « Proposition de priorité », « Proposition de fusion », « Proposition de déplacement », « Proposition « Pas une demande » » et les autres propositions | Une modification à décider sur une carte, dans tout tour qui demande un changement ([Les propositions](/fr/assistant/proposals/)). |
 
-En anglais, les mêmes puces s'affichent « Reading items », « Ranking », « Bug triage », « Request list », « Counting feedback », « Feedback search », « Reading the method », « René's activity », « Ranking simulation », « Story draft », « Priority proposal », etc. Un appel sans étiquette affiche « Lecture des données ».
+En anglais, les mêmes puces s'affichent « Reading items », « Ranking », « Bug triage », « Request list », « Counting feedback », « Feedback search », « Reading the method », « René's activity », « Ranking simulation », « Story draft », etc. Un appel sans étiquette affiche « Lecture des données ».
 
 Deux autres mentions peuvent figurer sous un message. « trouvé par René » marque un objet que René a lu avant de réfléchir, parce que la PO l'a nommé : le modèle part de cette fiche. « Objets possibles » coiffe les puces d'une question posée par le code.
 
 ## Comment une réponse se construit et se vérifie
 
-Chaque message suit les mêmes étapes. Le code prépare, le modèle lit et écrit, le code vérifie.
+Chaque message suit les mêmes étapes. Le code prépare et aiguille, le modèle lit et écrit, le code vérifie.
 
-1. **Préparer.** Le code lit les objets que la PO a nommés (clés, mentions `@`, sujet, sélection à l'écran), note où en sont les propositions et les stories du fil, et ajoute un court résumé de ce qui s'est passé depuis la dernière visite. Il le fait avant tout appel au modèle.
-2. **Lire.** René appelle des outils, un par tour, **jusqu'à 4 tours** par message. Un appel invalide est retenté une fois. Quand les tours sont épuisés, il écrit la réponse avec ce qu'il a trouvé.
-3. **Répondre.** Un appel distinct écrit la réponse en français, dans une structure fixe, et cite les objets utilisés par leur clé. Le texte s'affiche au fil de l'eau comme un brouillon marqué « Vérification… ».
-4. **Vérifier.** Le code contrôle la réponse avant que la PO la lise : chaque objet cité a bien été lu, chaque chiffre vient d'un résultat d'outil ou d'un total (René ne compte ni ne calcule de tête), une clé n'est pas liée à un autre objet, une story rédigée n'est pas réécrite. Un lien vers un objet non lu est retiré (« 1 lien retiré (objet non lu) »).
-5. **Un seul essai de plus.** Si le contrôle échoue, les raisons sont renvoyées au modèle pour une nouvelle tentative : « La première version n'a pas passé la vérification : René la corrige. »
-6. **La réponse de secours du code.** Si la seconde tentative échoue aussi, la PO reçoit une réponse de secours écrite par le code : « René n'a pas pu vérifier sa réponse : ses chiffres ou ses références ne venaient pas des données. Voici ce que les outils ont rendu. » suivie de ce que les outils ont rendu (« Ce que l'outil a rendu », « Ce que les 3 outils ont rendu »). Quand le problème vient de la question elle-même, le code demande plutôt ce que la PO cherche : « René n'a pas pu vérifier sa réponse : il vous demande plutôt ce que vous cherchez. »
+1. **Préparer.** Le code lit les objets que la PO a nommés (clés, mentions `@`, le sujet, la sélection à l'écran), note où en sont les propositions et les stories du fil, et ajoute un court résumé de ce qui s'est passé depuis la dernière visite. Il le fait avant tout appel au modèle.
+2. **Aiguiller.** Un premier appel, court, l'**aiguilleur** (« read_intent »), lit ce que veut la PO et choisit l'une de cinq intentions. Le code lit le message seul quand une règle suffit, et n'appelle le modèle que sinon. L'aiguilleur ne voit que ce que la PO a tapé et ce que le code a écrit, jamais un texte client.
+
+   | Intention | Ce qui se passe |
+   |---|---|
+   | `what_if` | La PO suppose un changement du plan (« et si cette demande passait en Must ? »). Le code lance la simulation du classement avec les arguments lus ici ; rien n'est enregistré. |
+   | `docs` | La PO demande comment fonctionne René ou la console. Le code cherche dans la documentation avec le message. |
+   | `change` | La PO demande un vrai changement. L'agent travaille avec ses outils de proposition ; le code charge la compétence qui convient (une fusion, un déplacement ou une suppression charge « Organiser les demandes » ; une story à rédiger, modifier, laisser de côté ou supprimer charge « Rédiger les stories »), ou ouvre l'analyse guidée pour « analyse FB-<n> ». |
+   | `question` | Tout le reste. René lit avec ses outils. Pour une question dont la réponse est le classement lui-même ou le triage des bugs, le code lit d'abord cette liste. |
+   | `acknowledge` | La PO dit seulement « ok » ou « merci » après une carte décidée. Le code répond « C'est noté : … » d'après le journal des modifications, sans modèle. |
+
+   Une lecture incertaine va à l'agent, jamais à une erreur.
+3. **Lire.** René appelle des outils, un par tour de lecture, **4 tours au plus** par message. Un appel invalide est retenté une fois. Quand les tours sont épuisés, il écrit la réponse avec ce qu'il a trouvé.
+4. **Répondre.** Un appel distinct écrit la réponse en français, dans une structure fixe, et cite par clé les objets utilisés. Quand les outils ont fait une carte de proposition, le code écrit la première phrase (« Je vous propose de … ») ; le modèle dit seulement pourquoi, et un texte qui nie la carte ou la propose de nouveau est refusé. Le texte s'affiche en continu comme un brouillon marqué « Vérification… ».
+5. **Vérifier.** Le code vérifie la réponse avant que la PO la lise : chaque objet cité a bien été lu, chaque chiffre vient d'un résultat d'outil ou d'un total (René ne compte ni ne calcule de tête), une clé n'est pas liée à un autre objet, une story rédigée n'est pas récrite, et René ne dit pas avoir changé ce qu'aucun outil n'a changé. Un lien vers un objet non lu est retiré (« 1 lien retiré (objet non lu) »).
+6. **Un seul nouvel essai.** Si la vérification échoue, les raisons sont renvoyées au modèle pour un nouvel essai : « La première version n'a pas passé la vérification : René la corrige. »
+7. **Le repli du code.** Si le second essai échoue aussi, la PO reçoit un repli écrit par le code : « René n'a pas pu vérifier sa réponse : ses chiffres ou ses références ne venaient pas des données. Voici ce que les outils ont rendu. », suivi de ce que les outils ont rendu (« Ce que l'outil a rendu », « Ce que les 3 outils ont rendu »). Quand le problème est la question elle-même, le code demande plutôt ce que la PO cherche : « René n'a pas pu vérifier sa réponse : il vous demande plutôt ce que vous cherchez. »
 
 <figure class="diagram">
 
 ```mermaid
 sequenceDiagram
-  accTitle: Un tour de discussion
-  accDescr: La PO envoie un message. Le code prépare le contexte et lit les objets que la PO a nommés. René lit avec des outils, 4 tours au plus. René écrit la réponse. Le code la vérifie ; en cas d'échec René réessaie une fois, et si cela échoue encore le code affiche les résultats des outils. La réponse vérifiée arrive à la PO.
+  accTitle: Un tour de la discussion
+  accDescr: La PO envoie un message. Le code prépare le contexte. L'aiguilleur lit l'intention et envoie le tour vers une simulation, une recherche dans la documentation, une confirmation, l'analyse guidée ou l'agent. L'agent lit avec des outils, 4 tours au plus, puis écrit la réponse, après la phrase du code qui ouvre une proposition. Le code la vérifie ; si elle échoue, René réessaie une fois, et si elle échoue encore le code montre les résultats des outils.
   participant PO
   participant Code
+  participant Router as Aiguilleur (read_intent)
   participant Rene as René (modèle)
   participant Tools as Outils
   PO->>Code: message
   Code->>Code: préparer : objets nommés, écran, résumé
-  loop 4 tours au plus
-    Code->>Rene: contexte et outils
-    Rene->>Tools: lire
-    Tools-->>Rene: résultats calculés par le code
+  Code->>Router: que veut la PO
+  Router-->>Code: what_if, docs, change, question ou acknowledge
+  alt what_if, docs ou acknowledge
+    Code->>Tools: simulation, recherche ou journal
+  else change ou question
+    loop 4 tours au plus
+      Code->>Rene: contexte et outils
+      Rene->>Tools: lire
+      Tools-->>Rene: résultats calculés par le code
+    end
   end
-  Rene->>Code: réponse et ses références
+  Code->>PO: Je vous propose de ... si une carte a été faite
+  Rene->>Code: réponse avec ses références
   Code->>Code: vérifier chiffres et références
   alt la vérification échoue
-    Code->>Rene: raisons, un seul essai de plus
+    Code->>Rene: raisons, un seul nouvel essai
     Rene->>Code: seconde réponse
   end
-  Code->>PO: réponse vérifiée, ou réponse de secours
+  Code->>PO: réponse vérifiée, ou le repli
 ```
 
-<figcaption>Le modèle lit et écrit ; le code prépare le contexte et décide si la réponse peut être affichée.</figcaption>
+<figcaption>Le modèle lit et écrit ; le code prépare le contexte, aiguille le tour et décide si la réponse peut être montrée.</figcaption>
 </figure>
 
 **Les preuves.** Chaque réponse se termine par « Sources (n) » : une puce par objet cité, groupées par type, chacune ouvrant l'objet (un retour, une demande, un thème ou une story dans le panneau latéral, un élément du backlog dans Plane, un traitement dans la console, une section du wiki ou de la documentation dans un nouvel onglet). Une référence à un compte n'a pas de page à elle et le dit. L'infobulle d'une puce nomme l'action, par exemple « Ouvrir la demande REQ-<n> : ce que le classement range ».
@@ -118,7 +140,7 @@ René répond aux questions sur sa façon de travailler à partir de deux source
 
 ## Quand un nombre est ambigu
 
-Un numéro nu peut désigner plusieurs objets : « #382 » peut être un retour et une demande. René ne devine pas. Le code cherche le numéro dans chaque type et, quand le fil, le sujet et l'écran ne tranchent pas, pose la question sans appeler le modèle : « Le numéro 382 désigne plusieurs objets : [FB-<n>] (le retour) ou [REQ-<n>] (la demande) ? Écrivez la clé pour que je lise le bon. » Les candidats sont des puces que la PO peut ouvrir. Quand la PO dit « l'autre » et qu'aucun objet unique n'est visé, René pose la question de la même façon, ou, sans rien à désigner, « De quel autre objet parlez-vous ? Rien dans notre conversation ne le désigne encore : écrivez sa clé ou sélectionnez-le à l'écran. » Un numéro qui ne désigne rien est dit comme tel.
+Un numéro nu peut désigner plusieurs objets : « #<n> » peut être un retour et une demande. René ne devine pas. Le code cherche le numéro dans chaque type et, quand le fil, le sujet et l'écran ne tranchent pas, pose la question sans appeler le modèle : « Le numéro <n> désigne plusieurs objets : [FB-<n>] (le retour) ou [REQ-<n>] (la demande) ? Écrivez la clé pour que je lise le bon. » Les candidats sont des puces que la PO peut ouvrir. Quand la PO dit « l'autre » et qu'aucun objet unique n'est visé, René pose la question de la même façon, ou, sans rien à désigner, « De quel autre objet parlez-vous ? Rien dans notre conversation ne le désigne encore : écrivez sa clé ou sélectionnez-le à l'écran. » Un numéro qui ne désigne rien est dit comme tel.
 
 ## Le budget de la conversation
 
@@ -127,7 +149,7 @@ Chaque appel au modèle contient une quantité de texte bornée, pour qu'une lon
 ## À lire aussi
 
 - [La fenêtre de discussion](/fr/assistant/window/) : tailles, historique, avis et clavier.
-- [Les propositions : « oui » / « non »](/fr/assistant/proposals/) : les modifications que René suggère.
+- [Les propositions](/fr/assistant/proposals/) : les modifications que René suggère.
 - [Rédiger une story dans la discussion](/fr/assistant/stories-from-chat/) : demander une story.
 - [Ce que René peut et ne peut pas faire](/fr/assistant/limits/) : lectures et écritures, tours, texte non fiable.
 - [Référence de la méthode](/fr/method/reference/) : les règles que René lit avec `get_method`.

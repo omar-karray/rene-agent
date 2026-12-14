@@ -24,11 +24,12 @@ lens's reordering is not a move.
 """
 
 from collections.abc import Collection, Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
+from app.domain.bugs import bug_life
 from app.domain.keys import format_key
 from app.domain.vocabulary import Segment
-from app.prioritization.context import PrioritizationContext
+from app.prioritization.context import BugState, PrioritizationContext, SheetRow
 from app.prioritization.evidence.model import RequestSource
 from app.prioritization.evidence.select import open_need_ids, scored_evidence, select_needs
 from app.prioritization.judging import explain, propose
@@ -41,10 +42,19 @@ from app.prioritization.rules.capacity import Horizon
 from app.prioritization.rules.factors import PriorityRules, RequestScore
 from app.prioritization.rules.plan import Move, Plan, PlannedFeature, SprintPin
 from app.prioritization.rules.scoring import MoSCoW
-from app.prioritization.rules.triage import NO_DECISIONS, Triage, bug_lane, triage
+from app.prioritization.rules.triage import (
+    NO_DECISIONS,
+    BugDecisions,
+    Report,
+    Triage,
+    bug_lane,
+    sort_key,
+    triage,
+)
 from app.prioritization.views import (
     BudgetView,
     BugItem,
+    BugSheetState,
     CapacityView,
     ChangeInput,
     ConfidenceView,
@@ -192,7 +202,12 @@ class PlanInputs:
     sources: dict[int, RequestSource]
     stored: dict[int, StoredJudgment]
     overrides: dict[int, Override]
-    triages: dict[int, Triage]  # per bug request
+    triages: dict[int, Triage]  # per bug request in the lane, at the PO's severity when they set one
+    code: dict[int, Triage] = field(
+        default_factory=dict
+    )  # per bug request, code's triage alone (out ones too)
+    decisions: BugDecisions = NO_DECISIONS  # the PO's severities, the bugs out of the lane
+    reports: dict[int, list[Report]] = field(default_factory=dict)  # per bug request: when each arrived
 
     @property
     def judgments(self) -> dict[int, Judgment]:
@@ -210,14 +225,16 @@ async def read_inputs(context: PrioritizationContext) -> PlanInputs:
     sources = {s.request_id: s for s in await context.evidence.sources()}
     reports = await context.evidence.bug_reports()
     rules, now = context.world.strategy.triage, context.clock()
+    code = {rid: triage(reports.get(rid, []), rules, now) for rid, s in sources.items() if s.kind == "bug"}
+    decisions = await context.bugs.decisions() if context.bugs is not None else NO_DECISIONS
     return PlanInputs(
         sources=sources,
         stored=await context.judgments.latest(),
         overrides=await context.overrides.current(),
-        triages=bug_lane(
-            {rid: triage(reports.get(rid, []), rules, now) for rid, s in sources.items() if s.kind == "bug"},
-            await context.bugs.decisions() if context.bugs is not None else NO_DECISIONS,
-        ),
+        triages=bug_lane(code, decisions),
+        code=code,
+        decisions=decisions,
+        reports={rid: reports.get(rid, []) for rid in code},
     )
 
 
@@ -340,6 +357,7 @@ class Reading:
     default_sprints: int
     previous: tuple[int, dict[int, int]] | None  # the previous run's positions (plain reading only)
     waiting: Mapping[int, int]  # request id → René's proposal waiting on it
+    bug_states: Mapping[int, BugState] = field(default_factory=dict)  # the bugs view's status and sheet
 
 
 def feature_item(
@@ -438,21 +456,55 @@ def feature_item(
     )
 
 
-def bug_item(position: int, source: RequestSource, t: Triage, now: bool) -> BugItem:
+def sheet_state(row: SheetRow, t: Triage, reports: Iterable[Report]) -> BugSheetState:
+    """Where a bug's sheet stands: once sent and found in the mirror, its life from the item and the dates of
+    the reports triage counted (a counted report after the fix reopens it). Pure."""
+    counted = set(t.counted)
+    life = bug_life(row.item, [r.received_at for r in reports if r.feedback_id in counted])
+    return BugSheetState(
+        id=row.id,
+        status=row.status,
+        plane_ref=row.plane_ref,
+        life=None if life is None else life.stage,
+        new_reports=0 if life is None else life.new_reports,
+    )
+
+
+def bug_item(position: int, request_id: int, inputs: PlanInputs, state: BugState | None) -> BugItem:
+    """One bug's row: code's triage, the PO's severity over it, their status and the sheet's state."""
+    source, code = inputs.sources[request_id], inputs.code[request_id]
+    t = inputs.triages.get(
+        request_id, code
+    )  # a bug out of the lane: code's triage, the PO's severity laid over
+    severity = inputs.decisions.overrides.get(request_id, code.severity)
+    sheet = state.sheet if state is not None else None
     return BugItem(
         position=position,
-        request_id=source.request_id,
-        key=format_key("request", source.request_id),
+        request_id=request_id,
+        key=format_key("request", request_id),
         title=source.title,
         theme_id=source.theme_id,
-        severity=t.severity,
-        now=now,
+        severity=severity,
+        code_severity=code.severity,
+        severity_po=inputs.decisions.overrides.get(request_id),
+        status=state.status if state is not None else "to_triage",
+        sheet=None if sheet is None else sheet_state(sheet, code, inputs.reports.get(request_id, [])),
+        now=severity == "S1",
         blocking=t.blocking,
         large=t.large,
         account_count=t.account_count,
         accounts=t.accounts,
         last=t.last,
     )
+
+
+def bugs_out(inputs: PlanInputs, states: Mapping[int, BugState]) -> list[BugItem]:
+    """The bugs out of the lane (fixed in Plane and not reopened, or « ne sera pas corrigé »), in the lane's
+    order (at the PO's severity, then the widest, then the oldest), numbered among themselves. Pure."""
+    out = {rid: t for rid, t in inputs.code.items() if rid not in inputs.triages}
+    kept = bug_lane(out, BugDecisions(overrides=inputs.decisions.overrides, out=()))
+    ordered = sorted(kept.items(), key=lambda bug: sort_key(*bug))
+    return [bug_item(n, rid, inputs, states.get(rid)) for n, (rid, _) in enumerate(ordered, start=1)]
 
 
 def latest_run(stored: Mapping[int, StoredJudgment]) -> RunRef | None:
@@ -487,9 +539,10 @@ def view_of(inputs: PlanInputs, built: Built, world: World, reading: Reading) ->
         cut_line=plan.cut_line,
         features=features,
         bugs=[
-            bug_item(b.position, inputs.sources[b.request_id], inputs.triages[b.request_id], b.now)
+            bug_item(b.position, b.request_id, inputs, reading.bug_states.get(b.request_id))
             for b in plan.bugs
         ],
+        bugs_out=bugs_out(inputs, reading.bug_states),
         unscored=[
             NotRanked(
                 request_id=rid,
@@ -526,6 +579,7 @@ async def plan_view(
         default_sprints=default_sprints,
         previous=await context.runs.previous_positions() if plain else None,
         waiting=await context.overrides.waiting(),
+        bug_states=await context.bug_states.states(inputs.code) if context.bug_states is not None else {},
     )
     return view_of(inputs, built, world, reading)
 

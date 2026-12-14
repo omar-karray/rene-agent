@@ -10,7 +10,7 @@ operation of `changes/ops/`, written through the one proposal path (`writes/prop
   (`graph/binding.py`, ADR-112 amended).
 - `SKILL_TOOLS`, the proposals a skill adds (its `tools` list, `skills/*/SKILL.md`), never bound outside one:
   merge, move and delete (requests and themes), a new theme, a need corrected, a bug's status, severity or
-  kind (« Organiser les demandes »); a need corrected (« Analyser les retours »); a story edited, rejected
+  kind (« Organiser les demandes »); a need corrected (« Analyser les retours »); a story edited, set aside
   or deleted (« Rédiger les stories », `writes/story_cards.py`, rev 2 layer 4b).
 
 Descriptions are French, short, and say when to use the tool; their examples are invented.
@@ -40,7 +40,7 @@ from app.assistant.tools.writes.story_cards import (
     StoryArgs,
     propose_story_delete,
     propose_story_edit,
-    propose_story_reject,
+    propose_story_set_aside,
 )
 from app.core.llm import ToolSpec
 
@@ -53,7 +53,10 @@ WRITE_TOOLS: dict[str, Tool] = {
             ToolSpec(
                 "propose_rename",
                 "Propose à la PO de renommer une demande (REQ-<n>) ou un thème (TH-<n>) : la carte "
-                f"s'affiche avec Appliquer, Modifier, Ignorer. {DECIDES} Quand la PO veut un autre titre.",
+                f"s'affiche avec Appliquer, Modifier, Ignorer. {DECIDES} Quand la PO veut un autre titre : "
+                "le sien, ou, si elle te demande d'en proposer un sans l'écrire, le tien, écrit d'après les "
+                "données de l'objet. Appelle-le dans ce message : la carte est la confirmation, ne demande "
+                "pas avant.",
                 ProposeRenameArgs,
             ),
             propose_rename,
@@ -200,20 +203,21 @@ SKILL_TOOLS: dict[str, Tool] = {
         ),
         Tool(
             ToolSpec(
-                "propose_story_reject",
-                "Propose à la PO de rejeter une story qui attend sa validation (US-<n>) : rien ne part dans "
-                f"Plane. {DECIDES} Quand la PO ne veut pas de cette story (« je ne la valide pas »).",
+                "propose_story_set_aside",
+                "Propose à la PO de laisser de côté une story qui attend sa validation (US-<n>) : rien ne "
+                "part dans Plane, la story est gardée et reste modifiable. "
+                f"{DECIDES} Quand la PO ne retient pas cette story pour l'instant (« garde-la de côté »).",
                 StoryArgs,
             ),
-            propose_story_reject,
+            propose_story_set_aside,
             returns=None,
         ),
         Tool(
             ToolSpec(
                 "propose_story_delete",
-                "Propose à la PO de supprimer un brouillon ou une story rejetée (US-<n>) ; « Annuler » la "
-                f"remet. Jamais une story envoyée dans Plane. {DECIDES} Quand la PO veut se débarrasser d'un "
-                "brouillon (« supprime-le », « c'est un doublon »).",
+                "Propose à la PO de supprimer un brouillon ou une story laissée de côté (US-<n>) ; "
+                f"« Annuler » la remet. Jamais une story envoyée dans Plane. {DECIDES} Quand la PO veut se "
+                "débarrasser d'un brouillon (« supprime-le », « c'est un doublon »).",
                 StoryArgs,
             ),
             propose_story_delete,

@@ -1,5 +1,5 @@
 /**
- * René's bug lines and the bug sheet card in French (rev 2 layer 4b, lane B; conversation map §5.2): the product
+ * The assistant's bug lines and the bug sheet card in French (rev 2 layer 4b, lane B; conversation map §5.2): the product
  * dictionary's `chat.bug`. Warm and short, « vous », keys only (rule 11). `lib/bug-lines.ts` picks the variant; the
  * English twin is `bug-en.ts`; `lib/bug-lines.test.ts` walks both, line by line.
  */
@@ -40,8 +40,11 @@ export const BUG_FR: BugWords = {
     many: (request, k) =>
       `${request} semble revenu : ${k} nouveaux signalements depuis la correction. Je le repasse à trier.`,
   },
+  setAside: (request) =>
+    `La fiche du bug ${request} est mise de côté : elle reste dans Stories, « De côté », et se reprend quand vous voulez.`,
+  takenBack: (request) => `La fiche du bug ${request} est reprise : elle attend votre validation.`,
   rejected: (request) => `Fiche du bug ${request} rejetée : rien n'a été envoyé dans Plane.`,
-  edited: (request) => `C'est noté : la fiche du bug ${request} est modifiée, elle attend votre validation.`,
+  edited: (request) => `C'est noté : la fiche du bug ${request} est modifiée.`,
   regenerated: (request) =>
     `Voici une nouvelle rédaction de la fiche du bug ${request} : elle attend votre validation.`,
   deleted: (request) =>
@@ -51,6 +54,15 @@ export const BUG_FR: BugWords = {
     `L'envoi du bug ${request} dans Plane n'a pas abouti, mais rien n'est perdu : vous pouvez le relancer avec « Réessayer l'envoi ».`,
   notWaiting: "Cette fiche n'attend plus de décision.",
   backlogVia: `fiche du bug envoyée par ${BRAND.name}`,
+  sheetState: {
+    none: "pas encore de fiche",
+    waiting: "fiche en attente de votre validation",
+    sent: (planeRef) => (planeRef ? `dans Plane · ${planeRef}` : "dans Plane"),
+    fixed: "corrigé",
+    back: (reports) => `semble revenu · ${reports} ${reports > 1 ? "signalements" : "signalement"}`,
+  },
+  draftSheet: "Rédiger la fiche",
+  draftAsk: (request) => `Rédige la fiche du bug ${request}.`,
   card: {
     label: (request) => `Fiche du bug ${request}`,
     loading: "Chargement de la fiche du bug…",
@@ -72,25 +84,39 @@ export const BUG_FR: BugWords = {
     approve: "Valider et envoyer dans Plane",
     approving: "Envoi dans Plane…",
     edit: "Modifier",
+    more: "···",
+    moreLabel: (request) => `Autres choix pour la fiche du bug ${request}`,
     save: "Enregistrer",
     saving: "Enregistrement…",
     cancelEdit: "Annuler",
     regenerate: "Régénérer",
     regenerating: "Nouvelle rédaction…",
-    reject: "Rejeter",
-    rejecting: "Rejet…",
+    setAside: "Laisser de côté",
+    settingAside: "Mise de côté…",
+    takeBack: "Reprendre",
+    takingBack: "Reprise…",
     delete: "Supprimer",
+    deleting: "Suppression…",
     restore: "Annuler",
+    restoring: "Annulation…",
+    deleted: "Supprimée",
     retry: "Réessayer l'envoi",
     retrying: "Nouvel envoi…",
     removeStep: "Retirer l'étape",
     removeStepLabel: (n) => `Retirer l'étape ${n}`,
     openPlane: (ref) => `Ouvrir ${ref} dans Plane`,
+    hints: {
+      regenerate: `${BRAND.name} rédige la fiche à nouveau à partir des mêmes retours ; rien ne part d'ici là.`,
+      setAside: "Elle reste dans Stories, « De côté » : reprenez-la quand vous voulez.",
+      delete: "Annulable depuis le fil ou Stories.",
+    },
     errors: {
       notFound: "Cette fiche est introuvable : elle a peut-être été supprimée.",
       editRefused: "Modification refusée : les mots des clients ne se modifient pas, et chaque texte doit rester lisible.",
       notDeletable: "Une fiche validée ou envoyée dans Plane ne se supprime pas.",
       notRetryable: "Aucun envoi à reprendre pour cette fiche.",
+      notRestorable: "La fiche ne peut pas revenir : son bug a été supprimé entre-temps.",
+      takeBack: "Une autre fiche de ce bug est en cours : laissez-la de côté ou supprimez-la avant de reprendre celle-ci.",
     },
   },
 };

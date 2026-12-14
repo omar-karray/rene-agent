@@ -18,15 +18,15 @@ L'exécuteur contient deux cellules.
 | 04 Reset analysis | "Clear what René derived (themes, requests, scores, stories, his Plane items), keep the feedback, like make reanalyze." | "Run", puis une boîte de dialogue | Supprime ce que René a dérivé et ses propres work items dans Plane ; garde les retours. Voir [Réinitialiser l'analyse](/fr/console/reset-analysis/). |
 | 05 Analysis | "Read each new feedback (one call each), embed it, group what no theme holds and name the new groups." | "Run" | Lance l'analyse sur le fournisseur de modèle ; écrit les besoins et leurs vecteurs, les ancrages, les demandes et les thèmes. |
 
-La cellule Analysis montre la pastille de modèle du graphe `analyze` avec une liste déroulante : le fournisseur et le modèle de la prochaine exécution, soit le défaut de l'environnement, soit le modèle auto-hébergé, soit l'un des modèles Mistral autorisés, avec les derniers scores d'évaluation en dessous. Quand le modèle ne peut pas tourner, le bouton est désactivé et la cellule dit "Refused here: `<raison>`".
+La cellule Analysis montre la pastille de modèle du graphe `analyze` avec une liste déroulante : le fournisseur et le modèle de la prochaine exécution, soit le défaut de l'environnement, soit un modèle d'un fournisseur du catalogue (auto-hébergé ou cloud), avec les derniers scores d'évaluation en dessous. Un modèle qui a échoué à un contrôle exigé par le graphe, ou jamais vérifié, est grisé avec sa raison. Quand le modèle ne peut pas tourner, le bouton est désactivé et la cellule dit "Refused here: `<raison>`".
 
 Détails de l'analyse :
 
 - Bouton : "Run". Il démarre aussitôt, sans confirmation.
 - Endpoint : `POST /analysis/run` répond HTTP 202 avec l'identifiant de l'exécution ; `GET /analysis/run` dit si la dernière analyse tourne encore.
 - Refus (HTTP 409) : "an analysis is already running", "a prioritize run is running: analyze once it is done", "a reset is running: analyze once it is done", "a story batch is drafting: analyze once it is done".
-- Le fournisseur est le modèle du graphe `analyze`, choisi sur la cellule ou dans "Models" ([Modèles](/fr/console/models/)).
-- Une exécution ne lit que les retours qu'elle n'a pas encore lus. Une relance sans rien de nouveau ne regroupe rien et n'appelle aucun modèle.
+- Le fournisseur est le modèle du graphe `analyze`, choisi sur la cellule ou dans "Assignments" ([Affectations](/fr/console/assignments/)) ; le choix vaut pour la prochaine exécution.
+- Un besoin que le PO a mis de côté avec "Sans suite" ou "Plus tard" n'est placé dans aucune demande par l'exécution. Une exécution ne lit que les retours qu'elle n'a pas encore lus. Une relance sans rien de nouveau ne regroupe rien et n'appelle aucun modèle.
 - Quand une exécution a créé ou modifié des demandes, le code lance une priorisation derrière elle, comme une exécution à part, de sorte que le plan ne lit jamais des demandes périmées. Cette exécution apparaît sur la page "Prioritize" ([Priorisation](/fr/console/prioritize/)).
 - Une exécution s'arrête, son travail enregistré, quand le fournisseur de modèle ou le serveur de modèles est injoignable ; rien n'est regroupé sur un ensemble partiel de demandes.
 

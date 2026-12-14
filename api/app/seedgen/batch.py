@@ -74,8 +74,8 @@ class Labels(_Model):
 
     id: str
     channel: Channel
-    account_id: str
-    segment: Segment
+    account_id: str  # "" for a tester's feedback sent with no account (`sample_written.py`)
+    segment: Segment | None  # None: no account
     author_email: str
     internal_author: bool = False
     days_ago: int
@@ -97,7 +97,14 @@ class Review(_Model):
     at: datetime | None = None
 
 
+Origin = Literal["generator", "tester"]
+
+
 class GenItem(_Model):
+    """`origin` `tester`: written by a person in Flux's modal, no model (`sample_written.py`); its labels hold
+    what they chose (channel, account, author, kind) and neutral values for the rest, which nobody
+    labelled."""
+
     id: str
     channel: Channel
     account_id: str
@@ -116,6 +123,7 @@ class GenItem(_Model):
     redrafted: bool = False  # passed the checks on the second draft
     review: Review = Field(default_factory=Review)
     loaded_at: datetime | None = None  # written into its channel
+    origin: Origin = "generator"
 
 
 class Dropped(_Model):

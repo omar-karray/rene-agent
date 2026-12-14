@@ -58,7 +58,7 @@ Three criteria or more give high confidence (1), two give medium (0.8), fewer gi
 Effort is always in story points. It comes from the first of three sources that answers:
 
 1. The PO's correction.
-2. The sum of the points of the request's approved or pushed stories.
+2. The sum of the points of the request's approved or pushed stories. When the PO chose their own points for a story (« Vos points pour cette story »), those are the points that count.
 3. René's T-shirt size, mapped to points.
 
 | Size | Points |
@@ -73,7 +73,7 @@ A zero effort is refused. When the PO corrects the effort, the ranking is recomp
 
 ## Value / effort
 
-The value / effort view places each request against the medians of value and effort of the ranked set; a value or effort at least equal to the median counts as high.
+The value / effort quadrant is computed by the API for every ranked request. It has no screen of its own: the four names below belong to the method, not to a label in the application. It places each request against the medians of value and effort of the ranked set; a value or effort at least equal to the median counts as high.
 
 | Value | Effort | Quadrant |
 |---|---|---|

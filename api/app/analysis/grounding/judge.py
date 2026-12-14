@@ -12,9 +12,9 @@
   call.
 - **Code checks the answer** (`problems`, hard rule 2), French, fed back in the router's single retry: every
   need shown judged exactly once, each citation among the sections shown for that need, a resolution other
-  than `new` resting on at least one section, `shipped` on a release note. Invalid twice: the feedback's needs
-  stay ungrounded (the next run tries again); the provider unreachable: `LLMUnavailable` propagates and the
-  run stops.
+  than `new` resting on at least one section, `shipped` on a release note. Invalid twice: code decides the
+  needs the model was shown on the floor's rule (`decide.fallback_by_code`, marked `fallback`), the ones below
+  the floor keep code's own decision; the provider unreachable: `LLMUnavailable` propagates and the run stops.
 - **Code writes the groundings** (`groundings_of`): the kind after grounding (`decide.kind_after`), the
   sections retrieved with their scores, the ones cited, the model's reason.
 """
@@ -25,7 +25,7 @@ from dataclasses import dataclass
 
 from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
 
-from app.analysis.grounding.decide import below_floor, decided_by_code, kind_after
+from app.analysis.grounding.decide import below_floor, decided_by_code, fallback_by_code, kind_after
 from app.analysis.grounding.model import FeedbackToGround, Grounding, NeedToGround, Section
 from app.analysis.grounding.schema import GroundingAnswer
 from app.core.llm import LLMOutputError, LLMRouter
@@ -63,7 +63,8 @@ class JudgeCall:
 
 @dataclass(frozen=True)
 class Judged:
-    """One feedback's groundings: all its needs, or none when the model's answer was invalid twice."""
+    """One feedback's groundings, all its needs: the model's, or code's fallback when its answer was invalid
+    twice."""
 
     feedback_id: int
     groundings: tuple[Grounding, ...]
@@ -218,7 +219,9 @@ async def judge_feedback(
         )
     except LLMOutputError as e:
         call = JudgeCall(item.id, False, 2, time.monotonic() - t0, len(shown), error=str(e))
-        return Judged(item.id, (), call)
+        fallen = [fallback_by_code(item.id, s.need, s.sections) for s in shown]
+        by_need = {g.need_id: g for g in [*decided, *fallen]}
+        return Judged(item.id, tuple(by_need[n.id] for n in item.needs), call)
     call = JudgeCall(item.id, True, result.attempts, result.seconds, len(shown))
     by_need = {g.need_id: g for g in [*decided, *groundings_of(result.value, item, shown)]}
     return Judged(item.id, tuple(by_need[n.id] for n in item.needs), call)

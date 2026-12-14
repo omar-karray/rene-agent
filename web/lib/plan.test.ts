@@ -17,6 +17,7 @@ import {
   pinOf,
   placeOf,
   runReport,
+  type Draft,
   type FeatureItem,
   type MoveView,
   type PlanView,
@@ -94,6 +95,21 @@ test("changeInputs drops fields equal to what the plan shows, empty drafts and r
     [9, { moscow: "must" as const }], // not in the plan
   ]);
   assert.deepEqual(changeInputs(drafts, features), [{ request_id: 1, effort_points: 8 }]);
+});
+
+test("changeInputs carries a tried pin (a card dropped on another column) unless it is the pin the PO holds", () => {
+  const pin = (sprint: "in" | "out") => ({ override: { impact_level: null, effort_points: null, moscow: null, sprint, note: null } });
+  const features = [feature(1, "must"), feature(2, "must", pin("in")), feature(3, "should", pin("out"))];
+  const drafts = new Map<number, Draft>([
+    [1, { sprint: "in" }], // no pin now: tried
+    [2, { sprint: "in" }], // already pinned in: nothing left
+    [3, { sprint: "none" }], // takes the pin away
+  ]);
+  assert.deepEqual(changeInputs(drafts, features), [
+    { request_id: 1, sprint: "in" },
+    { request_id: 3, sprint: "none" },
+  ]);
+  assert.deepEqual(changeInputs(new Map<number, Draft>([[1, { sprint: "none" }]]), features), [], "no pin to take away");
 });
 
 test("overrideAfter lays the tried fields over the current override, an empty note keeps the current one", () => {

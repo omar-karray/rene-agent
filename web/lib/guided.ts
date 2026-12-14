@@ -17,8 +17,110 @@ import { formatKey } from "./keys.ts"; // with its extension: `node --test` load
  * `crashed`: a step died midway (« Reprendre » runs it again); `done`: the queue went through.
  */
 export type GuidedStatus = "idle" | "waiting" | "paused" | "running" | "crashed" | "done";
-/** `po`: « Arrêter »; `provider`: the model server stopped answering; `quiet`: a breath between feedback. */
-export type PauseReason = "po" | "provider" | "quiet";
+/**
+ * `po`: « Arrêter »; `provider`: the model server stopped answering; `quiet`: a breath between feedback; `between` (the
+ * two-step analysis, ADR-127): a feedback's routes applied, the end line read before « Retour suivant ».
+ */
+export type PauseReason = "po" | "provider" | "quiet" | "between";
+
+// ── The two-step analysis (ADR-127, `analysis/guided/routing.py`) ─────────────────────────────────────
+
+/** The step's card on screen: a feedback's needs (step 1), or where each goes (step 2). */
+export type GuidedStage = "needs" | "routes";
+/** The PO's answers to a step's card (`graph.StageAction`). */
+export type StageAction = "validate" | "later" | "reread" | "exclude" | "route" | "stop";
+/**
+ * Where a need goes: a saved request, a new one, nowhere for now (« Plus tard »), « Sans suite », or no request
+ * because the documentation answers it (`answered`: « Déjà possible », « Déjà livré »; « Valider » writes nothing).
+ */
+export type RouteTo = "request" | "new" | "later" | "excluded" | "answered";
+/** The verdicts the documentation answers (`vocabulary.DOCUMENTED`): what an `answered` route says. */
+export type Documented = "exists" | "shipped";
+/** Why René kept a need « plus tard » himself: no request close and none written, or its feedback is flagged. */
+export type AsideWhy = "no_request" | "flagged";
+export type Route = {
+  to: RouteTo;
+  request: number | null;
+  kind: NeedKind | null;
+  title: string | null;
+  /** René's written request it shares with other needs of the feedback (`drafted[i]`); null: the PO's own. */
+  draft: number | null;
+  theme: number | null;
+  why: AsideWhy | null;
+  /** `answered` only: the grounding verdict that answers it (absent from older entries). */
+  resolution?: Documented | null;
+};
+/** One need's line on the routes card: René's route (`suggested`), the PO's (`chosen`), the nearest saved request. */
+export type NeedRoute = {
+  need: number;
+  /** Its number in the reading, from 1. */
+  n: number;
+  near: number | null;
+  suggested: Route;
+  chosen: Route | null;
+  /** René's sentence on why (one, his); null: not written. */
+  why: string | null;
+};
+/** A request René wrote for some of the feedback's needs. */
+export type Drafted = { kind: NeedKind; title: string; description: string; needs: number[]; recovered: boolean };
+/** The PO's route for one need (the routes card, or the panel). */
+export type RouteChoice = { need: number; to: RouteTo; request?: number; kind?: NeedKind; title?: string; theme?: number };
+/** The PO's answer to a step's card, from the panel (`POST /analysis/guided/decision`). */
+export type StageAnswer = { feedback_id: number; stage: GuidedStage; action: StageAction; route?: RouteChoice };
+/** One need's route as « Valider » left it (`decisions.Routed`). */
+export type Routed = {
+  need: number;
+  n: number;
+  to: RouteTo;
+  request: number | null;
+  opened: boolean;
+  by: "rene" | "po";
+  /** False: the need had moved meanwhile, nothing applied. */
+  done: boolean;
+  /** `answered` only: the verdict that answers it (« reste sans demande : déjà possible »). */
+  resolution?: Documented | null;
+};
+
+/**
+ * Where a need on the routes card went since René proposed (owner, 2026-12-14: the card holds his proposal, the need's
+ * place is read from the database, the panel's own read): placed in a request, or « sans suite », on a page or by
+ * anyone; gone (removed or merged). « Valider » leaves such a need as it is (`decisions.apply_routes`: not in play, its
+ * route not applied): the card says so and offers no choice for it. Null: still in play (open, or « plus tard »).
+ */
+export type MovedSince = { to: "request"; request: number } | { to: "excluded" } | { to: "gone" };
+
+export function movedSince(need: { request_id: number | null; aside?: { choice: "later" | "excluded" } | null } | undefined): MovedSince | null {
+  if (need === undefined) return { to: "gone" };
+  if (need.request_id !== null) return { to: "request", request: need.request_id };
+  if (need.aside?.choice === "excluded") return { to: "excluded" };
+  return null;
+}
+
+/** The route « Valider » applies for a need: the PO's when they chose one, else René's. */
+export function finalRoute(route: NeedRoute): Route {
+  return route.chosen ?? route.suggested;
+}
+
+/**
+ * How a feedback's routes ended (« 3 besoins · 2 rangés · 1 plus tard · 1 déjà couvert »): only the routes that went
+ * through; `answered`, the needs the documentation answers (nothing written for them).
+ */
+export function routedCounts(routed: readonly Routed[]): {
+  placed: number;
+  later: number;
+  excluded: number;
+  answered: number;
+  stale: number;
+} {
+  const done = routed.filter((r) => r.done);
+  return {
+    placed: done.filter((r) => r.to === "request" || r.to === "new").length,
+    later: done.filter((r) => r.to === "later").length,
+    excluded: done.filter((r) => r.to === "excluded").length,
+    answered: done.filter((r) => r.to === "answered").length,
+    stale: routed.length - done.length,
+  };
+}
 /**
  * What became of one proposal (`queue.Outcome`). `done`: the PO made the card's change on a page meanwhile (« déjà fait
  * par vous »). Rev 2 layer 4a: `later` (« Plus tard »), `excluded` (« Sans suite »), `replaced` (René's own card for
@@ -35,8 +137,18 @@ export type GuidedOutcome =
   | "later"
   | "excluded"
   | "replaced";
-/** What the PO is told of a feedback besides its proposals (`queue.Note`). */
-export type GuidedNote = "read_failed" | "kept" | "nothing_to_place" | "flagged" | "flagged_only" | "recovered";
+/**
+ * What the PO is told of a feedback besides its proposals (`queue.Note`); `settled_meanwhile` (ADR-127): its needs
+ * were all placed or set aside on a page while step 1 waited, step 2 had nothing to route.
+ */
+export type GuidedNote =
+  | "read_failed"
+  | "kept"
+  | "nothing_to_place"
+  | "flagged"
+  | "flagged_only"
+  | "recovered"
+  | "settled_meanwhile";
 /**
  * The PO's answers (`graph.Action`): on the card (apply, edit: a new request's title; later, excluded: the need set
  * aside; edit_need: the need's own words, LN.4; reread), or beside it (skip, stop). `reject` (« Ignorer ») is gone from
@@ -89,6 +201,13 @@ export type GuidedView = {
   aside?: number;
   /** The last decision was another person's: nothing was applied by this one (rev 2 layer 4a). */
   by_other?: boolean;
+  /** The two-step analysis (ADR-127): the step's card on screen; null: a proposal's, or none. */
+  stage?: GuidedStage | null;
+  /** The routes card's lines and René's drafts (`stage` `routes`). */
+  routes?: NeedRoute[];
+  drafted?: Drafted[];
+  /** The feedback « Retour suivant » takes next; null: none left. */
+  next_feedback?: number | null;
 };
 
 export const OUTCOMES: readonly GuidedOutcome[] = [
@@ -104,9 +223,31 @@ export const OUTCOMES: readonly GuidedOutcome[] = [
   "replaced",
 ];
 
-/** The tally as the chat lists it: the outcomes that happened, in a fixed order. */
-export function tallyItems(tally: GuidedView["tally"]): { outcome: GuidedOutcome; n: number }[] {
-  return OUTCOMES.map((outcome) => ({ outcome, n: tally[outcome] ?? 0 })).filter((item) => item.n > 0);
+/**
+ * The outcomes code counts without the PO deciding the card (owner's check, 2026-12-12): `stale`, a card passed over
+ * because the analysis changed under it or another person took its feedback; `replaced`, a card René's own replaced,
+ * counted beside the PO's answer to his (one click, two counts). Neither is one of « Vos décisions ».
+ */
+const PASSED: readonly GuidedOutcome[] = ["stale", "replaced"];
+
+type TallyItem = { outcome: GuidedOutcome; n: number };
+
+const items = (tally: GuidedView["tally"], kept: (outcome: GuidedOutcome) => boolean): TallyItem[] =>
+  OUTCOMES.filter(kept)
+    .map((outcome) => ({ outcome, n: tally[outcome] ?? 0 }))
+    .filter((item) => item.n > 0);
+
+/** « Vos décisions » as the chat lists it: what the PO decided (here, on the Flux panel, or on a page), in a fixed order. */
+export function tallyItems(tally: GuidedView["tally"]): TallyItem[] {
+  return items(tally, (outcome) => !PASSED.includes(outcome));
+}
+
+/**
+ * The cards passed over without the PO's decision, said on their own line (« Sans votre décision : 1 périmée »). A
+ * « remplacée » is not said: the PO's answer to René's card is counted in their decisions already.
+ */
+export function passedItems(tally: GuidedView["tally"]): TallyItem[] {
+  return items(tally, (outcome) => outcome === "stale");
 }
 
 /**
@@ -137,10 +278,19 @@ export const GUIDED_KEY = ["analysis-guided"] as const;
 export const GUIDED_TOOL = "guided_analysis";
 
 /**
+ * What the chat is sent to start the guided analysis on some feedback (their keys, space-separated): the skill's
+ * command. With no session, one starts on them; while one runs, they join its queue (`analysis/guided/queue.py`,
+ * `arrivals`): nothing waits. The feed's « Analyser » and the panel's button send it; a PO may type it too.
+ */
+export function analyseCommand(feedbackKeys: string): string {
+  return `/analyser ${feedbackKeys}`;
+}
+
+/**
  * What a guided turn did: `open` is the command `/analyser` (or an answer to René's question at a start); `dismiss`,
  * « Non » to that question (nothing moves); the others are the PO's answers, typed or pressed.
  */
-export type GuidedMove = "open" | GuidedAction | "resume" | "dismiss";
+export type GuidedMove = "open" | GuidedAction | "resume" | "dismiss" | "validate" | "route" | "exclude" | "note";
 /** What a start walks: the new feedback, or the partial ones (a need « plus tard », the others decided). */
 export type GuidedScope = "new" | "partial";
 /** What `POST /analysis/guided/start` walks (all optional: the new feedback); the chat's `open` button says the same. */
@@ -161,7 +311,11 @@ export type GuidedRefusal =
   | "claimed"
   | "not_found"
   | "hors_analyse"
-  | "statement";
+  | "statement"
+  /** The two-step analysis: a typed « non » on a step's card; a route for a need not on it; a note of no need's change. */
+  | "stage_word"
+  | "route"
+  | "no_change";
 /** The refusals about named feedback: their line names them. */
 export type NamedRefusal = Extract<GuidedRefusal, "claimed" | "not_found" | "hors_analyse">;
 const NAMED_REFUSALS: readonly GuidedRefusal[] = ["claimed", "not_found", "hors_analyse"];
@@ -174,8 +328,15 @@ const NAMED_REFUSALS: readonly GuidedRefusal[] = ["claimed", "not_found", "hors_
  * (« Oui » to « je le réanalyse ? »); `dismiss` is « Non » (nothing moves).
  */
 export type GuidedButton = {
-  action: GuidedAction | "resume" | "open" | "dismiss";
+  action: GuidedAction | "resume" | "open" | "dismiss" | "validate" | "route" | "exclude" | "note";
   proposal_id?: number;
+  /** The two-step analysis (ADR-127): the step's card it answers, by its feedback and step (no proposal). */
+  feedback_id?: number;
+  stage?: GuidedStage;
+  route?: RouteChoice;
+  /** `note`: the PO's change to a need (applied already, through `/changes`) and the need's number on the card. */
+  change_id?: number;
+  n?: number;
   title?: string;
   statement?: string;
   kind?: NeedKind;
@@ -246,12 +407,42 @@ export type GuidedStory = {
   /** « Réanalyser »: the feedback René reads again (« Je relis FB-n… »), and why it failed if it did (rev 2 layer 4a). */
   rereading?: number | null;
   reread_failed?: { feedback_id: number; reason: RereadFailure } | null;
+  /** « Réanalyser »: the card it was pressed on; the new proposal is drawn in that card's place (René logic 2). */
+  reread_card?: number | null;
+  /** « Modifier le besoin » went through: René takes the PO's words into account (René logic 2); absent before. */
+  need_edited?: boolean;
   took: GuidedTook[];
   /** The feedback this step passed over, another person's session holding them (rev 2 layer 4a). */
   claimed?: GuidedClaimed[];
   /** The card on screen is a further proposal of a feedback already told about. */
   another: boolean;
   found: GuidedFound | null;
+  /** The two-step analysis (ADR-127): what the PO's answer to a step's card did, or a need's change told back. */
+  stage?: StageTold | null;
+};
+
+/** What a step's answer did (`guided.lines.stage_of`): code's facts, the chat's words. */
+export type StageTold = {
+  told: "needs_validated" | "routed_one" | "routes_validated" | "kept_later" | "excluded" | "noted" | "settled_meanwhile";
+  feedback_id: number | null;
+  aside?: number;
+  needs?: number;
+  route?: {
+    n: number;
+    to: RouteTo;
+    request: number | null;
+    kind: NeedKind | null;
+    title: string | null;
+    by_rene: boolean;
+    resolution?: Documented | null;
+  } | null;
+  routed?: Routed[];
+  operation?: string;
+  n?: number | null;
+  before?: string;
+  after?: string;
+  choice?: "later" | "excluded" | null;
+  undo?: boolean;
 };
 
 /**
@@ -313,8 +504,35 @@ export function isCurrent(step: GuidedStep, live: GuidedView | undefined): boole
     shown.status === live.status &&
     shown.feedback_id === live.feedback_id &&
     shown.proposal_id === live.proposal_id &&
+    (shown.stage ?? null) === (live.stage ?? null) &&
     (shown.progress?.taken ?? null) === (live.progress?.taken ?? null)
   );
+}
+
+/**
+ * « Réanalyser » (René logic 2, the owner's pick): René updates the card on screen in place and answers under it, no
+ * second card. The step that read the feedback again names the card it was pressed on: that card's place shows the new
+ * proposal, and the step itself says only what René did. Null for any other step, or one refused.
+ */
+export function rereadCard(step: GuidedStep): number | null {
+  if (step.move !== "reread" || step.refused !== null) return null;
+  return step.story?.reread_card ?? null;
+}
+
+/**
+ * The step whose card an entry's card place shows: its own, or the newest « Réanalyser » step that replaced it, down
+ * the chain (`replaced`: each reread step by the card it was pressed on). A reread that failed keeps the same card.
+ */
+export function replacedCard(step: GuidedStep, replaced: ReadonlyMap<number, GuidedStep>): GuidedStep {
+  let shown = step;
+  for (let hops = 0; hops < replaced.size; hops += 1) {
+    const card = shown.view?.proposal_id ?? null;
+    const next = card === null ? undefined : replaced.get(card);
+    if (next === undefined || next === shown) break;
+    shown = next;
+    if ((next.view?.proposal_id ?? null) === card) break; // failed: the same card waits again
+  }
+  return shown;
 }
 
 /** A current entry waiting on a card: the card's answers, « Passer » and « Arrêter »; paused or crashed: « Reprendre ». */
@@ -323,6 +541,9 @@ export function stepButtons(step: GuidedStep, live: GuidedView | undefined): Ste
   // René's question about the card (a typed « non »): its two answers stand for the card's, under the card above.
   if (step.asked?.kind === "ask_aside") return { decide: false, aside: [] };
   if (live.status === "waiting" && live.proposal_id !== null) return { decide: true, aside: ["skip", "stop"] };
+  // A step's card (ADR-127) holds its own answers; between two feedback, « Retour suivant » and « Arrêter là » do.
+  if (live.status === "waiting" && live.stage) return { decide: false, aside: [] };
+  if (live.status === "paused" && live.pause?.reason === "between") return { decide: false, aside: [] };
   if (live.status === "paused" || live.status === "crashed") return { decide: false, aside: ["resume"] };
   return { decide: false, aside: [] };
 }
@@ -362,6 +583,8 @@ export type GuidedWords = {
   /** A refused title's problem, by the API's code (any other code is shown as it is). */
   titleProblems: Record<string, string>;
   answered: {
+    /** « Modifier le besoin » taken into account (René logic 2). */
+    needEdited: string;
     placed: (need: string, request: string) => string;
     /** A bug placed: where the PO finds it (Priorisation › Bugs). */
     bug: (need: string, request: string) => string;
@@ -426,6 +649,10 @@ export type GuidedWords = {
   };
   tally: Record<GuidedOutcome, (n: number) => string>;
   tallyLabel: string;
+  /** The cards passed over without the PO's decision (`passedItems`). */
+  passedLabel: string;
+  /** The step bar's controls, what each does (their tooltips). */
+  hints: { skip: string; stop: string; resume: string };
   /** A card's own lines: the card that replaced it, and a decision the API refused (422), said calmly. */
   card: {
     replacedBy: (what: string) => string;
@@ -434,6 +661,138 @@ export type GuidedWords = {
   };
   /** Keys joined as a sentence says them: « FB-1 et FB-2 », « FB-1, FB-2 et FB-3 ». */
   keys: (keys: string[]) => string;
+  /** The two-step analysis (ADR-127, the analysis-flow boards 3 to 6). */
+  stage: StageWords;
+};
+
+/** The words of the two-step analysis's cards and lines (board 5's table). */
+export type StageWords = {
+  /** The card's title while it waits, and the step under it (« FB-931 · Aurevial Solutions · étape 1 sur 2 : les besoins »). */
+  waiting: string;
+  /** Under the key and the account: « étape 1 sur 2 : les besoins ». */
+  stepOf: Record<GuidedStage, string>;
+  /** The card's status chip: waiting, step 1 settled, the feedback's end. */
+  chip: { waiting: string; validated: string; ended: string };
+  /** Step 1 settled: the card folds to its head (« Besoins de FB-931 validés », « 1 reformulé par vous »). */
+  validated: { title: (key: string) => string; sub: (mine: number) => string };
+  /** The end: « Analyse de FB-931 terminée », « 3 besoins · 2 rangés · 1 plus tard ». */
+  ended: { title: (key: string) => string; sub: (needs: number, counts: ReturnType<typeof routedCounts>) => string };
+  /** The ended card's lines, one per need (« rejoint REQ-306 »). */
+  endRow: { joins: string; opens: string; later: string; excluded: string; moved: string; answered: Record<Documented, string> };
+  /** The panel's header while a step's card waits on its feedback, and its hint. */
+  panelTitle: (stage: GuidedStage) => string;
+  panelHint: Record<GuidedStage, string>;
+  validateNeeds: string;
+  validateRoutes: (n: number) => string;
+  later: string;
+  more: string;
+  reread: string;
+  exclude: string;
+  /** The « Autres choix » items' lines, and the step-2 « Plus tard »'s. */
+  hints: { reread: string; exclude: string; later: string; laterRoutes: string };
+  next: (key: string | null) => string;
+  stopHere: string;
+  /** « Arrêter là » went through: René's line. */
+  stopped: string;
+  /** A route as the card says it. */
+  joins: (request: string) => string;
+  leaves: (from: string, to: string) => string;
+  newRequest: (kind: string) => string;
+  laterRoute: string;
+  excludedRoute: string;
+  /** A need the documentation answers (« déjà possible », « déjà livré »): no request, « Valider » writes nothing. */
+  answeredRoute: Record<Documented, string>;
+  why: string;
+  whyAside: Record<AsideWhy, string>;
+  yours: string;
+  backToRene: string;
+  destination: string;
+  another: string;
+  anotherHint: string;
+  /** No request of the need's kind matches the words typed. */
+  noMatch: string;
+  /** René's route on top: « peut rejoindre » and the request. */
+  canJoin: string;
+  /** A need of the routes card placed or set aside since René proposed (`movedSince`): what the card says instead. */
+  movedNow: { request: string; excluded: string };
+  /** Code's route for a need already in a request (the panel): « reste dans » and the request. */
+  stays: string;
+  /** Code's route for a need the documentation answers: « Déjà possible », « Déjà livré », then what it means. */
+  answered: Record<Documented, string>;
+  answeredHint: string;
+  /**
+   * The panel's routes card, whether or not a session runs (owner, 2026-12-14): the quiet action that opens it under
+   * a need, its close, and why a need cannot leave its request (`last_need`).
+   */
+  routes: { open: string; openHint: string; close: string; alone: (request: string) => string };
+  kindLabel: string;
+  /** The new request's title: René's draft, or the PO's own. */
+  titleBy: (rene: boolean) => string;
+  themeNone: string;
+  newOne: string;
+  nowhere: string;
+  theme: string;
+  noTheme: string;
+  titleLabel: string;
+  evidence: (n: number) => string;
+  /** Board 6: a need kept « plus tard », settled from its panel (or with René). */
+  aside: {
+    /** « Gardé pour plus tard par René le 13 déc. : aucune demande proche. » `by` null: no entry says who. */
+    reason: (by: "po" | "rene" | null, day: string, why: AsideWhy | null) => string;
+    settle: string;
+    whereTo: string;
+    file: string;
+    withRene: string;
+  };
+  /** The need's one-click answers (card and panel). */
+  menu: { label: (n: number) => string; judge: string; remove: string; removeHint: string; add: string; addHint: string };
+  /** What the PO's message shows for a step's answer, or a need's change. */
+  said: {
+    validate: string;
+    validateRoutes: (n: number) => string;
+    later: string;
+    reread: string;
+    exclude: string;
+    route: (n: number, where: string) => string;
+    removed: (n: number) => string;
+    judged: (n: number, verdict: string) => string;
+    added: string;
+  };
+  /** What a step's answer did (`StageTold`), as René says it. */
+  told: {
+    needsValidated: (needs: number) => string;
+    routedOne: (n: number, where: string, byRene: boolean) => string;
+    newTitle: (n: number, title: string) => string;
+    ended: (parts: string[]) => string;
+    /** « Valider » wrote nothing (every need the documentation answers): « Rien à ranger : … ». */
+    nothingFiled: (parts: string[]) => string;
+    endPart: {
+      joins: (n: number, request: string) => string;
+      opens: (n: number, request: string) => string;
+      waits: (n: number) => string;
+      excluded: (n: number) => string;
+      moved: (n: number) => string;
+      /** « le besoin 2 reste sans demande : déjà possible ». */
+      answered: (n: number, words: string) => string;
+    };
+    /** Step 2 had nothing to route: every need was placed or set aside on a page while step 1 waited. */
+    settledMeanwhile: (key: string) => string;
+    keptLater: (key: string, aside: number) => string;
+    excluded: (key: string) => string;
+    noted: {
+      edit_need: (n: number) => string;
+      kind: (n: number, kind: string) => string;
+      delete_need: (n: number) => string;
+      add_need: (n: number, words: string) => string;
+      judge_need: (n: number, verdict: string) => string;
+      split_need: (n: number) => string;
+      later: (n: number, key: string) => string;
+      excluded: (n: number) => string;
+      undo: (n: number) => string;
+      other: string;
+    };
+    needsAsk: string;
+  };
 };
 
 const fb = (id: number) => formatKey("feedback", id);
@@ -476,6 +835,8 @@ function answeredLine(step: GuidedStep, w: GuidedWords): string | null {
   const story = step.story;
   // « Réanalyser »: the feedback read again, said instead of the decision.
   if (story?.rereading != null) return w.answered.reread(fb(story.rereading));
+  // « Modifier le besoin »: the card closed uncounted; René says he takes the PO's words into account.
+  if (story?.need_edited) return w.answered.needEdited;
   const a = story?.answered;
   if (!a) return null;
   if (a.by_other) return w.answered.byOther;
@@ -535,6 +896,7 @@ export function storyLines(step: GuidedStep, w: GuidedWords): StoryLine[] {
     lines.push(tookLine(took, i > 0 || (story.answered !== null && !took.again), w));
   });
   if (story.another) lines.push(w.another);
+  if (story.stage) lines.push(...stageLines(story.stage, w));
   const found = story.found;
   if (found && found.feedback > 0) {
     lines.push(w.total(found));
@@ -571,6 +933,8 @@ export function startedLines(step: GuidedStep, w: GuidedWords): string[] {
 /** What the PO's answer did, for an entry written before René told his steps (no story). */
 export function movedLine(step: GuidedStep, w: GuidedWords): string | null {
   if (step.move === "dismiss" && step.refused === null) return w.dismissed;
+  // « Arrêter là » between two feedback (ADR-127): the session stays where it is.
+  if (step.move === "stop" && step.refused === null && step.view?.pause?.reason === "between") return w.stage.stopped;
   if (step.story || step.refused !== null) return null;
   switch (step.move) {
     case "apply":
@@ -598,9 +962,14 @@ export function stateLines(step: GuidedStep, w: GuidedWords): string[] {
   const failed = step.story?.reread_failed ?? null;
   if (failed) lines.push(w.rereadFailed(fb(failed.feedback_id), failed.reason));
   else if (view.reread_failed && key) lines.push(w.rereadFailed(key, null));
-  if (view.status === "paused" && view.pause) {
+  // Between two feedback (ADR-127), the end line said it: « Retour suivant » and « Arrêter là » are the step's answers.
+  if (view.status === "paused" && view.pause && view.pause.reason !== "between") {
     lines.push(w.paused[view.pause.reason]);
     if (view.pause.reason === "po" && step.remaining != null) lines.push(w.remaining(step.remaining));
+  }
+  // Step 1's card just opened (not a need's change told back on it): what the PO does with it.
+  if (view.status === "waiting" && view.stage === "needs" && step.move !== "note" && step.refused === null) {
+    lines.push(w.stage.told.needsAsk);
   }
   if (view.status === "crashed") lines.push(w.crashed(key));
   if (view.status === "running" && view.waiting_model) lines.push(w.waitingModel);
@@ -681,4 +1050,132 @@ export function askOpen(step: GuidedStep, live: GuidedView | undefined, latest =
   if (step.view !== null && !isCurrent(step, live)) return false;
   if (asked.kind === "ask_aside") return live?.status === "waiting" && live.proposal_id === asked.proposal_id;
   return true;
+}
+
+// ── The two-step analysis in the chat (ADR-127, board 5) ───────────────────────────────────────────────
+
+/** The verdicts' words, as the panel shows them (`t.feedback.resolutions`), for a need's change told back. */
+export type VerdictWords = Readonly<Record<string, string>>;
+
+/**
+ * A route as the card and the lines say it: « rejoindre REQ-306 », « une nouvelle demande (bug) », « plus tard »,
+ * « déjà possible ».
+ */
+export function routeWhere(
+  route: Pick<Route, "to" | "request" | "kind"> & { resolution?: Documented | null },
+  w: GuidedWords,
+): string {
+  switch (route.to) {
+    case "request":
+      return w.stage.joins(route.request === null ? "" : formatKey("request", route.request));
+    case "new":
+      return w.stage.newRequest(w.kinds[route.kind ?? "feature"]);
+    case "later":
+      return w.stage.laterRoute;
+    case "excluded":
+      return w.stage.excludedRoute;
+    case "answered":
+      return w.stage.answeredRoute[route.resolution ?? "exists"];
+  }
+}
+
+/** The end line's parts, the routed needs first in their order, then those set aside (code's facts, board 5). */
+export function endParts(routed: readonly Routed[], w: GuidedWords): string[] {
+  const order = [...routed].sort((a, b) => Number(isAside(a)) - Number(isAside(b)) || a.n - b.n);
+  const p = w.stage.told.endPart;
+  return order.map((r) => {
+    const request = r.request === null ? "" : formatKey("request", r.request);
+    if (!r.done) return p.moved(r.n);
+    if (r.to === "request") return p.joins(r.n, request);
+    if (r.to === "new") return p.opens(r.n, request);
+    if (r.to === "answered") return p.answered(r.n, w.stage.answeredRoute[r.resolution ?? "exists"]);
+    return r.to === "later" ? p.waits(r.n) : p.excluded(r.n);
+  });
+}
+
+const isAside = (r: Routed) => r.to === "later" || r.to === "excluded" || r.to === "answered";
+
+/** Whether « Valider » wrote anything: a need placed or set aside (a need the documentation answers writes nothing). */
+const wroteAny = (routed: readonly Routed[]) => routed.some((r) => r.done && r.to !== "answered");
+
+/** What a step's answer did, in René's words (`StageTold`); `verdicts`: the verdicts' names for a judged need. */
+export function stageLines(told: StageTold, w: GuidedWords, verdicts: VerdictWords = {}): string[] {
+  const s = w.stage.told;
+  const key = told.feedback_id === null ? w.thisFeedback : fb(told.feedback_id);
+  switch (told.told) {
+    case "needs_validated":
+      return [s.needsValidated(told.needs ?? 0)];
+    case "routed_one": {
+      const route = told.route;
+      if (!route) return [];
+      if (!route.by_rene && route.to === "new") return [s.newTitle(route.n, route.title ?? "")];
+      return [s.routedOne(route.n, routeWhere(route, w), route.by_rene)];
+    }
+    case "routes_validated": {
+      const routed = told.routed ?? [];
+      if (routed.length === 0) return [];
+      const parts = endParts(routed, w);
+      return [wroteAny(routed) ? s.ended(parts) : s.nothingFiled(parts)];
+    }
+    case "settled_meanwhile":
+      return [s.settledMeanwhile(key)];
+    case "kept_later":
+      return [s.keptLater(key, told.aside ?? 0)];
+    case "excluded":
+      return [s.excluded(key)];
+    case "noted":
+      return [notedLine(told, key, w, verdicts)];
+  }
+}
+
+function notedLine(told: StageTold, key: string, w: GuidedWords, verdicts: VerdictWords): string {
+  const s = w.stage.told.noted;
+  const n = told.n ?? 0;
+  if (told.undo) return s.undo(n);
+  switch (told.operation) {
+    case "edit_need":
+      return told.after === "feature" || told.after === "bug" ? s.kind(n, told.after) : s.edit_need(n);
+    case "delete_need":
+      return s.delete_need(n);
+    case "add_need":
+      return s.add_need(n, told.after ?? "");
+    case "judge_need":
+      return s.judge_need(n, verdicts[told.after ?? ""] ?? told.after ?? "");
+    case "split_need":
+      return s.split_need(n);
+    case "release":
+      return told.choice === "excluded" ? s.excluded(n) : s.later(n, key);
+    default:
+      return s.other;
+  }
+}
+
+/**
+ * The step's card an entry shows (board 5): the needs card (step 1) or the routes card (step 2) while it waits on its
+ * feedback; once its step went on, the folded line: step 1 validated, or the feedback's end. Null: no step's card.
+ */
+export type StageCard =
+  | { kind: "needs"; feedbackId: number }
+  | { kind: "routes"; feedbackId: number; routes: NeedRoute[]; drafted: Drafted[] };
+
+export function stageCard(step: GuidedStep): StageCard | null {
+  const view = step.view;
+  if (!view || view.feedback_id === null || step.refused !== null) return null;
+  if (view.status !== "waiting" && view.status !== "paused") return null;
+  if (view.stage === "needs") return { kind: "needs", feedbackId: view.feedback_id };
+  if (view.stage === "routes") return { kind: "routes", feedbackId: view.feedback_id, routes: view.routes ?? [], drafted: view.drafted ?? [] };
+  return null;
+}
+
+/** The feedback's end the step told (« Valider les n » went through), for the folded card's title. */
+export function endedOf(step: GuidedStep): { feedbackId: number; routed: Routed[] } | null {
+  const told = step.story?.stage;
+  if (!told || told.told !== "routes_validated" || told.feedback_id === null || !told.routed) return null;
+  return { feedbackId: told.feedback_id, routed: told.routed };
+}
+
+/** Between two feedback (ADR-127): the step offers « Retour suivant · FB-n » and « Arrêter là », while current. */
+export function betweenOf(step: GuidedStep, live: GuidedView | undefined): { next: number | null } | null {
+  if (!live || !isCurrent(step, live) || live.status !== "paused" || live.pause?.reason !== "between") return null;
+  return { next: live.next_feedback ?? null };
 }

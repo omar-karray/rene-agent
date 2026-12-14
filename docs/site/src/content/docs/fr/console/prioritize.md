@@ -22,7 +22,7 @@ La page a un titre et un texte d'introduction, puis un bloc Runner, un bloc de c
 | Onglet "Runs" | L'historique des seules exécutions `prioritize`. |
 | Onglet "Graph" | Le schéma du graphe `prioritize`, ses prompts par nœud et son modèle. |
 
-Écrit : lance la priorisation sur le fournisseur de modèle choisi pour le graphe ; écrit une ligne de score par demande jugée ou expliquée, et un événement `ranking.updated`.
+Écrit : lance la priorisation sur le modèle choisi pour le graphe (le défaut de l'environnement, ou le choix fait sur la cellule, la carte ou dans "Assignments", voir [Affectations](/fr/console/assignments/)) ; écrit une ligne de score par demande jugée ou expliquée, et un événement `ranking.updated`.
 
 ### Quand le bouton attend ou refuse
 
@@ -57,7 +57,7 @@ Une exécution est incrémentale. Seules les demandes dont le jugement manque, a
 
 Une exécution qui perd son fournisseur de modèle cesse d'interroger le modèle, score et classe quand même par le code, et enregistre ce qu'elle a jugé avant la perte. La ligne de l'exécution se termine alors par "stopped: model unreachable".
 
-La ligne de résultat d'une exécution dans l'historique affiche "N/M scored, K explained" (plus "stopped: model unreachable").
+La ligne de résultat d'une exécution dans l'historique affiche "`<n>` judged, `<n>` reused", puis ", `<n>` failed" si certaines ont échoué, ", `<n>` not ranked" si des demandes n'ont pas pu être notées, et ", stopped: model unreachable" quand le modèle a été perdu.
 
 ### Lancement enchaîné après une analyse
 

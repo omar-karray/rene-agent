@@ -1,28 +1,31 @@
 """Helpers other test files import, first written for `tests/analysis/guided/test_guided.py`."""
 
 import asyncio
+import json
 import re
 from collections.abc import Callable, Collection
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 from typing import Any
 
-from langchain_core.messages import BaseMessage
+from langchain_core.messages import AIMessage, BaseMessage
 from langchain_core.runnables import RunnableLambda
 from langgraph.checkpoint.memory import InMemorySaver
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
 from app.activity.scope import LOCAL
 from app.analysis.guided import session
 from app.analysis.guided.claims import held_by
-from app.analysis.guided.graph import Action, GuidedContext, GuidedDecision
+from app.analysis.guided.explain import RouteReasons
+from app.analysis.guided.graph import Action, GuidedContext, GuidedDecision, StageAction, StageAnswer
+from app.analysis.guided.routing import RouteChoice
 from app.analysis.guided.session import GuidedView, session_of
 from app.analysis.guided.states import FeedbackFacts, NeedFacts, feedback_status
 from app.analysis.reading.embed import Texts
-from app.analysis.requests.model import OpenNeed, RequestPlan
+from app.analysis.requests.model import NeedInPlace, OpenNeed, RequestPlan
 from app.changes.service import Changes
 from app.core.llm import LLMUnavailable
-from app.domain.vocabulary import REQUESTABLE, NeedKind
+from app.domain.vocabulary import DOCUMENTED, REQUESTABLE, NeedKind
 from tests.analysis.support.fakes import (
     MemoryReadingStore,
     MemoryRequestStore,
@@ -63,18 +66,37 @@ READINGS: dict[str, dict[str, Any]] = {
 _BUCKET = re.compile(r"^\[(B\d+)\][^\n]*\n- ([^\n]+)", re.MULTILINE)
 
 
+_CARD_NEED = re.compile(r"^\[(\d+)\] Besoin", re.MULTILINE)
+
+
+def explained_each(card: str) -> dict[str, Any] | Exception:
+    """René's reason for every need of a routes card, by its number (`explain_routes`'s answer)."""
+    return {
+        "reasons": [
+            {"need": int(n), "why": f"Même attente que la route du besoin {n}."}
+            for n in _CARD_NEED.findall(card)
+        ]
+    }
+
+
 class GuidedModel(ReadingModel):
-    """Reads and grounds as the stage fakes do; writes one request per bucket, titled by its first statement.
-    `down`: the provider unreachable on the next call. `plans` keeps every writing prompt."""
+    """Reads and grounds as the stage fakes do; writes one request per bucket, titled by its first statement;
+    explains a routes card with `explain` (default: a sentence for each need). `down`: the provider
+    unreachable on the next call. `plans` keeps every writing prompt, `cards` every routes card explained."""
 
     def __init__(self) -> None:
         super().__init__(lambda text: READINGS[text])
         self.down = False
         self.plans: list[str] = []
+        self.cards: list[str] = []
+        self.fed_back: list[str] = []  # the retry's message of each explain call that had one
+        self.explain: Callable[[str], dict[str, Any] | Exception] = explained_each
 
     def with_structured_output(self, schema: type[BaseModel], **kw: Any) -> RunnableLambda[Any, Any]:
         if self.down:
             raise LLMUnavailable("model server unreachable")
+        if schema is RouteReasons:
+            return RunnableLambda(self._explain)
         if schema is not RequestPlan:
             return super().with_structured_output(schema, **kw)
 
@@ -88,6 +110,19 @@ class GuidedModel(ReadingModel):
             return {"parsed": RequestPlan.model_validate({"requests": requests}), "raw": None}
 
         return RunnableLambda(plan)
+
+    async def _explain(self, messages: list[BaseMessage]) -> dict[str, Any]:
+        card = str(messages[1].content)  # the instructions, the card, then the retry's error if any
+        self.cards.append(card)
+        if len(messages) > 2:
+            self.fed_back.append(str(messages[-1].content))
+        out = self.explain(card)
+        if isinstance(out, Exception):
+            raise out
+        try:
+            return {"parsed": RouteReasons.model_validate(out), "raw": AIMessage(json.dumps(out))}
+        except ValidationError as e:
+            return {"parsed": None, "parsing_error": str(e), "raw": AIMessage(json.dumps(out))}
 
 
 @dataclass
@@ -122,6 +157,8 @@ class ReadRequests(MemoryRequestStore):
     SQL store's `open_needs` reads only embedded needs)."""
 
     readings: MemoryReadingStore = field(default_factory=MemoryReadingStore)
+    # The PO's verdicts (`judge_need`, the change store's `resolutions`): they win over grounding's
+    judged: Callable[[], dict[int, Any]] = field(default=lambda: {})
 
     def _sync(self) -> None:
         if isinstance(self.readings, GuidedReadings):
@@ -130,10 +167,16 @@ class ReadRequests(MemoryRequestStore):
         for stored in self.readings.needs:
             if stored.vector is None:
                 continue
-            if stored.values.get("resolution") not in REQUESTABLE:
+            judged = self.judged()
+            resolution = judged[stored.id] if stored.id in judged else stored.values.get("resolution")
+            if resolution not in REQUESTABLE:
                 self.unrequestable.add(stored.id)
             else:
                 self.unrequestable.discard(stored.id)
+            if resolution in DOCUMENTED:
+                self.answered[stored.id] = resolution
+            else:
+                self.answered.pop(stored.id, None)
             if stored.id in known:
                 continue
             row = self.readings.rows[stored.feedback_id]
@@ -152,10 +195,24 @@ class ReadRequests(MemoryRequestStore):
                 )
             )
 
-    async def open_needs(self, ids: Any = (), *, feedback_ids: Any = ()) -> list[OpenNeed]:
+    async def open_needs(
+        self,
+        ids: Any = (),
+        *,
+        feedback_ids: Any = (),
+        include_later: bool = False,
+        include_answered: bool = False,
+    ) -> list[OpenNeed]:
         self._sync()
         unembedded = {n.id for n in self.readings.needs if n.vector is None}
-        return [n for n in await super().open_needs(ids, feedback_ids=feedback_ids) if n.id not in unembedded]
+        found = await super().open_needs(
+            ids, feedback_ids=feedback_ids, include_later=include_later, include_answered=include_answered
+        )
+        return [n for n in found if n.id not in unembedded]
+
+    async def needs_in_place(self, feedback_id: int) -> list[NeedInPlace]:
+        self._sync()
+        return await super().needs_in_place(feedback_id)
 
 
 @dataclass
@@ -237,6 +294,7 @@ class World:
         self.changes_store = MemoryChangeStore(requests=self.requests, themes=MemoryThemeStore(self.requests))
         tables = self.changes_store.tables
         self.readings.reworded = lambda: tables.unembedded
+        self.requests.judged = lambda: tables.resolutions
         self.model = GuidedModel()
         self.runs = MemoryRunStore()
         self.facts = MemoryFacts(self.readings, self.requests, tables=tables)
@@ -281,6 +339,17 @@ class World:
             need=need,
         )
         return run(session.decide(self.ctx, decision))
+
+    def answer(
+        self, action: StageAction, route: RouteChoice | None = None, *, next: int | None = None
+    ) -> GuidedView:
+        """The PO's answer to the step on screen (the two-step analysis, ADR-127)."""
+        view = self.view()
+        assert view.stage is not None and view.feedback_id is not None
+        given = StageAnswer(
+            feedback_id=view.feedback_id, stage=view.stage, action=action, route=route, next=next
+        )
+        return run(session.decide(self.ctx, given))
 
     def state(self, feedback_id: int) -> str:
         """The feedback's state as the Flux feed shows it (`states.py`)."""

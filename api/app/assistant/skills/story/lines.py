@@ -37,10 +37,11 @@ def story_line_text(line: Mapping[str, Any]) -> str:
 
 
 # ── René's cards on a story (map §5.1 D): « En attente de votre décision : … » ──────────────────────────
-ProposalKind = Literal["edit", "reject", "delete"]
+# `set_aside`: « Laisser de côté » (ADR-127): the card `propose_story_set_aside` makes.
+ProposalKind = Literal["edit", "set_aside", "delete"]
 PROPOSED: Final[Mapping[ProposalKind, str]] = {
     "edit": "En attente de votre décision : modifier la story {story} ({changes}).",
-    "reject": "En attente de votre décision : rejeter la story {story}.",
+    "set_aside": "En attente de votre décision : laisser la story {story} de côté.",
     "delete": "En attente de votre décision : supprimer la story {story}.",
 }
 # What an edit changes, as its card's line names it (« le titre, les critères »).

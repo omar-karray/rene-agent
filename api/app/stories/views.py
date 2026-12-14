@@ -21,8 +21,9 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from app.domain.vocabulary import Channel, Segment, WrittenBy
 from app.screens.provenance import GeneratedBy
-from app.stories.estimation.scale import Estimate
+from app.stories.estimation.scale import Estimate, Points
 from app.stories.model import NeedRef, UserStory
 from app.stories.review.invest import InvestVerdict
 from app.stories.store import Status
@@ -30,25 +31,29 @@ from app.stories.store import Status
 # ── The PO's decision (the `interrupt()`'s answer) ──────────────────────────────────────────────────
 
 
-ReviewAction = Literal["approve", "reject", "regenerate", "edit"]
+ReviewAction = Literal["approve", "set_aside", "take_back", "regenerate", "edit"]
 WITH_STORY: frozenset[str] = frozenset({"approve", "edit"})  # the actions that may carry the PO's words
 
 
 class ReviewDecision(BaseModel):
-    """Approve (with the edited story, or as drafted), reject, ask for another draft, or `edit` (rev 2,
-    ADR-114): save the PO's words and wait at the review again, nothing sent."""
+    """Approve (with the edited story, or as drafted), set aside (« Laisser de côté », ADR-127: kept and
+    editable), take back (« Reprendre »: waits for the PO again), ask for another draft, or `edit` (rev 2,
+    ADR-114): save the PO's words, their points, or both, and stay at the review, nothing sent. `points`:
+    the PO's own (ADR-127), beside René's estimate, which stays as it was."""
 
     model_config = ConfigDict(frozen=True)
 
     action: ReviewAction
-    story: UserStory | None = None  # the PO's edits: with `approve`, or required with `edit`
+    story: UserStory | None = None  # the PO's edits: with `approve` or `edit`
+    points: Points | None = None  # the PO's points: with `approve` or `edit`
 
     @model_validator(mode="after")
     def _edits_with_their_action(self) -> "ReviewDecision":
-        if self.story is not None and self.action not in WITH_STORY:
-            raise ValueError("an edited story comes with `approve` or `edit` only")
-        if self.story is None and self.action == "edit":
-            raise ValueError("`edit` comes with the edited story")
+        edits = self.story is not None or self.points is not None
+        if edits and self.action not in WITH_STORY:
+            raise ValueError("an edited story or points come with `approve` or `edit` only")
+        if not edits and self.action == "edit":
+            raise ValueError("`edit` comes with the edited story, the points, or both")
         return self
 
 
@@ -77,8 +82,9 @@ class StoryOutcome(BaseModel):
 
 
 class StoryListItem(BaseModel):
-    """A row of `GET /stories`. The tabs: « À valider » (`waiting`), « Envoyées » (`pushed`), « À renvoyer »
-    (`approved` with `push_error`), « Rejetées », « Toutes »."""
+    """A row of `GET /stories`. The views: « Pour vous » (`waiting`, and `approved` with `push_error`),
+    « Envoyées » (`pushed`), « De côté » (`set_aside`), « Toutes »; the counts and filters are the screen's,
+    on these rows."""
 
     story_id: int
     request_id: int
@@ -88,11 +94,17 @@ class StoryListItem(BaseModel):
     points: int | None
     invest_passed: bool | None
     push_error: str | None = None
-    batch_run_id: int | None = None  # « Lot du … » grouping
+    batch_run_id: int | None = None  # « lot RUN-412 », a fact of the row and a filter
+    drafted_at: datetime | None = None  # when the current text was drafted (its run's start): the row's time
+    request_title: str | None = None  # the request's shown title (the PO's when they set one)
+    title_by: WrittenBy | None = None  # « po » while the PO's title edit stands (`stories/written_by.py`)
+    plane_issue_id: str | None = None  # once sent: Plane's id
+    plane_ref: str | None = None  # « CAD-104 » once sent, from the backlog snapshot; None while unknown
+    split_suggested: bool = False  # code's rule on the points (`estimation.scale.split_suggested`)
 
 
 class NeedCited(BaseModel):
-    """A need the story rests on, as the evidence block shows it."""
+    """A need the story rests on, as « Pourquoi » shows it: one evidence card per need."""
 
     ref: NeedRef
     need_id: int
@@ -100,6 +112,10 @@ class NeedCited(BaseModel):
     statement: str  # René's words (violet)
     quotes: list[str]  # the customer's, verbatim (neutral)
     module: str | None = None
+    channel: Channel | None = None
+    account_id: str | None = None  # None: the sender matched no account
+    account_name: str | None = None
+    segment: Segment | None = None
 
 
 class ProblemView(BaseModel):
@@ -111,7 +127,8 @@ class ProblemView(BaseModel):
 
 
 class EvidenceCounts(BaseModel):
-    """Code's counts beside the story."""
+    """Code's counts beside the story (`basis.cited.tally_evidence`): retours, accounts, accounts per
+    segment."""
 
     feedback: int
     accounts: int
@@ -131,17 +148,25 @@ class PlanePreview(BaseModel):
 
 class StoryView(BaseModel):
     """`deleted_at` set: the PO deleted it (rev 2, ADR-114); it waits for nothing, and its `request_id` is
-    None once its request was deleted too (« sans demande »)."""
+    None once its request was deleted too (« sans demande »).
+
+    ADR-127 rule 5: `story_rene` is René's last text for the story while the PO's words stand (from the
+    story's own thread, `runner.rene_story`), what the marked edit marks each field against; None while the
+    text shown is René's. `points`: the story's points now, the PO's when they set them; René's stay in
+    `estimate.points`."""
 
     story_id: int
     request_id: int | None
     status: Status
     waiting: bool
     story: UserStory
+    story_rene: UserStory | None = None
+    points: int | None = None
     needs: list[NeedCited] = []  # the cited needs; [] for a story drafted before TV.1
     problem: ProblemView | None = None
     counts: EvidenceCounts | None = None
     new_since_draft: int | None = None  # « N nouveaux retours depuis la rédaction » (S5); None: not computed
+    new_feedback_ids: list[int] = []  # those retours, by feedback id
     invest: InvestVerdict | None = None
     invest_failure: str | None = None
     estimate: Estimate | None = None
@@ -157,6 +182,7 @@ class StoryView(BaseModel):
     rank: int | None = None
     generated_by: GeneratedBy | None = None
     deleted_at: datetime | None = None
+    title_by: WrittenBy | None = None  # « po » while the PO's title edit stands (`stories/written_by.py`)
 
 
 class StoryDeletion(BaseModel):
@@ -170,14 +196,14 @@ class StoryDeletion(BaseModel):
 
 # ── A batch (`draft_stories`) ───────────────────────────────────────────────────────────────────────
 
-SkipReason = Literal["bug", "has_story", "in_backlog", "rejected", "in_flight"]
+SkipReason = Literal["bug", "has_story", "in_backlog", "set_aside", "in_flight"]
 BatchItemOutcome = Literal["drafted", "skipped", "failed"]
 
 
 class BatchRequest(BaseModel):
     n: int = Field(default=5, ge=1, le=20)  # decision 12: N = 5 by default
     lens: str | None = None
-    include_rejected: bool = False  # draft again a request whose story the PO rejected
+    include_set_aside: bool = False  # draft again a request whose story the PO set aside
     trigger: Literal["console", "screen"] = "screen"  # who started it, kept in the run's stats
 
 

@@ -6,12 +6,12 @@ import { ChainBreadcrumb, type ChainStep } from "./chain";
 import { StoryWorkspaceById } from "./story-workspace";
 
 /*
- * A story in the side panel (TU.6; whole since TV.1, owner 2026-12-08): the same workspace as its page /stories/[id],
- * its fields stacked to the panel's width, so a story opened from René's chat or a request is read, edited and
- * decided where the PO is. The panel's ↗ opens /stories/{id} in a new tab (feedback-sheet.tsx `pageOf`).
+ * A story in the side panel (TU.6; whole since TV.1, owner 2026-12-08): the same component as the Stories reading pane
+ * and its page /stories/[id], so a story opened from René's chat or a request is read, edited and decided where the
+ * PO is. The panel's ↗ opens /stories/{id} in a new tab (feedback-sheet.tsx `pageOf`).
  */
 export function StoryPanel({ id }: { id: number }) {
-  return <StoryWorkspaceById id={id} compact />;
+  return <StoryWorkspaceById id={id} frame="panel" />;
 }
 
 /**

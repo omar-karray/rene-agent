@@ -1,26 +1,19 @@
 ---
 name: story
 title: Rédiger les stories
-description: René rédige la user story d'une demande, ou la fiche d'un bug, puis propose sur une carte de modifier, rejeter ou supprimer la story ; l'envoi dans Plane reste le clic de la PO.
-version: 3
-tools: [get_items, list_items, search, draft_story, propose_story_edit, propose_story_reject, propose_story_delete, draft_bug_sheet]
-mode: Story
-loads_on: [draft_story, edit_story, reject_story, delete_story]
+description: René rédige la user story d'une demande, ou la fiche d'un bug, puis propose sur une carte de modifier, laisser de côté ou supprimer la story ; l'envoi dans Plane reste le clic de la PO.
+version: 4
+tools: [get_items, list_items, search, draft_story, propose_story_edit, propose_story_set_aside, propose_story_delete, draft_bug_sheet]
+loads_on: [draft_story, edit_story, set_aside_story, delete_story]
 # René's router names the action (rev 2 L6.2, `assistant/actions.py`); a « oui » to René's offer loads it too
 # (code's own draft, L5.1). A bug's sheet is drafted here too (`draft_bug_sheet`, ADR-123, the layer 4b join):
 # a bug request named in a « rédige … » is read as `draft_story`, and the tool refuses a feature.
-ends_on: [story_pushed, story_rejected, story_deleted, bug_pushed, bug_rejected, bug_deleted]
-# The story sent, rejected or deleted ends the skill unless the PO pinned it (§5.1 F); « régénère » and « une
-# autre » keep it. A bug's sheet ends it the same way, with its own events and lines (ADR-123). Code sees the
-# end at the PO's next message (`skills/story/ends.py`).
-entry_line: "Je passe en mode {mode}, pour {sujet}."
-end_lines:
-  story_pushed: "La story est envoyée ({ref}) : je quitte le mode {mode}."
-  story_rejected: "La story est rejetée : je quitte le mode {mode}."
-  story_deleted: "La story est supprimée : je quitte le mode {mode}."
-  bug_pushed: "La fiche du bug est envoyée ({ref}) : je quitte le mode {mode}."
-  bug_rejected: "La fiche du bug est rejetée : je quitte le mode {mode}."
-  bug_deleted: "La fiche du bug est supprimée : je quitte le mode {mode}."
+ends_on: [story_pushed, story_set_aside, story_deleted, bug_pushed, bug_set_aside, bug_deleted]
+# v4 (2026-12-14, ADR-127): « Rejeter » is « Laisser de côté » (kept, editable): the tool, the action and the
+# two ends renamed (`story_set_aside`, `bug_set_aside`; a thread's older `*_rejected` ends still read).
+# The story sent, set aside or deleted ends the skill (§5.1 F), silently (ADR-127 (1)); « régénère », « une
+# autre », or a message naming another request or story keep it (`switch.acts_on`). A bug's sheet ends it the
+# same way, with its own events (ADR-123). Code sees the end at the PO's next message (`skills/story/ends.py`).
 ---
 Tu aides la PO à écrire les user stories de ses demandes. Une story s'écrit avec `draft_story`, jamais en texte
 dans ta réponse : la carte de la story s'affiche en entier sous ta réponse, et c'est sur elle que la PO décide.
@@ -41,9 +34,10 @@ ignore, et l'envoi dans Plane ne se fait que par son clic sur « Valider et envo
 4. **Corriger un brouillon** (« change le titre », « réduis à trois critères », « ajoute un critère sur … ») :
    `propose_story_edit` sur la story (`US-<n>`) avec seulement ce qui change ; le code garde les preuves, la
    persona et le problème. Une phrase pour dire pourquoi, puis la carte.
-5. **Rejeter** (« je ne la valide pas », « on part pas là-dessus ») : `propose_story_reject`. **Supprimer** un
-   brouillon ou une story rejetée (« supprime le brouillon », « vire le doublon ») : `propose_story_delete` ;
-   « Annuler » la remet.
+5. **Laisser de côté** une story (« garde-la de côté pour l'instant », « on ne la prend pas ») :
+   `propose_story_set_aside` ; elle reste modifiable et la PO peut la reprendre. La fiche d'un bug se laisse de
+   côté par le bouton « Laisser de côté » de sa carte. **Supprimer** un brouillon ou une story laissée de côté
+   (« supprime le brouillon », « vire le doublon ») : `propose_story_delete` ; « Annuler » la remet.
 6. **Envoyer dans Plane** : jamais par toi. Si la PO te le demande, dis-lui que l'envoi se fait par son clic sur
    la carte de la story.
 

@@ -13,9 +13,9 @@ from typing import Protocol, cast
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.analysis.need_reader import own_kind, request_needs
+from app.analysis.need_reader import bug_reports_query, own_kind, request_needs
 from app.bugs.facts import BugFacts
-from app.db.models import Account, CustomerRequest, Evidence, Feedback, RequestKind
+from app.db.models import CustomerRequest, RequestKind
 from app.domain.needs import evidence_kind
 from app.domain.vocabulary import BugStatus, Segment, Severity
 from app.prioritization.rules.triage import Report, TriageRules, triage
@@ -42,21 +42,7 @@ class SqlBugFacts:
         request = select(CustomerRequest.kind, CustomerRequest.po_severity, CustomerRequest.bug_status).where(
             CustomerRequest.id == request_id
         )
-        reports = (
-            select(
-                Feedback.id,
-                Feedback.kind,
-                Feedback.account_id,
-                Account.segment,
-                Feedback.urgency,
-                Feedback.received_at,
-                Feedback.suspicious_instruction,
-            )
-            .join(Feedback, Feedback.id == Evidence.feedback_id)
-            .outerjoin(Account, Account.id == Feedback.account_id)
-            .where(Evidence.request_id == request_id)
-            .order_by(Feedback.id)
-        )
+        reports = bug_reports_query([request_id])
         async with self._sessions() as session:
             found = (await session.execute(request)).one_or_none()
             if found is None or found.kind != RequestKind.BUG:
@@ -73,7 +59,7 @@ class SqlBugFacts:
                 received_at=at,
                 suspicious=bool(flag),
             )
-            for i, kind, account, segment, urgency, at, flag in rows
+            for _, i, kind, account, segment, urgency, at, flag in rows
         ]
         t = triage(read, self._rules, self._clock())
         counted = set(t.counted)

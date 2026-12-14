@@ -13,11 +13,8 @@
 | `GET`, `PUT /assistant/threads/{id}/focus`  | the focus the chips show and edit (ADR-061)                  |
 | `GET /assistant/skills`                     | the skills the PO may start: name, title, description,       |
 |                                             | command (ADR-091)                                            |
-| `POST /assistant/threads/{id}/skill`        | `{name, target?, pinned?}` starts a skill: 200 the focus;    |
-|                                             | 404 unknown skill or thread, 409 while a turn runs, 422 bad  |
-|                                             | target                                                       |
-| `PATCH /assistant/threads/{id}/skill`       | `{pinned}` pins the skill or unpins it (rev 2 L6.4): 200 the |
-|                                             | focus; 404 unknown thread or no skill, 409 while a turn runs |
+| `POST /assistant/threads/{id}/skill`        | `{name, target?}` starts a skill: 200 the focus; 404 unknown |
+|                                             | skill or thread, 409 while a turn runs, 422 bad target       |
 | `DELETE /assistant/threads/{id}/skill`      | leaves it (« Quitter »): 200 the focus                       |
 | `GET /assistant/threads?q=&limit=`          | the history, newest activity first (`threads.py`)            |
 | `PATCH /assistant/threads/{id} {title}`     | renames a conversation                                       |
@@ -35,17 +32,18 @@ call. A message, a focus edit and a delete are refused with 409 while a turn of 
 Events carry `seq` (per thread, increasing) and `run_id` (the turn's run row); a client resumes after
 `Last-Event-ID` or `?after=`, and its reducer ignores a `seq` it has seen. 204 when this process has no turn
 for the thread (an `EventSource` then stops reconnecting). The events:
-`user{index, text, at, context}`, `status{phase: queued|thinking|tool|answering|checking, tool?, step?}`,
+`user{index, text, at, context, button?}` (`button`: the card's button the message is, drawn as no
+bubble, ADR-127 (1)), `status{phase: queued|thinking|tool|answering|checking, tool?, step?}`,
 `tool_call{id, name, args}`, `tool_result{id, name, summary{count, ids, links?, labels?}, ms, story_id?,
 proposal_id?, preview?, error?}`, `token{text}` (a draft, not checked yet), `reset{reason}`, `answer{text,
 refs, provider, model, seconds, fallback, dropped_links?, tools?, guided?, at}` (`guided`: a step of the
 guided analysis code ran, TC.37; with `flow: cleanup`, a step of the backlog's guided cleanup, rev 2 layer
 4b), `usage{input_tokens, output_tokens,
 calls, context_tokens, context_window}` (after a
-model's answer, never after a fallback), `skill{name, pinned, by: po|rene, reason: start|auto|end|leave|pin,
-line, left}` (the thread's skill changed in the turn, or René stayed in a pinned one; `line`: René's, in
-French, None for the PO's own change; `left`: the skill an end or René's switch left, else None; also kept
-in the thread, rev 2 L6, `skills/switch.py`), `error{turn, detail, summary, retryable}` (a failed turn,
+model's answer, never after a fallback), `skill{name, by: po|rene, reason: start|auto|end|leave, left,
+ended_on?}` (the thread's skill changed in the turn: the composer's chip follows it, no line is said, ADR-127
+(1); `left`: the skill an end or René's switch left, else None; also kept in the thread, rev 2 L6,
+`skills/switch.py`), `error{turn, detail, summary, retryable}` (a failed turn,
 also kept in the thread, ADR-081) and `done{reason: answered|stopped|failed}`.
 
 Each conversation is the signed-in person's (rev 2, ADR-116, `threads.py`): the history lists their own only,
@@ -64,21 +62,20 @@ from dataclasses import replace
 from datetime import UTC, datetime
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Body, Depends, Header, HTTPException, Query, Response
+from fastapi import APIRouter, Body, Depends, Header, HTTPException, Query, Request, Response
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, model_validator
 
 from app.activity.log import ActivityLog, get_activity_log
+from app.activity.me import display_name
 from app.activity.scope import acting_user
 from app.assistant.after_lines import with_after_lines
 from app.assistant.checkpoint import (
     FocusError,
-    NoSkill,
     read_entries,
     read_focus,
     read_thread,
     write_focus,
-    write_pin,
     write_skill,
 )
 from app.assistant.dependencies import Ctx, Threads, turn_context
@@ -191,10 +188,12 @@ async def _owned(hub: AssistantHub, threads: ThreadStore, thread_id: str) -> Non
 
 @router.post("/threads/{thread_id}/messages", status_code=202)
 async def post_message(
-    thread_id: str, body: Message, hub: Hub, ctx: Ctx, llm: Router, threads: Threads
+    thread_id: str, body: Message, hub: Hub, ctx: Ctx, llm: Router, threads: Threads, request: Request
 ) -> TurnStarted:
-    """Starts a turn; follow it at `GET /assistant/threads/{id}/events`."""
-    return TurnStarted(turn_id=await start_turn(hub, ctx, llm, threads, thread_id, body))
+    """Starts a turn; follow it at `GET /assistant/threads/{id}/events`. The signed-in person's display name
+    goes with it (René says it to a self-hosted model only, `turn.self_hosted_name`)."""
+    started = await start_turn(hub, ctx, llm, threads, thread_id, body, po_name=display_name(request))
+    return TurnStarted(turn_id=started)
 
 
 async def start_turn(
@@ -204,10 +203,13 @@ async def start_turn(
     threads: ThreadStore,
     thread_id: str,
     body: Message,
+    *,
+    po_name: str | None = None,
 ) -> int:
     """Starts a turn of the thread in a task of this process; returns its run id once its run row is open.
     The one way a turn starts: the chat's POST and the console's question workbench both call it.
-    Refuses as the POST answers (`HTTPException` 409, 404, 503)."""
+    Refuses as the POST answers (`HTTPException` 409, 404, 503). `po_name`: the signed-in PO's display name
+    (the chat's; the workbench passes none)."""
     if body.provider is not None and (why := llm.refusal(body.provider, body.model)) is not None:
         raise HTTPException(status_code=409, detail=f"the chosen model cannot answer: {why}")
     await _owned(hub, threads, thread_id)
@@ -240,6 +242,7 @@ async def start_turn(
             body,
             on_started,
             started,
+            po_name,
         ),
         name=f"assistant {thread_id}",
     )
@@ -269,6 +272,7 @@ async def _turn(
     body: Message,
     on_started: Callable[[int], None],
     started: "asyncio.Future[int]",
+    po_name: str | None = None,
 ) -> None:
     """The turn's task: records the question, runs the turn, projects the history row, then ends the event
     stream with `done` (answered, stopped or failed)."""
@@ -291,6 +295,7 @@ async def _turn(
             chosen=body.provider,
             chosen_model=body.model,
             button=body.guided,
+            po_name=po_name,
         )
     except asyncio.CancelledError as e:
         unblock(e)
@@ -400,7 +405,6 @@ class SkillView(BaseModel):
     description: str
     command: str  # « /organiser »
     version: int
-    mode: str  # the short name René's switch line says (« Je passe en mode Analyse. », rev 2 L6.5)
 
 
 def skill_view(skill: Skill) -> SkillView:
@@ -411,7 +415,6 @@ def skill_view(skill: Skill) -> SkillView:
         description=skill.description,
         command=skill.command,
         version=skill.version,
-        mode=skill.mode,
     )
 
 
@@ -419,7 +422,6 @@ class FocusView(BaseModel):
     primary: FocusItem | None
     working_set: list[FocusItem]
     skill: SkillView | None  # the active skill (ADR-091); None outside one
-    pinned: bool  # the skill is pinned (rev 2 L6.4): René never switches from it; false outside a skill
 
 
 class FocusEdit(BaseModel):
@@ -440,7 +442,6 @@ def focus_view(focus: Focus) -> FocusView:
         primary=None if focus.primary is None else _item(focus, focus.primary),
         working_set=[_item(focus, ref) for ref in focus.working_set],
         skill=None if skill is None else skill_view(skill),
-        pinned=skill is not None and focus.pinned,
     )
 
 
@@ -455,7 +456,8 @@ async def get_focus(thread_id: str, hub: Hub, ctx: Ctx, threads: Threads) -> Foc
 
 @router.put("/threads/{thread_id}/focus")
 async def set_focus(thread_id: str, body: FocusEdit, hub: Hub, ctx: Ctx, threads: Threads) -> FocusView:
-    """Sets the focus from the chips; the next turn reads it. 422 when an object does not exist."""
+    """Sets the focus from the chat: the object open in the panel, or none (the chip's ✕); the next turn reads
+    it. No skill holds the subject (ADR-127 (2)). 422 when an object does not exist; 409 when a turn runs."""
     await _owned(hub, threads, thread_id)
     if not thread_id.startswith(CHAT_PREFIX) or not await _exists(hub, ctx, thread_id):
         raise HTTPException(status_code=404, detail=f"unknown thread {thread_id}")
@@ -472,18 +474,13 @@ async def set_focus(thread_id: str, body: FocusEdit, hub: Hub, ctx: Ctx, threads
     return focus_view(focus)
 
 
-# ── Skills: the PO starts, pins and leaves them (ADR-091, rev 2 L6) ─────────────────────────────────
+# ── Skills: the PO starts and leaves them (ADR-091, rev 2 L6) ───────────────────────────────────────
 # René's code also loads one on a clear action and leaves it on its end event, in a turn (`skills/switch.py`).
 
 
 class SkillStart(BaseModel):
     name: str
     target: str | None = Field(default=None, max_length=40)  # a key: « REQ-12 », « TH-3 »
-    pinned: bool = False  # a skill starts unpinned unless the PO pins it at once
-
-
-class SkillPin(BaseModel):
-    pinned: bool
 
 
 SKILL_TARGETS: tuple[ObjectType, ...] = ("request", "theme")
@@ -505,8 +502,8 @@ async def _edit_skill(
     threads: ThreadStore,
     write: Callable[[], Awaitable[Focus]],
 ) -> FocusView:
-    """Runs `write` on the thread's skill between turns: 404 unknown (or another person's) thread, or no
-    skill to pin; 409 while a turn runs; 422 bad target."""
+    """Runs `write` on the thread's skill between turns: 404 unknown (or another person's) thread; 409 while
+    a turn runs; 422 bad target."""
     await _owned(hub, threads, thread_id)
     if not thread_id.startswith(CHAT_PREFIX) or not await _exists(hub, ctx, thread_id):
         raise HTTPException(status_code=404, detail=f"unknown thread {thread_id}")
@@ -517,8 +514,6 @@ async def _edit_skill(
         focus = await write()
     except FocusError as e:
         raise HTTPException(status_code=422, detail=str(e)) from e
-    except NoSkill as e:
-        raise HTTPException(status_code=404, detail="no skill to pin in this conversation") from e
     finally:
         hub.end_edit(thread_id)
     return focus_view(focus)
@@ -528,8 +523,7 @@ async def _edit_skill(
 async def start_skill(thread_id: str, body: SkillStart, hub: Hub, ctx: Ctx, threads: Threads) -> FocusView:
     """Starts a skill on the thread (the chat's button; a `/organiser` message does the same in its turn):
     its tools are bound and its method loaded from the next turn on. `target`, a request or a theme, becomes
-    the subject. It starts unpinned unless `pinned` (the same skill started again too). 404 for a skill this
-    API does not ship."""
+    the subject (never held by the skill, ADR-127 (2)). 404 for a skill this API does not ship."""
     if skill_named(body.name) is None or ctx.toolset.name not in SKILL_SETS:
         raise HTTPException(status_code=404, detail=f"unknown skill {body.name} on this tool set")
     target: ObjectRef | None = None
@@ -543,20 +537,13 @@ async def start_skill(thread_id: str, body: SkillStart, hub: Hub, ctx: Ctx, thre
         hub,
         ctx,
         threads,
-        lambda: write_skill(ctx, thread_id, body.name, target, pinned=body.pinned),
+        lambda: write_skill(ctx, thread_id, body.name, target),
     )
-
-
-@router.patch("/threads/{thread_id}/skill")
-async def pin_skill(thread_id: str, body: SkillPin, hub: Hub, ctx: Ctx, threads: Threads) -> FocusView:
-    """Pins the thread's skill, or unpins it (📌, rev 2 L6.4). Pinned, René never switches to another skill
-    nor leaves it on its end event; he still does every base action. 404 when no skill is active."""
-    return await _edit_skill(thread_id, hub, ctx, threads, lambda: write_pin(ctx, thread_id, body.pinned))
 
 
 @router.delete("/threads/{thread_id}/skill")
 async def leave_skill(thread_id: str, hub: Hub, ctx: Ctx, threads: Threads) -> FocusView:
-    """Leaves the thread's skill (« Quitter »), its pin with it: the next turn binds the set's tools again."""
+    """Leaves the thread's skill (« Quitter »): the next turn binds the set's tools again."""
     return await _edit_skill(thread_id, hub, ctx, threads, lambda: write_skill(ctx, thread_id, None))
 
 

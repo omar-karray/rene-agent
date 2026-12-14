@@ -19,13 +19,30 @@ import logging
 from collections import defaultdict
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
+from typing import Literal
 from weakref import WeakKeyDictionary
 
 log = logging.getLogger(__name__)
 
 
+BusyWhat = Literal["step", "analysis", "prioritize", "reset", "batch"]
+# What a route answers (409) while another run rewrites the analysis; the chat says it in French by `what`.
+BUSY_DETAIL: dict[BusyWhat, str] = {
+    "step": "a step of this guided session is running",
+    "analysis": "an analysis is running: continue once it is done",
+    "prioritize": "a prioritize run is running: continue once it is done",
+    "reset": "a reset is running: continue once it is done",
+    "batch": "a story batch is drafting: continue once it is done",
+}
+
+
 class Busy(RuntimeError):
-    """A step of this guided session is running."""
+    """A step of this guided session is running (`what` « step »), or another run that rewrites the analysis
+    (`what` names it, so the chat says which)."""
+
+    def __init__(self, detail: str, what: BusyWhat = "step") -> None:
+        super().__init__(detail)
+        self.what: BusyWhat = what
 
 
 @dataclass

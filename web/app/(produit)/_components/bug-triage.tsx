@@ -1,10 +1,13 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import { UserRound } from "lucide-react";
 import { useLocale } from "@/components/locale";
 import { api } from "@/lib/api";
 import type { Dictionary } from "@/lib/i18n/fr";
 import { formatDate } from "@/lib/i18n/locale";
+import { severityMark } from "@/lib/bug-rows";
+import type { BugItem } from "@/lib/plan";
 import type { BugTriage } from "@/lib/product";
 import { FeedbackRefs } from "./feedback-sheet";
 import { SIGNAL_TEXT, SignalBadge } from "./status";
@@ -19,11 +22,33 @@ export function useTriage(): Map<number, BugTriage> | undefined {
   return triage.data && new Map(triage.data.map((b) => [b.request_id, b]));
 }
 
-/** « Bug · S1 »: S1 solid red, S2 red outline, S3 neutral outline (status.tsx maps the colours). */
-export function SeverityBadge({ bug, t }: { bug: BugTriage; t: Dictionary }) {
+/**
+ * The kit's one severity mark (« Bug · S1 », or « S1 » alone where a column says it is a severity): S1 solid red, S2
+ * red outline, S3 neutral outline (status.tsx maps the colours). When the PO set their own, it shows theirs with a
+ * person glyph, and its tooltip says both levels (« Gravité du code : S2 · La vôtre : S1 »); `/triage`'s rows, code's
+ * alone, carry no override.
+ */
+export function SeverityBadge({
+  bug,
+  short = false,
+  t,
+}: {
+  bug: Pick<BugItem, "severity" | "code_severity" | "severity_po">;
+  /** The level alone (« S1 »): the plan's bugs view, under its « Gravité » column. */
+  short?: boolean;
+  t: Dictionary;
+}) {
+  const mark = severityMark(bug);
+  const card = t.chat.bug.card;
+  const title =
+    mark.byPo && mark.code !== null
+      ? `${card.severityCode(mark.code)} · ${card.severityPo(mark.severity)}`
+      : t.triage.levels[mark.severity];
   return (
-    <SignalBadge signal={bug.severity} title={t.triage.levels[bug.severity]}>
-      {t.triage.badge(bug.severity)}
+    <SignalBadge signal={mark.severity} title={title}>
+      {short ? mark.severity : t.triage.badge(mark.severity)}
+      {mark.byPo && <UserRound className="size-3 shrink-0" aria-hidden />}
+      <span className="sr-only">{title}</span>
     </SignalBadge>
   );
 }

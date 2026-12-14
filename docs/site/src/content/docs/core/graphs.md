@@ -14,15 +14,19 @@ A **graph** is a LangGraph state graph whose nodes are steps run by code or by t
 | Graph | Does | Started by | Pauses for the PO |
 |---|---|---|---|
 | `ingest` | Four channels become `feedback` rows; no model call | `POST /ingest/run`, `make ingest` | no |
-| `analyze` | Feedback becomes needs, grounded needs, requests and themes | `POST /analysis/run`, `make analysis` | no |
-| `guided_analysis` | New feedback is placed one by one, each placement a proposal | René's chat, the `/analyser` skill | yes: at each proposal, and when paused |
+| `analyze` | Feedback becomes needs, grounded needs, requests and themes, in four stages | `POST /analysis/run`, `make analysis` | no |
+| `guided_analysis` | One person's queue of feedback is analysed in two steps: the needs (`show_needs`, `await_needs`, `settle_needs`), then where each goes (`route_needs`, `explain_routes`, `await_routes`, `settle_routes`). One session per person; each step is its own run; the model is Analysis's | René's chat, the `/analyser` skill | yes: at `await_needs`, at `await_routes`, and in `pause_session` |
 | `prioritize` | Requests become judged, scored, ranked and explained | `POST /prioritize/run`, chained after an analysis | no |
-| `stories` | One request becomes a story, reviewed, then pushed to Plane | `POST /stories/draft`, the assistant's `draft_story` tool | yes: at `review` |
-| `draft_stories` | The top of the plan is drafted, one `stories` thread each | `POST /stories/batch` | no itself; each thread it starts waits |
-| `assistant` | A PO message becomes a checked answer | `POST /assistant/threads/{id}/messages` | no |
-| `changes` | One proposal René made waits for the PO's decision | the assistant's `propose_*` tools | yes: at `await_decision` |
+| `stories` | One request becomes a story, reviewed, then pushed to Plane (`load_request`, `draft`, `invest_critic`, `revise`, `estimate`, `review`, `apply_edit`, `approve`, `push_to_plane`, `export`, `set_aside`, `take_back`) | `POST /stories/draft`, the assistant's `draft_story` tool | yes: at `review` |
+| `draft_stories` | The top of the plan is drafted, one `stories` thread each (`select_requests`, `draft_each`, `report`) | `POST /stories/batch` | no itself; each thread it starts waits |
+| `bug_sheet` | One bug request becomes a sheet, reviewed, then sent to Plane (`load_bug`, `draft`, `review`, `apply_edit`, `approve`, `send_to_plane`, `set_aside`, `take_back`); see [Bug sheets](/core/bugs/) | `POST /bugs/sheets` | yes: at `review` |
+| `assistant` | A PO message becomes a checked answer (`prepare`, `guide`, `clarify`, `read_intent`, `agent`, `tools`, `answer`) | `POST /assistant/threads/{id}/messages` | no |
+| `changes` | One proposal René made waits for the PO's decision (`load_proposal`, `await_decision`, `apply_decision`) | the assistant's write tools | yes: at `await_decision` |
+| `guided_cleanup` | The backlog cleanup: code finds candidates, René proposes one card at a time; no model call and no run row | the `/organiser` skill | yes: at each card, and in `pause_session` |
 
-Two more graphs are developer tools outside the product: the feedback generator (`seedgen`) and the question-set writer (`questiongen`). They run from the console, and the generator stays on the Mistral provider with its own guard.
+Two more graphs are lab tools outside the product: the feedback generator (`seedgen`: `plan`, `context`, `invent_companies`, `draft`, `check`, `write`) and the question-set writer (`questiongen`). They run from the console, and the generator may use a cloud model, behind the canon guard. The model each graph uses comes from the model catalog and the console's assignments ([Models and providers](/core/models/)).
+
+Three graphs are **quiet**: the assistant, the guided analysis and the bug sheet write no run events to the activity feed, since one run per chat turn, per click or per decision would flood it (`api/app/domain/activity.py`). What the PO decides there is in the feed as its own event. What each graph does to each object is in the work log ([René live](/core/live/)).
 
 Every graph is compiled once for drawing (the console's graphs view and LangGraph Studio read it) and compiled again with the shared Postgres checkpointer when it runs with an interrupt. The `analyze` graph holds four compiled subgraphs as its nodes (`read_new_feedback`, `ground_needs`, `plan_requests`, `group_themes`); each also runs alone.
 
@@ -30,7 +34,7 @@ Dependencies reach a graph in its run context: stores, clients, the model router
 
 ## Step names
 
-A step is named **verb + object** in the product's words: `read_feedback`, `score_rice`, `push_to_plane`. The name of a node is the name of its function, so the code, the traces, the console and these pages cannot drift apart. A node name is part of every stored checkpoint, so it does not change once a graph can be paused. The console draws a graph from LangGraph's own description, with a subgraph's steps shown in place of the subgraph; step names are therefore unique across the stages of one graph.
+A step is named **verb + object** in the product's words: `read_feedback`, `score_rice`, `push_to_plane`. The graphs whose state is checkpointed and resumed (stories, bug sheets, the assistant, changes and `seedgen`) keep short names such as `draft`, `review` and `approve`. The name of a node is the name of its function, so the code, the traces, the console and these pages cannot drift apart. A node name is part of every stored checkpoint, so it does not change once a graph can be paused. The console draws a graph from LangGraph's own description, with a subgraph's steps shown in place of the subgraph; step names are therefore unique across the stages of one graph.
 
 ## How a run is recorded
 
@@ -64,4 +68,5 @@ Every model call returns an object of a Pydantic type, validated, with one retry
 
 - [The analysis graph](/core/analysis/), [The prioritize graph and the plan](/core/prioritization/), [The story graph](/core/stories/), [The assistant graph](/core/assistant/) and [Changes and undo](/core/changes/): one page per graph.
 - [Ingest](/core/ingest/): the graph that uses no model.
+- [Bug sheets](/core/bugs/) and [René live](/core/live/): the bug graph and the work log.
 - [Data](/core/data/): the `run` and `llm_call` tables.

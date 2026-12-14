@@ -4,6 +4,7 @@
                    ├─ clarify ─ END          (a bare number naming several objects: code asks, ADR-060)
                    └─ read_intent ─┬─ tools ─ answer ─ END   (a what-if, René's docs: code's call, TC.36)
                                    ├─ guide ─ END            (an analysis asked in words: rev 2 L6.2)
+                                   ├─ answer ─ END           (« ok » after a decided card: code's line)
                                    └─ agent ─┬─ tools ─ agent      (one tool per round, at most MAX_ROUNDS)
                                              ├─ agent              (an invalid call: one retry, the error)
                                              └─ answer ─ END       (no tool call, or the cap reached)
@@ -50,9 +51,9 @@ def after_prepare(state: AssistantState) -> str:
 
 def after_intent(state: AssistantState) -> str:
     """Where `read_intent` routed the turn: `tools` for code's own call, `guide` for an analysis read (rev 2
-    L6.2), else the agent loop."""
+    L6.2), `answer` for code's confirmation of a decided card (René logic 1), else the agent loop."""
     routed = state.get("next")
-    return routed if routed in ("tools", "guide") else "agent"
+    return routed if routed in ("tools", "guide", "answer") else "agent"
 
 
 def after_agent(state: AssistantState) -> str:
@@ -79,7 +80,7 @@ def build_graph() -> StateGraph[AssistantState, AssistantContext, AssistantState
     graph.add_conditional_edges("prepare", after_prepare, ["guide", "clarify", "read_intent"])
     graph.add_edge("guide", END)
     graph.add_edge("clarify", END)
-    graph.add_conditional_edges("read_intent", after_intent, ["tools", "guide", "agent"])
+    graph.add_conditional_edges("read_intent", after_intent, ["tools", "guide", "answer", "agent"])
     graph.add_conditional_edges("agent", after_agent, ["tools", "agent", "answer"])
     graph.add_conditional_edges("tools", after_tools, ["agent", "answer"])
     graph.add_edge("answer", END)

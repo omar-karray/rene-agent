@@ -1,15 +1,16 @@
 """Tracks what René and the PO are talking about, the focus, kept in the thread's checkpoint (ADR-061, plan
 §5.3). Pure: no I/O, no model.
 
-`Focus = {primary, working_set (≤ 20), skill, pinned}`, with a short card per object (`Card`: a label, a few
+`Focus = {primary, working_set (≤ 20), skill}`, with a short card per object (`Card`: a label, a few
 facts, taken from the data a tool returned). Objects are `refs.ObjectRef`s, whatever key the PO reads.
 
 **The subject is the PO's**, one thing at a time. It changes only by what the PO does:
 - `start_turn`, in `prepare`: the object the PO named in the message (a key typed or picked with `@`,
   « demande 34 », a bare number code settled) becomes the subject; several named: they are the working set,
   the first the subject. Nothing named: the focus stays. A pointing word (« celle-ci ») reads an object, it
-  never makes it the subject; nor does the screen's selection, on a new thread or later.
-- the chips (`PUT …/focus`): the screen's object made the subject, the subject cleared.
+  never makes it the subject; nor does the screen's selection read with a message.
+- the chat (`PUT …/focus`, ADR-127 (2)): the object the PO opens in the panel becomes the subject, another one
+  opened replaces it, the chip's ✕ clears it; no skill holds it.
 René's tools never move the subject. `after_tool`, in `tools`: a list of objects a tool returned becomes the
 **working set**, René's internal memory of « the last list » (« les autres »; a bare number settled against
 it), never shown as chips; only for a call made before any customer words were read in this turn (rule 11:
@@ -32,8 +33,9 @@ several objects the PO named in the same turn.
   new thread) makes code ask which (`FollowUp.which_pointed`, T9.8), naming the objects of the working set
   of the word's type; a possessive asks only on a noun of René's objects (« ses comptes », not « son avis »).
 
-The screen's selection is a hint, never the subject by itself: the web sends it until the PO dismisses it,
-and code reads it when the PO points at it. `prepare` reads what a follow-up points at with `get_object`,
+The screen's selection a message carries is a hint, never the subject by itself in a turn (the chat made the
+opened object the subject already): the web sends it while the panel shows it, and code reads it when the PO
+points at it. `prepare` reads what a follow-up points at with `get_object`,
 like an object the PO named (the prefetch, ADR-054): the model starts from the object's data instead of
 choosing a tool to find it.
 
@@ -75,26 +77,16 @@ class Card:
 
 @dataclass(frozen=True)
 class Focus:
-    """The subject, the working set (René's « last list »), the active skill and its pin, and a card per
-    object held."""
+    """The subject, the working set (René's « last list »), the active skill, and a card per object held."""
 
     primary: ObjectRef | None = None
     working_set: tuple[ObjectRef, ...] = ()
     skill: str | None = None  # the active skill (`skills/`, ADR-091): set by code, never the model
     cards: tuple[Card, ...] = ()
-    # The PO pinned the skill (rev 2 L6.4): René never switches from it, nor leaves it on its end event. Kept
-    # here because the pin belongs to the active skill: it goes with it, never outlives it.
-    pinned: bool = False
 
     def in_skill(self, skill: str | None) -> "Focus":
-        """The focus in `skill` (None: in none). Another skill starts unpinned; the same one keeps its pin."""
-        if skill == self.skill:
-            return self
-        return replace(self, skill=skill, pinned=False)
-
-    def pinned_to(self, pinned: bool) -> "Focus":
-        """The focus with its skill pinned or not; outside a skill nothing is pinned."""
-        return replace(self, pinned=pinned and self.skill is not None)
+        """The focus in `skill` (None: in none)."""
+        return self if skill == self.skill else replace(self, skill=skill)
 
     def refs(self) -> tuple[ObjectRef, ...]:
         """Every object in focus, the subject first, each once."""
@@ -118,13 +110,13 @@ class Focus:
             "primary": None if self.primary is None else ref_json(self.primary),
             "working_set": [ref_json(r) for r in self.working_set],
             "skill": self.skill,
-            "pinned": self.pinned,
             "cards": [{**ref_json(c.ref), "label": c.label, "facts": dict(c.facts)} for c in self.cards],
         }
 
     @classmethod
     def from_state(cls, raw: Mapping[str, Any] | None) -> "Focus":
-        """The focus a checkpoint holds (`to_state`'s JSON); empty when it holds none."""
+        """The focus a checkpoint holds (`to_state`'s JSON); empty when it holds none. A thread written before
+        René logic 2 may hold a skill's `pinned`: the pin is gone (ADR-127), it is not read."""
         if not raw:
             return cls()
         primary = raw.get("primary")
@@ -136,7 +128,6 @@ class Focus:
                 Card(ref_of(c), c.get("label"), tuple(c.get("facts", {}).items()))
                 for c in raw.get("cards", [])
             ),
-            pinned=bool(raw.get("pinned", False)) and raw.get("skill") is not None,  # a thread before the pin
         )
 
 

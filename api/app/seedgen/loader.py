@@ -185,7 +185,7 @@ def drop(item: GenItem, when: datetime) -> InappDrop:
     return InappDrop(
         id=item.id,
         submitted_at=when,
-        account=DropAccount(id=item.account_id, name=item.account_name),
+        account=DropAccount(id=item.account_id, name=item.account_name) if item.account_id else None,
         user=DropUser(name=item.author.name, email=item.author.email),
         message=item.body,
     )

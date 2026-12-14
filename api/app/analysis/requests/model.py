@@ -16,7 +16,7 @@ from pydantic import BaseModel, Field
 
 from app.core.embeddings import Vector
 from app.domain.clustering import centroid
-from app.domain.vocabulary import NeedKind
+from app.domain.vocabulary import NeedAside, NeedKind, Resolution
 
 MAX_BUCKETS = 15  # buckets shown to the model when it partitions one low-cohesion group
 MAX_REQUESTS_PER_GROUP = 4
@@ -38,6 +38,29 @@ class OpenNeed:
     account_id: str | None  # its author's account; None: an author of no account (ADR-027)
     comment_ref: str | None = None  # a Plane comment: its id, for the backlog's parent hint
     request_id: int | None = None  # set once grouped
+    # What grounding found (read with `include_answered`): an answered need (`exists`, `shipped`) is routed
+    # « déjà possible » / « déjà livré », never written into a request by a model (ADR-127).
+    resolution: Resolution | None = None
+
+
+@dataclass(frozen=True)
+class NeedInPlace:
+    """One need of a feedback wherever it is now, as the panel's routes card reads it (ADR-127, owner
+    2026-12-14): open, « plus tard », « sans suite », answered by the documentation, or in a request. Its
+    vector is None when none is saved (code then routes it with no join and no nearest request); `alone`: it
+    is the only need of its request, which no move may leave empty (`last_need`)."""
+
+    id: int
+    feedback_id: int
+    position: int
+    kind: NeedKind
+    statement: str  # the PO's words, if theirs
+    vector: Vector | None
+    suspicious: bool
+    request_id: int | None
+    resolution: Resolution | None
+    aside: NeedAside | None
+    alone: bool = False
 
 
 @dataclass(frozen=True)

@@ -5,9 +5,10 @@
   where each story of the thread stands, the thread's proposals (`proposals`);
 - settles a bare number (« #382 ») by code (ADR-060): the one object of that number, or the one already in
   the conversation or on screen; when it still names several objects, the turn goes to `clarify`;
-- starts the skill a command of the PO's message names (`/organiser`, ADR-091), and says so on the stream
-  (`skill` event, `skills/switch.py`); ends « Rédiger les stories » when its story was sent, rejected or
-  deleted on its card since her last message (`story_turn.watch`, rev 2 layer 4b);
+- starts the skill a command of the PO's message names (`/organiser`, ADR-091), and tells the chip on the
+  stream (`skill` event, no line, ADR-127 (1)); ends « Rédiger les stories » when its story was sent,
+  set aside or deleted on its card since her last message (`story_turn.watch`, rev 2 layer 4b), unless the
+  message names an object the skill acts on (« story REQ-295 »: René logic 2);
 - hands a step of the guided analysis to `guide` (`/analyser`, a guided button, or inside « Analyser les
   retours » a typed « oui » / « non », « Passer », « Arrêter », « Reprendre », TC.37) before anything else is
   read; on a free question inside that skill, notes where the session stands;
@@ -18,7 +19,10 @@
   (`hints`, ADR-099); asks back, by code, when « l'autre » names no single object, or when a pointing
   word (« celle-ci ») names nothing: no key, no selection, no subject (T9.8);
 - decides what a write may name this turn (`writable`), and what the answer may cite (`seen`);
-- tells the model what happened since the PO's last message (`memory.activity.catch_up`, ADR-064).
+- tells the model what happened since the PO's last message (`memory.activity.catch_up`, ADR-064);
+- reads again the focus cards of objects changed since then (a card of this thread decided, any change
+  applied or undone on them: `fresh_cards`, René logic 1), so the focus block and the labels beside the keys
+  never show a title the PO just changed; and records which cards the PO decided since (`decided_since`).
 
 What the PO wants is read next, by `read_intent` (TC.36), from what this node settled: her message, her
 screen and the objects she named or pointed at (`named`).
@@ -36,8 +40,8 @@ from app.assistant.graph.binding import SKILL_SETS, UNSURE, active_skill, bound_
 from app.assistant.graph.events import tell_skill
 from app.assistant.graph.guide import guided_step, skill_context
 from app.assistant.graph.hints import turn_hints
-from app.assistant.graph.prefetch import prefetch
-from app.assistant.graph.proposals import proposals
+from app.assistant.graph.prefetch import fresh_cards, prefetch
+from app.assistant.graph.proposals import Standing, decided_cards, proposals
 from app.assistant.graph.state import (
     PAGE_LABEL,
     WRITABLE_TYPES,
@@ -47,9 +51,10 @@ from app.assistant.graph.state import (
     PageContext,
     merge_seen,
 )
+from app.assistant.graph.story_turn import end_watched
 from app.assistant.graph.story_turn import watch as watch_stories
 from app.assistant.guided.moves import SKILL as GUIDED_SKILL
-from app.assistant.guided.moves import Step
+from app.assistant.guided.moves import GuidedButton, Step
 from app.assistant.memory.activity import Awareness, catch_up
 from app.assistant.memory.focus import (
     Focus,
@@ -87,11 +92,14 @@ from app.assistant.tools.tool import render_result
 from app.assistant.tools.writes.story import confirms
 from app.core.text_checks import numbers_in
 
+# A story's status in the screen's notes. « Laisser de côté » (ADR-127, 0038) replaced « Rejeter »: `rejected`
+# stays readable for a row no migration reached, in the same words.
 STORY_STATUS: dict[str, str] = {
     "draft": "brouillon",
     "approved": "validée",
     "pushed": "validée et envoyée dans Plane",
-    "rejected": "rejetée par la PO",
+    "set_aside": "laissée de côté par la PO",
+    "rejected": "laissée de côté par la PO",
 }
 
 
@@ -276,25 +284,29 @@ async def prepare(state: AssistantState, runtime: Context) -> AssistantState:
     notes, seen, selected = await _screen(ctx.tools.data, page)
     story_notes, stories = await _story_notes(ctx.tools.drafts, state.get("seen", {}).get("story", []))
     notes += story_notes
-    entry = user_entry(turn, question, page, ctx.clock())
-    # The screen the message was sent from goes with it: the PO's history shows « depuis REQ-12 ».
+    entry = user_entry(turn, question, page, ctx.clock(), state.get("guided_button"))
+    # The screen the message was sent from goes with it: the PO's history shows « depuis REQ-12 ». A card's
+    # button goes with it too: the chat draws no bubble for a click (ADR-127 (1)).
     sent = {"index": turn, "text": question, "at": entry["at"], "context": entry["context"]}
+    if "button" in entry:
+        sent["button"] = entry["button"]
     await ctx.emit({"type": "user", **sent})
-    # The stories and bugs' sheets the conversation watches, read again: one sent, rejected or deleted on its
-    # card since her last message ends « Rédiger les stories » (rev 2 layer 4b), before anything else of the
-    # turn.
-    current, ended, still_open = await watch_stories(ctx, state, focus_of(state), turn)
-    entry_and_end = [entry, *ended]
+    # The stories and bugs' sheets the conversation watches, read again: one sent, set aside or deleted on its
+    # card since her last message ends « Rédiger les stories » (rev 2 layer 4b), unless her message names an
+    # object the skill acts on (René logic 2): the end applies once the message is read (`end_watched`).
+    ended, still_open = await watch_stories(ctx, state, focus_of(state), turn)
     # A step of the guided analysis (TC.37): code runs it in `guide`, no model call, nothing else read. The PO
     # asked it: the thread is in the skill from here.
     if (step := guided_step(state, ctx.toolset)) is not None:
+        current, end = await end_watched(ctx, focus_of(state), ended, (), turn)
         skill_of_step = CLEANUP_SKILL if step.flow == "cleanup" else GUIDED_SKILL  # rev 2 layer 4b
         focus, started_entries = await _start_skill(ctx, turn, current, skill_of_step)
-        guided = _guided_turn(state, turn, [*entry_and_end, *started_entries], step, focus)
+        guided = _guided_turn(state, turn, [entry, *end, *started_entries], step, focus)
         return {**guided, **still_open.state()}
-    proposal_notes, decided, targets = await proposals(ctx, question, turn)
-    notes.extend(proposal_notes)
-    seen = merge_refs(seen, targets)
+    standing = await proposals(ctx, question, turn, state.get("proposals_decided"))
+    notes.extend(standing.notes)
+    decided = standing.chips
+    seen = merge_refs(seen, standing.refs)
     # Keys read from the data, not guessed (« BL-11 » → its sequence id, from the backlog snapshot).
     known = await ctx.tools.data.known(question)
     named = resolve(question, known, types=FETCHABLE)
@@ -303,9 +315,12 @@ async def prepare(state: AssistantState, runtime: Context) -> AssistantState:
         f"« {seed} », écrit par la PO, est l'ancien nom de l'élément {ref} : cite-le par {ref}"
         for seed, ref in seed_keys_written(question, known)
     ]
+    # The story skill's end, unless what she named is the skill's work (« story REQ-295 »: René logic 2).
+    typed = [n.type for n in named if isinstance(n, ObjectRef)]
+    before, end = await end_watched(ctx, focus_of(state), ended, typed, turn)
+    entry_and_end = [entry, *end]
     # A bare number is settled by code (ADR-060): against what the conversation is about first (the focus, and
     # the screen), then against everything the thread showed.
-    before = current
     # A command in the PO's own message starts a skill (ADR-091): code sets it, never the model (rule 11).
     # On a set the skills are not written in, it starts nothing (`SKILL_SETS`).
     started = command_in(question) if ctx.toolset.name in SKILL_SETS else None
@@ -350,6 +365,7 @@ async def prepare(state: AssistantState, runtime: Context) -> AssistantState:
             "messages": [*_dangling(state.get("messages", [])), HumanMessage(question)],
             "entries": [*entry_and_end, *told, *decided],
             **still_open.state(),
+            **_decisions(standing),
             "focus": before.to_state(),  # a skill her command started holds for the next message
             "focus_block": block,
             "focus_cut": cut,
@@ -367,20 +383,27 @@ async def prepare(state: AssistantState, runtime: Context) -> AssistantState:
         )
     read = list(dict.fromkeys([*pointed, *([beside] if beside else [])]))[:MAX_PREFETCH]
     focus = start_turn(before, named=objects)
-    fetched, chips, found, cards = await prefetch(ctx, read, turn, seed_keys=writes_external(question))
-    focus = with_cards(focus, cards)
-    focus_block, focus_cut = render_focus(focus, follow, limit=ctx.budget.focus)
-    writable = _writable(question, state.get("seen", {}), seen, follow)
-    in_focus: Refs = {t: [int(r.id) for r in focus.refs() if r.type == t] for t in REF_TYPES}
     awareness = await catch_up(
         ctx.tools.activity, state.get("activity_mark"), ctx.tools.thread_id, new_thread=turn == 1
     )
+    # What changed since her last message is read again (René logic 1): the cards the prefetch reads anyway
+    # come from it, the others by code alone, no chip.
+    refreshed = await fresh_cards(
+        ctx, [r for r in changed_in_focus(before, awareness, standing) if r not in read]
+    )
+    fetched, chips, found, cards = await prefetch(ctx, read, turn, seed_keys=writes_external(question))
+    focus = with_cards(focus, [*refreshed, *cards])
+    focus_block, focus_cut = render_focus(focus, follow, limit=ctx.budget.focus)
+    writable = _writable(question, state.get("seen", {}), seen, follow)
+    in_focus: Refs = {t: [int(r.id) for r in focus.refs() if r.type == t] for t in REF_TYPES}
     return {
         **_turn_start(state, turn, notes, seen, None),
         **_aware(awareness),
         "messages": [*_dangling(state.get("messages", [])), HumanMessage(question), *fetched],
         "entries": [*entry_and_end, *told, *decided, *chips],
         **still_open.state(),
+        **_decisions(standing),
+        "undone_since": sorted(awareness.undone),  # a decided card's change undone since: its line says so
         # what the focus holds is citable: a tool showed it, or the PO put it there (checked by the API); so
         # is what code wrote in the other blocks: the activity lines (a run's key too) and the screen's
         # stories with their requests (ADR-072). A section: only once a tool of the turn renders it.
@@ -398,6 +421,22 @@ async def prepare(state: AssistantState, runtime: Context) -> AssistantState:
     }
 
 
+def changed_in_focus(focus: Focus, awareness: Awareness, standing: Standing) -> list[ObjectRef]:
+    """The focus's objects changed since the PO's last message: touched by a change applied or undone (any
+    conversation, any page), or the target of a card the PO decided since. Pure."""
+    decided = {ObjectRef(p.target.type, p.target.id) for p in standing.decided if p.target.type != "need"}
+    return [r for r in focus.refs() if r in awareness.changed or r in decided]
+
+
+def _decisions(standing: Standing) -> AssistantState:
+    """The proposals' record a turn keeps (`state.proposals_decided`, `decided_since`)."""
+    return {
+        "proposals_decided": list(standing.known),
+        "decided_since": [p.id for p in standing.decided],
+        "decided_cards": decided_cards(standing.decided),
+    }
+
+
 async def _start_skill(
     ctx: AssistantContext, turn: int, focus: Focus, name: str
 ) -> tuple[Focus, list[dict[str, Any]]]:
@@ -407,15 +446,29 @@ async def _start_skill(
     return started, [] if change is None else [await tell_skill(ctx, turn, change)]
 
 
-def user_entry(turn: int, question: str, page: PageContext | None, at: datetime) -> dict[str, Any]:
-    """The PO's message as the thread keeps it, with the screen it was sent from."""
+def user_entry(
+    turn: int,
+    question: str,
+    page: PageContext | None,
+    at: datetime,
+    button: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
+    """The PO's message as the thread keeps it, with the screen it was sent from. `button`: the card's button
+    the message is (a guided step's, TC.37), kept as data: the thread's record says what the PO decided, and
+    the chat draws no bubble for it (ADR-127 (1): the card compacts and René's line answers the click)."""
     return {
         "kind": "user",
         "turn": turn,
         "text": question,
         "context": None if page is None else page.model_dump(mode="json"),
         "at": at.isoformat(timespec="seconds"),
+        **({"button": clicked(button)} if button else {}),
     }
+
+
+def clicked(button: Mapping[str, Any]) -> dict[str, Any]:
+    """A card's button as the thread records it: what the PO pressed and on what, its defaults left out."""
+    return GuidedButton.model_validate(button).model_dump(mode="json", exclude_defaults=True)
 
 
 def _guided_turn(
@@ -465,4 +518,7 @@ def _turn_start(
         "pending": None,
         "clarify": asked,
         "guided": None,
+        "decided_since": [],  # `_decisions` sets them on a turn that read the proposals
+        "decided_cards": [],
+        "noted": None,
     }

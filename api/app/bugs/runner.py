@@ -11,8 +11,15 @@ A send that fails at Plane is not an error of the invocation: the sheet stays `a
 it stopped at; only a thread past `approve` waits there, so the PO's decision stays the only way to Plane
 (hard rule 4). One decision or retry at a time per sheet, per process.
 
-A soft delete (`delete_sheet`) marks a draft or a rejected sheet, never one approved or sent (`NotDeletable`);
-its thread stays parked and `resume_sheet` refuses it. `restore_sheet` is its undo.
+« Laisser de côté » (ADR-127, the stories' rule): a set-aside sheet's thread stays at the review, so the PO
+can still edit it (`edit`) or take it back (`take_back`, « Reprendre »); `ACTIONS` says which decision each
+status takes, and `resume_sheet` refuses the others (`NotWaiting`). A set-aside sheet leaves its bug free for
+a new draft; it is taken back only while no other live sheet holds the bug (`AnotherSheetHolds`): one sheet
+per bug, never two items in Plane. A thread that ended at the old `reject` node (a sheet rejected before
+0038, set aside since) is reopened at the review first (`reopen`), without a run.
+
+A soft delete (`delete_sheet`) marks a draft or a set-aside sheet, never one approved or sent
+(`NotDeletable`); its thread stays parked and `resume_sheet` refuses it. `restore_sheet` is its undo.
 """
 
 import asyncio
@@ -34,11 +41,12 @@ from app.bugs.facts import PRIORITY_OF, BugFacts
 from app.bugs.graph import SheetState, build_graph, failure_reason
 from app.bugs.model import BugSheet, with_edit
 from app.bugs.store import GRAPH_NAME, MODEL_GRAPH, SheetRecord
-from app.bugs.views import SendPreview, SheetDecision, SheetOutcome
+from app.bugs.views import SendPreview, SheetDecision, SheetListItem, SheetOutcome
 from app.connectors.plane import PlaneError
 from app.runtime.calls import CallLog
 from app.runtime.recorder import StepRecorder
 from app.screens.provenance import GeneratedBy, generated_by
+from app.stories.store import Status
 
 SEND_NODE = "send_to_plane"
 
@@ -48,7 +56,12 @@ class SheetNotFound(LookupError):
 
 
 class NotWaiting(RuntimeError):
-    """The sheet is not paused at the PO's review (decided already, deleted, or its thread is gone)."""
+    """The sheet does not take this decision now: not paused at the PO's review (decided already, deleted, or
+    its thread is gone), or set aside and the decision is not one a set-aside sheet takes (`ACTIONS`)."""
+
+
+class AnotherSheetHolds(RuntimeError):
+    """« Reprendre » refused: another live sheet holds the bug (waiting, approved or sent)."""
 
 
 class NotRetryable(RuntimeError):
@@ -71,6 +84,13 @@ class AlreadySent(RuntimeError):
         self.sheet_id = sheet_id
         self.plane_issue_id = plane_issue_id
 
+
+# Which decision each status takes at the review (ADR-127, as a story's): a set-aside sheet is kept and
+# editable, and taken back before it is approved, regenerated or set aside again. Approved or sent: none.
+ACTIONS: dict[Status, frozenset[str]] = {
+    "draft": frozenset({"approve", "set_aside", "regenerate", "edit"}),
+    "set_aside": frozenset({"take_back", "edit"}),
+}
 
 _sheet_locks: dict[int, asyncio.Lock] = {}  # one decision or retry at a time per sheet, in this process
 _request_locks: dict[int, asyncio.Lock] = {}  # one draft at a time per bug request, in this process
@@ -145,7 +165,8 @@ async def _invoke(
         await context.store.finish_run(run_id, {"error": f"{type(e).__name__}: {e}"[:500], "steps": steps})
         raise
     snapshot = await graph.aget_state(config)
-    outcome = _outcome(run_id, state, bool(snapshot.interrupts), push_error)
+    waiting = bool(snapshot.interrupts) and state.get("status") == "draft"  # set aside: kept, not waiting
+    outcome = _outcome(run_id, state, waiting, push_error)
     stats: dict[str, Any] = {
         "sheet_id": outcome.sheet_id,
         "status": outcome.status,
@@ -169,12 +190,57 @@ async def _record(context: BugsContext, sheet_id: int) -> SheetRecord:
 
 
 async def waiting_sheet(context: BugsContext, sheet_id: int) -> tuple[SheetRecord, bool]:
-    """The sheet and whether it waits for the PO's review (its thread paused there, not deleted)."""
+    """The sheet and whether it waits for the PO's decision: a draft whose thread is paused at the review, not
+    deleted (a set-aside one's waits for « Reprendre », not for a decision)."""
     record = await _record(context, sheet_id)
-    if record.deleted_at is not None:
+    if record.deleted_at is not None or record.status != "draft":
         return record, False
-    snapshot = await _graph(context).aget_state(_config(record.thread_id))
-    return record, bool(snapshot.interrupts)
+    return record, await _paused(context, record)
+
+
+async def _paused(context: BugsContext, record: SheetRecord) -> bool:
+    """Its thread is paused at the review (`interrupt()`)."""
+    return bool((await _graph(context).aget_state(_config(record.thread_id))).interrupts)
+
+
+async def reopen(context: BugsContext, record: SheetRecord) -> bool:
+    """A set-aside sheet whose thread ended at the `reject` node of before 0038: its state is written as if
+    `set_aside` had just run, and the thread runs to the review, where it pauses. No model call and no run:
+    `review` only calls `interrupt()`. False when the thread holds no sheet (it never reached a draft)."""
+    graph = _graph(context)
+    config = _config(record.thread_id)
+    if "sheet_id" not in (await graph.aget_state(config)).values:
+        return False
+    await graph.aupdate_state(config, {"status": "set_aside"}, as_node="set_aside")
+    await graph.ainvoke(None, config, context=context)
+    return await _paused(context, record)
+
+
+async def list_sheets(context: BugsContext, request_id: int | None = None) -> list[SheetListItem]:
+    """The live sheets, newest first (one request's, or all); only a draft can wait for the PO: its thread is
+    asked whether it does (a draft whose run failed does not)."""
+    graph = _graph(context)
+
+    async def waiting(thread_id: str, status: str) -> bool:
+        return status == "draft" and bool((await graph.aget_state(_config(thread_id))).interrupts)
+
+    return [
+        SheetListItem(
+            sheet_id=row.id,
+            request_id=row.request_id,
+            title=row.title,
+            status=row.status,
+            waiting=await waiting(row.thread_id, row.status),
+            push_error=row.push_error,
+            drafted_at=row.drafted_at,
+            request_title=row.request_title,
+            severity=row.severity,
+            severity_po=row.severity_po,
+            accounts=row.accounts,
+            plane_issue_id=row.plane_issue_id,
+        )
+        for row in await context.store.sheets_of(request_id)
+    ]
 
 
 def outcome_of(record: SheetRecord, waiting: bool) -> SheetOutcome:
@@ -194,9 +260,9 @@ def outcome_of(record: SheetRecord, waiting: bool) -> SheetOutcome:
 
 async def current_sheet(context: BugsContext, request_id: int) -> SheetOutcome | None:
     """The request's live sheet that holds it: one waiting for the PO, approved, or sent; None otherwise (no
-    sheet, or only rejected ones)."""
+    sheet, or only ones the PO set aside: kept, they leave the bug free for a new draft)."""
     for row in await context.store.sheets_of(request_id):  # newest first
-        if row.status == "rejected":
+        if row.status == "set_aside":
             continue
         record, waiting = await waiting_sheet(context, row.id)
         if row.status != "draft" or waiting:
@@ -223,15 +289,33 @@ async def start_sheet(
 
 
 async def resume_sheet(context: BugsContext, sheet_id: int, decision: SheetDecision) -> SheetOutcome:
-    """Continue the paused thread with the PO's decision; only a waiting sheet, once (`NotWaiting`). An
+    """Continue the paused thread with the PO's decision, when its status takes it (`ACTIONS`, `NotWaiting`
+    otherwise; a deleted sheet takes none). A set-aside sheet whose thread ended before 0038 is reopened at
+    the review first; « Reprendre » is refused while another sheet holds the bug (`AnotherSheetHolds`). An
     approval whose send fails answers the sheet `approved` with its `push_error`. `EditRefused` (422)."""
     async with _lock(_sheet_locks, sheet_id):
-        record, waiting = await waiting_sheet(context, sheet_id)
-        if not waiting:
-            state = "deleted" if record.deleted_at is not None else record.status
-            raise NotWaiting(f"bug sheet {sheet_id} is {state}, not waiting for a review")
+        record = await _record(context, sheet_id)
+        if record.deleted_at is not None:
+            raise NotWaiting(f"bug sheet {sheet_id} is deleted: restore it before deciding")
+        if decision.action not in ACTIONS.get(record.status, frozenset()):
+            raise NotWaiting(f"bug sheet {sheet_id} is {record.status}: it does not take `{decision.action}`")
         check_decision(context, decision, record)
-        return await _invoke(context, Command(resume=decision.model_dump(mode="json")), record.thread_id)
+        paused = await _paused(context, record)
+        if not paused and record.status == "set_aside":
+            paused = await reopen(context, record)
+        if not paused:
+            raise NotWaiting(f"bug sheet {sheet_id} is {record.status}, not waiting for a review")
+        resume: Command[Any] = Command(resume=decision.model_dump(mode="json"))
+        if decision.action != "take_back":
+            return await _invoke(context, resume, record.thread_id)
+        assert record.request_id is not None  # a live sheet always has its request (`live_has_request`)
+        async with _lock(_request_locks, record.request_id):  # no draft starts meanwhile (`start_sheet`)
+            if (held := await current_sheet(context, record.request_id)) is not None:
+                raise AnotherSheetHolds(
+                    f"bug sheet {sheet_id} is not taken back: sheet {held.sheet_id} holds the bug "
+                    f"({held.status})"
+                )
+            return await _invoke(context, resume, record.thread_id)
 
 
 async def retry_send(context: BugsContext, sheet_id: int) -> SheetOutcome:
@@ -247,7 +331,7 @@ async def retry_send(context: BugsContext, sheet_id: int) -> SheetOutcome:
 
 
 async def delete_sheet(context: BugsContext, sheet_id: int) -> SheetRecord:
-    """Soft-deletes a draft or a rejected sheet; a deleted one is answered as it is. `NotDeletable` once
+    """Soft-deletes a draft or a set-aside sheet; a deleted one is answered as it is. `NotDeletable` once
     approved or sent."""
     async with _lock(_sheet_locks, sheet_id):
         record = await _record(context, sheet_id)

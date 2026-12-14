@@ -3,7 +3,7 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { X } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { ObjectKey } from "@/components/object-key";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -39,6 +39,7 @@ const TIME = new Intl.DateTimeFormat(undefined, {
   minute: "2-digit",
   second: "2-digit",
 });
+const CLOCK = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 
 /** A value of `data` in one short line: numbers and strings as they are, a dict as « k v, k v », a list joined. */
 function compact(value: unknown): string {
@@ -82,31 +83,71 @@ function Data({ data }: { data: Record<string, unknown> }) {
   );
 }
 
-function Row({ event }: { event: ActivityEvent }) {
+/**
+ * One event as a line: who, what, its keys and details. A row of the console's table, or `stacked` in the narrow
+ * activity window (the type first, the time as a clock, the full date on hover), with what the window adds below it
+ * (`children`: René's heard line).
+ */
+export function ActivityRow({
+  event,
+  stacked = false,
+  className,
+  children,
+}: {
+  event: ActivityEvent;
+  stacked?: boolean;
+  className?: string;
+  children?: ReactNode;
+}) {
+  const at = new Date(event.at);
+  const actor = (
+    <Badge variant="outline" className={cn("font-mono", ACTOR_STYLE[event.actor])}>
+      {event.actor}
+    </Badge>
+  );
+  const details = (
+    <>
+      {event.refs.length > 0 && (
+        <div className="flex flex-wrap gap-x-2 gap-y-0.5">
+          {event.refs.map((r) => (
+            <RefChip key={r} text={r} />
+          ))}
+        </div>
+      )}
+      <Data data={event.data} />
+      {children}
+    </>
+  );
+  if (stacked) {
+    return (
+      <li className={cn("space-y-1 px-3 py-2", className)}>
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="truncate font-mono text-xs font-medium">{event.type}</span>
+          {actor}
+          {event.username && (
+            <span className="min-w-0 truncate text-xs text-muted-foreground" title={event.username}>
+              {event.username}
+            </span>
+          )}
+          <time dateTime={event.at} title={TIME.format(at)} className="ml-auto shrink-0 font-mono text-xs tabular-nums text-muted-foreground">
+            {CLOCK.format(at)}
+          </time>
+        </div>
+        {details}
+      </li>
+    );
+  }
   return (
-    <li className="grid gap-x-4 gap-y-1 px-3 py-2 md:grid-cols-[11rem_8rem_5.5rem_10rem_minmax(0,1fr)]">
+    <li className={cn("grid gap-x-4 gap-y-1 px-3 py-2 md:grid-cols-[11rem_8rem_5.5rem_10rem_minmax(0,1fr)]", className)}>
       <time dateTime={event.at} className="font-mono text-xs tabular-nums text-muted-foreground">
-        {TIME.format(new Date(event.at))}
+        {TIME.format(at)}
       </time>
       <span className="truncate text-sm" title={event.username}>
         {event.username}
       </span>
-      <span>
-        <Badge variant="outline" className={cn("font-mono", ACTOR_STYLE[event.actor])}>
-          {event.actor}
-        </Badge>
-      </span>
+      <span>{actor}</span>
       <span className="font-mono text-xs">{event.type}</span>
-      <div className="min-w-0 space-y-0.5">
-        {event.refs.length > 0 && (
-          <div className="flex flex-wrap gap-x-2 gap-y-0.5">
-            {event.refs.map((r) => (
-              <RefChip key={r} text={r} />
-            ))}
-          </div>
-        )}
-        <Data data={event.data} />
-      </div>
+      <div className="min-w-0 space-y-0.5">{details}</div>
     </li>
   );
 }
@@ -211,7 +252,7 @@ export function ActivityFeed() {
         <>
           <ul className="divide-y rounded-lg border">
             {events.map((e) => (
-              <Row key={e.id} event={e} />
+              <ActivityRow key={e.id} event={e} />
             ))}
           </ul>
           {feed.isFetchNextPageError && <QueryError error={feed.error} />}

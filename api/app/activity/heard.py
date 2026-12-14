@@ -38,7 +38,9 @@ HEARD_TYPES: tuple[ActivityType, ...] = (
     "change.undone",
     "proposal.decided",
     "story.drafted",
-    "story.rejected",
+    "story.rejected",  # an old row's (before 0038): heard as it was told then
+    "story.set_aside",  # ADR-127: « Laisser de côté », and « Reprendre »
+    "story.taken_back",
     "story.pushed",
     "story.push_failed",
     "story.edited",
@@ -77,6 +79,11 @@ class Heard(BaseModel):
     proposal_id: int | None = Field(default=None, exclude_if=lambda p: p is None)
     # rev 2 layer 4b (LB.5): a run's end, the bug requests it made S1 (« Attention : FB-n signale … »)
     alarms: list[S1Alarm] = Field(default_factory=list, exclude_if=lambda a: not a)
+    # ADR-127: a story's edit, the parts the PO changed (`stories.written_by.edited_fields`), for the line
+    # « Noté : vous avez changé le titre de US-32. »
+    fields: list[str] = Field(default_factory=list, exclude_if=lambda f: not f)
+    # ADR-127: a story drafted again (a regenerate), « J'ai réécrit US-32 … »
+    again: bool = Field(default=False, exclude_if=lambda a: not a)
     at: datetime
 
 
@@ -123,5 +130,58 @@ def heard_of(event: Event, username: str, thread_id: str | None) -> Heard | None
         priority=str(priority) if priority else None,
         detail=detail if isinstance(detail := event.data.get("detail"), dict) else None,
         proposal_id=proposal if isinstance(proposal, int) and not isinstance(proposal, bool) else None,
+        fields=fields_of(event),
+        again=event.type == "story.drafted" and event.data.get("again") is True,
         at=event.at,
+    )
+
+
+def fields_of(event: Event) -> list[str]:
+    """A story edit's changed parts (codes: `title`, `description`, `criteria`, `points`), each kept only when
+    it is text; none for any other event."""
+    raw = event.data.get("fields") if event.type == "story.edited" else None
+    return [f for f in raw if isinstance(f, str)] if isinstance(raw, list) else []
+
+
+# ── What every open page refreshes on (owner, 2026-12-14: « the sync … needs to be perfect ») ─────────
+
+# The facts whose rows the screens show: a change applied or undone, a story's row coming, going or changing.
+CHANGED_TYPES: frozenset[ActivityType] = frozenset(
+    {
+        "change.applied",
+        "change.undone",
+        "story.drafted",
+        "story.edited",
+        "story.deleted",
+        "story.restored",
+        "story.set_aside",
+        "story.taken_back",
+        "story.pushed",
+    }
+)
+
+
+class Changed(BaseModel):
+    """A change the page refreshes on, whoever made it (the PO, René's card or his guided step, a run's
+    writes, another person): keys and the operation only, never words (rule 11). The page's stream sends it
+    for every such event its « after » line does not already carry."""
+
+    id: int
+    type: ActivityType
+    actor: str
+    operation: str | None = None
+    refs: list[str]
+
+
+def changed_of(event: Event) -> Changed | None:
+    """The event as a page's refresh, or None when no screen's rows follow it."""
+    if event.type not in CHANGED_TYPES:
+        return None
+    operation = event.data.get("operation")
+    return Changed(
+        id=event.id,
+        type=event.type,
+        actor=str(event.actor),
+        operation=str(operation) if operation is not None else None,
+        refs=list(event.refs),
     )

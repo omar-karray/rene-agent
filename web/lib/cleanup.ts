@@ -123,6 +123,8 @@ export type CleanupWords = {
   done: (tally: Partial<Record<CleanupOutcome, number>>, moot: number) => string;
   crashed: string;
   refused: Record<Exclude<CleanupRefusal, "choose">, string> & { choose: (request: string) => string };
+  /** The step bar's controls, what each does (their tooltips). */
+  hints: { skip: string; stop: string; resume: string };
 };
 
 /** A told line in the PO's language. */

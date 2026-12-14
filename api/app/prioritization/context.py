@@ -11,7 +11,7 @@ of a run see only the requests it judged. `RunStore.previous_positions` is the r
 kept positions (a v2 run that reached its plan; v1 runs and « Expliquer » calls keep none).
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Protocol
@@ -25,12 +25,15 @@ from app.core.settings import Settings
 from app.db import runs
 from app.db.models import Run
 from app.db.session import get_sessionmaker
+from app.domain.bugs import SentItem
+from app.domain.vocabulary import BugStatus, StoryStatus
 from app.prioritization.evidence.store import EvidenceStore, SqlEvidenceStore
 from app.prioritization.judging.store import JudgmentStore, SqlJudgmentStore
 from app.prioritization.overrides.store import OverrideStore, SqlOverrideStore
 from app.prioritization.rules.triage import BugDecisions
 from app.runtime.calls import CallSink, SqlCallSink
 from app.runtime.outcome import OutcomeSource, SqlOutcomeSource
+from app.runtime.work import NULL_WORK, SqlWorkSink, WorkLog, WorkSink
 from app.seed.world import World, load_world
 
 RUN_GRAPH = "prioritize"  # the `run` row's graph: the console, provenance and the call log read this name
@@ -90,6 +93,34 @@ class BugDecisionReader(Protocol):
 
 
 @dataclass(frozen=True)
+class SheetRow:
+    """A bug's latest live sheet as stored, with its work item in the Plane mirror once sent."""
+
+    id: int
+    status: StoryStatus
+    plane_ref: str | None = None  # « CAD-214 »: the mirror's reference of the sent work item
+    item: SentItem | None = None  # the mirror's work item; None: not sent, or not in the mirror (yet)
+
+
+@dataclass(frozen=True)
+class BugState:
+    """What the plan's bugs view shows of a bug beside its severity: the PO's status, and its latest live
+    sheet (none: no sheet yet). Its life is code's, read in `ranking` from the item and the reports."""
+
+    status: BugStatus = "to_triage"  # `request.bug_status`; NULL reads « à trier »
+    sheet: SheetRow | None = None
+
+
+class BugStateReader(Protocol):
+    """Each bug's status and sheet, for the plan's bugs view (`bug_states.SqlBugStates`); read by
+    `GET /prioritize` only, never by a what-if."""
+
+    async def states(self, request_ids: Collection[int]) -> dict[int, BugState]:
+        """By request id; a bug with nothing decided and no live sheet may be left out."""
+        ...
+
+
+@dataclass(frozen=True)
 class PrioritizationContext:
     router: LLMRouter
     world: World  # OKRs, rubric, lenses, `delivery` (horizon, reserve), scoring and triage rules
@@ -100,9 +131,12 @@ class PrioritizationContext:
     clock: Callable[[], datetime]  # the demo clock (`DEMO_NOW`, rule 13)
     calls: CallSink | None = None  # the LLM call log (TC.4); None: calls are not kept (tests)
     outcome: OutcomeSource | None = None  # the end-of-run summary (TC.9); None: none kept (tests)
+    works: WorkSink | None = None  # where runs' work logs go (ADR-126); None: no log kept (tests)
     run_id: int = 0  # set by the run before the graph starts
+    work: WorkLog = NULL_WORK  # set by the run with its id: what each step does to each request (ADR-126)
     log_call: Callable[[str], None] = field(default=lambda line: None)
     bugs: BugDecisionReader | None = None  # rev 2, LB: the PO's severities, fixed bugs; None: triage alone
+    bug_states: BugStateReader | None = None  # the bugs view's status and sheet; None: none shown
 
 
 def live_context(
@@ -126,8 +160,10 @@ def live_context(
         clock=clock,
         calls=SqlCallSink(sessions),
         outcome=SqlOutcomeSource(sessions, world.strategy.triage, clock),
+        works=SqlWorkSink(sessions),
         log_call=log_call,
         bugs=live_bug_decisions(settings, sessions, world, clock),
+        bug_states=live_bug_states(settings, sessions),
     )
 
 
@@ -142,3 +178,10 @@ def live_bug_decisions(
     from app.bugs.lane import SqlBugDecisions
 
     return SqlBugDecisions.live(settings, sessions, world.strategy.triage, clock)
+
+
+def live_bug_states(settings: Settings, sessions: async_sessionmaker[AsyncSession]) -> BugStateReader:
+    """The bugs view's reader on Postgres and the Plane mirror (imported here, as `live_bug_decisions`)."""
+    from app.prioritization.bug_states import SqlBugStates
+
+    return SqlBugStates.live(settings, sessions)

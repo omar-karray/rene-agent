@@ -26,6 +26,11 @@ Every step is named verb + object in the product's words, the node and its funct
   written by the team (`ingest.normalize`), and duplicates.
 - René's own work items (his `external_source`: a story, or a bug he sent, LB.7) are not read for comments:
   what is said under them is the team's work on his item, never a customer's new feedback.
+- The run work log (ADR-126, `runtime/work.py`): a feedback's history starts at its arrival. `save_feedback`
+  ends one row per feedback the run brought in (not stored under its own key before): `new` when this run
+  stored it, else the id of the feedback that already holds it (the same words from another channel, or a
+  row another run stored meanwhile). An item a fetch could not load fails under its source key (`draft`).
+  Rows re-read and stored already (intake, comments, drops: every run) say nothing. Channels and codes only.
 
 Dependencies come in the run's context (`IngestContext`), so tests run the same graph on in-memory fakes.
 `run_ingest` wraps a run in a `run` row: started, then finished with the stats, or with the error if the run
@@ -43,7 +48,7 @@ import time
 from collections import Counter
 from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
 from contextlib import asynccontextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Annotated, Self, TypedDict, assert_never
 
@@ -73,9 +78,11 @@ from app.ingest.normalize import (
     named_account,
     staff_domain,
 )
-from app.ingest.store import IngestStore, Relayed, SqlIngestStore
+from app.ingest.store import FeedbackKey, IngestStore, Relayed, SqlIngestStore
+from app.runtime.call_numbers import CallNumbers
 from app.runtime.recorder import StepRecorder
 from app.runtime.trace import TraceHandler, TraceHub
+from app.runtime.work import NULL_WORK, SqlWorkSink, WorkLog, WorkSink, work_of
 from app.stories.delivery.plane import EXTERNAL_SOURCE as RENE_SOURCE
 
 log = logging.getLogger(__name__)
@@ -145,6 +152,7 @@ class IngestState(TypedDict, total=False):
     stats: Annotated[Stats, add_stats]
     candidates: list[NewFeedback]  # normalize_messages: one row per customer payload
     unique: list[NewFeedback]  # drop_duplicates: not stored yet, no repeats
+    repeats: list[NewFeedback]  # drop_duplicates: new by key, but the words of a stored or earlier row
     inserted: list[NewFeedback]  # save_feedback: what the database actually took
     relayed: int  # attribute_relayed: staff messages linked to the account they name
 
@@ -161,6 +169,8 @@ class IngestContext:
     clock: Callable[[], datetime]
     support_inbox: str
     plane_project: str  # identifier, e.g. CAD
+    works: WorkSink | None = None  # where the run work log goes (None: kept nowhere)
+    work: WorkLog = NULL_WORK  # the run's log, set by `run_ingest`
 
 
 Context = Runtime[IngestContext]
@@ -176,9 +186,9 @@ def _source_down(channel: Channel, error: Exception) -> IngestState:
 
 async def _each[T, R](
     items: Sequence[T], call: Callable[[T], Awaitable[R]], errors: tuple[type[Exception], ...] = ()
-) -> tuple[list[R], int]:
-    """`call` on every item, `MAX_CONCURRENT` at a time. An item failing with `errors` is logged and counted;
-    any other exception propagates."""
+) -> tuple[list[R], list[tuple[T, Exception]]]:
+    """`call` on every item, `MAX_CONCURRENT` at a time. An item failing with `errors` is logged and returned
+    with its error; any other exception propagates."""
     gate = asyncio.Semaphore(MAX_CONCURRENT)
 
     async def gated(item: T) -> R:
@@ -187,16 +197,25 @@ async def _each[T, R](
 
     results = await asyncio.gather(*(gated(item) for item in items), return_exceptions=True)
     fetched: list[R] = []
-    failed = 0
-    for result in results:
+    failed: list[tuple[T, Exception]] = []
+    for item, result in zip(items, results, strict=True):
         if isinstance(result, errors):
             log.warning("ingest: unreadable item, counted as failed: %s", result)
-            failed += 1
+            failed.append((item, result))
         elif isinstance(result, BaseException):
             raise result
         else:
             fetched.append(result)
     return fetched, failed
+
+
+def _unloaded(work: WorkLog, step: str, channel: Channel, failed: Sequence[tuple[str, Exception]]) -> int:
+    """The items a fetch could not load, each failed in the work log under its source key; how many."""
+    for key, error in failed:
+        work.fail(
+            step, "feedback", key, {"channel": channel, "reason": "unloadable", "error": type(error).__name__}
+        )
+    return len(failed)
 
 
 async def fetch_mailpit(state: IngestState, runtime: Context) -> IngestState:
@@ -208,7 +227,8 @@ async def fetch_mailpit(state: IngestState, runtime: Context) -> IngestState:
         return _source_down("email", e)
     stored = {ref for channel, ref in await ctx.store.known_keys() if channel == "email"}
     new = [s.id for s in summaries if s.message_id not in stored]
-    mails, failed = await _each(new, ctx.mailpit.message, (MailpitError,))
+    mails, unloaded = await _each(new, ctx.mailpit.message, (MailpitError,))
+    failed = _unloaded(ctx.work, "fetch_mailpit", "email", unloaded)
     stats = ChannelStats(fetched=len(summaries), skipped=len(summaries) - len(new), failed=failed)
     return {"fetched": list(mails), "stats": {"email": stats}}
 
@@ -246,7 +266,8 @@ async def fetch_plane_comments(state: IngestState, runtime: Context) -> IngestSt
 
 async def fetch_storage_drops(state: IngestState, runtime: Context) -> IngestState:
     """The in-app widget's JSON drops."""
-    storage = runtime.context.storage
+    ctx = runtime.context
+    storage = ctx.storage
     try:
         keys = [o.key for o in await storage.list_objects(INAPP_PREFIX) if o.key.endswith(".json")]
     except StorageError as e:
@@ -255,7 +276,8 @@ async def fetch_storage_drops(state: IngestState, runtime: Context) -> IngestSta
     async def read(key: str) -> InappDrop:
         return InappDrop.model_validate_json(await storage.get(key))
 
-    drops, failed = await _each(keys, read, (StorageError, ValidationError))
+    drops, unloaded = await _each(keys, read, (StorageError, ValidationError))
+    failed = _unloaded(ctx.work, "fetch_storage_drops", "inapp", unloaded)
     return {"fetched": list(drops), "stats": {"inapp": ChannelStats(fetched=len(keys), failed=failed)}}
 
 
@@ -299,17 +321,37 @@ async def drop_duplicates(state: IngestState, runtime: Context) -> IngestState:
             unique.append(row)
             seen.add(row.content_hash)
     dropped = Counter(r.channel for r in candidates) - Counter(r.channel for r in unique)
-    return {"unique": unique, "stats": _counted("skipped", list(dropped.elements()))}
+    repeats = [r for r in fresh if r not in unique]
+    return {"unique": unique, "repeats": repeats, "stats": _counted("skipped", list(dropped.elements()))}
 
 
 async def save_feedback(state: IngestState, runtime: Context) -> IngestState:
-    """Insert, ignoring conflicts: a row another run stored meanwhile counts as skipped."""
+    """Insert, ignoring conflicts: a row another run stored meanwhile counts as skipped. Each feedback brought
+    in ends in the work log under the id that holds it, `new` or not (`told_arrivals`)."""
+    ctx = runtime.context
     rows = state.get("unique", [])
-    keys = await runtime.context.store.insert(rows)
+    keys = await ctx.store.insert(rows)
     inserted = [r for r in rows if (r.channel, r.source_ref) in keys]
     lost = [r.channel for r in rows if (r.channel, r.source_ref) not in keys]
     stats = add_stats(_counted("new", [r.channel for r in inserted]), _counted("skipped", lost))
+    await told_arrivals(ctx, [*rows, *state.get("repeats", [])], keys)
     return {"inserted": inserted, "stats": stats}
+
+
+async def told_arrivals(
+    ctx: IngestContext, arrived: Sequence[NewFeedback], inserted: set[FeedbackKey]
+) -> None:
+    """`save_feedback` in the work log: one `end` per feedback arrived, under the id of the row that holds it,
+    with its channel and whether this run stored it (one read of the ids, nothing when none arrived)."""
+    if not arrived:
+        return
+    ids = await ctx.store.ids_of(arrived)
+    for row in arrived:
+        key = (row.channel, row.source_ref)
+        if (feedback_id := ids.get(key)) is not None:
+            ctx.work.end(
+                "save_feedback", "feedback", feedback_id, {"channel": row.channel, "new": key in inserted}
+            )
 
 
 async def attribute_relayed(state: IngestState, runtime: Context) -> IngestState:
@@ -389,8 +431,20 @@ async def run_ingest(
     `on_started`: told the run id once its row exists (the API answers `POST /ingest/run` with it at once).
     """
     run_id = await context.store.start_run("ingest")
+    async with work_of(run_id, "ingest", context.works, CallNumbers()) as (work, handlers):
+        return await _run(replace(context, work=work), run_id, handlers, trace=trace, on_started=on_started)
+
+
+async def _run(
+    context: IngestContext,
+    run_id: int,
+    handlers: list[BaseCallbackHandler],
+    *,
+    trace: TraceHub | None,
+    on_started: Callable[[int], None] | None,
+) -> IngestReport:
     recorder = StepRecorder()
-    callbacks: list[BaseCallbackHandler] = [recorder]
+    callbacks: list[BaseCallbackHandler] = [recorder, *handlers]
     if trace is not None:
         trace.open(run_id)
         callbacks.append(TraceHandler(run_id, trace))
@@ -439,6 +493,7 @@ async def ingest_context(settings: Settings, storage: Storage) -> AsyncIterator[
             clock=lambda: now(settings),
             support_inbox=settings.support_inbox,
             plane_project=settings.plane_project,
+            works=SqlWorkSink(get_sessionmaker()),
         )
 
 

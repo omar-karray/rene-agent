@@ -14,7 +14,7 @@ import pytest
 from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.messages import AIMessage
 
-from app.assistant.intent import PROMPT, Reading
+from app.assistant.intent import PROMPT, Reading, read_by_code
 from app.assistant.tools.readers.simulate import SimulateRankingArgs
 from app.core.llm import LLMRouter
 from app.evalruns.kinds import kind_of
@@ -42,8 +42,15 @@ def cases(run: ModuleType) -> dict[str, Any]:
 
 
 def test_the_set_covers_each_intent_with_the_brief_s_cases(cases: dict[str, Any]) -> None:
-    assert len(cases) == 64
-    assert Counter(c.kind for c in cases.values()) == {"what_if": 17, "docs": 7, "change": 9, "question": 31}
+    assert len(cases) == 80
+    assert Counter(c.kind for c in cases.values()) == {
+        "what_if": 17,
+        "docs": 7,
+        # three a story asked by the skill's word, no slash (René logic 2); two of read_intent v10
+        "change": 17,
+        "question": 34,
+        "acknowledge": 5,  # René logic 1, and a typed « oui » / « non » (René logic 2)
+    }
     messages = {c.message: c for c in cases.values()}
     q12 = messages["Si l'effort de REQ-240 tombait à 2 points, passerait-elle dans le prochain sprint ?"]
     assert q12.simulation == {"changes": [{"request": "REQ-240", "effort_points": 2.0}]}
@@ -52,6 +59,17 @@ def test_the_set_covers_each_intent_with_the_brief_s_cases(cases: dict[str, Any]
     relative = [c for c in cases.values() if c.kind == "what_if" and c.simulation is None]
     assert sorted(c.id for c in relative) == ["wi-relatif-effort", "wi-relatif-impact"]
     assert all(len(c.why) > 30 for c in cases.values())
+
+
+def test_a_typed_decision_and_a_bare_command_are_read_by_code_with_their_label(cases: dict[str, Any]) -> None:
+    """René logic 2 (bench session 230, set C16B): no model reads them; a command followed by a change does
+    go to the model."""
+    read = ("ack-oui-tape-carte-appliquee", "ack-non-tape-carte-ignoree", "cmd-organiser-seul")
+    for id in (*read, "cmd-organiser-deux-cles", "cmd-oui-apres-offre"):
+        reading = read_by_code(cases[id].asked())
+        assert reading is not None and reading.source == "code", id
+        assert (reading.kind, reading.action) == (cases[id].kind, cases[id].expected_action), id
+    assert read_by_code(cases["cmd-organiser-avec-changement"].asked()) is None
 
 
 def test_a_case_gets_its_keys_from_her_words_unless_it_names_them(cases: dict[str, Any]) -> None:
@@ -174,14 +192,17 @@ def test_a_change_scores_the_action_it_names_beside_its_kind(
 
 
 def test_the_phrasing_labels_map_to_the_router_s_actions(run: ModuleType) -> None:
-    """The set's finer labels: `create` is `create_request`; a priority, a need, a bug, a placement are
-    `unclear` (no action of the router's list); a question or a what-if, none."""
+    """The set's finer labels: `create` is `create_request`; a need corrected is `correct_need`, a bug's
+    decision `change_bug` (read_intent v10); a priority, a placement are `unclear` (no action of the router's
+    list); a question or a what-if, none."""
     expected = {c.id: c.expected_action for c in run.load_cases(run.PHRASING)}
     assert expected["cr-nouvelle-demande"] == "create_request"
     assert expected["an-lance"] == "analyse" and expected["an-re-analyse-espace"] == "reanalyse"
     assert expected["or-fusione"] == "merge" and expected["th-supprime-vide"] == "delete_theme"
-    assert {expected[i] for i in ("pr-must-promesse", "pl-range-besoin", "nd-oubli", "bg-severite")} == {
-        "unclear"
+    assert {expected[i] for i in ("pr-must-promesse", "pl-range-besoin")} == {"unclear"}
+    assert {expected[i] for i in ("nd-oubli", "nd-meme-chose", "nd-hors-analyse")} == {"correct_need"}
+    assert {expected[i] for i in ("bg-severite", "bg-pas-un-bug", "bg-pas-corrige", "bg-vrai-bug")} == {
+        "change_bug"
     }
     assert expected["pt-depuis-hier"] is None and expected["wi-could-sans-accent"] is None
     # a bug's sheet is drafted in the story skill (ADR-123); René never sends it, so a send asked is `unclear`
@@ -433,3 +454,13 @@ def test_the_phrasing_flag_is_a_kind_of_its_own_in_the_catalogue(run: ModuleType
     assert kind.script == "evals/intent/run.py" and kind.args == ("--phrasing",)
     assert kind.cases_file == "evals/intent/phrasing.yaml"
     assert ROOT / kind.cases_file == run.PHRASING
+
+
+def test_an_acknowledgment_case_carries_the_cards_decided_to_the_reader(cases: dict[str, Any]) -> None:
+    """René logic 1: the reader sees the card she just decided, as code writes it, never its title."""
+    applied = cases["ack-applique-de-mon-cote"]
+    assert applied.decided == ("proposition 87 sur TH-14 : appliquée",)
+    assert applied.asked().decided == applied.decided
+    assert cases["ack-sans-carte"].decided == ()
+    renamed = cases["ack-mais-renomme"]
+    assert renamed.kind == "change" and renamed.expected_action == "rename"

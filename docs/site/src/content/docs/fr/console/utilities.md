@@ -36,7 +36,7 @@ Le bloc "Checks" dit : "The same Python as the make targets, run inside copilot-
 | "Storage" | `make storage-check` | La santé des deux backends, puis un aller-retour écriture, lecture, liste, suppression sur le backend actif. |
 | "Database" | `make db-check` | Le schéma à jour, le modèle d'embedding, les vecteurs et l'index HNSW, un point de reprise mis en pause puis repris. |
 | "Knowledge index" | `make knowledge-check` | Les pages du wiki et du site de docs lues à l'instant face à l'index : sections périmées, manquantes et orphelines, une sonde plein texte. |
-| "Privacy" | `make pii-check` | Chaque appel journalisé sur Mistral balayé à la recherche des noms, e-mails, téléphones et URL de nos équipes et de nos clients : 0 attendu. |
+| "Privacy" | `make pii-check` | Chaque appel journalisé sur Mistral (le fournisseur cloud ; les appels du modèle auto-hébergé ne sont pas balayés, ils ne sont pas masqués) balayé à la recherche des noms, e-mails, téléphones et URL de nos équipes et de nos clients : 0 attendu. |
 
 Chaque cellule a un bouton "Run" ("Checking" pendant l'exécution). Une vérification répond en quelques secondes.
 
@@ -60,7 +60,7 @@ Les **évaluations d'étape** mesurent chaque étape du modèle sur des cas fixe
 
 Une ligne d'état sous le titre dit si le serveur de modèle auto-hébergé est libre : "Self-hosted server free: one local job at a time, Mistral runs are not limited." ou "Self-hosted server busy: <jobs>. Local runs wait; Mistral runs go." Le serveur auto-hébergé est un serveur de modèles compatible OpenAI (LM Studio sur un Mac mini dans la démo). Pendant sa lecture, la ligne affiche "Reading the self-hosted server's jobs…".
 
-Les types sont regroupés sous quatre titres, une carte par type, dans une grille :
+Les types sont regroupés sous cinq titres (Analysis, Backlog matching, Prioritization, Stories, Assistant), une carte par type, dans une grille :
 
 | Identifiant | Titre | Appels au modèle | Équivalent make |
 |---|---|---|---|
@@ -71,15 +71,17 @@ Les types sont regroupés sous quatre titres, une carte par type, dans une grill
 | `analysis.sweep` | Theme distance sweep | 0, sur les données vivantes | `make sweep-themes` |
 | `match.shortlist` | Shortlist | 0, sur les données vivantes | `make eval-match VARIANT=shortlist` |
 | `match.v2` | Judge (production) | 1 par brouillon qui a quelque chose à montrer | `make eval-match VARIANT=v2` |
-| `match.v1` | Une variante antérieure du juge, gardée comme référence | 1 par brouillon qui a quelque chose à montrer | `make eval-match VARIANT=v1` |
+| `match.<variante>` (seconde ligne) | Un juge antérieur figé, gardé comme référence du juge de production ; son id et sa ligne make sont sur sa carte | 1 par brouillon qui a quelque chose à montrer | `make eval-match VARIANT=<variante>` |
 | `prioritization.assess` | Impact assessment | 1 par cas et par tour | `make eval-prioritization PROVIDER=local\|mistral KIND=assess` |
 | `prioritization.moscow` | MoSCoW ceiling | 1 par cas et par tour | `make eval-prioritization PROVIDER=local\|mistral KIND=moscow` |
 | `prioritization.explain` | « Pourquoi » rationale | 1 par cas et par tour | `make eval-prioritization PROVIDER=local\|mistral KIND=explain` |
 | `stories.draft` | Story draft | 2 par cas (rédaction, puis critique) | `make eval-stories PROVIDER=local\|mistral KIND=draft` |
 | `stories.critic` | INVEST critic | 1 par cas | `make eval-stories PROVIDER=local\|mistral KIND=critic` |
 | `stories.estimate` | Relative estimate | 1 par story et par tour | `make eval-stories PROVIDER=local\|mistral KIND=estimate` |
+| `assistant.intent` | Intent read (router) | Au plus 1 par cas et par tour (le code en lit certains sans appel ; une nouvelle tentative est un second appel) | `make eval-intent PROVIDER=local\|mistral REPEAT=n LIMIT=n` |
+| `assistant.phrasing` | Intent read on the PO's typed style | Au plus 1 par cas et par tour | `make eval-phrasing PROVIDER=local\|mistral REPEAT=n LIMIT=n` |
 
-Une nouvelle tentative ajoute un appel. Les types qui appellent un modèle prennent un fournisseur ("local" ou "mistral") ; les deux juges `match` tournent sur "local" seulement ; les types à 0 appel ne prennent aucun fournisseur. `REPEAT=n` (tours) est disponible sur les trois types `prioritization` et sur `stories.estimate` ; `LIMIT=n` sur `analysis.read`, les trois types `prioritization`, `stories.draft` et `stories.critic`.
+Une nouvelle tentative ajoute un appel. Les types qui appellent un modèle prennent un fournisseur ("local" ou "mistral") ; les deux juges `match` tournent sur "local" seulement ; les types à 0 appel ne prennent aucun fournisseur. `REPEAT=n` (tours) est disponible sur les trois types `prioritization` et sur `stories.estimate` ; `LIMIT=n` sur `analysis.read`, les trois types `prioritization`, `stories.draft` et `stories.critic`. Les deux types `assistant` prennent `REPEAT` et `LIMIT`. Ils mesurent le routeur qui lit chaque message de la PO : l'intention juste (what-if, docs de René, changement, question), les arguments d'un what-if, l'action qu'un changement nomme, la part des lectures qui retombent sur la boucle de l'agent, et les secondes par lecture du modèle ; le second jeu est écrit comme la PO tape (sans accents, abréviations, fautes).
 
 ### La carte d'un type
 
@@ -132,4 +134,4 @@ Cliquer une exécution ouvre "Run #<n>" : son modèle, ses prompts, ses paramèt
 
 Points d'accès : `GET /console/evals/kinds`, `GET /console/evals/kinds/{kind}/cases`, `GET /console/evals/local`, `POST /console/evals/runs` avec `{kind, provider?, repeat?, limit?}` (202), `POST /console/evals/runs/{id}/stop`, `GET /console/evals/runs?kind=`, `GET /console/evals/runs/{id}`, `GET /console/evals/compare?before=&after=` (422 pour deux types différents).
 
-Source : `web/app/console/pipeline/utilities/page.tsx`, `web/app/console/pipeline/utilities/step-evals.tsx`, `web/app/console/pipeline/utilities/evals-api.ts`, `web/app/console/_components/storage-switch.tsx`, `web/app/console/runs/checks.tsx`, `web/app/console/runs/actions.ts`, `api/app/console/checks.py`, `api/app/evalruns/kinds.py`, `api/app/evalruns/routes.py`
+Source : `web/app/console/pipeline/utilities/page.tsx`, `web/app/console/pipeline/utilities/step-evals.tsx`, `web/app/console/pipeline/utilities/evals-api.ts`, `web/app/console/_components/storage-switch.tsx`, `web/app/console/runs/checks.tsx`, `web/app/console/runs/actions.ts`, `api/app/console/checks.py`, `api/app/evalruns/kinds.py`, `api/app/evalruns/routes.py`, `api/app/console/privacy.py`

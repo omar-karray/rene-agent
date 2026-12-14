@@ -34,7 +34,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 
 from app.domain.needs import is_open
-from app.domain.vocabulary import FEEDBACK_STATUSES, FeedbackStatus, NeedStatus, Resolution
+from app.domain.vocabulary import FEEDBACK_STATUSES, AnalysisState, FeedbackStatus, NeedStatus, Resolution
 
 
 @dataclass(frozen=True)
@@ -92,6 +92,16 @@ def feedback_status(feedback: FeedbackFacts) -> FeedbackStatus:
     if "open" in waiting:
         return "new"
     return "partial" if waiting else "analysed"
+
+
+def analysis_state(feedback: FeedbackFacts) -> AnalysisState:
+    """The state as the Flux inbox filters it: `feedback_status` with `new` split in two, never read
+    (`unread`, René's R0) or read with a need still to decide (`pending`, R1). `facts.analysis_condition` is
+    its SQL twin: the filter and the counts select what this function says, row for row."""
+    status = feedback_status(feedback)
+    if status == "new":
+        return "pending" if feedback.read else "unread"
+    return status
 
 
 def waiting_needs(feedback: FeedbackFacts) -> int:

@@ -12,12 +12,13 @@ from dataclasses import replace
 from typing import Literal, Protocol
 
 from app.analysis.guided import session
-from app.analysis.guided.graph import GuidedContext, GuidedDecision
+from app.analysis.guided.graph import GuidedContext, GuidedDecision, StageAnswer
 from app.analysis.guided.queue import Scope, queue_of
 from app.analysis.guided.session import Busy, GuidedView
 from app.analysis.guided.states import feedback_status
-from app.changes.service import ProposalView
+from app.changes.service import ChangeView, ProposalView
 from app.domain.vocabulary import FeedbackStatus
+from app.runtime.guided.steps import BUSY_DETAIL, BusyWhat
 
 # Where a feedback the PO named stands (`GuidedSession.named`): its state, or held by another person's
 # session.
@@ -54,7 +55,9 @@ class GuidedSession(Protocol):
         it); an id with no feedback is left out."""
         ...
 
-    async def decide(self, decision: GuidedDecision) -> GuidedView: ...
+    async def decide(self, decision: GuidedDecision | StageAnswer) -> GuidedView:
+        """The PO's answer to the card on screen: a proposal's, or a step's of the two-step analysis."""
+        ...
 
     async def resume(self, next: int | None = None) -> GuidedView:
         """A stopped session goes on, `next` (a feedback the PO named) taken after the current one."""
@@ -69,6 +72,10 @@ class GuidedSession(Protocol):
         """A proposal as its card shows it; None when there is no such proposal."""
         ...
 
+    async def change(self, entry_id: int) -> ChangeView | None:
+        """A change the PO made, as the log keeps it (a need's change told back); None when there is none."""
+        ...
+
 
 class SessionPort:
     """`GuidedSession` on the session layer. `open` builds the context the panel's routes use (once, on the
@@ -77,7 +84,7 @@ class SessionPort:
     def __init__(
         self,
         open: Callable[[], Awaitable[GuidedContext]],
-        busy: Callable[[], str | None] = lambda: None,
+        busy: Callable[[], BusyWhat | None] = lambda: None,
     ) -> None:
         self._open = open
         self._busy = busy
@@ -96,8 +103,8 @@ class SessionPort:
         return replace(self._ctx, on_reading=self._on_reading, thread_id=self._thread_id)
 
     async def _free(self) -> GuidedContext:
-        if (why := self._busy()) is not None:
-            raise Busy(why)
+        if (what := self._busy()) is not None:
+            raise Busy(BUSY_DETAIL[what], what)
         return await self._context()
 
     async def view(self) -> GuidedView:
@@ -125,7 +132,7 @@ class SessionPort:
         mine = ctx.username
         return {f.id: "claimed" if holders.get(f.id, mine) != mine else feedback_status(f) for f in facts}
 
-    async def decide(self, decision: GuidedDecision) -> GuidedView:
+    async def decide(self, decision: GuidedDecision | StageAnswer) -> GuidedView:
         return await session.decide(await self._free(), decision)
 
     async def resume(self, next: int | None = None) -> GuidedView:
@@ -133,3 +140,6 @@ class SessionPort:
 
     async def proposal(self, proposal_id: int) -> ProposalView | None:
         return await (await self._context()).changes.proposal(proposal_id)
+
+    async def change(self, entry_id: int) -> ChangeView | None:
+        return await (await self._context()).changes.entry(entry_id)

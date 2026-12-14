@@ -5,9 +5,9 @@ sidebar:
   order: 100
 ---
 
-The Activity page (`/console/activity`) is the feed of what happened and who did it, newest first. An **event** is one fact written by code in the same database transaction as the fact itself: a run that ended, an ingest, a ranking update, a change the PO applied, a story approved or pushed, a setting switched. The page is read-only and is for the person driving the console who wants to answer "what changed, and who did it".
+The Activity page (`/console/activity`) is the feed of what happened and who did it, newest first. An **event** is one fact written by code in the same database transaction as the fact itself: a run that ended, an ingest, a ranking update, a change the PO applied, a story approved or pushed, a provider or a model changed. The page is read-only and is for the person driving the console who wants to answer "what changed, and who did it".
 
-The page title is "Activity". Its blurb reads: "What happened and who did it, newest first: runs, ingests, rankings, the PO's changes, approvals and pushes, settings. Written by code in the same transaction as each fact; `local` is the person without a sign-in gate."
+The page title is "Activity". Its blurb reads: "What happened and who did it, newest first: runs, ingests, rankings, the PO's changes, approvals and pushes, providers and models. Written by code in the same transaction as each fact; `local` is the person without a sign-in gate."
 
 ## What the activity feed lists
 
@@ -23,7 +23,7 @@ Each event is one row of five columns.
 
 The details are counts and typed keys written by code. They never hold customer text.
 
-The event types are a closed list:
+The event types are a closed list of 29 names. Code writes 27 of them; `settings.changed` and `story.rejected` appear on old rows only (a graph's model chosen before the console's catalog, and a story rejected before stories were set aside instead).
 
 | Type | Meaning |
 |---|---|
@@ -35,14 +35,27 @@ The event types are a closed list:
 | `ranking.updated` | A prioritize run saved judgments. |
 | `change.applied` | A change to the analysis was applied (a rename, a merge, a move, a priority override). |
 | `change.undone` | A change was undone. |
-| `story.drafted` | A story draft was written. |
-| `story.rejected` | The PO rejected a story. |
+| `proposal.decided` | A proposal card of René's was decided (applied, ignored or stale), whoever decided it. |
+| `story.drafted` | A story draft or a bug sheet draft was written. |
+| `story.edited` | A story was edited. |
 | `story.approved` | The PO approved a story. |
 | `story.pushed` | An approved story was pushed to Plane. |
+| `story.push_failed` | The send of a story to Plane failed. |
+| `story.set_aside` | The PO set a story aside (« Laisser de côté »). |
+| `story.taken_back` | A story set aside was taken back (« Reprendre »). |
+| `story.deleted` | A story was deleted. |
+| `story.restored` | A deleted story was put back (« Annuler »). |
+| `story.rejected` | Old rows only: a story rejected before stories were set aside. |
 | `backlog.changed` | The backlog in Plane changed between two snapshots (items added, removed, moved). |
-| `settings.changed` | A setting changed, such as the model of a graph. |
+| `settings.changed` | Old rows only: a setting changed, such as the model of a graph. |
 | `batch.loaded` | A generated batch of feedback was loaded into the channels. |
 | `analysis.reset` | A reset cleared the derived data; see [Resetting the analysis](/console/reset-analysis/). |
+| `provider.added` | A provider was added in the console. |
+| `provider.key_set` | A provider's key was set or replaced. The event never holds the key. |
+| `provider.deleted` | A console provider was deleted with its models and its key. |
+| `model.verified` | A model's verification ran. |
+| `model.assigned` | A graph's model was chosen on "Assignments" (see [Assignments](/console/assignments/)). |
+| `model.deleted` | A model was removed from the catalog. |
 
 A chat turn writes no event: one per message would flood the feed, and the conversation is its own record.
 
@@ -72,6 +85,14 @@ Each page holds 100 events by default. "Load more" follows a cursor: the API ret
 
 Writes: nothing. The page only reads.
 
-Endpoints: `GET /console/activity?username=&type=&since=&until=&before=&limit=` (the page; `type` can repeat; `limit` at most 500). The same table feeds `GET /activity/stream`, a server-sent stream of the end of each ingest, analysis or prioritize run, which the chat shows as a notice chip. The Activity page does not use that stream.
+Endpoints: `GET /console/activity?username=&type=&since=&until=&before=&limit=` (the page; `type` can repeat; `limit` at most 500). The same table feeds `GET /activity/stream`, a server-sent stream that carries the end of each ingest, analysis or prioritize run (a notice chip in the chat) and René's after-lines, the short lines the chat shows for what the PO did elsewhere. The Activity page does not use that stream.
 
-Source: `web/app/console/activity/activity-feed.tsx`, `web/app/console/activity/page.tsx`, `api/app/activity/routes.py`, `api/app/domain/vocabulary.py`
+## The activity window
+
+An admin can turn on a floating window that shows the same feed live, without leaving the product. It is off by default and is switched from the account menu with "Activity panel", per browser. It sits at the bottom right (René keeps the left), can be moved, resized and enlarged, and folds to a strip that counts the events that came since it was last open. It folds by itself when the feedback panel opens, so it never covers it. Its title is "Activity"; the filters "All", "René" (what went through René: a card the PO accepted, his judgments), "Me" (what the signed-in person did by hand) and "Runs" (started and ended runs, and what they wrote) narrow the list. René's after-line sits under the event it tells. A line "Open the full feed in the console" leads to this page. Nothing of it shows for anyone who is not an admin.
+
+## Sign-in attempts
+
+Sign-in attempts are not in the feed. They are kept by the sign-in gate and read on the server over SSH: `make auth-activity HOST=<ssh-alias> [DAYS=7] [WHO=<username>] [LIMIT=50]` lists who signed in, when, and the failures (read-only; `make auth-activity` with no host prints the help). See [Signing in](/core/sign-in/).
+
+Source: `web/app/console/activity/activity-feed.tsx`, `web/app/console/activity/page.tsx`, `web/app/(produit)/_components/activity/activity-window.tsx`, `web/lib/activity-panel.ts`, `web/components/account-menu.tsx`, `api/app/activity/routes.py`, `api/app/domain/vocabulary.py`, `Makefile`

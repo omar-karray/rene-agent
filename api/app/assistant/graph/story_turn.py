@@ -3,18 +3,19 @@ stories, with no model call. Three hooks, one per node that needs it:
 
 - `watch` (`prepare`): the stories and bugs' sheets the conversation watches are read again; when « Rédiger
   les stories » is active and its story or sheet was sent, rejected or deleted on its card since the PO's last
-  message, code ends the skill with its exit line (`skills/story/ends.py`, unless pinned:
-  `switch.end_skill`);
+  message, `end_watched` ends the skill, silently (ADR-127 (1)), once `prepare` knows what the message names:
+  one the skill acts on (« story REQ-295 », another request) keeps it (`switch.end_skill`, René logic 2);
 - `take_offer` (`read_intent`): the PO's short « oui » to René's story offer (`confirmed_draft`, read by
   `prepare`) is code's own `draft_story` call on the offered request, another story when the offer was for
   one (`confirmed_another`): no model round, no read of the intent, the key never retyped (ADR-112 (2)). The
-  story skill loads on it as on any draft (`load_skill`, its entry line on the request);
+  story skill loads on it as on any draft (`load_skill`);
 - `code_answer` (`answer`): after code's own draft, code writes the answer too, the card's line
   (`skills/story/lines.py`): « La story US-s est prête : elle attend votre validation. »
 
 Node names and state keys are part of stored checkpoints: these hooks add keys, never rename one.
 """
 
+from collections.abc import Collection
 from dataclasses import dataclass
 from typing import Any
 
@@ -26,6 +27,7 @@ from app.assistant.graph.events import code_call_id, tell_skill
 from app.assistant.graph.state import AssistantContext, AssistantState
 from app.assistant.memory.focus import Focus, focus_of
 from app.assistant.refs import ObjectRef
+from app.assistant.skills.model import EndEvent
 from app.assistant.skills.registry import skill_named
 from app.assistant.skills.story.ends import (
     Outcome,
@@ -58,9 +60,9 @@ class StillOpen:
 
 async def watch(
     ctx: AssistantContext, state: AssistantState, focus: Focus, turn: int
-) -> tuple[Focus, list[dict[str, Any]], StillOpen]:
-    """The focus after the story skill's end (if its story or sheet ended since the PO's last message), the
-    thread's entry for that end, and the stories and sheets still open to watch next time."""
+) -> tuple[EndEvent | None, StillOpen]:
+    """The story skill's end event, when its story or sheet ended since the PO's last message (applied by
+    `end_watched` once the message is read), and the stories and sheets still open to watch next time."""
     entries = state.get("entries", [])
     stories = watched_after(state.get("stories_waiting", []), entries, turn)[-WATCHED_MAX:]
     sheets = sheets_watched_after(state.get("sheets_waiting", []), entries, turn)[-WATCHED_MAX:]
@@ -71,13 +73,19 @@ async def watch(
         sheets=[s for s in sheets if s in cards and outcomes[s] == "open"],
     )
     ended = story_end(list(cards), outcomes, sheets=sheets) if focus.skill == STORY_SKILL else None
-    if ended is None:
-        return focus, [], still_open
-    event, row = ended
-    left, change = end_skill(focus, event, await _end_ref(ctx, cards[row], row, is_sheet=row in sheets))
-    if change is None:  # pinned: the PO stays in the skill
-        return focus, [], still_open
-    return left, [await tell_skill(ctx, turn, change)], still_open
+    return (None if ended is None else ended[0]), still_open
+
+
+async def end_watched(
+    ctx: AssistantContext, focus: Focus, event: EndEvent | None, named: Collection[str], turn: int
+) -> tuple[Focus, list[dict[str, Any]]]:
+    """The focus once the watched end applies, and the thread's entry for it (a `skill` event, no line): none
+    when nothing ended, or when the PO's message names an object the skill acts on (`named`: their types;
+    `switch.end_skill`), so « story REQ-295 » stays in « Rédiger les stories »."""
+    if event is None:
+        return focus, []
+    left, change = end_skill(focus, event, named)
+    return (focus, []) if change is None else (left, [await tell_skill(ctx, turn, change)])
 
 
 async def _sheet_cards(ctx: AssistantContext, sheets: list[int]) -> dict[int, Card | None]:
@@ -86,33 +94,15 @@ async def _sheet_cards(ctx: AssistantContext, sheets: list[int]) -> dict[int, Ca
     return {} if port is None else {sheet: await port.card(sheet) for sheet in sheets}
 
 
-async def _end_ref(ctx: AssistantContext, card: Card | None, row: int, *, is_sheet: bool) -> str | None:
-    """The key an end names: the Plane item it was sent as (« CAD-4 »), once the backlog snapshot holds it;
-    otherwise a story's own key, or a sheet's bug request (its key, ADR-123 (7)); None for a deleted sheet."""
-    sent = await _sent_as(ctx, card.plane_issue_id) if card is not None and card.status == "pushed" else None
-    if sent is not None:
-        return sent
-    if not is_sheet:
-        return str(ObjectRef("story", row))
-    return None if card is None else str(ObjectRef("request", card.request_id))
-
-
-async def _sent_as(ctx: AssistantContext, item_id: str | None) -> str | None:
-    """A sent story's Plane key (« CAD-4 »), from the backlog snapshot; None when it does not hold it yet."""
-    if item_id is None:
-        return None
-    return (await ctx.tools.data.work_item_refs([item_id])).get(item_id)
-
-
 async def take_offer(ctx: AssistantContext, state: AssistantState) -> AssistantState | None:
-    """Code's own `draft_story` call on the request the PO's « oui » confirmed, with the story skill loaded
-    (its entry line on the request; a pinned skill stays, René says so); None when no offer was confirmed,
-    or when the turn's skill (pinned elsewhere) does not bind `draft_story`: then René answers as usual."""
+    """Code's own `draft_story` call on the request the PO's « oui » confirmed, with the story skill loaded;
+    None when no offer was confirmed, or when the turn's skill does not bind `draft_story`: then René answers
+    as usual."""
     request = state.get("confirmed_draft")
     if request is None:
         return None
     key = str(ObjectRef("request", request))
-    focus, change = load_skill(focus_of(state), skill_named(STORY_SKILL), subject=key)
+    focus, change = load_skill(focus_of(state), skill_named(STORY_SKILL))
     skill = active_skill({"focus": focus.to_state()}, ctx.toolset)
     if DRAFT_TOOL not in bound_tools(ctx.toolset, ctx.writes, skill, "reads+writes"):
         return None

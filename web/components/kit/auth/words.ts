@@ -12,6 +12,8 @@ export type SignInWords = {
   showLabel: string;
   hideLabel: string;
   forgot: string;
+  /** What « forgot » says when the host gives no link: one line in the live line, no flow, no e-mail. */
+  forgotLine: string;
   submit: string;
   submitting: string;
   /** After a refused try: the credentials did not match (which one is never said). */
@@ -33,6 +35,7 @@ export const SIGN_IN_WORDS_EN: SignInWords = {
   showLabel: "Show the password",
   hideLabel: "Hide the password",
   forgot: "Forgot password?",
+  forgotLine: "Ask your administrator for a new password.",
   submit: "Sign in",
   submitting: "Signing in…",
   invalid: "Wrong username or password.",

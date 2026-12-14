@@ -158,6 +158,15 @@ class AssistantState(TypedDict, total=False):
     activity_mark: int | None
     activity_from: int | None
     activity_block: str
+    # René logic 1 (owner, 2026-12-12): the thread's proposals already decided at the PO's last message, kept
+    # across turns (`proposals.Standing.known`); this turn, the cards the PO decided since
+    # (`Standing.decided`, ids, oldest first): what an acknowledgment confirms (`noted`, set by
+    # `read_intent`, read by `answer`).
+    proposals_decided: list[int]
+    decided_since: list[int]
+    decided_cards: list[str]  # the same cards as the intent reader reads them (`proposals.decided_cards`)
+    noted: list[int] | None
+    undone_since: list[int]  # the change-log entries undone since the PO's last message (`Awareness.undone`)
 
 
 Event = dict[str, Any]  # one live event the PO's chat receives (JSON)
@@ -217,6 +226,10 @@ class AssistantContext:
     # Tokens per call and block (ADR-061); the API sets the settings' window, and each turn fits its calls in
     # the window of the model that answers it (`ContextBudget.for_model`, in `run_turn`).
     budget: ContextBudget = field(default_factory=ContextBudget)
+    # The signed-in PO's display name (the gate's `Remote-Name`, owner report R13), said in the instructions;
+    # set by `run_turn` only when the turn runs on a self-hosted model: never sent to a cloud provider (rule
+    # 12, the owner's word). None: no name said (« la PO »).
+    po_name: str | None = None
 
 
 Context = Runtime[AssistantContext]  # what every node receives beside the state

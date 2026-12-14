@@ -6,6 +6,7 @@ service over `MemoryChunkQueries`."""
 
 import json
 import re
+from collections import Counter
 from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
@@ -31,14 +32,20 @@ from app.analysis.reading.store import (
 )
 from app.analysis.requests.evidence import EvidenceRow, PlacedNeed, derived_evidence
 from app.analysis.requests.match import BacklogItem, BacklogMatch, BacklogUnavailable
-from app.analysis.requests.model import OpenNeed, WrittenRequest, unit_mean
-from app.analysis.requests.store import SavedRequest, parse_saved_key, placed_needs
+from app.analysis.requests.model import NeedInPlace, OpenNeed, WrittenRequest, unit_mean
+from app.analysis.requests.store import (
+    SavedRequest,
+    given_needs,
+    kept_statement,
+    parse_saved_key,
+    placed_needs,
+)
 from app.analysis.themes.members import Member, member_changes
 from app.analysis.themes.model import NeedQuote, ThemeGroup, ThemeName, UnthemedRequest, nearest_quotes
 from app.core.embeddings import Embedder, FakeEmbedder, Vector
 from app.core.llm import LLMRouter
 from app.core.settings import Settings
-from app.domain.vocabulary import Channel
+from app.domain.vocabulary import Channel, Resolution
 from app.retrieval.chunking import Chunk
 from app.retrieval.knowledge_search import KnowledgeSearch
 from app.retrieval.memory_index import MemoryChunkQueries
@@ -89,6 +96,7 @@ class MemoryReadingStore:
     needs: list[StoredNeed] = field(default_factory=list)
     saves: list[int] = field(default_factory=list)  # readings written per `save_readings` call
     frozen: set[int] = field(default_factory=set)  # feedback whose reading is the PO's: never returned
+    out: set[int] = field(default_factory=set)  # feedback « hors analyse »: never read nor grounded
 
     @classmethod
     def of(cls, *texts: str | tuple[str, Channel, str]) -> "MemoryReadingStore":
@@ -106,7 +114,7 @@ class MemoryReadingStore:
         return [
             r.item
             for i, r in sorted(self.rows.items())
-            if (again or not r.read) and (not ids or i in set(ids)) and i not in self.frozen
+            if (again or not r.read) and (not ids or i in set(ids)) and i not in self.frozen | self.out
         ]
 
     async def unembedded(self) -> Texts:
@@ -346,7 +354,7 @@ class MemoryGroundingStore:
     async def ungrounded(self, ids: Collection[int] = (), *, again: bool = False) -> list[FeedbackToGround]:
         out = []
         for fid, row in sorted(self.readings.rows.items()):
-            if ids and fid not in set(ids):
+            if (ids and fid not in set(ids)) or fid in self.readings.out:
                 continue
             needs = [
                 n
@@ -446,12 +454,20 @@ class StoredRequest:
 class MemoryRequestStore:
     """`RequestStore`'s contract in memory: needs and requests, `request_id` set on save, evidence derived
     from the needs. `unrequestable`: need ids whose grounding resolution asks for nothing (or none yet);
-    `excluded`: those the PO set aside (« Pas une demande », ADR-065), never open again."""
+    `excluded`: those the PO set aside (« Pas une demande », ADR-065), never open again; `later`: those set
+    aside « Plus tard » (layer 4a), not placed by a run; `out`: feedback « hors analyse », whose needs are
+    never open. `before_save`: what the PO does while a run works, applied when its save starts (the SQL store
+    re-checks the needs it was given then)."""
 
     needs: list[OpenNeed] = field(default_factory=list)
     rows: list[StoredRequest] = field(default_factory=list)
     unrequestable: set[int] = field(default_factory=set)
     excluded: set[int] = field(default_factory=set)
+    later: set[int] = field(default_factory=set)
+    out: set[int] = field(default_factory=set)  # feedback ids « hors analyse »: their needs are never open
+    # need id → what the documentation says of it (`exists`, `shipped`): read with `include_answered`
+    answered: dict[int, Resolution] = field(default_factory=dict)
+    before_save: Callable[["MemoryRequestStore"], None] | None = None
     evidence: list[EvidenceRow] = field(default_factory=list)
     saves: int = 0
     serial: int = 0  # the last request id given
@@ -468,20 +484,48 @@ class MemoryRequestStore:
         return next(r for r in self.rows if r.id == request_id)
 
     async def open_needs(
-        self, ids: Collection[int] = (), *, feedback_ids: Collection[int] = ()
+        self,
+        ids: Collection[int] = (),
+        *,
+        feedback_ids: Collection[int] = (),
+        include_later: bool = False,
+        include_answered: bool = False,
     ) -> list[OpenNeed]:
+        answered = self.answered if include_answered else {}
         return sorted(
             (
-                n
+                replace(n, resolution=answered[n.id]) if n.id in answered else n
                 for n in self.needs
                 if n.request_id is None
-                and n.id not in self.unrequestable
+                and (n.id not in self.unrequestable or n.id in answered)
                 and n.id not in self.excluded
+                and n.feedback_id not in self.out
+                and (include_later or n.id not in self.later)
                 and (not ids or n.id in set(ids))
                 and (not feedback_ids or n.feedback_id in set(feedback_ids))
             ),
             key=lambda n: n.id,
         )
+
+    async def needs_in_place(self, feedback_id: int) -> list[NeedInPlace]:
+        held = Counter(n.request_id for n in self.needs if n.request_id is not None)
+        return [
+            NeedInPlace(
+                id=n.id,
+                feedback_id=n.feedback_id,
+                position=n.position,
+                kind=n.kind,
+                statement=n.statement,
+                vector=n.vector,
+                suspicious=n.suspicious,
+                request_id=n.request_id,
+                resolution=self.answered.get(n.id, n.resolution),
+                aside="excluded" if n.id in self.excluded else "later" if n.id in self.later else None,
+                alone=n.request_id is not None and held[n.request_id] == 1,
+            )
+            for n in sorted(self.needs, key=lambda n: (n.position, n.id))
+            if n.feedback_id == feedback_id
+        ]
 
     async def saved_requests(self) -> list[SavedRequest]:
         saved = []
@@ -492,6 +536,10 @@ class MemoryRequestStore:
                 for n in sorted(mine, key=lambda n: (n.feedback_id, n.position))
                 if not n.suspicious
             }
+            said: list[str] = []
+            for n in sorted(mine, key=lambda n: (n.feedback_id, n.position)):
+                if not n.suspicious:
+                    kept_statement(said, n.statement)
             saved.append(
                 SavedRequest(
                     row.id,
@@ -501,6 +549,7 @@ class MemoryRequestStore:
                     tuple(n.vector for n in mine),
                     row.match is not None,
                     tuple(voices.values()),
+                    tuple(said),
                 )
             )
         return saved
@@ -511,11 +560,28 @@ class MemoryRequestStore:
         joins: Mapping[int, Sequence[int]],
         matches: Mapping[str, BacklogMatch],
         run_id: int,
-    ) -> list[int]:
+    ) -> list[int | None]:
         self.saves += 1
-        ids: list[int] = []
+        if self.before_save is not None:
+            self.before_save(self)
+        given = given_needs(new, joins)
+        still_open = {
+            n.id
+            for n in self.needs
+            if n.id in given
+            and n.request_id is None
+            and n.id not in self.excluded | self.later
+            and n.feedback_id not in self.out
+        }
+        ids: list[int | None] = []
+        shrunk: list[int] = []
         for request in new:
+            if not any(n in still_open for n in request.need_ids):
+                ids.append(None)
+                continue
             ids.append(self.next_id())
+            if not set(request.need_ids) <= still_open:
+                shrunk.append(self.serial)
             self.rows.append(
                 StoredRequest(
                     ids[-1],
@@ -528,7 +594,7 @@ class MemoryRequestStore:
                     request.recovered,
                 )
             )
-        placed = placed_needs(new, ids, joins)
+        placed = placed_needs(new, ids, joins, still_open)
         owner = {n: r for r, need_ids in placed.items() for n in need_ids}
         self.needs = [
             replace(n, request_id=owner[n.id]) if n.id in owner and n.request_id is None else n
@@ -537,7 +603,7 @@ class MemoryRequestStore:
         for key, match in matches.items():
             if (request_id := parse_saved_key(key)) is not None and self.row(request_id).match is None:
                 self.row(request_id).match = match
-        for request_id in joins:
+        for request_id in [*joins, *shrunk]:
             self.row(request_id).centroid = unit_mean(
                 [n.vector for n in self.needs if n.request_id == request_id]
             )

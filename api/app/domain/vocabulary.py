@@ -32,7 +32,8 @@ Resolution = Literal["exists", "known_limit", "shipped", "defect", "new"]
 # - `edit_need`, `split_need`, `merge_needs`, `add_need`, `delete_need`: the PO corrects René's reading (LN,
 #   ADR-118);
 # - `bug_status`, `bug_severity`, `reclassify`: a bug's status, the PO's severity, « ce n'est pas un bug »
-#   (LB, ADR-119).
+#   (LB, ADR-119);
+# - `judge_need`: the PO's verdict on a need over grounding's (the two-step analysis, ADR-127; 0039).
 # Every name fits the column's 12 characters (`change_log.operation`, `change_proposal.operation`).
 ChangeOperation = Literal[
     "rename",
@@ -57,6 +58,7 @@ ChangeOperation = Literal[
     "bug_status",
     "bug_severity",
     "reclassify",
+    "judge_need",
 ]
 # A proposal waits for the PO, then is applied, rejected, or stale (its target changed since it was proposed);
 # or done (rev 2, layer 2, ADR-117 (5)): the PO made that very change on a page meanwhile, so the card closes
@@ -67,6 +69,9 @@ ProposalStatus = Literal["waiting", "applied", "rejected", "stale", "done", "rep
 # Who made a change, and through what: the PO (on a screen, or by accepting René's proposal in the chat), René
 # (never alone: always a proposal the PO accepted), or the automated pipeline (a run).
 ChangeActor = Literal["po", "rene", "pipeline"]
+# Who wrote the words shown (a title, a label, a need's statement), derived from the change log
+# (`changes/written_by.py`); None beside it: the analysis's own words.
+WrittenBy = Literal["rene", "po"]
 ChangeVia = Literal["chat", "screen", "run"]
 BenchMode = Literal["alone", "conversation"]
 BenchStatus = Literal["running", "done", "failed", "stopped"]
@@ -80,7 +85,7 @@ ActivityType = Literal[
     "change.applied",
     "change.undone",
     "story.drafted",
-    "story.rejected",
+    "story.rejected",  # before 0038 (ADR-127): read on old rows, no longer written
     "story.approved",
     "story.pushed",
     "backlog.changed",
@@ -105,6 +110,9 @@ ActivityType = Literal[
     "story.restored",
     "provider.deleted",  # a console provider deleted with its models and its key (the providers seal pass)
     "model.deleted",  # a model removed from the catalog (the providers seal pass)
+    # ADR-127 (0038): a story set aside (« Laisser de côté », was `story.rejected`), and taken back.
+    "story.set_aside",
+    "story.taken_back",
 ]
 ActivityActor = Literal["po", "rene", "pipeline", "system"]
 
@@ -123,12 +131,21 @@ NeedStatus = Literal["open", "placed", "later", "excluded"]
 # What the PO chooses for a need set aside, at the click, never the model (ADR-113 §8, ADR-117): when she
 # takes it out of its request (`release`) or deletes the request it was in (`delete`'s choice).
 NeedAside = Literal["later", "excluded"]
+# Why René kept a need « plus tard » himself (the two-step analysis, ADR-127): no saved request is close
+# and he wrote none for it (`no_request`), or its feedback is flagged (`flagged`: rule 11, no model writes
+# from its words). A need the PO set aside has no why: their choice is the reason. Kept in the change log
+# (`release`'s entry), never a column.
+AsideWhy = Literal["no_request", "flagged"]
 # Where a feedback stands in the analysis (L4.2, ADR-113), derived by one function from its needs' statuses
 # and its own « hors analyse » fact, never stored: `new` (« nouveau »: never read, or no need decided yet),
 # `partial` (« partiel »: a need « plus tard », the others decided), `analysed` (« analysé »: every need
 # decided, « sans suite » included, or nothing to decide), `excluded` (« hors analyse »: the PO took the
 # whole feedback out, `feedback.excluded_at`, distinct from `reading_frozen_at`).
 FeedbackStatus = Literal["new", "partial", "analysed", "excluded"]
+# The same state as the Flux inbox filters it (René's marks R0, R1, R2, R3, R4): `new` split in two, `unread`
+# (never read) and `pending` (read, a need still to decide). Derived like the status
+# (`states.analysis_state`), and its SQL twin (`facts.analysis_condition`) filters and counts it.
+AnalysisState = Literal["unread", "pending", "partial", "analysed", "excluded"]
 # Code's triage of a bug (ADR-042, `prioritization/rules/triage.py`) and, since rev 2, the PO's override
 # beside it (LB, ADR-119). Stored: `request.po_severity`.
 Severity = Literal["S1", "S2", "S3"]
@@ -142,19 +159,27 @@ BugLife = Literal["sent", "fixed", "reopened"]
 # What a `story` row holds (LB.8, ADR-119): a user story, or a bug sheet drafted on the story graph's pattern
 # (same review, same send behind the PO's `interrupt()`). Stored: `story.kind`.
 StoryKind = Literal["story", "bug"]
-# A story's place in its graph (T6.4). A soft delete (L5, ADR-114) is not a status: `story.deleted_at`, set on
-# a draft or a rejected story only, so « Annuler » gives it back as it was.
-StoryStatus = Literal["draft", "approved", "pushed", "rejected"]
+# A story's place in its graph (T6.4). `set_aside`: « Laisser de côté » (ADR-127, 0038; `rejected` before),
+# kept and editable, taken back with « Reprendre ». A soft delete (L5, ADR-114) is not a status:
+# `story.deleted_at`, set on a draft or a set-aside story only, so « Annuler » gives it back as it was.
+StoryStatus = Literal["draft", "approved", "pushed", "set_aside"]
+# The run work log (R7, ADR-126, `run_work`): the object a graph step works on, and where that work stands.
+# `bug`: a bug sheet (a `story` row of kind `bug`); a bug request is a `request`.
+WorkKind = Literal["feedback", "need", "request", "theme", "story", "bug"]
+WorkPhase = Literal["start", "end", "fail"]
 
 NEED_ORIGINS: tuple[NeedOrigin, ...] = get_args(NeedOrigin)
 NEED_STATUSES: tuple[NeedStatus, ...] = get_args(NeedStatus)
 NEED_ASIDES: tuple[NeedAside, ...] = get_args(NeedAside)
 FEEDBACK_STATUSES: tuple[FeedbackStatus, ...] = get_args(FeedbackStatus)
+ANALYSIS_STATES: tuple[AnalysisState, ...] = get_args(AnalysisState)
 SEVERITIES: tuple[Severity, ...] = get_args(Severity)
 BUG_STATUSES: tuple[BugStatus, ...] = get_args(BugStatus)
 BUG_LIVES: tuple[BugLife, ...] = get_args(BugLife)
 STORY_KINDS: tuple[StoryKind, ...] = get_args(StoryKind)
 STORY_STATUSES: tuple[StoryStatus, ...] = get_args(StoryStatus)
+WORK_KINDS: tuple[WorkKind, ...] = get_args(WorkKind)
+WORK_PHASES: tuple[WorkPhase, ...] = get_args(WorkPhase)
 
 SEGMENTS: tuple[Segment, ...] = get_args(Segment)
 CHANNELS: tuple[Channel, ...] = get_args(Channel)
@@ -172,3 +197,6 @@ ACTIVITY_ACTORS: tuple[ActivityActor, ...] = get_args(ActivityActor)
 # The resolutions that make a need something to build or fix, so a request (`app/analysis/requests`): the
 # others are answered by the documentation (exists, shipped) and never reach the backlog.
 REQUESTABLE: frozenset[Resolution] = frozenset({"known_limit", "defect", "new"})
+# The resolutions the documentation answers: « déjà possible », « déjà livré » (the routes card, ADR-127).
+Documented = Literal["exists", "shipped"]
+DOCUMENTED: frozenset[Resolution] = frozenset(get_args(Documented))

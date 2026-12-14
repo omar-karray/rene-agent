@@ -9,6 +9,7 @@ import { ObjectKey } from "@/components/object-key";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { flux, PlaneUnavailableError, type BacklogItem, type StateGroup } from "@/lib/flux";
+import { formatKey } from "@/lib/keys";
 import { cn } from "@/lib/utils";
 import { ErrorNote } from "../_components/error-note";
 import { PanelLink } from "../_components/feedback-sheet";
@@ -229,7 +230,9 @@ function BacklogRow({
                     className="rounded underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/50"
                   >
                     <ObjectKey type="request" id={r.id} />{" "}
-                    <AiText lang="fr">{r.title}</AiText>
+                    <AiText lang="fr" live={{ target: formatKey("request", r.id) }}>
+                      {r.title}
+                    </AiText>
                   </PanelLink>
                   <span className="text-muted-foreground">
                     {[

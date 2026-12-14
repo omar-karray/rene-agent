@@ -15,18 +15,20 @@ Read-only: the page has no button that writes. A prompt changes in git, then `ma
 
 The page opens on a title "Prompts" and the text "Every prompt file, the graph and nodes that send it, the schema its answer fills, and its use from the call log. Click one for its text, its customer-text slots and its last calls." A line below reads "Read-only: a prompt changes in git (`api/app/prompts/`), then `make eval` (rule 6)."
 
-The list is split into groups, one table per group. A group is a graph (a LangGraph pipeline) listed in pipeline order, then two groups for prompts that belong to no graph.
+The list is split into groups, one table per group. A group is a graph (a LangGraph pipeline). The groups come in the order below: the pipeline graphs first, then the two groups for prompts that belong to no graph, then the groups of the two graphs the PO drives step by step.
 
 | Group | What it holds |
 |---|---|
 | `analyze` | The prompts of the analysis: reading feedback, judging needs, writing requests, matching to the backlog, naming themes. |
 | `prioritize` | The prompts that assess impact, propose MoSCoW and explain ranks. |
 | `story` | The prompts that draft, critique, revise and estimate a user story. |
-| `assistant` | The system prompt, the nudge and the answer prompt of René's chat. |
+| `assistant` | The prompts of René's chat: `read_intent` (the router that reads the PO's message when code's own rules do not), the system prompt, the nudge and the answer prompt. |
 | `seedgen` | The two prompts of the dataset generator (companies, feedback drafts). |
 | `questiongen` | The two prompts of the question-set generator (a question, a set title). |
 | `shared` | "Sent by the LLM client itself, in any node: the one retry of a structured call." |
 | `eval` | "Not used by the product: the free-agent baseline that make eval-baseline measures." |
+| `guided_analysis` | `explain_routes`: René's one sentence per need on a routes card of the guided analysis, saying why code chose that route. Code checks that every need is covered once and that no figure is invented, and never lets the sentence change a route. |
+| `bug_sheet` | `draft_bug_sheet`: a bug's sheet drafted from its needs (title, impact, steps each with a reporter's exact words, expected, actual, module). Code checks the quotes word for word and writes the severity, the accounts and the evidence. |
 
 Each table has six columns.
 
@@ -95,4 +97,4 @@ The counts are computed by the database, not by the model. The eval baseline run
 
 Related console pages: [Runs](/console/runs/) for the call log, [Utilities](/console/utilities/) for step evaluations.
 
-Source: `web/app/console/prompts/page.tsx`, `web/app/console/prompts/prompts-page.tsx`, `web/app/console/prompts/prompt-detail.tsx`, `web/app/console/_components/prompt-link.tsx`, `web/app/console/runs/calls-panel.tsx`, `api/app/console/prompts.py`, `api/app/console/prompt_usage.py`, `api/app/prompts/*.md`
+Source: `web/app/console/prompts/page.tsx`, `web/app/console/prompts/prompts-page.tsx`, `web/app/console/prompts/prompt-detail.tsx`, `web/app/console/_components/prompt-link.tsx`, `web/app/console/runs/calls-panel.tsx`, `api/app/console/prompts.py`, `api/app/console/prompt_usage.py`, `api/app/prompts/*.md` (among them `read_intent.md`, `explain_routes.md`, `draft_bug_sheet.md`)

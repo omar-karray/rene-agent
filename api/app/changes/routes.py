@@ -56,6 +56,7 @@ from app.changes.service import (
     UndoRefused,
 )
 from app.changes.store import SqlChangeStore
+from app.core.embeddings import get_embedder
 from app.db.checkpointer import shared_checkpointer
 from app.db.session import get_sessionmaker
 from app.domain.changes import OperationRefused, Target, TargetKeyError, TargetNotFound, TitleRefused
@@ -65,7 +66,8 @@ router = APIRouter(tags=["changes"])
 
 
 def get_changes() -> Changes:
-    return Changes(SqlChangeStore(get_sessionmaker()))
+    """The change service on Postgres, embedding the needs a change rewords at the change (`vectors.py`)."""
+    return Changes(SqlChangeStore(get_sessionmaker()), embedder=get_embedder)
 
 
 Service = Annotated[Changes, Depends(get_changes)]
@@ -109,9 +111,17 @@ async def preview(body: OperationBody, changes: Service) -> Preview:
 
 
 @router.post("/changes", status_code=201)
-async def apply(body: OperationBody, changes: Service) -> ChangeView:
-    """The PO's confirmed operation: applied at once, logged, undoable."""
+async def apply(
+    body: OperationBody,
+    changes: Service,
+    thread_id: Annotated[str | None, Query(pattern=r"^chat-[0-9a-f]{32}$")] = None,
+) -> ChangeView:
+    """The PO's confirmed operation: applied at once, logged, undoable. `thread_id`: made from a card of that
+    conversation (the two-step analysis's needs card, ADR-127): logged via the chat and in that thread, so
+    the thread tells it once (its `note`), never again as « Pendant ce temps »."""
     try:
+        if thread_id is not None:
+            return await changes.apply_now(body, via="chat", thread_id=thread_id)
         return await changes.apply_now(body)
     except NotBuilt as e:
         raise HTTPException(status_code=501, detail=str(e)) from e

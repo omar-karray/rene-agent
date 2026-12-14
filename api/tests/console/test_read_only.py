@@ -49,7 +49,6 @@ OPEN: dict[tuple[str, str], str] = {
     ("DELETE", "/assistant/threads/{thread_id}"): "chat",
     ("PUT", "/assistant/threads/{thread_id}/focus"): "chat",
     ("POST", "/assistant/threads/{thread_id}/skill"): "chat",
-    ("PATCH", "/assistant/threads/{thread_id}/skill"): "chat",
     ("DELETE", "/assistant/threads/{thread_id}/skill"): "chat",
     # ── The product's screens (the PO's own decisions): not restricted, the owner decides later (ADR-107).
     ("POST", "/analysis/guided/start"): "product: Flux's guided analysis",
@@ -58,10 +57,16 @@ OPEN: dict[tuple[str, str], str] = {
     # Flux's « Recevoir un retour client » (ADR-109): fictional data only, through the generator's own
     # functions (whose console routes stay an admin's); one flow at a time for the whole API.
     ("POST", "/flux/sample"): (
-        "product: one fictional feedback for the PO to analyse with René; one at a time"
+        "product: one fictional feedback written by the generator, for testing René; one at a time"
     ),
-    ("POST", "/flux/sample/send"): "product: the PO's reviewed fictional feedback, sent; one at a time",
+    ("POST", "/flux/sample/write"): "product: the tester's own fictional feedback, no model; one at a time",
+    ("POST", "/flux/sample/send"): (
+        "product: the reviewed fictional feedback, sent; then left unread or analysed (the analysis "
+        "starter's own refusals); one at a time"
+    ),
     ("DELETE", "/flux/sample"): "product: the PO's fictional feedback discarded, nothing sent",
+    # Flux as the PO's inbox: a person marks what they opened, for themself only (`feedback_seen`)
+    ("PUT", "/feed/seen"): "product: the reader's own « ouvert » marks, no change to the analysis",
     ("POST", "/changes"): "product: a PO's change",
     ("POST", "/changes/preview"): "product: a change previewed, nothing written",
     ("POST", "/changes/{entry_id}/undo"): "product: a PO's undo",
@@ -83,7 +88,7 @@ OPEN: dict[tuple[str, str], str] = {
     ("POST", "/bugs/sheets"): "product: a bug's sheet drafted",
     ("POST", "/bugs/sheets/{sheet_id}/resume"): "product: the PO's review of a sheet (the interrupt, rule 4)",
     ("POST", "/bugs/sheets/{sheet_id}/send"): "product: a failed send to Plane, sent again",
-    ("DELETE", "/bugs/sheets/{sheet_id}"): "product: the PO deletes a draft or a rejected sheet (soft)",
+    ("DELETE", "/bugs/sheets/{sheet_id}"): "product: the PO deletes a draft or a set-aside sheet (soft)",
     ("POST", "/bugs/sheets/{sheet_id}/restore"): "product: the delete's undo",
 }
 

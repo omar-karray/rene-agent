@@ -58,6 +58,15 @@ export function roleOf(groups: readonly string[]): Role {
   return "member";
 }
 
+/**
+ * Whether the person is an admin, as the API's `roles.is_admin` says: in the `admins` group, or the local session of
+ * an ungated stack (`AUTH_GATE=off`: no sign-in, every right). The developer's tools in the product (the activity
+ * window) show for an admin alone; a reviewer, a member or an anonymous request behind the gate never sees them.
+ */
+export function isAdmin(account: Pick<Account, "groups" | "gated" | "canAct">): boolean {
+  return roleOf(account.groups) === "admin" || (!account.gated && account.canAct);
+}
+
 /** A console action's hover text: its own title when the account may act, else why it is greyed. */
 export function actionTitle(canAct: boolean, title?: string): string | undefined {
   return canAct ? title : READ_ONLY_TITLE;

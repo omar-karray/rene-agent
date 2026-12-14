@@ -29,6 +29,7 @@ from app.connectors.plane import PlaneClient
 from app.core.storage import Storage
 from app.prioritization import context as prioritization_context
 from app.prioritization import views as prioritization_views
+from app.prioritization.bug_states import SqlBugStates
 from app.prioritization.evidence import store as evidence_store
 from app.prioritization.judging import store as judgment_store
 from app.prioritization.overrides import store as override_store
@@ -53,7 +54,7 @@ V1_STORY_OUTCOME = {
     "run_id": "int",
     "story_id": "int",
     "thread_id": "str",
-    "status": "Literal['draft', 'approved', 'pushed', 'rejected']",
+    "status": "Literal['draft', 'approved', 'pushed', 'set_aside']",  # ADR-127 (0038), was `rejected`
     "waiting": "bool",
     "story": "UserStory",
     "invest": "Optional[InvestVerdict]",
@@ -71,7 +72,7 @@ V1_STORY_ROW = {
     "request_id": "int",
     "thread_id": "str",
     "title": "str",
-    "status": "Literal['draft', 'approved', 'pushed', 'rejected']",
+    "status": "Literal['draft', 'approved', 'pushed', 'set_aside']",  # ADR-127 (0038), was `rejected`
     "points": "Optional[int]",
     "invest_passed": "Optional[bool]",
     "plane_issue_id": "Optional[str]",
@@ -119,7 +120,7 @@ def test_story_outcome_and_story_row_keep_v1s_fields() -> None:
 
 
 def test_status_and_the_errors_rene_catches_keep_v1s_shapes() -> None:
-    assert get_args(stories_store.Status) == ("draft", "approved", "pushed", "rejected")
+    assert get_args(stories_store.Status) == ("draft", "approved", "pushed", "set_aside")  # ADR-127
     assert issubclass(stories_store.RequestNotFound, LookupError)
     assert issubclass(stories_store.NotAStory, ValueError)
 
@@ -248,6 +249,8 @@ PROTOCOLS: list[tuple[type, type, type]] = [
         prioritization_fakes.MemoryBugDecisions,
         SqlBugDecisions,
     ),
+    # Rev 2, Priorisation's bugs view: each bug's status and sheet (`app/prioritization/bug_states.py`).
+    (prioritization_context.BugStateReader, prioritization_fakes.MemoryBugStates, SqlBugStates),
 ]
 
 

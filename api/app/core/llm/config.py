@@ -8,7 +8,7 @@ Providers
 - `mistral`: cloud API. A cloud client cannot be built without a redactor (hard rule 12, `client.py`).
 
 Two scopes (TC.30): the product (René's chat, the analysis, prioritization and story graphs) runs on the
-product's models (`MISTRAL_MODELS`); the lab (the generators, the question workbench) may also use the lab's
+product's models (`MISTRAL_MODELS`); the lab (the generators, the bench) may also use the lab's
 (`MISTRAL_LAB_MODELS`), models tried there and kept out of the product.
 
 Spike S3 findings encoded here: an output-token cap against degenerate loops and a 3 s connect timeout (an
@@ -74,7 +74,7 @@ MODELS_KEY: dict[str, str] = {"local": "LOCAL_LLM_MODEL", "mistral": "MISTRAL_MO
 LAB_MODELS_KEY = "MISTRAL_LAB_MODELS"
 
 # Who a job is for (TC.30): `product`, René's chat and the analysis, prioritization and story graphs, on the
-# product's models; `lab`, the generators and the question workbench, which may also use the lab's.
+# product's models; `lab`, the generators and the bench, which may also use the lab's.
 Scope = Literal["product", "lab"]
 
 

@@ -8,6 +8,8 @@
                            │                     the guided session, as `/analyser FB-412` does (rev 2 L6.2)
                            ├─ tools ─ agent …    a question about the ranking or the bugs' triage: code reads
                            │                     that list first (a prefetch), then the agent loop
+                           ├─ answer             « ok », « merci » right after a card of this conversation was
+                           │                     decided: code confirms it from the change log (`noted`)
                            └─ agent ⇄ tools …    a change to propose, a question, or a read that does not hold
 
 A router step, not a second agent: one read (`app/assistant/intent.py`: code's rules first, else one
@@ -34,13 +36,18 @@ read recorded with why (`fallback`).
 **The read also loads a skill** (rev 2 L6.2, `skills/switch.py`): a change's read names its action
 (`actions.py`, a closed list), which code keeps only when the objects the PO named or pointed at fit it
 (`actions.fit_action`, else `unclear`; the kept one is what the turn records). When the read holds, the
-one skill that declares that action (`Skill.loads_on`) loads for this turn and the next ones, and René says
-so (« Je passe en mode Analyse. », a `skill` event, code's line). A pinned skill stays: no switch, René says
-he stays, and the turn runs in it with the base proposals (L6.4). `unclear`, a question, a read that does not
-hold: nothing loads. **An analysis opens itself**: once « Analyser les retours » is the turn's skill (loaded
-now or already active), an `analyse` or `reanalyse` read hands the turn to `guide` with the session opened
-on the feedback named (`moves.open_step`), as `/analyser FB-412` would: the route is `guided`, no model
-writes the answer.
+one skill that declares that action (`Skill.loads_on`) loads for this turn and the next ones: a `skill`
+event the composer's chip follows, no line in the thread (ADR-127 (1)). `unclear`, a question, a read that
+does not hold: nothing loads. **An analysis opens itself**: once « Analyser les retours » is the turn's skill
+(loaded now or already active), an `analyse` or `reanalyse` read hands the turn to `guide` with the session
+opened on the feedback named (`moves.open_step`), as `/analyser FB-412` would: the route is `guided`, no
+model writes the answer.
+
+**An acknowledgment confirms by code** (René logic 1, the owner's pick 4, 2026-12-12): the read sees the
+cards of this conversation the PO decided since their last message (`Asked.decided`, by key and outcome,
+from `prepare`'s `decided_cards`). When it reads `acknowledge` and holds, and such a card exists, the route
+is `noted`: no tool, no model, `answer` writes code's one line (`proposals.noted_line`). With no card
+decided, an acknowledgment goes to the agent loop with the read tools, as a question does.
 
 Not read, the turn goes straight to the agent loop, as before TC.36: the router off
 (`AssistantContext.intent`, `ASSISTANT_INTENT`), a set it does not serve (v1: no `simulate_ranking`), or
@@ -64,7 +71,7 @@ from app.assistant.graph.hints import WHAT_IF_NOTE
 from app.assistant.graph.state import PAGE_LABEL, AssistantContext, AssistantState, Context, PageContext
 from app.assistant.graph.story_turn import take_offer
 from app.assistant.guided.moves import SKILL as GUIDED_SKILL
-from app.assistant.guided.moves import Step, open_step
+from app.assistant.guided.moves import Step, on_subject, open_step
 from app.assistant.intent import (
     Asked,
     Reading,
@@ -89,9 +96,13 @@ from app.assistant.views import intent_report, log_budget
 INTENT_SETS = frozenset({"v2"})  # the tool sets the router serves: its paths call v2's tools
 
 # The write tools bound this turn are written in by code (`change_note`): the proposals grow with the tools.
+# René logic 1 (thread 30b9bd48): « tu peux proposer un nom plus descriptif ? » was read as a change, yet the
+# agent only read the theme and René asked « souhaitez-vous que je propose … ? »: nothing told him the words
+# were his to write. The card is the confirmation: he calls the tool in this message.
 CHANGE_NOTE = (
-    "message de la PO : une demande de changement ; propose-le avec l'outil qui convient ({outils}) : rien "
-    "ne change sans sa décision"
+    "message de la PO : une demande de changement ; propose-le dans ce message avec l'outil qui convient "
+    "({outils}), même si elle ne donne pas les mots (un titre : écris-le d'après les données de l'objet) : "
+    "la carte est la confirmation, ne lui demande pas avant ; rien ne change sans sa décision"
 )
 CHANGE_OFF_NOTE = (
     "message de la PO : une demande de changement ; René ne propose aucun changement ici (les propositions "
@@ -149,7 +160,7 @@ def asked_of(state: AssistantState) -> tuple[Asked, list[int]]:
     named = [ref_of(r) for r in state.get("named", [])]
     subject = focus_of(state).primary
     designated = list(dict.fromkeys([*named, *([subject] if subject is not None else [])]))
-    asked = Asked(state["question"], _before(state), screen, designated)
+    asked = Asked(state["question"], _before(state), screen, designated, state.get("decided_cards", []))
     allowed = [*asked.requests(), *([int(selected.id)] if selected and selected.type == "request" else [])]
     return asked, allowed
 
@@ -205,9 +216,9 @@ async def read_intent(state: AssistantState, runtime: Context) -> AssistantState
         reading = await read_by_model(ctx.router, asked)
     named = [ref_of(r) for r in state.get("named", [])]
     reading = _kept(reading, named)
-    focus, change = load_skill(focus_of(state), _to_load(reading, named), subject=_subject(named))
+    focus, change = load_skill(focus_of(state), _to_load(reading, named, active_skill(state, ctx.toolset)))
     skill = active_skill({"focus": focus.to_state()}, ctx.toolset)
-    opened = _opened(reading, skill, named)
+    opened = _opened(reading, skill, named, focus.primary)
     # the tools this turn binds, by the read (`binding.SCOPE_BY_KIND`): code's paths call read tools only
     bound = bound_tools(
         ctx.toolset, ctx.writes, skill, scope_of(reading.kind, reading.source, reading.confidence)
@@ -221,6 +232,9 @@ async def read_intent(state: AssistantState, runtime: Context) -> AssistantState
         route, fallback = "agent", f"inside the skill {skill.name}"
     if opened is not None:  # an analysis asked in words: code opens the session, as its command does
         route, fallback = "guided", None
+    noted = _noted(reading, state)
+    if noted:  # « ok » after a decided card: code's confirmation, no tool (René logic 1)
+        route, fallback = "noted", None
     intent = intent_record(reading, route, fallback)
     await ctx.emit({"type": "intent", **intent})
     proposal = proposal_note(reading, ctx.toolset, bound, ctx.writes)
@@ -236,10 +250,12 @@ async def read_intent(state: AssistantState, runtime: Context) -> AssistantState
         **({"spent": [*state.get("spent", []), reading.tokens]} if reading.source == "model" else {}),
         **({"budget_log": [*state.get("budget_log", []), *reports]} if reports else {}),
     }
-    if change is not None:  # René's switch, or his stay in the pinned skill: said before his answer
+    if change is not None:  # René's switch: the chip follows it, no line (ADR-127 (1))
         out |= {"focus": focus.to_state(), "entries": [await tell_skill(ctx, state["turn"], change)]}
     if opened is not None:  # `guide` runs the step and answers, by code
         return {**out, "guided": opened.model_dump(mode="json"), "next": "guide"}
+    if noted:  # `answer` writes code's line from the change log
+        return {**out, "noted": noted, "next": "answer"}
     if route != "agent":  # code's call: `tools` runs it, then the answer is written
         return {**out, **_code_call(*code_call_args(route, reading, state["question"]))}
     listed = about_call(reading, bound) if skill is None else None
@@ -254,9 +270,17 @@ async def _loaded_context(
 ) -> tuple[list[str], Refs]:
     """The context of a skill code loaded this turn (`guide.skill_context`: the analysis's session), so René
     has it in this turn, as `prepare` gives it to a skill already active; nothing when no skill was loaded."""
-    if change is None or change.reason != "auto" or change.pinned:
+    if change is None or change.reason != "auto":
         return [], {}
     return await skill_context(ctx.guided, skill, ctx.cleanup)
+
+
+def _noted(reading: Reading, state: AssistantState) -> list[int]:
+    """The cards an acknowledgment confirms: those the PO decided since their last message, when the read is
+    `acknowledge` and holds; none otherwise (the agent loop answers)."""
+    if reading.kind != "acknowledge" or not reading.holds:
+        return []
+    return list(state.get("decided_since", []))
 
 
 def _kept(reading: Reading, named: Sequence[ObjectRef]) -> Reading:
@@ -267,31 +291,29 @@ def _kept(reading: Reading, named: Sequence[ObjectRef]) -> Reading:
     return replace(reading, action=fit_action(reading.action, [r.type for r in named]))
 
 
-def _to_load(reading: Reading, named: Sequence[ObjectRef]) -> Skill | None:
-    """The skill the read loads (`switch.skill_to_load`): by its action and whether it holds, and the types
-    of what the PO named or pointed at in the message."""
-    return skill_to_load(reading.action, reading.holds, [r.type for r in named], SKILLS.values())
+def _to_load(reading: Reading, named: Sequence[ObjectRef], active: Skill | None) -> Skill | None:
+    """The skill the read loads (`switch.skill_to_load`): by its action and whether it holds, the types of
+    what the PO named or pointed at in the message, and the skill already active (it stays when it makes the
+    change itself)."""
+    return skill_to_load(reading.action, reading.holds, [r.type for r in named], SKILLS.values(), active)
 
 
-def _subject(named: Sequence[ObjectRef]) -> str | None:
-    """What a skill's own entry line names (« Je passe en mode Story, pour REQ-12. »): the first object the PO
-    named or pointed at in the message; None when they named none (rev 2 layer 4b)."""
-    return str(named[0]) if named else None
-
-
-def _opened(reading: Reading, skill: Skill | None, named: Sequence[ObjectRef]) -> Step | None:
+def _opened(
+    reading: Reading, skill: Skill | None, named: Sequence[ObjectRef], subject: ObjectRef | None = None
+) -> Step | None:
     """The guided session's opening an analysis read asks (`analyse`, `reanalyse`) on the feedback named,
-    when « Analyser les retours » is the turn's skill and the read holds; None otherwise (pinned in another
-    skill: no switch, René answers in it). Rev 2 layer 4b: the backlog's guided cleanup a `cleanup` read asks
-    (« fais le ménage dans le backlog »), inside « Organiser les demandes », when the PO named no object: on
-    one theme or request, René tidies it with the skill's tools."""
+    when « Analyser les retours » is the turn's skill and the read holds; None otherwise. Rev 2 layer 4b: the
+    backlog's guided cleanup a `cleanup` read asks (« fais le ménage dans le backlog »), inside
+    « Organiser les demandes », when the PO named no object: on one theme or request, René tidies it with
+    the skill's tools."""
     if not reading.holds or skill is None:
         return None
     if reading.action == "cleanup" and skill.name == CLEANUP_SKILL:
         return None if named else cleanup_open()
     if reading.action not in GUIDED_ACTIONS or skill.name != GUIDED_SKILL:
         return None
-    return open_step([int(r.id) for r in named if r.type == "feedback"])
+    # no feedback named: the subject's, when it is one, first (René logic 2, `moves.on_subject`)
+    return on_subject(open_step([int(r.id) for r in named if r.type == "feedback"]), subject)
 
 
 def _code_call(name: str, args: dict[str, Any], *, prefetch: bool = False) -> AssistantState:

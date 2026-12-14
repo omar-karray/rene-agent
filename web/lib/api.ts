@@ -14,12 +14,24 @@ import type {
 } from "./changes";
 import { parseAccount, type Account } from "./account";
 import { leaveOnUnauthorized } from "./auth";
-import type { CardAnswer, GuidedStart, GuidedView } from "./guided";
+import type { FeedbackRoutes } from "./analysis-steps";
+import type { CardAnswer, GuidedStart, GuidedView, StageAnswer } from "./guided";
 import { formatKey } from "./keys";
 import { parseHealth, type HealthReport, type LlmHealth, type StorageBackend, type StorageHealth } from "./health";
 import type { PlanView, PreviewRequest, PreviewView, RationaleView } from "./plan";
-import type { SampleView } from "./sample";
-import type { SheetAction, SheetDeletion, SheetEdit, SheetOutcome, SheetView } from "./bugs";
+import {
+  previewQuery,
+  writeBody,
+  type After,
+  type GeneratorModel,
+  type SampleOptions,
+  type SamplePreview,
+  type SampleSettings,
+  type SampleView,
+  type WriteDraft,
+} from "./sample";
+import { parseSnapshot, type LiveWorkSnapshot, type WorkKind } from "./live-work";
+import type { SheetAction, SheetDeletion, SheetEdit, SheetListItem, SheetOutcome, SheetView } from "./bugs";
 import type {
   BatchReport,
   BatchRequest,
@@ -90,11 +102,6 @@ export function jsonBody(method: "POST" | "PATCH" | "PUT", body: unknown): Reque
   return { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
 }
 
-/** `?lens=…` when a lens is chosen: none is a plain count of accounts. */
-function lensQuery(lens: string | null): string {
-  return lens ? `?${new URLSearchParams({ lens })}` : "";
-}
-
 /** What a feedback list shows: a theme's members, or the ids an evidence list cites. */
 export type FeedbackFilter = { theme: number } | { ids: readonly number[] };
 const MAX_IDS = 50; // the API's bound
@@ -113,6 +120,14 @@ export const api = {
   health: async (): Promise<HealthReport> => parseHealth(await request<unknown>("/health", { dataStatuses: [503] })),
   /** Every provider's health and whether it can be chosen, and the defaults. */
   llmHealth: () => request<LlmHealth>("/health/llm"),
+  /** The run work log now (R7, ADR-126): the objects worked on, the last 30 s of results; one kind or object. */
+  liveWork: async (kind?: WorkKind, id?: number): Promise<LiveWorkSnapshot> => {
+    const query = new URLSearchParams();
+    if (kind !== undefined) query.set("kind", kind);
+    if (id !== undefined) query.set("id", String(id));
+    const search = query.size > 0 ? `?${query}` : "";
+    return parseSnapshot(await request<unknown>(`/live/work${search}`));
+  },
   /** Both storage backends and the active one. */
   storageHealth: () => request<StorageHealth>("/health/storage"),
   /** Switches the storage backend at runtime (demo fallback). */
@@ -143,8 +158,13 @@ export const api = {
   /**
    * The plan now (TV.1): the horizon, the capacity, the features in plan order with the cut line, the bug lane, what
    * is not ranked. Rebuilt by code from the stored judgments under a lens (none: a plain count); no model call.
+   * `horizonSprints`: a trial horizon (never saved), for the capacity meter of a what-if.
    */
-  plan: (lens: string | null) => request<PlanView>(`/prioritize${lensQuery(lens)}`),
+  plan: (lens: string | null, horizonSprints: number | null = null) => {
+    const params = new URLSearchParams(lens ? { lens } : {});
+    if (horizonSprints !== null) params.set("horizon_sprints", String(horizonSprints));
+    return request<PlanView>(`/prioritize${params.size > 0 ? `?${params}` : ""}`);
+  },
   /** What a what-if would move (Impact, Effort, MoSCoW of up to ten requests, a trial horizon): code, never saved. */
   previewPlan: (body: PreviewRequest) => request<PreviewView>("/prioritize/preview", jsonBody("POST", body)),
   /** René's explanation of one request's place, written now (one model call). */
@@ -166,14 +186,15 @@ export const api = {
     request<StoryListItem[]>(status ? `/stories?status=${status}` : "/stories"),
   story: (storyId: number) => request<StoryView>(`/stories/${storyId}`),
   /** The PO's decision; `story` (the edits) comes with `approve` only. Approve is the only path to Plane. */
-  resumeStory: (storyId: number, action: StoryAction, story?: UserStory) =>
-    request<StoryOutcome>(`/stories/${storyId}/resume`, jsonBody("POST", story ? { action, story } : { action })),
+  /** The PO's answer at the review; `approve` may carry their last words and points (ADR-127: the PO's points). */
+  resumeStory: (storyId: number, action: StoryAction, edits: { story?: UserStory; points?: number } = {}) =>
+    request<StoryOutcome>(`/stories/${storyId}/resume`, jsonBody("POST", { action, ...edits })),
   /**
    * René's card on a story, applied by the PO (rev 2 layer 4b, ADR-114): `edit` saves the words and waits at the review
    * again, nothing sent; 409 when the story no longer waits. The delete is soft, `restore` undoes it.
    */
-  editStory: (storyId: number, story: UserStory) =>
-    request<StoryOutcome>(`/stories/${storyId}/resume`, jsonBody("POST", { action: "edit", story })),
+  editStory: (storyId: number, edits: { story?: UserStory; points?: number }) =>
+    request<StoryOutcome>(`/stories/${storyId}/resume`, jsonBody("POST", { action: "edit", ...edits })),
   deleteStory: (storyId: number) => request<StoryDeletion>(`/stories/${storyId}`, { method: "DELETE" }),
   restoreStory: (storyId: number) => request<StoryDeletion>(`/stories/${storyId}/restore`, { method: "POST" }),
   /** « Réessayer l'envoi »: the failed push of an approved story, from the node that failed; 409 when none to retry. */
@@ -197,7 +218,9 @@ export const api = {
   /** What a merge, a move, « Pas une demande » or a placement would do now, or why it cannot; nothing is written. */
   previewChange: (args: OperationArgs) => request<Preview>("/changes/preview", jsonBody("POST", args)),
   /** The PO confirms it: applied at once, logged, undoable. 409 `{reason}` when it no longer applies. */
-  applyChange: (args: OperationArgs) => request<ChangeView>("/changes", jsonBody("POST", args)),
+  /** `threadId`: made from a card of that conversation (ADR-127): logged in its thread, told there once. */
+  applyChange: (args: OperationArgs, threadId?: string) =>
+    request<ChangeView>(threadId ? `/changes?${new URLSearchParams({ thread_id: threadId })}` : "/changes", jsonBody("POST", args)),
   /** What became of a request that no longer exists (`REQ-34`); 404 when the log says nothing of it. */
   changeFate: (target: string) => request<Fate>(`/changes/fate?${new URLSearchParams({ target })}`),
   /** « Annuler »: the entry's inverse, by code; 409 with the reason when it cannot be undone now. */
@@ -214,6 +237,8 @@ export const api = {
 
   /** « Analyser avec René » (P7): the session as the Flux panel shows it; no model call. */
   guided: () => request<GuidedView>("/analysis/guided"),
+  /** Code's route for each need of one feedback, wherever it is now (the panel's routes card; no model call). */
+  feedbackRoutes: (feedbackId: number) => request<FeedbackRoutes>(`/analysis/routes/${feedbackId}`),
   /**
    * A new session, run to its first proposal (synchronous: a few model calls): over the new feedback (`scope` `new`, the
    * default) or the partial ones (`partial`), or over the `named` feedback only, in that order (`again`: read again,
@@ -233,25 +258,43 @@ export const api = {
   decideGuided: (proposalId: number, answer: CardAnswer | { action: "skip" | "stop" }) =>
     request<GuidedView>("/analysis/guided/decision", jsonBody("POST", { proposal_id: proposalId, ...answer })),
   /** « Reprendre »: a paused session goes on where it stopped. */
+  /** The PO's answer to a step's card of the two-step analysis (ADR-127), from the feedback's panel. */
+  answerStage: (answer: StageAnswer) => request<GuidedView>("/analysis/guided/decision", jsonBody("POST", answer)),
   resumeGuided: () => request<GuidedView>("/analysis/guided/resume", { method: "POST" }),
 
   /** « Recevoir un retour client » (ADR-109): the flow, one at a time for the whole API; no model call. */
   sample: () => request<SampleView>("/flux/sample"),
-  /** The generator writes one feedback (another one from the review: « Régénérer »). 409 busy, 503 no cloud model. */
-  startSample: () => request<SampleView>("/flux/sample", { method: "POST" }),
-  /** « Valider et envoyer »: the PO's text, then the delivery and the read, in the background. 409, 422. */
-  sendSample: (text: string) => request<SampleView>("/flux/sample/send", jsonBody("POST", { text })),
+  /** The modal's options: the models offered (verified for JSON), today's default, a first draw, « Écrire »'s lists. */
+  sampleOptions: () => request<SampleOptions>("/flux/sample/options"),
+  /** « Tirer à nouveau »: other settings, drawn by code. */
+  drawSample: () => request<SampleSettings>("/flux/sample/draw"),
+  /** « Ce qui est envoyé au modèle »: the planned item and the prompt as the call sends it; no model call. 422, 503. */
+  previewSample: (settings: SampleSettings, model: GeneratorModel) =>
+    request<SamplePreview>(`/flux/sample/preview?${previewQuery(settings, model)}`),
+  /** « Générer » (« Régénérer » from the review): the generator writes it on the chosen model. 409 busy, 503 no model. */
+  startSample: (settings: SampleSettings, model: GeneratorModel) =>
+    request<SampleView>(
+      "/flux/sample",
+      jsonBody("POST", { settings, provider: model.provider, model: model.model }),
+    ),
+  /** « Écrire »: the tester's own feedback goes to the same review; no model. 409 busy, 422 refused. */
+  writeSample: (draft: WriteDraft) => request<SampleView>("/flux/sample/write", jsonBody("POST", writeBody(draft))),
+  /** « Valider et envoyer »: the text, then the delivery, the read and, with `analyse`, the analysis. 409, 422. */
+  sendSample: (text: string, after: After) =>
+    request<SampleView>("/flux/sample/send", jsonBody("POST", { text, after })),
   /** « Annuler »: nothing is sent. */
   cancelSample: () => request<SampleView>("/flux/sample", { method: "DELETE" }),
 
   /** A bug sheet (rev 2 layer 4b): the sheet as stored, code's facts, and what is sent or would be. */
   bugSheet: (sheetId: number) => request<SheetView>(`/bugs/sheets/${sheetId}`),
+  /** Every live bug sheet, newest first (the Stories list shows them beside the stories). */
+  bugSheets: () => request<SheetListItem[]>("/bugs/sheets"),
   /** The PO's decision; `sheet` (the edits) comes with `approve` and `edit`. Approve is the only path to Plane. */
   resumeBugSheet: (sheetId: number, action: SheetAction, sheet?: SheetEdit) =>
     request<SheetOutcome>(`/bugs/sheets/${sheetId}/resume`, jsonBody("POST", sheet ? { action, sheet } : { action })),
   /** « Réessayer l'envoi »: the failed send of an approved sheet; 409 when none to retry. */
   retryBugSheetSend: (sheetId: number) => request<SheetOutcome>(`/bugs/sheets/${sheetId}/send`, { method: "POST" }),
-  /** « Supprimer »: a draft or rejected sheet only (a soft delete); « Annuler » brings it back. */
+  /** « Supprimer »: a draft or a set-aside (rejected) sheet only (a soft delete); « Annuler » brings it back. */
   deleteBugSheet: (sheetId: number) => request<SheetDeletion>(`/bugs/sheets/${sheetId}`, { method: "DELETE" }),
   restoreBugSheet: (sheetId: number) =>
     request<SheetDeletion>(`/bugs/sheets/${sheetId}/restore`, { method: "POST" }),

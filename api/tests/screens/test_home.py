@@ -35,7 +35,7 @@ RUNS = LastRuns(
     bugs=1,
     prioritize=RunStamp(run_id=46, finished_at=datetime(2027, 3, 1, 10, 5, tzinfo=UTC)),
     ranked=2,
-    stories={"draft": 1, "approved": 0, "pushed": 1, "rejected": 0},
+    stories={"draft": 1, "approved": 0, "pushed": 1, "set_aside": 0},
 )
 
 

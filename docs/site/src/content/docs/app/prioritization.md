@@ -1,11 +1,11 @@
 ---
 title: "Prioritization"
-description: "How to read the plan: the horizon, the features and bugs blocks, the score columns, flags and the reason behind each rank."
+description: "How to read the plan: the toolbar, the capacity head, the table and the cards, the features and bugs views, the score columns, flags and the reason behind each rank."
 sidebar:
   order: 100
 ---
 
-« Priorisation » (Prioritization) answers one question: in what order do we build? This page is for the PO. It explains how to read the plan on `/priorisation`: the horizon card, the features and bugs blocks, every column, the flags, the reason behind each rank and the quadrant chart. Changing something (a lens, a what-if, a pin, a correction) is on [Adjusting the plan](/app/adjusting-the-plan/); the formulas are in [The RICE score](/method/rice/) and [The plan: horizon, MoSCoW, reserve](/method/plan/).
+« Priorisation » (Prioritization) answers one question: in what order do we build? This page is for the PO. It explains how to read the plan on `/priorisation`: the toolbar, the capacity head, the table and the cards, the features and bugs views, every column, the flags and the reason behind each rank. Changing something (a lens, a what-if, a pin, a correction) is on [Adjusting the plan](/app/adjusting-the-plan/); the formulas are in [The RICE score](/method/rice/) and [The plan: horizon, MoSCoW, reserve](/method/plan/).
 
 A **request** (« demande ») is a feature or a bug that one or more needs ask for. The **plan** is the ordered list of features for the **horizon**, plus the bugs in their reserve. The **horizon** is the number of sprints the plan fills.
 
@@ -14,7 +14,7 @@ A **request** (« demande ») is a feature or a bug that one or more needs ask
 
 ## What the plan is
 
-The plan puts every feature request in an order and says which ones fit the horizon. The « Plan » tab shows it in two blocks, one under the other: the features, in plan order, then the bugs, triaged by severity in their own reserve. A bug never enters the feature ranking.
+The plan puts every feature request in an order and says which ones fit the horizon. One frame holds it in three views: the features, in plan order, the bugs, triaged by severity in their own reserve, and the requests the plan cannot place yet. A bug never enters the feature ranking.
 
 René and code share the work. René judges what a PO would argue about, once per run: an **Impact** level for each feature, a T-shirt size when no story estimates it, and a MoSCoW proposal. Code computes everything else from the feedback itself: **Reach** (distinct accounts, never messages), **Confidence**, **Effort** in points, **RICE** (Reach × Impact × Confidence ÷ Effort), the order, and what fits the capacity. A model never counts, sorts or does arithmetic, so the same inputs always give the same plan. When the PO changes an input, code recomputes the plan with no model call.
 
@@ -38,21 +38,33 @@ flowchart LR
 <figcaption>René's judgments are inputs; every step after them is computed by code.</figcaption>
 </figure>
 
-The page header reads « Priorisation ». Under it a line says who judged the plan: René's provenance chip and « Évaluations : run #n, date ». Before any run it says « Aucune priorisation encore : lancez-en une pour obtenir un plan. » Two buttons sit in the header: « Recharger le plan » (read the plan again) and « Relancer la priorisation » ([Running the prioritization](#running-the-prioritization)). Two tabs, « Plan » and « Valeur / effort » (the label of the group is « Vue du plan »), switch between the plan and the [quadrant chart](#the-quadrant-chart). The legend of the whole product applies: what René judged or wrote is violet, what code computed is neutral ([Reading a screen](/app/reading-a-screen/)).
+## The toolbar
 
-## The horizon card
+The page header reads « Priorisation ». Under it, one toolbar line holds the plan's settings on the left and the run on the right (on a narrow window the run takes a second line).
 
-Under the plan's settings, one card states the horizon in one computed sentence: « Horizon : 3 sprints · 120 points · 24 réservés aux bugs · 96 pour les fonctionnalités ». In the demo data the horizon is 3 sprints of 40 points: 120 points in all, of which 20 % (24 points) are kept for bugs and 96 points are the **feature capacity**. On the right the card says how much is committed: « 96 points engagés sur 96 pour les fonctionnalités ».
+- **« Lentille stratégique »** (Strategic lens, labelled « Lentille » beside the menu): « Aucune (un compte = 1) » or one of the strategy's lenses, which weights Reach by customer segment. [Adjusting the plan](/app/adjusting-the-plan/) explains it.
+- **« Horizon »**: the number of sprints the plan fills. The first choice is the strategy's own, marked « (réglage) »; any other number is a trial that is never saved.
+- **« ? »** (« Comment le plan se lit »): a pop-over that says, in one sentence each, what the lens, the horizon and the next-sprint line change, then what the features and the bugs views hold.
+- **The run's status.** At rest: René's provenance chip, the day of the last run and, when some requests were judged before the latest feedback, a count such as « 13 à revoir ». That count is a filter: it keeps only those requests (« N'afficher que les demandes à revoir »), and a second click brings back the whole plan (« Afficher tout le plan »). Its hover text reads « Évaluations : RUN-<n>, date ». Before any run it says « Aucune priorisation encore ». While a run works, René's mark moves, the current step is named in violet with its progress (« 3 / 6 ») and the elapsed time. When it ends it says « Classement mis à jour » with the run's key, or « Échec : le plan d'avant reste en place ». « Détails » opens the progress panel ([Running the prioritization](#running-the-prioritization)).
+- **« Relancer la priorisation »**: asks René to judge again.
+
+The legend of the whole product applies: what René judged or wrote is violet, what code computed is neutral, what the PO set carries the PO's mark ([Reading a screen](/app/reading-a-screen/), [Your edits and René's](/app/your-edits/)). When the plan is empty before the first run, the frame says so and offers the run button.
+
+## The capacity head
+
+The first line of the plan's frame states the horizon in one computed sentence: « Horizon : 3 sprints · 120 points · 24 réservés aux bugs · 96 pour les fonctionnalités ». In the demo data the horizon is 3 sprints of 40 points: 120 points in all, of which 20 % (24 points) are kept for bugs and 96 points are the **feature capacity**. On the right the head says how much is committed: « 96 points engagés sur 96 pour les fonctionnalités » (shortened to « 96 / 96 engagés » on a narrower table, and left out on a very narrow one).
 
 Under the sentence, a bar (« Capacité de l'horizon ») shows the capacity in segments, each with its points in the hover text and the legend: « Must : 53 points », « Should : 20 points », « Could : 23 points », « Libre » (free, hollow) and « Réserve bugs » (hatched). A vertical line marks the **next-sprint line** with its label, « Prochain sprint : 32 points ». The next sprint holds 32 points because a sprint of 40 points keeps 20 % for bugs.
 
-When the PO tries another number of sprints, the card shows its own sentence with the badge « Horizon d'essai, rien n'est enregistré : l'horizon se règle dans la stratégie. » ([Trying another number of sprints](/app/adjusting-the-plan/#trying-another-number-of-sprints)).
+When the PO tries another number of sprints, or runs a what-if, the head is drawn again from the trial plan with the sentence « Horizon d'essai : … » and a dashed outline, and nothing is saved ([Adjusting the plan](/app/adjusting-the-plan/#trying-another-number-of-sprints)).
 
 ## Features and bugs
 
-The « Plan » tab holds two blocks at full width, one under the other. Each opens with a header that folds it: its title and a short count, « Fonctionnalités · 55 » and « Bugs · 18 · 11 S1 » in the demo data (the S1 count shows only when S1 bugs wait). Click a header, or press <kbd>Enter</kbd> on it, to fold or unfold its block. Both are open the first time; the browser remembers which are folded. While a [what-if](/app/adjusting-the-plan/) runs, the frame around the two blocks is dashed, like the simulation's banner.
+The plan sits in one frame that fills the height under the toolbar and scrolls inside, its head staying in view. Under the capacity head, a **view bar** (« Vue du plan ») switches between three views, each with its count: « Fonctionnalités », « Bugs » (with its S1 count when S1 bugs wait, for example « Bugs · 18 · 11 S1 ») and « Non classées ». On the right of the bar, the sort is stated, « Triées par le plan : MoSCoW, puis RICE », and a switch « Affichage du plan » chooses the body: « Tableau » (Table, the default) or « Cartes » (Cards). The browser remembers that choice. Changing the view or the body keeps an open side panel and a running what-if. While a [what-if](/app/adjusting-the-plan/) runs, the frame is dashed, like the simulation's banner.
 
-The first block, « Fonctionnalités » (Features), lists the feature requests in plan order. Its hint says: « Dans l'ordre du plan : MoSCoW d'abord, RICE à l'intérieur de chaque catégorie. Le rang RICE reste en colonne. Les demandes épinglées au prochain sprint passent en tête. » Each category opens with a header row naming it and its points:
+### The table
+
+The « Fonctionnalités » view lists the feature requests in plan order. Its hint says: « Dans l'ordre du plan : MoSCoW d'abord, RICE à l'intérieur de chaque catégorie. Le rang RICE reste en colonne. Les demandes épinglées au prochain sprint passent en tête. » Each category opens with a header row naming it, its points and its budget:
 
 | Category | Header | Meaning |
 |---|---|---|
@@ -61,30 +73,54 @@ The first block, « Fonctionnalités » (Features), lists the feature requests
 | « Could » | « Could » and its points | Desirable, after the Shoulds |
 | « Pas cet horizon » | « Au-delà de la capacité de l'horizon, ou proposées en Won't : à revoir au prochain horizon. » | Does not fit the horizon, or René proposed Won't |
 
-The category rule is cumulative: Musts take at most 60 % of the feature capacity, Musts and Shoulds together at most 80 %, all three at most 100 %; what does not fit goes to « Pas cet horizon ». A Must that does not fit is demoted, and the reason is kept ([The columns](#the-columns), [Why this rank](#why-this-rank)). In the demo data, 6 features are Must (53 points of 57.6 allowed), 3 are Should and 3 are Could, and the 43 others are « Pas cet horizon ».
+« Pas cet horizon » and « Non classées » are folded groups: a click on their header (« Afficher » / « Replier ») opens or folds them, and the browser remembers which are folded. The category rule is cumulative: Musts take at most 60 % of the feature capacity, Musts and Shoulds together at most 80 %, all three at most 100 %; what does not fit goes to « Pas cet horizon ». A Must that does not fit is demoted, and the reason is kept ([The columns](#the-columns), [Why this rank](#why-this-rank)). In the demo data, 6 features are Must (53 points of 57.6 allowed), 3 are Should and 3 are Could, and the 43 others are « Pas cet horizon ».
 
-A dashed line, « Ligne du prochain sprint · 32 points au-dessus », cuts the list after the last request that fits the next sprint; the requests above it carry the badge « Prochain sprint ». Code never puts a « Pas cet horizon » request above it. When requests are pinned above the line with more points than the sprint holds, the block says « 41 points épinglés pour 32 de capacité : toutes les demandes épinglées restent dans le prochain sprint. » (the numbers vary). Under the table, « Non classées » (Not ranked) lists the requests the plan cannot place yet (« Les demandes que le plan ne peut pas encore placer, et pourquoi. »), each with its reason: « Aucun retour d'un compte client identifié : Reach ne peut rien compter », « Pas encore évaluée par René : relancez la priorisation » or « L'évaluation de René a échoué deux fois au dernier passage ». When the plan is empty it says « Aucune fonctionnalité dans le plan pour l'instant. »
+A dashed line, « Ligne du prochain sprint · 32 points au-dessus », cuts the list after the last request that fits the next sprint; the requests above it carry the badge « Prochain sprint ». Code never puts a « Pas cet horizon » request above it. When requests are pinned above the line with more points than the sprint holds, the frame says « 41 points épinglés pour 32 de capacité : toutes les demandes épinglées restent dans le prochain sprint. » (the numbers vary).
 
-The second block, « Bugs », lists the bugs by severity, in the reserve: « Triés par gravité, dans la réserve. Un bug n'est jamais classé avec les fonctionnalités. » A second line says where they go: « Les bugs ne partent pas dans Plane : transmettez-les à l'équipe. » (Bugs are not sent to Plane: hand them to the team.) René triages the bugs; passing them on to the team is the PO's job. When S1 bugs wait, a banner says « 11 bugs S1 à traiter maintenant » (the number varies), and the header keeps the count, « 11 S1 », when the block is folded. Each bug shows its badge (« Bug · S1 »), its title and its facts: « bloquant », « large », the number of accounts, the accounts by segment (« TPE / PME », « ETI », « Grand compte ») and « dernier signalement le … ». With no bug, the block says « Aucun bug en triage. » [Requests](/app/requests/#bugs-and-severity) explains the severities.
+On hover or keyboard focus, a row shows two actions: « Pourquoi ce rang ? » (opens [the explanation](#why-this-rank)) and « Demander à René » (writes « Pourquoi … est 1re ? » in René's chat, to send). A violet dot before a title means René has a change waiting for the PO in the chat: « René propose : … », with « La carte attend dans la conversation. » and « Ouvrir la carte ». While an analysis or a prioritization works, the Impact cell of a request René judges shows his step ([René at work](/app/rene-at-work/)).
+
+The table never scrolls sideways: it drops columns as it gets narrower (see [The columns](#the-columns)).
+
+### The cards
+
+« Cartes » shows the same plan as three columns along time, each card being a request in the same words as a table row (its place, key, RICE, title, then its parts such as « 3 comptes · Massif · forte · 5 pts stories », then its MoSCoW tag, backlog item, stories and movement):
+
+- **« Prochain sprint »**: what is above code's line, with the sprint's capacity in its head (« capacité 32 points »).
+- **« Ensuite »**: the rest of the horizon, in plan order (« sprints 2 et 3 » in the demo data): Must, then Should, then Could.
+- **« Pas cet horizon »**: beyond the capacity, or proposed as Won't; the column folds, and its cards are compact.
+
+At the foot of the first two columns, a band reads « Réserve bugs · 20 % par sprint » (the share is the strategy's); in « Prochain sprint » it also says « 11 S1 à traiter maintenant » (the number varies) and « Voir les bugs » opens the bugs view.
+
+The rank is code's, so a card cannot be sorted by hand. **A card dragged to another column** opens the what-if with the one change that column means, and nothing is saved: on « Prochain sprint », the pin; from it to « Ensuite », the pin removed; on « Pas cet horizon », the Won't ceiling; from it back to « Ensuite », René's own ceiling. A note over the column says what the drop proposes (« Déposer : proposer « Mettre dans le prochain sprint » »). The card moves where code's preview puts it and leaves a ghost, « REQ-<n> était ici · n° 4 », until the PO applies or abandons the simulation ([Adjusting the plan](/app/adjusting-the-plan/)). A card dropped in its own column springs back with « Le rang est calculé par le code : déposez la carte dans une autre colonne pour proposer un changement. » A drop that changes nothing says « Ce dépôt ne changerait rien au plan : la carte revient à sa place. » With the keyboard: <kbd>Space</kbd> picks a card up, the left and right arrows carry it from column to column, <kbd>Space</kbd> or <kbd>Enter</kbd> drops it and <kbd>Esc</kbd> puts it back; <kbd>Enter</kbd> on a card at rest opens its request.
+
+### Bugs
+
+The « Bugs » view lists the bugs by severity, in the reserve: « Triés par gravité, dans la réserve. Un bug n'est jamais classé avec les fonctionnalités. » A banner counts the S1 bugs, « 11 bugs S1 à traiter maintenant » (the number varies). No line cuts the list, since bugs carry no points. In the table, the columns are « Gravité » (the badge; the PO's own severity carries a person mark), the key, the title, « Comptes » (accounts), « Dernier » (the last report), « Statut » (« à trier », « à corriger » or « ne sera pas corrigé ») and « Fiche » (where the bug sheet stands). On hover, « Rédiger la fiche » writes « Rédige la fiche du bug REQ-<n>. » in René's chat, to send, and « Demander à René » asks a question about the row. A folded group, « Sortis de la voie » (« corrigés dans Plane, ou « ne sera pas corrigé » »), holds the bugs that left the reserve. In the cards body, the bugs are cards in three columns, S1, S2 and S3 (« À traiter maintenant, quoi que tienne la réserve. », « Dans la réserve, par comptes touchés. », « Dans la réserve, après les S2. »); they cannot be dragged. With no bug, the view says « Aucun bug en triage. » The sheet, its journey to Plane and the PO's decisions are in [Bugs and bug sheets](/app/bugs/); [Requests](/app/requests/#bugs-and-severity) explains the severities.
+
+### Not ranked
+
+« Non classées » lists the requests the plan cannot place yet (« Les demandes que le plan ne peut pas encore placer, et pourquoi. »), each with its reason: « Aucun retour d'un compte client identifié : Reach ne peut rien compter », « Pas encore évaluée par René : relancez la priorisation » or « L'évaluation de René a échoué deux fois au dernier passage ». This view is a table in both bodies. When the plan is empty it says « Aucune fonctionnalité dans le plan pour l'instant. » When the plan cannot be loaded, the frame says « Le plan n'a pas pu être chargé. » with « Rien n'est perdu : le dernier plan reste enregistré. » and « Réessayer ».
 
 ## The columns
 
-The features table has one row per request and these columns, left to right:
+The features table has one row per request and these columns, left to right. At full width every column shows; under about 980 px of table, « Rang RICE » and « Confiance » leave, and under about 760 px only the place, the request, « RICE », « Effort » and « Depuis » stay (what the request panel shows anyway is one click away).
 
 | Column | What it shows | Who computes it |
 |---|---|---|
 | « N° » | The place in the plan | Code |
+| (key) | The request's key, with no header | Code |
 | « Demande » | The title (opens the request in the [side panel](/app/side-panel/)), then badges: « Prochain sprint », « au backlog : CAD-<n> » when matched to a work item, « signal isolé » when no theme holds it, « Évaluée avant les derniers retours » for a stale judgment, and the flags | René writes the title; code the rest |
 | « Rang RICE » | The rank by RICE score alone, without MoSCoW | Code |
 | « RICE » | The score, to two decimals | Code |
 | « Reach » | Distinct accounts that express the need (« 7 comptes »); a second line, « thème : n comptes », when the theme has more accounts than the request | Code |
-| « Impact » | René's level: « Minimal », « Faible », « Moyen », « Fort » or « Massif » (violet); a small « PO » mark when the PO set it | René judges; code turns it into a number |
+| « Impact » | René's level: « Minimal », « Faible », « Moyen », « Fort » or « Massif » (violet); a small « PO » mark when the PO set it (« fixé par la PO ») | René judges; code turns it into a number |
 | « Confiance » | « faible », « moyenne » or « forte » | Code |
 | « Effort » | Points, with the source tag | Code |
+| « Backlog » | The matched or created work item in Plane | Code |
+| « Stories » | The request's stories | Code |
 | « Depuis » | Movement since the previous run | Code |
-| (button) « Pourquoi ? » | Opens [the explanation](#why-this-rank) | |
 
-**The effort tag** says where the points come from: « PO » (hover: « Valeur fixée par vous »), « stories » (« Somme des points de ses stories validées ») or « René » (« Taille estimée par René », in violet). **The movement** compares the place with the previous run: « nouvelle » (new in the plan), « = » (same place), « ↑3 » (up three places) or « ↓2 » (down two places). A violet dot before a title means René proposes a change to this request and waits for the PO in the chat (« René propose un changement : voyez la conversation »). A small pin before a title is the PO's pin on the next sprint ([Pins](/app/adjusting-the-plan/#pins)). A request whose staff-written feedback was counted says « Relayé par l'équipe ».
+The title and the Impact cells carry René's mark in their header, since he writes the first and judges the second. **The effort tag** says where the points come from: « PO » (hover: « Valeur fixée par vous »), « stories » (« Somme des points de ses stories validées ») or « René » (« Taille estimée par René », in violet). **The movement** compares the place with the previous run: « nouvelle » (new in the plan), « = » (same place), « ↑3 » (up three places) or « ↓2 » (down two places). A violet dot before a title means René proposes a change to this request and waits for the PO in the chat (« René propose un changement : voyez la conversation »). A small pin before a title is the PO's pin on the next sprint ([Pins](/app/adjusting-the-plan/#pins)). A request whose staff-written feedback was counted says « Relayé par l'équipe ».
 
 In the demo data the first request, « Journaliser et exporter les actions des administrateurs », is n° 1 with RICE rank 8: it is a Must, Reach 7 accounts, Impact « Massif » (3), Confiance « forte » (1.0) and effort 8 points from René's size L, so its RICE is 7 × 3 × 1.0 ÷ 8, about 2.6. The second, « Mettre en œuvre l'authentification unique via SAML », has Reach 6, the same Impact and Confiance, and an effort of 8 points taken from its story. The third, « Garantir l'hébergement des données dans l'Union européenne », has an effort of 13 points from René's size XL.
 
@@ -108,7 +144,7 @@ René judges a request once per run. When feedback arrives after the judgment, t
 
 ## Why this rank
 
-The button « Pourquoi ? » on a row (named « Pourquoi cette place : … » for assistive technology) opens the request in the side panel, at « Pourquoi ce rang ? » (Why this rank?). The panel is the same from the plan, the request page and the catalogue. From top to bottom:
+The action « Pourquoi ce rang ? » of a row or a card (named « Pourquoi cette place : … » for assistive technology) opens the request in the side panel, at « Pourquoi ce rang ? » (Why this rank?). The panel is the same from the plan, the request page and the catalogue. From top to bottom:
 
 1. **The place**: « n° 2 sur 55 », « rang RICE 11 », the category badge, « Prochain sprint » if it fits, the movement, then the formula with the request's own values, « RICE = Reach × Impact × Confiance ÷ Effort », each factor under its value, Impact in violet while it is René's, the result marked « calculé ». The flags and the stale warning follow, then the pin control ([Pins](/app/adjusting-the-plan/#pins)).
 2. **« Pourquoi ce rang ? »**: **« L'explication de René »**, in violet with its provenance chip and the cited feedback; or, when none is written, « René n'a pas encore expliqué cette place : les explications sont écrites pour les demandes de l'horizon, et à la demande pour les autres. » with the button « Expliquer » ([Asking for an explanation](/app/adjusting-the-plan/#asking-for-an-explanation)). Under it, the detail code wrote, titled « Le détail, calculé par le code », in blocks (an empty block is left out): « Ce qui fixe sa place », « Ce qui la porte », « Ce qui la freine » and « Ce qui la ferait monter » (marked « hypothèses, pas des faits »).
@@ -125,13 +161,9 @@ For a bug, the panel says « Bug S1, dans la réserve : trié par gravité, jam
 
 <!-- screen: app-why-panel.png -->
 
-## The quadrant chart
-
-The tab « Valeur / effort » plots every feature of the plan as a dot: value on the vertical axis (« Valeur (R × I × C) », Reach × Impact × Confidence) and effort on the horizontal axis (« Effort (points) »). Each dot is labelled with its plan position; a hover shows its title, value and effort. Two dashed lines mark the medians of value and effort over the plan, and the caption states them: « Lignes : médianes de la valeur (5) et de l'effort (5). » The lines cut the chart in four zones: high value and low effort at the top left (the cheap wins), high value and high effort at the top right (the big bets), low value and low effort at the bottom left (small fill-ins), low value and high effort at the bottom right (the costly ones). The chart is read by eye; the position is code's. A text alternative says « Graphique valeur / effort de 55 demandes, détaillé dans les listes ci-dessous. » When nothing is ranked: « Rien à placer : aucune fonctionnalité classée. » [The RICE score](/method/rice/#value--effort) explains the value and effort axes.
-
 ## Running the prioritization
 
-The button « Relancer la priorisation » asks René to judge again. Its hover text says: « René réévalue les demandes nouvelles ou modifiées ; les autres gardent leur évaluation. Quelques minutes. » A run reads the feedback and judges only new or changed requests. A progress panel titled « Priorisation · run #n » follows six steps, each with a state (« en attente », « en cours », « terminé », « en échec », « non exécuté »):
+The button « Relancer la priorisation » asks René to judge again; « Détails » in the status opens the progress panel while it runs. Its hover text says: « René réévalue les demandes nouvelles ou modifiées ; les autres gardent leur évaluation. Quelques minutes. » A run reads the feedback and judges only new or changed requests. A progress panel titled « Priorisation · RUN-<n> » follows six steps, each with a state (« en attente », « en cours », « terminé », « en échec », « non exécuté »):
 
 1. « Chargement des demandes » (loading the requests)
 2. « Évaluation de l'impact » (judging the Impact)
@@ -153,5 +185,7 @@ A run cannot start while another prioritization or an analysis is going on: the 
 
 - [Adjusting the plan](/app/adjusting-the-plan/): lens, sprints, what-if, pins, corrections.
 - [The RICE score](/method/rice/): Reach, Impact, Confidence, Effort and value / effort.
+- [Bugs and bug sheets](/app/bugs/): the « Bugs » view, severity, status and the sheet.
+- [René at work](/app/rene-at-work/): the live Impact cells while René judges.
 - [The plan: horizon, MoSCoW, reserve](/method/plan/): the rules that fill the horizon.
 - [Requests](/app/requests/): the catalogue the plan draws from.

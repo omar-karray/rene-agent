@@ -1,5 +1,5 @@
 """When « Rédiger les stories » ends by itself (rev 2 layer 4b, map §1.3 and §5.1 F): the story it worked on,
-or the bug's sheet (ADR-123), was sent to Plane, rejected or deleted. Pure: the caller reads where each one
+or the bug's sheet (ADR-123), was sent to Plane, set aside or deleted. Pure: the caller reads where each one
 stands (`graph/story_turn.py`).
 
 The PO decides a story or a sheet on its card, outside René's turn (its own routes; the send stays their
@@ -18,15 +18,17 @@ from app.assistant.skills.model import EndEvent
 
 # Where a watched story stands: still to decide (`open`: waiting, being written, or approved with its send to
 # retry), or one of the three ends.
-Outcome = Literal["open", "pushed", "rejected", "deleted"]
+# `set_aside`: « Laisser de côté » (ADR-127, 0038; `rejected` before, still read as it). Its ends are the ones
+# the skill's file declares (`ends_on`, SKILL.md v4): `story_set_aside`, `bug_set_aside`.
+Outcome = Literal["open", "pushed", "set_aside", "deleted"]
 END_OF: Mapping[Outcome, EndEvent] = {
     "pushed": "story_pushed",
-    "rejected": "story_rejected",
+    "set_aside": "story_set_aside",
     "deleted": "story_deleted",
 }
 SHEET_END_OF: Mapping[Outcome, EndEvent] = {
     "pushed": "bug_pushed",
-    "rejected": "bug_rejected",
+    "set_aside": "bug_set_aside",
     "deleted": "bug_deleted",
 }
 
@@ -41,13 +43,13 @@ class Decided(Protocol):
 
 def outcome_of(card: Decided | None) -> Outcome:
     """A watched story's or sheet's outcome from its card: None is one the PO deleted (it was watched, so it
-    existed); sent, rejected; anything else is still open."""
+    existed); sent, set aside; anything else is still open."""
     if card is None:
         return "deleted"
     if card.status == "pushed":
         return "pushed"
-    if card.status == "rejected":
-        return "rejected"
+    if card.status in ("set_aside", "rejected"):  # `rejected`: a row no migration reached (0038)
+        return "set_aside"
     return "open"
 
 
