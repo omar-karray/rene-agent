@@ -32,7 +32,7 @@ A re-run with nothing open groups nothing and calls no model. Compiled as `plan_
 import asyncio
 import sys
 from collections.abc import Callable
-from typing import TypedDict
+from typing import Any, TypedDict
 
 from langgraph.graph import END, START, StateGraph
 from langgraph.runtime import Runtime
@@ -67,6 +67,7 @@ class PlanOutput(TypedDict, total=False):
     match_failed: int  # judged invalid twice: saved unchecked, matched next run
     backlog_error: str | None  # the backlog could not be read: requests saved unchecked
     stopped: str | None  # the provider became unreachable
+    stopped_limit: dict[str, Any] | None  # the provider's limit when that is why (`limits.limit_view`, rev 3)
 
 
 class PlanState(PlanOutput, total=False):
@@ -132,6 +133,7 @@ async def write_requests(state: PlanState, runtime: Context) -> PlanState:
         "write_failed": len(writing.failed),
         "flagged_only": len(writing.flagged_only),
         "stopped": writing.stopped,
+        "stopped_limit": writing.stopped_limit,
     }
 
 
@@ -172,6 +174,7 @@ async def match_to_backlog(state: PlanState, runtime: Context) -> PlanState:
         "matched": sum(1 for m in matching.matches.values() if m.work_item_id),
         "match_failed": len(matching.failed),
         "stopped": matching.stopped,
+        "stopped_limit": matching.stopped_limit,
     }
 
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useMemo, useRef, type FormEvent, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type RefObject } from "react";
 import { ArrowUp, Square } from "lucide-react";
 import { ReneHero } from "@/components/kit/rene-hero";
 import { useLocale } from "@/components/locale";
@@ -23,11 +23,12 @@ import { useChatModel } from "@/lib/chat-model";
 import { segments, splitHeard, turnClosed } from "@/lib/chat-view";
 import { useDecided } from "./use-decided";
 import { GUIDED_TOOL, type GuidedButton } from "@/lib/guided";
-import { usableChoice } from "@/lib/health";
+import { chatModel, chatProvider, usableChoice } from "@/lib/health";
 import type { Dictionary } from "@/lib/i18n/fr";
 import { DICTIONARIES } from "@/lib/i18n/locale";
 import { formatKey, parseKey } from "@/lib/keys";
 import { setWritingRate } from "@/lib/live-store";
+import { cn } from "@/lib/utils";
 import { draftingLine } from "@/lib/story-lines";
 import { Entry, ToolGroup, TurnCards, type Streaming } from "./chat-entry";
 import { DecisionLine } from "./proposal-card";
@@ -42,6 +43,8 @@ import { SubjectBar, useFollowScreen, useSubject } from "./subject-bar";
 import { TypingItem, TypingQueue, entryId, useTypingQueue } from "./typing";
 import { WRITING, WorkingRow, step, type WorkStatus } from "./writing-status";
 import { useCardWaiting } from "./use-card-wait";
+import { LimitNotice, useLimitNotice } from "./limit-notice";
+import { limitBlocksSend } from "@/lib/provider-limit";
 import { useReveal } from "./use-reveal";
 
 const STICK_PX = 48; // within this of the bottom, new lines keep the view at the bottom
@@ -176,7 +179,14 @@ export function ChatThread({
   const skillChip = useSkillChip(assistant, t);
   const modelChip = useModelChip(running, t);
   const cardWaits = useCardWaiting(entries, !readOnly);
-  const sendable = composerSend(draft, running, cardWaits);
+  // The provider's limit (rev 3): the notice docked on the composer; Send waits only for a day's quota on the model
+  // the chat would answer on (the PO can still switch model, then send).
+  const limit = useLimitNotice(entries);
+  const [modelMenuOpen, setModelMenuOpen] = useState(false);
+  const answering = llm.data ? { provider: chatProvider(llm.data, choice), model: chatModel(llm.data, choice) } : null;
+  const limitWaits = !readOnly && !running && limitBlocksSend(limit.notice, answering);
+  const sendable = composerSend(draft, running, cardWaits || limitWaits);
+  const waits = limitWaits ? t.chat.limit.sendWaits : t.chat.sendWaits;
 
   /** Sends `text` as the PO's message; false when nothing was sent (empty, or a turn still running). */
   function send(text: string): boolean {
@@ -302,8 +312,25 @@ export function ChatThread({
 
       <form onSubmit={submit} className="border-t p-3" hidden={readOnly}>
         <SubjectBar subject={subject} selection={selection} onDismissScreen={onClearSelection} t={t} />
-        {/* Violet: this is where the PO talks to the model. Focused, a 2 px violet line (6:1 on white) and a light halo. */}
-        <div className="rounded-xl border bg-background transition-[border-color,box-shadow] focus-within:border-ai focus-within:shadow-[0_0_0_1px_var(--ai),0_0_0_4px_var(--ai-muted)]">
+        {/* Violet: this is where the PO talks to the model. Focused, a 2 px violet line (6:1 on white) and a light halo.
+            A provider's limit docks on its top, inside the same border: one shape (limit-notice.tsx). */}
+        <div
+          className={cn(
+            "rounded-xl border bg-background transition-[border-color,box-shadow] focus-within:border-ai focus-within:shadow-[0_0_0_1px_var(--ai),0_0_0_4px_var(--ai-muted)]",
+            limit.notice && !readOnly && "border-ai/35",
+          )}
+        >
+          {limit.notice && !readOnly && (
+            <LimitNotice
+              key={`${limit.notice.turn}-${limit.notice.limit.until}`}
+              notice={limit.notice}
+              onSwitchModel={modelChip ? () => setModelMenuOpen(true) : undefined}
+              onRetry={limit.notice.question && !running ? () => send(limit.notice?.question ?? "") : undefined}
+              onClose={() => limit.notice && limit.dismiss(limit.notice.turn)}
+              locale={locale}
+              t={t}
+            />
+          )}
           <Composer
             value={draft}
             onChange={setDraft}
@@ -324,15 +351,15 @@ export function ChatThread({
               {/* Near the window's minimum the skill chip keeps its icon and chevron, the model chip its name (skill-icons.tsx). */}
               {modelChip && (
                 <div className="flex shrink-0">
-                  <ModelChip chip={modelChip} t={t} />
+                  <ModelChip chip={modelChip} t={t} open={modelMenuOpen} onOpenChange={setModelMenuOpen} />
                 </div>
               )}
               <SkillChip chip={skillChip} t={t} />
             </div>
             <TokenControl entries={entries} />
             {sendable.blocked && (
-              <span id={WAITS_ID} className="min-w-0 shrink truncate text-[11px] text-muted-foreground">
-                {t.chat.sendWaits}
+              <span id={WAITS_ID} title={waits} className="min-w-0 shrink truncate text-[11px] text-muted-foreground">
+                {waits}
               </span>
             )}
             {running ? (
@@ -340,7 +367,7 @@ export function ChatThread({
                 <Square className="fill-current" aria-hidden />
               </Button>
             ) : (
-              <SendButton label={t.chat.send} waits={sendable.blocked ? t.chat.sendWaits : null} disabled={!sendable.can} />
+              <SendButton label={t.chat.send} waits={sendable.blocked ? waits : null} disabled={!sendable.can} />
             )}
           </div>
         </div>

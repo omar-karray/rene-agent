@@ -24,6 +24,7 @@ from tests.prioritization.support.judging import (
     report,
     request,
 )
+from tests.support.limits import from_fixture
 
 pytestmark = pytest.mark.anyio
 
@@ -218,6 +219,16 @@ async def test_a_provider_lost_while_explaining_saves_the_judgments_and_their_ce
     await run_prioritization(resumed)
     assert after.users(ImpactAnswer) == []  # the judgments kept: only the missing rationales are asked
     assert len(after.users(RationaleAnswer)) == 2
+
+
+async def test_a_provider_limit_says_so_in_the_run_summary() -> None:
+    model = ScriptedModel(unreachable_after={RationaleAnswer: 1}, down=from_fixture("limit_day"))
+    ctx, model, _, _ = setup(SMS, EXPORT, LABELS, model=model)
+    summary = await run_prioritization(ctx)
+
+    assert summary.stopped is not None and summary.stopped_limit is not None
+    assert (summary.stopped_limit["kind"], summary.stopped_limit["provider"]) == ("day", "local")
+    assert summary.stopped_limit["until"].endswith("+00:00")
 
 
 async def test_a_provider_lost_while_proposing_saves_the_assessments_then_finishes_them() -> None:

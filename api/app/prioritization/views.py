@@ -12,7 +12,7 @@ rationale (violet on screen, with `generated_by`). Keys (« REQ-12 ») are the P
 """
 
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -349,6 +349,9 @@ class RunSummary(BaseModel):
     reused: int  # requests whose stored judgment still matches
     failed: int  # requests whose answer failed twice
     stopped: str | None = None  # the provider was lost: what was judged is saved
+    stopped_limit: dict[str, Any] | None = (
+        None  # the provider's limit when that is why (`limits.limit_view`, rev 3)
+    )
     categories: dict[MoSCoW, int]  # the features per category under the horizon
     bugs: dict[Severity, int]  # the bug lane per severity
     top: list[int]  # the first three features of the plan, by request id

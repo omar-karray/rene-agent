@@ -3,18 +3,20 @@ and the thread that keeps the PO's question and the error across a reload. Offli
 raises."""
 
 import asyncio
+from datetime import UTC, datetime
 from typing import Any
 
 import httpx
 import pytest
 
 from app.assistant.checkpoint import read_entries
-from app.assistant.failure import OTHER, TIMEOUT, TurnFailure, describe_failure
+from app.assistant.failure import LIMITS, OTHER, TIMEOUT, TurnFailure, describe_failure
 from app.assistant.turn import run_turn
-from app.core.llm import LLMUnavailable, ProviderConfig
+from app.core.llm import LLMUnavailable, ProviderConfig, ProviderLimit
 from tests.assistant.support.chat import STOP, THREAD, Chat
 from tests.assistant.support.world import FakeData
 from tests.support.fakes import answer_json
+from tests.support.limits import from_fixture
 
 MISTRAL = ProviderConfig.from_env("mistral", {"MISTRAL_API_KEY": "k"})
 LOCAL = ProviderConfig.from_env("local", {"LOCAL_LLM_URL": "http://box.test/v1", "LOCAL_LLM_LABEL": "Box 2"})
@@ -73,6 +75,78 @@ def test_a_refusal_of_our_own_code_says_the_generic_line() -> None:
     assert describe_failure(not_allowed, MISTRAL) == TurnFailure(
         summary=OTHER, detail=f"modèle injoignable : {why}", retryable=True
     )
+
+
+# ── The provider's limit (rev 3): a calm line by kind, and the limit beside it ─────────────────────────
+
+GOOGLE = ProviderConfig(
+    name="google-ai-studio",
+    base_url="https://g.test/v1",
+    api_key="k",
+    model="gemma",
+    cloud=True,
+    concurrency=1,
+    label="Google AI Studio",
+)
+NOW = datetime(2026, 12, 14, 15, 0, tzinfo=UTC)
+
+
+def provider_limit(kind: str, retry_after: int | None) -> ProviderLimit:
+    return ProviderLimit(
+        "google-ai-studio: RateLimitError: Error code: 429",
+        provider="google-ai-studio",
+        model="gemma",
+        kind=kind,  # type: ignore[arg-type]
+        retry_after=retry_after,
+        label="Google AI Studio",
+    )
+
+
+@pytest.mark.parametrize(
+    ("kind", "retry_after", "summary", "until"),
+    [
+        (
+            "minute",
+            42,
+            "Google AI Studio limite le nombre de demandes par minute : "
+            "la limite est atteinte pour l'instant.",
+            "2026-12-14T15:00:42+00:00",
+        ),
+        (
+            "day",
+            None,
+            "Google AI Studio a épuisé le quota du jour pour ce modèle.",
+            "2026-12-15T08:00:00+00:00",
+        ),
+        (
+            "unknown",
+            None,
+            "Google AI Studio limite les demandes pour le moment (erreur 429).",
+            "2026-12-14T15:01:00+00:00",
+        ),
+    ],
+)
+def test_a_limit_says_its_kind_calmly_and_carries_until_when(
+    kind: str, retry_after: int | None, summary: str, until: str
+) -> None:
+    failure = describe_failure(provider_limit(kind, retry_after), GOOGLE, NOW)
+
+    assert failure.summary == summary == LIMITS[kind].format(who="Google AI Studio")
+    assert (failure.retryable, failure.cause) == (True, "provider")
+    assert failure.detail.startswith("modèle injoignable : google-ai-studio: RateLimitError")
+    assert failure.limit == {
+        "provider": "google-ai-studio",
+        "label": "Google AI Studio",
+        "model": "gemma",
+        "kind": kind,
+        "retry_after": retry_after,
+        "until": until,
+    }
+
+
+def test_no_other_failure_carries_a_limit() -> None:
+    assert describe_failure(unavailable(status(429)), MISTRAL).limit is None  # a 429 not read by the client
+    assert describe_failure(RuntimeError("bug"), MISTRAL).limit is None
 
 
 # ── Whom it blames (ADR-096): what the workbench records ────────────────────────────────────────────
@@ -136,6 +210,26 @@ def test_a_lost_model_leaves_the_question_and_the_error_in_the_thread() -> None:
     sent = next(e for e in chat.events if e["type"] == "error")
     expected = {k: error[k] for k in ("turn", "detail", "summary", "retryable")}
     assert sent == expected | {"type": "error", "cause": "provider"}  # the bench records the cause (ADR-096)
+
+
+def test_a_limit_is_kept_with_the_turn_and_sent_live_with_its_until() -> None:
+    chat = Chat(from_fixture("limit_minute"))  # Google's per-minute 429, read by the client
+    with pytest.raises(ProviderLimit):
+        chat.ask("Quels retours sur le Gantt ?")
+
+    _, error = entries_of(chat)
+    limit = {
+        "provider": "local",
+        "label": "Mac mini",  # the test's local provider: its default label
+        "model": error["limit"]["model"],
+        "kind": "minute",
+        "retry_after": 41,
+        "until": "2026-12-04T09:00:41+00:00",  # the turn's clock, the one that stamps the entry
+    }
+    assert error["limit"] == limit
+    assert error["summary"] == LIMITS["minute"].format(who="Le serveur auto-hébergé (Mac mini)")
+    sent = next(e for e in chat.events if e["type"] == "error")
+    assert sent["limit"] == limit and sent["cause"] == "provider" and sent["retryable"] is True
 
 
 class BrokenData(FakeData):

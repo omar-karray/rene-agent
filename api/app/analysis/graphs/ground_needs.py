@@ -26,7 +26,7 @@ import asyncio
 import operator
 import sys
 from collections import Counter
-from typing import Annotated, TypedDict
+from typing import Annotated, Any, TypedDict
 
 from langgraph.graph import END, START, StateGraph
 from langgraph.runtime import Runtime
@@ -40,7 +40,7 @@ from app.analysis.grounding.store import GroundingStore
 from app.analysis.reading.select import Selection, selected
 from app.analysis.work import judged_outcome
 from app.core.embeddings import EmbeddingError
-from app.core.llm import LLMUnavailable
+from app.core.llm import LLMUnavailable, limit_of
 from app.retrieval.knowledge_search import KnowledgeSearch
 
 
@@ -53,6 +53,7 @@ class GroundOutput(TypedDict, total=False):
     ground_failed: int  # needs whose feedback got an answer invalid twice: decided by code's fallback
     resolutions: dict[str, int]  # the saved resolutions, counted
     stopped: str | None  # the provider or the model server became unreachable, or the wiki is not indexed
+    stopped_limit: dict[str, Any] | None  # the provider's limit when that is why (`limits.limit_view`, rev 3)
 
 
 class GroundState(GroundOutput, total=False):
@@ -115,7 +116,12 @@ async def judge_needs(state: GroundState, runtime: Context) -> GroundState:
         try:
             result: Judged = await judge_feedback(ctx.router, item, retrieved, ctx.ground_floor)
         except LLMUnavailable as e:
-            return {"judged": judged, "ground_failed": failed, "stopped": str(e)}
+            return {
+                "judged": judged,
+                "ground_failed": failed,
+                "stopped": str(e),
+                "stopped_limit": limit_of(e),
+            }
         for grounding in result.groundings:
             ctx.work.end("judge_needs", "need", grounding.need_id, judged_outcome(grounding))
         if result.call is not None:

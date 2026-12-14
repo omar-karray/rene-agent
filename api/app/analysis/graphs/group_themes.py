@@ -26,7 +26,7 @@ import asyncio
 import sys
 from collections.abc import Callable
 from itertools import pairwise
-from typing import TypedDict
+from typing import Any, TypedDict
 
 from langgraph.graph import END, START, StateGraph
 from langgraph.runtime import Runtime
@@ -51,6 +51,7 @@ class ThemesOutput(TypedDict, total=False):
     themes: list[int]  # themes created
     name_failed: int  # groups named invalid twice: not saved, formed again and retried next run
     stopped: str | None  # the provider became unreachable while naming (only set then)
+    stopped_limit: dict[str, Any] | None  # the provider's limit when that is why (`limits.limit_view`, rev 3)
 
 
 class ThemesState(ThemesOutput, total=False):
@@ -124,6 +125,7 @@ async def name_themes(state: ThemesState, runtime: Context) -> ThemesState:
     update: ThemesState = {"naming": naming, "name_failed": len(naming.failed)}
     if naming.stopped is not None:  # only then: an earlier stage's `stopped` is not cleared
         update["stopped"] = naming.stopped
+        update["stopped_limit"] = naming.stopped_limit
     return update
 
 

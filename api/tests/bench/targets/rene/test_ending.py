@@ -119,3 +119,18 @@ def test_a_recorded_turn_s_kind_is_read_from_the_detail_our_code_wrote() -> None
         recorded_kind("failed", f"{UNREACHABLE} : mistral: not configured (URL, model or key)") == KIND.RENE
     )
     assert recorded_kind("failed", "RuntimeError") == KIND.RENE
+
+
+def test_a_limit_of_a_provider_whose_id_has_a_dash_is_the_provider_s_never_rene_s() -> None:
+    limit = f"{UNREACHABLE} : google-ai-studio: RateLimitError: Error code: 429 - [{{'error': …}}]"
+    assert recorded_kind("failed", limit) == KIND.PROVIDER
+    assert (
+        recorded_kind("failed", f"{UNREACHABLE} : google-ai-studio: APITimeoutError: timed out")
+        == KIND.TIMEOUT
+    )
+    assert recorded_kind("failed", f"{UNREACHABLE} : g2: RateLimitError: 429") == KIND.PROVIDER
+    # our own refusal names no exception type, whatever the provider's id
+    assert (
+        recorded_kind("failed", f"{UNREACHABLE} : google-ai-studio: not configured (URL, model or key)")
+        == KIND.RENE
+    )

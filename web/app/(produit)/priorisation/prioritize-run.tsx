@@ -10,11 +10,12 @@ import { ApiError, api } from "@/lib/api";
 import type { Dictionary } from "@/lib/i18n/fr";
 import { formatDateTime, formatDayMonth, type Locale } from "@/lib/i18n/locale";
 import { formatKey } from "@/lib/keys";
-import { PLAN_STEPS, runReport, type PlanStep, type PlanView } from "@/lib/plan";
+import { PLAN_STEPS, runReport, type PlanRunReport, type PlanStep, type PlanView } from "@/lib/plan";
 import { summarize, useRunTrace, type RunSummary } from "@/lib/run-trace";
 import { cn } from "@/lib/utils";
 import { AiChip } from "../_components/ai";
 import { progressText, RunPanel, type RunOutcome } from "../_components/run-panel";
+import { limitLine } from "../_components/chat/limit-notice";
 
 /** Why a re-run was refused (409), told apart by `GET /prioritize/run`: its own run is going on, or an analysis. */
 export type Conflict = "prioritize" | "analysis" | null;
@@ -181,6 +182,25 @@ function clock(seconds: number): string {
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
 }
 
+/** How a prioritization run went, in the PO's words; a stop on the provider's limit says until when (rev 3). */
+function planOutcome(
+  summary: RunSummary,
+  report: PlanRunReport | null,
+  lost: boolean,
+  locale: Locale,
+  t: Dictionary,
+): RunOutcome {
+  const p = t.plan.progress;
+  const counts = report ? p.report(report.judged, report.reused, report.failed) : "";
+  if (summary.end?.type === "error") return { tone: "bad", text: p.failed };
+  if (report?.stopped) {
+    const said = report.stopped_limit ? p.stoppedLimit(limitLine(report.stopped_limit, locale, t)) : p.stopped;
+    return { tone: "warn", text: `${said} ${counts}`.trim(), detail: report.stopped };
+  }
+  if (summary.end?.type === "done") return { tone: "good", text: `${p.done} ${counts}`.trim() };
+  return lost ? { tone: "warn", text: p.lost } : { tone: "info", text: p.running };
+}
+
 /** « Détails »: the run's steps in the PO's words, then how it ended, with what it judged and reused. */
 function RunDetails({
   runId,
@@ -199,17 +219,7 @@ function RunDetails({
 }) {
   const p = t.plan.progress;
   const report = summary.end?.type === "done" ? runReport(summary.end.report) : null;
-  const counts = report ? p.report(report.judged, report.reused, report.failed) : undefined;
-  const outcome: RunOutcome =
-    summary.end?.type === "error"
-      ? { tone: "bad", text: p.failed }
-      : report?.stopped
-        ? { tone: "warn", text: `${p.stopped} ${counts ?? ""}`.trim(), detail: report.stopped }
-        : summary.end?.type === "done"
-          ? { tone: "good", text: `${p.done} ${counts ?? ""}`.trim() }
-          : lost
-            ? { tone: "warn", text: p.lost }
-            : { tone: "info", text: p.running };
+  const outcome = planOutcome(summary, report, lost, locale, t);
   return (
     <Popover>
       <PopoverTrigger asChild>

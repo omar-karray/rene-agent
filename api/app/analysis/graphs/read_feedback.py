@@ -25,7 +25,7 @@ import asyncio
 import operator
 import sys
 from collections import Counter
-from typing import Annotated, TypedDict
+from typing import Annotated, Any, TypedDict
 
 from langgraph.graph import END, START, StateGraph
 from langgraph.runtime import Runtime
@@ -65,6 +65,7 @@ class ReadOutput(TypedDict, total=False):
     embedded: int  # vectors made (needs and feedback, leftovers included)
     kinds: dict[str, int]  # the derived `feedback.kind`, counted
     stopped: str | None  # the provider or the model server became unreachable
+    stopped_limit: dict[str, Any] | None  # the provider's limit when that is why (`limits.limit_view`, rev 3)
     titles_error: str | None  # the backlog could not be read: comments read without their parent's title
 
 
@@ -116,7 +117,12 @@ async def read_feedback(state: ReadState, runtime: Context) -> ReadState:
         ),
         watch=reading_watch(ctx.work),
     )
-    return {"batch": batch, "cursor": cursor + len(chunk), "stopped": batch.stopped}
+    return {
+        "batch": batch,
+        "cursor": cursor + len(chunk),
+        "stopped": batch.stopped,
+        "stopped_limit": batch.stopped_limit,
+    }
 
 
 def _chunk(state: ReadState) -> dict[int, UnreadFeedback]:

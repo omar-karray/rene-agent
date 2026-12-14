@@ -1,0 +1,14 @@
+{
+  "_note": "Recorded live 2026-12-14 by the lead on Google AI Studio's OpenAI-compatible endpoint (/v1beta/openai/chat/completions): the error wrapped in a JSON list.",
+  "status": 400,
+  "headers": {},
+  "body": [
+    {
+      "error": {
+        "code": 400,
+        "message": "Thinking budget is not supported for this model.",
+        "status": "INVALID_ARGUMENT"
+      }
+    }
+  ]
+}

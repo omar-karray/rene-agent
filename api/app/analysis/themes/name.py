@@ -26,12 +26,13 @@ import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from decimal import Decimal
+from typing import Any
 
 from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
 
 from app.analysis.reading.check import statement_key
 from app.analysis.themes.model import QUOTES_PER_REQUEST, ThemeGroup, ThemeName, UnthemedRequest
-from app.core.llm import LLMOutputError, LLMRouter, LLMUnavailable
+from app.core.llm import LLMOutputError, LLMRouter, LLMUnavailable, limit_of
 from app.core.model_io import UNWATCHED, CallReport, Watch, defuse
 from app.core.prompts import load_prompt
 from app.core.text_checks import invented_numbers, numbers_in
@@ -55,6 +56,9 @@ class Naming:
     failed: dict[str, str] = field(default_factory=dict)  # group key → error: not saved, retried next run
     calls: tuple[CallReport, ...] = ()
     stopped: str | None = None  # the provider became unreachable: the groups not named stay unthemed
+    stopped_limit: dict[str, Any] | None = (
+        None  # the provider's limit when that is why (`limits.limit_view`, rev 3)
+    )
 
 
 # ── What the model reads ────────────────────────────────────────────────────────────────────────────
@@ -187,7 +191,7 @@ async def name_groups(
                 ThemeName, messages_for(group), check=checked_name(taken, numbers_in(shown_text(group)))
             )
         except LLMUnavailable as e:
-            return Naming(names, failed, tuple(calls), stopped=str(e))
+            return Naming(names, failed, tuple(calls), stopped=str(e), stopped_limit=limit_of(e))
         except LLMOutputError as e:
             report = CallReport(group.key, False, 2, time.monotonic() - t0, str(e))
             failed[group.key] = report.error

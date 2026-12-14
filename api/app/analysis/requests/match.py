@@ -33,14 +33,14 @@ data, delimited in `<ticket>` blocks and defused like customer text.
 import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Protocol
+from typing import Any, Protocol
 
 from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.analysis.requests.brief import render_known, render_need
 from app.connectors.plane import PlaneClient, PlaneError, html_text
-from app.core.llm import LLMOutputError, LLMRouter, LLMUnavailable
+from app.core.llm import LLMOutputError, LLMRouter, LLMUnavailable, limit_of
 from app.core.model_io import UNWATCHED, CallReport, Watch, defuse
 from app.core.prompts import load_prompt
 from app.core.settings import Settings
@@ -234,6 +234,9 @@ class Matching:
     failed: dict[str, str] = field(default_factory=dict)  # key → error after the retry: checked next run
     calls: tuple[CallReport, ...] = ()
     stopped: str | None = None
+    stopped_limit: dict[str, Any] | None = (
+        None  # the provider's limit when that is why (`limits.limit_view`, rev 3)
+    )
 
 
 def hint_text(under: int, voices: int) -> str:
@@ -379,7 +382,7 @@ async def match_needs(
                 check=valid_verdict(len(shown)),
             )
         except LLMUnavailable as e:
-            return Matching(matches, failed, tuple(calls), stopped=str(e))
+            return Matching(matches, failed, tuple(calls), stopped=str(e), stopped_limit=limit_of(e))
         except LLMOutputError as e:
             report = CallReport(need.key, False, 2, time.monotonic() - t0, str(e))
             failed[need.key] = report.error

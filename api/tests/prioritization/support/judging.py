@@ -159,7 +159,9 @@ class ScriptedModel:
         *,
         impacts: dict[str, Impact] | None = None,
         ceilings: dict[str, str] | None = None,
+        down: Exception | None = None,
     ) -> None:
+        self.down = down  # what a call past `unreachable_after` raises: a refused connection by default
         self.queued = {k: list(v) for k, v in (queued or {}).items()}
         self.unreachable_after = unreachable_after or {}
         self.impacts = impacts or {}
@@ -192,7 +194,7 @@ class ScriptedModel:
         async def call(messages: list[BaseMessage]) -> dict[str, Any]:
             self.calls.append((schema, list(messages)))
             if len(self.asked(schema)) > self.unreachable_after.get(schema, 1 << 30):
-                raise httpx.ConnectError("model server asleep")
+                raise self.down or httpx.ConnectError("model server asleep")
             queue = self.queued.get(schema)
             out = queue.pop(0) if queue else self.default(schema, str(messages[1].content))
             try:

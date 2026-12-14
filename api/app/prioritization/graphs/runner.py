@@ -72,6 +72,7 @@ def summary_of(run_id: int, trigger: Trigger, state: PrioritizeState) -> RunSumm
         reused=sum(1 for f in features if f.request_id not in assessed),
         failed=len(failed),
         stopped=state.get("stopped"),
+        stopped_limit=state.get("stopped_limit"),
         categories={m: categories[m] for m in get_args(MoSCoW)},
         bugs={s: severities[s] for s in get_args(Severity)},
         top=[f.request_id for f in features[:TOP]],

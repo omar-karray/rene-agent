@@ -179,7 +179,17 @@ export const en = {
       conflict: "Not possible right now: another action is running or already done.",
       invalid: "The request was refused: a value is not valid.",
       model: "The model did not answer properly. Retry in a moment, or switch models in the settings.",
+      limit:
+        "Provider limit reached: the model's provider refuses new requests for now. Retry in a moment, or switch models in the settings.",
       unexpected: (status: number) => `Unexpected API error (HTTP ${status}).`,
+    },
+    limit: {
+      minute: (label: string, time: string) =>
+        `Provider limit reached: ${label} limits requests per minute, available again at ${time}.`,
+      day: (label: string, when: string) => `Provider limit reached: ${label}'s daily quota is used up, available again ${when}.`,
+      unknown: (label: string) => `Provider limit reached at ${label}: retry in a moment.`,
+      todayAt: (time: string) => `today at ${time}`,
+      tomorrowAt: (time: string) => `tomorrow at ${time}`,
     },
   },
   themes: {
@@ -414,6 +424,7 @@ export const en = {
         : `Done: ${plural(read, "item read", "items read")}, ${created === 0 ? "no new theme (they join existing themes or wait until there are enough of them)" : plural(created, "new theme", "new themes")}.`,
     failed: "The analysis failed: the themes below are the ones from before.",
     stopped: "The model stopped answering: the analysis ended early. What was read is kept; run it again to finish.",
+    stoppedLimit: (line: string) => `${line} The analysis ended early: what was read is kept; run it again to finish.`,
     lost: "The live trace of this run is no longer available. Reload the page in a few minutes.",
   },
   ranking: {
@@ -661,6 +672,7 @@ export const en = {
         `${plural(judged, "request assessed", "requests assessed")}, ${plural(reused, "assessment reused", "assessments reused")}${failed ? `, ${failed} failed` : ""}.`,
       failed: "The prioritization failed: the plan below is still the previous one.",
       stopped: "The model stopped answering: the prioritization stopped before the end. What was assessed is saved.",
+      stoppedLimit: (line: string) => `${line} The prioritization stopped before the end: what was assessed is saved.`,
       lost: "The live view of this run is no longer available. Reload the plan in a few minutes.",
     },
     whatIf: {
@@ -1138,6 +1150,18 @@ export const en = {
     placeholder: `Ask ${BRAND.name} a question…`,
     send: "Send",
     sendWaits: "Answer the card first",
+    limit: {
+      region: "Provider limit",
+      title: (model: string) => `Limit reached on ${model}`,
+      minute: (time: string) => `Retry in ${time}`,
+      ready: "You can try again now.",
+      day: (when: string) => `Daily quota used up, available again ${when}`,
+      unknown: "Retry in a moment",
+      switchModel: "Switch model",
+      retry: "Retry",
+      close: "Close",
+      sendWaits: "Switch model to send",
+    },
     stop: "Stop the answer",
     hint: "@ an object · / a skill · Enter to send · Shift+Enter for a new line · Esc to stop or minimize",
     hintFixed: "@ an object · / a skill · Enter to send · Shift+Enter for a new line · Esc to stop",

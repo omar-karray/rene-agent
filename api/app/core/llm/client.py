@@ -61,7 +61,14 @@ from app.core.llm.calls import (
     total_tokens,
 )
 from app.core.llm.config import DEFAULT_SAMPLING, ProviderConfig, Sampling
-from app.core.llm.errors import CloudRedactionRequired, LLMOutputError, LLMUnavailable, scrubbed
+from app.core.llm.errors import (
+    CloudRedactionRequired,
+    LLMOutputError,
+    LLMUnavailable,
+    ProviderLimit,
+    scrubbed,
+)
+from app.core.llm.limits import classify, provider_message
 from app.core.llm.quirks import answer_stage
 from app.core.redaction import NO_MASKING, Masking, StreamRestorer, restore_value
 
@@ -185,11 +192,30 @@ class LLMClient:
 
     def _unavailable(self, e: Exception) -> LLMUnavailable:
         """The provider's failure as `LLMUnavailable`, its text cut and scrubbed of the provider's key (a 401
-        quotes part of it). When the text held a piece of the key, the provider's own exception is not
-        chained: a traceback logged later would print it."""
+        quotes part of it). The provider's own `error.message` is added when the SDK kept it in the body only
+        (Google's list-wrapped errors: « Error code: 400 » alone otherwise). A 429 is a `ProviderLimit`
+        (`limits.classify`), the same text, its kind and wait read before the text is cut. When the text
+        held a piece of the key, the provider's own exception is not chained: a traceback logged later would
+        print it."""
         raw = str(e)
+        said = provider_message(e)
+        if said is not None and said not in raw:
+            raw = f"{raw} - {said}"
         text = scrubbed(raw, self.config.api_key)
-        error = LLMUnavailable(f"{self.config.name}: {type(e).__name__}: {text[:300]}")
+        message = f"{self.config.name}: {type(e).__name__}: {text[:300]}"
+        limit = classify(e)
+        error = (
+            LLMUnavailable(message)
+            if limit is None
+            else ProviderLimit(
+                message,
+                provider=self.config.name,
+                model=self.config.model,
+                kind=limit.kind,
+                retry_after=limit.retry_after,
+                label=self.config.label,
+            )
+        )
         error.__cause__ = e if text == raw else None
         error.__suppress_context__ = text != raw
         return error

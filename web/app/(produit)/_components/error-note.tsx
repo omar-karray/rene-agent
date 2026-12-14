@@ -5,12 +5,16 @@ import { ApiError } from "@/lib/api";
 import type { Dictionary } from "@/lib/i18n/fr";
 import { cn } from "@/lib/utils";
 
+const LIMIT_DETAIL = "provider limit";
+
 /** Plain words for an API error: the screen's own message for a status it expects, else a generic one by status. */
 export function errorMessage(error: Error, t: Dictionary, byStatus: Partial<Record<number, string>> = {}): string {
   if (!(error instanceof ApiError)) return t.common.errors.unreachable; // fetch failed: no answer at all
   const own = byStatus[error.status];
   if (own) return own;
   const generic = t.common.errors;
+  // the provider's rate limit or quota (rev 3): a 503 whose detail starts so (api `limits.LIMIT_DETAIL`)
+  if (error.status === 503 && error.message.startsWith(LIMIT_DETAIL)) return generic.limit;
   if (error.status === 404) return generic.notFound;
   if (error.status === 409) return generic.conflict;
   if (error.status === 422) return generic.invalid;

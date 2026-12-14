@@ -213,13 +213,22 @@ test("placeOf finds the lane that holds a request", () => {
 test("runReport reads the counts defensively", () => {
   assert.equal(runReport(undefined), null);
   assert.equal(runReport({ judged: 3 }), null);
-  assert.deepEqual(runReport({ judged: 3, reused: 10, failed: 0 }), { judged: 3, reused: 10, failed: 0, stopped: null });
+  assert.deepEqual(runReport({ judged: 3, reused: 10, failed: 0 }), {
+    judged: 3,
+    reused: 10,
+    failed: 0,
+    stopped: null,
+    stopped_limit: null,
+  });
   assert.deepEqual(runReport({ judged: 1, reused: 0, failed: 2, stopped: "budget" }), {
     judged: 1,
     reused: 0,
     failed: 2,
     stopped: "budget",
+    stopped_limit: null,
   });
+  const limit = { provider: "g", label: "G", model: "m", kind: "day", retry_after: null, until: "2026-12-15T08:00:00+00:00" };
+  assert.deepEqual(runReport({ judged: 1, reused: 0, failed: 0, stopped: "429", stopped_limit: limit })?.stopped_limit, limit);
 });
 
 test("draftsOf turns a what-if into the screen's drafts: only the fields it sets, the pin left out", () => {

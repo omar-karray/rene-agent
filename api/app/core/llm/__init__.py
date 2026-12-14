@@ -8,6 +8,7 @@ The modules, each with one job:
 - `client`: one provider's calls, behind its concurrency gate, a cloud one masked (hard rule 12);
 - `quirks/`: what a model does that its protocol does not expect, undone in code: one module per quirk and
   the registry the adapter and the client ask, by stage (ADR-121);
+- `limits`: a provider's 429 read (per minute, per day, how long to wait) and what the PO is told of it;
 - `health`: `GET {base}/models`, no customer text sent;
 - `router`: the process's providers and the provider and model each graph runs on (ADR-062);
 - `check`: `make llm-check` (`python -m app.core.llm`).
@@ -67,8 +68,15 @@ from app.core.llm.config import (
     local_env,
     local_key_source,
 )
-from app.core.llm.errors import CloudRedactionRequired, LLMError, LLMOutputError, LLMUnavailable
+from app.core.llm.errors import (
+    CloudRedactionRequired,
+    LLMError,
+    LLMOutputError,
+    LLMUnavailable,
+    ProviderLimit,
+)
 from app.core.llm.health import Health, HealthStatus, check_health
+from app.core.llm.limits import LimitInfo, classify, limit_of, limit_view
 from app.core.llm.router import _UNCONFIGURED, Assignments, LLMRouter, ModelChoice, _Shared
 
 __all__ = [
@@ -104,6 +112,7 @@ __all__ = [
     "LLMOutputError",
     "LLMRouter",
     "LLMUnavailable",
+    "LimitInfo",
     "LocalKey",
     "Masker",
     "ModelChoice",
@@ -111,6 +120,7 @@ __all__ = [
     "ModelProvider",
     "Partial",
     "ProviderConfig",
+    "ProviderLimit",
     "Redactor",
     "Retry",
     "Sampling",
@@ -129,6 +139,9 @@ __all__ = [
     "attempt_config",
     "chat_model",
     "check_health",
+    "classify",
+    "limit_of",
+    "limit_view",
     "listed_models",
     "llm_check",
     "local_env",

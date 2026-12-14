@@ -14,6 +14,8 @@ import {
   type TraceEnd,
 } from "@/lib/run-trace";
 import { progressText, RunPanel, type RunOutcome } from "../_components/run-panel";
+import { limitLine } from "../_components/chat/limit-notice";
+import { parseLimit } from "@/lib/provider-limit";
 
 /** What the last analysis changed, for the theme cards: the themes it created, and the feedback that joined others. */
 export type Fresh = { created: ReadonlySet<number>; joined: Readonly<Record<string, number>> };
@@ -62,19 +64,21 @@ export function AnalysisRunPanel({ analysis, locale, t }: { analysis: AnalysisRu
       summary={run.summary}
       elapsed={run.elapsed}
       text={progressText(a, stepName, locale)}
-      outcome={analysisOutcome(run.summary, run.lost, t)}
+      outcome={analysisOutcome(run.summary, run.lost, t, locale)}
       technicalDetail={t.common.technicalDetail}
     />
   );
 }
 
 /** How an analysis run is going, in the PO's words (Analyse's panel, Flux's « Recevoir un retour client »). */
-export function analysisOutcome(summary: RunSummary, lost: boolean, t: Dictionary): RunOutcome {
+export function analysisOutcome(summary: RunSummary, lost: boolean, t: Dictionary, locale: Locale): RunOutcome {
   const a = t.analysisRun;
   const end = summary.end;
   if (end?.type === "error") return { tone: "bad", text: a.failed };
   if (end?.type === "done") {
     const report = analyzeReport(end.report);
+    const limit = parseLimit(report?.stopped_limit); // the provider's limit (rev 3): said calmly, with until when
+    if (report?.stopped && limit) return { tone: "warn", text: a.stoppedLimit(limitLine(limit, locale, t)), detail: report.stopped };
     if (report?.stopped) return { tone: "bad", text: a.stopped, detail: report.stopped };
     return { tone: "good", text: a.done(report?.extracted ?? 0, report?.themes.length ?? 0) };
   }

@@ -13,6 +13,7 @@
  * capacity computed here. They import types only, so `node --test` runs them as they are (plan.test.ts).
  */
 import type { BugLife, BugStatus } from "./bugs";
+import { parseLimit, type ProviderLimitView } from "./provider-limit.ts";
 import type { ChangeActor, ChangeVia, ProposalStatus, UndoRefusal } from "./changes";
 import type {
   GeneratedBy,
@@ -403,7 +404,14 @@ export const PLAN_STEPS = [
 export type PlanStep = (typeof PLAN_STEPS)[number]["id"];
 
 /** What a run did (`views.RunSummary`, the run's report): the counts the outcome line shows, read defensively. */
-export type PlanRunReport = { judged: number; reused: number; failed: number; stopped: string | null };
+export type PlanRunReport = {
+  judged: number;
+  reused: number;
+  failed: number;
+  stopped: string | null;
+  /** The provider's rate limit or quota when that stopped it (rev 3); null otherwise. */
+  stopped_limit: ProviderLimitView | null;
+};
 
 export function runReport(report: Record<string, unknown> | undefined): PlanRunReport | null {
   if (!report) return null;
@@ -412,7 +420,13 @@ export function runReport(report: Record<string, unknown> | undefined): PlanRunR
   const reused = count("reused");
   const failed = count("failed");
   if (judged === null || reused === null || failed === null) return null;
-  return { judged, reused, failed, stopped: typeof report.stopped === "string" ? report.stopped : null };
+  return {
+    judged,
+    reused,
+    failed,
+    stopped: typeof report.stopped === "string" ? report.stopped : null,
+    stopped_limit: parseLimit(report.stopped_limit),
+  };
 }
 
 // ── Helpers: grouping, comparing, never computing a score ───────────────────────────────────────────

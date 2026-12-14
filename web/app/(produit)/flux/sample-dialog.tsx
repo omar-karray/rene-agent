@@ -901,7 +901,7 @@ function AnalysisFollow({ runId, feedbackId }: { runId: number; feedbackId: numb
   });
   const summary = summarize(trace.events, ANALYZE_STEPS);
   const a = t.analysisRun;
-  const outcome = analysisOutcome(summary, trace.lost, t);
+  const outcome = analysisOutcome(summary, trace.lost, t, locale);
   return (
     <RunPanel
       title={a.title(runId)}

@@ -25,6 +25,7 @@ from tests.analysis.support.fakes import (
 )
 from tests.runtime.test_outcome import FakeSource
 from tests.support.fakes import DownEmbedder
+from tests.support.limits import from_fixture
 
 pytestmark = pytest.mark.anyio
 
@@ -163,6 +164,28 @@ async def test_the_provider_going_down_keeps_what_was_read_and_stops() -> None:
 
     assert report.stopped is not None and report.extracted == 1
     assert store.rows[1].read and not store.rows[2].read and not store.rows[3].read
+
+
+async def test_a_provider_limit_stops_the_run_and_says_so_in_its_report() -> None:
+    def answer(text: str) -> dict[str, Any] | Exception:
+        return from_fixture("limit_minute") if "plante" in text else sensible(text)
+
+    store = MemoryReadingStore.of(SMS_AND_FILTERS, PDF_BUG, QUESTION)
+    report = await run_analysis(analysis_context(store, ReadingModel(answer)), pipeline.GRAPH)
+
+    assert report.stopped is not None and report.extracted == 1
+    assert report.stopped_limit is not None
+    assert (report.stopped_limit["kind"], report.stopped_limit["retry_after"]) == ("minute", 41)
+
+
+async def test_a_lost_provider_that_is_no_limit_has_no_limit_in_the_report() -> None:
+    def answer(text: str) -> dict[str, Any] | Exception:
+        return httpx.ConnectError("refused") if "plante" in text else sensible(text)
+
+    store = MemoryReadingStore.of(SMS_AND_FILTERS, PDF_BUG)
+    report = await run_analysis(analysis_context(store, ReadingModel(answer)), pipeline.GRAPH)
+
+    assert report.stopped is not None and report.stopped_limit is None
 
 
 async def test_the_model_server_off_saves_the_readings_without_vectors_and_stops_before_grouping() -> None:
