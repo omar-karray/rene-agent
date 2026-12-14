@@ -41,7 +41,7 @@ export const INBOX_FR = {
   states: {
     unread: `Pas encore lu par ${BRAND.name}`,
     pending: "Besoin à décider",
-    partial: "Partiel",
+    partial: "Besoins à traiter",
     analysed: "Analysé",
     excluded: "Hors analyse",
   } as Record<AnalysisState, string>,

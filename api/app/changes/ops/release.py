@@ -40,16 +40,19 @@ from app.domain.changes import (
     need_ref,
     request_key,
 )
-from app.domain.vocabulary import ChangeOperation, NeedAside
+from app.domain.vocabulary import AsideWhy, ChangeOperation, NeedAside
 
 
 class ReleaseArgs(OperationArgs):
     """A need set aside: « Plus tard » (`later`) or « Sans suite » (`excluded`). `choice` is None only in
-    René's proposal to take a need out of its request: the PO makes it at the click (`Release.chosen`)."""
+    René's proposal to take a need out of its request: the PO makes it at the click (`Release.chosen`).
+    `why`: René's reason when the route was his (the two-step analysis, ADR-127), kept in the log's entry
+    for the panel's « Gardé pour plus tard par René le 13 déc. : aucune demande proche. »."""
 
     operation: Literal["release"] = "release"
     need: int
     choice: NeedAside | None = None
+    why: AsideWhy | None = None
 
 
 def _choice(args: ReleaseArgs) -> NeedAside:
@@ -93,10 +96,13 @@ class Release(Defaults):
             )
             writes = (SetNeeds((need.id,), None, **facts), Keep(Target("request", left.row.id)))
             refresh = (left.row.id,)
+        why = (
+            {} if args.why is None else {"why": args.why}
+        )  # named only when set: older entries read as before
         return ChangeDraft(
             targets=targets,
             before=before,
-            after={NEED: {"request": None, "choice": choice}},
+            after={NEED: {"request": None, "choice": choice, **why}},
             inverse=inverse.as_json(),
             writes=writes,
             refresh=refresh,

@@ -176,6 +176,18 @@ export type NeedView = {
   reason: string | null;
   /** Its feedback is flagged (`suspicious_instruction`): its words never reach a model. */
   flagged: boolean;
+  /**
+   * Set aside now (the two-step analysis, ADR-127, board 6): « plus tard » or « sans suite », since when, who chose it
+   * (`rene`: his route the PO validated; null: no entry says it), and René's reason when the route was his.
+   */
+  aside?: NeedAsideView | null;
+};
+
+export type NeedAsideView = {
+  choice: "later" | "excluded";
+  at: string;
+  by: "po" | "rene" | "pipeline" | null;
+  why: "no_request" | "flagged" | null;
 };
 
 /** A feedback's reading, its needs in reading order; `mixed`: open needs of both kinds (code's). */

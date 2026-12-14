@@ -93,6 +93,13 @@ test("without the page's status, the reading says it: an open need waits on the 
   assert.equal(feedbackState({ analysed: true, needs: [] }), "analysed", "nothing to decide");
 });
 
+test("without the page's status, a need kept « plus tard » is one to settle; one « sans suite » asks nothing", () => {
+  const aside = (choice: "later" | "excluded") => ({ ...open, aside: { choice, at: "2026-12-13T10:00:00Z", by: "rene", why: null } }) as const;
+  assert.equal(feedbackState({ analysed: true, needs: [placed, aside("later")] }), "partial");
+  assert.equal(feedbackState({ analysed: true, needs: [placed, aside("excluded")] }), "analysed");
+  assert.equal(feedbackState({ analysed: true, needs: [open, aside("later")] }), "to_decide", "an undecided need first");
+});
+
 // ── The live reading ────────────────────────────────────────────────────────────────────────────────
 
 const at = (over: Partial<LiveInput>): LiveInput => ({

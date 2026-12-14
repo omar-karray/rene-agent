@@ -26,13 +26,14 @@ from sqlalchemy import ColumnElement, Select, and_, case, func, literal, or_, se
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql.expression import Subquery
 
-from app.analysis.views import NeedView, cited_sections, grounding_reason
+from app.analysis.views import AsideView, NeedView, cited_sections, grounding_reason
+from app.changes.asides import SetAside
 from app.changes.written_by import Written, rene_words, written_by
 from app.db.models import Account, CustomerRequest, Evidence, Feedback, FeedbackNeed, RequestKind
 from app.domain.changes import shown
 from app.domain.keys import format_key
 from app.domain.needs import ANSWERED, FEEDBACK_KIND_OF_NEED, NeedFacts
-from app.domain.vocabulary import REQUESTABLE, FeedbackKind, NeedKind, Resolution
+from app.domain.vocabulary import REQUESTABLE, FeedbackKind, NeedAside, NeedKind, Resolution
 
 RequestFeedback = tuple[int, int]  # (request id, feedback id): one evidence row
 
@@ -166,7 +167,25 @@ def evidence_kind_sql(counts: Subquery) -> ColumnElement[Any]:
     )
 
 
-def _need_view(row: Any, written: Mapping[str, list[Written]] | None = None) -> NeedView:
+def _aside(row: Any, asides: Mapping[int, SetAside] | None) -> AsideView | None:
+    """The need's aside, when the read asked for them (`asides`) and it waits aside now."""
+    if asides is None or (row.later_at is None and row.excluded_at is None):
+        return None
+    choice: NeedAside = "later" if row.later_at is not None else "excluded"
+    found = asides.get(row.id)
+    return AsideView(
+        choice=choice,
+        at=row.later_at or row.excluded_at,
+        by=None if found is None else found.by,
+        why=None if found is None else found.why,
+    )
+
+
+def _need_view(
+    row: Any,
+    written: Mapping[str, list[Written]] | None = None,
+    asides: Mapping[int, SetAside] | None = None,
+) -> NeedView:
     statement, by, rene = row.statement, None, None
     if written is not None:  # the screens' read: the sentence shown (the PO's first), its writer, René's last
         statement = shown(row.po_statement, row.statement)
@@ -189,6 +208,7 @@ def _need_view(row: Any, written: Mapping[str, list[Written]] | None = None) -> 
             "cited": cited_sections(row.grounding),
             "reason": grounding_reason(row.grounding),
             "flagged": bool(row.suspicious_instruction),
+            "aside": _aside(row, asides),
         }
     )
 
@@ -199,10 +219,12 @@ async def need_views(
     feedback_ids: Collection[int] | None = None,
     request_ids: Collection[int] | None = None,
     written: Mapping[str, list[Written]] | None = None,
+    asides: Mapping[int, SetAside] | None = None,
 ) -> list[NeedView]:
     """The needs of these feedback, or placed in these requests (both: either), by feedback then position.
     Neither given: none (the reader is always bounded by what the PO opened). `written` (the change log's
-    words, `changes/written_by.read_written`): the screens' read, with the PO's sentence and its writer."""
+    words, `changes/written_by.read_written`): the screens' read, with the PO's sentence and its writer.
+    `asides` (`changes/asides.read_asides`): the panel's read, with who set each need aside, and why."""
     wanted = []
     if feedback_ids:
         wanted.append(FeedbackNeed.feedback_id.in_(sorted(feedback_ids)))
@@ -223,13 +245,15 @@ async def need_views(
             FeedbackNeed.request_id,
             FeedbackNeed.resolution,
             FeedbackNeed.grounding,
+            FeedbackNeed.later_at,
+            FeedbackNeed.excluded_at,
             Feedback.suspicious_instruction,
         )
         .join(Feedback, Feedback.id == FeedbackNeed.feedback_id)
         .where(or_(*wanted))
         .order_by(FeedbackNeed.feedback_id, FeedbackNeed.position)
     )
-    return [_need_view(row, written) for row in (await session.execute(query)).all()]
+    return [_need_view(row, written, asides) for row in (await session.execute(query)).all()]
 
 
 def own_kind(kind: Any) -> FeedbackKind | None:

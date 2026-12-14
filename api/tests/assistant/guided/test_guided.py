@@ -38,6 +38,9 @@ from tests.assistant.support.api import connect, follow, thread_of
 from tests.assistant.support.chat import STOP, THREAD, Chat
 from tests.support.fakes import answer_json
 
+# The one-proposal-at-a-time path (before ADR-127), kept for the sessions parked on one of its cards.
+pytestmark = pytest.mark.usefixtures("one_proposal_path")
+
 
 class GuidedChat(Chat):
     """René's chat with the guided session of `world` (the Flux panel's), and `busy`: another run's reason."""

@@ -76,7 +76,7 @@ const ANSWERED = new Set(["exists", "shipped"]);
 
 export type StateFacts = {
   analysed: boolean;
-  needs: readonly Pick<NeedView, "request_id" | "resolution" | "flagged">[];
+  needs: readonly Pick<NeedView, "request_id" | "resolution" | "flagged" | "aside">[];
   /** The analysis status the page knows (Flux's row, `analysis/guided/states.py`); absent elsewhere. */
   status?: FeedbackStatus | null;
   /** Another person's session holds it (ADR-116). */
@@ -86,8 +86,8 @@ export type StateFacts = {
 /**
  * The first state that applies, in the Flux order: out, claimed, not read, to decide, partial, analysed. The page's
  * status says « partial » and « out »; without it (the panel opened off Flux), the reading says whether a need still
- * waits on the PO: not placed, not answered by the documentation, not flagged (a « plus tard » need then reads as
- * waiting too: `GET /feedback/{id}` does not say it).
+ * waits on the PO: not placed, not answered by the documentation, not flagged, not set aside; a need kept « plus tard »
+ * (its `aside`, ADR-127) makes it « partial » once no other waits.
  */
 export function feedbackState(f: StateFacts): ReneState {
   if (f.status === "excluded") return "out";
@@ -96,8 +96,9 @@ export function feedbackState(f: StateFacts): ReneState {
   if (f.status === "new") return "to_decide";
   if (f.status === "partial") return "partial";
   if (f.status === "analysed") return "analysed";
-  const waits = f.needs.some((n) => n.request_id === null && !ANSWERED.has(n.resolution ?? "") && !n.flagged);
-  return waits ? "to_decide" : "analysed";
+  const open = f.needs.filter((n) => n.request_id === null && !ANSWERED.has(n.resolution ?? "") && !n.flagged);
+  if (open.some((n) => !n.aside)) return "to_decide";
+  return open.some((n) => n.aside?.choice === "later") ? "partial" : "analysed";
 }
 
 // ── The live reading (spec § 4) ─────────────────────────────────────────────────────────────────────

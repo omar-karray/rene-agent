@@ -39,6 +39,7 @@ const OPERATIONS: Record<ChangeOperation, string> = {
   merge_needs: "fusion de besoins",
   add_need: "ajout d'un besoin",
   delete_need: "suppression du besoin",
+  judge_need: "verdict sur le besoin",
   bug_status: "statut du bug",
   bug_severity: "sévérité du bug",
   reclassify: "changement de type",

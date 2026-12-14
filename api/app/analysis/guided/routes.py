@@ -19,6 +19,9 @@ Every route reads the signed-in person's own session (ADR-116, `session.session_
   Ignorer (`reject`) from a card parked before rev 2. The answer to a proposal that is not the one on screen
   resumes nothing (a double click applies once). 404 for an unknown proposal, 422 for an edit refused (an
   operation with no title, a title empty, too long or unchanged; a need not on the card, or words refused).
+  The two-step analysis (ADR-127) answers its step's card with `{feedback_id, stage, action, route?}`
+  (`graph.StageAnswer`): « Valider », a need's route, « Plus tard », « Réanalyser », « Sortir le retour de
+  l'analyse », « Arrêter »; 422 for a route of a need not on the card.
 - `POST /analysis/guided/resume`: « Reprendre » a paused session where it stopped, or a crashed one.
 
 409 while a step of the person's session runs, and while another run that uses the model or rewrites the
@@ -44,8 +47,9 @@ from app.analysis.guided import session
 from app.analysis.guided.claims import SqlClaimStore
 from app.analysis.guided.decisions import NeedEditRefused
 from app.analysis.guided.facts import SqlFactsReader
-from app.analysis.guided.graph import GRAPH_NAME, GuidedContext, GuidedDecision
+from app.analysis.guided.graph import GRAPH_NAME, GuidedContext, GuidedDecision, StageAnswer
 from app.analysis.guided.queue import Scope
+from app.analysis.guided.routing import RouteRefused
 from app.analysis.guided.session import Busy, GuidedView, session_of
 from app.changes.graph import After
 from app.changes.ops.base import ChoiceRefused, EditRefused
@@ -198,7 +202,7 @@ async def guided_start(ctx: Guided, body: Annotated[GuidedStart | None, Body()] 
 
 
 @router.post("/analysis/guided/decision", dependencies=[Free])
-async def guided_decision(decision: GuidedDecision, ctx: Guided) -> GuidedView:
+async def guided_decision(decision: GuidedDecision | StageAnswer, ctx: Guided) -> GuidedView:
     try:
         return await _stepped(session.decide(ctx, decision))
     except ProposalNotFound as e:
@@ -207,6 +211,8 @@ async def guided_decision(decision: GuidedDecision, ctx: Guided) -> GuidedView:
         raise HTTPException(status_code=422, detail=f"not_editable: {e}") from e
     except NeedEditRefused as e:
         raise HTTPException(status_code=422, detail=f"need: {e}") from e
+    except RouteRefused as e:
+        raise HTTPException(status_code=422, detail=f"route: {e}") from e
     except ChoiceRefused as e:
         raise HTTPException(status_code=422, detail=f"choice: {e}") from e
     except TitleRefused as e:

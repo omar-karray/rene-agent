@@ -35,6 +35,7 @@ from app.domain.changes import (
     SetFeedbackOut,
     SetNeedKind,
     SetNeedQuotes,
+    SetNeedResolution,
     SetNeeds,
     SetNeedStatement,
     SetRequestKind,
@@ -101,6 +102,8 @@ REV2: list[Write] = [
     SetSeverity(34, None),
     LinkStories((5, 9), 34),
     FreezeReading(885),
+    SetNeedResolution(7, "known_limit"),  # the two-step analysis (ADR-127, `judge_need`)
+    SetNeedResolution(7, None),
 ]
 
 
@@ -266,6 +269,7 @@ WRITER: dict[type, str] = {
     SetBugStatus: "set_bug_status",
     SetSeverity: "set_severity",
     LinkStories: "link_stories",
+    SetNeedResolution: "set_need_resolution",
 }
 
 

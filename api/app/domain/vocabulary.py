@@ -32,7 +32,8 @@ Resolution = Literal["exists", "known_limit", "shipped", "defect", "new"]
 # - `edit_need`, `split_need`, `merge_needs`, `add_need`, `delete_need`: the PO corrects René's reading (LN,
 #   ADR-118);
 # - `bug_status`, `bug_severity`, `reclassify`: a bug's status, the PO's severity, « ce n'est pas un bug »
-#   (LB, ADR-119).
+#   (LB, ADR-119);
+# - `judge_need`: the PO's verdict on a need over grounding's (the two-step analysis, ADR-127; 0039).
 # Every name fits the column's 12 characters (`change_log.operation`, `change_proposal.operation`).
 ChangeOperation = Literal[
     "rename",
@@ -57,6 +58,7 @@ ChangeOperation = Literal[
     "bug_status",
     "bug_severity",
     "reclassify",
+    "judge_need",
 ]
 # A proposal waits for the PO, then is applied, rejected, or stale (its target changed since it was proposed);
 # or done (rev 2, layer 2, ADR-117 (5)): the PO made that very change on a page meanwhile, so the card closes
@@ -126,6 +128,11 @@ NeedStatus = Literal["open", "placed", "later", "excluded"]
 # What the PO chooses for a need set aside, at the click, never the model (ADR-113 §8, ADR-117): when she
 # takes it out of its request (`release`) or deletes the request it was in (`delete`'s choice).
 NeedAside = Literal["later", "excluded"]
+# Why René kept a need « plus tard » himself (the two-step analysis, ADR-127): no saved request is close
+# and he wrote none for it (`no_request`), or its feedback is flagged (`flagged`: rule 11, no model writes
+# from its words). A need the PO set aside has no why: their choice is the reason. Kept in the change log
+# (`release`'s entry), never a column.
+AsideWhy = Literal["no_request", "flagged"]
 # Where a feedback stands in the analysis (L4.2, ADR-113), derived by one function from its needs' statuses
 # and its own « hors analyse » fact, never stored: `new` (« nouveau »: never read, or no need decided yet),
 # `partial` (« partiel »: a need « plus tard », the others decided), `analysed` (« analysé »: every need

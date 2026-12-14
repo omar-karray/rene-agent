@@ -338,3 +338,15 @@ def test_the_run_work_log_is_closed_indexed_and_goes_with_its_run(offline_sql: s
         in offline_sql.split("CREATE TABLE run_work")[1]
     )
     assert "CREATE INDEX ix_run_work_kind_object_id_id ON run_work (kind, object_id, id)" in offline_sql
+
+
+def test_the_po_s_verdict_on_a_need_is_an_operation(offline_sql: str) -> None:
+    """0039 (ADR-127): `judge_need` checked in on both change tables; it fits the columns as they are (12
+    characters, `create_theme`'s width since 0028)."""
+    upgrade = offline_sql[offline_sql.index("Running upgrade 0038 -> 0039") :]
+    upgrade = upgrade[: upgrade.index("UPDATE alembic_version")]
+    for table in ("change_log", "change_proposal"):
+        assert f"ALTER TABLE {table} DROP CONSTRAINT ck_{table}_operation" in upgrade
+        assert f"CONSTRAINT ck_{table}_operation CHECK (operation IN (" in upgrade
+    assert "'reclassify', 'judge_need')" in upgrade
+    assert "ALTER COLUMN" not in upgrade and len("judge_need") <= len("create_theme")

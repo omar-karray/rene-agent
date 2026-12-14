@@ -21,6 +21,9 @@ from app.changes.ops.release import ReleaseArgs
 from app.changes.service import Decision
 from tests.analysis.support.guided import SMS, TWO, World, run
 
+# The one-proposal-at-a-time path (before ADR-127), kept for the sessions parked on one of its cards.
+pytestmark = pytest.mark.usefixtures("one_proposal_path")
+
 THREAD = "chat-1"
 
 

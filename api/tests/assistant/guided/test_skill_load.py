@@ -12,6 +12,8 @@ import asyncio
 from dataclasses import replace
 from typing import Any
 
+import pytest
+
 from app.analysis.guided import session
 from app.assistant.checkpoint import read_entries, read_focus, write_skill
 from app.assistant.graph.state import AssistantContext
@@ -22,6 +24,9 @@ from tests.assistant.guided.test_guided import GuidedChat, set_subject
 from tests.assistant.support.chat import STOP, THREAD
 from tests.assistant.support.skills import shipped
 from tests.support.fakes import answer_json
+
+# The one-proposal-at-a-time path (before ADR-127), kept for the sessions parked on one of its cards.
+pytestmark = pytest.mark.usefixtures("one_proposal_path")
 
 
 def run(coroutine: Any) -> Any:

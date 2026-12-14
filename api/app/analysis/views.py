@@ -7,12 +7,24 @@ code (`domain.needs.is_mixed`: open needs of both kinds, never a stored kind). T
 `app/analysis/need_reader.py`.
 """
 
+from datetime import datetime
 from typing import Any
 
 from pydantic import BaseModel
 
 from app.domain.needs import NeedFacts, is_mixed
-from app.domain.vocabulary import NeedKind, Resolution, WrittenBy
+from app.domain.vocabulary import AsideWhy, ChangeActor, NeedAside, NeedKind, Resolution, WrittenBy
+
+
+class AsideView(BaseModel):
+    """A need set aside now (the two-step analysis, ADR-127, board 6): « plus tard » or « sans suite », since
+    when, who chose it (`rene`: his route the PO validated; `po`; None: no `release` entry says it), and
+    René's reason when the route was his (`changes/asides.py`)."""
+
+    choice: NeedAside
+    at: datetime
+    by: ChangeActor | None = None
+    why: AsideWhy | None = None
 
 
 class NeedView(BaseModel):
@@ -35,6 +47,9 @@ class NeedView(BaseModel):
     cited: list[int] = []  # the knowledge sections (`knowledge_chunk.id`, René's `wiki:<id>`) it rests on
     reason: str | None = None  # grounding's one French sentence (AI-written)
     flagged: bool = False  # its feedback is flagged `suspicious_instruction`: its words never reach a model
+    # Set aside now (« plus tard », « sans suite »), with who and why; None: in play, or placed. The screens'
+    # read only (`need_views(asides=…)`).
+    aside: AsideView | None = None
 
     def facts(self) -> NeedFacts:
         return NeedFacts(self.kind, self.resolution)

@@ -35,7 +35,7 @@ export const INBOX_EN: typeof INBOX_FR = {
   states: {
     unread: `Not read by ${BRAND.name} yet`,
     pending: "Need to decide",
-    partial: "Partial",
+    partial: "Needs to settle",
     analysed: "Analysed",
     excluded: "Out of the analysis",
   } as Record<AnalysisState, string>,

@@ -42,8 +42,11 @@ function useSettled(args: OperationArgs | null): OperationArgs | null {
 
 export type ChangeFlow = ReturnType<typeof useChangeFlow>;
 
-/** Preview as they type, then apply what was previewed; `ready`: the preview says it applies, nothing pending. */
-export function useChangeFlow(args: OperationArgs | null) {
+/**
+ * Preview as they type, then apply what was previewed; `ready`: the preview says it applies, nothing pending.
+ * `threadId`: made from a step's card of that conversation (ADR-127), logged in its thread.
+ */
+export function useChangeFlow(args: OperationArgs | null, threadId: string | null = null) {
   const settled = useSettled(args);
   const preview = usePreview(settled);
   const apply = useApply();
@@ -53,7 +56,7 @@ export function useChangeFlow(args: OperationArgs | null) {
     args !== null && !pending && preview.isSuccess && preview.data.refused === null && !preview.isFetching && !apply.isPending;
   const confirm = (onApplied?: (view: ChangeView) => void) => {
     if (!ready || settled === null) return;
-    apply.mutate(settled, {
+    apply.mutate(threadId ? { args: settled, threadId } : settled, {
       onSuccess: (view) => {
         showDone(view);
         onApplied?.(view);
@@ -131,6 +134,7 @@ export function ChangeDialog({
   onApplied,
   t,
   children,
+  threadId = null,
 }: {
   operation: PanelOperation;
   /** The key (or the need's name) the dialog's title names. */
@@ -141,10 +145,11 @@ export function ChangeDialog({
   onApplied?: (view: ChangeView) => void;
   t: Dictionary;
   children?: ReactNode;
+  threadId?: string | null;
 }) {
   const w = t.changes.po;
   const e = t.changes.edit;
-  const flow = useChangeFlow(args);
+  const flow = useChangeFlow(args, threadId);
   return (
     <Dialog open onOpenChange={onOpenChange}>
       <DialogContent closeLabel={e.cancel} className="sm:max-w-lg">

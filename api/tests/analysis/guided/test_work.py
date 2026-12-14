@@ -4,8 +4,13 @@ the request René wrote for the PO to decide (a draft: nothing is saved before t
 
 from dataclasses import replace
 
+import pytest
+
 from tests.analysis.support.guided import World
 from tests.support.work import MemoryWorkSink
+
+# The one-proposal-at-a-time path (before ADR-127), kept for the sessions parked on one of its cards.
+pytestmark = pytest.mark.usefixtures("one_proposal_path")
 
 
 def test_the_first_step_tells_its_feedback_its_need_and_the_request_written() -> None:

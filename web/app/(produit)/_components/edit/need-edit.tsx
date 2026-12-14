@@ -13,7 +13,7 @@ import {
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import type { NeedAside, NeedKind } from "@/lib/changes";
+import type { ChangeView, NeedAside, NeedKind } from "@/lib/changes";
 import type { Dictionary } from "@/lib/i18n/fr";
 import { formatKey } from "@/lib/keys";
 import {
@@ -298,7 +298,22 @@ function ReleaseDialog({
  * « Ajouter un besoin », at the foot of a feedback's needs: a need René missed, in the PO's words, on the customer's
  * own (words selected in the message when the button is pressed come in as its first quote).
  */
-export function AddNeed({ feedback, text, kind, t }: { feedback: number; text: string; kind: NeedKind; t: Dictionary }) {
+export function AddNeed({
+  feedback,
+  text,
+  kind,
+  t,
+  threadId = null,
+  onApplied,
+}: {
+  feedback: number;
+  text: string;
+  kind: NeedKind;
+  t: Dictionary;
+  /** A step's card of that conversation (ADR-127): logged in its thread, and told there (`onApplied`). */
+  threadId?: string | null;
+  onApplied?: (view: ChangeView) => void;
+}) {
   const a = t.changes.po.add;
   const [open, setOpen] = useState<{ quotes: string; picked: boolean } | null>(null);
   const start = () => {
@@ -327,6 +342,8 @@ export function AddNeed({ feedback, text, kind, t }: { feedback: number; text: s
           picked={open.picked}
           onOpenChange={(next) => !next && setOpen(null)}
           t={t}
+          threadId={threadId}
+          onApplied={onApplied}
         />
       )}
     </>
@@ -340,6 +357,8 @@ function AddNeedDialog({
   picked,
   onOpenChange,
   t,
+  threadId,
+  onApplied,
 }: {
   feedback: number;
   kind: NeedKind;
@@ -347,6 +366,8 @@ function AddNeedDialog({
   picked: boolean;
   onOpenChange: (open: boolean) => void;
   t: Dictionary;
+  threadId: string | null;
+  onApplied?: (view: ChangeView) => void;
 }) {
   const a = t.changes.po.add;
   const [kind, setKind] = useState<NeedKind>(first);
@@ -361,7 +382,8 @@ function AddNeedDialog({
       args={ready(body)}
       problem={touched ? problemText(problemOf(body), t) : null}
       onOpenChange={onOpenChange}
-      t={t}
+      t={t}      threadId={threadId}
+      onApplied={onApplied}
     >
       <fieldset className="flex flex-col gap-1.5">
         <legend className="mb-1 text-xs text-muted-foreground">{a.kind}</legend>

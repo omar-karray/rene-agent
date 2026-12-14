@@ -6,6 +6,12 @@ import { test } from "node:test";
 import {
   analyseCommand,
   askChoices,
+  betweenOf,
+  endParts,
+  finalRoute,
+  routedCounts,
+  stageCard,
+  stageLines,
   askLine,
   askOpen,
   canStart,
@@ -31,6 +37,8 @@ import {
   type GuidedTook,
   type GuidedView,
   type GuidedWords,
+  type NeedRoute,
+  type Routed,
 } from "./guided.ts";
 import { GUIDED_EN } from "./i18n/guided-en.ts";
 import { GUIDED_FR } from "./i18n/guided-fr.ts";
@@ -598,4 +606,68 @@ test("« Réanalyser » names the card it re-proposed in place of; the earlier c
   // a reread that failed keeps the same card: no loop
   const failed = told({ rereading: 4, reread_card: 11 }, { move: "reread" }, { proposal_id: 11 });
   assert.equal(replacedCard(first, new Map([[11, failed]])), failed);
+});
+
+// ── The two-step analysis (ADR-127, board 5) ─────────────────────────────────────────────────────────
+
+const routed = (n: number, to: Routed["to"], request: number | null, done = true): Routed => ({
+  need: 100 + n,
+  n,
+  to,
+  request,
+  opened: to === "new",
+  by: "rene",
+  done,
+});
+
+test("the end line says each need, the placed ones first, then those that wait (board 5)", () => {
+  const all = [routed(1, "request", 306), routed(2, "later", null), routed(3, "new", 372)];
+  const told = { told: "routes_validated" as const, feedback_id: 931, routed: all };
+  assert.deepEqual(stageLines(told, FR), [
+    "C'est fait : le besoin 1 rejoint REQ-306, le besoin 3 ouvre REQ-372, le besoin 2 attend.",
+  ]);
+  assert.deepEqual(stageLines(told, EN), ["Done: need 1 joins REQ-306, need 3 opens REQ-372, need 2 waits."]);
+  assert.deepEqual(endParts([routed(1, "request", 306, false)], FR), [
+    "le besoin 1 avait changé entre-temps : rien n'est appliqué",
+  ]);
+  assert.deepEqual(routedCounts(all), { placed: 2, later: 1, excluded: 0, stale: 0 });
+});
+
+test("a need's change is told back by code, its number as the card shows it", () => {
+  const noted = (operation: string, extra: object = {}) =>
+    stageLines({ told: "noted", feedback_id: 931, operation, n: 2, ...extra }, FR, { known_limit: "Limite connue" });
+  assert.deepEqual(noted("edit_need", { after: "Exporter le Gantt" }), ["Noté : vous avez reformulé le besoin 2."]);
+  assert.deepEqual(noted("edit_need", { after: "bug" }), ["Noté : le besoin 2 est maintenant un bug."]);
+  assert.deepEqual(noted("delete_need"), ["Besoin 2 retiré."]);
+  assert.deepEqual(noted("judge_need", { after: "known_limit" }), ["Noté : vous jugez le besoin 2 « Limite connue »."]);
+  assert.deepEqual(noted("release", { choice: "later" }), [
+    "Besoin 2 : plus tard, selon vous. Il revient avec les besoins à traiter de FB-931.",
+  ]);
+});
+
+test("the PO's route is kept beside René's, and said as theirs", () => {
+  const route: NeedRoute = {
+    need: 7,
+    n: 3,
+    near: 290,
+    suggested: { to: "request", request: 290, kind: null, title: null, draft: null, theme: null, why: null },
+    chosen: { to: "new", request: null, kind: "feature", title: "Export PDF", draft: null, theme: null, why: null },
+    why: null,
+  };
+  assert.equal(finalRoute(route).to, "new");
+  const told = { told: "routed_one" as const, feedback_id: 931, route: { n: 3, to: "new" as const, request: null, kind: "feature" as const, title: "Export PDF", by_rene: false } };
+  assert.deepEqual(stageLines(told, FR), [
+    "Besoin 3 : une nouvelle demande, selon vous. Je propose le titre « Export PDF » ; il se modifie dans le panneau.",
+  ]);
+});
+
+test("a step's card shows while its step waits; between two feedback, « Retour suivant » takes the next", () => {
+  const needs: GuidedStep = { move: "open", refused: null, detail: null, view: view({ proposal_id: null, stage: "needs" }) };
+  assert.deepEqual(stageCard(needs), { kind: "needs", feedbackId: 1 });
+  assert.deepEqual(stepButtons(needs, view({ proposal_id: null, stage: "needs" })), { decide: false, aside: [] });
+  const paused = view({ status: "paused", proposal_id: null, pause: { reason: "between", detail: null }, next_feedback: 2 });
+  const between: GuidedStep = { move: "validate", refused: null, detail: null, view: paused };
+  assert.equal(stageCard(between), null);
+  assert.deepEqual(betweenOf(between, paused), { next: 2 });
+  assert.deepEqual(stateLines(between, FR), []);
 });

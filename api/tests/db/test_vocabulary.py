@@ -96,6 +96,7 @@ def test_rev2_adds_the_operations_of_the_one_action_set() -> None:
         "bug_status",
         "bug_severity",
         "reclassify",
+        "judge_need",  # the two-step analysis (ADR-127, 0039)
     }
 
 

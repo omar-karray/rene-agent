@@ -12,6 +12,9 @@ import {
   askChoices,
   askLine,
   askOpen,
+  betweenOf,
+  endedOf,
+  isCurrent,
   movedLine,
   notesShown,
   passedItems,
@@ -19,6 +22,7 @@ import {
   replacedCard,
   rereadCard,
   saidOf,
+  stageCard,
   stateLines,
   stepButtons,
   storyLines,
@@ -30,11 +34,13 @@ import {
   type PraiseLine,
 } from "@/lib/guided";
 import { isCleanup } from "@/lib/cleanup";
+import { formatKey } from "@/lib/keys";
 import { ObjectKey } from "@/components/object-key";
 import { AiText } from "../ai";
 import { Num } from "../text";
 import { CleanupStep } from "./cleanup-step";
 import { ProposalCard } from "./proposal-card";
+import { AnalysisEnded, NeedsValidated, StageCardView } from "./stage-cards";
 import { asideControls, type Aside } from "./step-controls";
 
 import { Typed, TypedChip, TypedKeys, TypingScope, useWritten } from "./typing";
@@ -116,8 +122,18 @@ function AnalysisStep({ step, onGuided, latest = true }: { step: Step; onGuided?
   );
   const where = step.view !== null && !asked && !dismissed && hasWhere(step, state);
   const lines = told !== null || story.length > 0 || asked !== null || where;
+  // The two-step analysis (ADR-127): a step behind folds to its head above René's lines; the step's card waiting now
+  // answers only as the thread's latest entry; between two feedback, « Retour suivant » and « Arrêter là ».
+  const staged = ownCard && !asked ? stageCard(card) : null;
+  const stageLive = staged !== null && onGuided !== undefined && latest && isCurrent(card, live.data) && live.data?.status === "waiting";
+  const settled = step.story?.stage?.told === "needs_validated" ? step.story.stage.feedback_id : null;
+  const ended = endedOf(step);
+  const between = onGuided && latest ? betweenOf(step, live.data) : null;
+  const w2 = w.stage;
   return (
     <div className="flex flex-col gap-2 text-sm">
+      {settled !== null && <NeedsValidated feedbackId={settled} />}
+      {ended && <AnalysisEnded feedbackId={ended.feedbackId} routed={ended.routed} />}
       {lines && (
         <VoiceRule className="flex flex-col gap-2">
           {told && (
@@ -166,7 +182,25 @@ function AnalysisStep({ step, onGuided, latest = true }: { step: Step; onGuided?
           ))}
         </div>
       )}
-      {showsCard ? (
+      {between && (
+        <div className="flex flex-wrap gap-2">
+          <Button
+            size="xs"
+            disabled={!written}
+            onClick={() => void onGuided?.({ action: "resume" }, w2.next(between.next === null ? null : formatKey("feedback", between.next)))}
+          >
+            {w2.next(between.next === null ? null : formatKey("feedback", between.next))}
+          </Button>
+          <Button size="xs" variant="outline" disabled={!written} onClick={() => void onGuided?.({ action: "stop" }, w2.stopHere)}>
+            {w2.stopHere}
+          </Button>
+        </div>
+      )}
+      {staged ? (
+        <TypingScope at="007">
+          <StageCardView card={staged} live={stageLive} onGuided={onGuided} disabled={!written} steps={bar("900", "below")} />
+        </TypingScope>
+      ) : showsCard ? (
         <TypingScope at="007">
           <ProposalCard
             proposalId={proposalId}
