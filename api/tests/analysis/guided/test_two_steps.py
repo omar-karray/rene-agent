@@ -7,9 +7,15 @@ from fastapi.testclient import TestClient
 
 from app.analysis.guided import session
 from app.analysis.guided.graph import GRAPH, StageAnswer
-from app.analysis.guided.routes import get_guided_context, refuse_while_busy
+from app.analysis.guided.routes import get_guided_context, get_request_store, refuse_while_busy
 from app.analysis.guided.routing import RouteChoice, RouteRefused
+from app.assistant.guided.drive import Driven
+from app.assistant.guided.lines import stage_lines, stage_of
 from app.changes.asides import asides_of
+from app.changes.ops.base import OperationArgs
+from app.changes.ops.edit_need import EditNeedArgs
+from app.changes.ops.judge_need import JudgeNeedArgs
+from app.changes.ops.release import ReleaseArgs
 from app.main import app
 from tests.analysis.support.guided import FLAGGED, SMS, TWO, World, run
 
@@ -242,3 +248,141 @@ def test_the_panels_route_answers_a_steps_card() -> None:
     finally:
         app.dependency_overrides.pop(get_guided_context, None)
         app.dependency_overrides.pop(refuse_while_busy, None)
+
+
+# ── Step 2 sees every need still in play (owner's report, 2026-12-14) ─────────────────────────────────
+
+
+def _page(world: World, args: OperationArgs) -> None:
+    """The PO's change on a page (the panel's `POST /changes`), while the step's card waits."""
+    run(world.ctx.changes.apply_now(args))
+
+
+def test_a_need_edited_on_a_page_before_valider_still_gets_its_route() -> None:
+    """A panel edit drops the need's vector (here no embedder at the change): step 2 embeds it again, in
+    process, before it reads the needs, so the need is routed, never silently dropped (FB-948)."""
+    world = World(SMS)
+    world.start()
+    (sms,) = world.need_of(1)
+    _page(world, EditNeedArgs(need=sms, statement="Alertes de retard par SMS"))
+
+    view = world.answer("validate")
+    assert (view.stage, [r.need for r in view.routes]) == ("routes", [sms])
+    assert all(n.vector is not None for n in world.readings.needs_of(1))
+
+
+def test_a_need_the_documentation_answers_gets_an_answered_line_and_valider_writes_nothing_for_it() -> None:
+    world = World(TWO)
+    world.start()
+    gantt, asana = world.need_of(1)
+    _page(world, JudgeNeedArgs(need=asana, resolution="exists"))
+
+    view = world.answer("validate")
+    assert [(r.need, r.suggested.to, r.suggested.resolution) for r in view.routes] == [
+        (gantt, "new", None),
+        (asana, "answered", "exists"),
+    ]
+    assert len(world.model.plans) == 1 and "Asana" not in world.model.plans[0]  # no model writes for it
+    assert "Asana" not in world.model.cards[0]  # nor explains it: code's reason stands
+
+    done = world.answer("validate")
+    assert world.titles() == {"Exporter le Gantt complet en PDF": [gantt]}
+    assert asana not in world.changes_store.tables.later and asana not in world.requests.excluded
+    routed = done.seen[0]["routed"]
+    assert [(r["n"], r["to"], r["done"], r.get("resolution")) for r in routed] == [
+        (1, "new", True, None),
+        (2, "answered", True, "exists"),
+    ]
+    assert done.tally["applied"] == 1  # the answered need is no decision: not counted
+    assert stage_lines({"told": "routes_validated", "routed": routed, "feedback_id": 1}) == [
+        "C'est fait : le besoin 1 ouvre REQ-1, le besoin 2 reste sans demande : déjà possible."
+    ]
+
+
+def test_the_po_may_route_an_answered_need_to_a_request_and_back_to_renes() -> None:
+    world = World(TWO)
+    world.start()
+    gantt, asana = world.need_of(1)
+    _page(world, JudgeNeedArgs(need=asana, resolution="shipped"))
+    world.answer("validate")
+
+    view = world.answer("route", RouteChoice(need=asana, to="new", title="Pièces jointes Asana"))
+    assert view.routes[1].final.to == "new" and not view.routes[1].by_rene
+    back = world.answer("route", RouteChoice(need=asana, to="answered"))
+    assert back.routes[1].by_rene and back.routes[1].final.resolution == "shipped"
+    with pytest.raises(RouteRefused):  # « answered » is the documentation's, never a route of the PO's own
+        world.answer("route", RouteChoice(need=gantt, to="answered"))
+
+    world.answer("route", RouteChoice(need=asana, to="new", title="Pièces jointes Asana"))
+    world.answer("validate")
+    assert world.titles() == {"Exporter le Gantt complet en PDF": [gantt], "Pièces jointes Asana": [asana]}
+
+
+def test_a_card_of_answered_needs_only_makes_no_model_call() -> None:
+    world = World(SMS)
+    world.start()
+    (sms,) = world.need_of(1)
+    _page(world, JudgeNeedArgs(need=sms, resolution="exists"))
+
+    view = world.answer("validate")
+    assert [(r.suggested.to, r.why) for r in view.routes] == [("answered", None)]
+    assert world.model.plans == [] and world.model.cards == []
+    done = world.answer("validate")
+    assert stage_lines({"told": "routes_validated", "routed": done.seen[0]["routed"], "feedback_id": 1}) == [
+        "Rien à ranger : le besoin 1 reste sans demande : déjà possible."
+    ]
+
+
+def test_when_every_need_was_settled_on_a_page_rene_says_so_instead_of_ending_silently() -> None:
+    world = World(SMS, TWO)
+    world.start()
+    (sms,) = world.need_of(1)
+    _page(world, ReleaseArgs(need=sms, choice="excluded"))
+
+    view = world.answer("validate")
+    assert (view.stage, view.feedback_id) == ("needs", 2)  # the next feedback's step 1
+    first = next(s for s in view.seen if s["feedback_id"] == 1)
+    assert "settled_meanwhile" in first["notes"]
+    before = run(session.session_view(world.ctx)).model_copy(update={"stage": "needs", "feedback_id": 1})
+    told = stage_of(Driven(move="validate", before=before, view=view))
+    assert told is not None and stage_lines(told) == [
+        "Plus rien à ranger pour FB-1 : ses besoins ont été rangés entre-temps."
+    ]
+
+
+def test_a_need_moved_on_a_page_while_the_routes_card_waits_is_not_applied() -> None:
+    """René's route was written before the PO moved the need: « Valider » never applies it (a `place` would
+    move it out of the request the PO chose); it is counted stale and said so."""
+    world = World(TWO)
+    world.start()
+    gantt, asana = world.need_of(1)
+    world.answer("validate")
+    _page(world, ReleaseArgs(need=gantt, choice="excluded"))
+
+    done = world.answer("validate")
+    assert world.titles() == {"Reprendre les pièces jointes Asana": [asana]}
+    assert gantt in world.requests.excluded  # the PO's choice stands
+    routed = {r["need"]: r for r in done.seen[0]["routed"]}
+    assert (routed[gantt]["done"], routed[asana]["done"]) == (False, True)
+    assert done.tally["stale"] == 1
+
+
+def test_the_panels_routes_card_reads_codes_routes_for_one_feedback_with_no_session() -> None:
+    world = World(TWO)
+    world.start()
+    world.answer("validate")
+    world.answer("validate")  # both needs in their new requests now
+    gantt, asana = world.need_of(1)
+    plans, cards = len(world.model.plans), len(world.model.cards)
+    app.dependency_overrides[get_request_store] = lambda: world.requests
+    try:
+        got = TestClient(app).get("/analysis/routes/1")
+    finally:
+        app.dependency_overrides.pop(get_request_store, None)
+    assert got.status_code == 200, got.text
+    lines = got.json()["routes"]
+    assert [(r["need"], r["suggested"]["to"], r["request"], r["alone"]) for r in lines] == [
+        (gantt, "request", world.requests.rows[0].id, True),  # « reste dans REQ-n », its only need
+        (asana, "request", world.requests.rows[1].id, True),
+    ]
+    assert (len(world.model.plans), len(world.model.cards)) == (plans, cards)  # the read made no model call

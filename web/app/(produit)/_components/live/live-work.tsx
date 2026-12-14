@@ -27,6 +27,7 @@ import {
   parseWorkEvent,
   pruneWork,
   workLine,
+  storyDraftingOf,
   workOn,
   type DraftKind,
   type DraftWork,
@@ -118,6 +119,15 @@ export function useReneOn(kind: WorkKind, id: number | null | undefined): Object
   return useSyncExternalStore(
     subscribe,
     () => (id == null ? null : workOn(state, kind, id)),
+    () => null,
+  );
+}
+
+/** René writing a story for one request now (its draft, then its next steps): null when nothing under way. */
+export function useStoryDrafting(requestId: number | null | undefined): ObjectWork | null {
+  return useSyncExternalStore(
+    subscribe,
+    () => (requestId == null ? null : storyDraftingOf(state, requestId)),
     () => null,
   );
 }

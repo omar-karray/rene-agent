@@ -1,12 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { ExternalLink, Inbox, MailPlus, SquareKanban } from "lucide-react";
 import { useT } from "@/components/locale";
 import { Button } from "@/components/ui/button";
 import { TwoPanes, useTwoPaneWorkspace } from "@/components/workspace/two-panes";
 import { flux, NO_FILTERS, type BacklogItem, type FeedFilters, type FeedItem } from "@/lib/flux";
+import { rowOf } from "@/lib/flux-inbox";
 import { isRunning, othersBusy } from "@/lib/sample";
 import { useFeedbackSheet, usePanelPage, type PanelPage } from "../_components/feedback-sheet";
 import { PageHeader } from "../_components/text";
@@ -72,12 +73,29 @@ function useAppView() {
   }, []);
 }
 
+/**
+ * The feed's current row of a feedback, from the very query the feed column reads (`["feed", filters]`, the same
+ * cache entry): a refetch after a step or a change updates the panel's state line with the row. Null once the row has
+ * left the filtered list: the panel then derives its state from its own detail (`feedbackState`), never a stale copy.
+ */
+function useFeedRow(filters: FeedFilters, id: number | null): FeedItem | null {
+  const feed = useInfiniteQuery({
+    queryKey: ["feed", filters],
+    queryFn: ({ pageParam }) => flux.feed(filters, pageParam),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => last.next_cursor,
+    enabled: id !== null,
+  });
+  return rowOf([feed.data?.pages], id);
+}
+
 export function FluxScreen() {
   const t = useT();
   useAppView();
   const root = useRef<HTMLDivElement>(null);
   const [filters, setFilters] = useState<FeedFilters>(NO_FILTERS);
-  const [selected, setSelected] = useState<FeedItem | null>(null);
+  // The feedback last chosen, by id only: its row is read live from the feed's query (`rowOf`), never copied.
+  const [selected, setSelected] = useState<number | null>(null);
   // The rows checked in the feed (its selection bar); a new filter starts a new selection.
   const [checked, setChecked] = useState<Set<number>>(() => new Set());
   const [checkedFor, setCheckedFor] = useState(filters);
@@ -88,8 +106,8 @@ export function FluxScreen() {
   const sheet = useFeedbackSheet();
   // The row of the feedback the panel shows (back and forward included), else the last one opened (the panel closed).
   const shownId = sheet?.view?.kind === "feedback" ? sheet.view.id : null;
-  const selectedId = shownId ?? selected?.id ?? null;
-  const current = selected?.id === selectedId ? selected : null;
+  const selectedId = shownId ?? selected;
+  const current = useFeedRow(filters, selectedId);
   const [tab, setTab] = useState<PaneId>("feed");
   const [scroll, setScroll] = useState<ScrollRequest | null>(null);
   const workspace = useTwoPaneWorkspace(FLUX_WORKSPACE);
@@ -101,7 +119,7 @@ export function FluxScreen() {
 
   const openFeedback = useCallback(
     (item: FeedItem, need?: number) => {
-      setSelected(item);
+      setSelected(item.id);
       const first = item.backlog_refs[0];
       if (first) scrollTo(first.id);
       sheet?.open({ kind: "feedback", id: item.id, ...(need === undefined ? {} : { focus: { need } }) });

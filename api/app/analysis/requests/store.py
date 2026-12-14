@@ -32,7 +32,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.analysis.requests.evidence import PlacedNeed, derived_evidence
 from app.analysis.requests.match import BacklogMatch
-from app.analysis.requests.model import OpenNeed, WrittenRequest, unit_mean
+from app.analysis.requests.model import NeedInPlace, OpenNeed, WrittenRequest, unit_mean
 from app.changes.shown import request_title
 from app.core.embeddings import Vector
 from app.db.models import (
@@ -45,7 +45,7 @@ from app.db.models import (
     RequestKind,
     RequestStatus,
 )
-from app.domain.vocabulary import NEED_KINDS, REQUESTABLE, NeedKind
+from app.domain.vocabulary import DOCUMENTED, NEED_KINDS, REQUESTABLE, RESOLUTIONS, NeedKind, Resolution
 
 SAVED_PREFIX = "request-"
 STATEMENTS_KEPT = 3  # a saved request's needs' statements read with it (`SavedRequest.statements`)
@@ -93,12 +93,23 @@ class SavedRequest:
 
 class RequestStore(Protocol):
     async def open_needs(
-        self, ids: Collection[int] = (), *, feedback_ids: Collection[int] = (), include_later: bool = False
+        self,
+        ids: Collection[int] = (),
+        *,
+        feedback_ids: Collection[int] = (),
+        include_later: bool = False,
+        include_answered: bool = False,
     ) -> list[OpenNeed]:
         """Needs with a vector, no request, not set aside by the PO, and a requestable resolution, by id
         (flagged ones included: code places them). `ids`, `feedback_ids`: only these needs, only the needs of
         these feedback (the guided analysis places one feedback at a time, ADR-065); empty: no such filter.
-        `include_later`: the needs kept « plus tard » too (the routes card of a partial feedback, ADR-127)."""
+        `include_later`: the needs kept « plus tard » too (the routes card of a partial feedback, ADR-127).
+        `include_answered`: the needs the documentation answers too (`exists`, `shipped`: the routes card
+        shows them « déjà possible », ADR-127), each with its `resolution`."""
+        ...
+
+    async def needs_in_place(self, feedback_id: int) -> list[NeedInPlace]:
+        """Every need of one feedback wherever it is now, in reading order (the panel's routes card)."""
         ...
 
     async def saved_requests(self) -> list[SavedRequest]:
@@ -159,6 +170,12 @@ def _need_kind(value: str) -> NeedKind:
     return value  # narrowed by the membership test
 
 
+def _resolution(value: str) -> Resolution:
+    if value not in RESOLUTIONS:
+        raise ValueError(f"unknown resolution {value!r}")
+    return value  # narrowed by the membership test
+
+
 def _vector(value: Embedding) -> Vector:
     return [float(x) for x in value]
 
@@ -168,9 +185,15 @@ class SqlRequestStore:
         self._sessions = sessions
 
     async def open_needs(
-        self, ids: Collection[int] = (), *, feedback_ids: Collection[int] = (), include_later: bool = False
+        self,
+        ids: Collection[int] = (),
+        *,
+        feedback_ids: Collection[int] = (),
+        include_later: bool = False,
+        include_answered: bool = False,
     ) -> list[OpenNeed]:
         still_open = STILL_OPEN[:2] if include_later else STILL_OPEN
+        resolutions = REQUESTABLE | DOCUMENTED if include_answered else REQUESTABLE
         query = (
             select(
                 FeedbackNeed.id,
@@ -185,12 +208,13 @@ class SqlRequestStore:
                 Feedback.account_id,
                 Feedback.channel,
                 Feedback.source_ref,
+                FeedbackNeed.resolution,
             )
             .join(Feedback, Feedback.id == FeedbackNeed.feedback_id)
             .where(
                 *still_open,
                 FeedbackNeed.embedding.is_not(None),
-                FeedbackNeed.resolution.in_(sorted(REQUESTABLE)),
+                FeedbackNeed.resolution.in_(sorted(resolutions)),
             )
             .order_by(FeedbackNeed.id)
         )
@@ -213,9 +237,81 @@ class SqlRequestStore:
                 suspicious=bool(suspicious),
                 account_id=account,
                 comment_ref=ref if channel == Channel.COMMENT else None,
+                resolution=None if resolution is None else _resolution(str(resolution)),
             )
-            for i, f, p, kind, statement, quotes, module, vector, suspicious, account, channel, ref in rows
+            for (
+                i,
+                f,
+                p,
+                kind,
+                statement,
+                quotes,
+                module,
+                vector,
+                suspicious,
+                account,
+                channel,
+                ref,
+                resolution,
+            ) in rows
             if vector is not None  # the query keeps rows with one
+        ]
+
+    async def needs_in_place(self, feedback_id: int) -> list[NeedInPlace]:
+        held = (
+            select(FeedbackNeed.request_id, func.count().label("needs"))
+            .where(FeedbackNeed.request_id.is_not(None))
+            .group_by(FeedbackNeed.request_id)
+            .subquery()
+        )
+        query = (
+            select(
+                FeedbackNeed.id,
+                FeedbackNeed.position,
+                FeedbackNeed.kind,
+                func.coalesce(FeedbackNeed.po_statement, FeedbackNeed.statement),
+                FeedbackNeed.embedding,
+                Feedback.suspicious_instruction,
+                FeedbackNeed.request_id,
+                FeedbackNeed.resolution,
+                FeedbackNeed.later_at.is_not(None),
+                FeedbackNeed.excluded_at.is_not(None),
+                held.c.needs,
+            )
+            .join(Feedback, Feedback.id == FeedbackNeed.feedback_id)
+            .outerjoin(held, held.c.request_id == FeedbackNeed.request_id)
+            .where(FeedbackNeed.feedback_id == feedback_id)
+            .order_by(FeedbackNeed.position, FeedbackNeed.id)
+        )
+        async with self._sessions() as session:
+            rows = (await session.execute(query)).tuples().all()
+        return [
+            NeedInPlace(
+                id=i,
+                feedback_id=feedback_id,
+                position=p,
+                kind=_need_kind(str(kind)),
+                statement=statement,
+                vector=None if vector is None else _vector(vector),
+                suspicious=bool(suspicious),
+                request_id=request,
+                resolution=None if resolution is None else _resolution(str(resolution)),
+                aside="excluded" if excluded else "later" if later else None,
+                alone=request is not None and held_count == 1,
+            )
+            for (
+                i,
+                p,
+                kind,
+                statement,
+                vector,
+                suspicious,
+                request,
+                resolution,
+                later,
+                excluded,
+                held_count,
+            ) in rows
         ]
 
     async def saved_requests(self) -> list[SavedRequest]:

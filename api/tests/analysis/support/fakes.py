@@ -6,6 +6,7 @@ service over `MemoryChunkQueries`."""
 
 import json
 import re
+from collections import Counter
 from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
@@ -31,7 +32,7 @@ from app.analysis.reading.store import (
 )
 from app.analysis.requests.evidence import EvidenceRow, PlacedNeed, derived_evidence
 from app.analysis.requests.match import BacklogItem, BacklogMatch, BacklogUnavailable
-from app.analysis.requests.model import OpenNeed, WrittenRequest, unit_mean
+from app.analysis.requests.model import NeedInPlace, OpenNeed, WrittenRequest, unit_mean
 from app.analysis.requests.store import (
     SavedRequest,
     given_needs,
@@ -44,7 +45,7 @@ from app.analysis.themes.model import NeedQuote, ThemeGroup, ThemeName, Unthemed
 from app.core.embeddings import Embedder, FakeEmbedder, Vector
 from app.core.llm import LLMRouter
 from app.core.settings import Settings
-from app.domain.vocabulary import Channel
+from app.domain.vocabulary import Channel, Resolution
 from app.retrieval.chunking import Chunk
 from app.retrieval.knowledge_search import KnowledgeSearch
 from app.retrieval.memory_index import MemoryChunkQueries
@@ -461,6 +462,8 @@ class MemoryRequestStore:
     unrequestable: set[int] = field(default_factory=set)
     excluded: set[int] = field(default_factory=set)
     later: set[int] = field(default_factory=set)
+    # need id → what the documentation says of it (`exists`, `shipped`): read with `include_answered`
+    answered: dict[int, Resolution] = field(default_factory=dict)
     before_save: Callable[["MemoryRequestStore"], None] | None = None
     evidence: list[EvidenceRow] = field(default_factory=list)
     saves: int = 0
@@ -478,14 +481,20 @@ class MemoryRequestStore:
         return next(r for r in self.rows if r.id == request_id)
 
     async def open_needs(
-        self, ids: Collection[int] = (), *, feedback_ids: Collection[int] = (), include_later: bool = False
+        self,
+        ids: Collection[int] = (),
+        *,
+        feedback_ids: Collection[int] = (),
+        include_later: bool = False,
+        include_answered: bool = False,
     ) -> list[OpenNeed]:
+        answered = self.answered if include_answered else {}
         return sorted(
             (
-                n
+                replace(n, resolution=answered[n.id]) if n.id in answered else n
                 for n in self.needs
                 if n.request_id is None
-                and n.id not in self.unrequestable
+                and (n.id not in self.unrequestable or n.id in answered)
                 and n.id not in self.excluded
                 and (include_later or n.id not in self.later)
                 and (not ids or n.id in set(ids))
@@ -493,6 +502,26 @@ class MemoryRequestStore:
             ),
             key=lambda n: n.id,
         )
+
+    async def needs_in_place(self, feedback_id: int) -> list[NeedInPlace]:
+        held = Counter(n.request_id for n in self.needs if n.request_id is not None)
+        return [
+            NeedInPlace(
+                id=n.id,
+                feedback_id=n.feedback_id,
+                position=n.position,
+                kind=n.kind,
+                statement=n.statement,
+                vector=n.vector,
+                suspicious=n.suspicious,
+                request_id=n.request_id,
+                resolution=self.answered.get(n.id, n.resolution),
+                aside="excluded" if n.id in self.excluded else "later" if n.id in self.later else None,
+                alone=n.request_id is not None and held[n.request_id] == 1,
+            )
+            for n in sorted(self.needs, key=lambda n: (n.position, n.id))
+            if n.feedback_id == feedback_id
+        ]
 
     async def saved_requests(self) -> list[SavedRequest]:
         saved = []

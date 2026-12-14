@@ -5,15 +5,18 @@ import { useQueryClient } from "@tanstack/react-query";
 import { ACTIVITY_STREAM_URL } from "@/lib/activity";
 import { api } from "@/lib/api";
 import { invalidateAfterWrite, type ProposalView } from "@/lib/changes";
-import { parseHeard, type Heard } from "@/lib/heard";
+import { changedKind, parseHeard, type Heard } from "@/lib/heard";
 import { rememberHeard } from "@/lib/live-store";
 
 /*
- * The page hears every change the signed-in PO makes, wherever they make it (another tab, the Flux panel, the chat):
- * `GET /activity/stream` without a conversation, its `change.applied` and `change.undone` (`after` events, rev 2 L7.2),
- * and a story drafted, restored, deleted or edited (its row in Stories).
- * Each goes into the live memory (lib/live-store.ts), then the screens that show what it touched are refetched: the
- * text that changes plays the change (live-text.tsx). The stream carries keys only, never words (rule 11): for René's
+ * The page hears every change, wherever and by whomever it was made: `GET /activity/stream` without a conversation.
+ * - `after` (rev 2 L7.2): the signed-in PO's own (another tab, the Flux panel, the chat, René's card they accepted, a
+ *   guided step's « Valider »): `change.applied`, `change.undone`, a story drafted, restored, deleted or edited. Each
+ *   goes into the live memory (lib/live-store.ts), then the screens that show what it touched are refetched: the text
+ *   that changes plays the change (live-text.tsx).
+ * - `changed` (owner, 2026-12-14): every other change (a run's writes, another person's): refetched the same way.
+ * - `notice`: a run of ingest, analysis or prioritize ended: everything it may have written is refetched.
+ * What each refreshes is one table for every path (`lib/refresh.ts`). The stream carries keys only, never words (rule 11): for René's
  * proposal the PO accepted, the proposal is read (`GET /proposals/{id}`) to know whose words were applied. The chat's
  * own stream (run-notices.tsx) is per conversation and only while one is open: this one is the page's.
  */
@@ -49,9 +52,20 @@ export function LiveChangesStream() {
         void invalidateAfterWrite(queryClient, story ? "story" : (heard.operation ?? "proposal"));
       });
     };
+    const changed = (message: Event) => {
+      if (!(message instanceof MessageEvent) || typeof message.data !== "string") return;
+      const kind = changedKind(message.data);
+      if (kind !== null) void invalidateAfterWrite(queryClient, kind);
+    };
+    // a run's end (analysis, prioritize, ingest): what it wrote is not one change, every view is read again
+    const ended = () => void invalidateAfterWrite(queryClient, "proposal");
     source.addEventListener("after", after);
+    source.addEventListener("changed", changed);
+    source.addEventListener("notice", ended);
     return () => {
       source.removeEventListener("after", after);
+      source.removeEventListener("changed", changed);
+      source.removeEventListener("notice", ended);
       source.close();
     };
   }, [queryClient]);

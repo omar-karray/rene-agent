@@ -17,6 +17,7 @@ import {
   queueOf,
   savedDraftsOf,
   stepLabel,
+  storyDraftingOf,
   workingLabel,
   workLine,
   workOn,
@@ -356,4 +357,23 @@ test("the two languages carry the same chain and strip words", () => {
   assert.deepEqual(Object.keys(LIVE_EN.chain).sort(), Object.keys(LIVE_FR.chain).sort());
   assert.deepEqual(Object.keys(LIVE_EN.strip.working).sort(), Object.keys(LIVE_FR.strip.working).sort());
   for (const step of Object.keys(LIVE_FR.chain)) assert.ok(step in LIVE_FR.steps, step);
+});
+
+test("René drafting a story for a request: its draft, then its story's next steps; another request's is not it", () => {
+  const story = (over: Partial<WorkRow>) => row({ graph: "stories", kind: "story", run_id: 21, ...over });
+  const drafting = fold([story({ step: "draft", object_id: null, draft: "request-306", outcome: { request_id: 306 } })]);
+  assert.equal(storyDraftingOf(drafting, 306)?.step, "draft");
+  assert.equal(storyDraftingOf(drafting, 307), null);
+  // the save maps the draft to its story (phase end): the critic's step starts on it, the request still drafting
+  const saved = fold(
+    [
+      story({ step: "draft", object_id: 88, draft: "request-306", phase: "end", outcome: { request_id: 306, title: "Exporter" } }),
+      story({ step: "invest_critic", object_id: 88, outcome: { request_id: 306 } }),
+    ],
+    drafting,
+  );
+  assert.equal(storyDraftingOf(saved, 306)?.step, "invest_critic");
+  // every step ended: nothing under way, the CTA comes back
+  const done = fold([story({ step: "invest_critic", object_id: 88, phase: "end", outcome: { request_id: 306 } })], saved);
+  assert.equal(storyDraftingOf(done, 306), null);
 });

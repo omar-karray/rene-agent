@@ -18,6 +18,7 @@ from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 
+from app.analysis.reading.embed import need_document
 from app.analysis.requests.evidence import PlacedNeed, derived_evidence
 from app.analysis.requests.match import BacklogMatch
 from app.analysis.requests.model import OpenNeed, unit_mean
@@ -32,6 +33,7 @@ from app.changes.store import (
     ProposalRow,
     Reserved,
 )
+from app.core.embeddings import Vector
 from app.domain.activity import NewEvent
 from app.domain.changes import (
     FeedbackState,
@@ -45,6 +47,7 @@ from app.domain.changes import (
     ThemeState,
 )
 from app.domain.vocabulary import (
+    DOCUMENTED,
     REQUESTABLE,
     BugStatus,
     ChangeOperation,
@@ -79,6 +82,7 @@ class Tables:
     )  # need id → the PO's verdict (`judge_need`)
     origins: dict[int, NeedOrigin] = field(default_factory=dict)  # need id → `po` (absent: `reading`)
     unembedded: set[int] = field(default_factory=set)  # needs whose vector the next embedding pass computes
+    vector_models: dict[int, str] = field(default_factory=dict)  # need id → the model that embedded it
     bugs: dict[int, tuple[BugStatus | None, Severity | None, str | None]] = field(default_factory=dict)
     orphans: set[int] = field(default_factory=set)  # soft-deleted stories whose request was deleted
     run: int | None = 1  # the latest run whose reading wrote a need
@@ -412,6 +416,10 @@ class MemoryTx:
             self._requests.unrequestable.add(need_id)
         else:
             self._requests.unrequestable.discard(need_id)
+        if resolution in DOCUMENTED:
+            self._requests.answered[need_id] = resolution
+        else:
+            self._requests.answered.pop(need_id, None)
 
     async def freeze_reading(self, feedback_id: int) -> None:
         self.t.frozen.add(feedback_id)
@@ -435,6 +443,20 @@ class MemoryTx:
         self.t.orphans -= set(linked)
         held = self.t.deleted_stories.get(request_id, ())
         self.t.deleted_stories[request_id] = tuple(sorted({*held, *linked}))
+
+    async def unembedded_needs(self) -> dict[int, str]:
+        return {
+            n.id: need_document(self.t.po_statements.get(n.id, n.statement), n.quotes)
+            for n in sorted(self._requests.needs, key=lambda n: n.id)
+            if n.id in self.t.unembedded
+        }
+
+    async def set_need_vectors(self, vectors: dict[int, Vector], model: str) -> None:
+        self._requests.needs = [
+            replace(n, vector=list(vectors[n.id])) if n.id in vectors else n for n in self._requests.needs
+        ]
+        self.t.unembedded -= set(vectors)
+        self.t.vector_models.update(dict.fromkeys(vectors, model))
 
     async def refresh(self, request_ids: Collection[int]) -> None:
         present = sorted({i for i in request_ids if self._stored(i) is not None})

@@ -13,7 +13,7 @@ import { ApiError, jsonBody, request } from "./api";
 import { invalidateAfterWrite, type WriteKind } from "./changes";
 import { formatKey, parseKey, type KeyType } from "./keys";
 import type { ChatChoice } from "./chat-choice";
-import { GUIDED_KEY, type GuidedButton, type GuidedEntry } from "./guided";
+import type { GuidedButton, GuidedEntry } from "./guided";
 import { afterEntryOf, type AfterEntry } from "./heard";
 import { skillEntryOf, skillRoutes, type SkillChange, type SkillEntry, type SkillRoute } from "./skill-switch";
 import type { StoryLine, StoryProposal } from "./story-lines";
@@ -712,9 +712,7 @@ function writeOf(event: AssistantEvent): WriteKind | null {
  * and the feed go stale, as after a step from the Flux panel, which shows the same session.
  */
 function refreshAfterGuided(queryClient: QueryClient): void {
-  void queryClient.invalidateQueries({ queryKey: GUIDED_KEY });
-  void queryClient.invalidateQueries({ queryKey: ["feed"] });
-  void invalidateAfterWrite(queryClient, "proposal");
+  void invalidateAfterWrite(queryClient, "proposal"); // the guided view (`GUIDED_KEY`) and the feed among them
 }
 
 function detailOf(e: unknown): { detail: string; retryable: boolean } {

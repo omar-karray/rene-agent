@@ -32,7 +32,7 @@ import { NeedWords, useNeedReword } from "./edit/need-reword";
 import { FeedbackBacklogRefs, NeedRoute, RequestRoute, type FluxBacklog } from "./feedback-route";
 import { PanelChip } from "./object-chip";
 import { toSettle } from "@/lib/analysis-steps";
-import { AsideSettle, useAsideLine } from "./analysis-steps/aside-settle";
+import { PanelRoute, useAsideLine } from "./analysis-steps/aside-settle";
 import { NeedAnswers } from "./analysis-steps/need-answers";
 import { useStageNote, type StageNote } from "./analysis-steps/stage-note";
 import { useChat } from "./chat/chat-context";
@@ -345,7 +345,7 @@ function Needs({
                 locale={locale}
                 t={t}
                 answers={editable && stage?.stage === "needs" ? <NeedAnswers need={need} n={i + 1} stage={stage} /> : undefined}
-                below={editable ? stepBelow(need, i + 1, stage, t) : undefined}
+                below={editable ? stepBelow(need, i + 1, stage, <NeedRoute need={need} backlog={backlog} locale={locale} t={t} />, t) : undefined}
               />
             </li>
           ),
@@ -366,18 +366,24 @@ function Needs({
 }
 
 /**
- * Under a need, while a step of the two-step analysis waits on its feedback (ADR-127): step 2, its route (the chat's
- * card's own choice); with no step, a need kept « plus tard » opens its route for the PO to place it (board 6).
+ * Under a need (ADR-127): while step 2 waits on its feedback, its route (the chat's card's own choice); otherwise where
+ * it stands (`standing`) and the routes card at any time (owner, 2026-12-14), open at once for a need « plus tard »
+ * (board 6). Step 1 waiting: a need placed from here is one step 2 no longer routes (the chat's card says so).
  */
-function stepBelow(need: NeedView, n: number, stage: StageNote | null, t: Dictionary): ReactNode | undefined {
+function stepBelow(
+  need: NeedView,
+  n: number,
+  stage: StageNote | null,
+  standing: ReactNode,
+  t: Dictionary,
+): ReactNode | undefined {
   if (stage?.stage === "routes") {
     const route = stage.routes.find((r) => r.need === need.id);
     if (!route) return undefined;
     return (
       <RouteChoice
         route={route}
-        kind={need.kind}
-        statement={need.statement}
+        need={need}
         disabled={false}
         onRoute={(draft) =>
           stage.route(
@@ -391,8 +397,7 @@ function stepBelow(need: NeedView, n: number, stage: StageNote | null, t: Dictio
       />
     );
   }
-  if (stage === null && toSettle(need)) return <AsideSettle need={need} />;
-  return undefined;
+  return <PanelRoute need={need} standing={standing} />;
 }
 
 /** The panel's head while a step's card waits on this feedback in René's chat: which step, and that it is the same. */

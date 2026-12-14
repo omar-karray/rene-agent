@@ -14,6 +14,7 @@
 
 import type { ChangeOperation } from "./changes";
 import type { HeardDetail, Priority } from "./organise-lines";
+import type { WriteKind } from "./refresh";
 
 export const HEARD_TYPES = [
   "run.finished", // its S1 alarms only
@@ -95,6 +96,23 @@ const text = (v: unknown): string | null => (typeof v === "string" && v !== "" ?
 export function parseHeard(data: string): Heard | null {
   try {
     return heardOf(JSON.parse(data));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * A `changed` event (the page's stream, owner 2026-12-14: a change no « after » line carries: René's or a run's
+ * writes, another person's) → what it refreshes (`lib/refresh.ts`): a story's row, or the change's operation (one
+ * this web does not know yet refreshes every view); anything malformed → null.
+ */
+export function changedKind(data: string): WriteKind | null {
+  try {
+    const raw = JSON.parse(data) as Record<string, unknown>;
+    if (typeof raw !== "object" || raw === null || typeof raw.type !== "string") return null;
+    if (raw.type.startsWith("story.")) return "story";
+    if (raw.type !== "change.applied" && raw.type !== "change.undone") return null;
+    return typeof raw.operation === "string" ? (raw.operation as WriteKind) : "proposal";
   } catch {
     return null;
   }

@@ -33,7 +33,8 @@ import { FlaggedCallout, ObjectDetails, ObjectPanelSkeleton, ReneWrote } from ".
 import { PanelChip } from "./object-chip";
 import { PlanWhy } from "./plan-why";
 import { RequestEvidenceCards } from "./request-evidence";
-import { DraftStory, RequestPanelRoute } from "./request-route";
+import { useStoryDrafting } from "./live/live-work";
+import { DraftStory, RequestPanelRoute, StoryDrafting } from "./request-route";
 import { SignalBadge, type Signal } from "./status";
 
 /*
@@ -246,6 +247,7 @@ export function RequestBacklog({ request, t }: { request: RequestDetail; t: Dict
 /** The request's stories, each opening in the panel, with its status and its work item once pushed. */
 export function RequestStories({ request, t }: { request: RequestDetail; t: Dictionary }) {
   const r = t.objects.request;
+  const drafting = useStoryDrafting(request.id) !== null;
   if (request.kind === "bug" && request.stories.length === 0) {
     return <p className="text-sm text-muted-foreground">{r.bugNoStory}</p>;
   }
@@ -254,12 +256,17 @@ export function RequestStories({ request, t }: { request: RequestDetail; t: Dict
       <div className="flex flex-col gap-2">
         <p className="text-sm text-muted-foreground">{r.noStory}</p>
         <DraftStory request={request.id} t={t} className="w-fit" />
-        <p className="text-xs text-muted-foreground">{r.draftHint}</p>
+        {!drafting && <p className="text-xs text-muted-foreground">{r.draftHint}</p>}
       </div>
     );
   }
   return (
     <ul className="flex flex-col divide-y">
+      {drafting && (
+        <li className="py-2 first:pt-0">
+          <StoryDrafting request={request.id} t={t} className="text-sm" />
+        </li>
+      )}
       {request.stories.map((story) => (
         <li key={story.story_id} className="flex flex-col gap-1 py-2 first:pt-0 last:pb-0">
           <p className="flex flex-wrap items-center gap-2 text-sm">

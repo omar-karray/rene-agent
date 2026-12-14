@@ -10,7 +10,11 @@ them):
 - **a new request** (`new`): one René wrote for it, feature or bug, his title (`requests/write`); two needs of
   the feedback may share one (`draft`, its place in `Drafted`);
 - **nowhere for now** (`later`): no request close and none written (`no_request`), or the feedback is flagged
-  and no model writes from its words (`flagged`, rule 11).
+  and no model writes from its words (`flagged`, rule 11);
+- **no request, the documentation answers it** (`answered`, its `resolution`: « déjà possible » for `exists`,
+  « déjà livré » for `shipped`): such a need asks for no decision (`states.py`), so « Valider » writes nothing
+  for it; it is on the card so it never vanishes between the two steps, and the PO may still route it as any
+  need (owner, 2026-12-14: no rigid fences). No model writes or explains its route: code's reason stands.
 
 Each route also names the nearest saved request of its kind (`near`, code's cosine), shown as « peut
 rejoindre REQ-306 » whether René chose it or not. The PO may answer each need otherwise before validating
@@ -27,20 +31,22 @@ from typing import Literal, Self
 import numpy as np
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from app.analysis.requests.model import OpenNeed, WrittenRequest
+from app.analysis.requests.group import ATTACH_SIMILARITY, attach
+from app.analysis.requests.model import NeedInPlace, OpenNeed, WrittenRequest
 from app.analysis.requests.place import Placement
 from app.analysis.requests.store import SavedRequest
 from app.domain.clustering import unit
-from app.domain.vocabulary import AsideWhy, NeedKind
+from app.domain.vocabulary import AsideWhy, Documented, NeedKind, Resolution
 
-RouteTo = Literal["request", "new", "later", "excluded"]
+RouteTo = Literal["request", "new", "later", "excluded", "answered"]  # added, never renamed
 MAX_TITLE = 300  # a request's title, as `create` takes it
 
 
 class Route(BaseModel):
     """Where one need goes: a saved request (`request`), a new request (`kind`, `title`; `draft`: René's
     written request it shares with other needs, None for the PO's own; `theme`: optional), or nowhere for now,
-    « plus tard » or « sans suite » (`why`: René's reason when the route is his)."""
+    « plus tard » or « sans suite » (`why`: René's reason when the route is his), or no request because the
+    documentation answers it (`answered`, with its `resolution`)."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -51,11 +57,14 @@ class Route(BaseModel):
     draft: int | None = None
     theme: int | None = None
     why: AsideWhy | None = None
+    resolution: Documented | None = None
 
     @model_validator(mode="after")
     def _fields_with_their_destination(self) -> Self:
         if (self.request is not None) != (self.to == "request"):
             raise ValueError("a request comes with `request`, and only with it")
+        if (self.resolution is not None) != (self.to == "answered"):
+            raise ValueError("a resolution comes with `answered`, and only with it")
         new = self.to == "new"
         if (self.kind is not None) != new or (self.title is not None) != new:
             raise ValueError("a kind and a title come with `new`, and only with it")
@@ -160,14 +169,31 @@ def drafted_of(written: Sequence[WrittenRequest]) -> list[Drafted]:
     ]
 
 
-def routes_of(placement: Placement, near: Mapping[int, int], positions: Mapping[int, int]) -> list[NeedRoute]:
+def documented(resolution: Resolution | None) -> Documented | None:
+    """What the documentation says of a need it answers (`exists`, `shipped`); None for one it does not."""
+    match resolution:
+        case "exists" | "shipped":
+            return resolution
+        case _:
+            return None
+
+
+def routes_of(
+    placement: Placement,
+    near: Mapping[int, int],
+    positions: Mapping[int, int],
+    answered: Sequence[OpenNeed] = (),
+) -> list[NeedRoute]:
     """René's route for each need placed, in reading order (`positions`: need id → its place, from 0): the
-    request it joins, the new request written for it, or « plus tard » with his reason."""
+    request it joins, the new request written for it, or « plus tard » with his reason; and each `answered`
+    need (the documentation answers it: never placed) routed so, with no request."""
     joined = {n: request for request, ids in placement.joins.items() for n in ids}
     written = {n: i for i, r in enumerate(placement.writing.written) for n in r.need_ids}
     routes = []
-    for need in sorted(placement.needs, key=lambda n: (positions.get(n.id, 0), n.id)):
-        if need.id in joined:
+    for need in sorted([*placement.needs, *answered], key=lambda n: (positions.get(n.id, 0), n.id)):
+        if (resolution := documented(need.resolution)) is not None:
+            route = Route(to="answered", resolution=resolution)
+        elif need.id in joined:
             route = Route(to="request", request=joined[need.id])
         elif need.id in written:
             draft = placement.writing.written[written[need.id]]
@@ -177,6 +203,80 @@ def routes_of(placement: Placement, near: Mapping[int, int], positions: Mapping[
         near_one = joined.get(need.id, near.get(need.id))
         routes.append(
             NeedRoute(need=need.id, n=positions.get(need.id, 0) + 1, near=near_one, suggested=route)
+        )
+    return routes
+
+
+# ── The panel's card, at any time (owner, 2026-12-14): code's route, no model ───────────────────────
+
+
+class PageRoute(NeedRoute):
+    """One need's line on the panel's routes card, whether or not a session runs: code's route
+    (`suggested`, no model call: an action taken on a page gets no model turn), the nearest request beside it,
+    where the need is now (`request`: the request it is in), and whether a move may take it out of that
+    request (`alone`: its only need, which `place`, `create` and `release` refuse: `last_need`)."""
+
+    request: int | None = None
+    alone: bool = False
+
+
+def _as_open(need: NeedInPlace) -> OpenNeed:
+    """The need as grouping reads it (it has a vector)."""
+    assert need.vector is not None
+    return OpenNeed(
+        id=need.id,
+        feedback_id=need.feedback_id,
+        position=need.position,
+        kind=need.kind,
+        statement=need.statement,
+        quotes=(),
+        module=None,
+        vector=need.vector,
+        suspicious=need.suspicious,
+        account_id=None,
+        request_id=need.request_id,
+        resolution=need.resolution,
+    )
+
+
+def _code_route(need: NeedInPlace, joined: int | None) -> Route:
+    """Where code sends a need, as it stands: its request (« reste dans REQ-n »), the documentation's answer,
+    « sans suite » kept, the request the automated run would join it to, else a new request of its own kind
+    in its own words (the PO edits the title)."""
+    if need.request_id is not None:
+        return Route(to="request", request=need.request_id)
+    if (resolution := documented(need.resolution)) is not None:
+        return Route(to="answered", resolution=resolution)
+    if need.aside == "excluded":
+        return Route(to="excluded")
+    if joined is not None:
+        return Route(to="request", request=joined)
+    return Route(to="new", kind=need.kind, title=" ".join(need.statement.split())[:MAX_TITLE])
+
+
+def page_routes(needs: Sequence[NeedInPlace], saved: Sequence[SavedRequest]) -> list[PageRoute]:
+    """Every need's line on the panel's card, in reading order (`_code_route`). A free need joins a saved
+    request by the automated run's rule (`group.attach`); each need's nearest request of its kind is beside
+    (for a need in a request, the nearest other one). A need with no vector has neither. Pure: the same
+    needs and requests give the same lines."""
+    embedded = [n for n in needs if n.vector is not None]
+    free = [_as_open(n) for n in embedded if n.request_id is None and n.aside != "excluded"]
+    joined = {n: r for r, ids in attach(free, saved, similarity=ATTACH_SIMILARITY).joins.items() for n in ids}
+    routes = []
+    for i, need in enumerate(sorted(needs, key=lambda n: (n.position, n.id))):
+        near: int | None = None
+        if need.vector is not None:
+            others = [r for r in saved if r.id != need.request_id]
+            near = joined.get(need.id, nearest([_as_open(need)], others).get(need.id))
+        routes.append(
+            PageRoute(
+                need=need.id,
+                n=i + 1,
+                near=near,
+                suggested=_code_route(need, joined.get(need.id)),
+                request=need.request_id,
+                alone=need.alone,
+            )
         )
     return routes
 
@@ -204,6 +304,10 @@ def _route_of(found: NeedRoute, choice: RouteChoice, need: tuple[str, NeedKind])
     keeps his kind (a need the PO makes a bug leaves his feature draft for a request of its own)."""
     if choice.to == "request":
         return Route(to="request", request=choice.request)
+    if choice.to == "answered":  # only back to René's own: code says what the documentation answers
+        if found.suggested.to != "answered":
+            raise RouteRefused(f"need {found.need} is not answered by the documentation")
+        return found.suggested
     if choice.to in ("later", "excluded"):
         # René's own « plus tard » keeps his why when the PO picks it back
         why = found.suggested.why if choice.to == "later" and found.suggested.to == "later" else None

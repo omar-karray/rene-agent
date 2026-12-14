@@ -46,15 +46,20 @@ then where each goes (step 2).
   between (reworded, removed, judged, added) are change operations of their own, applied from the card or
   the panel at once (`/changes`): the step reads the needs as they are when it goes on.
 - `route_needs` (code, and the model for a new request): `requests/place.placement_of` on the feedback's
-  needs still to place, « plus tard » ones included, as one card of routes (`routing.routes_of`), the
-  nearest saved request of each need beside (`routing.nearest`). Nothing is written.
+  needs still in play (`in_play`: a need left without a vector embedded first), « plus tard » ones
+  included, as one card of routes (`routing.routes_of`), the nearest saved request of each need beside
+  (`routing.nearest`); a need the documentation answers is on it too, routed `answered` by code (no model
+  writes for it; a card of such needs only makes no call). Nothing is written. None left (settled on a page
+  meanwhile): passed over, and René says so (`settled_meanwhile`).
 - `explain_routes` (model): René's one sentence under each route (`explain.py`, prompt `explain_routes`), one
   call for the card, after code chose every route; it changes none. A flagged feedback's needs are not shown,
-  and a failure leaves them without: code's reasons stand. Each need told to the work log (ADR-126).
+  nor an answered one, and a failure leaves them without: code's reasons stand. Each need told to the work
+  log (ADR-126).
 - `settle_routes` (code, `decisions.apply_routes`): a need's route the PO chose (`route`) is kept beside
   René's and the card waits again; « Valider » applies every final route, each through the change service,
   and the session pauses between feedback (`between`) so the PO reads the end line: « Retour suivant »
-  resumes, « Arrêter là » leaves it paused; « Plus tard » keeps the card's needs « plus tard ».
+  resumes, « Arrêter là » leaves it paused; « Plus tard » keeps the card's needs « plus tard ». A need moved
+  on a page since the card (placed, « sans suite », deleted) is not applied: counted stale, said so.
 - `place_needs` (code, and the model for a new request; the one-proposal path): `requests/place.place` on
   the feedback's open needs, each need and each request written told to the step's work log (ADR-126,
   `analysis/work.py`); what it would write becomes drafts (`drafts.drafts_of`), and what it leaves, notes
@@ -82,6 +87,7 @@ model never resumes anything: the panel's buttons do, and the chat's messages co
 `app/assistant/guided/`, TC.37).
 """
 
+import logging
 from collections.abc import Awaitable, Callable
 from contextlib import suppress
 from dataclasses import dataclass, replace
@@ -105,6 +111,7 @@ from app.analysis.guided.decisions import (
     apply_routes,
     edit_args,
     edit_need,
+    embed_again,
     exclude_feedback,
     keep_for_later,
     need_edited,
@@ -130,18 +137,22 @@ from app.analysis.guided.routing import (
     RouteChoice,
     RouteRefused,
     choose,
+    documented,
     drafted_of,
     nearest,
     routes_of,
 )
 from app.analysis.reading.select import Selection
 from app.analysis.requests.model import OpenNeed
-from app.analysis.requests.place import place, placement_of
+from app.analysis.requests.place import Placement, place, placement_of
 from app.analysis.work import explained_needs, explaining_needs, placed_needs, writing_watch
 from app.changes.service import Changes, Decision, ProposalView
+from app.core.embeddings import EmbeddingError
 from app.domain.changes import OperationRefused, TargetNotFound
 from app.domain.vocabulary import NeedAside, NeedKind
 from app.screens.provenance import GeneratedBy
+
+log = logging.getLogger(__name__)
 
 GRAPH_NAME = "guided_analysis"  # the `run` rows of its steps, and the console's name for it
 SESSION = (
@@ -543,6 +554,7 @@ async def place_needs(state: GuidedState, runtime: Context) -> GuidedState:
     feedback_id = state.get("feedback_id")
     assert feedback_id is not None
     store = _requests(ctx)
+    await embed_again(ctx)  # a need reworded on a page without its vector (a safety net: `Changes` embeds)
     needs = await store.open_needs(feedback_ids=[feedback_id])
     if edited := state.get(
         "edited"
@@ -690,7 +702,7 @@ async def settle_needs(state: GuidedState, runtime: Context) -> GuidedState:
             await exclude_feedback(ctx.changes, feedback_id, via=_via(ctx), thread_id=ctx.thread_id)
             return update | {"stage": None, "tally": counted(tally, "excluded")}
         case _:  # « Plus tard »: every need of it kept « plus tard »; it comes back, partial
-            placeable = await _requests(ctx.analysis).open_needs(feedback_ids=[feedback_id])
+            placeable = await in_play(ctx.analysis, feedback_id, later=False, answered=False)
             kept = await keep_for_later(ctx.changes, [n.id for n in placeable], ctx.thread_id)
             return update | {"stage": None, "tally": counted(tally, "skipped"), "aside": kept}
 
@@ -707,31 +719,65 @@ def after_settle_needs(state: GuidedState) -> str:
     return "route_needs" if state.get("stage") == "routes" else "pick_feedback"
 
 
+async def in_play(
+    ctx: AnalysisContext, feedback_id: int, *, later: bool = True, answered: bool = True
+) -> list[OpenNeed]:
+    """The feedback's needs still in play for step 2 (in no request, not « sans suite »; « plus tard » ones
+    and those the documentation answers too, unless told otherwise), each with a vector: a need left without
+    one is embedded first, in process (rule 12). `Changes` embeds a need at the PO's change already; this is
+    the safety net for one saved while the embedder failed, so a need never drops out of step 2 unsaid. The
+    embedder failing here too: logged, the needs read as they are (one still without a vector waits)."""
+    try:
+        await embed_again(ctx)
+    except EmbeddingError as e:
+        log.warning("needs of FB-%s not embedded again before step 2: %s", feedback_id, e)
+    needs: list[OpenNeed] = await _requests(ctx).open_needs(
+        feedback_ids=[feedback_id], include_later=later, include_answered=answered
+    )
+    return needs
+
+
+def _noted(seen: list[Seen], feedback_id: int, note: Note) -> list[Seen]:
+    """The feedback's own entry with one more note (the last taken, when it is this one)."""
+    if not seen or seen[-1]["feedback_id"] != feedback_id or note in seen[-1]["notes"]:
+        return seen
+    current: Seen = seen[-1] | {"notes": [*seen[-1]["notes"], note]}
+    return [*seen[:-1], current]
+
+
 async def route_needs(state: GuidedState, runtime: Context) -> GuidedState:
-    """Step 2's card: René's route for each need still to place, « plus tard » ones included (a partial
-    feedback comes back for them), and the nearest saved request beside each. Nothing is written."""
+    """Step 2's card: René's route for each need still in play, « plus tard » ones included (a partial
+    feedback comes back for them) and those the documentation answers (`answered`: no model writes for them),
+    and the nearest saved request beside each. Nothing is written. None left (all settled on a page
+    meanwhile): the feedback is passed over and René says so (`settled_meanwhile`)."""
     ctx = runtime.context.analysis
     feedback_id = _settling(state)
     store = _requests(ctx)
-    needs = await store.open_needs(feedback_ids=[feedback_id], include_later=True)
-    if not needs:  # every need settled meanwhile (placed or set aside on a page), or none asks for a request
-        return {"stage": None, "routes": [], "drafted": [], "pause": None}
-    for need in needs:
+    needs = await in_play(ctx, feedback_id)
+    if not needs:
+        seen = _noted(state.get("seen", []), feedback_id, "settled_meanwhile")
+        return {"stage": None, "routes": [], "drafted": [], "pause": None, "seen": seen}
+    answered = [n for n in needs if documented(n.resolution) is not None]
+    placeable = [n for n in needs if documented(n.resolution) is None]
+    for need in placeable:
         ctx.work.start("place_needs", "need", need.id, {"feedback_id": feedback_id})
     saved = await store.saved_requests()
-    placement = await placement_of(
-        ctx.router,
-        needs,
-        saved,
-        on_call=lambda c: ctx.log_call(
-            f"write_requests {c.key} {'ok' if c.ok else 'FAILED'} {c.seconds:.1f}s"
-        ),
-        watch=writing_watch(ctx.work),
-    )
-    placed_needs(ctx.work, placement, feedback_id)
+    placement = Placement()
+    if placeable:  # a card of answered needs only makes no model call
+        placement = await placement_of(
+            ctx.router,
+            placeable,
+            saved,
+            on_call=lambda c: ctx.log_call(
+                f"write_requests {c.key} {'ok' if c.ok else 'FAILED'} {c.seconds:.1f}s"
+            ),
+            watch=writing_watch(ctx.work),
+        )
+        placed_needs(ctx.work, placement, feedback_id)
     if placement.stopped:
         return _pause("provider", "await_needs", placement.stopped) | {"stage": "needs"}
-    routes = routes_of(placement, nearest(needs, saved), {n.id: n.position for n in needs})
+    positions = {n.id: n.position for n in needs}
+    routes = routes_of(placement, nearest(needs, saved), positions, answered)
     seen = state.get("seen", [])
     if seen and seen[-1]["feedback_id"] == feedback_id:
         current = seen[-1] | {
@@ -762,9 +808,9 @@ async def explain_routes(state: GuidedState, runtime: Context) -> GuidedState:
     feedback_id = _settling(state)
     routes = _routes(state)
     store = _requests(ctx)
-    needs = await store.open_needs(feedback_ids=[feedback_id], include_later=True)
+    needs = await in_play(ctx, feedback_id)
     shown = [r.need for r in explaining.explained_routes(routes, {n.id: n for n in needs})]
-    if not shown:  # every need flagged: no model reads them (rule 11)
+    if not shown:  # every need flagged (rule 11) or answered by the documentation: no model call
         return {}
     drafted = [Drafted.model_validate(d) for d in state.get("drafted", [])]
     explaining_needs(ctx.work, shown, feedback_id)
@@ -787,15 +833,18 @@ def _routes(state: GuidedState) -> list[NeedRoute]:
 
 
 async def route_words(ctx: AnalysisContext, feedback_id: int) -> dict[int, tuple[str, NeedKind]]:
-    """The feedback's needs still to place, as a route reads them: the sentence shown and the kind."""
-    needs = await _requests(ctx).open_needs(feedback_ids=[feedback_id], include_later=True)
-    return {n.id: (n.statement, n.kind) for n in needs}
+    """The feedback's needs still in play, as a route reads them: the sentence shown and the kind. A need
+    not among them moved since the card (placed or « sans suite » on a page, deleted): its route is not
+    applied."""
+    return {n.id: (n.statement, n.kind) for n in await in_play(ctx, feedback_id)}
 
 
 def routed_tally(tally: dict[str, int], routed: list[Routed]) -> dict[str, int]:
     """Each route counted once: René's applied, the PO's own « edited », set aside as chosen, a need that
-    moved meanwhile stale."""
+    moved meanwhile stale; a need left as the documentation answers it is no decision: not counted."""
     for r in routed:
+        if r.done and r.to == "answered":
+            continue
         if not r.done:
             outcome: Outcome = "stale"
         elif r.to in ("later", "excluded"):
@@ -833,6 +882,7 @@ async def settle_routes(state: GuidedState, runtime: Context) -> GuidedState:
         ctx.changes,
         routes,
         drafted,
+        in_play=await route_words(ctx.analysis, feedback_id),
         run_id=ctx.analysis.run_id or None,
         via=_via(ctx),
         thread_id=ctx.thread_id,

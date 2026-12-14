@@ -220,6 +220,22 @@ export function judgingOf(state: LiveWorkState, feedbackId: number): { needs: nu
   return needs === 0 ? null : { needs, since };
 }
 
+/**
+ * René writing a story for one request now (owner, 2026-12-14: the request's panel, its row and the Stories list follow
+ * his drafting as the feedback panel follows his reading): the latest step under way among its new story's draft (no
+ * id yet, `draft` `request-n`) and the steps on its saved stories (critic, estimate), each naming `request_id`. Null:
+ * none under way (the story's row lands through the same event as the chat's card: `story.drafted`).
+ */
+export function storyDraftingOf(state: LiveWorkState, requestId: number): ObjectWork | null {
+  let found: ObjectWork | null = null;
+  const consider = (w: ObjectWork) => {
+    if (w.phase === "start" && w.facts.request_id === requestId && (found === null || w.id > found.id)) found = w;
+  };
+  for (const d of Object.values(state.drafts)) if (d.kind === "story") consider(d);
+  for (const [key, w] of Object.entries(state.objects)) if (key.startsWith("story:")) consider(w);
+  return found;
+}
+
 /** A feedback waiting for its reading in a run: its place in the run's order and the queue's length. */
 export function queueOf(work: Pick<ObjectWork, "step" | "phase" | "outcome"> | null): { position: number; of: number } | null {
   if (work === null || work.step !== "load_unread_feedback" || work.phase !== "start") return null;

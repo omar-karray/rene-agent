@@ -12,7 +12,8 @@ What the model reads (`render_card`), delimited in `<carte>` and defused (rule 1
   count, a few of its needs' statements), the new request René wrote for it (kind, title, description, the
   card's other needs in it, the nearest saved request not chosen), or « plus tard » (the nearest request not
   chosen).
-A flagged feedback's needs are never shown to a model (rule 11): they keep code's reason (`AsideWhy`). A
+A flagged feedback's needs are never shown to a model (rule 11): they keep code's reason (`AsideWhy`); nor is
+a need the documentation answers (`answered`): its line says the resolution and the section cited. A
 cloud provider gets the card masked by the router's client (rule 12).
 
 Code checks what a schema cannot (rule 2), on the router's single retry with the problems fed back: every need
@@ -72,8 +73,13 @@ class Explained:
 
 
 def explained_routes(routes: Sequence[NeedRoute], needs: Mapping[int, OpenNeed]) -> list[NeedRoute]:
-    """The routes the model explains: those of the card's needs it may read (never a flagged feedback's)."""
-    return [r for r in routes if (n := needs.get(r.need)) is not None and not n.suspicious]
+    """The routes the model explains: those of the card's needs it may read (never a flagged feedback's), but
+    a need the documentation answers (`answered`: code's reason, « Déjà possible », stands)."""
+    return [
+        r
+        for r in routes
+        if r.suggested.to != "answered" and (n := needs.get(r.need)) is not None and not n.suspicious
+    ]
 
 
 def _request_line(request: SavedRequest) -> str:

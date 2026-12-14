@@ -264,3 +264,24 @@ export function parseInboxPrefs(raw: string | null): InboxPrefs {
     return DEFAULT_PREFS;
   }
 }
+
+// ── The open feedback's row, read live (owner's report 2026-12-14) ─────────────────────────────────────
+
+/**
+ * The feed's current row for a feedback, read from the feed query's pages (every filter's list the cache holds): the
+ * panel's state line follows it, so a refetch after a step or a change updates it. Never a copy taken at the click:
+ * a feedback whose row left the filtered list gives null, and the panel then derives its state from its own detail.
+ */
+export function rowOf(
+  lists: readonly (readonly { items: readonly FeedItem[] }[] | undefined)[],
+  id: number | null,
+): FeedItem | null {
+  if (id === null) return null;
+  for (const pages of lists) {
+    for (const page of pages ?? []) {
+      const found = page.items.find((item) => item.id === id);
+      if (found) return found;
+    }
+  }
+  return null;
+}

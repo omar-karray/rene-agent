@@ -18,10 +18,12 @@ PO's keep facts (ADR-065: `po_kept_at`, `excluded_at`, `later_at`, `reading_froz
 `changes/keep.forget`) and her other facts (`po_statement`, the bug's): `tests/changes/test_guard.py` holds
 every other module to it.
 
-A need whose words change (its sentence, its quotes) or that is inserted loses its vector here, and the next
-reading's embedding pass computes it again in-process (`analysis/reading/embed.vectors_for`, rule 12); until
-then its request's centroid is its other needs' mean. A row is inserted at an id reserved before
-(`reserve_id`: a proposal names it first) or with the id it had (an undo). After the writes,
+A need whose words change (its sentence, its quotes) or that is inserted loses its vector here, and the
+transaction keeps its id: the service embeds it before `refresh` (`changes/vectors.embed_stale`, in process,
+rule 12; `unembedded_needs`, `set_need_vectors`), so its request's centroid and its theme's members follow the
+PO's words in the same transaction. With no embedder, or one that fails, the vector stays NULL until a safety
+net computes it (the reading's embedding pass, `guided/decisions.embed_again`). A row is inserted at an id
+reserved before (`reserve_id`: a proposal names it first) or with the id it had (an undo). After the writes,
 `refresh` makes what is derived from the needs follow (G2): the requests' centroids and evidence, the themes'
 members and centroids, with the analysis stores' own functions.
 
@@ -42,10 +44,11 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import InstrumentedAttribute
 
 from app.activity.log import stage
+from app.analysis.reading.embed import need_document
 from app.analysis.requests.model import unit_mean
 from app.analysis.requests.store import recenter_request, rewrite_evidence
 from app.analysis.themes.store import feedback_centroid, recenter_theme, rewrite_members
-from app.core.embeddings import EMBEDDING_DIM
+from app.core.embeddings import EMBEDDING_DIM, Vector
 from app.db.models import (
     BugStatus,
     ChangeLog,
@@ -210,20 +213,20 @@ class ChangeTx(Protocol):
         ...
 
     async def insert_need(self, row: NeedRow) -> None:
-        """The need with its id, without a vector (the next embedding pass computes it); a request deleted
-        since leaves it open."""
+        """The need with its id, without a vector (`unembedded_needs` names it); a request deleted since
+        leaves it open."""
         ...
 
     async def delete_need(self, need_id: int) -> None: ...
 
     async def set_need_statement(self, need_id: int, po_statement: str | None) -> None:
-        """The PO's sentence (None: René's again); its vector follows her words at the next pass."""
+        """The PO's sentence (None: René's again); its vector is dropped (`unembedded_needs` names it)."""
         ...
 
     async def set_need_kind(self, need_ids: Collection[int], kind: vocabulary.NeedKind) -> None: ...
 
     async def set_need_quotes(self, need_id: int, quotes: tuple[str, ...]) -> None:
-        """Its quotes; its vector follows at the next pass."""
+        """Its quotes; its vector is dropped (`unembedded_needs` names it)."""
         ...
 
     async def set_need_resolution(self, need_id: int, resolution: vocabulary.Resolution | None) -> None:
@@ -246,6 +249,15 @@ class ChangeTx(Protocol):
 
     async def link_stories(self, story_ids: Collection[int], request_id: int) -> None:
         """Soft-deleted stories back on their request; one linked elsewhere since is left alone."""
+        ...
+
+    async def unembedded_needs(self) -> dict[int, str]:
+        """Need id → the text its vector is made from (`reading.embed.need_document`: the sentence shown,
+        then its quotes), for each need this transaction left without a vector and that still exists."""
+        ...
+
+    async def set_need_vectors(self, vectors: dict[int, Vector], model: str) -> None:
+        """Each need's vector, made by `model`."""
         ...
 
     async def refresh(self, request_ids: Collection[int]) -> None:
@@ -382,6 +394,7 @@ class SqlChangeTx:
         self._session = session
         self._themes: set[int] = set()  # themes whose requests the writes changed: `refresh` rewrites them
         self._inserted: set[int] = set()  # themes inserted here: `refresh` gives each its centroid
+        self._stale: set[int] = set()  # needs whose vector the writes dropped: `unembedded_needs`
 
     async def _touch(self, request_ids: Collection[int]) -> None:
         """The themes these requests are in now: their members change with them."""
@@ -726,6 +739,7 @@ class SqlChangeTx:
                 origin=NeedOrigin(row.origin),
             )
         )
+        self._stale.add(row.id)
 
     async def delete_need(self, need_id: int) -> None:
         held = await self._session.scalar(select(FeedbackNeed.request_id).where(FeedbackNeed.id == need_id))
@@ -738,6 +752,7 @@ class SqlChangeTx:
             .where(FeedbackNeed.id == need_id)
             .values(po_statement=po_statement, **STALE_VECTOR)
         )
+        self._stale.add(need_id)
 
     async def set_need_kind(self, need_ids: Collection[int], kind: vocabulary.NeedKind) -> None:
         if need_ids:
@@ -749,6 +764,27 @@ class SqlChangeTx:
         await self._session.execute(
             update(FeedbackNeed).where(FeedbackNeed.id == need_id).values(quotes=list(quotes), **STALE_VECTOR)
         )
+        self._stale.add(need_id)
+
+    async def unembedded_needs(self) -> dict[int, str]:
+        if not self._stale:
+            return {}
+        shown = func.coalesce(FeedbackNeed.po_statement, FeedbackNeed.statement)  # the PO's words, if theirs
+        rows = await self._session.execute(
+            select(FeedbackNeed.id, shown, FeedbackNeed.quotes)
+            .where(FeedbackNeed.id.in_(sorted(self._stale)), FeedbackNeed.embedding.is_(None))
+            .order_by(FeedbackNeed.id)
+        )
+        return {i: need_document(statement, quotes) for i, statement, quotes in rows.tuples()}
+
+    async def set_need_vectors(self, vectors: dict[int, Vector], model: str) -> None:
+        for need_id, vector in sorted(vectors.items()):
+            await self._session.execute(
+                update(FeedbackNeed)
+                .where(FeedbackNeed.id == need_id)
+                .values(embedding=list(vector), embedding_model=model)
+            )
+        self._stale -= set(vectors)
 
     async def set_need_resolution(self, need_id: int, resolution: vocabulary.Resolution | None) -> None:
         value = None if resolution is None else Resolution(resolution)

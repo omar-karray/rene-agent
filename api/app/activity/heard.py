@@ -141,3 +141,47 @@ def fields_of(event: Event) -> list[str]:
     it is text; none for any other event."""
     raw = event.data.get("fields") if event.type == "story.edited" else None
     return [f for f in raw if isinstance(f, str)] if isinstance(raw, list) else []
+
+
+# ── What every open page refreshes on (owner, 2026-12-14: « the sync … needs to be perfect ») ─────────
+
+# The facts whose rows the screens show: a change applied or undone, a story's row coming, going or changing.
+CHANGED_TYPES: frozenset[ActivityType] = frozenset(
+    {
+        "change.applied",
+        "change.undone",
+        "story.drafted",
+        "story.edited",
+        "story.deleted",
+        "story.restored",
+        "story.set_aside",
+        "story.taken_back",
+        "story.pushed",
+    }
+)
+
+
+class Changed(BaseModel):
+    """A change the page refreshes on, whoever made it (the PO, René's card or his guided step, a run's
+    writes, another person): keys and the operation only, never words (rule 11). The page's stream sends it
+    for every such event its « after » line does not already carry."""
+
+    id: int
+    type: ActivityType
+    actor: str
+    operation: str | None = None
+    refs: list[str]
+
+
+def changed_of(event: Event) -> Changed | None:
+    """The event as a page's refresh, or None when no screen's rows follow it."""
+    if event.type not in CHANGED_TYPES:
+        return None
+    operation = event.data.get("operation")
+    return Changed(
+        id=event.id,
+        type=event.type,
+        actor=str(event.actor),
+        operation=str(operation) if operation is not None else None,
+        refs=list(event.refs),
+    )

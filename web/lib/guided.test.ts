@@ -10,6 +10,7 @@ import {
   endParts,
   finalRoute,
   routedCounts,
+  routeWhere,
   stageCard,
   stageLines,
   askLine,
@@ -630,7 +631,30 @@ test("the end line says each need, the placed ones first, then those that wait (
   assert.deepEqual(endParts([routed(1, "request", 306, false)], FR), [
     "le besoin 1 avait changé entre-temps : rien n'est appliqué",
   ]);
-  assert.deepEqual(routedCounts(all), { placed: 2, later: 1, excluded: 0, stale: 0 });
+  assert.deepEqual(routedCounts(all), { placed: 2, later: 1, excluded: 0, answered: 0, stale: 0 });
+});
+
+test("a need the documentation answers: « reste sans demande : déjà possible », last; nothing written says so", () => {
+  const answered = { ...routed(2, "answered", null), resolution: "exists" as const };
+  const all = [routed(1, "request", 306), answered];
+  assert.deepEqual(stageLines({ told: "routes_validated", feedback_id: 931, routed: all }, FR), [
+    "C'est fait : le besoin 1 rejoint REQ-306, le besoin 2 reste sans demande : déjà possible.",
+  ]);
+  const shipped = { ...routed(1, "answered", null), resolution: "shipped" as const };
+  assert.deepEqual(stageLines({ told: "routes_validated", feedback_id: 931, routed: [shipped] }, FR), [
+    "Rien à ranger : le besoin 1 reste sans demande : déjà livré.",
+  ]);
+  assert.deepEqual(stageLines({ told: "routes_validated", feedback_id: 931, routed: [shipped] }, EN), [
+    "Nothing to place: need 1 stays without a request: already shipped.",
+  ]);
+  assert.equal(routeWhere({ to: "answered", request: null, kind: null, resolution: "exists" }, FR), "déjà possible");
+  assert.deepEqual(routedCounts(all), { placed: 1, later: 0, excluded: 0, answered: 1, stale: 0 });
+});
+
+test("step 2 with nothing left to route: every need was placed on a page while step 1 waited", () => {
+  assert.deepEqual(stageLines({ told: "settled_meanwhile", feedback_id: 931 }, FR), [
+    "Plus rien à ranger pour FB-931 : ses besoins ont été rangés entre-temps.",
+  ]);
 });
 
 test("a need's change is told back by code, its number as the card shows it", () => {

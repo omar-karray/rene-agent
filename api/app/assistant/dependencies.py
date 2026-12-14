@@ -27,8 +27,6 @@ from app.bugs.context import BugsContext
 from app.bugs.routes import get_bugs_context
 from app.changes.graph import ChangesContext
 from app.changes.routes import get_changes, get_changes_context
-from app.changes.service import Changes
-from app.changes.store import SqlChangeStore
 from app.cleanup.facts import SqlBacklogReader
 from app.cleanup.graph import CleanupContext, session_of
 from app.console.assignments import live_router
@@ -138,7 +136,7 @@ def live_cleanup() -> CleanupPort:
         sessions = get_sessionmaker()
         username = acting_user()
         return CleanupContext(
-            changes=Changes(SqlChangeStore(sessions)),
+            changes=get_changes(),
             checkpointer=await shared_checkpointer(),
             backlog=SqlBacklogReader(sessions),
             clock=now,

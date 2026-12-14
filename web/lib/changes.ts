@@ -5,9 +5,9 @@
  * undo, and what became of a request that no longer exists.
  *
  * Keys: `["changes", target]` (a target's history), `["proposal", id]` (a chat card), `["change-preview", args]`,
- * `["fate", target]`. A rename, a decision or an undo changes a title every screen shows: `invalidateTitles` marks
- * those screens' queries stale; an operation changes what the analysis holds: `invalidateAnalysis`. Each change the
- * page applies goes into the live memory first (`lib/live-store.ts`), so the screens play it as it lands.
+ * `["fate", target]`. What a write refreshes is one table, `lib/refresh.ts`, the same whoever made the write and
+ * wherever (`invalidateAfterWrite`). Each change the page applies goes into the live memory first
+ * (`lib/live-store.ts`), so the screens play it as it lands.
  */
 import type { Priority } from "./organise-lines";
 import {
@@ -22,6 +22,7 @@ import { rememberChange } from "./live-store";
 import type { OverrideInput } from "./plan";
 import { mergeEntries } from "./po-edits";
 import type { GeneratedBy, Resolution } from "./product";
+import { staleAfter, type WriteKind } from "./refresh";
 
 /** What the PO renames on a page. */
 export type TargetType = "request" | "theme";
@@ -283,71 +284,24 @@ export function titleProblem(
   return null;
 }
 
-// Every screen that shows a request's title or a theme's label (first element of its query key).
-const TITLE_KEYS = new Set([
-  "request",
-  "requests",
-  "theme",
-  "themes",
-  "plan",
-  "plan-preview",
-  "triage",
-  "insights-summary",
-  "feedback",
-  "feedback-list",
-  "backlog",
-  "home-since",
-  "overview",
-  "stories",
-  "changes",
-  "proposal",
-]);
-
+/** A rename (or a title the PO typed on a card): every screen that shows a request's title or a theme's label. */
 export function invalidateTitles(queryClient: QueryClient): Promise<void> {
-  return queryClient.invalidateQueries({
-    predicate: (q) => TITLE_KEYS.has(String(q.queryKey[0])),
-  });
+  return invalidateAfterWrite(queryClient, "rename");
 }
 
-// Besides the titles, what an operation changes: a request's evidence, what became of a request, where Flux's rows
-// show each need (placed, « plus tard », « sans suite »: the need chips), and a bug's triage (its severity, its
-// status, its kind: the bug lane and the bug sheet's facts).
-const ANALYSIS_KEYS = new Set([
-  ...TITLE_KEYS,
-  "request-evidence",
-  "fate",
-  "change-preview",
-  "feed",
-  "feed-counts",
-  "triage",
-  "bug-sheet",
-]);
-
-/** A merge, a move, « Pas une demande », a placement or their undo: every screen of the analysis goes stale. */
+/** A change to the analysis whose operation is not known here: every screen of the analysis goes stale. */
 export function invalidateAnalysis(queryClient: QueryClient): Promise<void> {
-  return queryClient.invalidateQueries({
-    predicate: (q) => ANALYSIS_KEYS.has(String(q.queryKey[0])),
-  });
+  return invalidateAfterWrite(queryClient, "proposal");
 }
 
-// A priority change moves requests in the plan; the chat's focus cards carry titles and ranks too.
-const PLAN_KEYS = ["ranking", "plan", "priorities", "assistant-focus"];
-// A story drafted in the chat: the stories screens, its request (its story list, its effort), the plan.
-const STORY_KEYS = new Set(["stories", "story", "request", "requests", "home-since", "overview", ...PLAN_KEYS]);
-const RENAME_KEYS = new Set([...TITLE_KEYS, ...PLAN_KEYS]);
-const OPERATION_KEYS = new Set([...ANALYSIS_KEYS, ...PLAN_KEYS]);
-
-/** What a write in the chat touched: a drafted story, a decided proposal of one operation, or one not known yet. */
-export type WriteKind = "story" | ChangeOperation | "proposal";
+export type { WriteKind };
 
 /**
- * After a write from the chat (René v2.3): a story drafted, a proposal applied with its card or with a typed « oui »
- * (`decide_proposal`, whose operation the event does not say: `proposal`, every analysis screen). The screens that
- * show the touched objects go stale, so the page behind René's window shows the change without a reload.
+ * After a write, wherever it was made (the page, René's chat, another tab, a run): the screens that show what it
+ * touched go stale (`lib/refresh.ts`, one table for every path), so every view shows the change without a reload.
  */
 export function invalidateAfterWrite(queryClient: QueryClient, kind: WriteKind): Promise<void> {
-  const keys = kind === "story" ? STORY_KEYS : kind === "rename" ? RENAME_KEYS : OPERATION_KEYS;
-  return queryClient.invalidateQueries({ predicate: (q) => keys.has(String(q.queryKey[0])) });
+  return queryClient.invalidateQueries({ predicate: (q) => staleAfter(kind, q.queryKey) });
 }
 
 export const historyKey = (target: string) => ["changes", target] as const;
@@ -394,7 +348,7 @@ export function useUndo(via: ChangeVia = "screen") {
     mutationFn: (entryId: number) => api.undoChange(entryId, via),
     onSuccess: (view: ChangeView) => {
       rememberChange(view);
-      return invalidateAnalysis(queryClient);
+      return invalidateAfterWrite(queryClient, view.operation);
     },
   });
 }
@@ -419,7 +373,7 @@ export function useApply() {
       "args" in args ? api.applyChange(args.args, args.threadId) : api.applyChange(args),
     onSuccess: (view: ChangeView) => {
       rememberChange(view);
-      return invalidateAnalysis(queryClient);
+      return invalidateAfterWrite(queryClient, view.operation);
     },
   });
 }

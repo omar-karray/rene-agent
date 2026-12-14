@@ -20,15 +20,18 @@ The two-step analysis (ADR-127) adds two writes:
 - **« Valider » on the routes card** (`apply_routes`): each need's final route applied through the change
   service, René's as a proposal of his the PO accepted (proposed, then decided: actor `rene`, the log and the
   marks say his), the PO's own at once (actor `po`); new requests first (`routing.new_requests`), then each
-  need in reading order. A route whose need moved meanwhile (placed or set aside on a page) is refused by its
-  operation and counted `stale`, never forced; a need already set aside the way it is routed counts as done.
+  need in reading order. A route whose need moved since the card (placed, « sans suite » or deleted on a page:
+  no longer `in_play`) is not applied and counted `stale`, never forced, whatever its operation would allow (a
+  `place` would move it out of the request the PO chose); one an operation refuses is too; a need already set
+  aside the way it is routed counts as done. A need left as the documentation answers it (`answered`) writes
+  nothing.
 - **« Sortir le retour de l'analyse »** (`exclude_feedback`): the feedback out (`exclude`), the PO's.
 
 Every write is idempotent on a resumed step: a decided card answers as it ended, a need already set aside that
 way counts as set aside, a rewording already applied is not applied twice.
 """
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Collection, Iterable, Sequence
 from dataclasses import dataclass
 from typing import Literal
 
@@ -45,7 +48,7 @@ from app.changes.ops.place import PlaceArgs
 from app.changes.ops.release import ReleaseArgs
 from app.changes.service import Changes, Decision, ProposalView
 from app.domain.changes import OperationRefused, TargetNotFound, TitleRefused
-from app.domain.vocabulary import ChangeVia, NeedAside, NeedKind
+from app.domain.vocabulary import ChangeVia, Documented, NeedAside, NeedKind
 
 
 class NeedEditRefused(ValueError):
@@ -152,8 +155,9 @@ async def embed_again(analysis: AnalysisContext) -> None:
 
 class Routed(BaseModel):
     """One need's route as « Valider » left it: where it went (`request`: the request it joined or opened;
-    None for « plus tard » or « sans suite »), whether it opened that request (`opened`), whose route it was,
-    and whether it went through (`done`: False when the need had moved meanwhile, nothing applied)."""
+    None for « plus tard », « sans suite » or a need the documentation answers, `resolution` then), whether it
+    opened that request (`opened`), whose route it was, and whether it went through (`done`: False when the
+    need had moved meanwhile, nothing applied)."""
 
     model_config = ConfigDict(frozen=True)
 
@@ -164,6 +168,7 @@ class Routed(BaseModel):
     opened: bool = False
     by: Literal["rene", "po"] = "rene"
     done: bool = True
+    resolution: Documented | None = None  # `answered` only
 
 
 REFUSED = (OperationRefused, TargetNotFound, TitleRefused)
@@ -174,19 +179,30 @@ async def apply_routes(
     routes: Sequence[NeedRoute],
     drafted: Sequence[Drafted],
     *,
+    in_play: Collection[int],
     run_id: int | None,
     via: ChangeVia,
     thread_id: str | None,
 ) -> list[Routed]:
-    """« Valider » on the routes card (see the module's note): every need's final route, in reading order."""
+    """« Valider » on the routes card (see the module's note): every need's final route, in reading order;
+    `in_play`: the needs still free to route now (the others moved since the card)."""
+    live = [r for r in routes if r.need in in_play]
     opened: dict[int, int | None] = {}  # need id → the request « Valider » created for it (None: refused)
-    for new in new_requests(routes, drafted):
+    for new in new_requests(live, drafted):
         request = await _create(changes, new, run_id=run_id, via=via, thread_id=thread_id)
         opened |= dict.fromkeys(new.needs, request)
     routed = []
     for route in routes:
         final = route.final
         by: Literal["rene", "po"] = "rene" if route.by_rene else "po"
+        if route.need not in in_play:
+            routed.append(Routed(need=route.need, n=route.n, to=final.to, by=by, done=False))
+            continue
+        if final.to == "answered":
+            routed.append(
+                Routed(need=route.need, n=route.n, to="answered", by=by, resolution=final.resolution)
+            )
+            continue
         if final.to == "new":
             request = opened.get(route.need)
             routed.append(
