@@ -34,6 +34,8 @@ from pydantic import BaseModel
 from app.analysis.graphs import pipeline as analysis
 from app.analysis.grounding import judge as analysis_judge
 from app.analysis.grounding.schema import GroundingAnswer
+from app.analysis.guided import explain as guided_explain
+from app.analysis.guided import graph as guided
 from app.analysis.reading import read as analysis_read
 from app.analysis.reading.schema import FeedbackReading
 from app.analysis.requests import match as request_match
@@ -273,6 +275,15 @@ USAGES: tuple[Usage, ...] = (
         None,
         "The free agent of `make eval-baseline` (ADR-002): its output format is described, not enforced.",
     ),
+    # Rev 2 (ADR-127, board 4): René's why under each route of the guided analysis's step 2.
+    _node(
+        guided.GRAPH,
+        "explain_routes",
+        guided_explain.PROMPT,
+        guided_explain.RouteReasons,
+        "One sentence per need of a routes card, by its number: why the route code chose; code checks every "
+        "need once and no invented figure, and never lets it change a route.",
+    ),
     # Rev 2 layer 4b (ADR-123): the bug's sheet.
     _node(
         bug_sheet.GRAPH,
@@ -373,6 +384,12 @@ USER_SLOTS: Mapping[str, SlotSource] = {
         "a group of needs to write requests from: René's statements in buckets, customer quotes",
         True,
         "groupe",
+    ),
+    "carte": SlotSource(
+        "a routes card of the guided analysis: each need's statement and a customer quote, the request it "
+        "joins or René wrote (titles, descriptions, statements written from customer words), code's counts",
+        True,
+        "carte",
     ),
     "demande": SlotSource(
         "the request a story is drafted from: its title and description, model text written from customer "

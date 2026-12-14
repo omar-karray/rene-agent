@@ -41,14 +41,14 @@ def test_the_shipped_skills_declare_their_actions_and_ends_in_their_own_files() 
     assert (ORGANISER.loads_on, ORGANISER.ends_on) == (organise, ())
     # Point: started and left by the PO only (a question loads nothing; `/point` is the way in)
     assert (POINT.loads_on, POINT.ends_on) == ((), ())
-    # Story (rev 2 layer 4b): its four actions; a story or a bug's sheet sent, rejected or deleted ends it
+    # Story (rev 2 layer 4b): its four actions; a story or a bug's sheet sent, set aside or deleted ends it
     assert set(STORY.loads_on) == STORY_ACTIONS
     assert STORY.ends_on == (
         "story_pushed",
-        "story_rejected",
+        "story_set_aside",
         "story_deleted",
         "bug_pushed",
-        "bug_rejected",
+        "bug_set_aside",
         "bug_deleted",
     )
 
@@ -106,7 +106,7 @@ def test_a_skill_with_no_trigger_is_started_and_left_by_the_po_only() -> None:
         ("draft_story", True, ["request"], "story"),
         ("draft_story", True, [], "story"),  # « une story pour la demande à l'écran »: the selection fits
         ("edit_story", True, ["story"], "story"),
-        ("reject_story", True, ["story"], "story"),
+        ("set_aside_story", True, ["story"], "story"),
         ("delete_story", True, ["story"], "story"),
         ("edit_story", True, ["request"], None),  # « modifie REQ-12 »: a request is no story
         ("unclear", True, ["request"], None),  # a priority, a need placed: no skill
@@ -177,7 +177,7 @@ def test_the_end_event_unloads_the_skill_that_declares_it() -> None:
     assert end_skill(Focus(), "analysis_done") == (Focus(), None)
 
 
-@pytest.mark.parametrize("event", ["story_pushed", "story_rejected", "story_deleted", "bug_pushed"])
+@pytest.mark.parametrize("event", ["story_pushed", "story_set_aside", "story_deleted", "bug_pushed"])
 def test_the_story_skill_ends_on_its_outcome_unless_the_message_names_its_work(event: str) -> None:
     """« story REQ-295 » after a story was sent: a request, `draft_story`'s object: the skill goes on (the
     owner's thread: it left and came back in one turn). A question naming nothing, or a theme: it ends."""

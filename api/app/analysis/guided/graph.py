@@ -9,6 +9,7 @@ then where each goes (step 2).
                   ├─ read_feedback (« Réanalyser »)                ├─ pause_session ⏸ (done: « Retour
                   ├─ pick_feedback (« Plus tard », « Sortir »)     │   suivant » or « Arrêter là »)
                   └─ pause_session ⏸ (« Arrêter »)                 └─ pick_feedback (« Plus tard »)
+    route_needs ─ explain_routes ─ await_routes   (René's why under each route, before the card waits)
     show_needs ── pick_feedback (nothing to settle: passed over, quiet)
     read_feedback ── await_needs ⏸ (« Réanalyser » failed: the needs card waits again)
     read_feedback, ground_needs, route_needs ── pause_session ⏸ (the model server stopped answering)
@@ -47,6 +48,9 @@ then where each goes (step 2).
 - `route_needs` (code, and the model for a new request): `requests/place.placement_of` on the feedback's
   needs still to place, « plus tard » ones included, as one card of routes (`routing.routes_of`), the
   nearest saved request of each need beside (`routing.nearest`). Nothing is written.
+- `explain_routes` (model): René's one sentence under each route (`explain.py`, prompt `explain_routes`), one
+  call for the card, after code chose every route; it changes none. A flagged feedback's needs are not shown,
+  and a failure leaves them without: code's reasons stand. Each need told to the work log (ADR-126).
 - `settle_routes` (code, `decisions.apply_routes`): a need's route the PO chose (`route`) is kept beside
   René's and the card waits again; « Valider » applies every final route, each through the change service,
   and the session pauses between feedback (`between`) so the PO reads the end line: « Retour suivant »
@@ -93,6 +97,7 @@ from app.activity.scope import LOCAL
 from app.analysis.context import AnalysisContext
 from app.analysis.graphs import ground_needs as grounding
 from app.analysis.graphs import read_feedback as reading
+from app.analysis.guided import explain as explaining
 from app.analysis.guided.claims import ClaimStore
 from app.analysis.guided.decisions import (
     Routed,
@@ -132,7 +137,7 @@ from app.analysis.guided.routing import (
 from app.analysis.reading.select import Selection
 from app.analysis.requests.model import OpenNeed
 from app.analysis.requests.place import place, placement_of
-from app.analysis.work import placed_needs, writing_watch
+from app.analysis.work import explained_needs, explaining_needs, placed_needs, writing_watch
 from app.changes.service import Changes, Decision, ProposalView
 from app.domain.changes import OperationRefused, TargetNotFound
 from app.domain.vocabulary import NeedAside, NeedKind
@@ -746,7 +751,29 @@ async def route_needs(state: GuidedState, runtime: Context) -> GuidedState:
 def after_route_needs(state: GuidedState) -> str:
     if state.get("pause"):
         return "pause_session"
-    return "await_routes" if state.get("stage") == "routes" else "pick_feedback"
+    return "explain_routes" if state.get("stage") == "routes" else "pick_feedback"
+
+
+async def explain_routes(state: GuidedState, runtime: Context) -> GuidedState:
+    """René's sentence under each route of the card (`explain.py`, prompt `explain_routes`): one call for the
+    card, after code chose every route; it changes none. A failure, or a provider out of reach, leaves the
+    routes without one: code's reasons stand, and the card waits no longer than the call."""
+    ctx = runtime.context.analysis
+    feedback_id = _settling(state)
+    routes = _routes(state)
+    store = _requests(ctx)
+    needs = await store.open_needs(feedback_ids=[feedback_id], include_later=True)
+    shown = [r.need for r in explaining.explained_routes(routes, {n.id: n for n in needs})]
+    if not shown:  # every need flagged: no model reads them (rule 11)
+        return {}
+    drafted = [Drafted.model_validate(d) for d in state.get("drafted", [])]
+    explaining_needs(ctx.work, shown, feedback_id)
+    saved = await store.saved_requests()
+    explained = await explaining.explain_routes(ctx.router, routes, needs, saved, drafted)
+    explained_needs(ctx.work, shown, feedback_id, explained.whys, unavailable=explained.unavailable)
+    if (call := explained.call) is not None:
+        ctx.log_call(f"explain_routes {call.key} {'ok' if call.ok else 'FAILED'} {call.seconds:.1f}s")
+    return {"routes": [r.model_dump(mode="json") for r in explaining.with_whys(routes, explained.whys)]}
 
 
 async def await_routes(state: GuidedState) -> GuidedState:
@@ -1002,6 +1029,7 @@ def build_graph() -> StateGraph[GuidedState, GuidedContext, GuidedState, GuidedS
         await_needs,
         settle_needs,
         route_needs,
+        explain_routes,
         await_routes,
         settle_routes,
     ):
@@ -1028,8 +1056,9 @@ def build_graph() -> StateGraph[GuidedState, GuidedContext, GuidedState, GuidedS
         ["route_needs", "read_feedback", "pick_feedback", "pause_session"],
     )
     graph.add_conditional_edges(
-        "route_needs", after_route_needs, ["await_routes", "pick_feedback", "pause_session"]
+        "route_needs", after_route_needs, ["explain_routes", "pick_feedback", "pause_session"]
     )
+    graph.add_edge("explain_routes", "await_routes")
     graph.add_edge("await_routes", "settle_routes")
     graph.add_conditional_edges(
         "settle_routes", after_settle_routes, ["await_routes", "pick_feedback", "pause_session"]

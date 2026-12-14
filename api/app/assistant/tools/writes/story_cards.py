@@ -11,7 +11,7 @@ with the story's own routes, which check again when they run:
   (the graph keeps them too, `stories/graphs/story.CODE_FIELDS`), and checks the criteria count. Appliquer
   resumes the story's review with `edit` (`POST /stories/{id}/resume`): the edit lives in the graph's state
   and survives the approval;
-- set aside (`propose_story_reject`, its name the skill file's; ADR-127, « Laisser de côté »): Appliquer
+- set aside (`propose_story_set_aside`, ADR-127, « Laisser de côté »): Appliquer
   resumes the review with `set_aside`; the story is kept, editable, and taken back with « Reprendre »;
 - delete (`propose_story_delete`): a draft or a set-aside story, soft (`DELETE /stories/{id}`), « Annuler »
   puts it back (`POST /stories/{id}/restore`).
@@ -193,9 +193,9 @@ async def propose_story_edit(args: ProposeStoryEditArgs, env: ToolEnv) -> ToolRe
     )
 
 
-async def propose_story_reject(args: StoryArgs, env: ToolEnv) -> ToolResult:
+async def propose_story_set_aside(args: StoryArgs, env: ToolEnv) -> ToolResult:
     """A card that sets a waiting story aside (« Laisser de côté », ADR-127): nothing goes to Plane, the story
-    is kept and editable. The tool keeps its name (`SKILL.md` lists it; renamed with that file)."""
+    is kept and editable."""
     key, card = await _story_card(env, args.story)
     _waiting(key, card)
     return _result("set_aside", key, card, {})

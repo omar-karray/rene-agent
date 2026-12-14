@@ -48,6 +48,7 @@ from app.db.models import (
 from app.domain.vocabulary import NEED_KINDS, REQUESTABLE, NeedKind
 
 SAVED_PREFIX = "request-"
+STATEMENTS_KEPT = 3  # a saved request's needs' statements read with it (`SavedRequest.statements`)
 
 # A need still free to place: in no request, set aside neither « Sans suite » nor « Plus tard ». What a run
 # reads and, again, what its save requires (the PO may decide in between).
@@ -80,6 +81,14 @@ class SavedRequest:
     need_vectors: tuple[Vector, ...]  # its needs' vectors: its members for `clustering.assign`
     checked: bool  # False: the backlog could not be read when it was saved, the next run matches it
     comment_refs: tuple[str | None, ...] = ()  # one per unflagged feedback behind it: the parent hint
+    # The first distinct statements of its unflagged needs (the PO's words when theirs), at most
+    # `STATEMENTS_KEPT`, in feedback order: what René's reason for a route reads of it (`guided/explain.py`)
+    statements: tuple[str, ...] = ()
+
+    @property
+    def voices(self) -> int:
+        """The unflagged feedback behind it: one `comment_refs` entry each."""
+        return len(self.comment_refs)
 
 
 class RequestStore(Protocol):
@@ -136,6 +145,12 @@ def placed_needs(
     for request_id, need_ids in joins.items():
         placed[request_id] += [n for n in need_ids if n in still_open]
     return {r: sorted(set(n)) for r, n in placed.items() if n}
+
+
+def kept_statement(kept: list[str], statement: str | None) -> None:
+    """Adds an unflagged need's statement to a request's `statements`: once, up to `STATEMENTS_KEPT`."""
+    if statement and statement not in kept and len(kept) < STATEMENTS_KEPT:
+        kept.append(statement)
 
 
 def _need_kind(value: str) -> NeedKind:
@@ -219,6 +234,7 @@ class SqlRequestStore:
                 Feedback.suspicious_instruction,
                 Feedback.channel,
                 Feedback.source_ref,
+                func.coalesce(FeedbackNeed.po_statement, FeedbackNeed.statement),  # the PO's words, if theirs
             )
             .join(Feedback, Feedback.id == FeedbackNeed.feedback_id)
             .where(FeedbackNeed.request_id.is_not(None), FeedbackNeed.embedding.is_not(None))
@@ -226,8 +242,9 @@ class SqlRequestStore:
         )
         vectors: dict[int, list[Vector]] = defaultdict(list)
         voices: dict[int, dict[int, str | None]] = defaultdict(dict)
+        said: dict[int, list[str]] = defaultdict(list)
         async with self._sessions() as session:
-            for request_id, vector, feedback_id, suspicious, channel, ref in (
+            for request_id, vector, feedback_id, suspicious, channel, ref, statement in (
                 await session.execute(needs)
             ).tuples():
                 if request_id is None or vector is None:
@@ -235,6 +252,7 @@ class SqlRequestStore:
                 vectors[request_id].append(_vector(vector))
                 if not suspicious:
                     voices[request_id].setdefault(feedback_id, ref if channel == Channel.COMMENT else None)
+                    kept_statement(said[request_id], statement)
             rows = (await session.execute(requests)).tuples().all()
         return [
             SavedRequest(
@@ -245,6 +263,7 @@ class SqlRequestStore:
                 need_vectors=tuple(vectors[i]),
                 checked=bool(checked),
                 comment_refs=tuple(voices[i].values()),
+                statements=tuple(said[i]),
             )
             for i, kind, title, description, checked in rows
         ]

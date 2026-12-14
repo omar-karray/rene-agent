@@ -1,5 +1,5 @@
 /**
- * René's bug lines and the bug sheet card in French (rev 2 layer 4b, lane B; conversation map §5.2): the product
+ * The assistant's bug lines and the bug sheet card in French (rev 2 layer 4b, lane B; conversation map §5.2): the product
  * dictionary's `chat.bug`. Warm and short, « vous », keys only (rule 11). `lib/bug-lines.ts` picks the variant; the
  * English twin is `bug-en.ts`; `lib/bug-lines.test.ts` walks both, line by line.
  */

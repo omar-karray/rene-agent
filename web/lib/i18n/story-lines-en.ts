@@ -1,6 +1,6 @@
 /**
- * René's story lines in English: the twin of `story-lines-fr.ts` (rev 2 layer 4b, conversation map §5.1). The story's
- * own words stay French (generated content); only René's lines change language.
+ * The assistant's story lines in English: the twin of `story-lines-fr.ts` (rev 2 layer 4b, conversation map §5.1). The story's
+ * own words stay French (generated content); only the assistant's lines change language.
  */
 
 import type { StoryLineWords } from "../story-lines.ts";

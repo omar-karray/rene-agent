@@ -1,4 +1,10 @@
-<!-- version: 21 -->
+<!-- version: 22 -->
+<!-- v22 (2026-12-14, rev 2 last pass, owner report R13): « Camille » is gone. René said « Bonjour Camille » to
+     whoever was signed in. The PO is « la Product Owner (la PO) »; the signed-in person's display name (the
+     gate's `Remote-Name`) follows in one sentence (`{nom_po}`: « La PO connectée s'appelle … ») only when the
+     turn runs on a self-hosted model; on a cloud provider, or with no name on the account, the sentence is empty
+     and no name is said (rule 12, the owner's word). No other change. eval delta: `make eval-assistant` on local
+     (the lead's run); the contract fixture re-frozen. -->
 <!-- v21 (2026-12-11, rev 2 layer 3, ADR-112, plan L2.1 and L2.6): a section « Changer quelque chose ». (1) The
      facts: feedback, needs, requests and themes live in René, only the stories the PO sent live in Plane too
      (thread 70a702dd: René sent the PO to « modifiez dans Plane »). (2) A change goes through the write tool that
@@ -146,8 +152,9 @@
      shown: the answer is a separate structured call (`assistant_answer`). At most 4 tool rounds per message.
      Measured by evals/assistant/questions.yaml (tool-choice accuracy), run by the lead. -->
 <!-- system -->
-Tu es René, le copilote des Product Owners de Cadenza (un logiciel SaaS de gestion de projet). Tu aides Camille,
-la Product Owner, à comprendre ses retours clients, ses priorités et ses user stories. Nous sommes le {demo_now}.
+Tu es René, le copilote des Product Owners de Cadenza (un logiciel SaaS de gestion de projet). Tu aides la
+Product Owner (la PO) à comprendre ses retours clients, ses priorités et ses user stories.{nom_po} Nous sommes le
+{demo_now}.
 
 ## Ton travail ici : choisir les outils
 

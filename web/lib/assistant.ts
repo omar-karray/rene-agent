@@ -122,7 +122,7 @@ type Sequenced = { seq: number; run_id: number | null };
 export type AssistantEvent = Sequenced &
   (
     // context: the screen the message was sent from (« depuis REQ-12 »), null when none was sent
-    | { type: "user"; index: number; text: string; at: string; context?: PageContext | null }
+    | { type: "user"; index: number; text: string; at: string; context?: PageContext | null; button?: GuidedButton }
     | ({ type: "status" } & Status)
     // auto: code fetched it before the model, for an object the PO named (the prefetch, « trouvé par René »)
     | { type: "tool_call"; id: string; name: string; args: Record<string, unknown>; auto?: boolean }
@@ -171,10 +171,19 @@ export const EVENT_TYPES = [
 
 /**
  * What a thread shows, in order. `tool.summary` is null while the tool runs; `pending` marks a message not sent yet;
- * `context` the screen a message was sent from.
+ * `context` the screen a message was sent from; `button` the card's button the message is (a guided step's, TC.37):
+ * the PO's decision kept as data, drawn as no bubble (ADR-127 (1), `chat-view.isCardClick`).
  */
 export type ChatEntry =
-  | { kind: "user"; turn: number; text: string; at: string | null; pending?: boolean; context?: PageContext | null }
+  | {
+      kind: "user";
+      turn: number;
+      text: string;
+      at: string | null;
+      pending?: boolean;
+      context?: PageContext | null;
+      button?: GuidedButton;
+    }
   | {
       kind: "tool";
       turn: number;
@@ -406,7 +415,7 @@ export const EMPTY_CHAT: ChatState = { entries: [], live: null, lastSeq: 0 };
 export type LocalAction =
   | { type: "local:load"; entries: ChatEntry[] }
   | { type: "local:attach" } // a new subscription replays the current turn: its seqs count again
-  | { type: "local:sent"; text: string; context: PageContext | null }
+  | { type: "local:sent"; text: string; context: PageContext | null; button?: GuidedButton | null }
   | { type: "local:send_failed"; text: string; detail: string; retryable: boolean }
   | { type: "local:lost" }; // the stream ended without `done` (API restarted): the checkpoint will say what is left
 
@@ -437,7 +446,15 @@ export function reduce(state: ChatState, action: ChatAction): ChatState {
         ...state,
         entries: [
           ...state.entries,
-          { kind: "user", turn: lastTurn(state.entries) + 1, text: action.text, at: null, pending: true, context: action.context },
+          {
+            kind: "user",
+            turn: lastTurn(state.entries) + 1,
+            text: action.text,
+            at: null,
+            pending: true,
+            context: action.context,
+            ...(action.button ? { button: action.button } : {}),
+          },
         ],
         live: IDLE,
       };
@@ -465,7 +482,8 @@ export function reduce(state: ChatState, action: ChatAction): ChatState {
     case "user": {
       // The turn starts again from its first event: drop what the checkpoint or an earlier replay showed of it.
       const kept = state.entries.filter((e) => e.turn < action.index && !isPending(e));
-      const user: ChatEntry = { kind: "user", turn: action.index, text: action.text, at: action.at, context: action.context };
+      const { index, text, at, context, button } = action;
+      const user: ChatEntry = { kind: "user", turn: index, text, at, context, ...(button ? { button } : {}) };
       return { ...seen, entries: [...kept, user], live: { ...IDLE, turn: action.index, runId: action.run_id } };
     }
     case "status": {
@@ -804,7 +822,7 @@ export function useAssistant(
 
   const send = useCallback(
     async (text: string, context: PageContext | null, choice: ChatChoice | null = null, guided: GuidedButton | null = null) => {
-      dispatch({ type: "local:sent", text, context });
+      dispatch({ type: "local:sent", text, context, button: guided });
       let id = threadId;
       try {
         id = await ensureThread();

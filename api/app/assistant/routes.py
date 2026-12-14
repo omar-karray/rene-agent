@@ -32,7 +32,8 @@ call. A message, a focus edit and a delete are refused with 409 while a turn of 
 Events carry `seq` (per thread, increasing) and `run_id` (the turn's run row); a client resumes after
 `Last-Event-ID` or `?after=`, and its reducer ignores a `seq` it has seen. 204 when this process has no turn
 for the thread (an `EventSource` then stops reconnecting). The events:
-`user{index, text, at, context}`, `status{phase: queued|thinking|tool|answering|checking, tool?, step?}`,
+`user{index, text, at, context, button?}` (`button`: the card's button the message is, drawn as no
+bubble, ADR-127 (1)), `status{phase: queued|thinking|tool|answering|checking, tool?, step?}`,
 `tool_call{id, name, args}`, `tool_result{id, name, summary{count, ids, links?, labels?}, ms, story_id?,
 proposal_id?, preview?, error?}`, `token{text}` (a draft, not checked yet), `reset{reason}`, `answer{text,
 refs, provider, model, seconds, fallback, dropped_links?, tools?, guided?, at}` (`guided`: a step of the
@@ -61,11 +62,12 @@ from dataclasses import replace
 from datetime import UTC, datetime
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Body, Depends, Header, HTTPException, Query, Response
+from fastapi import APIRouter, Body, Depends, Header, HTTPException, Query, Request, Response
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, model_validator
 
 from app.activity.log import ActivityLog, get_activity_log
+from app.activity.me import display_name
 from app.activity.scope import acting_user
 from app.assistant.after_lines import with_after_lines
 from app.assistant.checkpoint import (
@@ -186,10 +188,12 @@ async def _owned(hub: AssistantHub, threads: ThreadStore, thread_id: str) -> Non
 
 @router.post("/threads/{thread_id}/messages", status_code=202)
 async def post_message(
-    thread_id: str, body: Message, hub: Hub, ctx: Ctx, llm: Router, threads: Threads
+    thread_id: str, body: Message, hub: Hub, ctx: Ctx, llm: Router, threads: Threads, request: Request
 ) -> TurnStarted:
-    """Starts a turn; follow it at `GET /assistant/threads/{id}/events`."""
-    return TurnStarted(turn_id=await start_turn(hub, ctx, llm, threads, thread_id, body))
+    """Starts a turn; follow it at `GET /assistant/threads/{id}/events`. The signed-in person's display name
+    goes with it (René says it to a self-hosted model only, `turn.self_hosted_name`)."""
+    started = await start_turn(hub, ctx, llm, threads, thread_id, body, po_name=display_name(request))
+    return TurnStarted(turn_id=started)
 
 
 async def start_turn(
@@ -199,10 +203,13 @@ async def start_turn(
     threads: ThreadStore,
     thread_id: str,
     body: Message,
+    *,
+    po_name: str | None = None,
 ) -> int:
     """Starts a turn of the thread in a task of this process; returns its run id once its run row is open.
     The one way a turn starts: the chat's POST and the console's question workbench both call it.
-    Refuses as the POST answers (`HTTPException` 409, 404, 503)."""
+    Refuses as the POST answers (`HTTPException` 409, 404, 503). `po_name`: the signed-in PO's display name
+    (the chat's; the workbench passes none)."""
     if body.provider is not None and (why := llm.refusal(body.provider, body.model)) is not None:
         raise HTTPException(status_code=409, detail=f"the chosen model cannot answer: {why}")
     await _owned(hub, threads, thread_id)
@@ -235,6 +242,7 @@ async def start_turn(
             body,
             on_started,
             started,
+            po_name,
         ),
         name=f"assistant {thread_id}",
     )
@@ -264,6 +272,7 @@ async def _turn(
     body: Message,
     on_started: Callable[[int], None],
     started: "asyncio.Future[int]",
+    po_name: str | None = None,
 ) -> None:
     """The turn's task: records the question, runs the turn, projects the history row, then ends the event
     stream with `done` (answered, stopped or failed)."""
@@ -286,6 +295,7 @@ async def _turn(
             chosen=body.provider,
             chosen_model=body.model,
             button=body.guided,
+            po_name=po_name,
         )
     except asyncio.CancelledError as e:
         unblock(e)

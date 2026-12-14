@@ -1,7 +1,7 @@
 """The actions René's router names (rev 2 L6.2, owner 2026-12-11): one closed list in product words, read
 for a `change` only, and code's check of each against the objects the PO named. Pure: no I/O, no model.
 
-The router (`intent.py`, prompt `read_intent.md` v7) says which action a change asks, so code can load the
+The router (`intent.py`, prompt `read_intent.md` v9) says which action a change asks, so code can load the
 skill that does it (`skills/switch.py`, each skill's `loads_on`) and, for an analysis, open the guided session
 itself. The list is what code acts on, nothing more:
 
@@ -11,8 +11,9 @@ itself. The list is what code acts on, nothing more:
       delete_theme
     rename, create_request, exclude,        base proposals (ADR-112): bound in every turn, load nothing
       include
-    draft_story, edit_story, reject_story,  load « Rédiger les stories » (rev 2 layer 4b); a « oui » to René's
-      delete_story                          offer drafts by code (`graph/read_intent.py`)
+    draft_story, edit_story,                load « Rédiger les stories » (rev 2 layer 4b); a « oui » to René's
+      set_aside_story, delete_story         offer drafts by code (`graph/read_intent.py`); « laisser de
+                                            côté » (ADR-127) was `reject_story` before read_intent v9
     unclear                                 any other change (a priority, a need placed or corrected, a bug's
                                             status), or one whose action cannot be told: loads nothing
 
@@ -42,7 +43,7 @@ IntentAction = Literal[
     "cleanup",
     "draft_story",
     "edit_story",
-    "reject_story",
+    "set_aside_story",
     "delete_story",
     "unclear",
 ]
@@ -52,7 +53,7 @@ UNCLEAR: Final[IntentAction] = "unclear"
 GUIDED_ACTIONS: frozenset[IntentAction] = frozenset({"analyse", "reanalyse"})
 # The story skill's own (rev 2 layer 4b, `skills/story/SKILL.md`).
 STORY_ACTIONS: frozenset[IntentAction] = frozenset(
-    {"draft_story", "edit_story", "reject_story", "delete_story"}
+    {"draft_story", "edit_story", "set_aside_story", "delete_story"}
 )
 
 
@@ -87,7 +88,7 @@ ACTION_OBJECTS: Final[Mapping[IntentAction, Acts]] = MappingProxyType(
         "cleanup": Acts(_BACKLOG),  # « fais le ménage »: the whole backlog, or one theme
         "draft_story": Acts(_REQUESTS),
         "edit_story": Acts(_STORIES),
-        "reject_story": Acts(_STORIES),
+        "set_aside_story": Acts(_STORIES),
         "delete_story": Acts(_STORIES),
     }
 )

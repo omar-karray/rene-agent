@@ -1,5 +1,5 @@
 /**
- * René's bug lines and the bug sheet card in English: the twin of `bug-fr.ts` (the product dictionary's `chat.bug`).
+ * The assistant's bug lines and the bug sheet card in English: the twin of `bug-fr.ts` (the product dictionary's `chat.bug`).
  */
 
 import { BRAND } from "../brand.ts";

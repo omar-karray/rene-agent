@@ -1,5 +1,5 @@
 /**
- * The guided cleanup in René's chat, in French (LT 5c, rev 2 layer 4b): every line code says of a cleanup step, the
+ * The guided cleanup in the assistant's chat, in French (LT 5c, rev 2 layer 4b): every line code says of a cleanup step, the
  * same words as the API's transcript (`api/app/assistant/cleanup/lines.py`). Code gives the keys and counts; singular
  * and plural follow the count. The English twin is `cleanup-en.ts`; both are walked by `lib/cleanup.test.ts`. Its
  * imports name their files whole (`.ts`): `node --test` reads it as it is.

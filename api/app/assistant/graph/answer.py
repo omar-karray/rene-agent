@@ -196,7 +196,9 @@ async def answer(state: AssistantState, runtime: Context) -> AssistantState:
     told = {**state, "notes": [*state.get("notes", []), LINE_NOTE.format(line=line)]} if line else state
     seen = citable(state)
     sections = section_names(state)
-    built = answer_view(told, ctx.demo_now, ctx.budget, skill=active_skill(state, ctx.toolset))
+    built = answer_view(
+        told, ctx.demo_now, ctx.budget, skill=active_skill(state, ctx.toolset), po_name=ctx.po_name
+    )
     view, report = built.messages, built.report
     allowed = allowed_figures(told, ctx.demo_now, built.fitted)
     if line is not None:  # code's sentence first, live: the model's why streams under it

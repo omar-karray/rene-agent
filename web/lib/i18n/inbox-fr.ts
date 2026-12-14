@@ -1,6 +1,6 @@
 /**
  * Flux as the PO's inbox, in French (design-2/flux/spec.md § 8): the views, the « Filtres » menu and its chips, the
- * row's marks and relative time, the selection bar, the keyboard's hints and its sheet, the layout control. René's
+ * row's marks and relative time, the selection bar, the keyboard's hints and its sheet, the layout control. The assistant's
  * name through `BRAND`. The English twin is `inbox-en.ts` (typed against this one through `Dictionary`).
  */
 import { BRAND } from "../brand";
@@ -51,7 +51,7 @@ export const INBOX_FR = {
   inPlane: "Dans Plane",
   notInPlane: "Pas dans Plane",
   s1: "Derrière un bug S1",
-  /** René's line on the row: one chip per need, where it stands (owner, 2026-12-12). */
+  /** The assistant's line on the row: one chip per need, where it stands (owner, 2026-12-12). */
   needs: {
     /** Said from 2 needs on (« 2 besoins »). */
     count: (n: number) => `${n} besoins`,

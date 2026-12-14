@@ -79,7 +79,9 @@ async def agent(state: AssistantState, runtime: Context) -> AssistantState:
     skill = active_skill(state, ctx.toolset)  # inside a skill, its tools (ADR-091)
     binding = bound_tools(ctx.toolset, ctx.writes, skill, turn_scope(state))  # by the router's read
     bound = steered(binding, state)
-    view, report = tool_view(state, ctx.demo_now, ctx.budget, bound=binding, toolset=ctx.toolset, skill=skill)
+    view, report = tool_view(
+        state, ctx.demo_now, ctx.budget, bound=binding, toolset=ctx.toolset, skill=skill, po_name=ctx.po_name
+    )
     log_budget(report, ctx.run_id)
     turn = await ctx.router.tool_turn(view, tuple(t.spec for t in bound.values()))
     counted: AssistantState = {

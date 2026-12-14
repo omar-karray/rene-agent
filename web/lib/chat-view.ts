@@ -43,6 +43,15 @@ export function bringsCard(e: ToolEntry): boolean {
   );
 }
 
+/**
+ * A message that is a card's button (« Valider les 3 », « Retour suivant », « Arrêter là », a cleanup's step): the PO's
+ * click, kept as data in the thread, drawn as no bubble (ADR-127 (1), the owner's pick: the card compacts and René's
+ * line answers it). A typed word is a message.
+ */
+export function isCardClick(e: ChatEntry): boolean {
+  return e.kind === "user" && e.button !== undefined;
+}
+
 /** The entry that closes a turn's words: its answer, or what stopped it (stopped, failed). */
 const closes = (e: ChatEntry) => e.kind === "answer" || e.kind === "stopped" || e.kind === "error";
 
@@ -60,8 +69,9 @@ export function turnClosed(entries: readonly ChatEntry[], turn: number): boolean
  * - each decided change card's line, and each reaction to another card (`splitHeard`), at the time of the PO's click:
  *   after the turn running, or last ended, then (a turn starts at its message's `at`), by time; live and on a reload.
  *
- * A skill change is drawn as nothing (ADR-127 (1)), and a kept « after » line is not drawn here: it is a reaction, or
- * it goes to « Pendant ce temps » at the top (René logic 2).
+ * A skill change is drawn as nothing (ADR-127 (1)), nor is a card's click (`isCardClick`: it still starts its turn, for
+ * the lines placed by time); a kept « after » line is not drawn here: it is a reaction, or it goes to « Pendant ce
+ * temps » at the top (René logic 2).
  */
 export function segments(
   all: readonly ChatEntry[],
@@ -96,6 +106,7 @@ export function segments(
   for (const entry of entries) {
     if (entry.kind === "user") flush((d) => d.turn >= entry.turn); // a message still on its way comes after them too
     const last = out.at(-1);
+    if (isCardClick(entry)) continue; // the PO's click: no bubble (its turn's start still placed the lines above)
     if (entry.kind !== "tool") out.push({ kind: "entry", entry });
     else if (last?.kind === "tools" && last.turn === entry.turn) last.tools.push(entry);
     else out.push({ kind: "tools", turn: entry.turn, tools: [entry] });

@@ -1,8 +1,8 @@
 /**
  * Stories as the PO's review desk, in French (design-2/stories/spec.md § 2, owner's picks 2026-12-12): the header's
  * actions and the run strip, the list (views, groups, search, « Filtres », rows, layout switch, board), the reading
- * pane (its header, René's line, sections, check strip, « Pourquoi », the decision bar and « Autres choix »), the bug
- * sheet in the same pane, the states. Spread into `fr.stories`; René's name through `BRAND`. The English twin is
+ * pane (its header, the assistant's line, sections, check strip, « Pourquoi », the decision bar and « Autres choix »), the bug
+ * sheet in the same pane, the states. Spread into `fr.stories`; the assistant's name through `BRAND`. The English twin is
  * `review-en.ts` (typed against this one).
  */
 import { BRAND } from "../brand";

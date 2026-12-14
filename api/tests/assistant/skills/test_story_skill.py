@@ -63,13 +63,14 @@ def test_l4_6_a_story_citing_a_moved_need(ref: str | None, said: str) -> None:
 # ── The skill: its tools, its load and its end, no line (ADR-127) ────────────────────────────────────────
 def test_the_story_skill_fits_the_tool_budget_and_never_binds_a_send() -> None:
     own = own_tools(STORY, V2.bound(False))
-    assert own == ("propose_story_edit", "propose_story_reject", "propose_story_delete", "draft_bug_sheet")
+    assert own == ("propose_story_edit", "propose_story_set_aside", "propose_story_delete", "draft_bug_sheet")
     assert len(own) <= MAX_TOOLS
     assert not any("push" in t or "send" in t or "approve" in t for t in STORY.tools)
 
 
 @pytest.mark.parametrize(
-    "event", ["story_pushed", "story_rejected", "story_deleted", "bug_pushed", "bug_rejected", "bug_deleted"]
+    "event",
+    ["story_pushed", "story_set_aside", "story_deleted", "bug_pushed", "bug_set_aside", "bug_deleted"],
 )
 def test_it_ends_on_each_outcome_silently(event: Any) -> None:
     """No exit line (ADR-127 (1)): the change tells the chip, the thread says nothing."""
@@ -108,7 +109,7 @@ def test_the_skill_ends_only_when_no_watched_story_still_waits() -> None:
 def test_a_sheet_ends_the_skill_with_its_own_events() -> None:
     for outcome, event in [
         ("pushed", "bug_pushed"),
-        ("set_aside", "bug_rejected"),
+        ("set_aside", "bug_set_aside"),
         ("deleted", "bug_deleted"),
     ]:
         assert story_end([101], {101: outcome}, sheets={101}) == (event, 101)
