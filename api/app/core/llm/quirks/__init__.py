@@ -12,12 +12,14 @@ from app.core.llm.quirks.registry import (
     AnswerStage,
     Family,
     QuirkSpec,
+    RequestQuirk,
     Stage,
     StreamQuirk,
     StreamStage,
     TextFilter,
     answer_stage,
     known_quirks,
+    request_omits,
     stream_stage,
 )
 from app.core.llm.quirks.thought import ThoughtFilter, strip_thought
@@ -31,6 +33,7 @@ __all__ = [
     "Family",
     "LeakedCall",
     "QuirkSpec",
+    "RequestQuirk",
     "Stage",
     "StreamQuirk",
     "StreamStage",
@@ -40,6 +43,7 @@ __all__ = [
     "known_quirks",
     "leaked_calls",
     "recover_tool_calls",
+    "request_omits",
     "stream_stage",
     "strip_thought",
 ]
