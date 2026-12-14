@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Loader2 } from "lucide-react";
+import { ReneMark } from "@/components/kit/rene-mark";
 import { useLocale, useT } from "@/components/locale";
 import { formatDuration } from "@/lib/i18n/locale";
 import { Num } from "./text";
@@ -20,18 +20,19 @@ export function WorkingNote({ kind }: { kind: "draft" | "regenerate" }) {
     <div
       role="status"
       aria-live="polite"
-      className="flex flex-col gap-1.5 rounded-md border border-info-line bg-info-subtle px-3 py-2 text-sm text-info"
+      className="flex flex-col gap-1.5 rounded-md border border-ai/25 bg-ai-muted px-3 py-2 text-sm text-ai"
     >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <Loader2 className="size-4 animate-spin" aria-hidden />
+        {/* René's working mark, the only motion (R7 board 6b): no spinner. */}
+        <ReneMark size={16} motion="working" />
         <span className="font-medium">{p[kind]}</span>
         {/* Not announced every second: the live region says what runs, the timer is for the eyes. */}
         <span aria-hidden>
-          <Num className="text-xs">{p.elapsed(formatDuration(Math.max(seconds, 1), locale))}</Num>
+          <Num className="text-xs text-muted-foreground">{p.elapsed(formatDuration(Math.max(seconds, 1), locale))}</Num>
         </span>
       </div>
-      <p className="text-xs">{p.steps.join(" · ")}</p>
-      <p className="text-xs opacity-80">{p.note}</p>
+      <p className="text-xs text-muted-foreground">{p.steps.join(" · ")}</p>
+      <p className="text-xs text-muted-foreground">{p.note}</p>
     </div>
   );
 }

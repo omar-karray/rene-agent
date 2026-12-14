@@ -33,6 +33,11 @@ export function formatKey(type: KeyType, id: number): string {
   return `${keyPrefix(type)}-${String(id).padStart(PADDING[type] ?? 1, "0")}`;
 }
 
+/** An object being written, before it has its number: « REQ-… », « TH-… », « US-… ». */
+export function draftKey(type: KeyType): string {
+  return `${keyPrefix(type)}-…`;
+}
+
 const BY_PREFIX: Readonly<Record<string, KeyType>> = Object.fromEntries(KEY_TYPES.map((t) => [keyPrefix(t), t]));
 const KEY = new RegExp(`^(${Object.keys(BY_PREFIX).join("|")})[-\\s]?(\\d{1,9})$`, "i");
 

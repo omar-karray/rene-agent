@@ -14,7 +14,10 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
-import { NAV, SYSTEM, isCurrent } from "../_lib/screens";
+import { BRAND } from "@/lib/brand";
+import { ReneMark } from "@/components/kit/rene-mark";
+import { NAV, SYSTEM, isCurrent, type ScreenId } from "../_lib/screens";
+import { useGraphsAtWork } from "./live/live-work";
 
 /*
  * The chain's screens, from one list (_lib/screens.ts): from 1024 px a row of links in the top bar; narrower, the
@@ -28,6 +31,7 @@ import { NAV, SYSTEM, isCurrent } from "../_lib/screens";
 export function ProductNav({ className }: { className?: string }) {
   const pathname = usePathname();
   const t = useT();
+  const working = useScreensAtWork();
   return (
     <nav className={cn("h-full items-stretch", className)} aria-label={t.shell.nav}>
       {NAV.map((s) => {
@@ -47,6 +51,8 @@ export function ProductNav({ className }: { className?: string }) {
               )}
             >
               {t.screens[s.id].label}
+              {/* A run of this page's is on (R7 board 7, B): René's mark after its name, findable from anywhere. */}
+              {working.has(s.id) && <ReneMark size={12} motion="working" label={`${BRAND.name} ${t.live.runOn}`} />}
             </span>
             <span
               aria-hidden
@@ -60,6 +66,24 @@ export function ProductNav({ className }: { className?: string }) {
       })}
     </nav>
   );
+}
+
+/** The page each graph's run belongs to: where its run panel or status lives. */
+const SCREEN_OF_GRAPH: Readonly<Record<string, ScreenId>> = {
+  analyze: "analyse",
+  prioritize: "priorisation",
+  stories: "stories",
+};
+
+/** The screens whose run is on now, from the work log (`useGraphsAtWork`): no poll. */
+function useScreensAtWork(): ReadonlySet<ScreenId> {
+  const graphs = useGraphsAtWork();
+  const screens = new Set<ScreenId>();
+  for (const graph of graphs) {
+    const screen = SCREEN_OF_GRAPH[graph];
+    if (screen) screens.add(screen);
+  }
+  return screens;
 }
 
 /** Below 1024 px: the same screens in a menu behind one button, the current one checked. */

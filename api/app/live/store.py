@@ -1,7 +1,8 @@
 """The run work log as the screens read it (R7, ADR-126): one port, `LiveWorkStore`, and its Postgres twin.
 
 - `now`: per object, the latest row of the runs still going (unfinished, its lock held: `db/runs.LIVE`, so a
-  dead run's last `start` never shows René at work forever), kept when that row is a `start`. An object is a
+  dead run's last `start` never shows René at work forever), kept when that row is a `start`; the newest
+  `MAX_ROWS` of them, by id. An object is a
   `(kind, object_id)`, or a `(kind, draft)` of its run while it has no id.
 - `recent`: the `end` and `fail` rows of the last `RECENT_S` seconds, on the database's clock, so a screen
   opened just after a step finished still shows what it found.
@@ -94,7 +95,9 @@ def now_query(focus: Focus) -> Select[Any]:
         .order_by(*object_key, RunWork.id.desc()),
         focus,
     ).subquery()
-    return select(latest).where(latest.c.phase == "start").order_by(latest.c.id).limit(MAX_ROWS)
+    # The newest first under the cap: a long queue (« en file », written as the run began) gives way to
+    # the work going on, never the reverse. Back in id order by the store.
+    return select(latest).where(latest.c.phase == "start").order_by(latest.c.id.desc()).limit(MAX_ROWS)
 
 
 def recent_query(focus: Focus, seconds: int) -> Select[Any]:
@@ -124,7 +127,7 @@ class SqlLiveWorkStore:
             return [view_of(row) for row in (await session.scalars(query)).all()]
 
     async def now(self, focus: Focus) -> list[WorkView]:
-        return await self._views(now_query(focus))
+        return list(reversed(await self._views(now_query(focus))))
 
     async def recent(self, focus: Focus, seconds: int = RECENT_S) -> list[WorkView]:
         return list(reversed(await self._rows(recent_query(focus, seconds))))

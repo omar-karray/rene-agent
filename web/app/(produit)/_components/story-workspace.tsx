@@ -40,6 +40,7 @@ import { DecisionBar, DeletedLine, MoreChoices, PaneHeader, ReviewMark, ReviewSe
 import { StoryBasis } from "./story-basis";
 import { StoryChecks } from "./story-checks";
 import { WorkingNote } from "./working-note";
+import { ReneStrip } from "./live/rene-work";
 
 /*
  * One story, the same component in the Stories reading pane, the side panel and /stories/[id] (design-2/stories/spec.md,
@@ -339,6 +340,8 @@ function StoryWorkspace({
     return (
       <section aria-label={s.pane.storyTitle(key)} className="@container/review flex h-full min-h-0 flex-col bg-background">
         {header}
+        {/* René at work on this story (R7 board 6b): the panels' strip, under the pane's header. */}
+        <ReneStrip kind="story" id={view.story_id} />
         <div className="scroll-thin min-h-0 flex-1 overflow-y-auto">{body}</div>
         {decision}
       </section>

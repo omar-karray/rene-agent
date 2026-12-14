@@ -14,7 +14,15 @@ import type { CardSize } from "@/lib/plan-cards";
 import type { PlanRow } from "@/lib/plan-rows";
 import { cn } from "@/lib/utils";
 import { SheetMark, StatusTag } from "../priorisation/bugs-view";
-import { MoveMark, ProposalMark, TitleMark, rowOpener, useComposeAbout, useProposalChange } from "../priorisation/plan-row";
+import {
+  MoveMark,
+  ProposalMark,
+  TitleMark,
+  rowOpener,
+  useAssessing,
+  useComposeAbout,
+  useProposalChange,
+} from "../priorisation/plan-row";
 import { SeverityBadge } from "./bug-triage";
 import { LiveText, phaseClass, useLiveRow } from "./live/live-text";
 import { CategoryBadge, MovementChip } from "./plan-parts";
@@ -74,10 +82,13 @@ export function PlanCard({
   const key = formatKey("request", item.request_id);
   const changed = useLiveRow(lifted ? null : key);
   const comfortable = size === "comfortable";
+  // René assessing it now (R7 board 6a, cards view): his working mark before the RICE line; nothing else moves.
+  const assessing = useAssessing(item.request_id)?.phase === "start" && !lifted;
   const rice = (
-    <Num className={cn("ml-auto shrink-0 font-semibold", comfortable ? "text-sm leading-5" : "text-xs")}>
-      {formatFixed(item.rice, locale)}
-    </Num>
+    <span className="ml-auto flex shrink-0 items-center gap-1.5">
+      {assessing && <ReneMark size={12} motion="working" />}
+      <Num className={cn("shrink-0 font-semibold", comfortable ? "text-sm leading-5" : "text-xs")}>{formatFixed(item.rice, locale)}</Num>
+    </span>
   );
   const points = <Num className="shrink-0 text-[11px] text-muted-foreground">{t.plan.points(formatNumber(item.effort.points, locale, 1))}</Num>;
   const actions = lifted ? null : (

@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CircleAlert, CircleCheck, LoaderCircle } from "lucide-react";
+import { CircleAlert, CircleCheck } from "lucide-react";
+import { ReneMark } from "@/components/kit/rene-mark";
 import { ObjectKey } from "@/components/object-key";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ApiError, api } from "@/lib/api";
@@ -114,8 +115,9 @@ export function RunStatus({
     const progress = run.summary.progress;
     return (
       <span role="status" className={line}>
-        <LoaderCircle className="size-4 shrink-0 animate-spin text-info motion-reduce:animate-none" aria-hidden />
-        <span className="truncate font-medium">{step ? t.plan.progress.steps[step.id as PlanStep] : t.plan.progress.running}</span>
+        {/* René's mark, working: the run's only motion (R7 board 6a), the step in his violet; code's numbers neutral. */}
+        <ReneMark size={14} motion="working" />
+        <span className="truncate font-medium text-ai">{step ? t.plan.progress.steps[step.id as PlanStep] : t.plan.progress.running}</span>
         {progress && (
           <span className="font-mono text-xs text-muted-foreground tabular-nums">{r.progress(progress.done, progress.total)}</span>
         )}

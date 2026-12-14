@@ -17,7 +17,7 @@ export type WorkKind = (typeof WORK_KINDS)[number];
 export const WORK_PHASES = ["start", "end", "fail"] as const;
 export type WorkPhase = (typeof WORK_PHASES)[number];
 /** The kinds whose objects can be written before they have an id (a list shows them « being written »). */
-export type DraftKind = "request" | "theme";
+export type DraftKind = "request" | "theme" | "story";
 
 /** One row of `run_work`, as `GET /live/work` and `GET /live/stream` send it. */
 export type WorkRow = {
@@ -55,6 +55,12 @@ export type ObjectWork = {
   /** The row's time (ms since the epoch, the API's clock). */
   since: number;
   outcome: Readonly<Record<string, unknown>>;
+  /**
+   * Every outcome this run's rows told of the object, merged in row order (a later key wins): what an earlier step
+   * found stays readable while a later one works (a reading's needs while its quotes are checked, a draft's request
+   * ids while its theme is named, a request's title while it is matched). A row of another run starts it again.
+   */
+  facts: Readonly<Record<string, unknown>>;
 };
 
 /** An object being written, before its save gives it an id (a request, a theme). */
@@ -87,9 +93,14 @@ export const STALE_MS = 15 * 60_000;
 export const objectKey = (kind: WorkKind, id: number) => `${kind}:${id}`;
 export const draftKey = (runId: number, kind: WorkKind, draft: string) => `${runId}:${kind}:${draft}`;
 
-const isDraftKind = (kind: WorkKind): kind is DraftKind => kind === "request" || kind === "theme";
+const isDraftKind = (kind: WorkKind): kind is DraftKind => kind === "request" || kind === "theme" || kind === "story";
 
-function workOf(row: WorkRow, since: number): ObjectWork {
+/** The facts a row adds to what its object held: merged within one run, started again by another. */
+function factsAfter(held: Pick<ObjectWork, "run_id" | "facts"> | undefined, row: WorkRow): Readonly<Record<string, unknown>> {
+  return held !== undefined && held.run_id === row.run_id ? { ...held.facts, ...row.outcome } : row.outcome;
+}
+
+function workOf(row: WorkRow, since: number, held?: Pick<ObjectWork, "run_id" | "facts">): ObjectWork {
   return {
     id: row.id,
     run_id: row.run_id,
@@ -98,6 +109,7 @@ function workOf(row: WorkRow, since: number): ObjectWork {
     phase: row.phase,
     since,
     outcome: row.outcome,
+    facts: factsAfter(held, row),
   };
 }
 
@@ -123,8 +135,10 @@ export function applyWork(state: LiveWorkState, row: WorkRow): LiveWorkState {
   const drafted = row.draft !== null && isDraftKind(row.kind) ? draftKey(row.run_id, row.kind, row.draft) : null;
   if (row.object_id !== null) {
     const key = objectKey(row.kind, row.object_id);
-    const held = state.objects[key];
-    const objects = held !== undefined && held.id >= row.id ? state.objects : { ...state.objects, [key]: workOf(row, since) };
+    // a save that maps a draft: the object starts with what the draft held (its title, its counts)
+    const held = state.objects[key] ?? (drafted === null ? undefined : state.drafts[drafted]);
+    const objects =
+      held !== undefined && held.id >= row.id ? state.objects : { ...state.objects, [key]: workOf(row, since, held) };
     const drafts = drafted === null ? state.drafts : without(state.drafts, drafted);
     if (objects === state.objects && drafts === state.drafts && lastId === state.lastId) return state;
     return { objects, drafts, lastId };
@@ -137,7 +151,7 @@ export function applyWork(state: LiveWorkState, row: WorkRow): LiveWorkState {
   const gone = row.phase === "fail" || splitOf(row);
   const drafts = gone
     ? without(state.drafts, drafted)
-    : { ...state.drafts, [drafted]: { ...workOf(row, since), kind: row.kind, draft: row.draft, opened: held?.opened ?? since } };
+    : { ...state.drafts, [drafted]: { ...workOf(row, since, held), kind: row.kind, draft: row.draft, opened: held?.opened ?? since } };
   return { ...state, drafts, lastId };
 }
 
@@ -183,6 +197,50 @@ export function nextExpiry(state: LiveWorkState): number | null {
 /** What is being done, or was just done, to one object; null: nothing. */
 export function workOn(state: LiveWorkState, kind: WorkKind, id: number): ObjectWork | null {
   return state.objects[objectKey(kind, id)] ?? null;
+}
+
+/** The graphs whose work is on screen now: a step going on, or a result of the last `RECENT_MS` (a page's tab says
+ * its run is on, the run's own panel says how far). */
+export function graphsAtWork(state: LiveWorkState): ReadonlySet<string> {
+  const graphs = new Set<string>();
+  for (const w of Object.values(state.objects)) graphs.add(w.graph);
+  for (const w of Object.values(state.drafts)) graphs.add(w.graph);
+  return graphs;
+}
+
+/** A feedback's needs being judged now (the step works on needs, each naming its feedback): how many, since when. */
+export function judgingOf(state: LiveWorkState, feedbackId: number): { needs: number; since: number } | null {
+  let needs = 0;
+  let since = Infinity;
+  for (const [key, w] of Object.entries(state.objects)) {
+    if (!key.startsWith("need:") || w.phase !== "start" || w.facts.feedback_id !== feedbackId) continue;
+    needs += 1;
+    since = Math.min(since, w.since);
+  }
+  return needs === 0 ? null : { needs, since };
+}
+
+/** A feedback waiting for its reading in a run: its place in the run's order and the queue's length. */
+export function queueOf(work: Pick<ObjectWork, "step" | "phase" | "outcome"> | null): { position: number; of: number } | null {
+  if (work === null || work.step !== "load_unread_feedback" || work.phase !== "start") return null;
+  const position = num(work.outcome.position);
+  const of = num(work.outcome.of);
+  return position === null || of === null ? null : { position, of };
+}
+
+/** An object a save just made from a draft (its row maps the draft to the id), for the API's window. */
+export type SavedDraft = { id: number; work: ObjectWork };
+
+/**
+ * The requests, themes or stories a save just made from their drafts (their latest row names the draft), oldest
+ * first: a list keeps the draft's card in its place, now with its key, until its data holds the new object.
+ */
+export function savedDraftsOf(state: LiveWorkState, kind: DraftKind): SavedDraft[] {
+  const prefix = `${kind}:`;
+  return Object.entries(state.objects)
+    .filter(([key, w]) => key.startsWith(prefix) && w.phase === "end" && typeof w.outcome.draft === "string")
+    .map(([key, work]) => ({ id: Number(key.slice(prefix.length)), work }))
+    .sort((a, b) => a.work.since - b.work.since || a.id - b.id);
 }
 
 /** The requests or themes being written, in the order they were begun. */
@@ -253,6 +311,38 @@ export type LiveWords = {
   steps: Readonly<Record<string, string>>;
   /** A step the table does not name yet. */
   working: string;
+  /** A feedback waiting for its reading: its place in the run's order (« en file, 3e sur 12 »). */
+  queue: (position: number, of: number) => string;
+  /** How long the step has been going on (`elapsed`: code's duration, « 12 s »). */
+  since: (elapsed: string) => string;
+  /** A request open needs join while the run goes on (« rattache 2 besoins »). */
+  attaching: (needs: number) => string;
+  /** A saved theme taking requests (« range 2 demandes ici »). */
+  assigning: (requests: number) => string;
+  /** A request that took needs, once saved (« a grandi · +2 besoins »). */
+  grew: (needs: number) => string;
+  /** Requests a theme just took (« +2 demandes »). */
+  joined: (requests: number) => string;
+  /** A new theme's requests, gathered (« 3 réunies »). */
+  gathered: (requests: number) => string;
+  /** A request being written: what it comes from (code's counts). */
+  fromNeeds: (needs: number, accounts: number) => string;
+  /** A request being written: the backlog is checked after. */
+  matchNext: string;
+  /** A story's steps in the chain the list shows (« rédige › relit (INVEST) › corrige › estime »), by step id. */
+  chain: Readonly<Record<string, string>>;
+  /** After a failure: the data is as it was. */
+  unchanged: string;
+  /** A nav tab's mark, read by a screen reader after the name: its page's run is on. */
+  runOn: string;
+  /** The strip a panel shows while the assistant works on its object; the mark and the name come before. */
+  strip: {
+    /** By kind: « travaille sur cette demande ». */
+    working: Readonly<Record<string, string>>;
+    done: string;
+    failed: string;
+    justNow: string;
+  };
   /** A failure, by `reason` code. */
   reasons: Readonly<Record<string, string>>;
   /** A failure whose reason the table does not name. */
@@ -277,7 +367,6 @@ export type LiveWords = {
   /** A request code completed or wrote. */
   recovered: string;
   saved: string;
-  attached: (n: number) => string;
   matched: (ref: string) => string;
   unmatched: string;
   requests: (n: number) => string;
@@ -300,6 +389,17 @@ export type LiveWords = {
 /** What a step does to its object, in product words (« lit le retour »). */
 export function stepLabel(step: string, words: LiveWords): string {
   return words.steps[step] ?? words.working;
+}
+
+/** What a step going on does, with the count its row carries when it has one (« rattache 2 besoins »). */
+export function workingLabel(work: Pick<ObjectWork, "step" | "outcome">, words: LiveWords): string {
+  const queue = queueOf({ ...work, phase: "start" });
+  if (queue !== null) return words.queue(queue.position, queue.of);
+  const attached = num(work.outcome.attached);
+  if (work.step === "attach_to_requests" && attached !== null) return words.attaching(attached);
+  const requests = num(work.outcome.requests);
+  if (work.step === "assign_to_themes" && requests !== null) return words.assigning(requests);
+  return stepLabel(work.step, words);
 }
 
 const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
@@ -355,15 +455,24 @@ function endLine(step: string, o: Readonly<Record<string, unknown>>, w: LiveWord
     case "write_requests":
       return writtenLine(o, w);
     case "save_requests":
-      return attached !== null ? w.attached(attached) : w.saved;
+    case "attach_to_requests":
+      return attached !== null ? w.grew(attached) : w.saved;
     case "match_to_backlog": {
-      const ref = str(o.matched) ?? (num(o.matched) === null ? null : String(o.matched));
+      // `backlog_key` (null: nothing near); `matched`, the rows written before it
+      const ref = str(o.backlog_key) ?? str(o.matched) ?? (num(o.matched) === null ? null : String(o.matched));
       return ref === null ? w.unmatched : w.matched(ref);
     }
-    case "group_new_themes":
-    case "assign_to_themes": {
+    case "save_readings":
+      return readLine({ needs: o.needs, bugs: 0 }, w);
+    case "load_unread_feedback":
+      return null; // out of the queue: its reading begins
+    case "group_new_themes": {
       const requests = num(o.requests);
       return requests === null ? null : w.requests(requests);
+    }
+    case "assign_to_themes": {
+      const requests = num(o.requests);
+      return requests === null ? null : w.joined(requests);
     }
     case "name_themes": {
       const title = str(o.title);
@@ -371,7 +480,7 @@ function endLine(step: string, o: Readonly<Record<string, unknown>>, w: LiveWord
     }
     case "save_themes": {
       const requests = num(o.requests);
-      return attached !== null ? w.attached(attached) : requests !== null ? w.requests(requests) : w.saved;
+      return attached !== null ? w.joined(attached) : requests !== null ? w.requests(requests) : w.saved;
     }
     case "place_needs": {
       const requestId = num(o.request_id);
@@ -389,8 +498,10 @@ function endLine(step: string, o: Readonly<Record<string, unknown>>, w: LiveWord
       const cited = num(o.cited);
       return cited === null ? null : w.cited(cited);
     }
-    case "draft":
-      return w.drafted;
+    case "draft": {
+      const title = str(o.title);
+      return title === null ? w.drafted : quoted(title);
+    }
     case "invest_critic":
       return o.passed === true ? w.passed : o.passed === false ? w.notPassed : null;
     case "revise": {
@@ -416,5 +527,5 @@ export function outcomeLine(work: Pick<ObjectWork, "step" | "phase" | "outcome">
 
 /** The one line a mark shows: what the step does while it runs, what it found once done. */
 export function workLine(work: Pick<ObjectWork, "step" | "phase" | "outcome">, words: LiveWords): string {
-  return outcomeLine(work, words) ?? stepLabel(work.step, words);
+  return outcomeLine(work, words) ?? workingLabel(work, words);
 }

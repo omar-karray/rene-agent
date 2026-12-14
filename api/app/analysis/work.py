@@ -29,9 +29,32 @@ def read_outcome(answer: FeedbackReading) -> dict[str, object]:
     return told | ({"flagged": True} if answer.suspicious_instruction else {})
 
 
+def queued_feedback(work: WorkLog, ids: Sequence[int]) -> None:
+    """`load_unread_feedback`: each feedback the run will read, with its place in the run's order (1-based)
+    and the queue's length: « en file, 3e sur 12 ». One `start` per feedback, ended as its reading begins
+    (`reading_watch`), so a screen opened mid-run reads each one's place from the snapshot's `now`."""
+    for position, feedback_id in enumerate(ids, start=1):
+        work.start("load_unread_feedback", "feedback", feedback_id, {"position": position, "of": len(ids)})
+
+
 def reading_watch(work: WorkLog) -> Watch[int, FeedbackReading]:
-    """`read_feedback`: each feedback by its id."""
-    return watching(work, "read_feedback", "feedback", read_outcome)
+    """`read_feedback`: each feedback by its id, out of the queue (`queued_feedback`) as its reading
+    begins."""
+    read: Watch[int, FeedbackReading] = watching(work, "read_feedback", "feedback", read_outcome)
+
+    def began(feedback_id: int) -> None:
+        work.end("load_unread_feedback", "feedback", feedback_id)
+        read.began(feedback_id)
+
+    return Watch(began=began, ended=read.ended)
+
+
+def saved_readings(work: WorkLog, needs: Mapping[int, int]) -> None:
+    """`save_readings` (code): each feedback whose reading the chunk saved, with its needs counted (`needs`:
+    feedback id → needs). The screens read the feed again on it: the reading is in the database from here."""
+    for feedback_id, count in needs.items():
+        work.start("save_readings", "feedback", feedback_id)
+        work.end("save_readings", "feedback", feedback_id, {"needs": count})
 
 
 def judged_outcome(grounding: Grounding) -> dict[str, object]:
@@ -47,10 +70,15 @@ def judged_outcome(grounding: Grounding) -> dict[str, object]:
 
 
 def group_outcome(group: NeedGroup) -> dict[str, object]:
-    """A group about to be written: its needs and their feedback, by id."""
+    """A group about to be written: its needs and their feedback, by id, and how many feedback and accounts
+    they come from (« à partir de 3 besoins, de 2 comptes »: code counts, the card shows them before the save;
+    an author of no account counts for none)."""
+    feedback_ids = sorted({n.feedback_id for n in group.needs})
     return {
         "needs": [n.id for n in group.needs],
-        "feedback_ids": sorted({n.feedback_id for n in group.needs}),
+        "feedback_ids": feedback_ids,
+        "feedback": len(feedback_ids),
+        "accounts": len({n.account_id for n in group.needs if n.account_id is not None}),
     }
 
 
@@ -82,13 +110,21 @@ def matching_watch(
     work: WorkLog, targets: Mapping[str, Target], refs: Mapping[str, str]
 ) -> Watch[str, BacklogMatch]:
     """`match_to_backlog`: each request by its matching key (`targets`: a draft key, or a saved request's id),
-    ended with the work item it matched (`refs`: Plane id → « CAD-20 ») or nothing."""
+    ended with the key of the work item it matched (`refs`: Plane id → « CAD-20 »), or `None`: nothing near
+    (« rien de proche »)."""
 
     def matched(match: BacklogMatch) -> dict[str, object]:
         item = match.work_item_id
-        return {} if item is None else {"matched": refs.get(item, item)}
+        return {"backlog_key": None if item is None else refs.get(item, item)}
 
     return watching(work, "match_to_backlog", "request", matched, target=lambda key: targets[key])
+
+
+def attaching_requests(work: WorkLog, joins: Mapping[int, Sequence[int]]) -> None:
+    """`attach_to_requests` (code): each saved request open needs join, with how many, begun as code finds
+    them and ended at the save (`saved_requests`), when they are its own: « rattache 2 besoins » the while."""
+    for request_id, need_ids in joins.items():
+        work.start("attach_to_requests", "request", request_id, {"attached": len(need_ids)})
 
 
 def saved_requests(
@@ -98,34 +134,46 @@ def saved_requests(
     joins: Mapping[int, Sequence[int]],
 ) -> None:
     """`save_requests`: each draft mapped to the id it was saved under (one not written because the PO
-    decided its needs meanwhile: `fail` `decided`), each saved request that grew with the needs it took."""
+    decided its needs meanwhile: `fail` `decided`); each saved request that grew ends its attaching, then is
+    told with the needs it took."""
     for request, request_id in zip(written, ids, strict=True):
         if request_id is None:
             work.fail("save_requests", "request", request.key, {"reason": "decided"})
         else:
             work.map_draft("save_requests", "request", request.key, request_id)
     for request_id, need_ids in joins.items():
+        work.end("attach_to_requests", "request", request_id, {"attached": len(need_ids)})
         work.end("save_requests", "request", request_id, {"attached": len(need_ids)})
 
 
+def gathered(group: ThemeGroup) -> dict[str, object]:
+    """The requests a new theme gathers, by id: a draft theme's card shows them as chips before its save."""
+    return {"request_ids": [r.id for r in group.requests]}
+
+
 def naming_watch(work: WorkLog) -> Watch[ThemeGroup, ThemeName]:
-    """`name_themes`: each new group under its key, ended with the label René wrote."""
-    return watching(
+    """`name_themes`: each new group under its key, begun with its requests (a screen opened while it is named
+    reads them from this row), ended with the label René wrote."""
+    named: Watch[ThemeGroup, ThemeName] = watching(
         work, "name_themes", "theme", lambda name: {"title": name.label}, target=lambda group: group.key
+    )
+    return Watch(
+        began=lambda group: work.start("name_themes", "theme", group.key, gathered(group)), ended=named.ended
     )
 
 
 def grouped_themes(work: WorkLog, groups: Sequence[ThemeGroup]) -> None:
-    """`group_new_themes` (code): each new group, under its key, with its requests."""
+    """`group_new_themes` (code): each new group, under its key, begun with the requests it gathers."""
     for group in groups:
-        work.start("group_new_themes", "theme", group.key)
+        work.start("group_new_themes", "theme", group.key, gathered(group))
         work.end("group_new_themes", "theme", group.key, {"requests": len(group.requests)})
 
 
 def assigned_themes(work: WorkLog, joins: Mapping[int, Sequence[int]]) -> None:
-    """`assign_to_themes` (code): each saved theme that requests joined, with how many."""
+    """`assign_to_themes` (code): each saved theme that requests joined, with how many
+    (« range 2 demandes ici »)."""
     for theme_id, request_ids in joins.items():
-        work.start("assign_to_themes", "theme", theme_id)
+        work.start("assign_to_themes", "theme", theme_id, {"requests": len(request_ids)})
         work.end("assign_to_themes", "theme", theme_id, {"requests": len(request_ids)})
 
 

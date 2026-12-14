@@ -12,6 +12,9 @@ from tests.stories.support.estimation import estimate_answer
 from tests.stories.support.graph import World, answer, passing
 from tests.support.work import MemoryWorkSink
 
+# The drafter's own title (`answer()`): the list types it in at `draft`'s end.
+TITLE = "Exporter le Gantt complet en PDF"
+
 
 def test_a_draft_tells_its_request_then_its_story() -> None:
     world, sink = World(*passing()), MemoryWorkSink()
@@ -19,7 +22,7 @@ def test_a_draft_tells_its_request_then_its_story() -> None:
 
     assert sink.told() == [
         ("draft", "story", (None, "request-7"), "start", {"request_id": 7}),
-        ("draft", "story", (1, "request-7"), "end", {"request_id": 7, "draft": "request-7"}),
+        ("draft", "story", (1, "request-7"), "end", {"request_id": 7, "title": TITLE, "draft": "request-7"}),
         ("invest_critic", "story", 1, "start", {"request_id": 7}),
         ("invest_critic", "story", 1, "end", {"passed": True, "request_id": 7}),
         ("estimate", "story", 1, "start", {"request_id": 7}),

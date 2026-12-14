@@ -194,10 +194,11 @@ async def draft(state: StoryState, runtime: Context) -> StoryState:
             drafted_run_id=ctx.run_id,
             batch_run_id=state.get("batch_run_id"),
         )
+    drafted_outcome = {**request, "title": story.title}  # René's own words: the list types the title in
     if isinstance(target, str):
-        ctx.work.map_draft("draft", "story", target, story_id, request)
+        ctx.work.map_draft("draft", "story", target, story_id, drafted_outcome)
     else:
-        ctx.work.end("draft", "story", story_id, request)
+        ctx.work.end("draft", "story", story_id, drafted_outcome)
     return {
         "story_id": story_id,
         "story": story.model_dump(mode="json"),

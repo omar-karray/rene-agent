@@ -38,6 +38,7 @@ import { ErrorNote } from "../_components/error-note";
 import { Num, PageHeader } from "../_components/text";
 import { OnUrlParam, replaceUrlParam } from "../_components/url-param";
 import { RequestCards, useRequestView, ViewSwitch } from "./request-cards";
+import { useRequestDrafts, type RequestDraft } from "./request-live";
 import { RequestTable, useJoins, type Joins } from "./request-table";
 
 /**
@@ -49,6 +50,8 @@ import { RequestTable, useJoins, type Joins } from "./request-table";
  * Priorisation, where the order is decided. Until TU.7 this address held the ranking: `/demandes?tab=…` redirects
  * there (next.config.ts).
  */
+const NO_DRAFTS: readonly RequestDraft[] = [];
+
 export function Catalogue() {
   const locale = useLocale();
   const t = DICTIONARIES[locale];
@@ -73,6 +76,10 @@ export function Catalogue() {
     );
   const counts = requests.data ? countByKind(requests.data) : null;
   const shown = requests.data ? selectRequests(requests.data, filters, sort, facts) : null;
+  // The requests René writes now (R7): first in the grid or the list, unless the PO narrowed it (a draft has no theme,
+  // no backlog state, no story yet: no filter would keep it).
+  const writing = useRequestDrafts(requests.data);
+  const drafts = narrowed(filters) || kind !== "all" ? NO_DRAFTS : writing;
 
   return (
     <div className="flex flex-col gap-6">
@@ -143,9 +150,9 @@ export function Catalogue() {
           </p>
           {shown && shown.length > 0 ? (
             view === "cards" ? (
-              <RequestCards requests={shown} joins={joins} t={t} />
+              <RequestCards requests={shown} joins={joins} t={t} drafts={drafts} />
             ) : (
-              <RequestTable requests={shown} joins={joins} t={t} sort={sort} onSort={sortBy} />
+              <RequestTable requests={shown} joins={joins} t={t} sort={sort} onSort={sortBy} drafts={drafts} />
             )
           ) : (
             <p className="rounded-xl border border-dashed bg-background p-5 text-sm text-muted-foreground">

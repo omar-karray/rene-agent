@@ -4,14 +4,16 @@
                                                                                                  └─ END
 
 - `load_unread_feedback`: the feedback never read (or the ids of the run's `Selection`, a stratified sample),
-  each comment with its parent work item's title from the backlog (Plane unreachable: read without it).
+  each comment with its parent work item's title from the backlog (Plane unreachable: read without it). Each
+  is told to the work log with its place in the queue (« en file, 3e sur 12 »), until its reading begins.
 - `read_feedback` (model): the next `chunk_size` items, one call each (`reading/read.py`), one retry with the
   code check's problems; an item invalid twice stays unread; the provider unreachable stops the run. Each
   feedback is told to the run's work log as it is read (ADR-126: « lit le retour », then « 2 besoins »).
 - `check_readings` (code): grounded quotes, merged needs, canon modules, the derived columns (`check.py`).
 - `embed_needs` (model server): a vector per need of the chunk (statement + quotes) and per feedback (its own
   text), plus any need or feedback an earlier run saved without one. The server off: no vector, `stopped`.
-- `save_readings`: needs, derived feedback columns, `processed_at` and vectors, one transaction; then the next
+- `save_readings`: needs, derived feedback columns, `processed_at` and vectors, one transaction, each feedback
+  told to the work log once saved (the screens read it again then); then the next
   chunk, or END when everything is read or the run stopped (a stop saves first: the model's work is never
   lost, and nothing is grouped on a partial set).
 
@@ -41,7 +43,7 @@ from app.analysis.reading.select import (
 )
 from app.analysis.reading.store import SavedReading, need_key
 from app.analysis.requests.match import BacklogUnavailable
-from app.analysis.work import reading_watch
+from app.analysis.work import queued_feedback, reading_watch, saved_readings
 from app.core.embeddings import EmbeddingError
 from app.core.model_io import defuse
 
@@ -96,6 +98,7 @@ async def load_unread_feedback(state: ReadState, runtime: Context) -> ReadState:
             items = with_parent_titles(items, await ctx.backlog.items())
         except BacklogUnavailable as e:  # read without the context: the comment's own words still count
             titles_error = str(e)
+    queued_feedback(ctx.work, [i.id for i in items])
     return {"pending": items, "unread": len(items), "cursor": 0, "titles_error": titles_error}
 
 
@@ -166,6 +169,7 @@ async def save_readings(state: ReadState, runtime: Context) -> ReadState:
     readings = state.get("readings", {})
     rows = [SavedReading(f, r) for f, r in readings.items()]
     await ctx.readings.save_readings(rows, state.get("vectors", Vectors()), ctx.run_id, ctx.clock())
+    saved_readings(ctx.work, {f: len(r.needs) for f, r in readings.items()})
     return {
         "extracted": len(rows),
         "needs": sum(len(r.needs) for r in readings.values()),

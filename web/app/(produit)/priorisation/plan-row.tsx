@@ -19,6 +19,10 @@ import { PoMark } from "../_components/ai";
 import { useRequests } from "../_components/catalog";
 import { useChat } from "../_components/chat/chat-context";
 import { LiveText, phaseClass, useLiveRow } from "../_components/live/live-text";
+import { useReneOn } from "../_components/live/live-work";
+import { ReneMark } from "@/components/kit/rene-mark";
+import { Skeleton } from "@/components/ui/skeleton";
+import type { ObjectWork } from "@/lib/live-work";
 import { MovementChip } from "../_components/plan-parts";
 import { PinMarker } from "../_components/plan-pin";
 import { Num } from "../_components/text";
@@ -79,6 +83,9 @@ export function FeatureRow({
   const changed = useLiveRow(key);
   const n = (value: number, digits = 1) => formatNumber(value, locale, digits);
   const poImpact = item.override?.impact_level != null;
+  // René assessing this request now (R7 board 6a, A): the Impact and Effort cells hold his mark and their places,
+  // then the values he found play in on his fill for the API's 30 s; code's columns stay until the plan reloads.
+  const assessing = useAssessing(item.request_id);
   const cells: Record<PlanColumn, ReactNode> = {
     position: move ? <MoveMark move={move} t={t} /> : <Num className="font-medium">{row.position}</Num>,
     key: <ObjectKey type="request" id={item.request_id} className="text-xs" />,
@@ -101,14 +108,26 @@ export function FeatureRow({
     riceRank: <Num className="text-muted-foreground">{item.rice_rank}</Num>,
     rice: <Num className="font-semibold">{formatFixed(item.rice, locale)}</Num>,
     reach: <Num>{item.reach.accounts}</Num>,
-    impact: (
+    impact: assessing ? (
+      <AssessedCell work={assessing} mark>
+        {impactOf(assessing, t)}
+      </AssessedCell>
+    ) : (
       <span className={poImpact ? undefined : "text-ai"}>
         {t.ranking.impactLevels[item.impact.level]}
         {poImpact && <span className="ml-1 font-mono text-[11px] text-muted-foreground">{t.ai.po}</span>}
       </span>
     ),
     confidence: t.plan.confidenceLevels[item.confidence.level],
-    effort: (
+    effort: assessing ? (
+      <AssessedCell work={assessing}>
+        {typeof assessing.outcome.effort === "string" && (
+          <>
+            <Num>{assessing.outcome.effort}</Num> <span className="text-xs text-ai">{t.plan.effortSource.rene}</span>
+          </>
+        )}
+      </AssessedCell>
+    ) : (
       <span title={t.plan.effortSourceHint[item.effort.source]}>
         <Num>{n(item.effort.points)}</Num>{" "}
         <span className={cn("text-xs", item.effort.source === "rene" ? "text-ai" : "text-muted-foreground")}>
@@ -170,6 +189,40 @@ export function FeatureRow({
         </td>
       ))}
     </tr>
+  );
+}
+
+/** The assessment René makes of a request now, or made in the last 30 s; null otherwise. */
+export function useAssessing(requestId: number): ObjectWork | null {
+  const work = useReneOn("request", requestId);
+  return work !== null && work.step === "assess_impact" ? work : null;
+}
+
+function impactOf(work: ObjectWork, t: Dictionary): string | null {
+  const level = work.outcome.impact;
+  return typeof level === "string" && level in t.ranking.impactLevels
+    ? t.ranking.impactLevels[level as keyof Dictionary["ranking"]["impactLevels"]]
+    : null;
+}
+
+/**
+ * A cell René fills: while he assesses, his working mark (`mark`: the Impact cell only, one mark per row) and the
+ * value's place; once done, the value he found on his subtle fill (it fades with the result's window); failed, a dash.
+ */
+function AssessedCell({ work, mark = false, children }: { work: ObjectWork; mark?: boolean; children: ReactNode }) {
+  if (work.phase === "start") {
+    return (
+      <span data-rene-live="working" className="inline-flex items-center gap-1.5">
+        {mark && <ReneMark size={12} motion="working" />}
+        <Skeleton aria-hidden className="h-3 w-12" />
+      </span>
+    );
+  }
+  if (work.phase === "fail" || children == null || children === false) return <span className="text-muted-foreground">—</span>;
+  return (
+    <span data-rene-live="found" className="-mx-1 rounded bg-ai-muted px-1 py-0.5 text-ai animate-in fade-in-0 duration-300">
+      {children}
+    </span>
   );
 }
 
