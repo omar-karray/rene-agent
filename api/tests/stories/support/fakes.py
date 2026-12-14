@@ -111,6 +111,7 @@ class MemoryStoriesStore:
         estimate: Estimate | StepFailure | None = None,
         points: int | None = None,
         clear_assessment: bool = False,
+        redrafted: bool = False,
     ) -> None:
         record = self.records[story_id]
         update: dict[str, Any] = {}
@@ -131,10 +132,12 @@ class MemoryStoriesStore:
         }
         update |= {k: v for k, v in given.items() if v is not None}
         self.records[story_id] = record.model_copy(update=update)
-        if status in ("approved", "pushed", "rejected") and status != record.status:
+        if status in ("approved", "pushed", "set_aside") and status != record.status:
             self.events.append((f"story.{status}", story_id))
         if push_error is not None:
             self.events.append(("story.push_failed", story_id))
+        if redrafted:
+            self.events.append(("story.drafted", story_id))
 
     async def edit_story(
         self,
@@ -143,18 +146,27 @@ class MemoryStoriesStore:
         *,
         invest: InvestVerdict | None = None,
         estimate: Estimate | None = None,
+        points: int | None = None,
     ) -> None:
         update: dict[str, Any] = {"story": story}
         if invest is not None:
             update["invest"] = invest
         if estimate is not None:
             update["estimate"] = estimate
+        if points is not None:
+            update["points"] = points
         self.records[story_id] = self.records[story_id].model_copy(update=update)
         self.events.append(("story.edited", story_id))
 
+    async def take_back(self, story_id: int) -> None:
+        record = self.records[story_id]
+        if record.status == "set_aside":
+            self.records[story_id] = record.model_copy(update={"status": "draft"})
+            self.events.append(("story.taken_back", story_id))
+
     async def delete_story(self, story_id: int) -> bool:
         record = self.records.get(story_id)
-        if record is None or record.deleted_at is not None or record.status not in ("draft", "rejected"):
+        if record is None or record.deleted_at is not None or record.status not in ("draft", "set_aside"):
             return False
         self.records[story_id] = record.model_copy(update={"deleted_at": NOW})
         self.events.append(("story.deleted", story_id))
@@ -210,11 +222,11 @@ class MemoryStoriesStore:
             and (request_id is None or row.request_id == request_id)
         ]
 
-    async def rejected_request_ids(self) -> set[int]:
+    async def set_aside_request_ids(self) -> set[int]:
         latest: dict[int | None, StoryRecord] = {}
         for record in self._live():
             latest[record.request_id] = record
-        return {rid for rid, r in latest.items() if r.status == "rejected" and rid is not None}
+        return {rid for rid, r in latest.items() if r.status == "set_aside" and rid is not None}
 
     async def start_run(self, provider: str, model: str, graph: str = GRAPH_NAME) -> int:
         run_id = len(self.runs) + 1

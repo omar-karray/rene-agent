@@ -8,7 +8,13 @@ in-flight registry (`inflight.py`, D7): a request with a draft running joins it,
 the PO gets that draft back. A request may hold several stories (rev 2, ADR-114): `another=True` drafts a
 new one beside the waiting ones (« une autre story pour REQ-m »), still joining a draft in flight.
 
-A soft delete (rev 2, ADR-114): `delete_story` marks a draft or a rejected story deleted, never one approved
+« Laisser de côté » (ADR-127): a set-aside story's thread stays at the review, so the PO can still edit it
+(`edit`) or take it back (`take_back`, « Reprendre »); `ACTIONS` says which decision each status takes, and
+`resume_story` refuses the others (`NotWaiting`). A thread that ended at the old `reject` node (a story
+rejected before 0038, set aside since) is reopened at the review first (`reopen`), without a run. René's last
+text for a story the PO edited is read from the same thread's history (`rene_story`, rule 5's marked edit).
+
+A soft delete (rev 2, ADR-114): `delete_story` marks a draft or a set-aside story deleted, never one approved
 or sent (`NotDeletable`, with the reason), nor one whose draft is still being written (`DraftInProgress`);
 its thread stays parked, and `resume_story` refuses it
 (`StoryDeleted`). `restore_story` is its undo, refused once the story's request is gone (`NotRestorable`,
@@ -83,7 +89,8 @@ class StoryNotFound(LookupError):
 
 
 class NotWaiting(RuntimeError):
-    """The story is not paused at the PO's review (decided already, or its thread is gone)."""
+    """The story does not take this decision now: not paused at the PO's review (decided already, or its
+    thread is gone), or set aside and the decision is not one a set-aside story takes (`ACTIONS`)."""
 
 
 class NotRetryable(RuntimeError):
@@ -105,6 +112,18 @@ class DraftInProgress(RuntimeError):
 
 class NotRestorable(RuntimeError):
     """The deleted story's request was deleted after it: it stays deleted, « sans demande »."""
+
+
+# Which decision each status takes at the review (ADR-127): a set-aside story is kept and editable, and taken
+# back before it is approved, regenerated or set aside again. Approved or sent: none (the review is behind).
+ACTIONS: dict[Status, frozenset[str]] = {
+    "draft": frozenset({"approve", "set_aside", "regenerate", "edit"}),
+    "set_aside": frozenset({"take_back", "edit"}),
+}
+REVIEW_NODE = "review"
+# The nodes René's text passes through before the review: a checkpoint about to run one of them holds his
+# words (after `draft`, `revise` or the critique; the estimate changes no word).
+RENE_NEXT = frozenset({"invest_critic", "revise", "estimate"})
 
 
 def check_edits(decision: ReviewDecision, persona_ids: frozenset[str]) -> None:
@@ -257,7 +276,8 @@ async def _invoke(
         await context.store.finish_run(run_id, {"error": error, "steps": steps()})
         raise
     snapshot = await graph.aget_state(config)
-    outcome = _outcome(run_id, thread_id, state, bool(snapshot.interrupts), push_error)
+    waiting = bool(snapshot.interrupts) and state.get("status") == "draft"  # set aside: kept, not waiting
+    outcome = _outcome(run_id, thread_id, state, waiting, push_error)
     stats = _stats(outcome, state, time.perf_counter() - started, steps())
     if push_error is not None:
         stats |= {"error": push_error, "push_error": push_error}
@@ -308,16 +328,52 @@ async def start_story(
 
 
 async def resume_story(context: StoriesContext, story_id: int, decision: ReviewDecision) -> StoryOutcome:
-    """Continue the paused thread with the PO's decision; only a waiting story, once (`NotWaiting`). An
-    approval whose push fails answers the story `approved` with its `push_error` (D6)."""
+    """Continue the paused thread with the PO's decision, when its status takes it (`ACTIONS`, `NotWaiting`
+    otherwise). A set-aside story whose thread ended before 0038 is reopened at the review first. An approval
+    whose push fails answers the story `approved` with its `push_error` (D6)."""
     check_edits(decision, context.drafter.persona_ids)
     async with _lock(story_id):
-        record, waiting = await waiting_story(context, story_id)
+        record = await _record(context, story_id)
         if record.deleted_at is not None:
             raise StoryDeleted(f"story {story_id} is deleted: restore it before deciding")
-        if not waiting:
+        if decision.action not in ACTIONS.get(record.status, frozenset()):
+            raise NotWaiting(f"story {story_id} is {record.status}: it does not take `{decision.action}`")
+        paused = await _paused(context, record)
+        if not paused and record.status == "set_aside":
+            paused = await reopen(context, record)
+        if not paused:
             raise NotWaiting(f"story {story_id} is {record.status}, not waiting for a review")
         return await _invoke(context, Command(resume=decision.model_dump(mode="json")), record.thread_id)
+
+
+async def _paused(context: StoriesContext, record: StoryRecord) -> bool:
+    """Its thread is paused at the review (`interrupt()`)."""
+    return bool((await _graph(context).aget_state(_config(record.thread_id))).interrupts)
+
+
+async def reopen(context: StoriesContext, record: StoryRecord) -> bool:
+    """A set-aside story whose thread ended at the `reject` node of before 0038: its state is written as if
+    `set_aside` had just run (status `set_aside`), and the thread runs to the review, where it pauses. No
+    model call and no run: `review` only calls `interrupt()`. False when the thread holds no story (it never
+    reached a draft)."""
+    graph = _graph(context)
+    config = _config(record.thread_id)
+    if "story_id" not in (await graph.aget_state(config)).values:
+        return False
+    await graph.aupdate_state(config, {"status": "set_aside"}, as_node="set_aside")
+    await graph.ainvoke(None, config, context=context)
+    return await _paused(context, record)
+
+
+async def rene_story(context: StoriesContext, record: StoryRecord) -> UserStory | None:
+    """René's last text for the story (ADR-127 rule 5), read from its thread's history: the newest checkpoint
+    taken while his draft went through its critique and estimate, before any review. None when the story
+    shows his text as it is (the PO changed nothing since), or when the thread keeps none."""
+    async for snapshot in _graph(context).aget_state_history(_config(record.thread_id)):
+        if RENE_NEXT.intersection(snapshot.next) and "story" in snapshot.values:
+            words = UserStory.model_validate(snapshot.values["story"])
+            return None if words == record.story else words
+    return None
 
 
 async def retry_push(context: StoriesContext, story_id: int) -> StoryOutcome:
@@ -333,17 +389,17 @@ async def retry_push(context: StoriesContext, story_id: int) -> StoryOutcome:
 
 
 async def waiting_story(context: StoriesContext, story_id: int) -> tuple[StoryRecord, bool]:
-    """The story row and whether it waits for the PO's review: its thread paused there, and the story not
-    deleted (a deleted one's thread stays parked, waiting for nothing). `StoryNotFound`."""
+    """The story row and whether it waits for the PO's decision: a draft whose thread is paused at the
+    review, not deleted (a deleted one's thread stays parked, waiting for nothing; a set-aside one's waits
+    for « Reprendre », not for a decision). `StoryNotFound`."""
     record = await _record(context, story_id)
-    if record.deleted_at is not None:
+    if record.deleted_at is not None or record.status != "draft":
         return record, False
-    snapshot = await _graph(context).aget_state(_config(record.thread_id))
-    return record, bool(snapshot.interrupts)
+    return record, await _paused(context, record)
 
 
 async def delete_story(context: StoriesContext, story_id: int) -> StoryRecord:
-    """Soft-deletes a draft or a rejected story (`story.deleted`); a deleted one is answered as it is.
+    """Soft-deletes a draft or a set-aside story (`story.deleted`); a deleted one is answered as it is.
     `StoryNotFound`; `NotDeletable` for a story approved or sent, with its Plane item when it has one;
     `DraftInProgress` while its draft is being written (a regenerate holds the story's lock already)."""
     async with _lock(story_id):
@@ -446,6 +502,7 @@ async def plane_preview(
         parent=story_input.backlog,
         feedback_links=feedback_links(record.story, context.web_url),
         statements=cited_statements(record.story, story_input),
+        points=record.points,
     )
     return preview(item, story_input.backlog)
 
@@ -511,10 +568,10 @@ async def run_batch(
     inputs: BatchState = {
         "n": request.n,
         "lens": request.lens,
-        "include_rejected": request.include_rejected,
+        "include_set_aside": request.include_set_aside,
         "started_at": started_at.isoformat(),
     }
-    asked = {"trigger": request.trigger, "include_rejected": request.include_rejected}
+    asked = {"trigger": request.trigger, "include_set_aside": request.include_set_aside}
     state = inputs
     started = time.perf_counter()
     _live[run_id] = so_far(state, "running")

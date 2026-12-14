@@ -89,32 +89,32 @@ def test_a_story_s_outcome_from_its_card() -> None:
     assert outcome_of(card(waiting=True)) == "open"
     assert outcome_of(card().model_copy(update={"status": "approved", "waiting": False})) == "open"
     assert outcome_of(card().model_copy(update={"status": "pushed"})) == "pushed"
-    assert outcome_of(card().model_copy(update={"status": "rejected"})) == "rejected"
+    assert outcome_of(card().model_copy(update={"status": "set_aside"})) == "set_aside"
 
 
 def test_a_sheet_s_outcome_from_its_card() -> None:
     assert outcome_of(sheet_card()) == "open"
     assert outcome_of(sheet_card(status="approved", waiting=False)) == "open"  # its send to retry
     assert outcome_of(sheet_card(status="pushed", waiting=False)) == "pushed"
-    assert outcome_of(sheet_card(status="rejected", waiting=False)) == "rejected"
+    assert outcome_of(sheet_card(status="set_aside", waiting=False)) == "set_aside"
 
 
 def test_the_skill_ends_only_when_no_watched_story_still_waits() -> None:
     assert story_end([], {}) is None
     assert story_end([7, 21], {7: "open", 21: "pushed"}) is None  # « une autre »: one still waits
-    assert story_end([7, 21], {7: "rejected", 21: "pushed"}) == ("story_pushed", 21)  # the newest names it
+    assert story_end([7, 21], {7: "set_aside", 21: "pushed"}) == ("story_pushed", 21)  # the newest names it
 
 
 def test_a_sheet_ends_the_skill_with_its_own_events() -> None:
     for outcome, event in [
         ("pushed", "bug_pushed"),
-        ("rejected", "bug_rejected"),
+        ("set_aside", "bug_rejected"),
         ("deleted", "bug_deleted"),
     ]:
         assert story_end([101], {101: outcome}, sheets={101}) == (event, 101)
     assert story_end([7, 101], {7: "open", 101: "pushed"}, sheets={101}) is None  # a story still waits
     # one table, one id space: the newest row names the end, a story or a sheet
-    assert story_end([7, 101], {7: "rejected", 101: "pushed"}, sheets={101}) == ("bug_pushed", 101)
+    assert story_end([7, 101], {7: "set_aside", 101: "pushed"}, sheets={101}) == ("bug_pushed", 101)
     assert story_end([101, 120], {101: "pushed", 120: "deleted"}, sheets={101}) == ("story_deleted", 120)
 
 

@@ -106,7 +106,7 @@ class EditSession:
     async def execute(self, _statement: Any, *_: Any) -> Answers:
         self.calls += 1
         if self.calls == 1:
-            return Answers(None if self.stored is None else SimpleNamespace(payload=self.stored))
+            return Answers(None if self.stored is None else SimpleNamespace(payload=self.stored, points=None))
         return Answers(SimpleNamespace(request_id=35))
 
 

@@ -945,7 +945,7 @@ export const fr = {
       draft: "Brouillon",
       approved: "Validée",
       pushed: "Envoyée",
-      rejected: "Rejetée",
+      set_aside: "De côté",
     } satisfies Record<StoryStatus, string>,
     request: "Demande",
     heading: "Story",
@@ -953,7 +953,7 @@ export const fr = {
       draft: "Brouillon : attend votre décision",
       approved: "Validée",
       pushed: "Envoyée dans Plane",
-      rejected: "Rejetée",
+      set_aside: "De côté",
     } satisfies Record<StoryStatus, string>,
     fields: {
       title: "Titre",
@@ -980,11 +980,25 @@ export const fr = {
     actions: {
       approve: "Valider et envoyer dans Plane",
       regenerate: "Régénérer",
-      reject: "Rejeter",
+      set_aside: "Laisser de côté",
+      take_back: "Reprendre",
     } satisfies Record<StoryAction, string>,
-    working: { approve: "Envoi dans Plane…" },
+    working: { approve: "Envoi dans Plane…", take_back: "Reprise…" },
     exportKey: "Copie exportée :",
-    rejected: "Story rejetée : rien n'a été envoyé dans Plane.",
+    setAside: "Mise de côté : elle reste dans Stories, « De côté ». Rien n'est parti dans Plane.",
+    /** The panel in edit mode (board 7): the marked fields, the PO's points beside the estimate, its three buttons. */
+    edit: {
+      chip: "Modification",
+      points: "Points",
+      pointsLabel: "Vos points pour cette story",
+      pointsByRene: (n: number) => `${BRAND.name} : ${n}`,
+      pointsRedo: "estimation à refaire ?",
+      pointsNone: "pas d'estimation",
+      save: "Enregistrer",
+      approve: "Valider et envoyer dans Plane",
+      discard: "Annuler les modifications",
+      label: (field: string, key: string) => `${field} de ${key}`,
+    },
     fieldEdited: "modifié",
     state: {
       waiting: "À valider",
@@ -992,7 +1006,7 @@ export const fr = {
       draft: "Brouillon",
       approved: "Validée",
       pushed: "Envoyée",
-      rejected: "Rejetée",
+      set_aside: "De côté",
       deleted: "Supprimée",
     } satisfies Record<StoryState, string>,
     /** A deleted story whose request was deleted after it (rev 2, ADR-114). */
@@ -1027,7 +1041,7 @@ export const fr = {
       hint: (n: number) =>
         `Les ${plural(n, "première fonctionnalité", "premières fonctionnalités")} du plan, dans l'horizon. ${BRAND.name} saute les bugs, les demandes qui ont déjà une story et celles déjà au backlog. Chaque story attend ensuite votre validation, une à une.`,
       count: "Nombre de demandes",
-      includeRejected: "Reprendre aussi les demandes dont vous avez rejeté la story",
+      includeSetAside: "Reprendre aussi les demandes dont vous avez laissé la story de côté",
       start: (n: number) => `Rédiger les ${n} premières`,
       starting: "Lancement…",
       conflict: "Un lot, une priorisation ou une analyse est déjà en cours : attendez qu'il se termine.",
@@ -1045,7 +1059,7 @@ export const fr = {
         bug: "bug : triage par gravité",
         has_story: "déjà une story",
         in_backlog: "déjà dans le backlog",
-        rejected: "story rejetée",
+        set_aside: "story laissée de côté",
         in_flight: "rédaction déjà en cours",
       } satisfies Record<SkipReason, string>,
       inBacklog: (ref: string) => `déjà dans le backlog : ${ref}`,
@@ -1112,7 +1126,7 @@ export const fr = {
     },
     errors: {
       notFound: "Aucune story avec ce numéro.",
-      conflict: "Cette story n'attend plus de décision : elle a déjà été validée, rejetée ou envoyée.",
+      conflict: "Cette story n'attend plus cette décision : elle a déjà été validée, laissée de côté ou envoyée.",
       invalid: "La story modifiée a été refusée : vérifiez qu'aucun champ n'est vide ou trop court.",
     },
   },
@@ -1643,14 +1657,34 @@ export const fr = {
     story: {
       waiting:
         "Brouillon en attente de votre décision. Relisez-le en entier : la story ne part dans Plane qu'à la validation.",
-      openEditor: "Ouvrir dans l'éditeur",
       openEditorLabel: (key: string) => `Ouvrir ${key} dans le panneau latéral`,
       approve: "Valider tel quel",
-      reject: "Rejeter",
-      /** « Autres choix »: what « Rejeter » does, one line. */
-      rejectHint: "Écarter ce brouillon : rien ne part dans Plane.",
+      /** Footer A (board 7): « Modifier » opens the side panel in edit mode, never edits in the card. */
+      edit: "Modifier",
+      regenerate: "Régénérer",
+      more: "···",
+      moreLabel: (key: string) => `Autres choix pour ${key}`,
+      setAside: "Laisser de côté",
+      /** The « ··· » menu: what each choice does, one line. */
+      setAsideHint: "Elle reste dans Stories, « De côté » : reprenez-la quand vous voulez.",
+      delete: "Supprimer",
+      deleteHint: "Annulable depuis le fil ou Stories.",
+      takeBack: "Reprendre",
+      undo: "Annuler",
       approving: "Envoi dans Plane…",
-      rejecting: "Rejet…",
+      settingAside: "Mise de côté…",
+      deleting: "Suppression…",
+      takingBack: "Reprise…",
+      undoing: "Annulation…",
+      /** The card while the panel edits the story: its chip, the way to the panel, the line under it. */
+      editing: "En modification",
+      openPanel: "Ouvrir le panneau",
+      editingLine: (key: string) =>
+        `Je vous laisse la main sur ${key}, dans le panneau. Je suis là si une phrase vous résiste.`,
+      /** « Régénérer »: the card's chip and line while the story is written again. */
+      rewriting: `${BRAND.name} la réécrit`,
+      rewritingLine: (key: string) => `Je réécris ${key}…`,
+      deleted: "Supprimée",
       loading: "Chargement de la story…",
     },
     // A bug's sheet (rev 2 layer 4b, lane B): its lines (§5.2) and its card, in their own file (`bug-lines.ts`).

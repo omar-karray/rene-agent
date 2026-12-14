@@ -83,7 +83,7 @@ ActivityType = Literal[
     "change.applied",
     "change.undone",
     "story.drafted",
-    "story.rejected",
+    "story.rejected",  # before 0038 (ADR-127): read on old rows, no longer written
     "story.approved",
     "story.pushed",
     "backlog.changed",
@@ -108,6 +108,9 @@ ActivityType = Literal[
     "story.restored",
     "provider.deleted",  # a console provider deleted with its models and its key (the providers seal pass)
     "model.deleted",  # a model removed from the catalog (the providers seal pass)
+    # ADR-127 (0038): a story set aside (« Laisser de côté », was `story.rejected`), and taken back.
+    "story.set_aside",
+    "story.taken_back",
 ]
 ActivityActor = Literal["po", "rene", "pipeline", "system"]
 
@@ -149,9 +152,10 @@ BugLife = Literal["sent", "fixed", "reopened"]
 # What a `story` row holds (LB.8, ADR-119): a user story, or a bug sheet drafted on the story graph's pattern
 # (same review, same send behind the PO's `interrupt()`). Stored: `story.kind`.
 StoryKind = Literal["story", "bug"]
-# A story's place in its graph (T6.4). A soft delete (L5, ADR-114) is not a status: `story.deleted_at`, set on
-# a draft or a rejected story only, so « Annuler » gives it back as it was.
-StoryStatus = Literal["draft", "approved", "pushed", "rejected"]
+# A story's place in its graph (T6.4). `set_aside`: « Laisser de côté » (ADR-127, 0038; `rejected` before),
+# kept and editable, taken back with « Reprendre ». A soft delete (L5, ADR-114) is not a status:
+# `story.deleted_at`, set on a draft or a set-aside story only, so « Annuler » gives it back as it was.
+StoryStatus = Literal["draft", "approved", "pushed", "set_aside"]
 # The run work log (R7, ADR-126, `run_work`): the object a graph step works on, and where that work stands.
 # `bug`: a bug sheet (a `story` row of kind `bug`); a bug request is a `request`.
 WorkKind = Literal["feedback", "need", "request", "theme", "story", "bug"]

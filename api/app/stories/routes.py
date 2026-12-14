@@ -8,7 +8,7 @@ to HTTP.
   to Plane. One draft per request at a time (D7): a request with a draft running joins it, one with a draft
   waiting gets that draft back, whether the page, René or a batch asked; `another: true` drafts a new story
   beside the waiting ones (rev 2, ADR-114: a request may hold several).
-- `GET /stories?status=draft|approved|pushed|rejected&request_id=`: light rows, newest first, for the
+- `GET /stories?status=draft|approved|pushed|set_aside&request_id=`: light rows, newest first, for the
   stories screen; `request_id` keeps the stories of one request (a request's page lists them). An approved
   story with a `push_error` is « Validée, envoi à reprendre ». Each row carries what the list shows and
   filters on: its request's title, when its text was drafted, whether code suggests a split, and once sent
@@ -21,20 +21,25 @@ to HTTP.
   exactly what Plane would receive (`plane_preview`: labels, priority, parent). Once pushed, the work item's
   reference (`plane_ref`) and page (`plane_url`), from the backlog snapshot (`app/backlog/work_items.py`; null
   while Plane cannot be read). Plane is not read for a story not pushed.
-- `POST /stories/{id}/resume {action, story?}`: `approve` (as drafted, or with the PO's edited story),
-  `reject`, `regenerate`, or `edit` with the PO's story (rev 2, ADR-114: saved, and the story waits again;
-  nothing is sent). Only a waiting story can be decided (409 otherwise, a deleted one included): the push to
-  Plane happens after an approval and only after it. A push that fails answers 200 with the story
-  `approved` and its `push_error`.
-- `DELETE /stories/{id}` (rev 2, ADR-114): a soft delete of a draft or a rejected story; it leaves every list
+- `POST /stories/{id}/resume {action, story?, points?}`: `approve` (as drafted, or with the PO's edited story
+  and points), `set_aside` (« Laisser de côté », ADR-127: kept and editable), `take_back` (« Reprendre »: it
+  waits again), `regenerate`, or `edit` with the PO's story, points or both (rev 2, ADR-114: saved, and the
+  story stays where it was; nothing is sent). A draft waiting takes `approve`, `set_aside`, `regenerate` and
+  `edit`; a set-aside story `take_back` and `edit` (`runner.ACTIONS`); anything else is 409, a deleted
+  story included: the push to Plane happens after an approval and only after it. A push that fails answers
+  200 with the story `approved` and its `push_error`.
+- `GET /stories/{id}` also serves, for the marked edit (ADR-127 rule 5), René's last text while the PO's
+  words stand (`story_rene`, from the story's own thread) and the points now (`points`, the PO's when they
+  set them; René's in `estimate.points`).
+- `DELETE /stories/{id}` (rev 2, ADR-114): a soft delete of a draft or a set-aside story; it leaves every list
   and its thread stays parked. 409 for a story approved or sent to Plane, or still being drafted, with the
   reason.
   `POST /stories/{id}/restore` is its undo; 409 once its request was deleted after it (« sans demande »).
   `GET /stories/{id}` still reads a deleted story, marked `deleted_at`, waiting for nothing.
 - `POST /stories/{id}/push`: retries the failed push of an approved story, on the same thread from the node
   that failed (D6); 409 when there is none to retry. One work item, never two.
-- `POST /stories/batch {n, lens?, include_rejected?, trigger?}` (S3): drafts the top N features of the plan in
-  the background (`draft_stories`), each its own story waiting for the PO; 202 with the run id at once, the
+- `POST /stories/batch {n, lens?, include_set_aside?, trigger?}` (S3): drafts the top N features of the plan
+  in the background (`draft_stories`), each its own story waiting for the PO; 202 with the run id at once, the
   live trace at `GET /runs/{id}/trace`. 409 while another run that uses the model is open (an analysis, a
   prioritization, a story draft, a chat turn, another batch) or a reset runs; 422 on an unknown lens. Nothing
   is approved and nothing is written to Plane: approval stays one story at a time (decision 13).
@@ -95,6 +100,7 @@ from app.stories.graphs.runner import (
     delete_story,
     list_stories,
     plane_preview,
+    rene_story,
     restore_story,
     resume_story,
     retry_push,
@@ -308,6 +314,8 @@ async def get_story(
         status=record.status,
         waiting=waiting,
         story=record.story,
+        story_rene=await rene_story(ctx, record),
+        points=record.points,
         needs=needs,
         problem=problem,
         counts=counts,
@@ -334,7 +342,8 @@ async def get_story(
 
 @router.post("/{story_id}/resume")
 async def resume(story_id: int, decision: ReviewDecision, ctx: Ctx) -> StoryOutcome:
-    """The PO's decision: approve (pushes to Plane), reject, or regenerate (a new draft, waits again)."""
+    """The PO's decision: approve (pushes to Plane), set aside, take back, regenerate (a new draft, waits
+    again), or edit (saved, nothing sent)."""
     try:
         check_edits(decision, ctx.drafter.persona_ids)
     except ValueError as e:  # an edit the canon refuses (persona)
@@ -360,7 +369,7 @@ def _deletion(record: StoryRecord) -> StoryDeletion:
 
 @router.delete("/{story_id}")
 async def delete(story_id: int, ctx: Ctx) -> StoryDeletion:
-    """Soft-deletes a draft or a rejected story; deleting a deleted one changes nothing."""
+    """Soft-deletes a draft or a set-aside story; deleting a deleted one changes nothing."""
     try:
         return _deletion(await delete_story(ctx, story_id))
     except StoryNotFound as e:

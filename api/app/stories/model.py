@@ -15,7 +15,7 @@ TV.1 has none of the three.
 
 `StoryBasis` is what a draft read (`story.basis`, migration 0022): the needs shown, the theme's problem it
 chose, the ranking run and rank it was drafted from. A later diff against the request's needs tells the PO
-« N nouveaux retours depuis la rédaction » (S5); P6's ledger keys a rejected story on it. The bounds
+« N nouveaux retours depuis la rédaction » (S5); P6's ledger keys a set-aside story on it. The bounds
 below are the product's, not the prompt's: a story with one criterion is not testable enough to approve, a
 story with more than six is two stories.
 

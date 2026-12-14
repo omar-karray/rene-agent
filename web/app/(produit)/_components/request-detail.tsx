@@ -54,7 +54,7 @@ const STORY_SIGNAL: Record<StoryState, Signal> = {
   draft: "neutral",
   approved: "ok",
   pushed: "ok",
-  rejected: "neutral",
+  set_aside: "neutral",
   deleted: "quiet", // never listed (a deleted story leaves every list), named for the type
 };
 

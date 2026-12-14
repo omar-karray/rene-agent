@@ -9,8 +9,8 @@ const sheet = (extra: Partial<BugSheetState>): BugSheetState => ({ id: 40, statu
 test("no sheet, or a rejected one: « pas encore de fiche », and « Rédiger la fiche » is offered", () => {
   assert.deepEqual(sheetState(null), { kind: "none" });
   assert.deepEqual(sheetState(undefined), { kind: "none" });
-  assert.deepEqual(sheetState(sheet({ status: "rejected" })), { kind: "none" });
-  assert.ok(canDraftSheet(null) && canDraftSheet(sheet({ status: "rejected" })));
+  assert.deepEqual(sheetState(sheet({ status: "set_aside" })), { kind: "none" });
+  assert.ok(canDraftSheet(null) && canDraftSheet(sheet({ status: "set_aside" })));
 });
 
 test("a drafted sheet, or a validated one whose send is still to retry, waits for the PO", () => {

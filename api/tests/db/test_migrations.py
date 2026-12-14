@@ -338,3 +338,39 @@ def test_the_run_work_log_is_closed_indexed_and_goes_with_its_run(offline_sql: s
         in offline_sql.split("CREATE TABLE run_work")[1]
     )
     assert "CREATE INDEX ix_run_work_kind_object_id_id ON run_work (kind, object_id, id)" in offline_sql
+
+
+def _down_sql(monkeypatch: pytest.MonkeyPatch, span: str) -> str:
+    monkeypatch.setenv("DATABASE_URL", "postgresql+psycopg://user@db.invalid/copilot")
+    get_settings.cache_clear()
+    buffer = io.StringIO()
+    config = alembic_config()
+    config.output_buffer = buffer
+    command.downgrade(config, span, sql=True)
+    get_settings.cache_clear()
+    return buffer.getvalue()
+
+
+def test_a_rejected_story_is_set_aside_and_may_still_be_deleted(offline_sql: str) -> None:
+    """0038 (ADR-127): the rows move, the column fits `set_aside`, both checks hold the new name, and the feed
+    takes `story.set_aside` and `story.taken_back` while it keeps `story.rejected` for its old rows."""
+    upgrade = offline_sql[offline_sql.index("Running upgrade 0037 -> 0038") :]
+    upgrade = upgrade[: upgrade.index("UPDATE alembic_version")]
+    assert "UPDATE story SET status = 'set_aside' WHERE status = 'rejected'" in upgrade
+    assert "ALTER TABLE story ALTER COLUMN status TYPE VARCHAR(9)" in upgrade
+    statuses = "'draft', 'approved', 'pushed', 'set_aside'"
+    assert f"CONSTRAINT ck_story_status CHECK (status IN ({statuses}))" in upgrade
+    assert "CHECK (deleted_at IS NULL OR status IN ('draft', 'set_aside'))" in upgrade
+    checked = upgrade[upgrade.index("ck_activity_event_type CHECK") :]
+    assert "'story.rejected'" in checked and "'story.set_aside', 'story.taken_back'" in checked
+
+
+def test_the_set_aside_migration_downgrades_to_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Down moves the rows and the feed's `story.set_aside` back, then the old column and checks."""
+    down = _down_sql(monkeypatch, "0038:0037")
+    assert "UPDATE activity_event SET type = 'story.rejected' WHERE type = 'story.set_aside'" in down
+    assert "UPDATE story SET status = 'rejected' WHERE status = 'set_aside'" in down
+    assert "ALTER TABLE story ALTER COLUMN status TYPE VARCHAR(8)" in down
+    assert "CHECK (status IN ('draft', 'approved', 'pushed', 'rejected'))" in down
+    assert "CHECK (deleted_at IS NULL OR status IN ('draft', 'rejected'))" in down
+    assert "'story.taken_back'" not in down.split("ck_activity_event_type CHECK")[-1]

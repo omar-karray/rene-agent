@@ -159,8 +159,8 @@ def test_reject_ends_the_thread_and_sends_nothing() -> None:
     lane = Lane(sheet_answer())
     outcome = drafted(lane)
     after = run(resume_sheet(lane.context(), outcome.sheet_id, SheetDecision(action="reject")))
-    assert (after.status, after.waiting) == ("rejected", False)
-    assert lane.plane.created == [] and lane.told() == ["drafted", "rejected"]
+    assert (after.status, after.waiting) == ("set_aside", False)  # the shared status since 0038 (ADR-127)
+    assert lane.plane.created == [] and lane.told() == ["drafted", "set_aside"]
     with pytest.raises(NotWaiting):
         run(resume_sheet(lane.context(), outcome.sheet_id, APPROVE))
 

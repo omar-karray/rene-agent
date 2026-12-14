@@ -181,7 +181,7 @@ def test_approve_pushes_once_and_a_second_decision_is_a_conflict(client: TestCli
     )
     assert client.get("/stories/1").json()["waiting"] is False
 
-    again = client.post("/stories/1/resume", json={"action": "reject"})
+    again = client.post("/stories/1/resume", json={"action": "set_aside"})
     assert again.status_code == 409
     assert len(world.plane.created) == 1
 
@@ -240,7 +240,8 @@ def test_an_unknown_persona_is_a_422_and_the_story_still_waits(client: TestClien
 
 def test_edits_come_with_approve_or_edit_only(client: TestClient) -> None:
     story = draft(client)["story"]
-    assert client.post("/stories/1/resume", json={"action": "reject", "story": story}).status_code == 422
+    assert client.post("/stories/1/resume", json={"action": "set_aside", "story": story}).status_code == 422
+    assert client.post("/stories/1/resume", json={"action": "take_back", "points": 8}).status_code == 422
     assert client.post("/stories/1/resume", json={"action": "edit"}).status_code == 422
 
 
@@ -301,16 +302,16 @@ def test_a_deleted_story_without_its_request_reads_sans_demande(client: TestClie
     assert client.post("/stories/1/restore").status_code == 409
 
 
-def test_regenerate_then_reject(client: TestClient, world: World) -> None:
+def test_regenerate_then_set_aside(client: TestClient, world: World) -> None:
     draft(client)
     again = client.post("/stories/1/resume", json={"action": "regenerate"}).json()
     assert (again["status"], again["waiting"]) == ("draft", True)
     assert again["story"]["title"] == "Exporter le planning Gantt en PDF"
     assert again["generated_by"]["run_id"] == 2  # the new text's run
 
-    rejected = client.post("/stories/1/resume", json={"action": "reject"}).json()
-    assert (rejected["status"], rejected["waiting"]) == ("rejected", False)
-    assert rejected["generated_by"]["run_id"] == 2  # the reject wrote no text
+    aside = client.post("/stories/1/resume", json={"action": "set_aside"}).json()
+    assert (aside["status"], aside["waiting"]) == ("set_aside", False)
+    assert aside["generated_by"]["run_id"] == 2  # setting it aside wrote no text
     assert world.plane.items == [] and world.exports.files == {}
 
 

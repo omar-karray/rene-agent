@@ -232,7 +232,7 @@ function ListBody({ state, total, groups, view, onView, filters, onFilters, sele
             </Button>
           </>
         ) : (
-          <p>{view === "sent" ? s.empty.sent : view === "rejected" ? s.empty.rejected : s.empty.all}</p>
+          <p>{view === "sent" ? s.empty.sent : view === "set_aside" ? s.empty.set_aside : s.empty.all}</p>
         )}
       </div>
     );

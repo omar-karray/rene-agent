@@ -254,7 +254,7 @@ def test_feedback_ranges_are_checked() -> None:
 
 def test_defaults_for_new_rows() -> None:
     assert "status VARCHAR(10) DEFAULT 'new' NOT NULL" in ddl("request")
-    assert "status VARCHAR(8) DEFAULT 'draft' NOT NULL" in ddl("story")
+    assert "status VARCHAR(9) DEFAULT 'draft' NOT NULL" in ddl("story")  # `set_aside` (0038)
     assert "stats JSONB DEFAULT '{}' NOT NULL" in ddl("run")
 
 
@@ -402,7 +402,7 @@ def test_a_story_may_be_deleted_softly_never_once_sent() -> None:
         checks("story").items()
         >= {
             "ck_story_live_has_request": "request_id IS NOT NULL OR deleted_at IS NOT NULL",
-            "ck_story_deleted_unsent": "deleted_at IS NULL OR status IN ('draft', 'rejected')",
+            "ck_story_deleted_unsent": "deleted_at IS NULL OR status IN ('draft', 'set_aside')",
         }.items()
     )
 

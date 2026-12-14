@@ -186,7 +186,7 @@ function SheetPane({ view, onClose }: { view: SheetView; onClose?: () => void })
         {retry.isPending ? c.retrying : c.retry}
       </Button>
     </DecisionBar>
-  ) : state === "rejected" ? (
+  ) : state === "set_aside" ? (
     <DecisionBar note={false}>
       <p className="line-clamp-2 min-w-0 flex-1 text-xs text-muted-foreground">{d.bugRejectedLine}</p>
       <Button size="sm" variant="outline" onClick={() => remove.mutate()} disabled={busy}>
@@ -395,7 +395,7 @@ function InPlane({ view, t }: { view: SheetView; t: Dictionary }) {
 function SentLine({ view, t }: { view: SheetView; t: Dictionary }) {
   const s = t.stories;
   if (view.waiting || view.status === "draft") return null;
-  if (view.status === "rejected") return <p className="text-sm text-muted-foreground">{t.chat.bug.rejected(formatKey("request", view.request_id ?? 0))}</p>;
+  if (view.status === "set_aside") return <p className="text-sm text-muted-foreground">{t.chat.bug.rejected(formatKey("request", view.request_id ?? 0))}</p>;
   if (view.status === "approved" && view.push_error) {
     return (
       <div role="alert" className="flex flex-col gap-1 rounded-md border border-warn-line bg-warn-subtle px-3 py-2 text-sm text-warn">

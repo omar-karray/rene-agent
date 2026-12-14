@@ -82,7 +82,7 @@ ItemStatus = Literal[
     "draft",  # a story
     "approved",
     "pushed",
-    "rejected",
+    "set_aside",  # ADR-127 (0038), was `rejected`
     "backlog",  # a Plane work item's state group
     "unstarted",
     "started",

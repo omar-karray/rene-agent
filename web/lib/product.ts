@@ -352,7 +352,8 @@ export type UserStory = {
 /** A need by its stable key: its feedback and its position in that feedback's reading. */
 export type NeedRef = { feedback_id: number; position: number };
 
-export const STORY_STATUSES = ["draft", "approved", "pushed", "rejected"] as const;
+/** `set_aside`: « De côté » (ADR-127, was `rejected`): kept, editable, taken back with « Reprendre ». */
+export const STORY_STATUSES = ["draft", "approved", "pushed", "set_aside"] as const;
 export type StoryStatus = (typeof STORY_STATUSES)[number];
 
 /** INVEST, as the critic judged it (api/app/stories/review/invest.py, T6.2): always the six criteria, in this order. */
@@ -478,6 +479,13 @@ export type StoryView = {
   status: StoryStatus;
   waiting: boolean;
   story: UserStory;
+  /**
+   * The assistant's last text while the PO's words stand (ADR-127 rule 5, read from the story's own thread): what the
+   * marked edit marks each field against. Null while the text shown is the assistant's.
+   */
+  story_rene?: UserStory | null;
+  /** The points now: the PO's when they set them (ADR-127); the assistant's stay in `estimate.points`. */
+  points?: number | null;
   /** The cited needs; [] for a story drafted before TV.1. */
   needs?: NeedCited[];
   problem?: ProblemView | null;
@@ -554,13 +562,13 @@ export function outcomeView(outcome: StoryOutcome, requestId: number | null): St
 
 // ── A batch of stories (`draft_stories`, TV.1 S3) ───────────────────────────────────────────────────
 
-export const SKIP_REASONS = ["bug", "has_story", "in_backlog", "rejected", "in_flight"] as const;
+export const SKIP_REASONS = ["bug", "has_story", "in_backlog", "set_aside", "in_flight"] as const;
 export type SkipReason = (typeof SKIP_REASONS)[number];
 export type BatchItemOutcome = "drafted" | "skipped" | "failed";
 export type BatchStatus = "running" | "done" | "failed" | "stopped";
 
 /** `POST /stories/batch`: the top N of the plan (decision 12: N = 5 by default). */
-export type BatchRequest = { n: number; lens?: string | null; include_rejected?: boolean };
+export type BatchRequest = { n: number; lens?: string | null; include_set_aside?: boolean };
 export const BATCH_DEFAULT = 5;
 export const BATCH_MAX = 20;
 
@@ -593,7 +601,11 @@ export type BatchReport = {
   items: BatchItem[];
 };
 
-export type StoryAction = "approve" | "reject" | "regenerate";
+/**
+ * The PO's decision at the review (ADR-127): a draft is approved, set aside (« Laisser de côté ») or regenerated; a
+ * set-aside story is taken back (« Reprendre »). Editing is `api.editStory`.
+ */
+export type StoryAction = "approve" | "set_aside" | "take_back" | "regenerate";
 
 /** `DELETE /stories/{id}` and `POST /stories/{id}/restore`: where the story stands after the call (ADR-114). */
 export type StoryDeletion = {

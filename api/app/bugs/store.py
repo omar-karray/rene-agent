@@ -1,11 +1,13 @@
 """What the bug sheet graph reads and writes in Postgres (plan LB.2, LB.8), behind a Protocol the tests fake.
 
 A sheet is a `story` row of kind `bug` (0029, ADR-119: « the story store with a kind »), so it shares the
-story's lifecycle and its guards: `draft` → `approved` → `pushed`, or `rejected`; a soft delete of a draft or
-a rejected sheet only (`deleted_unsent`), cleared by « Annuler » while the request still exists. Every read
+story's lifecycle and its guards: `draft` → `approved` → `pushed`, or `set_aside` (the PO's « Rejeter » on a
+sheet: the status shared with the stories since 0038, ADR-127; a sheet set aside stays decided, as it was);
+a soft delete of a draft or a set-aside sheet only (`deleted_unsent`), cleared by « Annuler » while the
+request still exists. Every read
 here keeps `kind = bug`; the story store's readers keep `kind = story` (lane S, layer 4b).
 
-Activity (ADR-064): a sheet tells the story events (`story.drafted`, `approved`, `pushed`, `rejected`,
+Activity (ADR-064): a sheet tells the story events (`story.drafted`, `approved`, `pushed`, `set_aside`,
 `edited`, `deleted`, `restored`, `push_failed`: the activity vocabulary is closed for 4b, no migration) with
 `data.kind = bug` and the bug request as its only key (« la fiche du bug REQ-m »), never a story key: René's
 after-lines and the feed say « bug », not « story ». A send keeps Plane's id, its key and the priority sent.
@@ -106,7 +108,7 @@ class SheetStore(Protocol):
         push_error: str | None = None,
         clear_push_error: bool = False,
     ) -> None:
-        """None leaves a field as it is. A status the graph sets once (approved, pushed, rejected) and a
+        """None leaves a field as it is. A status the graph sets once (approved, pushed, set_aside) and a
         failed send are told; `plane_ref` and `priority` go with the send's event, not stored."""
         ...
 
@@ -115,7 +117,7 @@ class SheetStore(Protocol):
         ...
 
     async def delete_sheet(self, sheet_id: int) -> bool:
-        """Marks a live draft or rejected sheet deleted (`story.deleted`); False when none was marked."""
+        """Marks a live draft or set-aside sheet deleted (`story.deleted`); False when none was marked."""
         ...
 
     async def restore_sheet(self, sheet_id: int) -> bool:
@@ -157,8 +159,8 @@ def sheet_event(
 
 
 LIVE = Story.deleted_at.is_(None)
-DELETABLE = (StoryStatus.DRAFT, StoryStatus.REJECTED)
-TOLD: frozenset[str] = frozenset({"approved", "pushed", "rejected"})
+DELETABLE = (StoryStatus.DRAFT, StoryStatus.SET_ASIDE)
+TOLD: frozenset[str] = frozenset({"approved", "pushed", "set_aside"})
 
 
 class SqlSheetStore:

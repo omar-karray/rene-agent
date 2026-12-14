@@ -331,7 +331,7 @@ class ActivityType(StrEnum):
     CHANGE_APPLIED = "change.applied"  # a `change_log` entry (ADR-063)
     CHANGE_UNDONE = "change.undone"
     STORY_DRAFTED = "story.drafted"
-    STORY_REJECTED = "story.rejected"
+    STORY_REJECTED = "story.rejected"  # before 0038 (ADR-127): kept for old rows, no longer written
     STORY_APPROVED = "story.approved"
     STORY_PUSHED = "story.pushed"
     BACKLOG_CHANGED = "backlog.changed"  # a diff of the Plane snapshot
@@ -351,6 +351,8 @@ class ActivityType(StrEnum):
     STORY_RESTORED = "story.restored"  # a deleted story put back (0030)
     PROVIDER_DELETED = "provider.deleted"  # a console provider, its models and its key (0031)
     MODEL_DELETED = "model.deleted"  # a model removed from the catalog (0031)
+    STORY_SET_ASIDE = "story.set_aside"  # « Laisser de côté » (0038, ADR-127): kept, editable
+    STORY_TAKEN_BACK = "story.taken_back"  # « Reprendre »: a set-aside story waits for the PO again (0038)
 
 
 class ActivityActor(StrEnum):
@@ -366,12 +368,14 @@ class StoryStatus(StrEnum):
     DRAFT = "draft"
     APPROVED = "approved"
     PUSHED = "pushed"
-    REJECTED = "rejected"  # the PO declined the draft at the interrupt (T6.4)
+    # Set aside by the PO at the review (ADR-127, 0038; `rejected` before): kept, editable, taken back with
+    # « Reprendre »; its thread still waits at the review (`graphs/story.set_aside`).
+    SET_ASIDE = "set_aside"
 
 
 class StoryKind(StrEnum):
     """Mirrors `domain.vocabulary.StoryKind` (0029, ADR-119): a bug sheet lives in the story store, on the
-    story graph's pattern (review, edit, reject, soft delete, the send behind the PO's `interrupt()`)."""
+    story graph's pattern (review, edit, set aside, soft delete, the send behind the PO's `interrupt()`)."""
 
     STORY = "story"
     BUG = "bug"
@@ -817,7 +821,7 @@ class Story(Base):
     """A user story and its LangGraph thread: the PO's approval resumes `thread_id` (`interrupt()`).
 
     Rev 2 (0029, ADR-114, ADR-119): a request may hold several; a bug sheet is a row of `kind` `bug`, on the
-    same graph. A draft or a rejected story may be soft-deleted (`deleted_at`; never one approved or sent,
+    same graph. A draft or a set-aside story may be soft-deleted (`deleted_at`; never one approved or sent,
     `deleted_unsent`): its thread stays parked and « Annuler » clears the mark. A deleted story no longer
     holds its request (`domain.changes.removable` counts live stories only), so the request may be merged or
     deleted: its `request_id` then becomes NULL (`ON DELETE SET NULL`), which only a deleted story may hold
@@ -827,7 +831,7 @@ class Story(Base):
     __tablename__ = "story"
     __table_args__ = (
         CheckConstraint("request_id IS NOT NULL OR deleted_at IS NOT NULL", name="live_has_request"),
-        CheckConstraint("deleted_at IS NULL OR status IN ('draft', 'rejected')", name="deleted_unsent"),
+        CheckConstraint("deleted_at IS NULL OR status IN ('draft', 'set_aside')", name="deleted_unsent"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)

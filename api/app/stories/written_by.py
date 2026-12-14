@@ -1,8 +1,9 @@
 """Who wrote a story's title (lead's note, 2026-12-14; `app/changes/written_by.py` is the model for requests,
 themes and needs). A story has no change log: the PO's edit at the review (`edit_story`) replaces its whole
 text, and its trace is the activity feed's `story.edited`. That event now says which parts the edit changed
-(`data.fields`, `edited_fields`): « title », « description » (the persona, the sentence, the lists) or
-« criteria ». The points are not in it: the PO's edit keeps them (`graphs/story.with_pos_words`).
+(`data.fields`, `edited_fields`): « title », « description » (the persona, the sentence, the lists),
+« criteria », or « points » when the PO set points other than the stored ones (ADR-127: René's estimate stays
+beside them, `story.estimate`).
 
 `title_by` is « po » while the title shown is one the PO edited after the run that drafted the current text
 (a new draft writes René's title again); None otherwise: René's words. One `EXISTS` per story, read in the
@@ -19,7 +20,7 @@ from app.db.models import ActivityEvent, ActivityType, Run
 from app.domain.vocabulary import WrittenBy
 from app.stories.model import UserStory
 
-StoryField = Literal["title", "description", "criteria"]
+StoryField = Literal["title", "description", "criteria", "points"]
 
 # The parts of a story the PO's edit can change, in the order the event lists them; each part's fields.
 PARTS: Sequence[tuple[StoryField, tuple[str, ...]]] = (
@@ -32,9 +33,15 @@ PARTS: Sequence[tuple[StoryField, tuple[str, ...]]] = (
 )
 
 
-def edited_fields(before: UserStory, after: UserStory) -> list[StoryField]:
-    """The parts the edit changed, in their fixed order; [] when the PO saved the same text."""
-    return [part for part, names in PARTS if any(getattr(before, n) != getattr(after, n) for n in names)]
+def edited_fields(
+    before: UserStory, after: UserStory, points_before: int | None = None, points: int | None = None
+) -> list[StoryField]:
+    """The parts the edit changed, in their fixed order, « points » last when the PO's `points` (None: not
+    given) differ from the stored ones; [] when the PO saved the same story."""
+    parts: list[StoryField] = [
+        part for part, names in PARTS if any(getattr(before, n) != getattr(after, n) for n in names)
+    ]
+    return [*parts, "points"] if points is not None and points != points_before else parts
 
 
 def title_by(edited_by_po: bool) -> WrittenBy | None:

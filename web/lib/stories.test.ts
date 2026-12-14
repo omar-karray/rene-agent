@@ -49,13 +49,13 @@ test("storyState: waiting first, then an approved story whose push failed, else 
   assert.equal(storyState({ status: "approved", push_error: "502" }), "push_failed");
   assert.equal(storyState({ status: "approved", push_error: null }), "approved");
   assert.equal(storyState({ status: "pushed" }), "pushed");
-  assert.equal(storyState({ status: "rejected" }), "rejected");
+  assert.equal(storyState({ status: "set_aside" }), "set_aside");
 });
 
 test("storyState: a deleted story reads deleted, whatever its status (rev 2, ADR-114)", () => {
   const at = "2026-12-11T09:00:00+01:00";
   assert.equal(storyState({ status: "draft", waiting: true, deleted_at: at }), "deleted");
-  assert.equal(storyState({ status: "rejected", deleted_at: at }), "deleted");
+  assert.equal(storyState({ status: "set_aside", deleted_at: at }), "deleted");
   assert.equal(storyState({ status: "draft", deleted_at: null }), "draft");
 });
 
@@ -88,20 +88,20 @@ const waiting = storyItem(1, { waiting: true });
 const drafting = storyItem(2);
 const failed = storyItem(3, { status: "approved", push_error: "502" });
 const sent = storyItem(4, { status: "pushed" });
-const rejected = storyItem(5, { status: "rejected" });
+const aside = storyItem(5, { status: "set_aside" });
 const bugWaiting = sheet(6, { waiting: true });
 const bugFixed = sheet(7, { status: "pushed", life: { stage: "fixed", fixed_at: null, new_reports: 0, accounts: ["ACC-1"] } });
 const bugReopened = sheet(8, { status: "pushed", life: { stage: "reopened", fixed_at: null, new_reports: 2, accounts: [] } });
-const ALL = [waiting, drafting, failed, sent, rejected, bugWaiting, bugFixed, bugReopened];
+const ALL = [waiting, drafting, failed, sent, aside, bugWaiting, bugFixed, bugReopened];
 
 test("reviewState: a waiting draft, a draft René writes now, a failed send, a sent bug's life", () => {
-  assert.deepEqual(ALL.map(reviewState), ["waiting", "drafting", "push_failed", "sent", "rejected", "waiting", "fixed", "reopened"]);
+  assert.deepEqual(ALL.map(reviewState), ["waiting", "drafting", "push_failed", "sent", "set_aside", "waiting", "fixed", "reopened"]);
   assert.equal(reviewState(storyItem(9, { status: "approved", push_error: null })), "approved");
 });
 
 test("viewOf: « Pour vous » holds what waits for the PO and what must be sent again; a fixed or reopened bug is sent", () => {
-  assert.deepEqual(ALL.map(viewOf), ["forYou", "forYou", "forYou", "sent", "rejected", "forYou", "sent", "sent"]);
-  assert.deepEqual(viewCounts(ALL), { forYou: 4, sent: 3, rejected: 1, all: 8 });
+  assert.deepEqual(ALL.map(viewOf), ["forYou", "forYou", "forYou", "sent", "set_aside", "forYou", "sent", "sent"]);
+  assert.deepEqual(viewCounts(ALL), { forYou: 4, sent: 3, set_aside: 1, all: 8 });
 });
 
 test("viewGroups: « Pour vous » in its order (drafting, waiting, resend), empty groups out; other views one group", () => {
@@ -113,12 +113,12 @@ test("viewGroups: « Pour vous » in its order (drafting, waiting, resend), empt
   ]);
   assert.deepEqual(viewGroups([waiting], "forYou").map((g) => g.group), ["waiting"]);
   assert.deepEqual(viewGroups(ALL, "sent").map((g) => [g.group, g.items.length]), [[null, 3]]);
-  assert.deepEqual(viewGroups([], "rejected"), []);
+  assert.deepEqual(viewGroups([], "set_aside"), []);
 });
 
 test("landingView: « Pour vous » while something waits there, else « Toutes »", () => {
   assert.equal(landingView(ALL), "forYou");
-  assert.equal(landingView([sent, rejected]), "all");
+  assert.equal(landingView([sent, aside]), "all");
 });
 
 test("reviewItems: stories and sheets in one list, newest drafted first, then by id", () => {
@@ -137,7 +137,7 @@ test("boardColumns: a draft René writes waits with the others; a fixed or reope
   assert.deepEqual(columns.waiting.map((i) => i.row.title), ["Story 1", "Story 2", "Bug 6"]);
   assert.deepEqual(columns.resend.map((i) => i.row.title), ["Story 3"]);
   assert.deepEqual(columns.sent.map((i) => i.row.title), ["Story 4", "Bug 7", "Bug 8"]);
-  assert.deepEqual(columns.rejected.map((i) => i.row.title), ["Story 5"]);
+  assert.deepEqual(columns.set_aside.map((i) => i.row.title), ["Story 5"]);
 });
 
 test("parseStoryLayout: the list unless the board was stored; anything else falls back", () => {

@@ -77,10 +77,11 @@ def plane_payload(
     parent: BacklogLink | None,
     feedback_links: dict[str, str],
     statements: Sequence[str] = (),
+    points: int | None = None,
 ) -> NewWorkItem:
     """The work item as code builds it (labels as names: `push` resolves them to Plane ids).
     `feedback_links`: FB key → its page in René, for the « Pourquoi » section; `statements`: the cited
-    needs, in René's words."""
+    needs, in René's words; `points`: the PO's (ADR-127), said before René's estimate."""
     keys = [format_key("feedback", int(i)) for i in story.evidence_ids]
     why = Why(
         problem=story.problem,
@@ -90,7 +91,7 @@ def plane_payload(
     labels = [RENE_LABEL] + ([story.module] if story.module and story.module != RENE_LABEL else [])
     return NewWorkItem(
         name=story.title,
-        description_html=to_html(story, estimate, why),
+        description_html=to_html(story, estimate, why, points=points),
         priority=PRIORITY_OF[category] if category is not None else "none",
         labels=labels,
         parent=parent.work_item_id if parent is not None else None,

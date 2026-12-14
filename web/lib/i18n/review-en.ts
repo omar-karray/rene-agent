@@ -28,11 +28,11 @@ export const REVIEW_EN: typeof REVIEW_FR = {
   },
   views: {
     label: "Views",
-    names: { forYou: "For you", sent: "Sent", rejected: "Rejected", all: "All" },
+    names: { forYou: "For you", sent: "Sent", set_aside: "Set aside", all: "All" },
     count: (view, n) => `${view}: ${n}`,
   },
   groups: { drafting: "Being drafted", waiting: "To review", resend: "To send again" },
-  columns: { waiting: "To review", resend: "To send again", sent: "Sent to Plane", rejected: "Rejected" },
+  columns: { waiting: "To review", resend: "To send again", sent: "Sent to Plane", set_aside: "Set aside" },
   search: {
     label: "Search",
     placeholder: "Search a story, a request…",
@@ -58,7 +58,7 @@ export const REVIEW_EN: typeof REVIEW_FR = {
     sent: "Sent",
     fixed: "Fixed in Plane",
     reopened: "Reopened",
-    rejected: "Rejected",
+    set_aside: "Set aside",
   },
   row: {
     bug: "Bug",
@@ -84,7 +84,7 @@ export const REVIEW_EN: typeof REVIEW_FR = {
     forYou: "No story waits for your approval.",
     seeAll: "See all stories",
     sent: "No story sent to Plane yet.",
-    rejected: "No rejected story.",
+    set_aside: "No story set aside.",
     filtered: "No story matches these filters.",
   },
   error: {
@@ -146,12 +146,12 @@ export const REVIEW_EN: typeof REVIEW_FR = {
     editedNote: (n) => `${plural(n, "field edited", "fields edited")}: sent with the approval.`,
     hints: {
       regenerate: `${BRAND.name} drafts it again from the same feedback; nothing leaves meanwhile.`,
-      reject: "Set the story aside: nothing goes to Plane.",
-      delete: "Remove the story from the list: “Undo” brings it back.",
+      setAside: "It stays in Stories, “Set aside”: take it back whenever you like.",
+      delete: "Undoable from the thread or Stories.",
     },
     delete: "Delete",
     deleting: "Deleting…",
-    rejectedLine: "A rejected story can be deleted from the list.",
+    setAsideLine: "Set aside: take it back whenever you like, or delete it.",
     bugRejectedLine: "A rejected sheet can be deleted from the list.",
     pushFailedLine: "Approved, but the send to Plane failed. Nothing was created twice.",
     editedCritique: "Critiqued before your edits: the verdict is about the agent's text.",

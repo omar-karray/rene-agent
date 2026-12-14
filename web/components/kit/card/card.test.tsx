@@ -113,11 +113,11 @@ test("disabled holds every control, the menu button too; no items, no menu", () 
   assert.doesNotMatch(render(<ActionRow actions={[]} menu={{ label: "More", items: [] }} />), /More/);
 });
 
-test("a described menu item: its icon on the title's line, the title, its line muted under it", () => {
+test("a described menu item: its icon on the title's line, the title, its line muted under it; a danger one in red", () => {
   // An item outside its menu renders nothing on the server (Radix's collection): the markup is checked in the browser;
   // here its pieces are the component's own, so the test reads the source's contract.
   const source = readFileSync(join(import.meta.dirname, "action-row.tsx"), "utf8");
-  assert.match(source, /<DropdownMenuItem className="items-start"/);
+  assert.match(source, /className=\{cn\("items-start", item\.danger && "text-destructive /);  // « Supprimer »: red
   assert.match(source, /mt-0\.5 size-4/);
   assert.match(source, /line-clamp-2 text-\[11px\] leading-snug text-muted-foreground/);
   assert.equal(typeof MenuActionItem, "function");

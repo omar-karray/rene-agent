@@ -1,15 +1,15 @@
 "use client";
 
-import { useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
-import { Check, ExternalLink, Pencil, Plus, RotateCcw, Send, Trash2, X } from "lucide-react";
+import { Check, ExternalLink, PauseCircle, Pencil, Plus, RotateCcw, Send, Trash2, Undo2, X } from "lucide-react";
+import { InfoChip } from "@/components/kit/info-chip";
+import { MarkedEdit } from "@/components/kit/marked/marked-edit";
 import { Fold } from "@/components/kit/panel/fold";
 import { ReneMark } from "@/components/kit/rene-mark";
 import { useLocale } from "@/components/locale";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Textarea } from "@/components/ui/textarea";
 import { ApiError, api } from "@/lib/api";
 import type { Dictionary } from "@/lib/i18n/fr";
 import { DICTIONARIES } from "@/lib/i18n/locale";
@@ -27,9 +27,20 @@ import {
   type UserStory,
 } from "@/lib/product";
 import { editedFields, stateOf, storyCommand, type EditableField } from "@/lib/stories";
+import {
+  POINT_SCALE,
+  criterionBase,
+  editBody,
+  listItemBase,
+  pointsOf,
+  reneStory,
+  storyByPo,
+  textBase,
+} from "@/lib/story-edit";
+import { askedNow, setEditing, subscribeEditing, takeEditRequest } from "@/lib/story-editing";
 import { cn } from "@/lib/utils";
 import { usePlan } from "../priorisation/use-plan";
-import { AiChip, PoMark } from "./ai";
+import { AiChip, PoChip, PoMark, PoWords } from "./ai";
 import { titleByPo } from "@/lib/written-by";
 import { BacklogKey } from "./backlog-key";
 import { ChangeHistory } from "./changes";
@@ -48,10 +59,12 @@ import { ReneStrip } from "./live/rene-work";
  * board 3). Read first: the title and its meta line (state, request, place in the plan, Plane's key once sent), René's
  * line (his chip, the persona), the story as sentences, the criteria numbered with Given / When / Then, the short lists;
  * then « Contrôles » (the check strip), « Pourquoi » (the evidence), the compact Plane preview, « Détails » folded. The
- * decision bar sits at the foot: « Modifier » turns on today's fields (each changed one marked « modifié »),
- * « Enregistrer » keeps the story waiting with the PO's words, « Valider et envoyer dans Plane » is the only path to Plane
- * (rule 4); « Autres choix » holds Régénérer, Rejeter, Supprimer. A failed send offers « Réessayer l'envoi », a rejected
- * story « Supprimer », a deleted one « Annuler ».
+ * decision bar sits at the foot: « Modifier » turns on the edit mode (board 7, ADR-127 rule 5: each text in the marked
+ * edit against René's last words, the PO's points beside his estimate; the chat card's « Modifier » opens it so),
+ * « Enregistrer » keeps the story where it is with the PO's words, « Valider et envoyer dans Plane » is the only path to
+ * Plane (rule 4), « Annuler les modifications » drops them; « Autres choix » holds Régénérer, Laisser de côté, Supprimer
+ * (red). A failed send offers « Réessayer l'envoi »; a set-aside story « Reprendre », « Modifier » and « Supprimer »; a
+ * deleted one « Annuler ». The PO's saved words show on their band, with their « Vous » chip beside René's.
  *
  * `frame`: `pane` (the reading pane, with its own header: copy, « Revoir avec René », the page, close), `panel` (the
  * side panel, whose header says the rest), `page` (the story's page, whose header holds the title).
@@ -162,19 +175,34 @@ function StoryWorkspace({
   const chat = useChat();
   const key = formatKey("story", view.story_id);
   useChatSelection("story", frame === "pane" ? view.story_id : null); // the reading pane is René's context
-  const [editing, setEditing] = useState(false);
+  // A set-aside story stays editable (ADR-127): its words and points, never its send.
+  const editable = view.waiting || view.status === "set_aside";
+  // The chat card's « Modifier » opens the panel in edit mode (lib/story-editing.ts); the ask is used up once mounted.
+  // Heard as the panel mounts, or while it is already open on this story: the edit mode turns on during the render.
+  const [editing, setEditingOn] = useState(false);
+  const asked = useSyncExternalStore(subscribeEditing, askedNow, askedNow).has(view.story_id);
+  if (asked && editable && !editing) setEditingOn(true);
+  useEffect(() => {
+    if (asked) takeEditRequest(view.story_id);
+  }, [asked, view.story_id]);
+  useEffect(() => {
+    setEditing(view.story_id, editing); // the chat card folds to « En modification » meanwhile
+    return () => setEditing(view.story_id, false);
+  }, [view.story_id, editing]);
   const [edits, setEdits] = useState<UserStory>(view.story);
+  const shownPoints = pointsOf(view);
+  const [points, setPoints] = useState<number | null>(shownPoints.points);
 
   const settle = (answer: StoryOutcome) => {
     onOutcome(answer);
     void invalidateStory(queryClient, view.story_id);
   };
   const resume = useMutation({
-    mutationFn: ({ action, story }: { action: StoryAction; story?: UserStory }) =>
-      api.resumeStory(view.story_id, action, story),
+    mutationFn: ({ action, edits: sent }: { action: StoryAction; edits?: EditSent }) =>
+      api.resumeStory(view.story_id, action, sent ?? {}),
     onSuccess: settle,
   });
-  const save = useMutation({ mutationFn: (story: UserStory) => api.editStory(view.story_id, story), onSuccess: settle });
+  const save = useMutation({ mutationFn: (sent: EditSent) => api.editStory(view.story_id, sent), onSuccess: settle });
   const push = useMutation({ mutationFn: () => api.pushStory(view.story_id), onSuccess: settle });
   const refresh = () => void invalidateStory(queryClient, view.story_id);
   const remove = useMutation({ mutationFn: () => api.deleteStory(view.story_id), onSuccess: refresh });
@@ -182,10 +210,11 @@ function StoryWorkspace({
 
   const busy = resume.isPending || save.isPending || push.isPending || remove.isPending;
   const cleaned = clean(edits);
-  const edited = view.waiting && editing ? editedFields(view.story, cleaned) : new Set<EditableField>();
-  const changed = edited.size > 0;
+  const edited = editable && editing ? editedFields(view.story, cleaned) : new Set<EditableField>();
+  const sent = editable && editing ? editBody(view.story, cleaned, shownPoints.points, points) : null;
+  const changed = sent !== null;
   const state = stateOf({ ...view, push_error: outcome?.push_error ?? view.push_error });
-  const deletable = view.waiting || view.status === "rejected";
+  const deletable = editable;
 
   const header =
     frame === "pane" ? (
@@ -213,10 +242,13 @@ function StoryWorkspace({
   }
 
   const set = <K extends keyof UserStory>(field: K, value: UserStory[K]) => setEdits((e) => ({ ...e, [field]: value }));
-  const mark = (field: EditableField) => (edited.has(field) ? s.fieldEdited : null);
   const cancel = () => {
-    setEditing(false);
+    setEditingOn(false);
     setEdits(view.story);
+    setPoints(shownPoints.points);
+  };
+  const saveNow = () => {
+    if (sent && !busy) save.mutate(sent);
   };
 
   const errors = (
@@ -240,11 +272,18 @@ function StoryWorkspace({
 
   const body = (
     <div className={cn("flex flex-col gap-6", frame !== "page" && "p-4")}>
-      {frame !== "page" && (
-        <h3 className="text-lg leading-[26px] font-semibold" lang="fr">
-          {titleByPo(view) && <PoMark className="mr-1.5 -mt-0.5 inline" />}
-          {view.story.title}
-        </h3>
+      {editing ? (
+        // The panel's header is the side sheet's own: the edit mode's chip opens the body (board 7, « Modification »).
+        <p className="flex items-center gap-2">
+          <InfoChip className="border-po-line bg-po-subtle text-foreground">{s.edit.chip}</InfoChip>
+        </p>
+      ) : (
+        frame !== "page" && (
+          <h3 className="text-lg leading-[26px] font-semibold" lang="fr">
+            {titleByPo(view) && <PoMark className="mr-1.5 -mt-0.5 inline" />}
+            {storyByPo(view) ? <PoWords base={reneStory(view).title} text={view.story.title} /> : view.story.title}
+          </h3>
+        )
       )}
       <MetaLine view={view} outcome={outcome} t={t} />
       <ReneLine view={view} t={t} />
@@ -255,12 +294,23 @@ function StoryWorkspace({
       {state === "drafting" ? (
         <Drafting view={view} t={t} />
       ) : editing ? (
-        <Editor edits={edits} edited={edited} set={set} mark={mark} t={t} />
+        <Editor
+          rene={reneStory(view)}
+          edits={edits}
+          edited={edited}
+          set={set}
+          points={points}
+          onPoints={setPoints}
+          estimate={shownPoints.rene}
+          onSubmit={saveNow}
+          storyKey={key}
+          t={t}
+        />
       ) : (
-        <StoryText story={view.story} t={t} />
+        <StoryText story={view.story} rene={storyByPo(view) ? reneStory(view) : null} t={t} />
       )}
 
-      {state !== "drafting" && <StoryChecks view={view} edited={changed} t={t} />}
+      {state !== "drafting" && <StoryChecks view={view} edited={edited.size > 0} t={t} />}
       <StoryBasis view={view} t={t} />
       {view.waiting && view.plane_preview && (
         <PlanePreviewCard
@@ -277,49 +327,46 @@ function StoryWorkspace({
     </div>
   );
 
-  const decision = view.waiting ? (
-    editing ? (
-      <DecisionBar note={false}>
-        <p className="line-clamp-2 min-w-0 flex-1 text-xs text-muted-foreground">{changed ? d.editedNote(edited.size) : d.personaNote}</p>
-        <Button size="sm" variant="ghost" onClick={cancel} disabled={busy}>
-          {d.cancel}
-        </Button>
-        <Button size="sm" variant="outline" onClick={() => save.mutate(cleaned)} disabled={busy || !changed}>
-          {save.isPending ? d.saving : d.save}
-        </Button>
-        <Button
-          size="sm"
-          onClick={() => resume.mutate(changed ? { action: "approve", story: cleaned } : { action: "approve" })}
-          disabled={busy}
-        >
+  const approving = resume.isPending && resume.variables?.action === "approve";
+  const decision = editable && editing ? (
+    // Board 7: « Enregistrer » keeps the story where it is with the PO's words; « Valider et envoyer dans Plane » sends
+    // them (a set-aside story is taken back first: no send from there); « Annuler les modifications » drops them.
+    <DecisionBar note={false}>
+      <p className="line-clamp-2 min-w-0 flex-1 text-xs text-muted-foreground">
+        {edited.size > 0 ? d.editedNote(edited.size) : d.personaNote}
+      </p>
+      <Button size="sm" variant="ghost" onClick={cancel} disabled={busy}>
+        {s.edit.discard}
+      </Button>
+      <Button size="sm" variant="outline" onClick={saveNow} disabled={busy || !changed}>
+        {save.isPending ? d.saving : s.edit.save}
+      </Button>
+      {view.waiting && (
+        <Button size="sm" onClick={() => resume.mutate({ action: "approve", edits: sent ?? {} })} disabled={busy}>
           <Check aria-hidden />
-          {resume.isPending && resume.variables?.action === "approve"
-            ? s.working.approve
-            : changed
-              ? d.approveEdited
-              : s.actions.approve}
+          {approving ? s.working.approve : s.edit.approve}
         </Button>
-      </DecisionBar>
-    ) : (
-      <DecisionBar>
-        <MoreChoices
-          disabled={busy}
-          items={[
-            { id: "regenerate", label: s.actions.regenerate, description: d.hints.regenerate, icon: RotateCcw, onSelect: () => resume.mutate({ action: "regenerate" }) },
-            { id: "reject", label: s.actions.reject, description: d.hints.reject, icon: X, onSelect: () => resume.mutate({ action: "reject" }) },
-            { id: "delete", label: d.delete, description: d.hints.delete, icon: Trash2, onSelect: () => remove.mutate() },
-          ]}
-        />
-        <Button size="sm" variant="outline" onClick={() => setEditing(true)} disabled={busy}>
-          <Pencil aria-hidden />
-          {d.edit}
-        </Button>
-        <Button size="sm" onClick={() => resume.mutate({ action: "approve" })} disabled={busy}>
-          <Check aria-hidden />
-          {resume.isPending && resume.variables?.action === "approve" ? s.working.approve : s.actions.approve}
-        </Button>
-      </DecisionBar>
-    )
+      )}
+    </DecisionBar>
+  ) : view.waiting ? (
+    <DecisionBar>
+      <MoreChoices
+        disabled={busy}
+        items={[
+          { id: "regenerate", label: s.actions.regenerate, description: d.hints.regenerate, icon: RotateCcw, onSelect: () => resume.mutate({ action: "regenerate" }) },
+          { id: "set_aside", label: s.actions.set_aside, description: d.hints.setAside, icon: PauseCircle, onSelect: () => resume.mutate({ action: "set_aside" }) },
+          { id: "delete", label: d.delete, description: d.hints.delete, icon: Trash2, danger: true, onSelect: () => remove.mutate() },
+        ]}
+      />
+      <Button size="sm" variant="outline" onClick={() => setEditingOn(true)} disabled={busy}>
+        <Pencil aria-hidden />
+        {d.edit}
+      </Button>
+      <Button size="sm" onClick={() => resume.mutate({ action: "approve" })} disabled={busy}>
+        <Check aria-hidden />
+        {approving ? s.working.approve : s.actions.approve}
+      </Button>
+    </DecisionBar>
   ) : state === "push_failed" ? (
     <DecisionBar note={false}>
       <p className="line-clamp-2 min-w-0 flex-1 text-xs text-warn">{d.pushFailedLine}</p>
@@ -328,12 +375,21 @@ function StoryWorkspace({
         {push.isPending ? s.push.retrying : s.push.retry}
       </Button>
     </DecisionBar>
-  ) : state === "rejected" && deletable ? (
+  ) : state === "set_aside" && deletable ? (
+    // Set aside (ADR-127): kept, editable, taken back with « Reprendre »; « Supprimer » stays undoable.
     <DecisionBar note={false}>
-      <p className="line-clamp-2 min-w-0 flex-1 text-xs text-muted-foreground">{d.rejectedLine}</p>
-      <Button size="sm" variant="outline" onClick={() => remove.mutate()} disabled={busy}>
+      <p className="line-clamp-2 min-w-0 flex-1 text-xs text-muted-foreground">{d.setAsideLine}</p>
+      <Button size="sm" variant="ghost" className="text-destructive hover:text-destructive" onClick={() => remove.mutate()} disabled={busy}>
         <Trash2 aria-hidden />
         {remove.isPending ? d.deleting : d.delete}
+      </Button>
+      <Button size="sm" variant="outline" onClick={() => setEditingOn(true)} disabled={busy}>
+        <Pencil aria-hidden />
+        {d.edit}
+      </Button>
+      <Button size="sm" onClick={() => resume.mutate({ action: "take_back" })} disabled={busy}>
+        <Undo2 aria-hidden />
+        {resume.isPending && resume.variables?.action === "take_back" ? s.working.take_back : s.actions.take_back}
       </Button>
     </DecisionBar>
   ) : null;
@@ -356,6 +412,9 @@ function StoryWorkspace({
     </section>
   );
 }
+
+/** What « Enregistrer » and an edited approval send (lib/story-edit.ts `editBody`). */
+type EditSent = { story?: UserStory; points?: number };
 
 /** State · request · place in the plan · Plane's key once sent. */
 function MetaLine({ view, outcome, t }: { view: StoryView; outcome: StoryOutcome | null; t: Dictionary }) {
@@ -406,15 +465,20 @@ function ReneLine({ view, t }: { view: StoryView; t: Dictionary }) {
         {s.pane.draftedBy}
       </span>
       <AiChip by={view.generated_by} showRun />
+      {storyByPo(view) && <PoChip />}
       <span className="ml-auto">{s.pane.persona(view.story.persona_id)}</span>
     </div>
   );
 }
 
-/** The story as sentences (16/26, its labels in a narrow column), its criteria numbered, the short lists if any. */
-function StoryText({ story, t }: { story: UserStory; t: Dictionary }) {
+/**
+ * The story as sentences (16/26, its labels in a narrow column), its criteria numbered, the short lists if any. `rene`:
+ * René's last text while the PO's words stand: theirs then show on their band (`PoWords`), field by field.
+ */
+function StoryText({ story, rene, t }: { story: UserStory; rene: UserStory | null; t: Dictionary }) {
   const s = t.stories;
   const id = useId();
+  const words = (base: string | undefined, text: string) => (rene ? <PoWords base={base ?? ""} text={text} /> : text);
   return (
     <div className="flex flex-col gap-6" lang="fr">
       <dl className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-x-3 gap-y-1.5">
@@ -423,7 +487,7 @@ function StoryText({ story, t }: { story: UserStory; t: Dictionary }) {
             <dt className="pt-1 text-xs text-muted-foreground" lang={undefined}>
               {s.fields[part]}
             </dt>
-            <dd className="text-base leading-[26px]">{story[part]}</dd>
+            <dd className="text-base leading-[26px]">{words(rene?.[part], story[part])}</dd>
           </div>
         ))}
       </dl>
@@ -441,7 +505,7 @@ function StoryText({ story, t }: { story: UserStory; t: Dictionary }) {
                   <span className="text-xs leading-5 text-muted-foreground" lang={undefined}>
                     {s.fields[part]}
                   </span>
-                  <span>{c[part]}</span>
+                  <span>{words(rene ? criterionBase(rene, i, part) : undefined, c[part])}</span>
                 </div>
               ))}
             </li>
@@ -452,7 +516,7 @@ function StoryText({ story, t }: { story: UserStory; t: Dictionary }) {
         <ReviewSection key={field} id={`${id}-${field}`} title={s.fields[field]}>
           <ul className="flex list-disc flex-col gap-1 pl-5 text-sm">
             {story[field].map((item, i) => (
-              <li key={i}>{item}</li>
+              <li key={i}>{words(rene ? listItemBase(rene, field, i) : undefined, item)}</li>
             ))}
           </ul>
         </ReviewSection>
@@ -479,21 +543,54 @@ function Drafting({ view, t }: { view: StoryView; t: Dictionary }) {
   );
 }
 
-/** Today's fields, turned on by « Modifier »: each changed one marked « modifié ». */
+/**
+ * The edit mode (board 7, ADR-127 rule 5): every text in the marked edit, marked field by field against René's last
+ * words (`rene`, lib/story-edit.ts): his stay violet, the PO's land on their band, his removed ones struck while the
+ * field is open. A criterion or an item the PO adds is theirs whole. Then the points: the PO's beside René's estimate.
+ */
 function Editor({
+  rene,
   edits,
   edited,
   set,
-  mark,
+  points,
+  onPoints,
+  estimate,
+  onSubmit,
+  storyKey,
   t,
 }: {
+  rene: UserStory;
   edits: UserStory;
   edited: ReadonlySet<EditableField>;
   set: <K extends keyof UserStory>(field: K, value: UserStory[K]) => void;
-  mark: (field: EditableField) => string | null;
+  points: number | null;
+  onPoints: (points: number) => void;
+  /** René's estimate; null when there is none. */
+  estimate: number | null;
+  /** Enter in a one-line field, ⌘/Ctrl+Enter in a long one: « Enregistrer ». */
+  onSubmit: () => void;
+  storyKey: string;
   t: Dictionary;
 }) {
   const s = t.stories;
+  const m = t.changes.po.marked;
+  const pointsId = useId();
+  const describe = (counts: Parameters<typeof m.describe>[0]) => m.describe(counts, t.ai.label);
+  const marked = (label: string, base: string, value: string, onChange: (v: string) => void, multiline = true) => (
+    <MarkedEdit
+      lang="fr"
+      base={base}
+      value={value}
+      onChange={onChange}
+      onSubmit={onSubmit}
+      multiline={multiline}
+      label={s.edit.label(label, storyKey)}
+      words={m}
+      describe={describe}
+      className="text-sm leading-6"
+    />
+  );
   const setCriterion = (i: number, part: keyof Criterion, value: string) =>
     set(
       "acceptance_criteria",
@@ -502,30 +599,39 @@ function Editor({
   return (
     <div className="flex min-w-0 flex-col gap-5">
       {edited.size > 0 && <p className="rounded-md bg-warn-subtle px-2 py-1 text-xs text-warn">{s.decision.editedCritique}</p>}
-      <Field label={s.fields.title} edited={mark("title")}>
-        <Input value={edits.title} onChange={(e) => set("title", e.target.value)} lang="fr" />
+      <Field label={s.fields.title} edited={edited.has("title")} t={t}>
+        {marked(s.fields.title, textBase(rene, "title"), edits.title, (v) => set("title", v), false)}
       </Field>
       {STORY_PARTS.map((field) => (
-        <Field key={field} label={s.fields[field]} edited={mark(field)}>
-          <Textarea value={edits[field]} onChange={(e) => set(field, e.target.value)} lang="fr" className="min-h-14" />
+        <Field key={field} label={s.fields[field]} edited={edited.has(field)} t={t}>
+          {marked(s.fields[field], textBase(rene, field), edits[field], (v) => set(field, v))}
         </Field>
       ))}
 
       <div className="flex flex-col gap-2">
-        <h4 className="flex flex-wrap items-baseline gap-2 text-sm font-medium">
+        <h4 className="flex flex-wrap items-baseline gap-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">
           {s.fields.criteria}
-          <span className="text-xs font-normal text-muted-foreground">{s.criteriaBounds(MIN_CRITERIA, MAX_CRITERIA)}</span>
-          {mark("acceptance_criteria") && <EditedMark text={s.fieldEdited} />}
+          <span className="font-normal tracking-normal normal-case">{s.criteriaBounds(MIN_CRITERIA, MAX_CRITERIA)}</span>
+          {edited.has("acceptance_criteria") && <EditedMark text={s.fieldEdited} />}
         </h4>
         <ol className="flex flex-col gap-3">
           {edits.acceptance_criteria.map((c, i) => (
-            <li key={i} className="flex flex-col gap-2 rounded-lg border p-3">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-muted-foreground">{s.criterion(i + 1)}</span>
+            <li key={i} className="grid grid-cols-[1.25rem_minmax(0,1fr)] gap-x-2">
+              <span className="pt-1.5 font-mono text-xs text-muted-foreground tabular-nums">{i + 1}</span>
+              <div className="flex min-w-0 flex-col gap-1.5">
+                {CRITERION_PARTS.map((part) => (
+                  <div key={part} className="grid grid-cols-[5.5rem_minmax(0,1fr)] items-start gap-x-2">
+                    <span className="pt-1.5 text-xs text-muted-foreground">{s.fields[part]}</span>
+                    {marked(`${s.criterion(i + 1)}, ${s.fields[part]}`, criterionBase(rene, i, part), c[part], (v) =>
+                      setCriterion(i, part, v),
+                    )}
+                  </div>
+                ))}
                 {edits.acceptance_criteria.length > MIN_CRITERIA && (
                   <Button
                     variant="ghost"
                     size="xs"
+                    className="self-end"
                     onClick={() => set("acceptance_criteria", edits.acceptance_criteria.filter((_, j) => j !== i))}
                   >
                     <X />
@@ -533,18 +639,13 @@ function Editor({
                   </Button>
                 )}
               </div>
-              {CRITERION_PARTS.map((part) => (
-                <Field key={part} label={s.fields[part]}>
-                  <Textarea value={c[part]} onChange={(e) => setCriterion(i, part, e.target.value)} lang="fr" className="min-h-10" />
-                </Field>
-              ))}
             </li>
           ))}
         </ol>
         {edits.acceptance_criteria.length < MAX_CRITERIA && (
           <div>
             <Button
-              variant="outline"
+              variant="ghost"
               size="sm"
               onClick={() => set("acceptance_criteria", [...edits.acceptance_criteria, { given: "", when: "", then: "" }])}
             >
@@ -555,8 +656,51 @@ function Editor({
         )}
       </div>
 
+      {/* The points: the PO's on the estimate's scale, René's beside them (board 7). */}
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <label htmlFor={pointsId} className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+          {s.edit.points}
+        </label>
+        <select
+          id={pointsId}
+          value={points ?? ""}
+          onChange={(e) => onPoints(Number(e.target.value))}
+          aria-label={s.edit.pointsLabel}
+          className={cn(
+            "h-8 rounded-md bg-muted px-2 font-mono tabular-nums ring-1 ring-input outline-none ring-inset focus-visible:ring-po-line",
+            points !== null && points !== estimate && "bg-po-subtle ring-po-line",
+          )}
+        >
+          {points === null && <option value="">—</option>}
+          {POINT_SCALE.map((n) => (
+            <option key={n} value={n}>
+              {n}
+            </option>
+          ))}
+        </select>
+        <span className="text-xs text-muted-foreground">
+          {estimate === null ? (
+            s.edit.pointsNone
+          ) : (
+            <>
+              <span className="text-ai">{s.edit.pointsByRene(estimate)}</span>
+              {points !== null && points !== estimate && ` · ${s.edit.pointsRedo}`}
+            </>
+          )}
+        </span>
+      </div>
+
       {LIST_FIELDS.map((field) => (
-        <ListEditor key={field} label={s.fields[field]} edited={mark(field)} items={edits[field]} onChange={(items) => set(field, items)} t={t} />
+        <ListEditor
+          key={field}
+          label={s.fields[field]}
+          edited={edited.has(field)}
+          items={edits[field]}
+          base={(i) => listItemBase(rene, field, i)}
+          marked={marked}
+          onChange={(items) => set(field, items)}
+          t={t}
+        />
       ))}
       <p className="text-xs text-muted-foreground">{s.readOnly}</p>
     </div>
@@ -565,12 +709,12 @@ function Editor({
 
 /**
  * What happened to a decided story: the send failed (the decision bar offers « Réessayer l'envoi »), it is in Plane (its
- * key and page, or Plane cannot be read now), or it was rejected. Nothing while it waits.
+ * key and page, or Plane cannot be read now), or it was set aside. Nothing while it waits.
  */
 function Outcome({ view, outcome, t }: { view: StoryView; outcome: StoryOutcome | null; t: Dictionary }) {
   const s = t.stories;
   if (view.waiting || view.status === "draft") return null;
-  if (view.status === "rejected") return <p className="text-sm text-muted-foreground">{s.rejected}</p>;
+  if (view.status === "set_aside") return <p className="text-sm text-muted-foreground">{s.setAside}</p>;
   const pushError = outcome?.push_error ?? view.push_error;
   if (view.status === "approved" && pushError) {
     return (
@@ -626,15 +770,15 @@ function EditedMark({ text }: { text: string }) {
   return <span className="rounded bg-warn-subtle px-1 text-[10px] font-medium text-warn">{text}</span>;
 }
 
-function Field({ label, edited = null, children }: { label: string; edited?: string | null; children: ReactNode }) {
+function Field({ label, edited, t, children }: { label: string; edited: boolean; t: Dictionary; children: ReactNode }) {
   return (
-    <label className="flex flex-col gap-1 text-sm">
-      <span className="flex items-center gap-2 text-muted-foreground">
+    <div className="flex flex-col gap-1 text-sm">
+      <span className="flex items-center gap-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">
         {label}
-        {edited && <EditedMark text={edited} />}
+        {edited && <EditedMark text={t.stories.fieldEdited} />}
       </span>
       {children}
-    </label>
+    </div>
   );
 }
 
@@ -642,31 +786,33 @@ function ListEditor({
   label,
   edited,
   items,
+  base,
+  marked,
   onChange,
   t,
 }: {
   label: string;
-  edited: string | null;
+  edited: boolean;
   items: string[];
+  /** René's words for the item at a place ("" for one the PO added). */
+  base: (index: number) => string;
+  marked: (label: string, base: string, value: string, onChange: (v: string) => void) => ReactNode;
   onChange: (items: string[]) => void;
   t: Dictionary;
 }) {
   const s = t.stories;
   return (
     <div className="flex flex-col gap-2">
-      <h4 className="flex items-center gap-2 text-sm font-medium">
+      <h4 className="flex items-center gap-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">
         {label}
-        {edited && <EditedMark text={edited} />}
+        {edited && <EditedMark text={s.fieldEdited} />}
       </h4>
       {items.length === 0 && <p className="text-sm text-muted-foreground">{s.none}</p>}
       {items.map((item, i) => (
         <div key={i} className="flex items-start gap-1">
-          <Textarea
-            value={item}
-            onChange={(e) => onChange(items.map((x, j) => (j === i ? e.target.value : x)))}
-            className="min-h-10"
-            lang="fr"
-          />
+          <div className="min-w-0 flex-1">
+            {marked(`${label} ${i + 1}`, base(i), item, (v) => onChange(items.map((x, j) => (j === i ? v : x))))}
+          </div>
           <Button variant="ghost" size="icon-sm" aria-label={s.remove} onClick={() => onChange(items.filter((_, j) => j !== i))}>
             <X />
           </Button>
@@ -674,7 +820,7 @@ function ListEditor({
       ))}
       {items.length < MAX_LIST && (
         <div>
-          <Button variant="outline" size="xs" onClick={() => onChange([...items, ""])}>
+          <Button variant="ghost" size="xs" onClick={() => onChange([...items, ""])}>
             <Plus />
             {s.add}
           </Button>

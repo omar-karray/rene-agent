@@ -82,16 +82,16 @@ def test_an_edit_that_changes_nothing_is_refused() -> None:
     assert "rien à proposer" in said
 
 
-# ── Reject and delete ───────────────────────────────────────────────────────────────────────────────────
-def test_a_reject_card_on_a_waiting_story() -> None:
+# ── Set aside (ADR-127, the tool keeps its name) and delete ─────────────────────────────────────────────
+def test_a_set_aside_card_on_a_waiting_story() -> None:
     proposal = run("propose_story_reject", {"story": "US-7"}, story_env()).story_proposal
     assert proposal is not None
-    assert proposal["kind"] == "reject"
-    assert proposal["line"] == "En attente de votre décision : rejeter la story US-7."
+    assert proposal["kind"] == "set_aside"
+    assert proposal["line"] == "En attente de votre décision : laisser la story US-7 de côté."
 
 
-@pytest.mark.parametrize("status", ["draft", "rejected"])
-def test_a_delete_card_on_a_draft_or_a_rejected_story(status: str) -> None:
+@pytest.mark.parametrize("status", ["draft", "set_aside"])
+def test_a_delete_card_on_a_draft_or_a_set_aside_story(status: str) -> None:
     drafts = drafts_with(status=status, waiting=status == "draft")
     result = run("propose_story_delete", {"story": "US-7"}, story_env(drafts))
     assert result.story_proposal is not None and result.story_proposal["kind"] == "delete"
@@ -113,10 +113,10 @@ def test_an_approved_story_whose_send_is_to_retry_is_refused(tool: str) -> None:
     assert "son envoi dans Plane est à reprendre" in said
 
 
-def test_a_rejected_story_no_longer_waits_for_an_edit() -> None:
-    drafts = drafts_with(status="rejected", waiting=False)
+def test_a_set_aside_story_no_longer_waits_for_an_edit_card() -> None:
+    drafts = drafts_with(status="set_aside", waiting=False)
     said = refusal("propose_story_edit", {"story": "US-7", "titre": NEW_TITLE}, story_env(drafts))
-    assert said == "US-7 n'attend plus de décision (rejetée) : rien à proposer"
+    assert said == "US-7 n'attend plus de décision (de côté) : rien à proposer"
 
 
 def test_a_story_that_is_gone_is_refused() -> None:

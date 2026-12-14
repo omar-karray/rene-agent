@@ -104,7 +104,7 @@ def test_the_stories_store_lists_and_counts_stories_only() -> None:
     session = Recording()
     asyncio.run(stories(session).list_stories())
     asyncio.run(stories(session).list_stories("draft", request_id=3))
-    asyncio.run(stories(session).rejected_request_ids())
+    asyncio.run(stories(session).set_aside_request_ids())
     assert len(session.statements) == 3
     assert all(STORY_ONLY in s for s in session.statements)
 
@@ -130,7 +130,7 @@ def test_the_home_counts_stories_only() -> None:
     last = asyncio.run(SqlHomeReader(session).last_runs())  # type: ignore[arg-type]
     [counted] = [s for s in session.statements if "story.status" in s]
     assert STORY_ONLY in counted and "story.deleted_at IS NULL" in counted
-    assert last.stories == {"draft": 0, "approved": 0, "pushed": 0, "rejected": 0}
+    assert last.stories == {"draft": 0, "approved": 0, "pushed": 0, "set_aside": 0}
 
 
 def test_a_us_key_never_resolves_to_a_sheet() -> None:

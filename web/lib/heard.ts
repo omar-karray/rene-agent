@@ -21,7 +21,9 @@ export const HEARD_TYPES = [
   "change.undone",
   "proposal.decided",
   "story.drafted",
-  "story.rejected",
+  "story.rejected", // before migration 0038: still read, its old line
+  "story.set_aside",
+  "story.taken_back",
   "story.pushed",
   "story.push_failed",
   "story.edited",
@@ -31,6 +33,10 @@ export const HEARD_TYPES = [
 export type HeardType = (typeof HEARD_TYPES)[number];
 /** A bug request a run made S1, and the report that tipped it, by key (« REQ-34 », « FB-29 »). */
 export type S1Alarm = { request: string; feedback: string };
+
+/** A story edit's changed parts, as the API codes them (`api/app/stories/written_by.py` `StoryField`). */
+export const EDITED_PARTS = ["title", "description", "criteria", "points"] as const;
+export type EditedPart = (typeof EDITED_PARTS)[number];
 
 /** The card outcomes the stream tells (an applied card is told by its change, a done one by the page's change). */
 export type HeardDecision = "rejected" | "stale";
@@ -60,6 +66,10 @@ export type Heard = {
   proposalId?: number;
   /** A run's end (`run.finished`): the bug requests it made S1; absent on every other event. */
   alarms?: readonly S1Alarm[];
+  /** A story edit (`story.edited`): the parts the PO changed (« Noté : vous avez changé le titre de US-32. »). */
+  fields?: readonly EditedPart[];
+  /** A story drafted again (`story.drafted`, the PO's « Régénérer »): « J'ai réécrit US-32… ». */
+  again?: boolean;
   at: string;
 };
 
@@ -107,12 +117,11 @@ export function afterEntryOf(raw: unknown): AfterEntry | null {
 /** The stream's `Heard` (snake case, as `api/app/activity/heard.py` sends it) → the web's; malformed → null. */
 export function heardOf(raw: unknown): Heard | null {
   if (typeof raw !== "object" || raw === null) return null;
-  const { id, type, refs, operation, status, proposed, plane_ref, kind, priority, detail, proposal_id, alarms, at } = raw as Record<
-    string,
-    unknown
-  >;
+  const { id, type, refs, operation, status, proposed, plane_ref, kind, priority, detail, proposal_id, alarms, fields, again, at } =
+    raw as Record<string, unknown>;
   if (typeof id !== "number" || !isType(type) || !Array.isArray(refs)) return null;
   const raised = alarmsOf(alarms);
+  const parts = Array.isArray(fields) ? fields.filter((f): f is EditedPart => (EDITED_PARTS as readonly unknown[]).includes(f)) : [];
   if (type === "run.finished" && raised.length === 0) return null; // a run's end is heard for its alarms only
   return {
     id,
@@ -127,6 +136,8 @@ export function heardOf(raw: unknown): Heard | null {
     detail: detailOf(detail),
     ...(typeof proposal_id === "number" && Number.isInteger(proposal_id) ? { proposalId: proposal_id } : {}),
     ...(raised.length > 0 ? { alarms: raised } : {}),
+    ...(parts.length > 0 ? { fields: parts } : {}),
+    ...(again === true ? { again: true } : {}),
     at: typeof at === "string" ? at : "",
   };
 }

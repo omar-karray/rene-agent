@@ -27,8 +27,8 @@ LAST_VISIT = timedelta(days=7)  # the last visit is fixed (owner, 2026-12-04): n
 TOP_ACCOUNTS = 5
 WATCHED: frozenset[Severity] = frozenset({"S1", "S2"})  # as Insights' « À regarder »
 
-StoryStatus = Literal["draft", "approved", "pushed", "rejected"]
-STORY_STATUSES: tuple[StoryStatus, ...] = ("draft", "approved", "pushed", "rejected")
+StoryStatus = Literal["draft", "approved", "pushed", "set_aside"]
+STORY_STATUSES: tuple[StoryStatus, ...] = ("draft", "approved", "pushed", "set_aside")
 
 
 def last_visit(at: datetime) -> datetime:

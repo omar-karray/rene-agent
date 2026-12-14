@@ -145,6 +145,7 @@ const SHEET_EVENTS = [
   "story.drafted",
   "story.pushed",
   "story.rejected",
+  "story.set_aside", // the sheet's « Rejeter » since migration 0038 (its status is the stories' set_aside)
   "story.edited",
   "story.deleted",
   "story.restored",
@@ -168,6 +169,7 @@ export function bugHeardLine(h: SheetEvent, w: BugWords): string {
     case "story.pushed":
       return sentLine(w, request, h.planeRef, h.priority);
     case "story.rejected":
+    case "story.set_aside":
       return w.rejected(request);
     case "story.edited":
       return w.edited(request);

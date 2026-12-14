@@ -64,7 +64,7 @@ export const REVIEW_STATES = [
   "sent",
   "fixed",
   "reopened",
-  "rejected",
+  "set_aside",
 ] as const;
 export type ReviewState = (typeof REVIEW_STATES)[number];
 
@@ -81,15 +81,15 @@ export function stateOf(item: {
 }): ReviewState {
   if (item.waiting) return "waiting";
   if (item.status === "draft") return "drafting";
-  if (item.status === "rejected") return "rejected";
+  if (item.status === "set_aside") return "set_aside";
   if (item.status === "approved") return item.push_error ? "push_failed" : "approved";
   if (item.life?.stage === "fixed") return "fixed";
   if (item.life?.stage === "reopened") return "reopened";
   return "sent";
 }
 
-/** The views, one question each: what waits for me (« Pour vous »), what went to Plane, what I rejected, everything. */
-export const STORY_VIEWS = ["forYou", "sent", "rejected", "all"] as const;
+/** The views, one question each: what waits for me (« Pour vous »), what went to Plane, what I set aside, everything. */
+export const STORY_VIEWS = ["forYou", "sent", "set_aside", "all"] as const;
 export type ListView = (typeof STORY_VIEWS)[number];
 
 const VIEW_OF: Record<ReviewState, Exclude<ListView, "all">> = {
@@ -100,7 +100,7 @@ const VIEW_OF: Record<ReviewState, Exclude<ListView, "all">> = {
   sent: "sent",
   fixed: "sent",
   reopened: "sent",
-  rejected: "rejected",
+  set_aside: "set_aside",
 };
 
 /** The view an item falls in (besides « Toutes »). */
@@ -114,7 +114,7 @@ export function inView(items: readonly ReviewItem[], view: ListView): ReviewItem
 
 /** Each view's count, by code, on the rows the API gave. */
 export function viewCounts(items: readonly ReviewItem[]): Record<ListView, number> {
-  const counts: Record<ListView, number> = { forYou: 0, sent: 0, rejected: 0, all: items.length };
+  const counts: Record<ListView, number> = { forYou: 0, sent: 0, set_aside: 0, all: items.length };
   for (const item of items) counts[viewOf(item)] += 1;
   return counts;
 }
@@ -148,7 +148,7 @@ export function landingView(items: readonly ReviewItem[]): ListView {
 
 // ── B · the board, one column per state ─────────────────────────────────────────────────────────────
 
-export const BOARD_COLUMNS = ["waiting", "resend", "sent", "rejected"] as const;
+export const BOARD_COLUMNS = ["waiting", "resend", "sent", "set_aside"] as const;
 export type BoardColumn = (typeof BOARD_COLUMNS)[number];
 
 /** An item's column: a draft René writes now waits with the others, a fixed or reopened bug stays with the sent. */
@@ -156,12 +156,12 @@ export function boardColumn(item: ReviewItem): BoardColumn {
   const state = reviewState(item);
   if (state === "drafting" || state === "waiting") return "waiting";
   if (state === "push_failed") return "resend";
-  if (state === "rejected") return "rejected";
+  if (state === "set_aside") return "set_aside";
   return "sent";
 }
 
 export function boardColumns(items: readonly ReviewItem[]): Record<BoardColumn, ReviewItem[]> {
-  const columns: Record<BoardColumn, ReviewItem[]> = { waiting: [], resend: [], sent: [], rejected: [] };
+  const columns: Record<BoardColumn, ReviewItem[]> = { waiting: [], resend: [], sent: [], set_aside: [] };
   for (const item of items) columns[boardColumn(item)].push(item);
   return columns;
 }

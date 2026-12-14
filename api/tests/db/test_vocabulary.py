@@ -109,6 +109,8 @@ def test_rev2_adds_the_activity_kinds_rene_hears() -> None:
         "story.deleted",
         "story.push_failed",
         "story.restored",  # layer 2
+        "story.set_aside",  # ADR-127 (0038): « Laisser de côté » and « Reprendre »
+        "story.taken_back",
     }
 
 

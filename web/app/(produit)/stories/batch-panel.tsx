@@ -50,7 +50,7 @@ export type Batch = {
   /** The strip shows: a batch runs, or one this visit saw running has ended and the PO has not hidden it. */
   shown: boolean;
   lost: boolean;
-  start: (n: number, includeRejected: boolean) => void;
+  start: (n: number, includeSetAside: boolean) => void;
   starting: boolean;
   startError: Error | null;
   dismiss: () => void;
@@ -71,8 +71,8 @@ export function useBatch(): Batch {
     refetchInterval: (query) => (batchRunning(query.state.data) ? POLL_MS : false),
   });
   const start = useMutation({
-    mutationFn: ({ n, includeRejected }: { n: number; includeRejected: boolean }) =>
-      api.startBatch({ n, include_rejected: includeRejected }),
+    mutationFn: ({ n, includeSetAside }: { n: number; includeSetAside: boolean }) =>
+      api.startBatch({ n, include_set_aside: includeSetAside }),
     onSuccess: ({ run_id }) => setStarted(run_id),
   });
 
@@ -95,7 +95,7 @@ export function useBatch(): Batch {
     running,
     shown: report.data !== undefined && (running || ((started === runId || sawRunning === runId) && dismissed !== runId)),
     lost: report.isError,
-    start: (n, includeRejected) => start.mutate({ n, includeRejected }),
+    start: (n, includeSetAside) => start.mutate({ n, includeSetAside }),
     starting: start.isPending,
     startError: start.error,
     dismiss: () => setDismissed(runId),
@@ -108,7 +108,7 @@ export function BatchButton({ batch }: { batch: Batch }) {
   const b = t.stories.batch;
   const [open, setOpen] = useState(false);
   const [n, setN] = useState(String(BATCH_DEFAULT));
-  const [includeRejected, setIncludeRejected] = useState(false);
+  const [includeSetAside, setIncludeSetAside] = useState(false);
   const count = Number(n);
   const valid = Number.isInteger(count) && count >= 1 && count <= BATCH_MAX;
   const busy = batch.running || batch.starting;
@@ -140,12 +140,12 @@ export function BatchButton({ batch }: { batch: Batch }) {
         <label className="flex items-start gap-2 text-sm">
           <input
             type="checkbox"
-            checked={includeRejected}
-            onChange={(e) => setIncludeRejected(e.target.checked)}
+            checked={includeSetAside}
+            onChange={(e) => setIncludeSetAside(e.target.checked)}
             disabled={busy}
             className="mt-0.5 size-4 shrink-0 accent-foreground"
           />
-          <span className="text-muted-foreground">{b.includeRejected}</span>
+          <span className="text-muted-foreground">{b.includeSetAside}</span>
         </label>
         {batch.startError && <ErrorNote error={batch.startError} byStatus={{ 409: b.conflict }} tone="warn" />}
         <Button
@@ -153,7 +153,7 @@ export function BatchButton({ batch }: { batch: Batch }) {
           className="self-end"
           disabled={!valid || busy}
           onClick={() => {
-            batch.start(count, includeRejected);
+            batch.start(count, includeSetAside);
             setOpen(false);
           }}
         >

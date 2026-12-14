@@ -58,7 +58,7 @@ export const STORY_TONE: Record<StoryState, StoryTone> = {
   approved: "neutral",
   pushed: "neutral",
   draft: "muted",
-  rejected: "muted",
+  set_aside: "muted",
   deleted: "muted", // never listed (a deleted story leaves every list), named for the type
 };
 
