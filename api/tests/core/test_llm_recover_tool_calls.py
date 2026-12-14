@@ -150,7 +150,8 @@ def test_a_message_with_calls_already_or_with_plain_text_is_left_as_it_was() -> 
 def test_gemma_4_on_the_self_hosted_server_is_given_the_quirk() -> None:
     assert known_quirks("google/gemma-4-26b-a4b-qat", "self_hosted") == ("recover_tool_calls",)
     assert known_quirks("google/gemma-4-26b-a4b-qat", "third_party") == ()
-    assert known_quirks("gemma-4-26b-a4b-it", "third_party") == ()  # Google AI Studio: strip_thought, by hand
+    # Google AI Studio's Gemma: its <thought> text removed, no thinking switch sent (not this quirk)
+    assert known_quirks("gemma-4-26b-a4b-it", "third_party") == ("strip_thought", "no_thinking_switch")
     assert known_quirks("mistralai/magistral-small", "self_hosted") == ()
 
 
