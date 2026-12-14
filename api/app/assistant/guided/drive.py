@@ -26,20 +26,28 @@ nothing. The chat adds what its words need, said back to the PO rather than igno
 
 A pause for breath (`quiet`: a step passed a few feedback with nothing to propose) is resumed at once, as the
 panel does, a few times at most per message: one message of the PO's never waits on a long queue.
+
+**The two-step analysis** (ADR-127). On a step's card (`GuidedView.stage`), the same words answer it: « oui »
+or « Valider » validates the step, « Plus tard » (or « Passer ») keeps its needs for later, « Réanalyser »,
+« Arrêter »; « Sortir le retour de l'analyse » and a need's route come from the card's buttons. A typed
+« non » moves nothing: René asks what to change (`stage_word`). Between two feedback (`between`), « Retour
+suivant » resumes. A `note` moves nothing either: the PO changed a need from the card or the panel (applied
+already, through `/changes`), and code tells it back from the change log (`Driven.noted`).
 """
 
-from typing import Literal
+from typing import Literal, cast
 
 from pydantic import BaseModel, ConfigDict
 
 from app.analysis.guided.decisions import NeedEditRefused
-from app.analysis.guided.graph import GuidedDecision
+from app.analysis.guided.graph import Action, GuidedDecision, StageAction, StageAnswer
 from app.analysis.guided.queue import Scope
+from app.analysis.guided.routing import RouteRefused
 from app.analysis.guided.session import Busy, GuidedView
 from app.assistant.guided.moves import Ask, Asked, Move, Step
 from app.assistant.guided.port import GuidedSession
 from app.changes.ops.base import ChoiceRefused, EditRefused
-from app.changes.service import ProposalNotFound
+from app.changes.service import ChangeView, ProposalNotFound
 from app.domain.changes import TitleRefused
 from app.runtime.guided.steps import BusyWhat
 
@@ -66,7 +74,24 @@ Refusal = Literal[
     "not_found",
     "hors_analyse",
     "statement",
+    # the two-step analysis (ADR-127): a typed « non » on a step's card (René asks what to change), a route
+    # for a need not on the card, a note of no change of this feedback's
+    "stage_word",
+    "route",
+    "no_change",
 ]
+# A move on a step's card, as the step's own answer (typed words included).
+STAGE_ANSWERS: dict[Move, StageAction] = {
+    "apply": "validate",
+    "validate": "validate",
+    "later": "later",
+    "skip": "later",
+    "reread": "reread",
+    "exclude": "exclude",
+    "excluded": "exclude",
+    "route": "route",
+    "stop": "stop",
+}
 
 
 class Driven(BaseModel):
@@ -90,6 +115,8 @@ class Driven(BaseModel):
     asked: Asked | None = None
     analysed: list[int] = []
     scope: Scope | None = None  # a start on a scope: the one the PO chose, or the only kind waiting
+    noted: ChangeView | None = None  # a `note`: the PO's change to a need, as the log keeps it
+    n: int | None = None  # a `note`: the need's number, as the card shows it
 
 
 async def drive(
@@ -104,6 +131,8 @@ async def drive(
         return Driven(move=step.move, before=before, view=before, queued=step.first)
     if step.move == "dismiss":  # « Non » to René's question: nothing moves, the question is closed
         return Driven(move=step.move, before=before, view=before)
+    if step.move == "note":
+        return await _noted(port, step, before)
     try:
         if step.move == "open" and before.status not in ("waiting", "paused", "crashed"):
             return await _started(port, step, before)
@@ -121,6 +150,8 @@ async def drive(
         return Driven(move=step.move, before=before, view=before, refused="title", detail="not_editable")
     except NeedEditRefused as e:
         return Driven(move=step.move, before=before, view=before, refused="statement", detail=str(e))
+    except RouteRefused as e:
+        return Driven(move=step.move, before=before, view=before, refused="route", detail=str(e))
     except ChoiceRefused:  # a « oui » on a card that needs « plus tard » or « sans suite »: asked
         aside = Asked(kind="ask_aside", proposal_id=before.proposal_id)
         return Driven(move=step.move, before=before, view=before, asked=aside)
@@ -197,16 +228,25 @@ async def _moved(
         return before, None
     if step.move == "dismiss":  # handled before: nothing moves
         return before, None
-    if step.move == "resume":
+    between = before.pause is not None and before.pause.reason == "between"
+    if step.move == "resume" or (step.move == "skip" and between):  # « Retour suivant » after the end line
         return (await port.resume(named), None) if stopped else (before, "not_paused")
+    if step.move == "stop" and between:  # « Arrêter là »: the session stays where it is, between two feedback
+        return before, None
+    if before.status == "waiting" and before.stage is not None:
+        return await _stage_moved(port, step, before, named)
+    if step.feedback_id is not None:  # a step's card that is no longer on screen
+        return before, "not_on_screen"
     if before.status != "waiting" or before.proposal_id is None:
         return before, "nothing_waiting"
+    if step.move not in DECISIONS:  # a step's move with no step's card on screen
+        return before, "not_on_screen"
     answered = shown if step.proposal_id is None else step.proposal_id
     if answered != before.proposal_id:
         return before, "not_on_screen"
     decision = GuidedDecision(
         proposal_id=answered,
-        action=step.move,
+        action=cast(Action, step.move),
         title=step.title,
         statement=step.statement,
         kind=step.kind,
@@ -214,6 +254,37 @@ async def _moved(
         next=named,
     )
     return await port.decide(decision), None
+
+
+async def _stage_moved(
+    port: GuidedSession, step: Step, before: GuidedView, named: int | None
+) -> tuple[GuidedView, Refusal | None]:
+    """A move on a step's card: a button must name the card on screen (its feedback and its step); a typed
+    word answers the card on screen; a typed « non » moves nothing (`stage_word`)."""
+    assert before.stage is not None and before.feedback_id is not None  # routed here on a step's card
+    if step.feedback_id is not None and (step.feedback_id, step.stage) != (before.feedback_id, before.stage):
+        return before, "not_on_screen"
+    if step.proposal_id is not None:  # a proposal's button, from a card of the one-proposal path
+        return before, "not_on_screen"
+    action = STAGE_ANSWERS.get(step.move)
+    if action is None or (action == "exclude" and before.stage != "needs"):
+        return before, "stage_word"
+    if action == "reread" and before.stage != "needs":
+        return before, "stage_word"
+    answer = StageAnswer(
+        feedback_id=before.feedback_id, stage=before.stage, action=action, route=step.route, next=named
+    )
+    return await port.decide(answer), None
+
+
+async def _noted(port: GuidedSession, step: Step, before: GuidedView) -> Driven:
+    """A change the PO made to a need (the card's one-click answers, the panel's edits), told back: the
+    log's entry, if it is one of a need's; nothing moves."""
+    assert step.change_id is not None  # a note names its change
+    change = await port.change(step.change_id)
+    if change is None or change.detail.need is None:
+        return Driven(move=step.move, before=before, view=before, refused="no_change")
+    return Driven(move=step.move, before=before, view=before, noted=change, n=step.n)
 
 
 async def _through_quiet(port: GuidedSession, view: GuidedView) -> GuidedView:

@@ -374,3 +374,15 @@ def test_the_set_aside_migration_downgrades_to_rejected(monkeypatch: pytest.Monk
     assert "CHECK (status IN ('draft', 'approved', 'pushed', 'rejected'))" in down
     assert "CHECK (deleted_at IS NULL OR status IN ('draft', 'rejected'))" in down
     assert "'story.taken_back'" not in down.split("ck_activity_event_type CHECK")[-1]
+
+
+def test_the_po_s_verdict_on_a_need_is_an_operation(offline_sql: str) -> None:
+    """0039 (ADR-127): `judge_need` checked in on both change tables; it fits the columns as they are (12
+    characters, `create_theme`'s width since 0028)."""
+    upgrade = offline_sql[offline_sql.index("Running upgrade 0038 -> 0039") :]
+    upgrade = upgrade[: upgrade.index("UPDATE alembic_version")]
+    for table in ("change_log", "change_proposal"):
+        assert f"ALTER TABLE {table} DROP CONSTRAINT ck_{table}_operation" in upgrade
+        assert f"CONSTRAINT ck_{table}_operation CHECK (operation IN (" in upgrade
+    assert "'reclassify', 'judge_need')" in upgrade
+    assert "ALTER COLUMN" not in upgrade and len("judge_need") <= len("create_theme")

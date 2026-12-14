@@ -472,7 +472,7 @@ class MemoryRequestStore:
         return next(r for r in self.rows if r.id == request_id)
 
     async def open_needs(
-        self, ids: Collection[int] = (), *, feedback_ids: Collection[int] = ()
+        self, ids: Collection[int] = (), *, feedback_ids: Collection[int] = (), include_later: bool = False
     ) -> list[OpenNeed]:
         return sorted(
             (
@@ -481,7 +481,7 @@ class MemoryRequestStore:
                 if n.request_id is None
                 and n.id not in self.unrequestable
                 and n.id not in self.excluded
-                and n.id not in self.later
+                and (include_later or n.id not in self.later)
                 and (not ids or n.id in set(ids))
                 and (not feedback_ids or n.feedback_id in set(feedback_ids))
             ),

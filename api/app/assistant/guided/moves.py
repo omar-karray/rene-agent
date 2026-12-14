@@ -9,7 +9,11 @@ A message is a step of the session, run by code with no model call, when it is:
   `read_intent` rather than here: that one is the model's read, not code's;
 - a button of the chat's guided entries, sent with the message (`GuidedButton`): the card's Valider,
   Modifier, Plus tard, Sans suite, Modifier le besoin, Réanalyser for the proposal that card shows (Ignorer on
-  a card parked before rev 2); « Passer », « Arrêter », « Reprendre »;
+  a card parked before rev 2); « Passer », « Arrêter », « Reprendre »; on the two-step analysis's cards
+  (ADR-127), « Valider les besoins », a need's route, « Valider les n », « Plus tard », « Réanalyser »,
+  « Sortir le retour de l'analyse » for the feedback and the step that card shows; and `note`, a change the
+  PO made to a need from the card or the panel (applied already through `/changes`), told back by code
+  (« Noté : vous avez reformulé le besoin 2. »);
 - inside the skill, a whole message that is a typed decision (`domain.changes.typed_decision`: « oui »
   applies, « non » ignores, as for René's own proposals) or one of the session's words (`SESSION_WORDS`).
   « Arrêter » ends the skill (rev 2 L6.3, `graph/guide.end_event`): a typed « reprendre »
@@ -25,8 +29,9 @@ from typing import Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from app.analysis.guided.graph import Action
+from app.analysis.guided.graph import Action, Stage
 from app.analysis.guided.queue import Scope
+from app.analysis.guided.routing import RouteChoice
 from app.assistant.refs import ObjectRef
 from app.domain.changes import typed_decision, typed_words
 from app.domain.keys import find_keys
@@ -56,7 +61,14 @@ Move = Literal[
     "excluded",
     "edit_need",
     "dismiss",
+    # the two-step analysis (ADR-127): « Valider » a step, a need's route, « Sortir le retour de
+    # l'analyse »; `note`: a change the PO made to a need, told back
+    "validate",
+    "route",
+    "exclude",
+    "note",
 ]
+STAGE_MOVES: frozenset[Move] = frozenset({"validate", "route", "exclude"})
 SessionWord = Literal["skip", "reread", "stop", "resume", "later", "excluded"]
 
 # The whole message, folded as a typed decision is (`typed_words`), must be one of these; English twins for
@@ -64,7 +76,7 @@ SessionWord = Literal["skip", "reread", "stop", "resume", "later", "excluded"]
 SESSION_WORDS: dict[str, SessionWord] = {
     **dict.fromkeys(("passer", "passe", "passe ce retour", "retour suivant", "skip"), "skip"),
     **dict.fromkeys(("reanalyser", "reanalyse", "relire", "relis ce retour", "reanalyze"), "reread"),
-    **dict.fromkeys(("arreter", "arrete", "stop", "pause", "on s arrete la"), "stop"),
+    **dict.fromkeys(("arreter", "arrete", "arreter la", "stop", "pause", "on s arrete la"), "stop"),
     **dict.fromkeys(("reprendre", "reprends", "continuer", "continue", "on reprend", "resume"), "resume"),
     # rev 2 layer 4a: the answer to « Souhaitez-vous le garder pour plus tard, ou le classer sans suite ? »
     **dict.fromkeys(("plus tard", "pour plus tard", "garde le pour plus tard", "later"), "later"),
@@ -115,8 +127,15 @@ class GuidedButton(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    action: Literal[Action, "resume", "open", "dismiss"]
+    action: Literal[Action, "resume", "open", "dismiss", "validate", "route", "exclude", "note"]
     proposal_id: int | None = None
+    # the two-step analysis (ADR-127): the card's feedback and step, in place of a proposal; a need's route;
+    # the change a `note` tells, and the need's number as the card shows it
+    feedback_id: int | None = None
+    stage: Stage | None = None
+    route: RouteChoice | None = None
+    change_id: int | None = None
+    n: int | None = Field(default=None, ge=1, le=99)
     title: str | None = Field(default=None, max_length=MAX_TITLE_CHARS)
     statement: str | None = Field(default=None, max_length=MAX_TITLE_CHARS)
     kind: NeedKind | None = None
@@ -128,10 +147,26 @@ class GuidedButton(BaseModel):
 
     @model_validator(mode="after")
     def _consistent(self) -> Self:
-        if (self.proposal_id is None) != (self.action in ("resume", "open", "dismiss")):
+        on_stage = self.feedback_id is not None and self.stage is not None
+        if (self.feedback_id is None) != (self.stage is None):
+            raise ValueError("a step's card is named by its feedback and its step together")
+        if self.action in STAGE_MOVES and not on_stage:
+            raise ValueError("« Valider », a route and « Sortir » name the step's card they answer")
+        if self.proposal_id is not None and on_stage:
+            raise ValueError("a button answers a proposal or a step's card, not both")
+        named = self.proposal_id is not None or on_stage
+        # « Arrêter là » between two feedback (ADR-127) names no card: none is on screen
+        between_stop = self.action == "stop" and not named
+        if not between_stop and named == (self.action in ("resume", "open", "dismiss", "note")):
             raise ValueError(
-                "a button names the proposal it answers, « Reprendre », « Ouvrir » and « Non » none"
+                "a button names the card it answers, « Reprendre », « Ouvrir », « Non » and a note none"
             )
+        if (self.route is not None) != (self.action == "route"):
+            raise ValueError("a route comes with `route`, and only with it")
+        if (self.change_id is not None) != (self.action == "note") or (self.n is None) != (
+            self.action != "note"
+        ):
+            raise ValueError("a change and the need's number come with `note`, and only with it")
         if (self.title is not None) != (self.action == "edit"):
             raise ValueError("a title comes with `edit`, and only with it")
         if (self.statement is not None or self.kind is not None) != (self.action == "edit_need"):
@@ -164,6 +199,12 @@ class Step(BaseModel):
     named: list[int] = []
     again: bool = False
     flow: Flow = "analysis"  # rev 2 layer 4b: the cleanup's steps go to `assistant/cleanup/`
+    # the two-step analysis (ADR-127): the step's card a button answered, a need's route, a note's change
+    feedback_id: int | None = None
+    stage: Stage | None = None
+    route: RouteChoice | None = None
+    change_id: int | None = None
+    n: int | None = None
 
 
 def session_word(message: str) -> SessionWord | None:
@@ -242,6 +283,11 @@ def step_of(
             first=next(iter(button.named), None),
             again=button.again,
             flow=button.flow,
+            feedback_id=button.feedback_id,
+            stage=button.stage,
+            route=button.route,
+            change_id=button.change_id,
+            n=button.n,
         )
     if command:
         return open_step(named_feedback(message))

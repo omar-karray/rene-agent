@@ -20,7 +20,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.analysis.guided import session
-from app.analysis.guided.graph import GRAPH, GuidedDecision
+from app.analysis.guided.graph import GuidedDecision
 from app.analysis.guided.queue import Progress, arrivals, put_next, queue_of
 from app.analysis.guided.routes import get_guided_context, refuse_while_busy
 from app.analysis.guided.session import Found
@@ -34,35 +34,10 @@ from tests.analysis.support.fakes import (
 )
 from tests.analysis.support.guided import FLAGGED, PRAISE, SMS, TWO, World, run
 
+# The one-proposal-at-a-time path (before ADR-127), kept for the sessions parked on one of its cards.
+pytestmark = pytest.mark.usefixtures("one_proposal_path")
+
 # ── The graph ───────────────────────────────────────────────────────────────────────────────────────
-
-
-def test_the_graph_reads_grounds_places_and_waits_for_the_po_feedback_after_feedback() -> None:
-    edges = {(e.source, e.target) for e in GRAPH.get_graph().edges}
-    assert edges == {
-        ("__start__", "load_queue"),
-        ("load_queue", "pick_feedback"),
-        ("pick_feedback", "read_feedback"),
-        ("pick_feedback", "pause_session"),
-        ("pick_feedback", "__end__"),
-        ("read_feedback", "ground_needs"),
-        ("read_feedback", "pause_session"),
-        ("read_feedback", "await_decision"),  # « Réanalyser » failed: the card on screen waits again
-        ("ground_needs", "place_needs"),
-        ("ground_needs", "pause_session"),
-        ("place_needs", "propose_placement"),
-        ("place_needs", "pause_session"),
-        ("propose_placement", "await_decision"),
-        ("propose_placement", "pick_feedback"),
-        ("await_decision", "apply_decision"),
-        ("apply_decision", "propose_placement"),
-        ("apply_decision", "read_feedback"),  # « Réanalyser »
-        ("apply_decision", "pause_session"),
-        ("apply_decision", "place_needs"),  # « Modifier le besoin »: the edited need placed again
-        ("pause_session", "await_decision"),
-        ("pause_session", "read_feedback"),
-        ("pause_session", "pick_feedback"),
-    }
 
 
 # ── Scenarios ───────────────────────────────────────────────────────────────────────────────────────

@@ -51,7 +51,7 @@ SAVED_PREFIX = "request-"
 
 # A need still free to place: in no request, set aside neither « Sans suite » nor « Plus tard ». What a run
 # reads and, again, what its save requires (the PO may decide in between).
-STILL_OPEN = (
+STILL_OPEN = (  # in no request, not « sans suite », not « plus tard » (last: `include_later` drops it)
     FeedbackNeed.request_id.is_(None),
     FeedbackNeed.excluded_at.is_(None),
     FeedbackNeed.later_at.is_(None),
@@ -84,11 +84,12 @@ class SavedRequest:
 
 class RequestStore(Protocol):
     async def open_needs(
-        self, ids: Collection[int] = (), *, feedback_ids: Collection[int] = ()
+        self, ids: Collection[int] = (), *, feedback_ids: Collection[int] = (), include_later: bool = False
     ) -> list[OpenNeed]:
         """Needs with a vector, no request, not set aside by the PO, and a requestable resolution, by id
         (flagged ones included: code places them). `ids`, `feedback_ids`: only these needs, only the needs of
-        these feedback (the guided analysis places one feedback at a time, ADR-065); empty: no such filter."""
+        these feedback (the guided analysis places one feedback at a time, ADR-065); empty: no such filter.
+        `include_later`: the needs kept « plus tard » too (the routes card of a partial feedback, ADR-127)."""
         ...
 
     async def saved_requests(self) -> list[SavedRequest]:
@@ -152,8 +153,9 @@ class SqlRequestStore:
         self._sessions = sessions
 
     async def open_needs(
-        self, ids: Collection[int] = (), *, feedback_ids: Collection[int] = ()
+        self, ids: Collection[int] = (), *, feedback_ids: Collection[int] = (), include_later: bool = False
     ) -> list[OpenNeed]:
+        still_open = STILL_OPEN[:2] if include_later else STILL_OPEN
         query = (
             select(
                 FeedbackNeed.id,
@@ -171,7 +173,7 @@ class SqlRequestStore:
             )
             .join(Feedback, Feedback.id == FeedbackNeed.feedback_id)
             .where(
-                *STILL_OPEN,
+                *still_open,
                 FeedbackNeed.embedding.is_not(None),
                 FeedbackNeed.resolution.in_(sorted(REQUESTABLE)),
             )

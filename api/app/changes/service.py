@@ -81,6 +81,7 @@ from app.domain.changes import (
     SetFeedbackOut,
     SetNeedKind,
     SetNeedQuotes,
+    SetNeedResolution,
     SetNeeds,
     SetNeedStatement,
     SetOwn,
@@ -153,6 +154,7 @@ class NewRequest(BaseModel):
     description: str
     needs: tuple[int, ...]
     run: int | None = None
+    theme: int | None = None  # the theme the PO chose for it (the two-step analysis, ADR-127); None: none
 
 
 class Decision(BaseModel):
@@ -498,6 +500,8 @@ async def _write(tx: ChangeTx, write: Write) -> None:
             await tx.set_severity(request_id, severity, note)
         case LinkStories(story_ids, request_id):
             await tx.link_stories(story_ids, request_id)
+        case SetNeedResolution(need_id, resolution):
+            await tx.set_need_resolution(need_id, resolution)
         case _:
             assert_never(write)
 
@@ -698,9 +702,19 @@ class Changes:
             return Preview(operation=op.name, refused=e.reason, reason=str(e))
         return Preview(operation=op.name, detail=op.detail(change.before, change.after, undo=False))
 
-    async def apply_now(self, args: OperationArgs) -> ChangeView:
+    async def apply_now(
+        self,
+        args: OperationArgs,
+        *,
+        actor: ChangeActor = "po",
+        via: ChangeVia = "screen",
+        thread_id: str | None = None,
+    ) -> ChangeView:
         """The PO applies an operation on a page: at once, logged (actor `po`, via `screen`), undoable. A
-        waiting card that proposed this very change closes « déjà fait par vous » (`done`). Raises `NotBuilt`,
+        waiting card that proposed this very change closes « déjà fait par vous » (`done`). The two-step
+        analysis's cards apply theirs the same way (ADR-127): a need's one-click answer in the chat (`via`
+        `chat`, its `thread_id`: the thread tells it, never « Pendant ce temps »), and the routes the PO
+        validated (`actor` `rene` for René's route as he proposed it, `po` for theirs). Raises `NotBuilt`,
         `TargetNotFound`, `OperationRefused`, `TitleRefused`."""
         op = on_page(args.operation)
         async with self._store.transaction() as tx:
@@ -711,14 +725,16 @@ class Changes:
             entry = await _log(
                 tx,
                 NewEntry(
-                    actor="po",
-                    via="screen",
+                    actor=actor,
+                    via=via,
                     operation=op.name,
                     targets=change.targets,
                     before=change.before,
                     after=change.after,
                     inverse=change.inverse,
+                    thread_id=thread_id,
                 ),
+                thread_id,
             )
             await _follow(tx, op, args)
             return change_view(entry, None, None)
@@ -948,6 +964,16 @@ class Changes:
                 return change_view(undo, None, "not_undoable")
         except AlreadyLogged as e:  # undone by another process meanwhile
             raise UndoRefused("already_undone") from e
+
+    async def entry(self, entry_id: int) -> ChangeView | None:
+        """One change-log entry as a history line shows it (the chat tells a PO change back by it, ADR-127);
+        None when there is no such entry. Its undo state is not computed: a line, not a button."""
+        async with self._store.transaction() as tx:
+            found = await tx.entry(entry_id)
+            if found is None:
+                return None
+            undone = found.id in await tx.undoers([found.id])
+        return change_view(found, None, "already_undone" if undone else "not_undoable")
 
     async def withdraw_thread(self, thread_id: str) -> Withdrawn:
         """Takes back what a workbench thread wrote (ADR-100), so a scenario never leaves its changes to the

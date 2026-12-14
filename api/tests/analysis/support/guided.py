@@ -15,7 +15,8 @@ from pydantic import BaseModel
 from app.activity.scope import LOCAL
 from app.analysis.guided import session
 from app.analysis.guided.claims import held_by
-from app.analysis.guided.graph import Action, GuidedContext, GuidedDecision
+from app.analysis.guided.graph import Action, GuidedContext, GuidedDecision, StageAction, StageAnswer
+from app.analysis.guided.routing import RouteChoice
 from app.analysis.guided.session import GuidedView, session_of
 from app.analysis.guided.states import FeedbackFacts, NeedFacts, feedback_status
 from app.analysis.reading.embed import Texts
@@ -152,10 +153,13 @@ class ReadRequests(MemoryRequestStore):
                 )
             )
 
-    async def open_needs(self, ids: Any = (), *, feedback_ids: Any = ()) -> list[OpenNeed]:
+    async def open_needs(
+        self, ids: Any = (), *, feedback_ids: Any = (), include_later: bool = False
+    ) -> list[OpenNeed]:
         self._sync()
         unembedded = {n.id for n in self.readings.needs if n.vector is None}
-        return [n for n in await super().open_needs(ids, feedback_ids=feedback_ids) if n.id not in unembedded]
+        found = await super().open_needs(ids, feedback_ids=feedback_ids, include_later=include_later)
+        return [n for n in found if n.id not in unembedded]
 
 
 @dataclass
@@ -281,6 +285,17 @@ class World:
             need=need,
         )
         return run(session.decide(self.ctx, decision))
+
+    def answer(
+        self, action: StageAction, route: RouteChoice | None = None, *, next: int | None = None
+    ) -> GuidedView:
+        """The PO's answer to the step on screen (the two-step analysis, ADR-127)."""
+        view = self.view()
+        assert view.stage is not None and view.feedback_id is not None
+        given = StageAnswer(
+            feedback_id=view.feedback_id, stage=view.stage, action=action, route=route, next=next
+        )
+        return run(session.decide(self.ctx, given))
 
     def state(self, feedback_id: int) -> str:
         """The feedback's state as the Flux feed shows it (`states.py`)."""

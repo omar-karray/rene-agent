@@ -15,6 +15,9 @@ from tests.analysis.support.guided import PRAISE, SMS, TWO, World
 from tests.assistant.guided.test_guided import GuidedChat, chat_on, set_subject
 from tests.assistant.support.chat import THREAD
 
+# The one-proposal-at-a-time path (before ADR-127), kept for the sessions parked on one of its cards.
+pytestmark = pytest.mark.usefixtures("one_proposal_path")
+
 
 def run(coroutine: Any) -> Any:
     return asyncio.run(coroutine)

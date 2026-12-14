@@ -109,9 +109,17 @@ async def preview(body: OperationBody, changes: Service) -> Preview:
 
 
 @router.post("/changes", status_code=201)
-async def apply(body: OperationBody, changes: Service) -> ChangeView:
-    """The PO's confirmed operation: applied at once, logged, undoable."""
+async def apply(
+    body: OperationBody,
+    changes: Service,
+    thread_id: Annotated[str | None, Query(pattern=r"^chat-[0-9a-f]{32}$")] = None,
+) -> ChangeView:
+    """The PO's confirmed operation: applied at once, logged, undoable. `thread_id`: made from a card of that
+    conversation (the two-step analysis's needs card, ADR-127): logged via the chat and in that thread, so
+    the thread tells it once (its `note`), never again as « Pendant ce temps »."""
     try:
+        if thread_id is not None:
+            return await changes.apply_now(body, via="chat", thread_id=thread_id)
         return await changes.apply_now(body)
     except NotBuilt as e:
         raise HTTPException(status_code=501, detail=str(e)) from e

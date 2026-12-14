@@ -8,7 +8,7 @@ import { ObjectKey } from "@/components/object-key";
 import { STATE_LOOK, StateGlyph, StateMark, type MarkState } from "@/components/kit/panel/state-mark";
 import { Checkbox } from "@/components/ui/checkbox";
 import type { FeedItem, FeedNeed } from "@/lib/flux";
-import { agoOf, looseRequests, needChipState, needChips, type Density, type NeedChipState } from "@/lib/flux-inbox";
+import { agoOf, looseRequests, needChipState, needChips, toSettle, type Density, type NeedChipState } from "@/lib/flux-inbox";
 import { formatDateMinute, formatDayMonth } from "@/lib/i18n/locale";
 import { formatKey } from "@/lib/keys";
 import { cn } from "@/lib/utils";
@@ -304,7 +304,7 @@ function markLabel(item: FeedItem, mark: MarkState, t: ReturnType<typeof useT>):
     case "to_decide":
       return t.flux.inbox.states.pending;
     case "partial":
-      return f.partial;
+      return f.partial(toSettle(item.reading.needs));
     case "out":
       return f.excluded;
     case "claimed":
@@ -328,8 +328,11 @@ function readingParts(item: FeedItem, t: ReturnType<typeof useT>): string[] {
   ].filter((p): p is string => p !== null);
 }
 
-/** The marks that keep their words on the line even with chips: they say something of the feedback no chip says. */
-const WORDED: ReadonlySet<MarkState> = new Set(["out", "claimed"]);
+/**
+ * The marks that keep their words on the line even with chips: they say something of the feedback no chip says
+ * (`partial`, board 6: « 1 besoin à traiter », the count of what is left to settle).
+ */
+const WORDED: ReadonlySet<MarkState> = new Set(["out", "claimed", "partial"]);
 
 /**
  * René's line. Not read yet, being read now, a failed reading, or a flagged feedback: as before (his mark and its

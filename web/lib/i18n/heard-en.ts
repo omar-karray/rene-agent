@@ -36,6 +36,7 @@ const OPERATIONS: Record<ChangeOperation, string> = {
   merge_needs: "needs merged",
   add_need: "need added",
   delete_need: "need deleted",
+  judge_need: "need judged",
   bug_status: "bug status",
   bug_severity: "bug severity",
   reclassify: "kind changed",

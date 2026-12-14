@@ -211,6 +211,7 @@ class ChangeOperation(StrEnum):
     BUG_STATUS = "bug_status"  # `request.bug_status`
     BUG_SEVERITY = "bug_severity"  # `request.po_severity` and its note
     RECLASSIFY = "reclassify"  # « ce n'est pas un bug », or the reverse
+    JUDGE_NEED = "judge_need"  # the PO's verdict on a need (0039, ADR-127)
 
 
 class ProposalStatus(StrEnum):

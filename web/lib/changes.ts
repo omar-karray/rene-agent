@@ -21,7 +21,7 @@ import { api } from "./api";
 import { rememberChange } from "./live-store";
 import type { OverrideInput } from "./plan";
 import { mergeEntries } from "./po-edits";
-import type { GeneratedBy } from "./product";
+import type { GeneratedBy, Resolution } from "./product";
 
 /** What the PO renames on a page. */
 export type TargetType = "request" | "theme";
@@ -55,6 +55,8 @@ export type ChangeOperation =
   | "merge_needs"
   | "add_need"
   | "delete_need"
+  /** The PO's verdict on a need over grounding's (the two-step analysis, ADR-127). */
+  | "judge_need"
   // and the bugs.
   | "bug_status"
   | "bug_severity"
@@ -85,7 +87,9 @@ export type Refusal =
   | "unchanged"
   | "same_need"
   /** bug_status, bug_severity: the request is a feature. */
-  | "not_bug";
+  | "not_bug"
+  /** judge_need: the need is in a request, and the verdict asks for none (take it out first). */
+  | "placed";
 /** Where a need goes when it leaves a request: « Plus tard » or « Sans suite » (the PO's choice). */
 export type NeedAside = "later" | "excluded";
 export type NeedKind = "feature" | "bug";
@@ -152,6 +156,8 @@ export type OperationArgs =
   | { operation: "delete"; request: number; choice?: NeedAside }
   | { operation: "place"; need: number; request: number }
   | { operation: "release"; need: number; choice: NeedAside }
+  /** A new request from needs held anywhere (L2.3): the PO's kind and title; René's description absent (empty). */
+  | { operation: "create"; kind: NeedKind; title: string; description: string; needs: number[]; theme?: number }
   | { operation: "exclude"; feedback: number }
   | { operation: "include"; feedback: number }
   | { operation: "create_theme"; label: string; summary?: string; requests: number[] }
@@ -162,6 +168,7 @@ export type OperationArgs =
   | { operation: "merge_needs"; absorbed: number; into: number; statement: string }
   | { operation: "add_need"; feedback: number; kind: NeedKind; statement: string; quotes: string[] }
   | { operation: "delete_need"; need: number }
+  | { operation: "judge_need"; need: number; resolution: Resolution | null }
   | { operation: "bug_status"; request: number; status: BugStatus; note?: string }
   | { operation: "bug_severity"; request: number; severity: Severity | null; note?: string }
   | { operation: "reclassify"; request: number; kind: NeedKind }
@@ -408,7 +415,8 @@ export function usePreview(args: OperationArgs | null) {
 export function useApply() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (args: OperationArgs) => api.applyChange(args),
+    mutationFn: (args: OperationArgs | { args: OperationArgs; threadId: string }) =>
+      "args" in args ? api.applyChange(args.args, args.threadId) : api.applyChange(args),
     onSuccess: (view: ChangeView) => {
       rememberChange(view);
       return invalidateAnalysis(queryClient);

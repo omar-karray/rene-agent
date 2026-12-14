@@ -132,6 +132,11 @@ export function needChipState(need: Pick<FeedNeed, "state" | "resolution">): Nee
   return need.resolution !== null && ANSWERED.has(need.resolution) ? "answered" : "to_decide";
 }
 
+/** The needs a feedback still has to settle (board 6, ADR-127: « 1 besoin à traiter »): those kept « plus tard ». */
+export function toSettle(needs: readonly Pick<FeedNeed, "state" | "resolution">[]): number {
+  return needs.filter((need) => needChipState(need) === "later").length;
+}
+
 /** At most this many need chips on René's line, then « +N »: the line stays one line. */
 export const NEED_CHIPS_MAX = 3;
 

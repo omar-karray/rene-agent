@@ -5,6 +5,7 @@ on the guided session's in-memory world (`test_guided.py`)."""
 import asyncio
 from typing import Any
 
+import pytest
 from langchain_core.messages import AIMessage
 
 from app.assistant.checkpoint import read_entries, read_focus
@@ -13,6 +14,9 @@ from app.assistant.memory.focus import Focus
 from tests.analysis.support.guided import PRAISE, SMS, TWO
 from tests.assistant.guided.test_guided import GuidedChat, chat_on
 from tests.assistant.support.chat import THREAD
+
+# The one-proposal-at-a-time path (before ADR-127), kept for the sessions parked on one of its cards.
+pytestmark = pytest.mark.usefixtures("one_proposal_path")
 
 
 def run(coroutine: Any) -> Any:

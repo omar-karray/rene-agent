@@ -14,7 +14,7 @@ import type {
 } from "./changes";
 import { parseAccount, type Account } from "./account";
 import { leaveOnUnauthorized } from "./auth";
-import type { CardAnswer, GuidedStart, GuidedView } from "./guided";
+import type { CardAnswer, GuidedStart, GuidedView, StageAnswer } from "./guided";
 import { formatKey } from "./keys";
 import { parseHealth, type HealthReport, type LlmHealth, type StorageBackend, type StorageHealth } from "./health";
 import type { PlanView, PreviewRequest, PreviewView, RationaleView } from "./plan";
@@ -217,7 +217,9 @@ export const api = {
   /** What a merge, a move, « Pas une demande » or a placement would do now, or why it cannot; nothing is written. */
   previewChange: (args: OperationArgs) => request<Preview>("/changes/preview", jsonBody("POST", args)),
   /** The PO confirms it: applied at once, logged, undoable. 409 `{reason}` when it no longer applies. */
-  applyChange: (args: OperationArgs) => request<ChangeView>("/changes", jsonBody("POST", args)),
+  /** `threadId`: made from a card of that conversation (ADR-127): logged in its thread, told there once. */
+  applyChange: (args: OperationArgs, threadId?: string) =>
+    request<ChangeView>(threadId ? `/changes?${new URLSearchParams({ thread_id: threadId })}` : "/changes", jsonBody("POST", args)),
   /** What became of a request that no longer exists (`REQ-34`); 404 when the log says nothing of it. */
   changeFate: (target: string) => request<Fate>(`/changes/fate?${new URLSearchParams({ target })}`),
   /** « Annuler »: the entry's inverse, by code; 409 with the reason when it cannot be undone now. */
@@ -253,6 +255,8 @@ export const api = {
   decideGuided: (proposalId: number, answer: CardAnswer | { action: "skip" | "stop" }) =>
     request<GuidedView>("/analysis/guided/decision", jsonBody("POST", { proposal_id: proposalId, ...answer })),
   /** « Reprendre »: a paused session goes on where it stopped. */
+  /** The PO's answer to a step's card of the two-step analysis (ADR-127), from the feedback's panel. */
+  answerStage: (answer: StageAnswer) => request<GuidedView>("/analysis/guided/decision", jsonBody("POST", answer)),
   resumeGuided: () => request<GuidedView>("/analysis/guided/resume", { method: "POST" }),
 
   /** « Recevoir un retour client » (ADR-109): the flow, one at a time for the whole API; no model call. */

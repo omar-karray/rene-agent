@@ -44,7 +44,16 @@ from app.domain.changes import (
     ThemeRow,
     ThemeState,
 )
-from app.domain.vocabulary import BugStatus, ChangeOperation, NeedKind, NeedOrigin, ProposalStatus, Severity
+from app.domain.vocabulary import (
+    REQUESTABLE,
+    BugStatus,
+    ChangeOperation,
+    NeedKind,
+    NeedOrigin,
+    ProposalStatus,
+    Resolution,
+    Severity,
+)
 from app.prioritization.overrides.model import Override
 from tests.analysis.support.fakes import MemoryRequestStore, MemoryThemeStore, StoredRequest, StoredTheme
 
@@ -65,6 +74,9 @@ class Tables:
     texts: dict[int, str] = field(default_factory=dict)  # feedback id → its raw text (exists, even needless)
     frozen: set[int] = field(default_factory=set)  # feedback whose reading is the PO's (`reading_frozen_at`)
     po_statements: dict[int, str] = field(default_factory=dict)  # need id → the PO's sentence
+    resolutions: dict[int, str | None] = field(
+        default_factory=dict
+    )  # need id → the PO's verdict (`judge_need`)
     origins: dict[int, NeedOrigin] = field(default_factory=dict)  # need id → `po` (absent: `reading`)
     unembedded: set[int] = field(default_factory=set)  # needs whose vector the next embedding pass computes
     bugs: dict[int, tuple[BugStatus | None, Severity | None, str | None]] = field(default_factory=dict)
@@ -195,6 +207,7 @@ class MemoryTx:
             later_at=at if found.id in t.later else None,
             po_statement=t.po_statements.get(found.id),
             origin=t.origins.get(found.id, "reading"),
+            resolution=t.resolutions.get(found.id),
         )
         return NeedState(
             id=found.id,
@@ -392,6 +405,13 @@ class MemoryTx:
             replace(n, quotes=quotes) if n.id == need_id else n for n in self._requests.needs
         ]
         self.t.unembedded.add(need_id)
+
+    async def set_need_resolution(self, need_id: int, resolution: Resolution | None) -> None:
+        self.t.resolutions[need_id] = resolution
+        if resolution is not None and resolution not in REQUESTABLE:
+            self._requests.unrequestable.add(need_id)
+        else:
+            self._requests.unrequestable.discard(need_id)
 
     async def freeze_reading(self, feedback_id: int) -> None:
         self.t.frozen.add(feedback_id)

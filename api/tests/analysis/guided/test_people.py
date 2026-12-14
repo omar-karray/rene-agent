@@ -6,12 +6,17 @@ import asyncio
 from dataclasses import replace
 from datetime import timedelta
 
+import pytest
+
 from app.analysis.guided import session
 from app.analysis.guided.claims import CLAIM_TTL, expired, held_by
 from app.analysis.guided.graph import SESSION, GuidedDecision
 from app.analysis.guided.session import session_of
 from tests.analysis.support.fakes import NOW
 from tests.analysis.support.guided import SMS, TWO, World, run
+
+# The one-proposal-at-a-time path (before ADR-127), kept for the sessions parked on one of its cards.
+pytestmark = pytest.mark.usefixtures("one_proposal_path")
 
 
 def test_the_owner_keeps_the_session_id_every_other_person_has_their_own() -> None:

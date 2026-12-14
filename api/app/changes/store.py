@@ -226,6 +226,10 @@ class ChangeTx(Protocol):
         """Its quotes; its vector follows at the next pass."""
         ...
 
+    async def set_need_resolution(self, need_id: int, resolution: vocabulary.Resolution | None) -> None:
+        """The PO's verdict (`judge_need`); grounding's reason and sections stay as they are."""
+        ...
+
     async def freeze_reading(self, feedback_id: int) -> None:
         """`reading_frozen_at`, set once: a feedback already frozen keeps its first mark."""
         ...
@@ -744,6 +748,12 @@ class SqlChangeTx:
     async def set_need_quotes(self, need_id: int, quotes: tuple[str, ...]) -> None:
         await self._session.execute(
             update(FeedbackNeed).where(FeedbackNeed.id == need_id).values(quotes=list(quotes), **STALE_VECTOR)
+        )
+
+    async def set_need_resolution(self, need_id: int, resolution: vocabulary.Resolution | None) -> None:
+        value = None if resolution is None else Resolution(resolution)
+        await self._session.execute(
+            update(FeedbackNeed).where(FeedbackNeed.id == need_id).values(resolution=value)
         )
 
     async def freeze_reading(self, feedback_id: int) -> None:

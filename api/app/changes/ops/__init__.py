@@ -2,8 +2,9 @@
 René and the PO share. Requests: `rename`, `merge`, `move`, `delete` (its needs « sans suite » or « plus
 tard »), `place`, `create` (from needs anywhere), TV.1's `reprioritize`; a bug's `bug_status`, `bug_severity`,
 `reclassify` (LB). Themes: `rename`, `create_theme`, `merge_theme`, `delete_theme` (LT). Needs: `release`
-(L4.6), `edit_need`, `split_need`, `merge_needs`, `add_need`, `delete_need` (LN). Feedback: `exclude`,
-`include` (L4.3). Each holds its checks, diff and inverse; the rules they share are in
+(L4.6), `edit_need`, `split_need`, `merge_needs`, `add_need`, `delete_need` (LN), `judge_need` (the
+two-step analysis, ADR-127). Feedback: `exclude`, `include` (L4.3). Each holds its checks, diff and inverse;
+the rules they share are in
 `app/domain/changes.py`, what each must provide in `ops/base.py`, helpers in `_needs.py` and `_bodies.py`.
 
 **The registry.** An operation is declared by its module alone: a module of this package named after the
@@ -47,6 +48,7 @@ from app.changes.ops.delete_theme import DeleteThemeArgs
 from app.changes.ops.edit_need import EditNeedArgs
 from app.changes.ops.exclude import ExcludeArgs
 from app.changes.ops.include import IncludeArgs
+from app.changes.ops.judge_need import JudgeNeedArgs
 from app.changes.ops.merge import MergeArgs
 from app.changes.ops.merge_needs import MergeNeedsArgs
 from app.changes.ops.merge_theme import MergeThemeArgs
@@ -121,7 +123,9 @@ OperationBody = Annotated[
     | DeleteThemeArgs
     | BugStatusArgs
     | BugSeverityArgs
-    | ReclassifyArgs,
+    | ReclassifyArgs
+    # the two-step analysis (ADR-127)
+    | JudgeNeedArgs,
     Field(discriminator="operation"),
 ]
 

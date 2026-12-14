@@ -6,6 +6,7 @@
  */
 
 import type { GuidedFound, GuidedWords, RereadFailure } from "../guided";
+import { BRAND } from "../brand.ts"; // with its extension: `node --test` loads it
 import { keyList } from "../heard.ts"; // with its extension: `node --test` loads it
 
 const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;
@@ -60,6 +61,10 @@ export const GUIDED_FR = {
     title: "Ce titre n'a pas pu être retenu : rien n'a été appliqué.",
     unavailable: "L'analyse guidée n'est pas disponible ici.",
     statement: "Cette reformulation n'a pas pu être retenue : rien n'a été appliqué.",
+    stage_word:
+      "Dites-moi ce qui ne va pas : changez un besoin dans la carte ou le panneau, ou gardez ce retour pour plus tard.",
+    route: "Ce besoin n'est pas sur la carte : rien n'a changé.",
+    no_change: "Je ne retrouve pas ce changement : rien à noter.",
   },
   refusedAbout: {
     claimed: (keys: string, n: number) =>
@@ -148,6 +153,7 @@ export const GUIDED_FR = {
     po: "Session arrêtée : « Reprendre » revient où vous en étiez.",
     provider: "Le serveur du modèle ne répond plus pour le moment : dès qu'il répond, « Reprendre » relit le même retour.",
     quiet: "Quelques retours passés sans rien à proposer : « Reprendre » continue la file.",
+    between: "« Retour suivant » continue la file.",
   },
   remaining: (left: number) => `Il reste ${plural(left, "retour", "retours")} dans la file.`,
   crashed: (key: string | null) =>
@@ -191,4 +197,139 @@ export const GUIDED_FR = {
     refusedNeed: "Cette reformulation n'a pas pu être retenue : rien n'a été appliqué.",
   },
   keys: (keys: string[]) => keyList(keys, "et"),
+  stage: {
+    waiting: `Analyse de ${BRAND.name} en attente`,
+    stepOf: { needs: "étape 1 sur 2 : les besoins", routes: "étape 2 sur 2 : où ils vont" },
+    chip: { waiting: "en attente", validated: "validés", ended: "terminée" },
+    validated: {
+      title: (key: string) => `Besoins de ${key} validés`,
+      sub: (mine: number) => (mine > 0 ? `${mine} ${mine > 1 ? "reformulés" : "reformulé"} par vous` : ""),
+    },
+    ended: {
+      title: (key: string) => `Analyse de ${key} terminée`,
+      sub: (needs: number, c: { placed: number; later: number; excluded: number; stale: number }) =>
+        [
+          plural(needs, "besoin", "besoins"),
+          c.placed ? plural(c.placed, "rangé", "rangés") : "",
+          c.later ? `${c.later} plus tard` : "",
+          c.excluded ? `${c.excluded} sans suite` : "",
+        ]
+          .filter(Boolean)
+          .join(" · "),
+    },
+    endRow: {
+      joins: "rejoint",
+      opens: "ouvre",
+      later: "plus tard, avec les besoins à traiter",
+      excluded: "sans suite",
+      moved: "déplacé entre-temps : rien appliqué",
+    },
+    panelTitle: (stage: "needs" | "routes") => `Analyse avec ${BRAND.name} · étape ${stage === "needs" ? 1 : 2} sur 2`,
+    panelHint: {
+      needs: "Les besoins se règlent ici ou dans le chat : c'est la même lecture.",
+      routes: "Où va chaque besoin : le même choix qu'au chat.",
+    },
+    validateNeeds: "Valider les besoins",
+    validateRoutes: (n: number) => (n > 1 ? `Valider les ${n}` : "Valider"),
+    later: "Plus tard",
+    more: "Autres choix",
+    reread: "Réanalyser",
+    exclude: "Sortir le retour de l'analyse",
+    hints: {
+      reread: "Relire ce retour : ses besoins sont lus à nouveau, ceux que vous avez gardés restent.",
+      exclude: "Il ne sera plus proposé ; « Remettre dans l'analyse » le reprend.",
+      later: "Garder ce retour pour plus tard : ses besoins reviennent avec les besoins à traiter.",
+      laterRoutes: "Garder ces besoins pour plus tard, sans les ranger.",
+    },
+    next: (key: string | null) => (key ? `Retour suivant · ${key}` : "Terminer la file"),
+    stopHere: "Arrêter là",
+    stopped: "D'accord, on s'arrête là.",
+    joins: (request: string) => `peut rejoindre ${request}`,
+    leaves: (from: string, to: string) => `peut quitter ${from} pour rejoindre ${to}`,
+    newRequest: (kind: string) => `une nouvelle demande (${kind})`,
+    laterRoute: "plus tard",
+    excludedRoute: "sans suite",
+    why: "Pourquoi",
+    whyAside: {
+      no_request: "Aucune demande proche, et aucune rédigée pour lui.",
+      flagged: "Retour signalé : rien n'est rédigé à partir de ses mots.",
+    },
+    yours: "votre choix",
+    backToRene: `Reprendre la proposition de ${BRAND.name}`,
+    destination: "Destinations",
+    another: "Une autre demande…",
+    anotherHint: "@clé ou mots",
+    noMatch: "Aucune demande de ce type ne correspond.",
+    canJoin: "peut rejoindre",
+    kindLabel: "Type",
+    titleBy: (rene: boolean) => (rene ? `Titre de la demande, proposé par ${BRAND.name}` : "Titre de la demande"),
+    themeNone: "aucun · facultatif",
+    newOne: "Une nouvelle demande",
+    nowhere: "Nulle part pour l'instant",
+    theme: "Thème",
+    noTheme: "Sans thème",
+    titleLabel: "Titre",
+    evidence: (n: number) => plural(n, "retour", "retours"),
+    aside: {
+      reason: (by: "po" | "rene" | null, day: string, why: "no_request" | "flagged" | null) =>
+        `Gardé pour plus tard${by === "rene" ? ` par ${BRAND.name}` : by === "po" ? " par vous" : ""} le ${day}${
+          why === "no_request" ? " : aucune demande proche" : why === "flagged" ? " : retour signalé" : ""
+        }.`,
+      settle: `Rangez-le vous-même, ou avec ${BRAND.name}.`,
+      whereTo: "Où va ce besoin ?",
+      file: "Ranger",
+      withRene: `Traiter avec ${BRAND.name}`,
+    },
+
+    menu: {
+      label: (n: number) => `Actions sur le besoin ${n}`,
+      judge: "Juger autrement",
+      remove: "Retirer ce besoin",
+      removeHint: `${BRAND.name} en est prévenu ; « Annuler » le remet.`,
+      add: "Ajouter un besoin",
+      addHint: "Citer le retour : sélectionnez ses mots dans le message",
+    },
+    said: {
+      validate: "Valider les besoins",
+      validateRoutes: (n: number) => (n > 1 ? `Valider les ${n}` : "Valider"),
+      later: "Plus tard",
+      reread: "Réanalyser",
+      exclude: "Sortir le retour de l'analyse",
+      route: (n: number, where: string) => `Besoin ${n} : ${where}`,
+      removed: (n: number) => `Retirer le besoin ${n}`,
+      judged: (n: number, verdict: string) => `Besoin ${n} : « ${verdict} »`,
+      added: "Ajouter un besoin",
+    },
+    told: {
+      needsValidated: (needs: number) => `Besoins validés : ${needs}. Voici où je propose de les ranger.`,
+      routedOne: (n: number, where: string, byRene: boolean) =>
+        byRene ? `Besoin ${n} : je reprends ma proposition.` : `Besoin ${n} : ${where}, selon vous.`,
+      newTitle: (n: number, title: string) =>
+        `Besoin ${n} : une nouvelle demande, selon vous. Je propose le titre « ${title} » ; il se modifie dans le panneau.`,
+      ended: (parts: string[]) => `C'est fait : ${parts.join(", ")}.`,
+      endPart: {
+        joins: (n: number, request: string) => `le besoin ${n} rejoint ${request}`,
+        opens: (n: number, request: string) => `le besoin ${n} ouvre ${request}`,
+        waits: (n: number) => `le besoin ${n} attend`,
+        excluded: (n: number) => `le besoin ${n} est sans suite`,
+        moved: (n: number) => `le besoin ${n} avait changé entre-temps : rien n'est appliqué`,
+      },
+      keptLater: (key: string, aside: number) =>
+        `${key} gardé pour plus tard : ${aside > 1 ? `ses ${aside} besoins reviennent` : "son besoin revient"} avec les besoins à traiter.`,
+      excluded: (key: string) => `${key} est sorti de l'analyse : je ne vous le proposerai plus.`,
+      noted: {
+        edit_need: (n: number) => `Noté : vous avez reformulé le besoin ${n}.`,
+        kind: (n: number, kind: string) => `Noté : le besoin ${n} est maintenant ${kind === "bug" ? "un bug" : "une fonctionnalité"}.`,
+        delete_need: (n: number) => `Besoin ${n} retiré.`,
+        add_need: (n: number, words: string) => `Besoin ${n} ajouté par vous : « ${words} ».`,
+        judge_need: (n: number, verdict: string) => `Noté : vous jugez le besoin ${n} « ${verdict} ».`,
+        split_need: (n: number) => `Noté : vous avez scindé le besoin ${n} en deux.`,
+        later: (n: number, key: string) => `Besoin ${n} : plus tard, selon vous. Il revient avec les besoins à traiter de ${key}.`,
+        excluded: (n: number) => `Besoin ${n} : sans suite, selon vous.`,
+        undo: (n: number) => `Annulé : le besoin ${n} est remis comme avant.`,
+        other: "Noté.",
+      },
+      needsAsk: "Relisez-les : validez-les tels quels, ou changez-en un ici ou dans le panneau.",
+    },
+  },
 } satisfies GuidedWords;

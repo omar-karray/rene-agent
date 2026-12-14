@@ -20,7 +20,9 @@ import {
 } from "@/lib/feedback-panel";
 import type { Dictionary } from "@/lib/i18n/fr";
 import type { Locale } from "@/lib/i18n/locale";
+import { analyseCommand, routeWhere } from "@/lib/guided";
 import { formatKey } from "@/lib/keys";
+import { workingLabel } from "@/lib/live-work";
 import type { FeedbackDetail, NeedView } from "@/lib/product";
 import { cn } from "@/lib/utils";
 import { statementByPo } from "@/lib/written-by";
@@ -29,6 +31,14 @@ import { AddNeed, NeedMenu } from "./edit/need-edit";
 import { NeedWords, useNeedReword } from "./edit/need-reword";
 import { FeedbackBacklogRefs, NeedRoute, RequestRoute, type FluxBacklog } from "./feedback-route";
 import { PanelChip } from "./object-chip";
+import { toSettle } from "@/lib/analysis-steps";
+import { AsideSettle, useAsideLine } from "./analysis-steps/aside-settle";
+import { NeedAnswers } from "./analysis-steps/need-answers";
+import { useStageNote, type StageNote } from "./analysis-steps/stage-note";
+import { useChat } from "./chat/chat-context";
+import { RouteChoice } from "./chat/stage-cards";
+import { useJudging, useReneOn } from "./live/live-work";
+import { ReneWorking } from "./live/rene-work";
 
 /*
  * René's reading (R-B, spec § 3): a state line (the Flux marks, flux spec § 0.2, and its one action), the facts line
@@ -96,16 +106,29 @@ export function FeedbackReading({
   const id = useId();
   const live = state === "live";
   const showReading = !live && f.analysed;
+  // The two-step analysis (ADR-127): a step's card waiting on this feedback in René's chat is answered here too.
+  const stage = useStageNote(showReading ? f.id : null);
   return (
     <section aria-labelledby={id} aria-busy={live || undefined} className="flex flex-col gap-3">
-      <StateLine id={id} feedback={f} state={state} claimedBy={claimedBy} written={reveal === null} onAnalyse={onAnalyse} t={t} />
+      <StateLine
+        id={id}
+        feedback={f}
+        state={state}
+        claimedBy={claimedBy}
+        written={reveal === null}
+        // A step's card waits on it in the chat already: the state line offers nothing more.
+        onAnalyse={stage ? null : onAnalyse}
+        t={t}
+      />
       {live ? (
         <LivePlaces />
       ) : showReading ? (
         <>
           <Facts feedback={f} reveal={reveal} />
+          {stage && <StageHead stage={stage} t={t} />}
           <Needs
             feedback={f}
+            stage={stage}
             reveal={reveal}
             linked={linked}
             onLink={onLink}
@@ -144,19 +167,45 @@ function StateLine({
 }) {
   const ft = t.feedback;
   const rs = ft.readingState;
+  const chat = useChat();
+  const needs = f.reading?.needs ?? [];
+  const aside = useAsideLine(needs);
+  // R7 (board 2, A): René at work on this feedback now (the run work log): the step and since when.
+  const work = useReneOn("feedback", f.id);
+  const judging = useJudging(f.id);
+  const working =
+    judging !== null
+      ? { label: t.live.steps.judge_needs, since: judging.since, count: judging.needs }
+      : work?.phase === "start"
+        ? { label: workingLabel(work, t.live), since: work.since, count: null }
+        : null;
   const label: Record<PanelState, string> = {
     unread: t.flux.feed.unanalysed,
     to_decide: rs.toDecide,
-    partial: t.flux.feed.partial,
+    partial: t.flux.feed.partial(needs.filter(toSettle).length),
     analysed: ft.reading,
     out: t.flux.feed.excluded,
     claimed: t.flux.feed.claimedBy(claimedBy ?? ""),
     live: rs.live,
     failed: rs.failed,
   };
-  const hint = state === "live" ? rs.liveHint : state === "failed" ? rs.failedHint : null;
+  const hint =
+    state === "live"
+      ? rs.liveHint
+      : state === "failed"
+        ? rs.failedHint
+        : state === "partial" && aside
+          ? `${aside} ${t.chat.guided.stage.aside.settle}`
+          : null;
   let action: ReactNode = null;
-  if (onAnalyse && state === "unread") {
+  if (chat && state === "partial") {
+    action = (
+      <Button size="xs" variant="outline" onClick={() => chat.compose(analyseCommand(formatKey("feedback", f.id)))}>
+        <ReneIcon aria-hidden />
+        {t.chat.guided.stage.aside.withRene}
+      </Button>
+    );
+  } else if (onAnalyse && state === "unread") {
     action = (
       <Button size="xs" onClick={onAnalyse}>
         <ReneIcon aria-hidden />
@@ -179,13 +228,21 @@ function StateLine({
   } else if (state === "analysed" && written) {
     action = <AiChip by={f.generated_by} showRun className={FADE} />;
   }
+  // René is at work on it (R7): his step is the line; nothing to start meanwhile.
+  if (working) action = null;
   return (
     <div className="flex min-h-6 items-start gap-2" role={state === "live" || state === "failed" ? "status" : undefined}>
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <h3 id={id} className="flex min-h-6 items-center text-sm font-medium">
           <StateMark state={MARKS[state]} label={label[state]} />
         </h3>
-        {hint && <p className="pl-5 text-xs text-muted-foreground">{hint}</p>}
+        {working ? (
+          <p className="pl-5 text-xs">
+            <ReneWorking label={working.label} since={working.since} count={working.count} />
+          </p>
+        ) : (
+          hint && <p className="pl-5 text-xs text-muted-foreground">{hint}</p>
+        )}
       </div>
       {action && <div className="flex shrink-0 items-center pt-0.5">{action}</div>}
     </div>
@@ -244,6 +301,7 @@ function Facts({ feedback: f, reveal }: { feedback: FeedbackDetail; reveal: Reve
 /** The needs, one card each; a reading from before v2 (its needs as words only) shows them and its requests. */
 function Needs({
   feedback: f,
+  stage,
   reveal,
   linked,
   onLink,
@@ -253,6 +311,8 @@ function Needs({
   t,
 }: {
   feedback: FeedbackDetail;
+  /** A step's card waiting on it in René's chat: its answers here too. */
+  stage: StageNote | null;
   reveal: Revealed | null;
   linked: number | null;
   onLink: (need: number | null) => void;
@@ -284,17 +344,77 @@ function Needs({
                 backlog={backlog}
                 locale={locale}
                 t={t}
+                answers={editable && stage?.stage === "needs" ? <NeedAnswers need={need} n={i + 1} stage={stage} /> : undefined}
+                below={editable ? stepBelow(need, i + 1, stage, t) : undefined}
               />
             </li>
           ),
         )}
       </ol>
-      {editable && <AddNeed feedback={f.id} text={f.text} kind={f.kind === "bug" ? "bug" : "feature"} t={t} />}
+      {editable && stage?.stage !== "routes" && (
+        <AddNeed
+          feedback={f.id}
+          text={f.text}
+          kind={f.kind === "bug" ? "bug" : "feature"}
+          t={t}
+          threadId={stage?.threadId ?? null}
+          onApplied={stage ? (view) => stage.note(view, needs.length + 1, t.chat.guided.stage.said.added) : undefined}
+        />
+      )}
     </div>
   );
 }
 
-function NeedCard({
+/**
+ * Under a need, while a step of the two-step analysis waits on its feedback (ADR-127): step 2, its route (the chat's
+ * card's own choice); with no step, a need kept « plus tard » opens its route for the PO to place it (board 6).
+ */
+function stepBelow(need: NeedView, n: number, stage: StageNote | null, t: Dictionary): ReactNode | undefined {
+  if (stage?.stage === "routes") {
+    const route = stage.routes.find((r) => r.need === need.id);
+    if (!route) return undefined;
+    return (
+      <RouteChoice
+        route={route}
+        kind={need.kind}
+        statement={need.statement}
+        disabled={false}
+        onRoute={(draft) =>
+          stage.route(
+            { need: need.id, ...draft },
+            t.chat.guided.stage.said.route(
+              n,
+              routeWhere({ to: draft.to, request: draft.request ?? null, kind: draft.kind ?? null }, t.chat.guided),
+            ),
+          )
+        }
+      />
+    );
+  }
+  if (stage === null && toSettle(need)) return <AsideSettle need={need} />;
+  return undefined;
+}
+
+/** The panel's head while a step's card waits on this feedback in René's chat: which step, and that it is the same. */
+function StageHead({ stage, t }: { stage: StageNote; t: Dictionary }) {
+  const w = t.chat.guided.stage;
+  return (
+    <div className="flex flex-col gap-0.5 rounded-md border border-ai/25 bg-ai-muted px-3 py-2">
+      <p className="flex items-center gap-1.5 text-xs font-medium text-ai">
+        <ReneIcon aria-hidden className="size-3.5" />
+        {w.panelTitle(stage.stage)}
+      </p>
+      <p className="text-xs text-muted-foreground">{w.panelHint[stage.stage]}</p>
+    </div>
+  );
+}
+
+/**
+ * One need, as the panel shows it and René's chat card of the two-step analysis too (ADR-127: one need component,
+ * one state, two places). `answers`: the one-click answers of a step in course (`analysis-steps/need-answers.tsx`),
+ * beside the panel's own edits, or alone in the chat's card (its words are edited in the panel only).
+ */
+export function NeedCard({
   need,
   i,
   siblings,
@@ -307,6 +427,8 @@ function NeedCard({
   backlog,
   locale,
   t,
+  answers,
+  below,
 }: {
   need: NeedView;
   i: number;
@@ -318,10 +440,14 @@ function NeedCard({
   reveal: Revealed | null;
   linked: boolean;
   onLink: (linked: boolean) => void;
-  onQuote: () => void;
+  /** Shows its quote in the message; none: the quote is not linked (the chat's card). */
+  onQuote?: () => void;
   backlog: FluxBacklog | undefined;
   locale: Locale;
   t: Dictionary;
+  answers?: ReactNode;
+  /** Under the need, in place of its request's stance: a step's route for it (the two-step analysis). */
+  below?: ReactNode;
 }) {
   const ft = t.feedback;
   const [allQuotes, setAllQuotes] = useState(false);
@@ -332,6 +458,8 @@ function NeedCard({
   const writing = reveal !== null && reveal.reached.has(statementField(i)) && !reveal.reached.has(routeField(i));
   const name = t.changes.po.need.name(i + 1, formatKey("feedback", need.feedback_id));
   const reword = useNeedReword({ need, name, t });
+  // R7 (board 2, A): René at work on this need now (judging it, placing it): his step takes the route's place.
+  const work = useReneOn("need", need.id);
   const where = (
     <>
       {need.resolution && <Tag>{ft.resolutions[need.resolution]}</Tag>}
@@ -363,7 +491,7 @@ function NeedCard({
         )
       }
       quoteNote={flagged ? ft.readingBlock.quoteFlagged : undefined}
-      onQuote={first ? onQuote : undefined}
+      onQuote={first && onQuote ? onQuote : undefined}
       quoteLabel={ft.showQuote}
       where={
         (need.resolution || need.request_id !== null || more.length > 0) && (
@@ -386,17 +514,22 @@ function NeedCard({
       writing={writing}
       onLink={onLink}
       actions={
-        siblings && (
+        (siblings || answers) && (
           <>
-            {reword.button}
-            <NeedMenu need={need} n={i + 1} name={name} siblings={siblings} t={t} />
+            {siblings && reword.button}
+            {answers}
+            {siblings && <NeedMenu need={need} n={i + 1} name={name} siblings={siblings} t={t} />}
           </>
         )
       }
       statementBlock={reword.editor}
     >
       <Reached on={reached(routeField(i))} fading={reveal !== null}>
-        <NeedRoute need={need} backlog={backlog} locale={locale} t={t} />
+        {work?.phase === "start" ? (
+          <ReneWorking label={workingLabel(work, t.live)} since={work.since} className="text-xs" />
+        ) : (
+          (below ?? <NeedRoute need={need} backlog={backlog} locale={locale} t={t} />)
+        )}
       </Reached>
     </EvidenceItem>
   );

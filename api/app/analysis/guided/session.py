@@ -28,6 +28,10 @@ second click on a card already decided, a tab left open) resumes nothing and ans
 the change service applies a proposal once whatever happens (`Changes.decide`). Resume does nothing on a
 session that is neither paused nor crashed.
 
+**The two-step analysis** (ADR-127): the card on screen is a feedback's needs (step 1) or their routes (step
+2), answered by a `StageAnswer` that names the feedback and the step; one that is not the card on screen
+resumes nothing, as a decision does. A need's route the PO chooses is checked first (`RouteRefused`, a 422).
+
 **The view** says what the page shows: the status (`idle`: never started; `waiting`: a proposal on screen;
 `paused`: stopped, with why; `running`: a step runs now (`waiting_model`: it waits for the model another
 person's step holds); `crashed`: a step died, « Reprendre » runs it on;
@@ -60,9 +64,13 @@ from app.analysis.guided.graph import (
     GuidedState,
     PauseReason,
     Seen,
+    Stage,
+    StageAnswer,
     build_graph,
+    route_words,
 )
 from app.analysis.guided.queue import Note, Progress, Scope, progress, queue_of
+from app.analysis.guided.routing import Drafted, NeedRoute, choose
 from app.analysis.guided.states import FeedbackFacts, status_counts
 from app.runtime.call_numbers import CallNumbers
 from app.runtime.calls import CallLog
@@ -150,6 +158,12 @@ class GuidedView(BaseModel):
     # The PO's last answer found the feedback taken by another person: nothing was applied (« Un autre
     # utilisateur vient de décider ce besoin »).
     by_other: bool = False
+    # The two-step analysis (ADR-127): the step on screen (`needs`, `routes`; None: a proposal, or none),
+    # the routes card's lines and René's drafts, and the feedback « Retour suivant » takes next.
+    stage: Stage | None = None
+    routes: list[NeedRoute] = []
+    drafted: list[Drafted] = []
+    next_feedback: int | None = None
 
 
 # ── Reading the session ─────────────────────────────────────────────────────────────────────────────
@@ -190,6 +204,8 @@ def view_of(
     pause = None
     if waiting is not None and waiting["kind"] == "paused":
         pause = PauseView(reason=waiting["reason"], detail=waiting.get("detail"))
+    stage = values.get("stage") if on_card else None
+    queue, cursor = values.get("queue", []), values.get("cursor", 0)
     return GuidedView(
         status=status,
         unread=unread,
@@ -210,6 +226,10 @@ def view_of(
         waiting_model=waiting_model,
         aside=values.get("aside", 0),
         by_other=values.get("by_other", False),
+        stage=stage,
+        routes=[NeedRoute.model_validate(r) for r in values.get("routes", [])] if stage == "routes" else [],
+        drafted=[Drafted.model_validate(d) for d in values.get("drafted", [])] if stage == "routes" else [],
+        next_feedback=queue[cursor] if status != "done" and cursor < len(queue) else None,
     )
 
 
@@ -314,10 +334,13 @@ async def start(
     return await _exclusive(ctx, given)
 
 
-async def decide(ctx: GuidedContext, decision: GuidedDecision) -> GuidedView:
+async def decide(ctx: GuidedContext, decision: GuidedDecision | StageAnswer) -> GuidedView:
     """The PO's answer to the proposal on screen, then on to the next. Another proposal's answer resumes
     nothing. Raises `TitleRefused`, `EditRefused` (an edit refused before anything runs), `ChoiceRefused` (a
-    « oui » to a card that needs « plus tard » or « sans suite »), `NeedEditRefused`, `Busy`."""
+    « oui » to a card that needs « plus tard » or « sans suite »), `NeedEditRefused`, `RouteRefused`,
+    `Busy`."""
+    if isinstance(decision, StageAnswer):
+        return await answer_stage(ctx, decision)
     waiting = waiting_for(await _snapshot(ctx))
     if waiting is None or waiting["kind"] != "proposal" or waiting["proposal_id"] != decision.proposal_id:
         return await session_view(ctx)
@@ -328,6 +351,19 @@ async def decide(ctx: GuidedContext, decision: GuidedDecision) -> GuidedView:
         need = await need_edited(ctx.changes, decision.proposal_id, decision.need)
         edit_args(need, decision.statement, decision.kind)
     return await _exclusive(ctx, Command(resume=decision.model_dump(mode="json")))
+
+
+async def answer_stage(ctx: GuidedContext, answer: StageAnswer) -> GuidedView:
+    """The PO's answer to a step of the two-step analysis; one to a card no longer on screen (another
+    feedback, the other step) resumes nothing. A need's route is checked first (`RouteRefused`)."""
+    snapshot = await _snapshot(ctx)
+    waiting = waiting_for(snapshot)
+    if waiting is None or waiting["kind"] != answer.stage or waiting.get("feedback_id") != answer.feedback_id:
+        return await session_view(ctx)
+    if answer.route is not None:
+        routes = [NeedRoute.model_validate(r) for r in cast(GuidedState, snapshot.values).get("routes", [])]
+        choose(routes, answer.route, await route_words(ctx.analysis, answer.feedback_id))
+    return await _exclusive(ctx, Command(resume=answer.model_dump(mode="json")))
 
 
 async def go_on(ctx: GuidedContext) -> GuidedView | None:

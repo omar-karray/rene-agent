@@ -20,6 +20,7 @@ from typing import Any, Literal
 
 from app.analysis.guided.graph import PauseReason, Seen
 from app.analysis.guided.queue import OUTCOMES, Held, Note, Outcome
+from app.analysis.guided.routing import NeedRoute
 from app.analysis.guided.session import SEEN_SHOWN, Found, GuidedView
 from app.assistant.graph.proposals import what_it_does
 from app.assistant.guided.drive import DECISIONS, Asked, Driven, Refusal
@@ -61,6 +62,13 @@ REFUSED: dict[Refusal, str] = {
         "{keys} {est} hors analyse. Souhaitez-vous que je {le} remette dans l'analyse pour {lanalyser} ?"
     ),
     "statement": "Cette reformulation n'a pas pu être retenue : rien n'a été appliqué.",
+    # the two-step analysis (ADR-127)
+    "stage_word": (
+        "Dites-moi ce qui ne va pas : changez un besoin dans la carte ou le panneau, ou gardez ce retour "
+        "pour plus tard."
+    ),
+    "route": "Ce besoin n'est pas sur la carte : rien n'a changé.",
+    "no_change": "Je ne retrouve pas ce changement : rien à noter.",
 }
 DECIDED: dict[Outcome, str] = {
     "applied": "Proposition appliquée.",
@@ -83,7 +91,9 @@ PAUSED: dict[PauseReason, str] = {
         "retour."
     ),
     "quiet": "Quelques retours passés sans rien à proposer : « Reprendre » continue la file.",
+    "between": "« Retour suivant » continue la file.",
 }
+LAST_ONE = "C'était le dernier retour de la file : « Retour suivant » la termine."
 NOTES: dict[Note, str] = {
     "read_failed": "Je n'ai pas réussi à lire ce retour correctement, même après un second essai : il reste "
     "nouveau, rien n'est perdu.",
@@ -142,6 +152,8 @@ def decided(before: GuidedView, after: GuidedView) -> Outcome | None:
 def _decided(driven: Driven) -> Outcome | None:
     """What a decision step came to; None for another move."""
     if driven.move not in DECISIONS or driven.before is None or driven.view is None:
+        return None
+    if driven.before.stage is not None:  # a step's card: its own line says it (`stage_of`)
         return None
     return decided(driven.before, driven.view)
 
@@ -252,6 +264,8 @@ def _where(view: GuidedView, proposal: ProposalView | None, driven: Driven | Non
         return [CRASHED.format(key=key or "ce retour")]
     if view.status == "running" and view.waiting_model:
         return [WAITING_MODEL]
+    if _between(view):  # the end line said it all: what comes next
+        return [PAUSED["between"] if view.next_feedback is not None else LAST_ONE]
     lines = list(filter(None, [progress_line(view)]))
     lines += [NOTES[note] for note in view.notes]
     if view.reread_failed and key is not None:
@@ -262,7 +276,27 @@ def _where(view: GuidedView, proposal: ProposalView | None, driven: Driven | Non
             lines.append(f"Il reste {_feedback(left)} dans la file.")
     elif proposal is not None:
         lines.append(f"En attente de votre décision : {what_it_does(proposal)}.")
+    elif view.status == "waiting" and view.stage == "needs" and _opened(driven):
+        lines.append(NEEDS_ASK)
     return lines
+
+
+STOPPED_HERE = "D'accord, on s'arrête là."
+
+
+def _between(view: GuidedView | None) -> bool:
+    """The session waits between two feedback, after a feedback's end line (ADR-127)."""
+    if view is None or view.pause is None:
+        return False
+    return view.status == "paused" and view.pause.reason == "between"
+
+
+NEEDS_ASK = "Relisez-les : validez-les tels quels, ou changez-en un ici ou dans le panneau."
+
+
+def _opened(driven: Driven | None) -> bool:
+    """The needs card on screen is new to the thread (not a need's change told back on it)."""
+    return driven is None or driven.move != "note"
 
 
 def step_text(driven: Driven, proposal: ProposalView | None, answered: ProposalView | None = None) -> str:
@@ -273,6 +307,8 @@ def step_text(driven: Driven, proposal: ProposalView | None, answered: ProposalV
         return DISMISSED
     if driven.refused is not None:
         lines.append(refused_line(driven))
+    elif driven.move == "stop" and _between(driven.before):
+        lines.append(STOPPED_HERE)
     else:
         lines += started_lines(driven)
         lines += story_lines(story(driven, answered), driven.before)
@@ -290,6 +326,10 @@ def session_note(view: GuidedView, proposal: ProposalView | None) -> str:
     at = progress_line(view)
     if view.status == "waiting" and proposal is not None:
         return f"{head} : {at} ; proposition {proposal.id} en attente de la PO : {what_it_does(proposal)}"
+    if view.status == "waiting" and view.stage == "needs":
+        return f"{head} : {at} ; étape 1 sur 2 : la PO relit les besoins de ce retour"
+    if view.status == "waiting" and view.stage == "routes":
+        return f"{head} : {at} ; étape 2 sur 2 : la PO décide où va chaque besoin"
     if view.status == "paused" and view.pause is not None:
         return f"{head} : arrêtée ({PAUSED[view.pause.reason]}){f' au {at}' if at else ''}"
     return f"{head} : aucune proposition en attente"
@@ -445,7 +485,164 @@ def story(driven: Driven, answered: ProposalView | None) -> dict[str, Any]:
         # the card on screen is a further proposal of a feedback already told about
         "another": view is not None and view.status == "waiting" and view.step > 1 and not read_now,
         "found": None if view is None or view.status != "done" or _still(driven) else view.found.model_dump(),
+        # the two-step analysis (ADR-127): what the PO's answer to a step's card did, or their need's change
+        "stage": stage_of(driven),
     }
+
+
+# ── The two-step analysis (ADR-127) ─────────────────────────────────────────────────────────────────
+
+StageTold = Literal["needs_validated", "routed_one", "routes_validated", "kept_later", "excluded", "noted"]
+
+
+def _route_said(route: NeedRoute) -> dict[str, Any]:
+    final = route.final
+    return {
+        "n": route.n,
+        "to": final.to,
+        "request": final.request,
+        "kind": final.kind,
+        "title": final.title,
+        "by_rene": route.by_rene,
+    }
+
+
+def stage_of(driven: Driven) -> dict[str, Any] | None:
+    """What a step's answer did, as data (code's facts): the needs validated (how many), a need's route the
+    PO chose, the routes applied (each need's), the feedback kept for later or taken out, a need's change
+    told back. None for another move, and for one that moved nothing."""
+    before, view = driven.before, driven.view
+    if before is None or view is None or _still(driven):
+        return None
+    if driven.move == "note" and driven.noted is not None:
+        detail = driven.noted.detail
+        return {
+            "told": "noted",
+            "feedback_id": before.feedback_id,
+            "operation": driven.noted.operation,
+            "n": driven.n,
+            "before": detail.before,
+            "after": detail.after,
+            "choice": detail.choice,
+            "undo": driven.noted.undoes_id is not None,
+        }
+    if before.stage is None or before.feedback_id is None:
+        return None
+    told: dict[str, Any] = {"feedback_id": before.feedback_id, "aside": view.aside}
+    if before.stage == "needs" and view.stage == "routes":
+        return told | {"told": "needs_validated", "needs": len(view.routes)}
+    if before.stage == "routes" and view.stage == "routes" and view.feedback_id == before.feedback_id:
+        changed = [r for r, was in zip(view.routes, before.routes, strict=False) if r.final != was.final]
+        return told | {"told": "routed_one", "route": _route_said(changed[0]) if changed else None}
+    if before.stage == "routes" and view.seen and view.seen[0]["feedback_id"] == before.feedback_id:
+        routed = view.seen[0].get("routed")
+        if routed is not None:
+            return told | {"told": "routes_validated", "routed": routed}
+    if view.tally.get("excluded", 0) > before.tally.get("excluded", 0) and before.stage == "needs":
+        return told | {"told": "excluded"}
+    if view.tally.get("skipped", 0) > before.tally.get("skipped", 0):
+        return told | {"told": "kept_later"}
+    return None
+
+
+def _ends(routed: Sequence[Mapping[str, Any]]) -> str:
+    """« C'est fait : le besoin 1 rejoint REQ-306, le besoin 3 ouvre REQ-372, le besoin 2 attend. »"""
+    parts = []
+    for r in sorted(routed, key=lambda r: (r["to"] in ("later", "excluded"), r["n"])):
+        need = f"le besoin {r['n']}"
+        request = None if r.get("request") is None else format_key("request", r["request"])
+        if not r.get("done", True):
+            parts.append(f"{need} avait changé entre-temps : rien n'est appliqué")
+        elif r["to"] == "request":
+            parts.append(f"{need} rejoint {request}")
+        elif r["to"] == "new":
+            parts.append(f"{need} ouvre {request}")
+        elif r["to"] == "later":
+            parts.append(f"{need} attend")
+        else:
+            parts.append(f"{need} est sans suite")
+    return f"C'est fait : {', '.join(parts)}." if parts else ""
+
+
+NOTED: dict[str, str] = {
+    "edit_need": "Noté : vous avez reformulé le besoin {n}.",
+    "kind": "Noté : le besoin {n} est maintenant {kind}.",
+    "delete_need": "Besoin {n} retiré.",
+    "add_need": "Besoin {n} ajouté par vous : « {words} ».",
+    "judge_need": "Noté : vous jugez le besoin {n} « {verdict} ».",
+    "split_need": "Noté : vous avez scindé le besoin {n} en deux.",
+    "later": "Besoin {n} : plus tard, selon vous. Il revient avec les besoins à traiter de {key}.",
+    "excluded": "Besoin {n} : sans suite, selon vous.",
+    "undo": "Annulé : le besoin {n} est remis comme avant.",
+}
+VERDICTS = {
+    "new": "Nouveau",
+    "known_limit": "Limite connue",
+    "exists": "Déjà possible",
+    "shipped": "Déjà livré",
+    "defect": "Défaut",
+}
+KINDS = {"feature": "une fonctionnalité", "bug": "un bug"}
+
+
+def _noted_line(told: Mapping[str, Any]) -> str:
+    n = told.get("n") or "?"
+    key = format_key("feedback", told["feedback_id"]) if told.get("feedback_id") else "ce retour"
+    if told.get("undo"):
+        return NOTED["undo"].format(n=n)
+    operation = told["operation"]
+    if operation == "edit_need" and told["after"] in KINDS:
+        return NOTED["kind"].format(n=n, kind=KINDS[told["after"]])
+    if operation == "release":
+        return NOTED["excluded" if told.get("choice") == "excluded" else "later"].format(n=n, key=key)
+    if operation == "judge_need":
+        return NOTED["judge_need"].format(n=n, verdict=VERDICTS.get(told["after"], told["after"]))
+    if operation == "add_need":
+        return NOTED["add_need"].format(n=n, words=_cap(told["after"]))
+    return NOTED.get(operation, "Noté.").format(n=n)
+
+
+def _routed_one_line(route: Mapping[str, Any] | None) -> str:
+    """The PO's route for one need, said as a fact: « Besoin 3 : une nouvelle demande, selon vous. »"""
+    if route is None:
+        return ""
+    head = f"Besoin {route['n']} : "
+    if route["by_rene"]:
+        return head + "je reprends ma proposition."
+    match route["to"]:
+        case "request":
+            return head + f"il rejoindra {format_key('request', route['request'])}, selon vous."
+        case "new":
+            return head + (
+                "une nouvelle demande, selon vous. Je propose le titre "
+                f"« {_cap(route['title'] or '')} » ; il se modifie dans le panneau."
+            )
+        case "later":
+            return head + "plus tard, selon vous. Il reviendra avec les besoins à traiter."
+        case _:
+            return head + "sans suite, selon vous."
+
+
+def stage_lines(told: Mapping[str, Any] | None) -> list[str]:
+    """What a step's answer did, in French, as the thread keeps it."""
+    if told is None:
+        return []
+    key = format_key("feedback", told["feedback_id"]) if told.get("feedback_id") else "Ce retour"
+    match told["told"]:
+        case "noted":
+            return [_noted_line(told)]
+        case "needs_validated":
+            return [f"Besoins validés : {told['needs']}. Voici où je propose de les ranger."]
+        case "routed_one":
+            return [_routed_one_line(told.get("route"))]
+        case "routes_validated":
+            return [_ends(told["routed"])]
+        case "excluded":
+            return [f"{key} est sorti de l'analyse : je ne vous le proposerai plus."]
+        case _:
+            aside = told.get("aside", 0)
+            needs = f"ses {aside} besoins reviennent" if aside > 1 else "son besoin revient"
+            return [f"{key} gardé pour plus tard : {needs} avec les besoins à traiter."]
 
 
 def _answered_line(said: Mapping[str, Any]) -> str:
@@ -551,6 +748,7 @@ def story_lines(told: Mapping[str, Any], before: GuidedView | None) -> list[str]
         lines.append(_answered_line(told["answered"]))
     elif told.get("need_edited"):
         lines.append(NEED_EDITED)
+    lines += [line for line in stage_lines(told.get("stage")) if line]
     if told["queued"] is not None and before is not None and before.feedback_id is not None:
         waiting, named = format_key("feedback", before.feedback_id), format_key("feedback", told["queued"])
         lines.append(
