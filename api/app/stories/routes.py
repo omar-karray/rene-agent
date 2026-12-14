@@ -326,6 +326,7 @@ async def get_story(
         rank=None if basis is None else basis.rank,
         generated_by=await story_provenance(ctx, record),
         deleted_at=record.deleted_at,
+        title_by=record.title_by,
     )
 
 

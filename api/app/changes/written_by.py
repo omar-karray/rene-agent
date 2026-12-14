@@ -13,8 +13,8 @@ the analysis, René's accepted proposals included, so a column alone cannot say 
 
 `written_by` is « rene », « po », or None: the analysis's own words, no change (an edit that typed René's
 own sentence back is his again). Words the PO's column holds that the log does not explain (set before the log
-kept them) are the PO's: the column is theirs. Stories are not here: the PO's edit of a story replaces its
-whole text and keeps no trace of which field changed (`story.edited` carries none).
+kept them) are the PO's: the column is theirs. Stories are not here: they have no log, and the PO's edit of a
+story says which parts it changed in `story.edited` (`app/stories/written_by.py`).
 
 One statement reads every standing entry that wrote words (`standing_entries`), once per screen read, never
 per row: the readers that serve words (`screens/catalog.py`, the needs of `screens/feedback.py` and of a

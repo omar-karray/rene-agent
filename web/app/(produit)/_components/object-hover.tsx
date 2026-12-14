@@ -210,7 +210,7 @@ function StoryCard({ id, t }: { id: number; t: Dictionary }) {
       <Head value={value}>
         <span>{t.stories.statusShort[story.status]}</span>
       </Head>
-      <Title text={story.title} po={false} target={formatKey("story", id)} />
+      <Title text={story.title} po={titleByPo(story)} target={formatKey("story", id)} />
       <p className="text-muted-foreground">
         {t.stories.request} <ObjectKey type="request" id={story.request_id} />
       </p>

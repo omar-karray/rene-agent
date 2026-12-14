@@ -44,6 +44,8 @@ import {
 } from "@/lib/stories";
 import type { RowPhase } from "@/lib/live-changes";
 import { cn } from "@/lib/utils";
+import { titleByPo } from "@/lib/written-by";
+import { PoMark } from "../_components/ai";
 import { LiveText, phaseClass, useLiveList, useLiveRow } from "../_components/live/live-text";
 import { ReviewMark } from "../_components/review-parts";
 import { SignalBadge } from "../_components/status";
@@ -328,7 +330,12 @@ export function ReviewRow({
 /** An item's title, following live changes when it is a story (René's typed in, the PO's flashed). */
 export function ItemTitle({ item }: { item: ReviewItem }) {
   if (item.kind !== "story") return <>{item.row.title}</>;
-  return <LiveText live={{ target: liveKeyOf(item) }} text={item.row.title} lang="fr" />;
+  return (
+    <>
+      {titleByPo(item.row) && <PoMark className="mr-1 -mt-0.5 inline" />}
+      <LiveText live={{ target: liveKeyOf(item) }} text={item.row.title} lang="fr" />
+    </>
+  );
 }
 
 /** Line 3, shared by the row and the board's card: the key or « Bug », the request, severity, the facts on the right. */
