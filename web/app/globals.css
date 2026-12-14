@@ -22,6 +22,13 @@
   --color-ai: var(--ai);
   --color-ai-foreground: var(--ai-foreground);
   --color-ai-muted: var(--ai-muted);
+  /* The PO's colour (ADR-127 rule 5; the owner's pick « Pomme », 2026-12-14): words a person wrote beside the model's.
+     `po` the glyph, the « Vous » chip's word in dark, the caret; `po-subtle` the band under the PO's words and the chip's
+     fill (the text on it stays the foreground); `po-line` the chip's ring and the marked field's ring while the PO types.
+     Checked against design-2/analysis-flow/tools/po_colour.json (WCAG 2). */
+  --color-po: var(--po);
+  --color-po-subtle: var(--po-subtle);
+  --color-po-line: var(--po-line);
   /* The console's generators (TC.13): one amber for the dev tools that invent fictional data (the dataset and
      question generators), so it is never mistaken for René's own violet. An accent, never a fill of the page. */
   --color-gen: var(--gen);
@@ -136,6 +143,11 @@
      its need is hovered. */
   --ai-mark: color-mix(in oklab, var(--ai) 15%, transparent);
   --ai-mark-strong: color-mix(in oklab, var(--ai) 30%, transparent);
+  /* The PO's colour, light: the ink at 4.96:1 on white (AA; 4.34:1 on its band, so the chip's word stays the
+     foreground there), the band 1.14:1 against white with the foreground on it at 17.3:1, the ring at 1.88:1. */
+  --po: #5b7a12;
+  --po-subtle: #eaf5c8;
+  --po-line: #a9c95b;
   /* The PO's bubble, light: a cool grey one step off the white window (1.13:1), the foreground on it at 17.6:1. */
   --bubble-user: #f1f1f3;
   /* The generators' ink: Tailwind's amber 700, 5.0:1 on white and 4.7:1 on its tint (AA), white text on it at 5.0:1. */
@@ -227,6 +239,11 @@
   --ai-muted: #1e1a30;
   --ai-mark: color-mix(in oklab, var(--ai) 20%, transparent);
   --ai-mark-strong: color-mix(in oklab, var(--ai) 35%, transparent);
+  /* The PO's colour, dark: the ink at 14.1:1 on a surface (8.4:1 on its band), the band 1.68:1 against a surface with
+     the foreground on it at 9.3:1, the ring at 8.7:1. */
+  --po: #d4ea8c;
+  --po-subtle: #3a3e2d;
+  --po-line: #9fbd4a;
   /* The PO's bubble, dark: two steps lighter than the window (1.28:1; #26262a, 1.23:1, read too faint without a border),
      the foreground on it at 12.3:1. */
   --bubble-user: #29292e;
@@ -1010,4 +1027,21 @@ html.pane-resizing-rows * {
   .rene-intro {
     animation: rene-in-fade 300ms linear both;
   }
+}
+
+/* The marked field (components/kit/marked/marked-edit.tsx): the text a person edits is the field's only text, so the
+   words they removed are drawn by CSS, struck, never in the text (the caret, the selection and the browser's own
+   editing skip them). Each run says for screen readers what it is (`data-said`): CSS alternative text, after a
+   plain fallback for a browser that has none. */
+.marked-deleted::before {
+  content: attr(data-text);
+  content: attr(data-text) / attr(data-said) " " attr(data-text);
+}
+.marked-person::before {
+  content: none;
+  content: "" / attr(data-said);
+}
+.marked-person::after {
+  content: none;
+  content: "" / attr(data-end);
 }

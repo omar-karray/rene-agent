@@ -162,6 +162,8 @@ export type NeedView = {
   statement: string;
   /** Who wrote it (lib/written-by.ts); null: the analysis's own. */
   statement_by?: WrittenBy | null;
+  /** René's last words for it while the PO's stand: what the marked edit marks the PO's words against. */
+  statement_rene?: string | null;
   /** The customer's own words, verbatim (the reading checks they are copies of the text). */
   quotes: string[];
   module: string | null;
@@ -289,6 +291,8 @@ export type RequestNeed = {
   statement: string;
   /** Who wrote the sentence shown, René or the PO (lib/written-by.ts). */
   statement_by?: WrittenBy | null;
+  /** René's last words for it while the PO's stand (lib/written-by.ts `statementBase`). */
+  statement_rene?: string | null;
   /** The feedback is flagged as an instruction to an AI: its words are never shown here. */
   flagged: boolean;
 };

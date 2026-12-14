@@ -113,10 +113,24 @@ export const PO_EDITS_FR: PoEditWords = {
     reword: "Reformuler",
     rewordLabel: (need) => `Reformuler le ${need}`,
     more: (need) => `Plus d'actions sur le ${need}`,
-    keys: "Entrée enregistre · Maj+Entrée va à la ligne · Échap annule",
+    keys: "Entrée enregistre · Échap annule",
     save: "Enregistrer",
     saving: "Enregistrement…",
     cancel: "Annuler",
+  },
+  marked: {
+    added: "ajouté par vous",
+    end: "fin",
+    removed: "retiré",
+    describe: ({ agent, person, deleted }, name) => {
+      if (agent === 0 && deleted === 0) return "Écrit par vous.";
+      const changes = [
+        person > 0 && `${plural(person, "mot ajouté", "mots ajoutés")} par vous`,
+        deleted > 0 && plural(deleted, "mot retiré", "mots retirés"),
+      ].filter(Boolean);
+      return `Écrit par ${name}${changes.length ? ` ; ${changes.join(", ")}` : ""}.`;
+    },
+    yourWords: (n) => `${plural(n, "mot", "mots")} de vous`,
   },
   title: { keys: "Entrée enregistre · Échap annule" },
   menu: {

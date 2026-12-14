@@ -16,7 +16,7 @@ import pytest
 from sqlalchemy import Connection, create_engine, insert, text
 
 from app.analysis.need_reader import _need_view
-from app.changes.written_by import Written, entries_by_key, standing_entries, written_by
+from app.changes.written_by import Written, entries_by_key, rene_words, standing_entries, written_by
 from app.db.models import ChangeLog, ChangeProposal
 from app.domain.vocabulary import WrittenBy
 
@@ -87,6 +87,11 @@ class Log:
     def by(self, key: str, own: str | None, generated: str = GENERATED) -> WrittenBy | None:
         written = entries_by_key(self._db.execute(standing_entries()))
         return written_by(written.get(key, []), generated, own)
+
+    def rene(self, key: str, own: str | None, generated: str = GENERATED) -> str | None:
+        """René's last words for the object while the PO's stand (the marked edit's base)."""
+        written = entries_by_key(self._db.execute(standing_entries()))
+        return rene_words(written.get(key, []), generated, own)
 
 
 @pytest.fixture
@@ -188,6 +193,56 @@ def test_a_split_and_an_added_need_name_their_writer(log: Log) -> None:
     assert log.by("BES-12", own=None, generated="Lu par René") is None
 
 
+# ── René's last words, while the PO's stand (the marked edit's base, ADR-127 rule 5) ──────────────────────
+
+
+def test_the_pos_rewording_of_the_analysis_sentence_is_marked_against_the_analysis(log: Log) -> None:
+    log.edit_need("BES-4", "Exporter les écritures vers Pennylane", by="po")
+    assert log.rene("BES-4", own="Exporter les écritures vers Pennylane", generated=READ) == READ
+
+
+def test_the_pos_rewording_of_renes_applied_card_is_marked_against_the_card(log: Log) -> None:
+    renes = "Exporter les écritures comptables vers Pennylane"
+    log.edit_need("BES-4", renes, by="rene", proposed=renes)
+    log.edit_need("BES-4", "Exporter les écritures vers Pennylane et Sage", by="po")
+    assert log.rene("BES-4", own="Exporter les écritures vers Pennylane et Sage", generated=READ) == renes
+
+
+def test_renes_card_the_po_edited_first_is_marked_against_what_he_proposed(log: Log) -> None:
+    log.edit_need("BES-4", "Export Sage", by="rene", proposed="Exporter vers Pennylane")
+    assert log.rene("BES-4", own="Export Sage", generated=READ) == "Exporter vers Pennylane"
+    log.rename("REQ-6", "Relances par SMS", by="rene", proposed="Relances automatiques")
+    assert log.rene("REQ-6", own="Relances par SMS") == "Relances automatiques"  # any word field, a title too
+
+
+def test_words_that_are_not_the_pos_have_no_base_to_mark_against(log: Log) -> None:
+    renes = "Exporter vers Pennylane"
+    log.edit_need("BES-4", renes, by="rene", proposed=renes)
+    assert log.rene("BES-4", own=renes, generated=READ) is None  # René's own: the shown text is the base
+    assert log.rene("BES-5", own=None, generated=READ) is None  # the analysis's: the same
+
+
+def test_a_need_the_po_made_is_theirs_word_for_word(log: Log) -> None:
+    added = {"need": {"id": 11, "feedback_id": 3, "statement": "Relancer par SMS", "kind": "feature"}}
+    log.entry("add_need", ["BES-11", "FB-3"], added, by="po")
+    assert log.rene("BES-11", own=None, generated="Relancer par SMS") is None
+    log.edit_need("BES-11", "Relancer par SMS et par e-mail", by="po")
+    assert log.rene("BES-11", own="Relancer par SMS et par e-mail", generated="Relancer par SMS") is None
+
+
+def test_an_undone_edit_of_renes_gives_the_base_back_to_the_one_before(log: Log) -> None:
+    first = "Exporter vers Pennylane"
+    log.edit_need("BES-4", first, by="rene", proposed=first)
+    second = log.edit_need("BES-4", "Exporter vers Sage", by="rene", proposed="Exporter vers Sage")
+    log.entry("edit_need", ["BES-4"], {"need": {"statement": first, "kind": "feature"}}, undoes=second)
+    log.edit_need("BES-4", "Exporter vers Pennylane, chaque nuit", by="po")
+    assert log.rene("BES-4", own="Exporter vers Pennylane, chaque nuit", generated=READ) == first
+
+
+def test_words_in_the_pos_column_the_log_does_not_explain_are_marked_against_the_analysis(log: Log) -> None:
+    assert log.rene("BES-4", own="Une phrase ancienne", generated=READ) == READ
+
+
 def test_the_screens_need_view_shows_the_pos_sentence_and_its_writer_the_assistants_keeps_renes() -> None:
     row = SimpleNamespace(
         id=4, feedback_id=3, position=0, kind="feature", statement=READ, po_statement="Le mien", quotes=[],
@@ -195,6 +250,6 @@ def test_the_screens_need_view_shows_the_pos_sentence_and_its_writer_the_assista
     )  # fmt: skip
     written = {"BES-4": [Written("BES-4", "po", "Le mien", None)]}
     screens = _need_view(row, written)
-    assert (screens.statement, screens.statement_by) == ("Le mien", "po")
+    assert (screens.statement, screens.statement_by, screens.statement_rene) == ("Le mien", "po", READ)
     assistant = _need_view(row)  # the assistant's tools read René's sentence, no writer
-    assert (assistant.statement, assistant.statement_by) == (READ, None)
+    assert (assistant.statement, assistant.statement_by, assistant.statement_rene) == (READ, None, None)

@@ -14,7 +14,9 @@ the analysis, René's accepted proposals included, so a column alone cannot say 
 `written_by` is « rene », « po », or None: the analysis's own words, no change (an edit that typed René's
 own sentence back is his again). Words the PO's column holds that the log does not explain (set before the log
 kept them) are the PO's: the column is theirs. Stories are not here: they have no log, and the PO's edit of a
-story says which parts it changed in `story.edited` (`app/stories/written_by.py`).
+story says which parts it changed in `story.edited` (`app/stories/written_by.py`). While the PO's words stand,
+`rene_words` gives René's last words for the same object: the web marks the PO's words against them (the
+marked edit, ADR-127 rule 5).
 
 One statement reads every standing entry that wrote words (`standing_entries`), once per screen read, never
 per row: the readers that serve words (`screens/catalog.py`, the needs of `screens/feedback.py` and of a
@@ -136,6 +138,25 @@ def written_by(entries: Sequence[Written], generated: str, own: str | None) -> W
         ):
             return writer
     return "po" if own is not None else None
+
+
+def rene_words(entries: Sequence[Written], generated: str, own: str | None) -> str | None:
+    """René's last words for an object whose words shown are the PO's (`written_by` « po »): the base the
+    marked edit compares the PO's words with (ADR-127 rule 5, the web's word diff). Walking the standing
+    entries from the newest: his card applied as he wrote it gives its words, his card the PO edited first
+    gives what he proposed, an entry where the PO made the object ends the walk with none (every word is
+    theirs); no entry left: the analysis's own words. None when the words shown are not the PO's (they are
+    René's, or the analysis's: the shown text is the base itself)."""
+    if written_by(entries, generated, own) != "po":
+        return None
+    for entry in reversed(entries):
+        if entry.actor == "rene":
+            words = entry.words if entry.writer == "rene" else entry.proposed
+            if words is not None:
+                return words
+        if entry.creates:
+            return None
+    return generated
 
 
 def standing_entries() -> Select[*LogRow]:
