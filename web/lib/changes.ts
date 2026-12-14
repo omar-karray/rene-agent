@@ -12,6 +12,7 @@
 import type { Priority } from "./organise-lines";
 import {
   useMutation,
+  useQueries,
   useQuery,
   useQueryClient,
   type QueryClient,
@@ -19,6 +20,7 @@ import {
 import { api } from "./api";
 import { rememberChange } from "./live-store";
 import type { OverrideInput } from "./plan";
+import { mergeEntries } from "./po-edits";
 import type { GeneratedBy } from "./product";
 
 /** What the PO renames on a page. */
@@ -301,7 +303,8 @@ export function invalidateTitles(queryClient: QueryClient): Promise<void> {
 }
 
 // Besides the titles, what an operation changes: a request's evidence, what became of a request, where Flux's rows
-// show each need (placed, « plus tard », « sans suite »: the need chips).
+// show each need (placed, « plus tard », « sans suite »: the need chips), and a bug's triage (its severity, its
+// status, its kind: the bug lane and the bug sheet's facts).
 const ANALYSIS_KEYS = new Set([
   ...TITLE_KEYS,
   "request-evidence",
@@ -309,6 +312,8 @@ const ANALYSIS_KEYS = new Set([
   "change-preview",
   "feed",
   "feed-counts",
+  "triage",
+  "bug-sheet",
 ]);
 
 /** A merge, a move, « Pas une demande », a placement or their undo: every screen of the analysis goes stale. */
@@ -345,6 +350,21 @@ export function useHistory(target: string) {
   return useQuery({
     queryKey: historyKey(target),
     queryFn: () => api.changes(target),
+  });
+}
+
+/**
+ * Several targets' logs as one, newest first (a feedback's and its needs': R5): each its own query, so an edit that
+ * marks one stale refreshes it. `error`: the first that failed.
+ */
+export function useHistories(targets: readonly string[]) {
+  return useQueries({
+    queries: targets.map((target) => ({ queryKey: historyKey(target), queryFn: () => api.changes(target) })),
+    combine: (results) => ({
+      isPending: results.some((r) => r.isPending),
+      error: results.find((r) => r.error)?.error ?? null,
+      data: mergeEntries(results.map((r) => r.data ?? [])),
+    }),
   });
 }
 

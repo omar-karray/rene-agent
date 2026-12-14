@@ -212,6 +212,7 @@ test("checkStrip: only fragile and KO criteria open, KO first; the OK ones fold"
 test("storyCommand: René's Story skill, on an item when one is named", () => {
   assert.equal(storyCommand(), "/story");
   assert.equal(storyCommand("US-30"), "/story US-30");
+  assert.equal(storyCommand("REQ-317"), "/story REQ-317"); // the request panel's « Rédiger la story », composed in place
 });
 
 test("a story or sheet read whole has the state its row has", () => {

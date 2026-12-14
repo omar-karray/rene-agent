@@ -20,10 +20,13 @@ import {
 } from "@/lib/feedback-panel";
 import type { Dictionary } from "@/lib/i18n/fr";
 import type { Locale } from "@/lib/i18n/locale";
+import { formatKey } from "@/lib/keys";
 import type { FeedbackDetail, NeedView } from "@/lib/product";
 import { cn } from "@/lib/utils";
 import { statementByPo } from "@/lib/written-by";
 import { AiChip, PoMark } from "./ai";
+import { AddNeed, NeedMenu } from "./edit/need-edit";
+import { useNeedReword } from "./edit/need-reword";
 import { FeedbackBacklogRefs, NeedRoute, RequestRoute, type FluxBacklog } from "./feedback-route";
 import { PanelChip } from "./object-chip";
 
@@ -37,6 +40,9 @@ import { PanelChip } from "./object-chip";
  * once it lands, it is revealed in reading order at the chat's pace (`reveal`): the facts fade in, each statement and
  * quote is typed (the quote's band grows in the message as it is reached), its tags and route fade in; the provenance
  * chip comes last. Failed: the state says so, « Réessayer », and a reading that existed stays under it.
+ *
+ * The PO's edits (R5, edit/need-edit.tsx), once the reading is whole: each need's pencil and « ⋯ » on hover and focus
+ * (reword in place; split, merge, out of its request, delete), « Ajouter un besoin » at the foot.
  */
 
 /** The attribute a need's card carries, its position in the reading: what Flux's need chips scroll the panel to. */
@@ -256,34 +262,42 @@ function Needs({
   t: Dictionary;
 }) {
   if (f.reading === null) return <OlderReading feedback={f} backlog={backlog} locale={locale} t={t} />;
+  const needs = f.reading.needs;
+  // The PO's edits (R5) once the reading is whole: never on words still being revealed.
+  const editable = reveal === null;
   return (
-    <ol className="flex flex-col gap-2">
-      {f.reading.needs.map((need, i) =>
-        reveal && !reveal.reached.has(statementField(i)) ? null : (
-          <li key={need.id} {...{ [NEED_CARD]: need.position }}>
-            <NeedCard
-              need={need}
-              i={i}
-              flagged={f.suspicious_instruction || need.flagged}
-              title={f.requests.find((r) => r.id === need.request_id)?.title ?? null}
-              reveal={reveal}
-              linked={linked === i}
-              onLink={(on) => onLink(on ? i : null)}
-              onQuote={() => onQuote(i)}
-              backlog={backlog}
-              locale={locale}
-              t={t}
-            />
-          </li>
-        ),
-      )}
-    </ol>
+    <div className="flex flex-col gap-2">
+      <ol className="flex flex-col gap-2">
+        {needs.map((need, i) =>
+          reveal && !reveal.reached.has(statementField(i)) ? null : (
+            <li key={need.id} {...{ [NEED_CARD]: need.position }}>
+              <NeedCard
+                need={need}
+                i={i}
+                siblings={editable ? needs.flatMap((other, k) => (other.id === need.id ? [] : [{ need: other, n: k + 1 }])) : null}
+                flagged={f.suspicious_instruction || need.flagged}
+                title={f.requests.find((r) => r.id === need.request_id)?.title ?? null}
+                reveal={reveal}
+                linked={linked === i}
+                onLink={(on) => onLink(on ? i : null)}
+                onQuote={() => onQuote(i)}
+                backlog={backlog}
+                locale={locale}
+                t={t}
+              />
+            </li>
+          ),
+        )}
+      </ol>
+      {editable && <AddNeed feedback={f.id} text={f.text} kind={f.kind === "bug" ? "bug" : "feature"} t={t} />}
+    </div>
   );
 }
 
 function NeedCard({
   need,
   i,
+  siblings,
   flagged,
   title,
   reveal,
@@ -296,6 +310,8 @@ function NeedCard({
 }: {
   need: NeedView;
   i: number;
+  /** The feedback's other needs, for the need's « ⋯ »; null: no edit now (the reading is being revealed). */
+  siblings: readonly { need: NeedView; n: number }[] | null;
   flagged: boolean;
   /** The request's title as the detail knows it, while the catalogue loads. */
   title: string | null;
@@ -314,6 +330,8 @@ function NeedCard({
   const shown = (key: string) => reveal?.shown.get(key);
   // Being written: from its statement's first letter until its route shows.
   const writing = reveal !== null && reveal.reached.has(statementField(i)) && !reveal.reached.has(routeField(i));
+  const name = t.changes.po.need.name(i + 1, formatKey("feedback", need.feedback_id));
+  const reword = useNeedReword({ need, name, t });
   const where = (
     <>
       {need.resolution && <Tag>{ft.resolutions[need.resolution]}</Tag>}
@@ -367,6 +385,15 @@ function NeedCard({
       linked={linked}
       writing={writing}
       onLink={onLink}
+      actions={
+        siblings && (
+          <>
+            {reword.button}
+            <NeedMenu need={need} n={i + 1} name={name} siblings={siblings} t={t} />
+          </>
+        )
+      }
+      statementBlock={reword.editor}
     >
       <Reached on={reached(routeField(i))} fading={reveal !== null}>
         <NeedRoute need={need} backlog={backlog} locale={locale} t={t} />

@@ -27,6 +27,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -43,6 +44,11 @@ import type { WhatIf } from "../priorisation/use-plan";
 import { ReneIcon } from "@/components/kit/rene-mark";
 import { AiChip, AiText } from "./ai";
 import { useChat, useChatSelection } from "./chat/chat-context";
+import { DoneLine, DoneScope } from "./edit/done";
+import { useAnalysisSwitch } from "./edit/feedback-edit";
+import { useTitleRename } from "./edit/title-edit";
+import { PANEL_EDIT } from "./edit/need-edit";
+import { ThemeActions } from "./edit/theme-edit";
 import { ErrorNote } from "./error-note";
 import { EVIDENCE_ANCHOR, EvidencePanel, Pager } from "./evidence-panel";
 import { FeedbackBody, FeedbackSkeleton, type PageStatus } from "./feedback-detail";
@@ -200,6 +206,11 @@ function isTrigger(target: EventTarget | null): boolean {
  */
 function isLink(target: EventTarget | null): boolean {
   return target instanceof Element && target.closest("a[href]") !== null;
+}
+
+/** Whether an element sits in a field the PO is editing in the panel (a need's sentence, a title). */
+function isEditing(element: Element | null): boolean {
+  return element?.closest(`[${PANEL_EDIT}]`) != null;
 }
 
 export function useFeedbackSheet(): SheetApi | null {
@@ -376,7 +387,8 @@ export function FeedbackSheetProvider({ children }: { children: ReactNode }) {
             // René's window, the rows that open the panel and links stay usable beside it: their clicks are their own.
             onPointerDownOutside={(e) => (downInChat.current || isTrigger(e.target) || isLink(e.target)) && e.preventDefault()}
             onFocusOutside={(e) => (inChat(e.target) || isTrigger(e.target) || isLink(e.target)) && e.preventDefault()}
-            onEscapeKeyDown={(e) => inChat(document.activeElement) && e.preventDefault()}
+            // Esc in René's window is his; in a field the PO is editing (R5), it leaves the field, not the panel.
+            onEscapeKeyDown={(e) => (inChat(document.activeElement) || isEditing(document.activeElement)) && e.preventDefault()}
             onCloseAutoFocus={(e) => {
               e.preventDefault();
               if (returnTo.current?.isConnected) returnTo.current.focus();
@@ -389,14 +401,16 @@ export function FeedbackSheetProvider({ children }: { children: ReactNode }) {
             {top && (
               <PanelPageContext.Provider value={page}>
                 <InPanelContext.Provider value>
-                  <SheetBody
-                    view={top.view}
-                    below={stack.at(-2)?.view ?? null}
-                    trail={stack.map((e) => e.view)}
-                    onBack={back}
-                    onBackTo={backTo}
-                    onClose={close}
-                  />
+                  <DoneScope>
+                    <SheetBody
+                      view={top.view}
+                      below={stack.at(-2)?.view ?? null}
+                      trail={stack.map((e) => e.view)}
+                      onBack={back}
+                      onBackTo={backTo}
+                      onClose={close}
+                    />
+                  </DoneScope>
                 </InPanelContext.Provider>
               </PanelPageContext.Provider>
             )}
@@ -701,30 +715,15 @@ function SheetBody({
             <ArrowLeft aria-hidden />
           </HeaderButton>
         )}
-        <div className={cn("flex min-w-0 flex-1 items-center gap-2", !below && "pl-2")}>
-          <SheetTitle ref={heading} tabIndex={-1} className="line-clamp-2 min-w-0 text-base leading-snug font-semibold outline-none">
-            {title ? (
-              // René's name or title carries his mark; the PO's own (ADR-063) the PO's. A change plays here as it lands.
-              <AiText key={addressOf(view)} lang="fr" po={title.po} live={view.kind !== "list" ? { target: keyOf(view) } : undefined}>
-                {title.text}
-              </AiText>
-            ) : (
-              name
-            )}
-          </SheetTitle>
-          {view.kind !== "list" && (
-            // The reference beside the name, and its copy button (to paste into René's chat).
-            <span className="flex shrink-0 items-center gap-0.5 text-xs text-muted-foreground">
-              {title && view.kind !== "evidence" && (
-                <span className="whitespace-nowrap">
-                  {p.kinds[view.kind]} <ObjectKey type={view.kind} id={view.id} />
-                </span>
-              )}
-              {/* The key, what René reads: « TH-1 » pasted into the chat names this theme and nothing else. */}
-              <CopyRef reference={keyOf(view)} />
-            </span>
-          )}
-        </div>
+        <PanelHeading
+          key={addressOf(view)}
+          view={view}
+          title={title}
+          name={name}
+          heading={heading}
+          indent={!below}
+          t={t}
+        />
         <SheetDescription className="sr-only">{name}</SheetDescription>
         {href && (
           <HeaderButton label={p.openPage} labelFull={p.openPageLabel(name)} href={href} newTab>
@@ -737,11 +736,15 @@ function SheetBody({
         {view.kind === "feedback" && <FeedbackActions id={view.id} t={t} />}
         {/* A request's « Plus d'actions »: its edits (merge, move, « Pas une demande »), « Voir dans Priorisation ». */}
         {view.kind === "request" && <RequestActions key={view.id} id={view.id} />}
+        {/* A theme's: merge it with another, delete it (R5). */}
+        {view.kind === "theme" && <ThemeActions key={view.id} id={view.id} />}
         <HeaderButton label={p.close} onClick={onClose}>
           <X aria-hidden />
         </HeaderButton>
       </SheetHeader>
       <div className="scroll-thin flex-1 overflow-y-auto p-5">
+        {/* The PO's last edit in this panel (R5): what changed, « Annuler ». Above the view: it may have removed it. */}
+        <DoneLine className="mb-4" />
         <PanelTrail views={trail} onBackTo={onBackTo} t={t} />
         {view.kind === "feedback" ? (
           <FeedbackView id={view.id} focus={view.focus ?? null} locale={locale} t={t} />
@@ -758,6 +761,68 @@ function SheetBody({
         )}
       </div>
     </>
+  );
+}
+
+/**
+ * The panel's title: the object's name or title (René's mark, or the PO's), its key and copy button; for a request or a
+ * theme, « Renommer » beside it on hover and focus (R5: the PO edits titles here, never in a card or a row), the field
+ * taking the title's place while they type. Keyed by the view: a new view never inherits an open field.
+ */
+function PanelHeading({
+  view,
+  title,
+  name,
+  heading,
+  indent,
+  t,
+}: {
+  view: SheetView;
+  title: { text: string; po: boolean } | null;
+  name: string;
+  heading: RefObject<HTMLHeadingElement | null>;
+  indent: boolean;
+  t: Dictionary;
+}) {
+  const p = t.objects.panel;
+  const renamed = view.kind === "request" || view.kind === "theme" ? view : null;
+  const rename = useTitleRename({ type: renamed?.kind ?? "request", id: renamed?.id ?? 0, shown: title?.text ?? "", t });
+  const editing = renamed !== null && rename.editor !== undefined;
+  return (
+    <div className={cn("group/title flex min-w-0 flex-1 items-center gap-2", indent && "pl-2")}>
+      <SheetTitle
+        ref={heading}
+        tabIndex={-1}
+        className={cn("line-clamp-2 min-w-0 text-base leading-snug font-semibold outline-none", editing && "sr-only")}
+      >
+        {title ? (
+          // René's name or title carries his mark; the PO's own (ADR-063) the PO's. A change plays here as it lands.
+          <AiText key={addressOf(view)} lang="fr" po={title.po} live={view.kind !== "list" ? { target: keyOf(view) } : undefined}>
+            {title.text}
+          </AiText>
+        ) : (
+          name
+        )}
+      </SheetTitle>
+      {editing && rename.editor}
+      {renamed && title && !editing && (
+        <span className="-ml-1 opacity-0 transition-opacity group-hover/title:opacity-100 group-has-[button:focus-visible]/title:opacity-100 [@media(hover:none)]:opacity-100">
+          {rename.button}
+        </span>
+      )}
+      {view.kind !== "list" && !editing && (
+        // The reference beside the name, and its copy button (to paste into René's chat).
+        <span className="flex shrink-0 items-center gap-0.5 text-xs text-muted-foreground">
+          {title && view.kind !== "evidence" && (
+            <span className="whitespace-nowrap">
+              {p.kinds[view.kind]} <ObjectKey type={view.kind} id={view.id} />
+            </span>
+          )}
+          {/* The key, what René reads: « TH-1 » pasted into the chat names this theme and nothing else. */}
+          <CopyRef reference={keyOf(view)} />
+        </span>
+      )}
+    </div>
   );
 }
 
@@ -834,44 +899,52 @@ function SeenToggle({ id, t }: { id: number; t: Dictionary }) {
 }
 
 /**
- * « Plus d'actions » on a feedback: René's analysis of it in the chat (« Analyser », or « Réanalyser » once read) and
- * its page in the tool it came from. Read from the same query as the panel's body.
+ * « Plus d'actions » on a feedback: René's analysis of it in the chat (« Analyser », or « Réanalyser » once read), its
+ * page in the tool it came from, and the PO's « Sortir de l'analyse » / « Remettre dans l'analyse » (R5). Read from the
+ * same query as the panel's body.
  */
 function FeedbackActions({ id, t }: { id: number; t: Dictionary }) {
   const ft = t.feedback;
   const query = useQuery({ queryKey: ["feedback", id], queryFn: () => api.feedback(id) });
   const analyse = useAnalyseFeedback(id);
+  const status = usePanelPageContext()?.feedbackStatus?.(id)?.status;
+  const analysis = useAnalysisSwitch({ feedback: id, status, t });
   const url = query.data?.source.url ?? null;
-  if (!query.data || (!analyse && !url)) return null;
+  if (!query.data) return null;
   return (
-    <DropdownMenu modal={false}>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon-sm" className="shrink-0" aria-label={ft.moreActions}>
-              <MoreHorizontal aria-hidden />
-            </Button>
-          </DropdownMenuTrigger>
-        </TooltipTrigger>
-        <TooltipContent>{ft.moreActions}</TooltipContent>
-      </Tooltip>
-      <DropdownMenuContent align="end">
-        {analyse && (
-          <DropdownMenuItem onSelect={analyse}>
-            <ReneIcon aria-hidden />
-            {query.data.analysed ? ft.reanalyse : ft.analyse}
-          </DropdownMenuItem>
-        )}
-        {url && (
-          <DropdownMenuItem asChild>
-            <a href={url} target="_blank" rel="noreferrer">
-              <ExternalLink aria-hidden />
-              {ft.openSource}
-            </a>
-          </DropdownMenuItem>
-        )}
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <>
+      <DropdownMenu modal={false}>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="icon-sm" className="shrink-0" aria-label={ft.moreActions}>
+                <MoreHorizontal aria-hidden />
+              </Button>
+            </DropdownMenuTrigger>
+          </TooltipTrigger>
+          <TooltipContent>{ft.moreActions}</TooltipContent>
+        </Tooltip>
+        <DropdownMenuContent align="end">
+          {analyse && (
+            <DropdownMenuItem onSelect={analyse}>
+              <ReneIcon aria-hidden />
+              {query.data.analysed ? ft.reanalyse : ft.analyse}
+            </DropdownMenuItem>
+          )}
+          {url && (
+            <DropdownMenuItem asChild>
+              <a href={url} target="_blank" rel="noreferrer">
+                <ExternalLink aria-hidden />
+                {ft.openSource}
+              </a>
+            </DropdownMenuItem>
+          )}
+          {(analyse || url) && <DropdownMenuSeparator />}
+          {analysis.item}
+        </DropdownMenuContent>
+      </DropdownMenu>
+      {analysis.dialog}
+    </>
   );
 }
 

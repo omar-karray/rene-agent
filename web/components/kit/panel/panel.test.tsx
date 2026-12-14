@@ -187,3 +187,13 @@ test("the panel kit names no product and reads no product dictionary", () => {
     assert.doesNotMatch(text, /René|Rene\b|Cadenza|@\/components\/locale|lib\/i18n/, name);
   }
 });
+
+test("the evidence item's own controls sit at the statement's end, shown on hover and focus; a block takes its place", () => {
+  const html = render(<EvidenceItem n={1} statement="Lier les tâches" actions={<button type="button">⋯</button>} lang="fr" />);
+  assert.match(tag(html, 'data-slot="evidence-actions"'), /opacity-0 .*group-hover\/evidence:opacity-100 .*group-has-\[:focus-visible\]\/evidence:opacity-100/);
+  assert.ok(html.indexOf("Lier les tâches") < html.indexOf("⋯"), "the controls after the words");
+  const editing = render(<EvidenceItem n={1} statement="Lier les tâches" statementBlock={<textarea defaultValue="x" />} />);
+  assert.doesNotMatch(editing, /Lier les tâches/);
+  assert.match(editing, /<textarea/);
+  assert.match(render(<EvidenceItem n={1} statement="s" />), /<p class="text-sm leading-5 font-medium">s<\/p>/, "no controls: as before");
+});
