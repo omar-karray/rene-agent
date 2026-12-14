@@ -85,3 +85,14 @@ async def test_delete_all_accepts_mailpits_plain_text_answer() -> None:
     async with MailpitClient("http://mailpit.test") as mailpit:
         await mailpit.delete_all()
     assert route.called
+
+
+@respx.mock
+async def test_count_reads_the_mailbox_total_whatever_the_page() -> None:
+    """`GET /messages` answers the summary `search` does (recorded): `total` is the whole mailbox, Plane's
+    own mails included, which the fresh start empties."""
+    summary = fixture("search") | {"total": 412, "messages_count": 412}
+    route = respx.get(f"{API}/messages", params={"limit": 1}).respond(json=summary)
+    async with MailpitClient("http://mailpit.test") as mailpit:
+        assert await mailpit.count() == 412
+    assert route.called

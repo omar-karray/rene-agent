@@ -239,3 +239,27 @@ async def test_delete_work_item_answers_whether_it_existed() -> None:
         assert await plane.delete_work_item(PID, ITEM) is True
         assert await plane.delete_work_item(PID, ITEM) is False
     assert route.call_count == 2
+
+
+@respx.mock
+async def test_delete_comment_answers_whether_it_existed() -> None:
+    """The fresh start deletes the comments under a seed item that are not the seed's."""
+    comment = fixture("comments_page")["results"][0]
+    route = respx.delete(f"{WS}/projects/{PID}/work-items/{ITEM}/comments/{comment['id']}/").mock(
+        side_effect=[httpx.Response(204), httpx.Response(404, json=fixture("not_found"))]
+    )
+    async with client() as plane:
+        assert await plane.delete_comment(PID, ITEM, comment["id"]) is True
+        assert await plane.delete_comment(PID, ITEM, comment["id"]) is False
+    assert route.call_count == 2
+
+
+@respx.mock
+async def test_delete_intake_item_is_addressed_by_its_work_items_id() -> None:
+    """Plane v1.5.1 routes `intake-issues/<issue_id>/`: the ticket's work item, not the intake row's id."""
+    ticket = fixture("intake_page")["results"][0]
+    by_issue = respx.delete(f"{WS}/projects/{PID}/intake-issues/{ticket['issue']}/").respond(204)
+    by_row = respx.delete(f"{WS}/projects/{PID}/intake-issues/{ticket['id']}/").respond(404)
+    async with client() as plane:
+        assert await plane.delete_intake_item(PID, ticket["issue"]) is True
+    assert by_issue.called and not by_row.called
