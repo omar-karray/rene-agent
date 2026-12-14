@@ -8,6 +8,7 @@ import {
   parseLimit,
   sameLocalDay,
   secondsLeft,
+  waitsNot,
   type LimitKind,
   type ProviderLimitView,
 } from "./provider-limit.ts";
@@ -40,6 +41,23 @@ test("an unnamed limit offers « Réessayer » at once and goes at its end", () 
   const unknown = limit("unknown", "2026-12-14T15:01:00Z", { retry_after: null });
   assert.equal(limitNotice([error(1, unknown)], NOW)?.canRetry, true);
   assert.equal(limitNotice([error(1, unknown)], Date.parse(unknown.until)), null);
+});
+
+test("a busy provider is said apart: « Réessayer » at once, Send open, gone after its minute or on an answer", () => {
+  const busy = limit("busy", "2026-12-14T15:01:00Z", { retry_after: null });
+  const stored = JSON.parse(JSON.stringify(busy)) as unknown;
+  assert.equal(parseLimit(stored)?.kind, "busy", "a thread read back keeps the kind");
+  assert.deepEqual(limitNotice([user(1), error(1, busy)], NOW), {
+    limit: busy,
+    left: 60,
+    canRetry: true,
+    turn: 1,
+    question: "Quels retours ?",
+  });
+  assert.equal(limitNotice([error(1, busy)], Date.parse(busy.until)), null, "no grace after its minute");
+  assert.equal(limitNotice([error(1, busy), user(2), { kind: "answer", turn: 2 }], NOW), null, "a turn that went through");
+  assert.equal(limitBlocksSend(limitNotice([error(1, busy)], NOW), null), false);
+  assert.equal(waitsNot("busy") && waitsNot("unknown") && !waitsNot("minute") && !waitsNot("day"), true);
 });
 
 test("a message sent since, an answer after it, or the PO's × takes the notice away", () => {

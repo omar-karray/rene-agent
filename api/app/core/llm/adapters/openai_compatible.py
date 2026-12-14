@@ -10,8 +10,11 @@ base URL).
 
 A model with quirks at the `stream` stage (ADR-121, `quirks/registry.py`) gets its answers through
 `StreamFiltering`, a transport that runs them on the server's reply before the OpenAI SDK reads it: the SDK
-parses a json_schema answer itself, so the text must be clean by then. The adapter asks the registry for that
-stage and names no quirk. Async calls only: the product makes no sync call.
+parses a json_schema answer itself, so the text must be clean by then. A model with quirks at the `exchange`
+stage gets its requests and whole answers through `Exchanging`, which hands their JSON to that stage (what a
+reply carries that the next request must give back, and LangChain drops: Gemini 3's thought signatures). The
+adapter asks the registry for those stages and names no quirk. Async calls only: the product makes no sync
+call.
 """
 
 from __future__ import annotations
@@ -25,7 +28,16 @@ from langchain_openai import ChatOpenAI
 from pydantic import SecretStr
 
 from app.core.llm.config import CONNECT_TIMEOUT_S, MAX_OUTPUT_TOKENS, READ_TIMEOUT_S, ProviderConfig
-from app.core.llm.quirks import StreamStage, TextFilter, request_omits, stream_stage
+from app.core.llm.quirks import (
+    ExchangeStage,
+    StreamStage,
+    TextFilter,
+    exchange_stage,
+    request_omits,
+    stream_stage,
+)
+
+CHAT_PATH = "/chat/completions"
 
 
 def openai_compatible(
@@ -38,6 +50,8 @@ def openai_compatible(
     """`transport`: where requests go (a recorded server in tests); the network when None."""
     if (stage := stream_stage(config.quirks)) is not None:
         transport = StreamFiltering(transport or httpx2.AsyncHTTPTransport(), stage)
+    if (both_ways := exchange_stage(config.quirks)) is not None:
+        transport = Exchanging(transport or httpx2.AsyncHTTPTransport(), both_ways)
     return ChatOpenAI(
         base_url=config.base_url,
         api_key=SecretStr(config.api_key),
@@ -62,7 +76,7 @@ class StreamFiltering(httpx2.AsyncBaseTransport):
     async def handle_async_request(self, request: httpx2.Request) -> httpx2.Response:
         response = await self._inner.handle_async_request(request)
         kind = response.headers.get("content-type", "")
-        if response.status_code != 200 or not request.url.path.endswith("/chat/completions"):
+        if response.status_code != 200 or not request.url.path.endswith(CHAT_PATH):
             return response
         headers = [
             (k, v)
@@ -80,6 +94,44 @@ class StreamFiltering(httpx2.AsyncBaseTransport):
                     message["content"] = self._stage.text(message["content"])
             return httpx2.Response(200, headers=headers, content=json.dumps(body).encode(), request=request)
         return response
+
+    async def aclose(self) -> None:
+        await self._inner.aclose()
+
+
+class Exchanging(httpx2.AsyncBaseTransport):
+    """Every chat request's body and whole answer through the model's `exchange` stage, as JSON. A streamed
+    answer passes as it came: the product streams text and structured answers, never a tool turn
+    (`LLMClient.tool_turn` waits for the whole answer)."""
+
+    def __init__(self, inner: httpx2.AsyncBaseTransport, stage: ExchangeStage) -> None:
+        self._inner, self._stage = inner, stage
+
+    async def handle_async_request(self, request: httpx2.Request) -> httpx2.Response:
+        if not request.url.path.endswith(CHAT_PATH):
+            return await self._inner.handle_async_request(request)
+        body = self._stage.outgoing(json.loads(await request.aread()))
+        headers = [(k, v) for k, v in request.headers.items() if k.lower() != "content-length"]
+        sent = httpx2.Request(
+            request.method,
+            request.url,
+            headers=headers,
+            content=json.dumps(body).encode(),
+            extensions=request.extensions,
+        )
+        response = await self._inner.handle_async_request(sent)
+        if response.status_code != 200 or not response.headers.get("content-type", "").startswith(
+            "application/json"
+        ):
+            return response
+        raw = await response.aread()
+        self._stage.incoming(json.loads(raw))
+        kept = [
+            (k, v)
+            for k, v in response.headers.items()
+            if k.lower() not in {"content-length", "content-encoding"}
+        ]
+        return httpx2.Response(200, headers=kept, content=raw, request=sent)
 
     async def aclose(self) -> None:
         await self._inner.aclose()

@@ -6,6 +6,7 @@ import type { Dictionary } from "@/lib/i18n/fr";
 import { cn } from "@/lib/utils";
 
 const LIMIT_DETAIL = "provider limit";
+const BUSY_DETAIL = "provider busy";
 
 /** Plain words for an API error: the screen's own message for a status it expects, else a generic one by status. */
 export function errorMessage(error: Error, t: Dictionary, byStatus: Partial<Record<number, string>> = {}): string {
@@ -15,6 +16,7 @@ export function errorMessage(error: Error, t: Dictionary, byStatus: Partial<Reco
   const generic = t.common.errors;
   // the provider's rate limit or quota (rev 3): a 503 whose detail starts so (api `limits.LIMIT_DETAIL`)
   if (error.status === 503 && error.message.startsWith(LIMIT_DETAIL)) return generic.limit;
+  if (error.status === 503 && error.message.startsWith(BUSY_DETAIL)) return generic.busy; // its capacity, not a quota
   if (error.status === 404) return generic.notFound;
   if (error.status === 409) return generic.conflict;
   if (error.status === 422) return generic.invalid;

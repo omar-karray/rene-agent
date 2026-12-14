@@ -13,12 +13,14 @@ class LLMUnavailable(LLMError):
     """The provider could not answer: not configured, network, timeout or HTTP error."""
 
 
-LimitKind = Literal["minute", "day", "unknown"]
+# `busy`: the provider's own capacity (a 503 « high demand », a 529 « overloaded »), not the PO's quota
+LimitKind = Literal["minute", "day", "unknown", "busy"]
 
 
 class ProviderLimit(LLMUnavailable):
     """The provider refused the call on its rate limit or quota (an HTTP 429): per minute, per day, or a kind
-    it did not name, and how long it asked to wait (seconds; None when it said nothing). A subclass, so every
+    it did not name, or for want of capacity (`busy`, a 503 « high demand » or a 529 « overloaded »), and how
+    long it asked to wait (seconds; None when it said nothing). A subclass, so every
     `except LLMUnavailable` keeps working unchanged (an analysis stops, a story route answers 503); the chat
     and the runs read the fields to tell the PO until when (`limits.limit_view`). `label`: where the provider
     runs, as the UIs name it (`ProviderConfig.label`), so a catch site needs no config to word it."""

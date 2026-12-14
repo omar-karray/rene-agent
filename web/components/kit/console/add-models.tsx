@@ -166,7 +166,13 @@ export function AddModelsFrame({ state: s, words, onClose }: { state: AddState; 
             </TabsList>
             <label className="ml-auto flex items-center gap-2 pb-2 text-xs text-muted-foreground">
               {W.scope}
-              <Select size="compact" className="max-w-64" value={s.scope} onChange={(e) => s.setScope(e.target.value as Scope)}>
+              <Select
+                size="compact"
+                className="max-w-64"
+                title={words.scopeHelp}
+                value={s.scope}
+                onChange={(e) => s.setScope(e.target.value as Scope)}
+              >
                 <option value="product">{words.scopes.product}</option>
                 <option value="lab">{words.scopes.lab}</option>
               </Select>

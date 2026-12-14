@@ -8,6 +8,10 @@ I/O, and no clock of its own (`limit_view` takes the caller's `now`).
   spent, waiting a minute does not help;
 - the wait, in whole seconds rounded up: the `Retry-After` header, else Google's `RetryInfo.retryDelay`
   (`"17s"`), else a « retry in 17.3s » in the message; else None.
+- `busy`: a 503 or a 529 whose body says the provider lacks capacity: Google's `"status": "UNAVAILABLE"` with
+  « This model is currently experiencing high demand… » (recorded 2026-12-14, `error_503.json`), or
+  « overloaded ». Its wait is the `Retry-After` header only. A 503 that says nothing of the kind (a
+  self-hosted server with no model loaded, a bare 503) stays a plain `LLMUnavailable`: no notice.
 
 The body read is the SDK's parsed one when it keeps it (`openai.APIStatusError.body`: Google answers a JSON
 list or object), else the JSON in the exception's text (the Mistral client quotes the raw body), and the text
@@ -36,10 +40,14 @@ from zoneinfo import ZoneInfo
 from app.core.llm.errors import LimitKind, ProviderLimit
 
 LIMIT_STATUS = 429
+BUSY_STATUSES = (503, 529)  # the service out of capacity: Google's UNAVAILABLE, an « overloaded » 529
 RESET_ZONE = ZoneInfo("America/Los_Angeles")  # where Google's daily quotas reset, at midnight
 DEFAULT_WAIT_S = 60  # a minute or unnamed limit that names no wait: one minute's window
 # A route's 503 `detail` for a limit starts so (`model unreachable: …` for any other loss): the pages word it
 LIMIT_DETAIL = "provider limit"
+BUSY_DETAIL = "provider busy"  # … and so for a busy provider (`busy`): « très sollicité », not a quota
+
+
 MAX_DEPTH = 5  # exceptions under the provider's one, at most
 
 _DAY = re.compile(r"per[ _-]?day|daily", re.IGNORECASE)
@@ -47,6 +55,8 @@ _MINUTE = re.compile(r"per[ _-]?minute", re.IGNORECASE)
 # `"retryDelay": "17s"` as JSON, or `'retryDelay': '17.3s'` as the OpenAI SDK's text quotes a parsed body
 _DELAY = re.compile(r"""retryDelay['"]?\s*[:=]\s*['"]?(\d+(?:\.\d+)?)s""")
 _RETRY_IN = re.compile(r"retry in (\d+(?:\.\d+)?)\s*s", re.IGNORECASE)
+# The provider's capacity: Google's rpc status (upper case, never a bare « Service Unavailable »), its message
+_BUSY = re.compile(r"\bUNAVAILABLE\b|(?i:high demand|overloaded)")
 
 
 @dataclass(frozen=True)
@@ -62,7 +72,7 @@ def classify(exc: BaseException) -> LimitInfo | None:
     chain = list(_chain(exc))
     limited = [e for e in chain if _status(e) == LIMIT_STATUS or _body_says_limit(e)]
     if not limited:
-        return None
+        return _busy(chain)
     texts = [t for e in limited for t in _texts(e)]
     words = " ".join(texts)
     kind: LimitKind = "day" if _DAY.search(words) else "minute" if _MINUTE.search(words) else "unknown"
@@ -72,6 +82,19 @@ def classify(exc: BaseException) -> LimitInfo | None:
     if retry_after is None:
         retry_after = _seconds(_RETRY_IN, words)
     return LimitInfo(kind=kind, retry_after=retry_after)
+
+
+def _busy(chain: list[BaseException]) -> LimitInfo | None:
+    """`busy` when a 503 or a 529 under `exc` says the provider lacks capacity; else None."""
+    for e in chain:
+        if _status(e) in BUSY_STATUSES and _BUSY.search(" ".join(_texts(e))):
+            return LimitInfo(kind="busy", retry_after=_header_wait(e))
+    return None
+
+
+def limit_detail(limit: ProviderLimit) -> str:
+    """The start of a route's 503 `detail` for `limit`: the pages word a busy provider apart from a quota."""
+    return BUSY_DETAIL if limit.kind == "busy" else LIMIT_DETAIL
 
 
 def limit_view(limit: ProviderLimit, now: datetime | None = None) -> dict[str, Any]:

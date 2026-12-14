@@ -8,11 +8,14 @@
  * since, no turn closed after it), and its `until` is ahead, or just passed. No storage of its own: a reload finds it
  * where the stream left it. A minute's limit counts down, then offers « Réessayer » for a short while and goes by
  * itself; a day's lasts until the provider resets (midnight Pacific, said in the PO's own time); an unnamed one says
- * « in a moment », offers « Réessayer » at once and goes after its minute. Send waits only for a day's limit on the
- * very model the chat would answer on: switching model is the way out.
+ * « in a moment », offers « Réessayer » at once and goes after its minute. A busy provider (`busy`: its capacity, a
+ * 503 « high demand », not the PO's quota) is said apart, offers « Réessayer » at once and goes after its minute or on
+ * the next turn. Send waits only for a day's limit on the very model the chat would answer on: switching model is the
+ * way out.
  */
 
-export type LimitKind = "minute" | "day" | "unknown";
+/** `busy`: the provider out of capacity (a 503 « high demand »), not the PO's quota. */
+export type LimitKind = "minute" | "day" | "unknown" | "busy";
 
 /** `limit_view`: who, which model, which kind, the wait it named (seconds) and until when (ISO, absolute). */
 export type ProviderLimitView = {
@@ -32,7 +35,7 @@ export type LimitNotice = {
   limit: ProviderLimitView;
   /** Whole seconds until `until`, never below 0. */
   left: number;
-  /** The wait is over (a minute's countdown ended) or unknown: the PO may try again now. */
+  /** The wait is over (a minute's countdown ended), unknown, or the provider was only busy: the PO may try again now. */
   canRetry: boolean;
   /** The error entry's turn: what the PO's × hides. */
   turn: number;
@@ -40,7 +43,7 @@ export type LimitNotice = {
   question: string | null;
 };
 
-const KINDS: readonly string[] = ["minute", "day", "unknown"];
+const KINDS: readonly string[] = ["minute", "day", "unknown", "busy"];
 /** Once its wait is over, the notice offers « Réessayer » this long, then goes by itself. */
 export const READY_GRACE_S = 60;
 
@@ -73,10 +76,16 @@ export function limitNotice(entries: readonly Entry[], now: number, dismissed: R
   const last = entries.findLast((e) => e.kind === "user" || e.kind === "answer" || e.kind === "stopped" || e.kind === "error");
   const limit = last?.kind === "error" ? parseLimit(last.limit) : null; // a thread read back: its entries as stored
   if (last === undefined || limit === null || dismissed.has(last.turn)) return null;
-  const grace = limit.kind === "unknown" ? 0 : READY_GRACE_S; // an unnamed limit offers « Réessayer » all along
+  const atOnce = waitsNot(limit.kind);
+  const grace = atOnce ? 0 : READY_GRACE_S; // an unnamed limit or a busy provider offers « Réessayer » all along
   if (now >= Date.parse(limit.until) + grace * 1000) return null;
   const left = secondsLeft(limit, now);
-  return { limit, left, canRetry: left === 0 || limit.kind === "unknown", turn: last.turn, question: last.question ?? null };
+  return { limit, left, canRetry: left === 0 || atOnce, turn: last.turn, question: last.question ?? null };
+}
+
+/** A kind the PO may try again at once: no countdown (an unnamed limit, a busy provider). */
+export function waitsNot(kind: LimitKind): boolean {
+  return kind === "unknown" || kind === "busy";
 }
 
 /** « 0:42 », « 1:05 »: a countdown as a clock. */

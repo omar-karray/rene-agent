@@ -39,7 +39,7 @@ import { Button } from "@/components/ui/button";
 import { refLabel, type ChatEntry, type Ref, type RefType, type ToolSummary } from "@/lib/assistant";
 import { answerParts, toolLabel, type OtherEntry, type ToolEntry } from "@/lib/chat-view";
 import { parseLimit } from "@/lib/provider-limit";
-import { limitModel } from "./limit-notice";
+import { noticeTitle } from "./limit-notice";
 import type { Dictionary } from "@/lib/i18n/fr";
 import { DICTIONARIES, formatDateTime, formatLatency, formatTime, type Locale } from "@/lib/i18n/locale";
 import { renderable } from "@/lib/reveal";
@@ -195,7 +195,7 @@ function TurnFailed({
   if (limit) {
     return (
       <p lang="fr" className="text-xs leading-relaxed text-muted-foreground" title={entry.detail}>
-        {entry.summary ?? t.chat.limit.title(limitModel(limit))}
+        {entry.summary ?? noticeTitle(limit, t)}
       </p>
     );
   }

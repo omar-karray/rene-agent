@@ -1,0 +1,93 @@
+{
+  "_note": "Hand-written in the documented shape (no live call made it): Google AI Studio's OpenAI-compatible endpoint (v1beta/openai) serving Gemini 3, each tool call of an answer carrying `extra_content.google.thought_signature` (Vertex AI « Using OpenAI libraries », extra_content features; Gemini API « Thought signatures », Signatures for OpenAI compatibility). The signature is invented. `missing_signature` is the 400 the owner's Verify of gemini-3.5-flash-lite saw on 2026-12-14 when the call came back without it, list-wrapped as Google wraps its errors. Re-record on the owner's go (ADR-121).",
+  "signature": "CtgBAdHtim8-invented-signature-for-tests-0001",
+  "chat": [
+    {
+      "id": "gm-1",
+      "object": "chat.completion",
+      "created": 1765702800,
+      "model": "gemini-3.5-flash-lite",
+      "choices": [
+        {
+          "index": 0,
+          "finish_reason": "tool_calls",
+          "message": {
+            "role": "assistant",
+            "content": null,
+            "tool_calls": [
+              {
+                "extra_content": {
+                  "google": {
+                    "thought_signature": "CtgBAdHtim8-invented-signature-for-tests-0001"
+                  }
+                },
+                "function": {
+                  "arguments": "{\"harbour\":\"Port Vellane\"}",
+                  "name": "tide_time"
+                },
+                "id": "function-call-6170273927481862215",
+                "type": "function"
+              }
+            ]
+          }
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 118,
+        "completion_tokens": 22,
+        "total_tokens": 140
+      }
+    },
+    {
+      "id": "gm-2",
+      "object": "chat.completion",
+      "created": 1765702801,
+      "model": "gemini-3.5-flash-lite",
+      "choices": [
+        {
+          "index": 0,
+          "finish_reason": "stop",
+          "message": {
+            "role": "assistant",
+            "content": "The next high tide at Port Vellane is at 06:42."
+          }
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 171,
+        "completion_tokens": 16,
+        "total_tokens": 187
+      }
+    },
+    {
+      "id": "gm-3",
+      "object": "chat.completion",
+      "created": 1765702802,
+      "model": "gemini-3.5-flash-lite",
+      "choices": [
+        {
+          "index": 0,
+          "finish_reason": "stop",
+          "message": {
+            "role": "assistant",
+            "content": "{\"harbour\": \"Port Vellane\", \"high_tide\": \"06:42\"}"
+          }
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 92,
+        "completion_tokens": 18,
+        "total_tokens": 110
+      }
+    }
+  ],
+  "missing_signature": [
+    {
+      "error": {
+        "code": 400,
+        "message": "Function call is missing a thought_signature in functionCall parts. This is required for tools to work correctly, and missing thought_signature may lead to degraded model performance. Additional data, function call `default_api:tide_time` , position 2. Please refer to https://ai.google.dev/gemini-api/docs/thought-signatures for more details.",
+        "status": "INVALID_ARGUMENT"
+      }
+    }
+  ]
+}

@@ -23,9 +23,10 @@ from app.core.llm import LLMRouter, LLMUnavailable, ProviderConfig
 from app.main import app
 from app.platform.llm import get_lab_router, get_llm_router
 from app.seedgen.routes import generator_config
-from tests.assistant.support.api import connect
-from tests.assistant.support.chat import Chat
+from tests.assistant.support.api import connect, follow
+from tests.assistant.support.chat import STOP, Chat
 from tests.platform.support.models import KEYED_ENV, MemoryAssignments, NoMasking
+from tests.support.fakes import answer_json
 
 pytestmark = pytest.mark.anyio
 
@@ -117,8 +118,10 @@ async def test_a_graph_view_keeps_its_scope_and_shares_the_clients_and_the_gate(
 # ── where the scope shows ───────────────────────────────────────────────────────────────────────────
 
 
-def test_the_chat_refuses_a_lab_model() -> None:
-    chat = Chat()
+def test_the_chat_never_offers_a_lab_model_its_turn_answers_on_the_console_s() -> None:
+    """A lab model is not in the chat's menu (rev 3, `assistant/models.py`): a choice of one is not refused,
+    the console's choice answers (here the environment default)."""
+    chat = Chat(STOP, answer_json("Bonjour."))
     llm = LLMRouter(LAB_ENV, models={"local": chat.model, "mistral": chat.model}, masker=NoMasking())
     for client in connect(chat, llm):
         thread = client.post("/assistant/threads").json()["thread_id"]
@@ -126,11 +129,9 @@ def test_the_chat_refuses_a_lab_model() -> None:
             f"/assistant/threads/{thread}/messages",
             json={"text": "Bonjour", "provider": "mistral", "model": SMALL},
         )
-        assert (sent.status_code, sent.json()["detail"]) == (
-            409,
-            f"the chosen model cannot answer: {LAB_REFUSAL}",
-        )
-        assert chat.runs.runs == {}  # no turn started
+        follow(client, thread)
+        assert sent.status_code == 202
+        assert (chat.runs.runs[1]["provider"], chat.runs.runs[1]["model"]) == ("local", "gemma-test")
 
 
 def test_the_console_offers_the_product_models_only(api: TestClient) -> None:

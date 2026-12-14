@@ -181,6 +181,7 @@ export const en = {
       model: "The model did not answer properly. Retry in a moment, or switch models in the settings.",
       limit:
         "Provider limit reached: the model's provider refuses new requests for now. Retry in a moment, or switch models in the settings.",
+      busy: "The model's provider is under heavy load, retry in a moment.",
       unexpected: (status: number) => `Unexpected API error (HTTP ${status}).`,
     },
     limit: {
@@ -188,6 +189,7 @@ export const en = {
         `Provider limit reached: ${label} limits requests per minute, available again at ${time}.`,
       day: (label: string, when: string) => `Provider limit reached: ${label}'s daily quota is used up, available again ${when}.`,
       unknown: (label: string) => `Provider limit reached at ${label}: retry in a moment.`,
+      busy: (label: string) => `The provider (${label}) is under heavy load, retry in a moment.`,
       todayAt: (time: string) => `today at ${time}`,
       tomorrowAt: (time: string) => `tomorrow at ${time}`,
     },
@@ -1153,10 +1155,12 @@ export const en = {
     limit: {
       region: "Provider limit",
       title: (model: string) => `Limit reached on ${model}`,
+      busyTitle: (model: string) => `${model} under heavy load`,
       minute: (time: string) => `Retry in ${time}`,
       ready: "You can try again now.",
       day: (when: string) => `Daily quota used up, available again ${when}`,
       unknown: "Retry in a moment",
+      busy: "The service is under heavy load right now, it is not your quota. Retry in a moment or switch model.",
       switchModel: "Switch model",
       retry: "Retry",
       close: "Close",

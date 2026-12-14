@@ -10,13 +10,19 @@ import type { ConnectionState } from "./views";
  * What only the host can say: whom a model's scope serves (René: « René's graphs and the lab »), and what it does with
  * a chat model whose window is unknown (the Models page's line on such a model, the assignments page's warning).
  */
-export type HostWords = { scopes: Record<Scope, string>; unknownWindow: string };
+export type HostWords = {
+  scopes: Record<Scope, string>;
+  /** The scope's help line where it is edited: what each scope does for the host. */
+  scopeHelp: string;
+  unknownWindow: string;
+};
 
 export const DEFAULT_HOST_WORDS: HostWords = {
   scopes: {
     product: "product: the app's graphs and the lab",
     lab: "lab: the generators and the bench only",
   },
+  scopeHelp: "product: the app uses it once verified; lab: the bench only",
   unknownWindow: "Window unknown: the app assumes a default and may refuse every turn. Set it or test the provider.",
 };
 

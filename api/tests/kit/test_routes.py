@@ -222,6 +222,7 @@ def test_the_quirks_are_served_from_the_registry_to_every_reader(client: TestCli
         ("strip_thought", "stream"),
         ("recover_tool_calls", "answer"),
         ("no_thinking_switch", "request"),
+        ("keep_thought_signature", "exchange"),
     ]
 
 

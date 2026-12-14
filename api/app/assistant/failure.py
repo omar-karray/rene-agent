@@ -56,6 +56,8 @@ LIMITS = {
     "minute": "{who} limite le nombre de demandes par minute : la limite est atteinte pour l'instant.",
     "day": "{who} a épuisé le quota du jour pour ce modèle.",
     "unknown": "{who} limite les demandes pour le moment (erreur 429).",
+    # the provider's capacity, not the PO's quota (a 503 « high demand »): never « René est cassé »
+    "busy": "{who} est très sollicité en ce moment : ce n'est pas votre quota.",
 }
 CONTEXT = "fenêtre de contexte dépassée"  # the detail's prefix for a call over its window
 MAX_DETAIL = 500  # the provider's string is already cut at 300 (`LLMClient`); this bounds any other
