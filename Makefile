@@ -254,6 +254,9 @@ auth-activity-help: ## What make auth-activity shows, its options and examples
 	  "     in a row (refusals are not recorded; rows older than 2026-12-12 may say locked or throttled)" \
 	  "" \
 	  "Reading the IP: 172.18.0.1 is the server itself (our own checks); an outside address is a real visit." \
+	  "" \
+	  "A server on a release before René's own sign-in (migration 0035, ADR-122) has no record yet: the command" \
+	  "says so and points to Authelia's log; the deploy that brings 0035 creates it (sign-ins from then on)." \
 	  "Several accounts one second apart are a script checking them, not people." \
 	  "" \
 	  "Examples:" \
