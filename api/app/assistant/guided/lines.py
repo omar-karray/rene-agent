@@ -74,6 +74,7 @@ DECIDED: dict[Outcome, str] = {
     "excluded": "Entendu, ce besoin est classé sans suite : je ne vous le proposerai plus.",
     "replaced": "Je remplace cette proposition par la mienne :",
 }
+NEED_EDITED = "J'ai pris en compte votre modification du besoin : je vous propose à nouveau où il va."
 BY_OTHER = "Un autre utilisateur vient de décider ce besoin : rien n'a été appliqué."
 PAUSED: dict[PauseReason, str] = {
     "po": "Session arrêtée : « Reprendre » revient où vous en étiez.",
@@ -430,9 +431,15 @@ def story(driven: Driven, answered: ProposalView | None) -> dict[str, Any]:
         "queued": driven.queued,
         # « Réanalyser »: the feedback René reads again (« Je relis FB-n… »), and why it failed, if it did
         "rereading": driven.before.feedback_id if rereading and driven.before is not None else None,
+        # and the card it was pressed on: the chat draws the new proposal in that card's place, René's answer
+        # under it, no second card (René logic 2)
+        "reread_card": driven.before.proposal_id if rereading and driven.before is not None else None,
         "reread_failed": (
             {"feedback_id": current, "reason": "read_invalid"} if failed and rereading else None
         ),
+        # « Modifier le besoin » went through: René says he takes the PO's words into account (René logic 2);
+        # the card that follows is that need's again
+        "need_edited": driven.move == "edit_need" and not _still(driven),
         "took": took,
         "claimed": claimed_now(driven),
         # the card on screen is a further proposal of a feedback already told about
@@ -542,6 +549,8 @@ def story_lines(told: Mapping[str, Any], before: GuidedView | None) -> list[str]
         lines.append(f"Je relis {format_key('feedback', told['rereading'])}…")
     elif told["answered"] is not None:
         lines.append(_answered_line(told["answered"]))
+    elif told.get("need_edited"):
+        lines.append(NEED_EDITED)
     if told["queued"] is not None and before is not None and before.feedback_id is not None:
         waiting, named = format_key("feedback", before.feedback_id), format_key("feedback", told["queued"])
         lines.append(

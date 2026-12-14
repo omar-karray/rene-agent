@@ -14,7 +14,7 @@ import pytest
 from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.messages import AIMessage
 
-from app.assistant.intent import PROMPT, Reading
+from app.assistant.intent import PROMPT, Reading, read_by_code
 from app.assistant.tools.readers.simulate import SimulateRankingArgs
 from app.core.llm import LLMRouter
 from app.evalruns.kinds import kind_of
@@ -42,13 +42,13 @@ def cases(run: ModuleType) -> dict[str, Any]:
 
 
 def test_the_set_covers_each_intent_with_the_brief_s_cases(cases: dict[str, Any]) -> None:
-    assert len(cases) == 69
+    assert len(cases) == 78
     assert Counter(c.kind for c in cases.values()) == {
         "what_if": 17,
         "docs": 7,
-        "change": 10,
-        "question": 32,
-        "acknowledge": 3,  # René logic 1
+        "change": 15,  # three a story asked by the skill's word, no slash (René logic 2)
+        "question": 34,
+        "acknowledge": 5,  # René logic 1, and a typed « oui » / « non » (René logic 2)
     }
     messages = {c.message: c for c in cases.values()}
     q12 = messages["Si l'effort de REQ-240 tombait à 2 points, passerait-elle dans le prochain sprint ?"]
@@ -58,6 +58,17 @@ def test_the_set_covers_each_intent_with_the_brief_s_cases(cases: dict[str, Any]
     relative = [c for c in cases.values() if c.kind == "what_if" and c.simulation is None]
     assert sorted(c.id for c in relative) == ["wi-relatif-effort", "wi-relatif-impact"]
     assert all(len(c.why) > 30 for c in cases.values())
+
+
+def test_a_typed_decision_and_a_bare_command_are_read_by_code_with_their_label(cases: dict[str, Any]) -> None:
+    """René logic 2 (bench session 230, set C16B): no model reads them; a command followed by a change does
+    go to the model."""
+    read = ("ack-oui-tape-carte-appliquee", "ack-non-tape-carte-ignoree", "cmd-organiser-seul")
+    for id in (*read, "cmd-organiser-deux-cles", "cmd-oui-apres-offre"):
+        reading = read_by_code(cases[id].asked())
+        assert reading is not None and reading.source == "code", id
+        assert (reading.kind, reading.action) == (cases[id].kind, cases[id].expected_action), id
+    assert read_by_code(cases["cmd-organiser-avec-changement"].asked()) is None
 
 
 def test_a_case_gets_its_keys_from_her_words_unless_it_names_them(cases: dict[str, Any]) -> None:

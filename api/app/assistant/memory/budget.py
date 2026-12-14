@@ -184,15 +184,19 @@ def measure(
 
 # ── This turn's results: whole, abridged, or their keys (ADR-072) ───────────────────────────────────
 
-Level = Literal["whole", "abridged", "keys"]
+Level = Literal["whole", "abridged", "keys", "cut"]  # "cut": the newest's first rows (`results.rows_cut`)
 
 
-def fit_levels(sizes: Sequence[tuple[int, int, int]], limit: int) -> list[Level]:
+def fit_levels(sizes: Sequence[tuple[int, int, int]], limit: int, ceiling: int | None = None) -> list[Level]:
     """The form each of a turn's results is sent in, given its tokens whole, abridged and as its keys
-    (oldest first, like `sizes`). The newest is always whole (the call is about it). Every older one is first
-    abridged, so each keeps its figures; past the limit even so, the oldest fall to their keys first. The room
-    left then makes older results whole again, the newest first, so no older result falls to its keys while
-    all of them fit abridged (ADR-086)."""
+    (oldest first, like `sizes`). The newest is whole within the results budget (the call is about it). Every
+    older one is first abridged, so each keeps its figures; past the limit even so, the oldest fall to their
+    keys first. The room left then makes older results whole again, the newest first, so no older result
+    falls to its keys while all of them fit abridged (ADR-086).
+
+    `ceiling`: what the model's window leaves the results (None: no window known). The newest gives way to
+    it alone, never to the budget: abridged, then its keys, once every older one is down to its keys. A
+    result too big for the window is cut, not the turn failed."""
     if not sizes:
         return []
     abridged: Level = "abridged"
@@ -208,6 +212,19 @@ def fit_levels(sizes: Sequence[tuple[int, int, int]], limit: int) -> list[Level]
         if levels[i] == "abridged" and used - sizes[i][1] + sizes[i][0] <= limit:
             used += sizes[i][0] - sizes[i][1]
             levels[i] = "whole"
+    if ceiling is not None and used > ceiling:  # the window: older ones to their keys, then the newest
+        for i in range(len(sizes) - 1):
+            if used <= ceiling:
+                break
+            if levels[i] != "keys":
+                used += sizes[i][2] - sizes[i][0 if levels[i] == "whole" else 1]
+                levels[i] = "keys"
+        newest = sizes[-1]
+        if used > ceiling:
+            used += newest[1] - newest[0]
+            levels[-1] = "abridged"
+        if used > ceiling:
+            levels[-1] = "keys"
     return levels
 
 

@@ -7,7 +7,6 @@ import { ActionRow } from "@/components/kit/card/action-row";
 import { Note } from "@/components/kit/card/note";
 import { VoiceRule } from "@/components/kit/card/voice-rule";
 import { InfoChip } from "@/components/kit/info-chip";
-import { ReneSent } from "@/components/kit/rene-mark";
 import { api } from "@/lib/api";
 import { invalidateAfterWrite } from "@/lib/changes";
 import { formatKey } from "@/lib/keys";
@@ -28,7 +27,8 @@ const at = (...path: number[]) => path.map((n) => String(n).padStart(3, "0")).jo
  * (`ActionRow`): « Valider tel quel », the only high-contrast one, calls the same `POST /stories/{id}/resume` as the
  * editor, the only path to Plane (the graph's interrupt, AGENTS.md rule 4); « Ouvrir dans l'éditeur » (to correct the
  * words) opens the story in the side panel, beside René's window, as its key in the head does; « Rejeter » behind
- * « Autres choix », with what it does. Decided or sent: head and body only, its outcome line (René's sent nod) last.
+ * « Autres choix », with what it does. Decided or sent, it compacts to its head (title, key, status chip): what happened
+ * is René's reaction in the thread, below, never a line inside the card (René logic 2, `chat-view.ts` `splitHeard`).
  *
  * Rev 2 layer 4b: `line`, the card's line code writes (« La story US-s est prête … », the waiting one handed back with
  * the offer of another), above it in René's rule; and before the PO's click, what the send carries (L5.6), as a note.
@@ -59,7 +59,6 @@ export function StoryCard({ storyId, line }: { storyId: number; line?: StoryLine
   }
   if (story.isError) return <ErrorNote error={story.error} byStatus={{ 404: s.errors.notFound }} />;
   const { story: body, status, waiting, generated_by } = story.data;
-  const outcome = decide.data;
   const key = formatKey("story", storyId);
   const open = () => openRef({ type: "story", id: storyId });
   const pending = decide.isPending ? decide.variables : null;
@@ -128,6 +127,7 @@ export function StoryCard({ storyId, line }: { storyId: number; line?: StoryLine
           )
         }
       >
+        {waiting && (
         <AiBlock className="flex flex-col gap-3">
           <p className="leading-relaxed">
             <span className="text-muted-foreground">
@@ -184,10 +184,13 @@ export function StoryCard({ storyId, line }: { storyId: number; line?: StoryLine
               ),
           )}
         </AiBlock>
-        <section className="flex flex-wrap items-center gap-2">
-          <h4 className="text-xs font-medium text-muted-foreground">{s.fields.evidence}</h4>
-          <FeedbackRefs ids={body.evidence_ids} />
-        </section>
+        )}
+        {waiting && (
+          <section className="flex flex-wrap items-center gap-2">
+            <h4 className="text-xs font-medium text-muted-foreground">{s.fields.evidence}</h4>
+            <FeedbackRefs ids={body.evidence_ids} />
+          </section>
+        )}
 
         {waiting && (
           <AtEnd>
@@ -196,14 +199,6 @@ export function StoryCard({ storyId, line }: { storyId: number; line?: StoryLine
             </Note>
           </AtEnd>
         )}
-        {outcome?.status === "pushed" && (
-          <p className="flex items-center gap-1.5 text-xs text-ok">
-            {/* René's four nods once as the story lands in Plane (`extra-sent`) */}
-            <ReneSent />
-            {outcome.plane_ref ? s.pushed(outcome.plane_ref) : outcome.plane_issue_id ? s.pushedId(outcome.plane_issue_id) : null}
-          </p>
-        )}
-        {outcome?.status === "rejected" && <p className="text-xs text-muted-foreground">{s.rejected}</p>}
         {decide.isError && <ErrorNote error={decide.error} byStatus={{ 409: s.errors.conflict }} />}
       </ChatCard>
     </>

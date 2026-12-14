@@ -195,26 +195,16 @@ export function ProposalCard({
   // A new request exists once applied: until then its key names nothing to open. A need (BES-n) has no panel yet.
   const exists = (view.operation !== "create" || view.status === "applied") && target.type !== "need";
   const open = answerable && editing !== null;
-  // A chat card the PO decided closes in place to its compact state (René logic 1, the owner's pick of 2026-12-12): its
-  // head, the outcome and « Annuler »; what was done is René's line in the thread at the time of the click
-  // (`DecisionLine`). A guided step's card keeps its « C'est fait » line under it (the conversation map's §4.1 C).
-  const chat = onDecide === undefined;
-  const compact = chat && (view.status === "applied" || view.status === "rejected");
-  const done = !chat && view.status === "applied" ? doneLine(view, t) : null;
+  // A card the PO decided closes in place to its compact state (René logic 1, the owner's pick of 2026-12-12): its
+  // head with its state chip, and « Annuler » while it can be undone. What was done is René's line in the thread, never
+  // in the card (René logic 2): a chat card's at the time of the click (`DecisionLine`), a guided step's in the step's
+  // own answer (« C'est fait : le besoin … rejoint REQ-n », said once).
+  const compact = view.status === "applied" || view.status === "rejected";
 
   return (
     <Framed
       kind={kind}
       steps={steps}
-      after={
-        done && (
-          <VoiceRule className="text-sm leading-relaxed">
-            <p lang="fr">
-              <TypedKeys at="004" text={done} />
-            </p>
-          </VoiceRule>
-        )
-      }
       head={
         <>
           <h3 className={cn("flex min-w-0 flex-wrap items-baseline gap-x-2 font-semibold", view.status === "replaced" && "text-muted-foreground")}>
@@ -297,8 +287,7 @@ export function ProposalCard({
         </div>
       )}
 
-      {view.status === "applied" && <Applied view={view} compact={compact} />}
-      {view.status === "rejected" && !chat && <p className="text-xs text-muted-foreground">{t.chat.organise.ignored}</p>}
+      {view.status === "applied" && <Applied view={view} />}
       {view.status === "stale" && <p className="text-xs text-warn">{rename ? p.stale : p.staleChange}</p>}
       {view.status === "done" && <p className="text-xs text-muted-foreground">{p.done}</p>}
       {view.status === "replaced" &&
@@ -973,37 +962,25 @@ function doneLine(view: ProposalView, t: Dictionary): string | null {
 }
 
 /**
- * What was applied and, while the change can still be undone, its « Annuler » (via the chat). A rename says the title
- * applied; a need taken out of its request, where it went (the PO's choice, §3.10 H), except on a compact chat card,
- * whose line in the thread says it (`DecisionLine`); the other operations say « Appliquée » (René's line says it in
- * words).
+ * An applied card's « Annuler » (via the chat), while the change can still be undone, and the note once it was. What
+ * was applied is René's line in the thread (René logic 2), never a line here.
  */
-function Applied({ view, compact }: { view: ProposalView; compact: boolean }) {
+function Applied({ view }: { view: ProposalView }) {
   const t = useT();
   const p = t.changes.proposal;
   const history = useHistory(view.target.key);
   const undo = useUndo("chat");
   const entry = history.data?.find((e) => e.id === view.entry_id);
   const rename = view.operation === "rename";
-  const { choice, need, source } = view.detail;
-  const said =
-    view.operation === "release" && choice && need && source && !compact
-      ? p.released[choice](need.statement, source.key)
-      : rename
-        ? p.applied(view.applied ?? "")
-        : p.appliedChange;
   return (
-    <div className="flex flex-col gap-2">
-      <p className="flex flex-wrap items-center gap-2 text-xs text-ok">
-        <span lang="fr">
-          <Typed at="003" text={said} />
-        </span>
-        {entry?.undo.possible && (
-          <Button size="xs" variant="outline" className="ml-auto text-foreground" disabled={undo.isPending} onClick={() => undo.mutate(entry.id)}>
+    <div className="flex flex-col gap-2 empty:hidden">
+      {entry?.undo.possible && (
+        <div className="flex justify-end">
+          <Button size="xs" variant="outline" disabled={undo.isPending} onClick={() => undo.mutate(entry.id)}>
             {rename ? p.undo : p.undoChange}
           </Button>
-        )}
-      </p>
+        </div>
+      )}
       {entry?.undone_by != null && <p className="text-xs text-muted-foreground">{rename ? p.undone : p.undoneChange}</p>}
       {undo.isError && <ErrorNote error={undo.error} byStatus={{ 409: t.changes.history.undoConflict }} tone="warn" />}
     </div>

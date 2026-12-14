@@ -18,12 +18,13 @@ import { cn } from "@/lib/utils";
  */
 
 export const MAX_NOTICES = 3;
-export const MAX_HEARD = 5; // René's « after » lines kept below the thread, newest last
+export const MAX_HEARD = 20; // the « after » events heard live in this conversation, newest last (René logic 2)
 
 /**
  * The stream, open while there is a conversation, for that conversation (`?thread=`: its own events are not told
  * again): the last `MAX_NOTICES` notices and, rev 2 layer 2 (L7.2), the last `MAX_HEARD` « after » events, what the PO
- * did elsewhere (a page, the Flux panel, the Stories page), each newest last. A new conversation starts with none.
+ * did elsewhere or on a card (a page, the Flux panel, the Stories page), each newest last, and the ids of the lines the
+ * PO hid (the ✕ of « Pendant ce temps », René logic 2). A new conversation starts with none.
  * Each after event also refreshes the proposal cards: one may have closed « déjà fait par vous ». `onNotice` hears
  * each notice or line as it comes (the pill's unread dot). EventSource reconnects by itself and resumes after its last
  * event (`Last-Event-ID`); an API without the stream closes it.
@@ -32,6 +33,7 @@ export function useRunNotices(threadId: string | null, onNotice?: () => void) {
   const queryClient = useQueryClient();
   const [notices, setNotices] = useState<RunNotice[]>([]);
   const [heard, setHeard] = useState<Heard[]>([]);
+  const [dismissedHeard, setDismissedHeard] = useState<ReadonlySet<number>>(new Set());
   const listener = useRef(onNotice);
   useEffect(() => {
     listener.current = onNotice;
@@ -43,6 +45,7 @@ export function useRunNotices(threadId: string | null, onNotice?: () => void) {
     setNoticesOf(threadId);
     setNotices([]);
     setHeard([]);
+    setDismissedHeard(new Set());
   }
 
   useEffect(() => {
@@ -77,8 +80,9 @@ export function useRunNotices(threadId: string | null, onNotice?: () => void) {
   }, [threadId, queryClient]);
 
   const dismiss = useCallback((id: number) => setNotices((current) => current.filter((n) => n.id !== id)), []);
-  const dismissHeard = useCallback((id: number) => setHeard((current) => current.filter((h) => h.id !== id)), []);
-  return { notices, dismiss, heard, dismissHeard };
+  // a line kept in the thread is hidden too: by id, not only from the live list
+  const dismissHeard = useCallback((id: number) => setDismissedHeard((current) => new Set(current).add(id)), []);
+  return { notices, dismiss, heard, dismissHeard, dismissedHeard };
 }
 
 const ICONS: Record<NoticeOutcome, typeof CircleCheck> = {

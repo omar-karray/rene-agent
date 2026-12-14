@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useSyncExternalStore } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useT } from "@/components/locale";
 import { StepBar, type StepControl } from "@/components/kit/card/step-bar";
@@ -15,6 +16,8 @@ import {
   notesShown,
   passedItems,
   refusalLine,
+  replacedCard,
+  rereadCard,
   saidOf,
   stateLines,
   stepButtons,
@@ -79,8 +82,13 @@ function AnalysisStep({ step, onGuided, latest = true }: { step: Step; onGuided?
   const t = useT();
   const w = t.chat.guided;
   const live = useQuery({ queryKey: GUIDED_KEY, queryFn: api.guided, enabled: onGuided !== undefined });
-  const buttons = onGuided ? stepButtons(step, live.data) : { decide: false, aside: [] };
-  const view = step.view;
+  // « Réanalyser » (René logic 2): the new proposal shows in the place of the card it was pressed on, with that
+  // step's answers; the reread step itself says only what René did, under it.
+  const rereads = useRereads(step);
+  const card = replacedCard(step, rereads);
+  const ownCard = rereadCard(step) === null;
+  const buttons = onGuided && ownCard ? stepButtons(card, live.data) : { decide: false, aside: [] };
+  const view = card.view;
   const proposalId = view?.proposal_id ?? null;
   const asked = step.asked ?? null;
   const choices = asked && onGuided && askOpen(step, live.data, latest) ? askChoices(asked, w) : [];
@@ -97,16 +105,17 @@ function AnalysisStep({ step, onGuided, latest = true }: { step: Step; onGuided?
   const story = storyLines(step, w);
   const state = stateLines(step, w);
   // René asked, or the PO said « Non »: the question is the step, no place in the queue (as the API's text).
-  const placed = view !== null && !asked && !dismissed;
+  const placed = view !== null && !asked && !dismissed && ownCard;
   // René's question about the card on screen (a typed « non »): the card is the entry above, its answers here.
   const showsCard = placed && proposalId !== null && (view.status === "waiting" || view.status === "paused");
   // The PO answers what they can read: the buttons wait, calmly disabled, until René has written the step.
   const written = useWritten();
   const controls = dismissed ? [] : asideControls(buttons.aside, w, press);
   const bar = (at: string, placement: "footer" | "below") => (
-    <Progress step={placed ? step : null} at={at} controls={controls} placement={placement} disabled={!written} />
+    <Progress step={placed ? card : null} at={at} controls={controls} placement={placement} disabled={!written} />
   );
-  const lines = told !== null || story.length > 0 || asked !== null || (placed && hasWhere(step, state));
+  const where = step.view !== null && !asked && !dismissed && hasWhere(step, state);
+  const lines = told !== null || story.length > 0 || asked !== null || where;
   return (
     <div className="flex flex-col gap-2 text-sm">
       {lines && (
@@ -114,8 +123,9 @@ function AnalysisStep({ step, onGuided, latest = true }: { step: Step; onGuided?
           {told && (
             <p
               role={step.refused ? "status" : undefined}
-              // « Non »: René's whole answer, said as his lines are; an older entry's move, a quiet note.
-              className={step.refused ? "text-xs text-warn" : dismissed ? undefined : "text-xs text-muted-foreground"}
+              // What the PO's answer did (« C'est fait : le besoin … rejoint REQ-n »): René's reaction, said once, here
+              // and never in the card (René logic 2), as his other lines are; a refusal, a calm warning.
+              className={step.refused ? "text-xs text-warn" : undefined}
             >
               <Typed at="000" text={told} />
             </p>
@@ -138,7 +148,7 @@ function AnalysisStep({ step, onGuided, latest = true }: { step: Step; onGuided?
               <TypedKeys at="002" text={askLine(asked, w)} />
             </p>
           )}
-          {placed && <Where step={step} lines={state} />}
+          {where && <Where step={step} lines={state} />}
         </VoiceRule>
       )}
       {choices.length > 0 && (
@@ -170,6 +180,38 @@ function AnalysisStep({ step, onGuided, latest = true }: { step: Step; onGuided?
       )}
     </div>
   );
+}
+
+// « Réanalyser » steps by the card they were pressed on (René logic 2): each reread entry registers itself while
+// mounted, and the entry whose card it replaced draws the new proposal in its place. The thread mounts all its entries,
+// live and on a reload, so the earlier card always finds the step that replaced it.
+const rereads = new Map<number, Step>();
+let rereadsShown: ReadonlyMap<number, Step> = new Map();
+const rereadListeners = new Set<() => void>();
+const NO_REREADS: ReadonlyMap<number, Step> = new Map();
+
+function changeRereads(change: () => void): void {
+  change();
+  rereadsShown = new Map(rereads);
+  rereadListeners.forEach((listener) => listener());
+}
+
+function subscribeRereads(listener: () => void): () => void {
+  rereadListeners.add(listener);
+  return () => rereadListeners.delete(listener);
+}
+
+/** The reread steps by the card they replaced; registers `step` when it is one. */
+function useRereads(step: Step): ReadonlyMap<number, Step> {
+  const from = rereadCard(step);
+  useEffect(() => {
+    if (from === null) return;
+    changeRereads(() => rereads.set(from, step));
+    return () => {
+      if (rereads.get(from) === step) changeRereads(() => rereads.delete(from));
+    };
+  }, [from, step]);
+  return useSyncExternalStore(subscribeRereads, () => rereadsShown, () => NO_REREADS);
 }
 
 /** Whether `Where` says anything: notes, the session's lines, its tally. */

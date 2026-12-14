@@ -277,6 +277,10 @@ export type GuidedStory = {
   /** « Réanalyser »: the feedback René reads again (« Je relis FB-n… »), and why it failed if it did (rev 2 layer 4a). */
   rereading?: number | null;
   reread_failed?: { feedback_id: number; reason: RereadFailure } | null;
+  /** « Réanalyser »: the card it was pressed on; the new proposal is drawn in that card's place (René logic 2). */
+  reread_card?: number | null;
+  /** « Modifier le besoin » went through: René takes the PO's words into account (René logic 2); absent before. */
+  need_edited?: boolean;
   took: GuidedTook[];
   /** The feedback this step passed over, another person's session holding them (rev 2 layer 4a). */
   claimed?: GuidedClaimed[];
@@ -348,6 +352,32 @@ export function isCurrent(step: GuidedStep, live: GuidedView | undefined): boole
   );
 }
 
+/**
+ * « Réanalyser » (René logic 2, the owner's pick): René updates the card on screen in place and answers under it, no
+ * second card. The step that read the feedback again names the card it was pressed on: that card's place shows the new
+ * proposal, and the step itself says only what René did. Null for any other step, or one refused.
+ */
+export function rereadCard(step: GuidedStep): number | null {
+  if (step.move !== "reread" || step.refused !== null) return null;
+  return step.story?.reread_card ?? null;
+}
+
+/**
+ * The step whose card an entry's card place shows: its own, or the newest « Réanalyser » step that replaced it, down
+ * the chain (`replaced`: each reread step by the card it was pressed on). A reread that failed keeps the same card.
+ */
+export function replacedCard(step: GuidedStep, replaced: ReadonlyMap<number, GuidedStep>): GuidedStep {
+  let shown = step;
+  for (let hops = 0; hops < replaced.size; hops += 1) {
+    const card = shown.view?.proposal_id ?? null;
+    const next = card === null ? undefined : replaced.get(card);
+    if (next === undefined || next === shown) break;
+    shown = next;
+    if ((next.view?.proposal_id ?? null) === card) break; // failed: the same card waits again
+  }
+  return shown;
+}
+
 /** A current entry waiting on a card: the card's answers, « Passer » and « Arrêter »; paused or crashed: « Reprendre ». */
 export function stepButtons(step: GuidedStep, live: GuidedView | undefined): StepButtons {
   if (!live || !isCurrent(step, live)) return { decide: false, aside: [] };
@@ -393,6 +423,8 @@ export type GuidedWords = {
   /** A refused title's problem, by the API's code (any other code is shown as it is). */
   titleProblems: Record<string, string>;
   answered: {
+    /** « Modifier le besoin » taken into account (René logic 2). */
+    needEdited: string;
     placed: (need: string, request: string) => string;
     /** A bug placed: where the PO finds it (Priorisation › Bugs). */
     bug: (need: string, request: string) => string;
@@ -511,6 +543,8 @@ function answeredLine(step: GuidedStep, w: GuidedWords): string | null {
   const story = step.story;
   // « Réanalyser »: the feedback read again, said instead of the decision.
   if (story?.rereading != null) return w.answered.reread(fb(story.rereading));
+  // « Modifier le besoin »: the card closed uncounted; René says he takes the PO's words into account.
+  if (story?.need_edited) return w.answered.needEdited;
   const a = story?.answered;
   if (!a) return null;
   if (a.by_other) return w.answered.byOther;

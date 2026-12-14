@@ -147,7 +147,7 @@ async def _started(port: GuidedSession, step: Step, before: GuidedView) -> Drive
         return await _named_start(port, step, before)
     if step.scope is None:
         new, partial = await port.waiting()
-        if new and partial:
+        if new and partial and step.first is None:  # a start on a feedback of theirs takes it first
             asked = Asked(kind="ask_scope", new=new, partial=partial)
             return Driven(move=step.move, before=before, view=before, asked=asked)
         scope: Scope = "partial" if partial and not new else "new"

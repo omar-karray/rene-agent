@@ -213,8 +213,18 @@ def test_results_are_sent_whole_then_abridged_then_as_keys_from_the_newest() -> 
         "whole",
     ]
     assert fit_levels([(900, 300, 20)] * 2 + [(3900, 900, 20)], 4000) == ["keys", "keys", "whole"]
-    assert fit_levels([(5000, 900, 20)], 4000) == ["whole"]  # the newest always whole: the call is about it
+    assert fit_levels([(5000, 900, 20)], 4000) == ["whole"]  # whole past the budget: the call is about it
     assert fit_levels([], 4000) == []
+
+
+def test_only_the_window_shortens_the_newest_result_once_every_older_one_is_down_to_its_keys() -> None:
+    # A model loaded with an 8k window: a `get_items` result past what it leaves failed the turn (14 Dec).
+    # The window's room (`ceiling`) is hard, the results budget is not for the newest (ADR-072).
+    assert fit_levels([(5000, 900, 20)], 4000, ceiling=6000) == ["whole"]
+    assert fit_levels([(900, 300, 20), (5000, 900, 20)], 4000, ceiling=5100) == ["keys", "whole"]
+    assert fit_levels([(900, 300, 20), (5000, 900, 20)], 4000, ceiling=2000) == ["keys", "abridged"]
+    assert fit_levels([(900, 300, 20), (5000, 900, 20)], 4000, ceiling=500) == ["keys", "keys"]
+    assert fit_levels([(5000, 900, 20)], 4000, ceiling=None) == ["whole"]  # no window known: as before
 
 
 def test_every_result_keeps_its_figures_before_an_older_one_is_sent_whole() -> None:

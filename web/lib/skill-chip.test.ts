@@ -15,7 +15,7 @@ const ANALYSER: ChipSkill = {
 const POINT: ChipSkill = { name: "point", title: "Point du jour", description: "Ce qui a changé.", command: "/point" };
 const SKILLS = [ANALYSER, POINT];
 
-const idle: SkillChipInput = { skill: null, pinned: false, running: false, pending: null, skills: SKILLS, error: null };
+const idle: SkillChipInput = { skill: null, running: false, pending: null, skills: SKILLS, error: null };
 
 test("no skill: the chip offers one, quietly, and its menu lists every skill, none current", () => {
   const v = skillChip(idle, SKILL_CHIP_FR);
@@ -30,40 +30,28 @@ test("no skill: the chip offers one, quietly, and its menu lists every skill, no
     ],
   );
   assert.equal(v.locked, null);
-  assert.equal(v.canPin, false);
   assert.equal(v.canLeave, false);
   assert.equal(v.hint, SKILL_CHIP_FR.noneHint);
   assert.equal(v.errorLine, null);
 });
 
-test("a skill: its title on the chip, current in the menu, pin and leave open", () => {
+test("a skill: its title on the chip, current in the menu, leave open; no pin (ADR-127)", () => {
   const v = skillChip({ ...idle, skill: ANALYSER }, SKILL_CHIP_FR);
   assert.equal(v.state, "active");
   assert.equal(v.label, "Analyser les retours");
-  assert.equal(v.ariaLabel, "Compétence : Analyser les retours. Changer, épingler ou quitter");
+  assert.equal(v.ariaLabel, "Compétence : Analyser les retours. Changer ou quitter");
   assert.deepEqual(
     v.options.filter((o) => o.current).map((o) => o.name),
     ["analyser"],
   );
-  assert.equal(v.pinned, false);
-  assert.ok(v.canPin && v.canLeave);
+  assert.ok(v.canLeave);
+  assert.ok(!("canPin" in v) && !("pinned" in v));
   assert.equal(v.hint, SKILL_CHIP_FR.activeHint);
-});
-
-test("pinned: the chip says so; a pin without a skill means nothing", () => {
-  const v = skillChip({ ...idle, skill: ANALYSER, pinned: true }, SKILL_CHIP_FR);
-  assert.equal(v.state, "pinned");
-  assert.equal(v.pinned, true);
-  assert.equal(v.ariaLabel, "Compétence : Analyser les retours (épinglée). Changer, épingler ou quitter");
-  const none = skillChip({ ...idle, pinned: true }, SKILL_CHIP_FR);
-  assert.equal(none.state, "none");
-  assert.equal(none.pinned, false);
 });
 
 test("while a turn runs the chip still opens, but its choices wait, with the reason", () => {
   const v = skillChip({ ...idle, skill: ANALYSER, running: true }, SKILL_CHIP_FR);
   assert.equal(v.locked, SKILL_CHIP_FR.busy);
-  assert.equal(v.canPin, false);
   assert.equal(v.canLeave, false);
   const pending = skillChip({ ...idle, skill: ANALYSER, pending: "leave" }, SKILL_CHIP_FR);
   assert.equal(pending.locked, SKILL_CHIP_FR.pending);
@@ -94,17 +82,16 @@ test("picking the skill already running asks for nothing; another starts it", ()
   assert.deepEqual(choiceOf(null, "analyser"), { start: "analyser" });
 });
 
-test("chipState reads the skill first, then the pin", () => {
-  assert.equal(chipState(null, true), "none");
-  assert.equal(chipState(POINT, false), "active");
-  assert.equal(chipState(POINT, true), "pinned");
+test("chipState reads the skill alone", () => {
+  assert.equal(chipState(null), "none");
+  assert.equal(chipState(POINT), "active");
 });
 
 test("English twin: every state has its words", () => {
   assert.equal(skillChip(idle, SKILL_CHIP_EN).label, "Skill");
   assert.equal(
-    skillChip({ ...idle, skill: POINT, pinned: true }, SKILL_CHIP_EN).ariaLabel,
-    "Skill: Point du jour (pinned). Change, pin or leave",
+    skillChip({ ...idle, skill: POINT }, SKILL_CHIP_EN).ariaLabel,
+    "Skill: Point du jour. Change or leave",
   );
   assert.equal(skillChip({ ...idle, running: true }, SKILL_CHIP_EN).locked, SKILL_CHIP_EN.busy);
   assert.deepEqual(Object.keys(SKILL_CHIP_EN.errors).sort(), Object.keys(SKILL_CHIP_FR.errors).sort());

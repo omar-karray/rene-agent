@@ -71,7 +71,6 @@ import type { SignInWords } from "../../components/kit/auth/words";
 import { MODEL_MENU_FR } from "./model-menu-fr";
 import { SKILL_CHIP_FR } from "./skill-chip-fr";
 import { BUG_FR } from "./bug-fr";
-import { SKILL_SWITCH_FR } from "./skill-switch-fr";
 import { STORY_LINES_FR } from "./story-lines-fr";
 import { REVIEW_FR } from "./review-fr";
 
@@ -983,8 +982,6 @@ export const fr = {
       reject: "Rejeter",
     } satisfies Record<StoryAction, string>,
     working: { approve: "Envoi dans Plane…" },
-    pushed: (ref: string) => `Envoyée dans Plane : ${ref}`,
-    pushedId: (id: string) => `Envoyée dans Plane (identifiant interne de Plane : ${id})`,
     exportKey: "Copie exportée :",
     rejected: "Story rejetée : rien n'a été envoyé dans Plane.",
     fieldEdited: "modifié",
@@ -1301,13 +1298,12 @@ export const fr = {
      */
     subject: {
       label: "Sujet",
-      hint: `L'objet dont vous parlez à ${BRAND.name}. Il change quand vous écrivez une clé (ou la citez avec @), quand vous choisissez l'objet à l'écran, ou quand vous le retirez : ${BRAND.name} ne le change jamais seul.`,
+      hint: `L'objet dont vous parlez à ${BRAND.name}. Il change quand vous ouvrez un objet, quand vous écrivez une clé (ou la citez avec @), quand vous choisissez l'objet à l'écran, ou quand vous le retirez : ${BRAND.name} ne le change jamais seul.`,
       clear: (label: string) => `Ne plus parler de « ${label} »`,
       screen: "À l'écran",
       choose: (label: string) => `Parler de « ${label} », ouvert à l'écran`,
       dismiss: (label: string) => `Ne plus envoyer « ${label} » avec vos messages, jusqu'au prochain objet ouvert`,
       failed: "Le sujet n'a pas pu être changé.",
-      held: (mode: string) => `Lié au mode ${mode} : il se libère quand vous quittez ce mode.`,
       types: {
         feedback: "Retour",
         request: "Demande",
@@ -1346,8 +1342,6 @@ export const fr = {
     },
     /** The skill chip under the composer (rev 2 layer 5, plan L6.1): its states, menu and calm line. */
     skillChip: SKILL_CHIP_FR,
-    /** The assistant's switch line, when his code changes the thread's skill (`lib/skill-switch.ts`). */
-    skillSwitch: SKILL_SWITCH_FR,
     /** The assistant's story lines (`lib/story-lines.ts`, rev 2 layer 4b): a card's line, a draft at work, his cards. */
     storyLines: STORY_LINES_FR,
     /**

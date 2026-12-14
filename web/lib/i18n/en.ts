@@ -15,7 +15,6 @@ import { ORGANISE_EN } from "./organise-en";
 import { MODEL_MENU_EN } from "./model-menu-en";
 import { SKILL_CHIP_EN } from "./skill-chip-en";
 import { BUG_EN } from "./bug-en";
-import { SKILL_SWITCH_EN } from "./skill-switch-en";
 import { STORY_LINES_EN } from "./story-lines-en";
 import { REVIEW_EN } from "./review-en";
 
@@ -849,8 +848,6 @@ export const en = {
     none: "None.",
     actions: { approve: "Approve and send to Plane", regenerate: "Regenerate", reject: "Reject" },
     working: { approve: "Sending to Plane…" },
-    pushed: (ref: string) => `Sent to Plane: ${ref}`,
-    pushedId: (id: string) => `Sent to Plane (Plane's internal id: ${id})`,
     exportKey: "Exported copy:",
     rejected: "Story rejected: nothing was sent to Plane.",
     fieldEdited: "edited",
@@ -1134,13 +1131,12 @@ export const en = {
     hintFixed: "@ an object · / a skill · Enter to send · Shift+Enter for a new line · Esc to stop",
     subject: {
       label: "Topic",
-      hint: `The item you are talking about with ${BRAND.name}. It changes when you write a key (or mention it with @), pick the item on screen, or remove it: ${BRAND.name} never changes it on its own.`,
+      hint: `The item you are talking about with ${BRAND.name}. It changes when you open an item, write a key (or mention it with @), pick the item on screen, or remove it: ${BRAND.name} never changes it on its own.`,
       clear: (label: string) => `Stop talking about “${label}”`,
       screen: "On screen",
       choose: (label: string) => `Talk about “${label}”, open on screen`,
       dismiss: (label: string) => `Stop sending “${label}” with your messages, until the next item you open`,
       failed: "The subject could not be changed.",
-      held: (mode: string) => `Tied to the ${mode} mode: it is freed when you leave that mode.`,
       types: {
         feedback: "Feedback",
         request: "Request",
@@ -1173,8 +1169,6 @@ export const en = {
     },
     /** The skill chip under the composer (rev 2 layer 5, plan L6.1): its states, menu and calm line. */
     skillChip: SKILL_CHIP_EN,
-    /** The assistant's switch line, when his code changes the thread's skill (`lib/skill-switch.ts`). */
-    skillSwitch: SKILL_SWITCH_EN,
     cards: {
       more: "More choices",
       hints: {

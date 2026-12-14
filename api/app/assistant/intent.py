@@ -21,11 +21,15 @@ Five intents, a closed list (`IntentKind`), each with its path (for a question, 
   asks or orders something is that other intent (« ok mais renomme aussi TH-12 » is a change).
 
 **Code reads first** (`read_by_code`): when one of `hints.py`'s rules reads the message alone, no model is
-called (for a what-if, only when code also reads its one change). **Else the model** (`read_by_model`): one
-structured call on the turn's own router, so its provider and model, the cloud one masked (rule 12); the
-prompt `read_intent.md`; the answer `IntentAnswer`, validated with one retry fed its error (rule 2). A
-what-if's slots are `simulate_ranking`'s own arguments (`SimulateRankingArgs`): nothing beyond what that tool
-accepts can be read.
+called (for a what-if, only when code also reads its one change). Three readings of code's own come before
+them (René logic 2): a typed « oui » / « non » that decided a card of this conversation is an acknowledgment
+(code confirms it, `noted`: no model writes over the card); a skill's command with only keys after it
+(« /organiser REQ-290 ») names objects, not a change: a question (René looks and offers, he proposes nothing
+yet); and her « oui » right after such a command accepts what René offered: a change. **Else the model**
+(`read_by_model`): one structured call on the turn's own router, so its provider and model, the cloud one
+masked (rule 12); the prompt `read_intent.md`; the answer `IntentAnswer`, validated with one retry fed its
+error (rule 2). A what-if's slots are `simulate_ranking`'s own arguments (`SimulateRankingArgs`): nothing
+beyond what that tool accepts can be read.
 
 **What it reads** (`Asked`): only what the PO typed or code wrote (rule 11): her message, her message before
 it, her page and selection, the keys code resolved from her words and the conversation's subject, and the
@@ -39,6 +43,7 @@ anything else goes to the agent loop, with the reason (`fallback`), never to an 
 Pure but for the model call: the eval runner (`evals/intent/run.py`) reads through the same functions.
 """
 
+import re
 import time
 from collections.abc import Collection, Sequence
 from dataclasses import dataclass
@@ -50,9 +55,12 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from app.assistant.actions import UNCLEAR, IntentAction
 from app.assistant.graph.hints import code_intent, supposed_change
 from app.assistant.refs import ObjectRef
+from app.assistant.skills.commands import COMMAND, command_in
 from app.assistant.tools.readers.simulate import SimulateRankingArgs
 from app.core.llm import LLMOutputError, LLMRouter, Tokens
 from app.core.prompts import load_prompt
+from app.domain.changes import typed_decision
+from app.domain.keys import find_keys
 
 PROMPT = load_prompt("read_intent")
 
@@ -150,10 +158,40 @@ def read_holds(source: Source, confidence: Confidence | None) -> bool:
     return source == "code" or confidence in ("high", "medium")
 
 
+# What may join the keys after a bare command (« /organiser REQ-290 et REQ-291 »): no word that asks anything.
+_JOINING = re.compile(r"\b(?:et|ou)\b|[^\w]", re.IGNORECASE)
+
+
+def bare_command(message: str) -> bool:
+    """A skill's command with nothing after it but keys (« /organiser REQ-290 », « /story REQ-12 et
+    REQ-13 »): it starts the skill on objects and asks no change (René logic 2)."""
+    match = COMMAND.match(message)
+    if match is None or command_in(message) is None:
+        return False
+    rest = message[match.end() :]
+    for start, end, _ in reversed(list(find_keys(rest))):
+        rest = rest[:start] + " " + rest[end:]
+    return not _JOINING.sub("", rest).strip()
+
+
 def read_by_code(asked: Asked) -> Reading | None:
-    """The intent code's own rules read (`hints.code_intent`), with a what-if's one change
-    (`hints.supposed_change`); None when the model must read: no rule or two, or a what-if whose change
-    code cannot read alone."""
+    """The intent code reads alone; None when the model must read. In order (René logic 2):
+
+    - her typed « oui » / « non » that decided a card of this conversation (`Asked.decided`): an
+      acknowledgment, which code confirms from the change log (`noted`), with no model to write over the
+      card (14 Dec bench: a model's answer to that « oui » said nothing had changed, and the next rename
+      imitated it with no tool);
+    - a skill's command with only keys after it (`bare_command`): a question, René looks and offers;
+    - her « oui » right after such a command: she accepts what René offered, a change;
+    - else `hints.code_intent`'s rules, with a what-if's one change (`hints.supposed_change`); None for no
+      rule or two, or a what-if whose change code cannot read alone."""
+    typed = typed_decision(asked.message)
+    if typed is not None and asked.decided:
+        return Reading("acknowledge", "code")
+    if bare_command(asked.message):
+        return Reading("question", "code")
+    if typed == "apply" and asked.before is not None and bare_command(asked.before):
+        return Reading("change", "code", action=UNCLEAR)
     kind = code_intent(asked.message)
     if kind is None:
         return None

@@ -12,7 +12,7 @@ A message is a step of the session, run by code with no model call, when it is:
   a card parked before rev 2); « Passer », « Arrêter », « Reprendre »;
 - inside the skill, a whole message that is a typed decision (`domain.changes.typed_decision`: « oui »
   applies, « non » ignores, as for René's own proposals) or one of the session's words (`SESSION_WORDS`).
-  « Arrêter » ends the skill unless it is pinned (rev 2 L6.3, `graph/guide.end_event`): a typed « reprendre »
+  « Arrêter » ends the skill (rev 2 L6.3, `graph/guide.end_event`): a typed « reprendre »
   after it is a question for René, not a step; the « Reprendre » button (a `GuidedButton`) or `/analyser`
   resumes the session (owner, 2026-12-11).
 
@@ -27,6 +27,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.analysis.guided.graph import Action
 from app.analysis.guided.queue import Scope
+from app.assistant.refs import ObjectRef
 from app.domain.changes import typed_decision, typed_words
 from app.domain.keys import find_keys
 from app.domain.vocabulary import NeedKind
@@ -188,6 +189,17 @@ def open_step(named: list[int]) -> Step:
     `graph/read_intent.py`). Feedback already read are asked about first (« je le réanalyse ? »)."""
     named = list(dict.fromkeys(named))[:NAMED_MAX]
     return Step(move="open", first=next(iter(named), None), named=named)
+
+
+def on_subject(step: Step, subject: ObjectRef | None) -> Step:
+    """A bare start (`/analyser`, « analyse » with no feedback named) on the thread's subject when it is a
+    feedback (René logic 2, the owner's thread: they chose the feedback, the session took the oldest): that
+    feedback first, then the rest of the queue (`first`, not `named`: the scope's queue goes on after it, and
+    René does not ask which scope first). A start that names feedback, or chose its scope, stays as it is."""
+    bare = step.move == "open" and not step.named and step.first is None and step.scope is None
+    if not bare or subject is None or subject.type != "feedback":
+        return step
+    return step.model_copy(update={"first": int(subject.id)})
 
 
 def answer_to(asked: Asked, message: str) -> Step | None:

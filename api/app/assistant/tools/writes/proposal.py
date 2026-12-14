@@ -9,6 +9,8 @@ and hands them here with the objects they name. `propose` then, in this order:
   ADR-112);
 - checks that every object it names may be written to this turn (`check_named`): one the PO named, had on
   screen, or the conversation showed before this turn read customer words (`ToolEnv.writable`, rule 11);
+- refuses a change whose card already waits in this conversation (`waiting_card`, René logic 2): the same
+  operation on the same keys (a rename: with the same title), said as a fact by its id (ADR-125 (4));
 - writes the waiting proposal through the changes service, whose operation checks its own rules (a story or
   the PO's priority holds a request, the same request twice…): a refusal comes back as a French `ToolError`
   the model reads, never as a failed turn;
@@ -103,6 +105,15 @@ REFUSED_TITLE: dict[TitleProblem, str] = {
 ALREADY_TITLED = "{key} s'appelle déjà « {title} »{why} : rien à proposer"
 ALREADY_IN = "{key} est déjà dans {theme}{why} : rien à proposer"
 ALREADY_SO = "{key} : c'est déjà le cas{why} ; rien ne change, aucune proposition"
+ALREADY_WAITING = (
+    "la proposition {id} ({keys}) attend déjà la décision de la PO : ne la propose pas une seconde fois ; "
+    "dis-lui que sa carte l'attend dans la conversation"
+)
+# The operations whose keys say the whole change (a rename: with its title): a second card for them is the
+# same card. The others carry a value (a status, a sentence, a priority) that two cards may differ by.
+SAME_BY_KEYS = frozenset(
+    {"rename", "merge", "move", "delete", "merge_theme", "delete_theme", "exclude", "include"}
+)
 APPLIED_BY = " (proposition {id} appliquée)"
 
 NEXT = (
@@ -155,6 +166,9 @@ async def propose(
     need comes from a flagged feedback, whose words never reach the model (rule 11)."""
     port = port_for(env)
     check_named(env, *named)
+    if (same := await waiting_card(env, args, named)) is not None:
+        keys = ", ".join(map(str, named))
+        raise ToolError(ALREADY_WAITING.format(id=same.id, keys=keys))
     try:
         view = await port.propose(args, env.thread_id, annex)
     except TargetNotFound as e:
@@ -192,6 +206,38 @@ async def refused(env: ToolEnv, reason: Refusal, args: OperationArgs, named: Seq
     if reason == "unchanged":
         return ALREADY_SO.format(key=named[0], why=await applied_by(env, named[0]))
     return REFUSED[reason]
+
+
+async def waiting_card(env: ToolEnv, args: OperationArgs, named: Sequence[ObjectRef]) -> ProposalView | None:
+    """The card of this conversation that still waits with this very change (`SAME_BY_KEYS`): the same
+    operation on the same keys, a rename with the same title. None: no such card, or no conversation."""
+    if env.changes is None or env.thread_id is None or args.operation not in SAME_BY_KEYS or not named:
+        return None
+    keys = {str(r) for r in named}
+    title = getattr(args, "title", None)
+    for view in await env.changes.in_thread(env.thread_id, APPLIED_LOOKBACK):
+        if view.status != "waiting" or view.operation != args.operation or not keys <= _keys_of(view):
+            continue
+        if args.operation == "rename" and not (isinstance(title, str) and _same_title(title, view.after)):
+            continue
+        return view
+    return None
+
+
+def _keys_of(view: ProposalView) -> set[str]:
+    """The keys a card's change names: its target, the request absorbed or moved, where it goes, the feedback
+    (never the theme a move leaves: a move back there is another change)."""
+    detail = view.detail
+    named = (detail.subject, detail.destination)
+    return {
+        view.target.key,
+        *(n.key for n in named if n is not None),
+        *([detail.feedback] if detail.feedback else []),
+    }
+
+
+def _same_title(a: str, b: str) -> bool:
+    return " ".join(a.split()).casefold() == " ".join(b.split()).casefold()
 
 
 async def applied_by(env: ToolEnv, ref: ObjectRef) -> str:

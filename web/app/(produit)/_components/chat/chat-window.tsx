@@ -209,6 +209,7 @@ export function ChatWindow() {
             onDismissNotice={chat.dismissNotice}
             heard={chat.heard}
             onDismissHeard={chat.dismissHeard}
+            dismissedHeard={chat.dismissedHeard}
             registerSend={chat.registerSend}
           />
           {history && (

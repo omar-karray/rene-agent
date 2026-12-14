@@ -1,5 +1,5 @@
 /**
- * René's « after » lines in English: the twin of `heard-fr.ts` (rev 2 layer 2, L7.2). Imports as there.
+ * The assistant's « after » lines in English: the twin of `heard-fr.ts` (rev 2 layer 2, L7.2). Imports as there.
  */
 
 import type { ChangeOperation } from "../changes";
@@ -76,6 +76,7 @@ function line(h: Heard): string {
 }
 
 export const HEARD_EN: HeardWords = {
+  during: "Meanwhile",
   region: "What you did elsewhere",
   dismiss: "Hide this line",
   line,

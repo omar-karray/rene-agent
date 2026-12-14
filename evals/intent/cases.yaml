@@ -374,3 +374,63 @@ cases:
     message: "Ok merci, et TH-14 regroupe combien de demandes maintenant ?"
     decided: ["proposition 87 sur TH-14 : appliquée"]
     kind: question
+  - id: ack-oui-tape-carte-appliquee
+    why: "Bench session 230 (set C16B, q11): her typed « oui » applied the rename card that waited. Code reads
+      it (no model call): the card it decided is among the cards decided, so code confirms it from the change
+      log. Before, the model answered « je n'ai encore rien changé » and the next rename copied that answer."
+    message: "oui"
+    before: "Renomme REQ-291 en « Export PDF et PNG »"
+    decided: ["proposition 180 sur REQ-291 : appliquée"]
+    kind: acknowledge
+  - id: ack-non-tape-carte-ignoree
+    why: "The same with « non »: the card is ignored by her typed answer, code confirms nothing changed."
+    message: "non"
+    decided: ["proposition 181 sur TH-31 : ignorée par la PO"]
+    kind: acknowledge
+
+  # ── a skill's command (René logic 2): a command with only keys after it names objects, not a change ─────────
+  - id: cmd-organiser-seul
+    why: "Bench session 230 (set C16B, q15): « /organiser REQ-290 » starts the skill on a request and asks no
+      change. Code reads a question: René looks at what surrounds it and offers one change, proposes nothing
+      yet. Before, the model read a change and René proposed a merge at once."
+    message: "/organiser REQ-290"
+    kind: question
+  - id: cmd-organiser-deux-cles
+    why: "Two keys joined by « et » after the command: still objects named, no change asked."
+    message: "/organiser REQ-292 et REQ-293"
+    kind: question
+  - id: cmd-oui-apres-offre
+    why: "Her « oui » right after a bare command accepts the one change René offered on it: a change, read by
+      code (the action is the one René offered, which only the conversation says: unclear here)."
+    message: "oui"
+    before: "/organiser REQ-290"
+    kind: change
+    action: unclear
+  - id: cmd-organiser-avec-changement
+    why: "A command followed by the change in her words is that change (René logic 1: a change asked is
+      proposed at once); the model reads it, code's bare-command rule does not apply."
+    message: "/organiser regroupe REQ-305 avec REQ-306, c'est le même besoin"
+    kind: change
+    action: merge
+
+  # ── a story asked by its skill's word, no slash (René logic 2) ──────────────────────────────────────────────
+  - id: story-mot-sans-slash
+    why: "The owner's thread (14 Dec): after US-27 went to Plane, « story REQ-295 » typed without the slash.
+      René left « Rédiger les stories » and loaded it again in the same turn. The word names the skill's own
+      action on a request: a story drafted for it. Code now keeps the skill on any read that names a request
+      (`switch.acts_on`); the read itself must still say the action."
+    message: "story REQ-295"
+    before: "/story REQ-256"
+    kind: change
+    action: draft_story
+  - id: story-mot-sans-slash-seul
+    why: "The same words as the thread's first message, no message before: no conversation to lean on."
+    message: "story REQ-296"
+    kind: change
+    action: draft_story
+  - id: story-pour-cle-avec-slash
+    why: "The owner's « une story pour /REQ-295 »: a slash typed before the key, not before a command. Still
+      a story asked for that request, not a skill's command."
+    message: "une story pour /REQ-295"
+    kind: change
+    action: draft_story

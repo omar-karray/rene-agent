@@ -1,5 +1,5 @@
-"""Reads and writes a thread's checkpoint between turns: what the PO saw, and the focus they edit (its chips,
-its skill and the skill's pin).
+"""Reads and writes a thread's checkpoint between turns: what the PO saw, and the focus they edit (its
+subject, its skill).
 
 The checkpoint is the thread's record (the graph's state, saved by the checkpointer after each node); these
 functions open it through the compiled graph, so they read exactly what the next turn resumes from."""
@@ -15,7 +15,6 @@ from app.assistant.graph.build import compiled, thread_config
 from app.assistant.graph.state import AssistantContext, AssistantState
 from app.assistant.memory.focus import MAX_WORKING_SET, Card, Focus, card_of, focus_of, with_cards
 from app.assistant.refs import ObjectRef
-from app.assistant.skills.registry import skill_named
 from app.assistant.tools.readers.objects import fetch_object
 from app.assistant.tools.result import ToolError
 
@@ -80,37 +79,16 @@ async def write_focus(
 
 
 async def write_skill(
-    context: AssistantContext,
-    thread_id: str,
-    skill: str | None,
-    target: ObjectRef | None = None,
-    *,
-    pinned: bool = False,
+    context: AssistantContext, thread_id: str, skill: str | None, target: ObjectRef | None = None
 ) -> Focus:
     """Starts a skill (`skill`: its name) or leaves it (None) in the thread's checkpoint (ADR-091); the next
-    turn binds its tools and loads its method. A skill starts unpinned unless `pinned` (rev 2 L6.4); leaving
-    it drops the pin. `target`, the object the PO started it on, becomes the subject (checked and given its
-    card like a chip's object). The skill's name is checked by the caller; call it only between turns (the
-    API refuses while one runs)."""
+    turn binds its tools and loads its method. `target`, the object the PO started it on, becomes the subject
+    (checked and given its card like a chip's object); the skill never holds it (ADR-127 (2)). The skill's
+    name is checked by the caller; call it only between turns (the API refuses while one runs)."""
     current = await read_focus(context.checkpointer, thread_id)
     if target is not None:
         current = await write_focus(context, thread_id, target, current.working_set)
-    focus = replace(current, skill=skill).pinned_to(pinned)
-    await _save(context, thread_id, focus)
-    return focus
-
-
-class NoSkill(LookupError):
-    """A pin asked of a thread outside any skill: there is nothing to pin."""
-
-
-async def write_pin(context: AssistantContext, thread_id: str, pinned: bool) -> Focus:
-    """Pins the thread's skill, or unpins it (rev 2 L6.4): pinned, René never switches from it nor leaves it
-    on its end event; it never refuses work. `NoSkill` outside a skill. Call it only between turns."""
-    current = await read_focus(context.checkpointer, thread_id)
-    if skill_named(current.skill) is None:
-        raise NoSkill(f"no skill to pin in {thread_id}")
-    focus = current.pinned_to(pinned)
+    focus = current.in_skill(skill)
     await _save(context, thread_id, focus)
     return focus
 

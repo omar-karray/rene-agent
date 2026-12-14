@@ -45,7 +45,6 @@ import { storyLineOf, storyLineText } from "@/lib/story-lines";
 import { cn } from "@/lib/utils";
 import { VoiceRule } from "@/components/kit/card/voice-rule";
 import { AiBlock, AiChip } from "../ai";
-import { AfterLine } from "./after-lines";
 import { GuidedStep, type OnGuided } from "./guided-step";
 import { AnswerMarkdown, RefChips, useRefWords } from "./refs";
 import { MovesList } from "./moves-list";
@@ -53,7 +52,7 @@ import { ProposalCard } from "./proposal-card";
 import { BugSheetCard } from "./bug-sheet-card";
 import { StoryCard } from "./story-card";
 import { StoryProposalCard } from "./story-proposal-card";
-import { Typed, TypingItem, cardId } from "./typing";
+import { TypingItem, cardId } from "./typing";
 import { WorkingRow, type WorkStatus } from "./writing-status";
 import type { RevealView } from "./use-reveal";
 
@@ -136,7 +135,6 @@ export function Entry({
   onRetry,
   onGuided,
   latest,
-  skillLine,
   streaming,
 }: {
   entry: OtherEntry;
@@ -144,8 +142,6 @@ export function Entry({
   onGuided?: OnGuided;
   /** The thread's latest entry: only there does René's question still wait for its answer. */
   latest?: boolean;
-  /** A skill change's line in the PO's locale (`switchLines`); none: the PO's own change, nothing to say. */
-  skillLine?: string | null;
   /** The answer is still being let out: drawn as it will stay, its footer once it is whole. */
   streaming?: Streaming;
 }) {
@@ -170,25 +166,10 @@ export function Entry({
       );
     case "error":
       return <TurnFailed entry={entry} t={t} onRetry={onRetry} />;
-    case "after":
-      return <AfterLine heard={entry.heard} t={t} />;
-    case "skill":
-      return skillLine ? <SwitchLine line={skillLine} /> : null;
+    case "after": // drawn once by the thread: a reaction, or « Pendant ce temps » (René logic 2, `splitHeard`)
+    case "skill": // the composer's chip shows the skill: no line (ADR-127 (1))
+      return null;
   }
-}
-
-/**
- * René's switch line (rev 2 L6.5): his code changed the thread's skill, or stayed in a pinned one. Code wrote it, in the
- * PO's locale: René's rule (`VoiceRule`) like the « after » lines, muted ink; never a message bubble, no model chip.
- */
-function SwitchLine({ line }: { line: string }) {
-  return (
-    <VoiceRule>
-      <p role="status" className="text-sm leading-relaxed text-muted-foreground">
-        <Typed at="000" text={line} />
-      </p>
-    </VoiceRule>
-  );
 }
 
 /**

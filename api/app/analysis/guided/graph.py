@@ -490,8 +490,9 @@ async def place_needs(state: GuidedState, runtime: Context) -> GuidedState:
     seen["kind"] = held(needs, notes, praise=any(f.praise for f in facts))
     taken = state.get("seen", [])
     if taken and taken[-1]["feedback_id"] == feedback_id:  # read again: what René found now replaces it
-        if edited:  # the same reading, one need reworded: what René found stands, the proposals add up
-            seen = taken[-1] | {"proposals": taken[-1]["proposals"] + len(drafts)}
+        if edited:  # the same reading, one need reworded: what René found stands; its proposals are those
+            # made before the edited card and the drafts placed again (the edited card is not counted)
+            seen = taken[-1] | {"proposals": state.get("proposed", 0) + len(drafts)}
         taken = taken[:-1]
     return {
         "drafts": [d.model_dump(mode="json") for d in drafts],
@@ -606,7 +607,11 @@ async def apply_decision(state: GuidedState, runtime: Context) -> GuidedState:
             edit_args(need, decision.statement, decision.kind),
         )
         others = [n for n in await ctx.changes.needs_of(decision.proposal_id) if n != need]
-        return update | {"proposal_id": None, "drafts": [], "edited": [need, *others, *waiting]}
+        # its card is not counted: the edited need is proposed again in its place (« Proposition 1 sur 3 »
+        # stays 1 sur 3, René logic 2)
+        proposed = max(state.get("proposed", 0) - 1, 0)
+        edited = [need, *others, *waiting]
+        return update | {"proposal_id": None, "drafts": [], "proposed": proposed, "edited": edited}
     aside = {"later": "later", "excluded": "excluded", "skip": "later"}.get(decision.action)
     answered = await answer_card(
         ctx.changes,

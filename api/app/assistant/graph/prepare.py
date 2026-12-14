@@ -5,9 +5,10 @@
   where each story of the thread stands, the thread's proposals (`proposals`);
 - settles a bare number (« #382 ») by code (ADR-060): the one object of that number, or the one already in
   the conversation or on screen; when it still names several objects, the turn goes to `clarify`;
-- starts the skill a command of the PO's message names (`/organiser`, ADR-091), and says so on the stream
-  (`skill` event, `skills/switch.py`); ends « Rédiger les stories » when its story was sent, rejected or
-  deleted on its card since her last message (`story_turn.watch`, rev 2 layer 4b);
+- starts the skill a command of the PO's message names (`/organiser`, ADR-091), and tells the chip on the
+  stream (`skill` event, no line, ADR-127 (1)); ends « Rédiger les stories » when its story was sent,
+  rejected or deleted on its card since her last message (`story_turn.watch`, rev 2 layer 4b), unless the
+  message names an object the skill acts on (« story REQ-295 »: René logic 2);
 - hands a step of the guided analysis to `guide` (`/analyser`, a guided button, or inside « Analyser les
   retours » a typed « oui » / « non », « Passer », « Arrêter », « Reprendre », TC.37) before anything else is
   read; on a free question inside that skill, notes where the session stands;
@@ -50,6 +51,7 @@ from app.assistant.graph.state import (
     PageContext,
     merge_seen,
 )
+from app.assistant.graph.story_turn import end_watched
 from app.assistant.graph.story_turn import watch as watch_stories
 from app.assistant.guided.moves import SKILL as GUIDED_SKILL
 from app.assistant.guided.moves import Step
@@ -284,16 +286,16 @@ async def prepare(state: AssistantState, runtime: Context) -> AssistantState:
     sent = {"index": turn, "text": question, "at": entry["at"], "context": entry["context"]}
     await ctx.emit({"type": "user", **sent})
     # The stories and bugs' sheets the conversation watches, read again: one sent, rejected or deleted on its
-    # card since her last message ends « Rédiger les stories » (rev 2 layer 4b), before anything else of the
-    # turn.
-    current, ended, still_open = await watch_stories(ctx, state, focus_of(state), turn)
-    entry_and_end = [entry, *ended]
+    # card since her last message ends « Rédiger les stories » (rev 2 layer 4b), unless her message names an
+    # object the skill acts on (René logic 2): the end applies once the message is read (`end_watched`).
+    ended, still_open = await watch_stories(ctx, state, focus_of(state), turn)
     # A step of the guided analysis (TC.37): code runs it in `guide`, no model call, nothing else read. The PO
     # asked it: the thread is in the skill from here.
     if (step := guided_step(state, ctx.toolset)) is not None:
+        current, end = await end_watched(ctx, focus_of(state), ended, (), turn)
         skill_of_step = CLEANUP_SKILL if step.flow == "cleanup" else GUIDED_SKILL  # rev 2 layer 4b
         focus, started_entries = await _start_skill(ctx, turn, current, skill_of_step)
-        guided = _guided_turn(state, turn, [*entry_and_end, *started_entries], step, focus)
+        guided = _guided_turn(state, turn, [entry, *end, *started_entries], step, focus)
         return {**guided, **still_open.state()}
     standing = await proposals(ctx, question, turn, state.get("proposals_decided"))
     notes.extend(standing.notes)
@@ -307,9 +309,12 @@ async def prepare(state: AssistantState, runtime: Context) -> AssistantState:
         f"« {seed} », écrit par la PO, est l'ancien nom de l'élément {ref} : cite-le par {ref}"
         for seed, ref in seed_keys_written(question, known)
     ]
+    # The story skill's end, unless what she named is the skill's work (« story REQ-295 »: René logic 2).
+    typed = [n.type for n in named if isinstance(n, ObjectRef)]
+    before, end = await end_watched(ctx, focus_of(state), ended, typed, turn)
+    entry_and_end = [entry, *end]
     # A bare number is settled by code (ADR-060): against what the conversation is about first (the focus, and
     # the screen), then against everything the thread showed.
-    before = current
     # A command in the PO's own message starts a skill (ADR-091): code sets it, never the model (rule 11).
     # On a set the skills are not written in, it starts nothing (`SKILL_SETS`).
     started = command_in(question) if ctx.toolset.name in SKILL_SETS else None
