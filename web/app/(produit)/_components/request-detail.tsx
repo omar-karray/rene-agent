@@ -1,13 +1,10 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { ListOrdered } from "lucide-react";
 import { Tag } from "@/components/kit/panel/tag";
-import { ReneIcon } from "@/components/kit/rene-mark";
 import { useLocale } from "@/components/locale";
 import { ObjectKey } from "@/components/object-key";
-import { Button } from "@/components/ui/button";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError } from "@/lib/api";
@@ -28,6 +25,7 @@ import { RequestEditMenu, RequestGone } from "./analysis-edit";
 import { BacklogSentence } from "./backlog-key";
 import { SeverityBadge } from "./bug-triage";
 import { useCreatedItem } from "./catalog";
+import { KindSwitch } from "./edit/request-edit";
 import { ErrorNote } from "./error-note";
 import { PlaneRef } from "./feedback-route";
 import { PanelLink, SheetLink, usePanelPageContext } from "./feedback-sheet";
@@ -35,7 +33,7 @@ import { FlaggedCallout, ObjectDetails, ObjectPanelSkeleton, ReneWrote } from ".
 import { PanelChip } from "./object-chip";
 import { PlanWhy } from "./plan-why";
 import { RequestEvidenceCards } from "./request-evidence";
-import { RequestPanelRoute } from "./request-route";
+import { DraftStory, RequestPanelRoute } from "./request-route";
 import { SignalBadge, type Signal } from "./status";
 
 /*
@@ -172,14 +170,18 @@ export function RequestPanel({ id, focus }: { id: number; focus: "why" | null })
 }
 
 /**
- * One line, no title (the feedback panel's meta line): its kind (a bug by its severity), how many feedback and accounts
- * back it (the API's counts), and the theme that carries it or « signal isolé ».
+ * One line, no title (the feedback panel's meta line): its kind (a bug by its severity) and the PO's switch beside it,
+ * how many feedback and accounts back it (the API's counts), and the theme that carries it or « signal isolé ».
  */
 function RequestMeta({ request, t }: { request: RequestDetail; t: Dictionary }) {
   const triaged = request.priority.state === "triaged" ? request.priority.triage : undefined;
   return (
     <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted-foreground">
-      {triaged ? <SeverityBadge bug={triaged} t={t} /> : <Tag tone="neutral">{t.catalogue[request.kind]}</Tag>}
+      <span className="inline-flex items-center gap-0.5">
+        {triaged ? <SeverityBadge bug={triaged} t={t} /> : <Tag tone="neutral">{t.catalogue[request.kind]}</Tag>}
+        {/* Feature ↔ bug (R5): the PO's edit, beside the tag it changes. */}
+        <KindSwitch request={request} t={t} />
+      </span>
       <span className="tabular-nums">{t.themes.volume(request.evidence_count, request.accounts)}</span>
       {request.theme ? (
         <PanelChip type="theme" id={request.theme.id} fallback={request.theme.label} className="ml-1 max-w-72 min-w-0 shrink" />
@@ -251,13 +253,7 @@ export function RequestStories({ request, t }: { request: RequestDetail; t: Dict
     return (
       <div className="flex flex-col gap-2">
         <p className="text-sm text-muted-foreground">{r.noStory}</p>
-        {/* No write here: Stories opens with this request picked, the PO launches the draft there. */}
-        <Button asChild size="sm" className="w-fit">
-          <Link href={`/stories?draft=${request.id}`}>
-            <ReneIcon />
-            {r.draft}
-          </Link>
-        </Button>
+        <DraftStory request={request.id} t={t} className="w-fit" />
         <p className="text-xs text-muted-foreground">{r.draftHint}</p>
       </div>
     );

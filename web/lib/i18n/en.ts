@@ -14,6 +14,7 @@ import { ORGANISE_EN } from "./organise-en";
 import { MODEL_MENU_EN } from "./model-menu-en";
 import { SKILL_CHIP_EN } from "./skill-chip-en";
 import { BUG_EN } from "./bug-en";
+import { PO_EDITS_EN } from "./po-edits-en";
 import { SKILL_SWITCH_EN } from "./skill-switch-en";
 import { STORY_LINES_EN } from "./story-lines-en";
 import { REVIEW_EN } from "./review-en";
@@ -1499,7 +1500,7 @@ export const en = {
       stories: "Stories",
       noStory: "No story for this request.",
       draft: "Draft the story",
-      draftHint: "Opens Stories with this request picked; drafting starts when you launch it.",
+      draftHint: "Puts the command in the chat, without leaving the page; drafting starts when you send it.",
       bugNoStory: "A bug goes to triage, not to a user story.",
       openPlan: "See in Prioritization",
       route: "Where the request stands",
@@ -1797,6 +1798,8 @@ export const en = {
       undoing: "Undoing…",
       refused: (reason: string) => `« Undo » no longer applies: ${reason}.`,
     },
+    /* The PO's own edits in the side panel (R5): needs, a feedback in or out, a kind, themes, a bug's triage. */
+    po: PO_EDITS_EN,
   },
   flux: {
     inbox: INBOX_EN,

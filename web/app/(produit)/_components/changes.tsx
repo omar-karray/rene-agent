@@ -11,7 +11,7 @@ import {
   cleanTitle,
   targetKey,
   titleProblem,
-  useHistory,
+  useHistories,
   useRename,
   useUndo,
   type ChangeView,
@@ -151,21 +151,25 @@ function RenameForm({
 
 /**
  * « Historique »: the object's changes, newest first, each with « Annuler » while it can be undone. A request or a theme
- * by type and id; any other key (« US-5 ») as `target`. `quiet`: a log that cannot answer for this key shows nothing.
+ * by type and id; any other key (« US-5 ») as `target`; several logs as one as `targets` (a feedback and its needs, R5).
+ * `quiet`: a log that cannot answer for this key shows nothing.
  */
 export function ChangeHistory({
   framed = true,
   quiet = false,
   ...of
-}: ({ type: TargetType; id: number } | { target: string }) & { framed?: boolean; quiet?: boolean }) {
+}: ({ type: TargetType; id: number } | { target: string } | { targets: readonly string[] }) & {
+  framed?: boolean;
+  quiet?: boolean;
+}) {
   const locale = useLocale();
   const t = DICTIONARIES[locale];
   const h = t.changes.history;
-  const key = "target" in of ? of.target : targetKey(of.type, of.id);
-  const history = useHistory(key);
+  const keys = "targets" in of ? of.targets : ["target" in of ? of.target : targetKey(of.type, of.id)];
+  const history = useHistories(keys);
   const undo = useUndo("screen");
-  const label = `history-${key}`;
-  if (quiet && history.isError) return null;
+  const label = `history-${keys[0] ?? "none"}`;
+  if (quiet && history.error) return null;
   return (
     <section
       aria-labelledby={label}
@@ -175,7 +179,7 @@ export function ChangeHistory({
       <p className="text-xs text-muted-foreground">{h.hint}</p>
       {history.isPending ? (
         <Skeleton className="h-12 w-full rounded-lg" aria-label={h.loading} />
-      ) : history.isError ? (
+      ) : history.error ? (
         <ErrorNote error={history.error} />
       ) : history.data.length === 0 ? (
         <p className="text-sm text-muted-foreground">{h.empty}</p>

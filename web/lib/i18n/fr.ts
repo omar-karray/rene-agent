@@ -70,6 +70,7 @@ import type { SignInWords } from "../../components/kit/auth/words";
 import { MODEL_MENU_FR } from "./model-menu-fr";
 import { SKILL_CHIP_FR } from "./skill-chip-fr";
 import { BUG_FR } from "./bug-fr";
+import { PO_EDITS_FR } from "./po-edits-fr";
 import { SKILL_SWITCH_FR } from "./skill-switch-fr";
 import { STORY_LINES_FR } from "./story-lines-fr";
 import { REVIEW_FR } from "./review-fr";
@@ -1719,7 +1720,7 @@ export const fr = {
       stories: "Stories",
       noStory: "Aucune story pour cette demande.",
       draft: "Rédiger la story",
-      draftHint: "Ouvre Stories avec cette demande choisie ; la rédaction démarre quand vous la lancez.",
+      draftHint: "Prépare la commande dans le chat, sans quitter la page ; la rédaction démarre quand vous l'envoyez.",
       bugNoStory: "Un bug part en triage, pas en user story.",
       openPlan: "Voir dans Priorisation",
       route: "Où en est la demande",
@@ -2040,6 +2041,8 @@ export const fr = {
       undoing: "Annulation…",
       refused: (reason: string) => `« Annuler » ne s'applique plus : ${reason}.`,
     },
+    /* The PO's own edits in the side panel (R5): needs, a feedback in or out, a kind, themes, a bug's triage. */
+    po: PO_EDITS_FR,
   },
   flux: {
     inbox: INBOX_FR,

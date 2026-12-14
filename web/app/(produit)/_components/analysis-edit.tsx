@@ -37,6 +37,7 @@ import {
 import type { Dictionary } from "@/lib/i18n/fr";
 import { DICTIONARIES } from "@/lib/i18n/locale";
 import { formatKey } from "@/lib/keys";
+import { editLine, isPanelOperation } from "@/lib/po-edits";
 import type { RequestNeed } from "@/lib/product";
 import { statementByPo } from "@/lib/written-by";
 import { AiText } from "./ai";
@@ -487,7 +488,10 @@ function named(value: Named | null): string | null {
   return value ? `${value.key} « ${value.title} »` : null;
 }
 
-/** One line for a change other than a rename, from what the API kept of it; null: nothing to say beyond the titles. */
+/**
+ * One line for a change other than a rename, from what the API kept of it (the previews, the history, the « C'est fait »
+ * line); null: nothing to say beyond the titles.
+ */
 export function changeLine(operation: ChangeOperation, detail: ChangeDetail, t: Dictionary): string | null {
   const d = t.changes.detail;
   const subject = named(detail.subject);
@@ -505,6 +509,7 @@ export function changeLine(operation: ChangeOperation, detail: ChangeDetail, t: 
     case "create":
       return subject ? d.create(subject, detail.needs ?? 0) : null;
     default:
-      return null;
+      // Rev 2's operations (a need, a feedback in or out, a kind, a theme, a bug's triage): lib/po-edits.ts words them.
+      return isPanelOperation(operation) ? editLine(operation, detail, t.changes.po.lines) : null;
   }
 }

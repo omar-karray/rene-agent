@@ -13,6 +13,11 @@ import { cn } from "@/lib/utils";
  *
  * The card reports its own hover and focus (`onLink`), and a click on its quote (`onQuote`): the panel scrolls the
  * source to the words. The quote is a button only then.
+ *
+ * The person's own controls on the item (`actions`: a pencil, a « ⋯ ») sit at the end of the statement's line, shown
+ * while the card is hovered or holds the focus, or while one of them holds an open menu (`data-state="open"`), and
+ * always on a screen without hover. `statementBlock` takes the statement paragraph's place with a block of its own: a
+ * field while the person rewrites it, or several lines each with its controls.
  */
 export function EvidenceItem({
   n,
@@ -27,6 +32,8 @@ export function EvidenceItem({
   onQuote,
   quoteLabel,
   lang,
+  actions,
+  statementBlock,
   className,
   children,
 }: {
@@ -47,6 +54,10 @@ export function EvidenceItem({
   quoteLabel?: string;
   /** The statement's language (the agent writes in its own: `fr`). */
   lang?: string;
+  /** The person's controls at the end of the statement's line, shown on hover and focus. */
+  actions?: ReactNode;
+  /** In the statement paragraph's place: a block (a field and its buttons, or lines with their controls). */
+  statementBlock?: ReactNode;
   className?: string;
   /** The route lines under it. */
   children?: ReactNode;
@@ -62,7 +73,7 @@ export function EvidenceItem({
       onFocus={onLink && (() => onLink(true))}
       onBlur={onLink && ((e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && onLink(false))}
       className={cn(
-        "grid gap-x-2.5 rounded-lg border p-3 transition-colors",
+        "group/evidence grid gap-x-2.5 rounded-lg border p-3 transition-colors",
         n !== undefined ? "grid-cols-[18px_minmax(0,1fr)]" : "grid-cols-1",
         writing ? "border-ai/40" : linked && "border-foreground/20",
         className,
@@ -82,11 +93,26 @@ export function EvidenceItem({
             {source}
           </div>
         )}
-        {statement && (
-          <p className="text-sm leading-5 font-medium" lang={lang}>
-            {statement}
-          </p>
-        )}
+        {statementBlock ??
+          (statement && actions ? (
+            <div className="flex min-w-0 items-start gap-2">
+              <p className="min-w-0 flex-1 text-sm leading-5 font-medium" lang={lang}>
+                {statement}
+              </p>
+              <div
+                data-slot="evidence-actions"
+                className="-my-1 -mr-1 flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover/evidence:opacity-100 group-has-[:focus-visible]/evidence:opacity-100 has-[[data-state=open]]:opacity-100 [@media(hover:none)]:opacity-100"
+              >
+                {actions}
+              </div>
+            </div>
+          ) : (
+            statement && (
+              <p className="text-sm leading-5 font-medium" lang={lang}>
+                {statement}
+              </p>
+            )
+          ))}
         {quote ? (
           onQuote ? (
             <button

@@ -5,13 +5,17 @@ import { ChevronDown, ChevronRight, ExternalLink } from "lucide-react";
 import { ObjectKey } from "@/components/object-key";
 import type { Dictionary } from "@/lib/i18n/fr";
 import { formatEuros, type Locale } from "@/lib/i18n/locale";
+import { formatKey } from "@/lib/keys";
+import { needKey } from "@/lib/po-edits";
 import type { FeedbackDetail } from "@/lib/product";
+import { ChangeHistory } from "./changes";
 import { Num } from "./text";
 
 /*
  * « Détails », folded at the panel's foot (B, spec § 1.6): closed, one quiet line says what is inside (« ACC-12 ·
  * business · ARR 38 400 € · source »); open, the account (its name and key, plan, ARR, segment), the language René read
  * it in and the source (« Ouvrir dans l'outil d'origine », then the channel's reference in mono). Code's facts, neutral.
+ * Last, the « Historique » of the PO's changes to the feedback and its needs (R5).
  */
 
 function Fact({ label, children }: { label: string; children: ReactNode }) {
@@ -76,6 +80,14 @@ export function FeedbackDetails({ feedback: f, locale, t }: { feedback: Feedback
             </>
           )}
           <Num className="text-[11px] break-all text-muted-foreground">{f.source.ref}</Num>
+          {/* The PO's changes to it and to its needs (R5), each with « Annuler » while it can be undone. */}
+          <div className="border-t pt-3">
+            <ChangeHistory
+              targets={[formatKey("feedback", f.id), ...(f.reading?.needs ?? []).map((need) => needKey(need.id))]}
+              framed={false}
+              quiet
+            />
+          </div>
         </div>
       )}
     </section>

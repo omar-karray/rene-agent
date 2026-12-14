@@ -10,8 +10,9 @@ import { formatKey } from "@/lib/keys";
 import type { PlanPlace } from "@/lib/plan";
 import { STORY_TONE, backlogLine } from "@/lib/object-panels";
 import type { RequestDetail } from "@/lib/product";
-import { storyState } from "@/lib/stories";
+import { storyCommand, storyState } from "@/lib/stories";
 import { AiText } from "./ai";
+import { useChat } from "./chat/chat-context";
 import { TriageFacts } from "./bug-triage";
 import { PlaneRef } from "./feedback-route";
 import { PanelLink } from "./feedback-sheet";
@@ -96,6 +97,33 @@ function BacklogLine({ request, t }: { request: RequestDetail; t: Dictionary }) 
   );
 }
 
+/**
+ * « Rédiger la story »: no write and no navigation (owner, 2026-12-14): `/story REQ-n` waits in the chat's composer,
+ * which opens, and the PO sends it from where they are. Without a chat mounted, Stories opens with the request picked.
+ */
+export function DraftStory({ request, t, className }: { request: number; t: Dictionary; className?: string }) {
+  const chat = useChat();
+  const r = t.objects.request;
+  const label = (
+    <>
+      <ReneIcon />
+      {r.draft}
+    </>
+  );
+  if (chat) {
+    return (
+      <Button size="sm" className={className} onClick={() => chat.compose(storyCommand(formatKey("request", request)))}>
+        {label}
+      </Button>
+    );
+  }
+  return (
+    <Button asChild size="sm" className={className}>
+      <Link href={`/stories?draft=${request}`}>{label}</Link>
+    </Button>
+  );
+}
+
 /** Its stories, newest first: key (opens it in the panel), state, René's title, its work item once pushed (unless the backlog line names it). */
 function Stories({ request, t }: { request: RequestDetail; t: Dictionary }) {
   const r = t.objects.request;
@@ -104,13 +132,7 @@ function Stories({ request, t }: { request: RequestDetail; t: Dictionary }) {
     return (
       <div className="flex flex-col items-start gap-2">
         <p className="text-muted-foreground">{r.noStory}</p>
-        {/* No write here: Stories opens with this request picked, the PO launches the draft there. */}
-        <Button asChild size="sm" title={r.draftHint}>
-          <Link href={`/stories?draft=${request.id}`}>
-            <ReneIcon />
-            {r.draft}
-          </Link>
-        </Button>
+        <DraftStory request={request.id} t={t} />
         <p className="text-xs text-muted-foreground">{r.draftHint}</p>
       </div>
     );

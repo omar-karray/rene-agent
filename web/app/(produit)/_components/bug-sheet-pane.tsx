@@ -31,9 +31,11 @@ import { formatKey } from "@/lib/keys";
 import { sheetKey } from "@/lib/live-changes";
 import { stateOf } from "@/lib/stories";
 import { cn } from "@/lib/utils";
-import { AiBlock, AiChip, AiText } from "./ai";
+import { AiBlock, AiChip, AiText, PoChip } from "./ai";
 import { BacklogKey } from "./backlog-key";
 import { useChat, useChatSelection } from "./chat/chat-context";
+import { SeverityEdit, StatusEdit } from "./edit/bug-edit";
+import { DoneLine, DoneScope } from "./edit/done";
 import { ErrorNote } from "./error-note";
 import { FeedbackRef, FeedbackRefs } from "./feedback-sheet";
 import { LiveText } from "./live/live-text";
@@ -48,7 +50,8 @@ import { ReviewSkeleton } from "./story-workspace";
  * story. Its title « Fiche du bug REQ-278 » (a sheet has no key of its own); the meta line (state, severity, the PO's
  * when they set one beside code's, triage status, accounts); René's line; Impact; « Étapes pour reproduire », each step
  * René's action over the customer's words, verbatim, and the feedback that said them; Attendu / Constaté; « Triage »
- * (code's facts); the Plane preview while it waits; « Dans Plane » once sent (Envoyé → Corrigé → Réouvert, read from
+ * (code's facts, and the PO's severity and status, each with « Modifier » in place: R5, edit/bug-edit.tsx); the Plane
+ * preview while it waits; « Dans Plane » once sent (Envoyé → Corrigé → Réouvert, read from
  * the backlog mirror). The chat's card (`chat/bug-sheet-card.tsx`) keeps its own card; both read `["bug-sheet", id]`
  * and call the same routes.
  */
@@ -67,7 +70,11 @@ export function BugSheetPane({ sheetId, onClose }: { sheetId: number; onClose?: 
       </div>
     );
   }
-  return <SheetPane key={`${sheet.data.status}:${JSON.stringify(sheet.data.sheet)}`} view={sheet.data} onClose={onClose} />;
+  return (
+    <DoneScope>
+      <SheetPane key={`${sheet.data.status}:${JSON.stringify(sheet.data.sheet)}`} view={sheet.data} onClose={onClose} />
+    </DoneScope>
+  );
 }
 
 function SheetPane({ view, onClose }: { view: SheetView; onClose?: () => void }) {
@@ -194,6 +201,8 @@ function SheetPane({ view, onClose }: { view: SheetView; onClose?: () => void })
       {header}
       <div className="scroll-thin min-h-0 flex-1 overflow-y-auto">
         <div className="flex flex-col gap-6 p-4">
+          {/* The PO's last triage edit here (R5): what changed, « Annuler ». */}
+          <DoneLine className="-mb-2" />
           <h3 className="text-lg leading-[26px] font-semibold" lang="fr">
             {request ? <LiveText live={{ target: sheetKey(request) }} text={view.sheet.title} /> : view.sheet.title}
           </h3>
@@ -310,15 +319,28 @@ function Triage({ view, t }: { view: SheetView; t: Dictionary }) {
     <ReviewSection id={`sheet-triage-${view.sheet_id}`} title={b.triage} meta={b.computed}>
       {facts ? (
         <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-sm">
-          <dt className="text-muted-foreground">{b.severity}</dt>
-          <dd className="flex flex-wrap items-center gap-2">
-            <SignalBadge signal={effectiveSeverity(facts)}>{effectiveSeverity(facts)}</SignalBadge>
-            <span className="text-xs text-muted-foreground">
-              {facts.override ? `${b.yours} · ${b.codeGives(facts.severity)}` : b.code}
-            </span>
+          <dt className="pt-0.5 text-muted-foreground">{b.severity}</dt>
+          <dd>
+            {/* The PO's severity beside code's (R5): code's stays shown, the PO's carries « Vous ». */}
+            <SeverityEdit
+              request={facts.request_id}
+              code={facts.severity}
+              override={facts.override}
+              shown={
+                <>
+                  <SignalBadge signal={effectiveSeverity(facts)}>{effectiveSeverity(facts)}</SignalBadge>
+                  {facts.override && <PoChip />}
+                  <span className="text-xs text-muted-foreground">
+                    {facts.override ? `${b.yours} · ${b.codeGives(facts.severity)}` : b.code}
+                  </span>
+                </>
+              }
+            />
           </dd>
-          <dt className="text-muted-foreground">{b.status}</dt>
-          <dd>{t.chat.bug.statuses[facts.status]}</dd>
+          <dt className="pt-0.5 text-muted-foreground">{b.status}</dt>
+          <dd>
+            <StatusEdit request={facts.request_id} status={facts.status} shown={<span>{t.chat.bug.statuses[facts.status]}</span>} />
+          </dd>
           <dt className="text-muted-foreground">{b.accounts}</dt>
           <dd className="flex flex-col gap-1">
             <span>{facts.accounts.join(", ")}</span>
