@@ -49,7 +49,7 @@ A source that fails (Plane down, storage unreachable) records an `error` on its 
 - `account_id` comes from the sender's e-mail domain: each customer account owns one domain, so a new colleague writing to support is still that customer.
 - `content_hash` identifies the same author saying the same words (case and spacing aside), across channels.
 
-Plane cannot carry the sender or a past date, so text relayed into Plane starts with one fixed paragraph holding the sender and the date, as a helpdesk forward does; ingest reads it back. A Plane comment without that line was typed by the Cadenza team and is not customer feedback, so it is skipped. An Intake ticket without it is kept, with an unknown sender.
+Plane cannot carry the sender or a past date, so text relayed into Plane starts with one fixed paragraph holding the sender and the date, as a helpdesk forward does; ingest reads it back. A Plane comment without that line was typed by the Cadenza team and is not customer feedback, so it is skipped. So is every comment under one of René's own work items, a story or a bug sheet he sent (recognised by his `external_source`): what is said there is the team's work on his item, never a customer's new feedback. An Intake ticket without it is kept, with an unknown sender.
 
 ## Storing
 
@@ -57,7 +57,13 @@ Plane cannot carry the sender or a past date, so text relayed into Plane starts 
 
 `archive_payloads` runs last and only for the rows just inserted: it copies each payload to the `raw/` prefix of the bucket, once, as evidence. Archiving is best effort, so a storage failure never loses a row.
 
+`save_feedback` also tells the run's work log, one entry per feedback brought in: `new` when this run stored it, else the id of the feedback that already held it (the same words from another channel). It records channels and codes only ([René live](/core/live/)).
+
 A run is wrapped in a `run` row, with the per-channel counts in its stats, and its trace ends with the same report. `make ingest` and `POST /ingest/run` call the same code. One ingest at a time (409 otherwise), and none while the console loads the seed.
+
+## Test feedback from Flux
+
+Flux's « Recevoir un retour client » (Receive a customer feedback) delivers one fictional feedback for testing, written by the generator or by the tester. After the PO has reviewed it, the API delivers it to its channel, then runs ingest, which reads it like any other message. Administrators and reviewers can both use it (`POST /flux/sample/send`; see [API](/core/api/)). It is refused while an ingest, an analysis or a load is running, and the item is dated at the real moment it was written. The tester then leaves it unread or starts the analysis.
 
 ## Idempotence
 

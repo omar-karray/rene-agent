@@ -20,7 +20,7 @@ L'onglet « Thèmes » commence par un décompte (« 25 thèmes » dans les 
 
 | Élément | Ce que c'est | Qui l'écrit |
 |---|---|---|
-| Le nom du thème | Ouvre le thème dans le [panneau latéral](/fr/app/side-panel/) | René (violet), ou la PO si le thème a été renommé |
+| Le nom du thème | Ouvre le thème dans le [panneau latéral](/fr/app/side-panel/) | René (violet, avec la marque de René), ou la PO si le thème a été renommé ou créé par elle (la couleur de la PO, avec la marque de personne et la puce « Vous ») |
 | Le premier problème utilisateur, puis « + n autres problèmes » | La difficulté que décrivent les clients | René (violet) |
 | Une puce de provenance | Le modèle et le run qui ont nommé le thème | Affichée par l'écran |
 | Une courbe en barres, légendée « 8 sem. » | Les retours par semaine sur les 8 dernières semaines, du plus ancien au plus récent | Calculée par le code |
@@ -34,6 +34,14 @@ Un clic n'importe où sur une carte ouvre le thème dans le panneau latéral ; l
 Le badge de backlog de la demande fonctionnelle dit « Déjà au backlog : CAD-<n> » quand la demande a été rapprochée d'un élément existant, « Au backlog : CAD-<n> » quand une story validée par la PO l'a créé, et « Pas encore au backlog » sinon. Le badge « Retour signalé » compte les retours qui contenaient des instructions adressées à une IA. Un tel retour est lu une seule fois comme une donnée, jamais remontré à un modèle ensuite et jamais compté dans un score ; il reste compté dans le volume du thème. Le texte au survol le dit : « Contient des instructions adressées à l'IA. Lu une fois comme donnée à l'extraction, qui l'a signalé ; jamais remontré à un modèle ensuite, jamais compté dans le score. Il reste compté dans le volume du thème. »
 
 Tant qu'aucune analyse n'a tourné, l'onglet dit « Aucun thème pour l'instant : les retours n'ont pas encore été analysés. ». À la fin de la liste, un lien tel que « 21 demandes hors thème → » ouvre le second onglet ; son texte au survol dit « Des demandes nées de retours trop isolés pour former un thème : l'onglet « Hors thème » les liste. »
+
+### Nouveau thème
+
+L'en-tête de « Analyse » porte « Nouveau thème ». Il ouvre une boîte avec « Libellé » (le nom), « Ses demandes » (les demandes que le thème contient, filtrées avec « Filtrer les demandes » ; chaque demande montre la clé de son thème, ou « hors thème ») et « Résumé, en une phrase (facultatif) ». Il faut au moins une demande (« Choisissez au moins une demande. »). « Créer le thème » l'écrit, et la page affiche « C'est fait : … » avec « Annuler ». Le nouveau thème apparaît dans la liste avec la couleur et la marque de la PO, et une nouvelle analyse le garde avec ses demandes. [Corriger l'analyse](/fr/app/changing-the-analysis/) liste les autres opérations sur les thèmes (renommer, fusionner, supprimer quand il est vide).
+
+## Pendant que René travaille
+
+Quand une analyse tourne, les cartes de « Analyse » changent en direct ([René au travail](/fr/app/rene-at-work/)) : une carte de thème en brouillon apparaît pendant que René réunit des demandes (« regroupe les demandes »), puis le nomme (« nomme le thème »), avec le nombre de demandes réunies (« n réunies ») ; un thème existant qui reçoit des demandes montre « range n demandes ici » ; un thème fusionné ou supprimé s'efface à sa place. La marque de René se pose aussi à côté de « Analyse » dans la navigation tant qu'un run travaille sur la page (« travaille sur cette page »).
 
 ## Les thèmes en hausse
 
@@ -70,7 +78,7 @@ Un thème introuvable, par exemple parce qu'une nouvelle analyse l'a remplacé, 
 
 ## Lancer l'analyse
 
-L'écran « Analyse » ne lance aucun run lui-même : il suit l'analyse qui tourne quand la page s'ouvre. Un run se lance depuis la console développeur ([Analyse dans la console](/fr/console/analysis/)), et la page le retrouve après un rechargement. Pendant qu'il tourne, un panneau sous l'en-tête, titré « Analyse des retours · run #n », suit cinq étapes, chacune avec un état :
+L'écran « Analyse » ne lance aucun run lui-même : il suit l'analyse qui tourne quand la page s'ouvre. Un run se lance depuis la console développeur ([Analyse dans la console](/fr/console/analysis/)) ou, dans l'application de la PO, depuis la boîte « Recevoir un retour client » de « Flux » avec « Lancer l'analyse » ([Flux](/fr/app/flux/)) ; la page le retrouve après un rechargement. Pendant qu'il tourne, un panneau sous l'en-tête, titré « Analyse des retours · RUN-<n> », suit cinq étapes, chacune avec un état :
 
 1. « Lecture des retours »
 2. « Vérification dans la documentation » (les besoins sont confrontés à la documentation)
@@ -91,6 +99,7 @@ Pour ranger les nouveaux retours un par un au lieu de lancer l'analyse complète
 
 ## À lire aussi
 
+- [René au travail](/fr/app/rene-at-work/) : ce que montrent les écrans pendant qu'un run travaille.
 - [Demandes](/fr/app/requests/) : le catalogue de toutes les demandes, fonctionnalités et bugs.
 - [Corriger l'analyse](/fr/app/changing-the-analysis/) : renommer, fusionner, déplacer, mettre de côté, annuler.
 - [Le panneau latéral](/fr/app/side-panel/) : les vues thème et demande ouvertes depuis une carte.

@@ -22,7 +22,7 @@ The page has a title and blurb, then a Runner block, a comparison block and two 
 | Tab "Runs" | The history of the `prioritize` runs only. |
 | Tab "Graph" | The diagram of the `prioritize` graph, its prompts by node and its model. |
 
-Writes: runs the prioritization on the model provider chosen for the graph; writes one score row per request judged or explained, and one `ranking.updated` event.
+Writes: runs the prioritization on the model chosen for the graph (the environment default, or the choice made on the cell, the card or "Assignments", see [Assignments](/console/assignments/)); writes one score row per request judged or explained, and one `ranking.updated` event.
 
 ### When the button waits or refuses
 
@@ -57,7 +57,7 @@ A run is incremental. Only the requests whose judgment is missing, changed or in
 
 A run that loses its model provider stops asking the model, still scores and ranks with code, and saves what it judged before the loss. The run line then ends with "stopped: model unreachable".
 
-The result line of a run in the history reads "N/M scored, K explained" (plus "stopped: model unreachable").
+The result line of a run in the history reads "`<n>` judged, `<n>` reused", then ", `<n>` failed" when some failed, ", `<n>` not ranked" when some requests could not be scored, and ", stopped: model unreachable" when the model was lost.
 
 ### Chained start after an analysis
 

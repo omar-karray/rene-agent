@@ -19,6 +19,18 @@ Cette page liste les cibles `make` qu'un développeur utilise, regroupées par u
 | `make status` | Affiche la santé de chaque service, les URL et les clés de `.env` renseignées, jamais leurs valeurs ; `make doctor` en est un alias |
 | `make console` | Ouvre la console développeur |
 
+## Connexion et clés
+
+| Cible | Ce qu'elle fait |
+|---|---|
+| `make user-add ACCOUNT=<username> GROUP=admins\|reviewers [NAME="…"] [EMAIL=…]` | Crée un compte de connexion |
+| `make user-passwd ACCOUNT=<username>` | Fixe un nouveau mot de passe, demandé deux fois ; les sessions du compte se terminent |
+| `make user-unlock ACCOUNT=<username>` | Lève le verrou de connexion d'un compte en effaçant ses échecs récents |
+| `make users` | Liste les comptes de connexion, sans mot de passe ni hachage |
+| `make secrets-rotate` | Crée une nouvelle `SECRETS_KEY`, re-scelle chaque clé de fournisseur de la console, écrit `.env` et redémarre l'API |
+
+Voir [Connexion, sessions et rôles](/fr/core/sign-in/).
+
 ## Stack
 
 | Cible | Ce qu'elle fait |
@@ -35,7 +47,7 @@ Cette page liste les cibles `make` qu'un développeur utilise, regroupées par u
 
 | Cible | Ce qu'elle fait |
 |---|---|
-| `make migrate` | Applique les migrations Alembic et les tables de points de contrôle de LangGraph ; idempotent, à lancer après chaque pull |
+| `make migrate` | Applique les migrations Alembic et les tables de points de contrôle de LangGraph, puis crée les deux comptes de connexion nommés dans `.env` quand ils manquent ; idempotent, à lancer après chaque pull |
 | `make seed` | Charge le jeu de données Cadenza dans la table des comptes, le stockage, Mailpit et Plane ; idempotent (`make seed T=plane` charge une seule cible) |
 | `make ingest` | Exécute le graphe d'ingestion : les quatre canaux vers la table `feedback` |
 | `make analysis` | Exécute le graphe `analyze` en entier ; `LIMIT=20`, `IDS=…` et `AGAIN=1` le restreignent ou le répètent |
@@ -72,16 +84,28 @@ Cette page liste les cibles `make` qu'un développeur utilise, regroupées par u
 | `make eval-grounding` | Note la recherche d'ancrage sur des paires de référence, avec les seuls embeddings |
 | `make eval-analysis` | Note les thèmes enregistrés par rapport aux familles de référence, sans appel au modèle |
 | `make sweep-themes` | Balaie `THEME_DISTANCE` sur les centroïdes de demandes stockés, sans appel au modèle |
-| `make eval-match VARIANT=shortlist\|v2` | Note l'appariement au backlog : la présélection par le code, ou le juge modèle |
+| `make eval-match VARIANT=shortlist\|v1\|v2` | Note l'appariement au backlog sur les données vivantes : la présélection par le code (sans appel), ou le juge modèle |
+| `make eval-intent PROVIDER=local\|mistral [REPEAT=3] [LIMIT=n]` | Note la lecture d'intention de René, le routeur, sur ses messages étiquetés |
+| `make eval-phrasing PROVIDER=local\|mistral [REPEAT=3] [LIMIT=n]` | Note la même lecture sur le style de saisie de la PO |
+| `make eval-import` | Charge dans l'historique de la console les exécutions d'évaluation d'étapes gardées auparavant, une seule fois ; idempotent, et liste ce qu'il ne sait pas faire correspondre |
 | `make eval-prioritization PROVIDER=… KIND=assess\|moscow\|explain` | Note les étapes modèle de la priorisation |
 | `make eval-stories PROVIDER=… KIND=draft\|critic\|estimate` | Note les étapes modèle des stories |
-| `make eval-assistant SET=… MODELS=local,mistral` | Pose un jeu de questions à René et note les réponses par couche |
-| `make eval-assistant SESSION=<id> ONLY=not_pass CHAT=b` | Repose, dans une session existante, les tours choisis (préréglages ou `q01:a q05 q07-q09`), chaque chat sur le modèle de ses dernières réponses |
-| `make bench-resolve` | Résout les jeux de questions rédigés par la responsable sur les données du jour, sans appel au modèle |
+| `make eval-assistant SET=… MODELS=local,mistral` | Pose un jeu de questions à René, une session par modèle, et note les réponses par couche ; `LIMIT`, `REPEAT`, `MODE`, `WRITES=1` et `STRICT=1` restreignent ou changent l'exécution |
+| `make eval-assistant SESSION=<id> ONLY=not_pass` | Repose, dans une session existante, les tours choisis (un préréglage ou `"q01 q05"`) |
+| `make bench-resolve [SOURCE=golden\|golden:ranking\|questions\|focus\|writes]` | Résout les jeux de questions rédigés par la responsable sur les données du jour, sans appel au modèle |
 | `make eval-baseline` | Donne à un agent libre le même travail qu'au workflow, pour comparer |
 | `make knowledge-eval` | Mesure le rappel de la recherche dans la connaissance sur des requêtes de référence, sans appel au modèle |
 
 Voir [Qualité et évaluations](/fr/core/quality/) pour ce que mesure chaque évaluation.
+
+## Livraison et serveur
+
+| Cible | Ce qu'elle fait |
+|---|---|
+| `make release RENE_REGISTRY=<registre> HOST=<alias-ssh> [STEP=images\|ship\|all\|load\|offline]` | Construit les images de René (linux/arm64), les pousse et déploie le commit courant sur un serveur |
+| `make auth-activity HOST=<alias-ssh> [DAYS=7] [WHO=<user>] [LIMIT=50]` | Montre qui s'est connecté à un serveur, quand, et les échecs, lus en SSH dans `auth_attempt` ; en lecture seule |
+| `make auth-activity-help` | Dit ce que montre `auth-activity`, ses options et des exemples |
+| `make help` | Liste les cibles par section |
 
 ## État de démonstration
 

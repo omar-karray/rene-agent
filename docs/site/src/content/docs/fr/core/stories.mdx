@@ -20,7 +20,7 @@ Une **story** est une user story rédigée à partir d'une demande : une phrase 
 ```mermaid
 flowchart LR
   accTitle: Le graphe des stories
-  accDescr: Une demande est chargée et le modèle rédige une story. Un critique INVEST la relit ; une story qui échoue est révisée deux fois maximum. Le modèle estime les points. Le graphe s'arrête alors à la relecture, une interruption, pour la PO, qui approuve, rejette ou demande un nouveau brouillon. Seule une approbation continue : la story est approuvée, poussée dans Plane comme un seul work item, et exportée en Markdown.
+  accDescr: Une demande est chargée et le modèle rédige une story. Un critique INVEST la relit ; une story qui échoue est révisée deux fois maximum. Le modèle estime les points. Le graphe s'arrête alors à la relecture, une interruption, pour la PO, qui approuve, modifie, laisse la story de côté ou demande un nouveau brouillon. Une story laissée de côté peut être reprise. Seule une approbation continue : la story est approuvée, poussée dans Plane comme un seul work item, et exportée en Markdown.
   load[load_request]
   draft[draft<br/>modèle]
   critic[invest_critic<br/>modèle]
@@ -28,14 +28,17 @@ flowchart LR
   estimate[estimate<br/>modèle]
   review[La PO relit<br/>review, interruption]
   approve[approve]
+  edit[apply_edit]
+  aside[set_aside<br/>take_back]
   push[push_to_plane]
   plane[Work item Plane]
   load --> draft --> critic --> estimate --> review
   critic -- échoue --> revise --> critic
   review -- approuve --> approve --> push --> plane
   review -- nouveau brouillon --> draft
-  review -- rejette --> stop[reject]
-  class load,draft,critic,revise,estimate,approve,push,stop step
+  review -- modifie --> edit --> review
+  review -- laisse de côté --> aside --> review
+  class load,draft,critic,revise,estimate,approve,push,edit,aside step
   class review po
   class plane ext
 ```
@@ -45,19 +48,23 @@ flowchart LR
 
 | Étape | Qui | Ce qu'elle fait |
 |---|---|---|
-| `load_request` | code | Construit l'entrée du brouillon à partir de la demande : ses besoins, les plus parlants d'abord selon la distance au centroïde de la demande, jamais ceux d'un retour signalé, 8 au plus. Une demande qui est un bug est refusée, puisque les bugs vont au tri ; une demande sans besoin à montrer est refusée, puisqu'une story exige une preuve |
+| `load_request` | code | Construit l'entrée du brouillon à partir de la demande : ses besoins, les plus parlants d'abord selon la distance au centroïde de la demande, jamais ceux d'un retour signalé, 8 au plus. Une demande qui est un bug est refusée, puisqu'un bug reçoit une fiche à la place (voir [Fiches de bug](/fr/core/bugs/)) ; une demande sans besoin à montrer est refusée, puisqu'une story exige une preuve |
 | `draft`, `revise` | modèle | La story et sa révision ; toutes deux passent par les mêmes contrôles de code, si bien qu'une révision ne peut citer que ce qu'un brouillon pouvait citer |
 | `invest_critic` | modèle | Six champs fixes, un par lettre d'INVEST, chacun avec un niveau (ok, fragile ou ko), une raison et un correctif. Un niveau fragile ou ko exige un correctif ; le code décide si la story est passée |
 | `estimate` | modèle | Des points de Fibonacci par rapport aux cinq stories de référence de l'équipe ; le code vérifie que les comparaisons concordent avec les points, et marque une story au-dessus de 13 points pour découpage |
 | `review` | la PO | `interrupt()` et rien d'autre |
+| `apply_edit` | code | Enregistre les mots de la PO pendant que la story attend ou est laissée de côté, garde les preuves telles que le code les a fixées, et marque le verdict et l'estimation périmés quand le texte a changé ; retour à `review`, rien d'envoyé |
 | `approve` | code | Conserve les mots modifiés par la PO, et les identifiants de preuve exactement tels que le code les a fixés |
 | `push_to_plane` | code | Le work item Plane, idempotent |
 | `export` | code | La copie Markdown dans le stockage, au mieux |
-| `reject` | code | Marque la story comme rejetée |
+| `set_aside` | code | Marque la story laissée de côté et revient à `review` : la story est gardée et reste modifiable |
+| `take_back` | code | Remet une story laissée de côté en brouillon, en attente de la PO |
 
 La pause est réelle : le fil est enregistré dans Postgres, un redémarrage ne le perd donc pas, et la réponse de la PO reprend le même fil. Une critique, une révision ou une estimation qui échoue est consignée sur la story, qui parvient quand même à la PO sans cette aide. Seul un fil passé par `approve` peut atteindre l'envoi : la décision de la PO est donc le seul chemin vers Plane.
 
-`POST /stories/draft` rédige de façon synchrone et répond quand le graphe est en pause à la relecture (3 appels de modèle quand la première critique passe, 7 au pire). Un seul brouillon par demande à la fois : une demande dont un brouillon tourne le rejoint, et une demande dont un brouillon attend renvoie ce brouillon, quel que soit le demandeur (la page, l'assistant ou un lot). `POST /stories/{id}/resume` prend le `approve`, `reject` ou `regenerate` de la PO ; une story ne peut être décidée que pendant qu'elle attend.
+`POST /stories/draft` rédige de façon synchrone et répond quand le graphe est en pause à la relecture (3 appels de modèle quand la première critique passe, 7 au pire). Un seul brouillon par demande à la fois : une demande dont un brouillon tourne le rejoint, et une demande dont un brouillon attend renvoie ce brouillon, quel que soit le demandeur (la page, l'assistant ou un lot). `POST /stories/{id}/resume` prend le `approve`, `set_aside`, `take_back`, `regenerate` ou `edit` de la PO. L'action acceptée dépend du statut : un brouillon accepte approuver, laisser de côté, régénérer et modifier ; une story laissée de côté accepte reprendre et modifier ; une story approuvée ou envoyée n'en accepte aucune. Avec `another: true`, `POST /stories/draft` rédige une nouvelle story à côté de celles qui attendent déjà pour la demande.
+
+Une story a quatre statuts : `draft`, `approved`, `pushed` et `set_aside`. Une **suppression douce** n'est pas un statut : `DELETE /stories/{id}` pose `deleted_at`, sur un brouillon ou une story laissée de côté seulement, et `POST /stories/{id}/restore` la rend telle qu'elle était.
 
 ## Lot
 
@@ -82,7 +89,7 @@ flowchart LR
 <figcaption>Le lot remplit la file de relecture ; la PO approuve chaque story sur son propre fil.</figcaption>
 </figure>
 
-`select_requests` prend les fonctionnalités du plan, dans l'ordre du plan, dans l'horizon (jamais Won't), et écarte chaque demande avec une raison, la première qui s'applique dans cet ordre : un bug, un brouillon en cours, une story en attente, approuvée ou poussée (`has_story`), un rapprochement avec un work item du backlog (`in_backlog`), une story que la PO a rejetée (sauf si l'on demande de l'inclure). Une nouvelle exécution après un plantage ne rédige que ce qui manque. Une story qui échoue est consignée sur sa ligne et la boucle continue ; un modèle injoignable arrête la boucle, puisque les demandes suivantes attendraient seulement le même délai d'expiration. Le lot tourne en arrière-plan comme sa propre exécution (`POST /stories/batch`, 202), et est refusé tant qu'une autre exécution qui utilise le modèle est ouverte.
+`select_requests` prend les fonctionnalités du plan, dans l'ordre du plan, dans l'horizon (jamais Won't), et écarte chaque demande avec une raison, la première qui s'applique dans cet ordre : un bug (`bug`), un brouillon en cours (`in_flight`), une story en attente, approuvée ou poussée (`has_story`), un rapprochement avec un work item du backlog (`in_backlog`), une story que la PO a laissée de côté (`set_aside`, sauf si l'on demande de l'inclure). Une nouvelle exécution après un plantage ne rédige que ce qui manque. Une story qui échoue est consignée sur sa ligne et la boucle continue ; un modèle injoignable arrête la boucle, puisque les demandes suivantes attendraient seulement le même délai d'expiration. Le lot tourne en arrière-plan comme sa propre exécution (`POST /stories/batch`, 202), et est refusé tant qu'une autre exécution qui utilise le modèle est ouverte.
 
 ## Envoi et nouvel essai
 
@@ -102,7 +109,7 @@ La charge utile est construite par une seule fonction, `plane_payload`, qui cons
 | Labels | `rené` et le module de la story, le module que nomment la plupart des besoins cités, écrit comme les labels propres du backlog ; trouvé ou créé par son nom |
 | Parent | Le work item Plane auquel la demande a été rapprochée, quand elle l'a été |
 | `external_source`, `external_id` | `po-copilot`, `story-<id>` |
-| Ligne d'estimation | Une ligne indiquant l'estimation de la story |
+| Ligne d'estimation | Une ligne indiquant l'estimation de la story, et les points de la PO quand elle en a fixé d'autres que ceux de René (« Points : 8, choisis par la PO. ») |
 
 Une fois envoyée, la story garde l'identifiant du work item ; sa référence et sa page viennent de l'instantané du backlog, qui est nul tant que Plane ne peut pas être lu.
 

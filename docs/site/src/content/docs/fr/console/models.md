@@ -1,70 +1,59 @@
 ---
 title: Modèles
-description: Comment choisir, dans la console, le fournisseur et le modèle que chaque graphe appelle, ce qu'est le modèle du labo, et quand un changement s'applique.
+description: Comment la page Models de la console liste le catalogue des modèles, comment un modèle est vérifié avant qu'un graphe puisse le prendre, comment on ajoute, modifie et retire des modèles, et comment le fichier de modèles transporte le catalogue d'une stack à l'autre.
 sidebar:
   order: 170
 ---
 
-La page Models de la console (`/console/settings/models`) choisit le modèle de chat que chaque graphe appelle. Un graphe est l'un des pipelines de René (un run LangGraph). La page s'ouvre depuis le menu Settings ; `/console/settings` y redirige. Un fournisseur est un endroit où tournent des modèles : le serveur de modèles auto-hébergé compatible OpenAI ou l'API Mistral (voir [Fournisseurs](/fr/console/providers/)).
+La page Models de la console (`/console/settings/models`) est le catalogue : chaque modèle que René peut recevoir, quel fournisseur le sert, ce qu'il sait faire, s'il a passé sa vérification et quel graphe l'utilise. Le modèle que chaque graphe appelle se choisit sur [Affectations](/fr/console/assignments/) ; où tourne un fournisseur et sa clé sont sur [Fournisseurs](/fr/console/providers/). Un graphe ne peut prendre un modèle que si la vérification du modèle a réussi ce que le graphe demande.
 
-<!-- screen: console-models.png -->
+La page a deux sections. "Inference" contient "The models a graph may be given". "Embeddings" contient "The model that turns text into vectors; not chosen per graph".
 
-Le titre de la page est "Models". Son texte indique "Which model each graph calls. A change applies to the graph's next run; a run in progress keeps its model. Embeddings are not chosen here: they stay on the self-hosted server or in process." Un lien "Providers" mène à la page Providers, qui montre où tourne chaque fournisseur, ses clés et un test de connexion.
+## Le tableau du catalogue
 
-La page appelle `GET /console/models` (rafraîchi toutes les 30 secondes), `GET /health/llm` (toutes les 30 secondes) et `GET /console/runs` pour le dernier run de chaque graphe. Elle n'écrit que par le sélecteur de modèle.
+Des filtres au-dessus du tableau : "Search models", "Provider" ("All providers" ou un seul), "Verification state" ("All states", "Verified", "Not verified", "Failed") et "Clear filters". Une ligne compte les modèles affichés ("<n> of <m> models"). Quand le catalogue est vide, la page dit "No model in the catalog yet. « Add models » lists what a provider serves, or takes the ids you type."
 
-## Modèle par graphe
-
-La page liste quatre graphes, dans l'ordre du pipeline. Chaque ligne porte le nom du graphe et son identifiant technique à gauche, et sa pastille de modèle à droite.
-
-| Ligne | Identifiant | Ce que fait le graphe |
-|---|---|---|
-| "Analysis" | `analyze` | Lit chaque retour, regroupe les thèmes et écrit les demandes de fonctionnalité. |
-| "Prioritization" | `prioritize` | Évalue l'impact de chaque demande ; le code la note et la classe. |
-| "Stories" | `stories` | Rédige une user story avec ses critères d'acceptation, puis l'estime. |
-| "Chat" | `assistant` | Les réponses de René dans l'application : la valeur par défaut, que le choix de la PO remplace. |
-
-Sous la pastille du graphe, la ligne montre :
-
-- "default (env: `<fournisseur>` · `<modèle>`)" quand aucun modèle n'est choisi ici et que le graphe suit la valeur par défaut de l'environnement ;
-- les derniers scores d'évaluation du graphe par fournisseur et par modèle, par exemple `<métrique> · <fournisseur> 95.0 %` ou "not measured". Un score nomme son modèle quand le fournisseur en liste plusieurs. Survoler un score montre le modèle, la taille d'échantillon, la date, la version du prompt et le fichier d'évaluation. Les scores viennent d'exécutions d'évaluation conservées ; la page n'en calcule aucun. Un graphe qu'aucune évaluation ne couvre n'affiche aucun score ;
-- "Last run RUN-<n>: `<fournisseur>` · `<modèle>`" quand un run du graphe figure parmi les 50 derniers runs.
-
-### La pastille de modèle et son menu
-
-La pastille indique `<libellé du fournisseur> · <nom court du modèle>` (ou "not configured") et est violette, la couleur des marques de modèle. Une petite étiquette à côté indique "default" ou "set here". Cliquer la pastille ouvre un menu intitulé "Model of `<graphe>`" :
-
-| Entrée du menu | Signification |
+| Colonne | Ce qu'elle montre |
 |---|---|
-| "Environment default (`<fournisseur>`)" avec la note "LLM_PROVIDER in .env" | Supprime le choix fait ici : le graphe suit le fournisseur par défaut de l'environnement. |
-| un titre de fournisseur, puis une entrée par modèle autorisé | Choisit ce fournisseur et ce modèle. L'entrée marquée "default model (.env)" est le modèle par défaut configuré du fournisseur ; la choisir ne stocke aucun modèle explicite. |
+| "Model" | Le libellé du modèle et son identifiant de catalogue, `<fournisseur>/<identifiant servi>`. |
+| "Provider" | Le fournisseur qui le sert, et s'il le sert maintenant ("serves it now", "does not serve it", "not read"). |
+| "Scope" | "product: René's graphs and the lab", ou "lab: the generators and the bench only". Un modèle de labo est refusé par les graphes produit. |
+| "Capabilities" | Les pastilles "tools", "JSON", "vision", "reasoning", ou "none declared" ; sa fenêtre ("ctx <jetons>") et sa sortie maximale ("out <jetons>"), ou "provider defaults". |
+| "Verification" | "verified <date>", "never verified", ou "failed" avec les étapes manquées ("missed a tool call"). |
+| "Used by" | Les graphes qui lui sont affectés, ou "not assigned". |
+| "Actions" | "Verify", "Edit", "Remove", et un lien vers la page du modèle. |
 
-Un fournisseur qui ne peut pas tourner maintenant (par exemple Mistral sans sa clé) est affiché avec sa raison sous le titre, et ses entrées sont désactivées. Le menu se termine par le texte "Applies to the next run; a run in progress keeps its model. Every Mistral model goes through the PII masking." Pour le graphe de chat, il ajoute "The PO's own choice in the app overrides this default for them."
+## Vérifier un modèle
 
-Writes: le choix est enregistré comme affectation de modèle du graphe (`PUT /console/models/{graph}`) et consigné comme événement « settings changed » dans le flux d'activité. L'API répond 409 avec la raison pour un graphe dont le modèle n'est pas choisi ici, un fournisseur qui ne peut pas tourner maintenant, un modèle qui n'est pas l'un des modèles autorisés du fournisseur, ou un modèle donné sans son fournisseur. La raison s'affiche sous la pastille.
+"Verify" lance une sonde sur le modèle par le client propre à son fournisseur, de sorte que la porte du fournisseur, le masquage des données personnelles et les particularités du modèle s'appliquent : un appel d'outil, la boucle d'outils en deux tours et une réponse au schéma JSON. Le résultat est enregistré avec sa date. Un modèle ajouté n'est jamais vérifié, et un graphe ne peut pas le prendre tant qu'il n'a pas réussi ce que ce graphe demande (voir [Affectations](/fr/console/assignments/)). L'API répond 409 avec la raison quand le fournisseur ou le modèle ne peut pas tourner maintenant.
 
-Sur un déploiement avec connexion, seul un administrateur peut changer le modèle d'un graphe ; un relecteur voit les choix grisés ("Admins only: this account is read-only"). Voir [Comptes en lecture seule](/fr/console/#comptes-en-lecture-seule).
+## La page d'un modèle
 
-Le bloc des fournisseurs en haut de la page indique la valeur par défaut de l'environnement ("Environment default: `<fournisseur>` · `<modèle>` (LLM_PROVIDER)") et, pour chaque fournisseur, un point d'état, son libellé, ses modèles autorisés ("no model" quand il n'y en a pas), sa santé ("ok", "unreachable", "misconfigured" ou "model missing", avec la latence en millisecondes) et la raison quand il ne peut pas être choisi.
+Un clic sur un modèle ouvre sa page ("Models" revient en arrière). Elle montre : "Provider", "Served id", "Capabilities", "Context", "Max output", "Price / M tokens", "Scope", "Enabled", "Quirks", "Parameters" ; "Verification" avec chaque étape ("Tool call", "Tool loop", "JSON schema") marquée "passed" ou "failed" ; "Used by", ou "No graph is assigned to it." ; et un lien vers "Assignments". Une fenêtre est "from the provider" ou "set by you" ; une fenêtre posée par la PO n'est jamais changée par un test.
 
-## Le modèle du labo
+## Modifier et retirer
 
-Le labo est l'ensemble des outils de développement : le générateur de jeu de données, le générateur de jeux de questions et l'atelier de l'assistant. Un travail du labo peut utiliser les modèles Mistral listés dans `MISTRAL_LAB_MODELS` en plus des modèles du produit (`MISTRAL_MODELS`). Les graphes du produit, le chat de René et les graphes d'analyse, de priorisation et de stories, refusent un modèle du labo et disent pourquoi : le message indique "`<modèle>` is a lab model (MISTRAL_LAB_MODELS): the generators and the question workbench may use it, not René's chat nor the analysis, prioritization and story graphs."
+"Edit" ouvre "Edit <id>" : "Name", "Context", "Max output" (en jetons), "Capabilities", "Quirks", "Price in" et "Price out" (par million de jetons) avec une "Currency" (trois lettres majuscules), "Scope", "Parameters" (un objet JSON envoyé avec chaque appel) et "Enabled". Écrit : `PATCH /console/llm/models/{id}`. Vider la fenêtre la fait relire au prochain "Test" du fournisseur.
 
-Les choix de modèle du labo ne se font pas sur cette page :
+"Remove" demande "Remove <id>?" et sort le modèle du catalogue. L'API répond 409 tant qu'un graphe lui est affecté, et pour un modèle que `.env` liste pour un fournisseur d'environnement : on le désactive plutôt.
 
-- Le générateur de jeu de données écrit avec le modèle cloud Mistral et affiche son nom dans la pastille "writes with". Son modèle se choisit sur cette page, dans la ligne « Dataset generator » (`seedgen`) : Mistral uniquement, avec les modèles du labo à côté de ceux du produit, pour qu'un modèle moins coûteux (small) écrive les lots de la console et le « Recevoir un retour client » de Flux. Sans choix : le modèle Mistral par défaut ; un modèle choisi qui sort des listes y revient.
-- Le générateur de jeux de questions écrit avec Mistral quand sa clé est définie, et avec le fournisseur actif sinon. Son modèle Mistral se choisit aussi sur cette page, dans la ligne « Question generator » (`questiongen`), parmi les mêmes modèles.
-- L'atelier choisit le modèle de chaque chat de René dans l'en-tête du chat. Son menu liste les modèles du produit et les modèles du labo des deux fournisseurs.
+## Add models
 
-La page Providers montre les "Product models" et les "Lab models" de chaque fournisseur.
+"Add models" ouvre une seule boîte, depuis la page ou depuis la carte d'un fournisseur. Un modèle ajouté n'est jamais vérifié.
 
-## Comment un changement de modèle s'applique
+- "From the provider" : les modèles que le fournisseur sert maintenant (lus sur son `/models`), avec recherche ("Search served models"), ceux déjà dans le catalogue marqués, "Select all new (<n>)", et la fenêtre que le fournisseur annonce pour chacun. Un fournisseur qui ne peut pas lister ses modèles dit "It cannot list its models now (<raison>): type their ids instead."
+- "Type it" : "Model ids", un par ligne, tels que le fournisseur les sert.
+- "Scope" : produit ou labo. 50 au plus à la fois ("At most 50 at a time").
 
-Un changement s'applique au prochain run du graphe. Un run en cours garde le fournisseur et le modèle avec lesquels il a démarré : chaque run enregistre son fournisseur et son modèle, que la ligne "Last run" et l'onglet Runs montrent. Le routeur lit l'affectation d'un graphe au démarrage du run de ce graphe, donc aucun redémarrage n'est nécessaire.
+Chaque modèle arrive avec les particularités connues de sa famille. Écrit : `POST /console/llm/models`.
 
-L'ordre de priorité est : le choix de modèle de la PO dans le chat de l'application, puis le modèle affecté ici au graphe, puis la valeur par défaut de l'environnement (`LLM_PROVIDER`). Le choix de la PO ne vaut que pour le chat de René et remplace la ligne "Chat" pour cette PO.
+## Le fichier de modèles
 
-Deux éléments sont fixes et jamais choisis sur cette page : les embeddings (calculés en processus ou sur le serveur auto-hébergé, jamais par une API cloud) et le graphe d'ingestion, qui ne fait aucun appel de modèle. Chaque appel Mistral passe par le masquage des données personnelles, quel que soit le modèle Mistral qui répond.
+"Model file" transporte tout le catalogue en YAML d'une stack à l'autre. Il ne contient jamais de clé.
 
-Source: `web/app/console/settings/page.tsx`, `web/app/console/settings/models/models-settings.tsx`, `web/app/console/_components/model-picker.tsx`, `api/app/console/models.py`, `api/app/console/assignments.py`
+- "Export model file" télécharge `models.yaml` : les fournisseurs et les modèles.
+- "Import a model file" prend un fichier ou du YAML collé, 256 ko au plus (l'API en refuse un plus gros). "Import file" ajoute et met à jour, ne supprime jamais ; les fournisseurs déclarés dans `.env` gardent leur définition de `.env`. Le résultat compte "Providers added", "Providers updated", "Providers kept as in .env", "Models added" et "Models updated" ; "Nothing to change: the catalog already holds this file." quand il correspond.
+
+Les écritures de la page (vérifier, modifier, retirer, ajouter, importer) sont celles d'un administrateur ; un relecteur peut lire le catalogue et exporter le fichier de modèles, et voit les boutons d'écriture grisés ("Read-only: an admin changes this"). Les lectures sont `GET /console/llm/models`, `GET /console/llm/models/{id}` et `GET /console/llm/model-file`.
+
+Source : `web/app/console/settings/models/`, `web/components/kit/console/models.tsx`, `web/components/kit/console/model-detail.tsx`, `web/components/kit/console/model-editor.tsx`, `web/components/kit/console/add-models.tsx`, `web/components/kit/console/model-file.tsx`, `web/components/kit/console/words.ts` (`MODELS`, `ADD_MODELS`, `MODEL_EDITOR`, `MODEL_FILE`, `MODEL_DETAIL`), `api/app/kit/console/routes.py`

@@ -35,6 +35,8 @@ Le jeu de départ est un jeu de données figé de 486 messages clients écrits e
 
 Le jeu est construit en deux étapes, et la séparation suit la règle selon laquelle le code calcule et le modèle écrit. Un fichier de scénario (`seed/scenario.yaml`) est une spécification, pas des données : thèmes, signaux, effectifs, comptes, canaux et dates. Le code le déploie de façon déterministe, à partir d'une graine fixe, en un emplacement par message (`seed/data/slots.json`) et son étiquette de référence (`seed/labels.json`) : le genre, le résultat attendu, le sentiment, l'urgence, l'item du backlog avec lequel il doit être rapproché et s'il s'agit d'une tentative d'injection. Des rédacteurs n'ont ensuite écrit que le texte français de chaque emplacement. Les situations que le produit doit gérer sont plantées dans les données : des thèmes récurrents, un pic ces dernières semaines, des demandes qui correspondent à un item du backlog, des bugs, du bruit, la pression d'un seul compte et un message qui tente de donner des instructions au modèle.
 
+Le retour qu'une personne ajoute depuis Flux (« Recevoir un retour client ») est ouvert aux administrateurs comme aux relecteurs, et c'est une donnée générée comme celles de la console : il ne fait pas partie du jeu de données figé.
+
 `make seed` charge le jeu de données dans la table des comptes, le stockage, Mailpit et Plane. Il est idempotent : le relancer ne crée rien en double, car chaque élément porte un identifiant externe stable.
 
 Les retours produits ensuite par le générateur de la console sont gardés à part dans `seed/generated/`. Le jeu figé ne lit jamais ce dossier ; les éléments générés n'atteignent René que lorsque l'opérateur les charge, et ils suivent alors les mêmes quatre canaux.
@@ -54,14 +56,14 @@ make demo-reset   # le restaure en moins de trois minutes
 
 Un « bake » écrit un dossier qui contient :
 
-- un dump de la base de René (retours, thèmes, runs, scores, stories, le registre des appels, les fils de chat, l'index de connaissances et les points de reprise des graphes) ;
+- un dump de la base de René (retours, thèmes, runs et leur journal de travail, scores, stories et fiches de bug, le registre des appels, les fils de chat, l'index de connaissances, les points de reprise des graphes et les comptes de connexion, mais jamais les sessions ni les tentatives) ;
 - un dump de la base de Plane (projets, work items, intake, commentaires) ;
 - la boîte Mailpit et les volumes de stockage, pour que les pièces jointes de Plane correspondent toujours à sa base ;
 - un manifeste avec l'heure, la valeur de `DEMO_NOW`, les versions des images, les sommes de contrôle des fichiers et les effectifs qu'une restauration doit rétablir.
 
 Le dossier reste sur la machine : les dumps contiennent des identifiants, ils ne sont donc jamais versionnés. Un nouveau « bake » est écrit à côté et ne remplace le précédent que lorsqu'il est complet, et le précédent est conservé.
 
-Une restauration vérifie tout ce qu'elle peut avant d'arrêter quoi que ce soit. Elle refuse s'il n'existe aucun « bake », si les images ou `DEMO_NOW` diffèrent de ceux du « bake », ou si un run de graphe est en cours. Elle arrête ensuite les services qui écrivent les données, remplace les deux bases et les volumes (une restauration, jamais une fusion), vide le cache de Plane et sa file de tâches pour qu'aucun webhook périmé ne se déclenche dans l'état restauré, relance les services et compare les effectifs au manifeste. Elle affiche l'heure et un résumé de santé, et n'affiche jamais un secret.
+Une restauration vérifie tout ce qu'elle peut avant d'arrêter quoi que ce soit. Elle refuse s'il n'existe aucun « bake », si les images ou `DEMO_NOW` diffèrent de ceux du « bake », ou si un run de graphe est en cours. Elle met ensuite de côté les comptes de connexion du jour (un mot de passe changé depuis le « bake » reste changé), arrête les services qui écrivent les données, remplace les deux bases et les volumes (une restauration, jamais une fusion), remet les comptes en place, déconnecte tout le monde, vide le cache de Plane et sa file de tâches pour qu'aucun webhook périmé ne se déclenche dans l'état restauré, relance les services et compare les effectifs au manifeste. Elle affiche l'heure et un résumé de santé, et n'affiche jamais un secret.
 
 Tout élément à état ajouté au produit doit être couvert par le « bake » et la restauration.
 

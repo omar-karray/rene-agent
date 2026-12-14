@@ -1,6 +1,6 @@
 ---
 title: "Requests"
-description: "The Demandes screen: the catalogue of feature requests and bugs, its filters and the request page."
+description: "The Demandes screen: the catalogue of feature requests and bugs, René's live draft cards, its filters, the request page, writing a story and a bug's severity."
 sidebar:
   order: 80
 ---
@@ -10,6 +10,8 @@ sidebar:
 A **request** (« demande ») is a feature or a bug that one or more **needs** ask for. A **need** (« besoin ») is one thing a feedback asks for, as René read it; one feedback may hold several. A **theme** is a group of related requests ([Analysis](/app/analysis/)).
 
 <!-- screen: app-requests.png -->
+
+While an analysis runs, René writes the requests live: a request he is writing shows first in the list as a draft card with its step (« rattache 2 besoins » on the line of its needs, « rapproche du backlog » on the backlog line), then takes its place in the sort. [René at work](/app/rene-at-work/) describes it. A title the PO wrote carries the PO's mark and colour ([Your edits and René's](/app/your-edits/)).
 
 ## Features and bugs
 
@@ -48,11 +50,11 @@ The severity menu appears when the « Bugs » tab is chosen; leaving that tab 
 A request has a full page, `/demandes/<id>`, reached with the arrow in the side panel (« Ouvrir la page dans un nouvel onglet »). From top to bottom:
 
 - **The chain** the request sits in: feedback, theme, request, story, work item ([The side panel](/app/side-panel/#the-chain)).
-- **The header**: the tag « Demande », the kind, « signal isolé » when no theme holds it, and the « Modifier » menu ([Changing the analysis](/app/changing-the-analysis/)). Then the title, with « Renommer », and the description, written by René (violet) with its provenance chip.
+- **The header**: the tag « Demande », the kind, « signal isolé » when no theme holds it, the « Modifier » menu ([Changing the analysis](/app/changing-the-analysis/)) and, in the panel, the switch « Changer le type » beside the kind tag: a feature becomes a bug and the other way round (a feature the PO prioritised cannot, and the dialog says why). Then the title, with « Renommer », and the description, written by René (violet) with its provenance chip.
 - **« Priorité »** (priority). For a feature in the plan: its place (« n° 2 sur 55 »), its RICE rank, its MoSCoW category, the « Prochain sprint » badge when it fits the next sprint, its movement since the previous run, the factor chips, the RICE score marked « calculé » (computed), the sentence that says how it was placed and under which lens (« Classement par défaut : sans lentille, à la capacité du sprint. » or « Classement sous la lentille « … ». »), its flags and the pin on the next sprint ([Adjusting the plan](/app/adjusting-the-plan/#pins)). The button « Pourquoi ? » opens the explanation; the link « Voir dans Priorisation » opens the plan. For a feature the plan cannot place, the card says why, for example « Pas encore dans le plan : le modèle ne l'a pas encore évaluée. », « Pas classée : aucune preuve analysée ne la soutient pour l'instant. », or « Pas dans le plan : son évaluation a échoué au dernier passage, elle sera reprise au suivant. » or « Pas classée : aucun de ses retours ne vient d'un compte client identifié, Reach ne peut rien compter. ». For a bug it shows the severity and its facts, and the panel says « Un bug n'entre jamais dans le classement : il est trié par gravité. »
 - **« Son besoin » / « Ses n besoins »** (its needs): the needs René read in the feedback and put in this request, one per line, with the feedback each comes from. A need from a flagged feedback shows « retour signalé : ses mots ne sont pas montrés ». « Placer dans… » moves one need to another request. When a request has no need (an older analysis), the list says « Aucun besoin lu pour cette demande (analyse antérieure). »
 - **« Backlog »**: « Élément du backlog » with the work item when René's check matched the request to an existing item (hover: « Le contrôle du backlog l'a rapprochée de cet élément existant de Plane. »), the created work item with « Créé dans Plane à partir de la story …, après votre validation. » when an approved story created it, or « Pas encore au backlog ».
-- **« Stories »**: each story with its state, or « Aucune story pour cette demande. » and the button « Rédiger la story » (hover: « Ouvre Stories avec cette demande choisie ; la rédaction démarre quand vous la lancez. »), and « Voir dans Stories ». A bug says « Un bug part en triage, pas en user story. »
+- **« Stories »**: each story with its state, or « Aucune story pour cette demande. » and the button « Rédiger la story ». The button sends nothing: it writes the command `/story REQ-<n>` in René's composer, without leaving the page (hint: « Prépare la commande dans le chat, sans quitter la page ; la rédaction démarre quand vous l'envoyez. »), and the draft starts when the PO sends it ([Stories](/app/stories/)). A bug says « Un bug part en triage, pas en user story. »
 - **« Historique »**: the changes made to the request, each with « Annuler ».
 - **« Preuves »** (evidence), with the hint « Les retours qui justifient cette demande, du plus récent au plus ancien, avec la citation retenue pour chacun. »: every feedback that justifies the request, newest first, each with the quote kept for it, its channel, date and account, and a link that opens it in the side panel. The list shows a page at a time (« 1–20 sur 53 »), with « Précédents » and « Suivants ». A feedback of no known account says « Sans compte identifié »; one written by Cadenza staff for a customer says « relayé par l'équipe »; a flagged feedback shows no quote, « Adressé à l'IA : sa citation n'est pas reprise ici. ». When there is none, the list says « Aucune preuve pour cette demande. »
 
@@ -74,9 +76,15 @@ A bug request carries a severity badge, « Bug · S1 », « Bug · S2 » or 
 
 In the demo data, 18 bugs are triaged: 11 are S1, one is S2 and 6 are S3. The most severe, « Rétablir la fiabilité des réponses de l'assistant Spart AI », is S1 with 18 accounts. [Bug triage](/method/bug-triage/) explains the rule; the bugs are listed by severity in the « Bugs » block of « Priorisation », under the features ([Prioritization](/app/prioritization/#features-and-bugs)).
 
+### The PO's severity and the bug sheet
+
+The PO can set a severity of their own and a status on a bug (« à trier », « à corriger », « ne sera pas corrigé »). The badge then shows the PO's level with a person mark, and its hover text gives both: « Gravité du code : S2 · La vôtre : S1 ». The calculated severity stays visible and « Celle du calcul (Sx) » removes the PO's. A bug becomes a bug sheet with « Rédiger la fiche »: [Bugs and bug sheets](/app/bugs/) covers the severity and status choices, the sheet and its journey to Plane. In « Priorisation », the bugs are the « Bugs » view of the plan.
+
 ## Related
 
 - [Prioritization](/app/prioritization/): where the order of the features is decided.
 - [The side panel](/app/side-panel/): the request view opened from a title.
 - [Stories](/app/stories/): from a request to a story ready for Plane.
 - [Changing the analysis](/app/changing-the-analysis/): rename, merge, move, set aside.
+- [Bugs and bug sheets](/app/bugs/): severity, status, the sheet and Plane.
+- [René at work](/app/rene-at-work/): the live draft cards.

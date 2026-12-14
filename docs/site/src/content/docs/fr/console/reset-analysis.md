@@ -5,9 +5,9 @@ sidebar:
   order: 70
 ---
 
-L'action "Reset analysis" remet le pipeline avant l'Analyse. Elle efface ce que René a dérivé des retours (lectures, demandes, thèmes, scores, stories et ses propres tickets dans Plane) pour que l'Analyse et la Priorisation (« Prioritize » dans la console) puissent le reconstruire. Les retours eux-mêmes sont l'entrée fixe et ne sont jamais touchés. Cette page s'adresse à la personne qui pilote la console et veut relancer le pipeline, par exemple après un changement de modèle ou de prompt.
+L'action "Reset analysis" remet le pipeline avant l'Analyse. Elle efface ce que René a dérivé des retours (lectures, demandes, thèmes, scores, stories et fiches de bug, et ses propres tickets dans Plane) pour que l'Analyse et la Priorisation (« Prioritize » dans la console) puissent le reconstruire. Les retours eux-mêmes sont l'entrée fixe et ne sont jamais touchés. Cette page s'adresse à la personne qui pilote la console et veut relancer le pipeline, par exemple après un changement de modèle ou de prompt.
 
-Une **réinitialisation** est une exécution du graphe nommé `reset`, enregistrée dans l'historique des exécutions comme les autres. Une **portée** est la profondeur de la réinitialisation : "From grouping" (depuis le regroupement) ou "From reading" (depuis la lecture). Les **décisions de la PO** sont les thèmes, les demandes et les besoins que la PO a façonnés à la main dans l'application (renommés, fusionnés, déplacés, rangés, ou marqués « Pas une demande »).
+Une **réinitialisation** est une exécution du graphe nommé `reset`, enregistrée dans l'historique des exécutions comme les autres. Une **portée** est la profondeur de la réinitialisation : "From grouping" (depuis le regroupement) ou "From reading" (depuis la lecture). Les **décisions de la PO** sont les thèmes, les demandes et les besoins que la PO a façonnés à la main dans l'application (renommés, fusionnés, déplacés, rangés, reformulés, mis de côté avec « Sans suite » ou « Plus tard », ou sortis de l'analyse avec « Hors analyse »).
 
 ## Lancer une réinitialisation depuis la page Analysis
 
@@ -48,7 +48,7 @@ Toute réinitialisation efface les mêmes données dérivées. Les noms ci-desso
 |---|---|---|
 | "plane work items" | Les tickets propres à René dans Plane (les stories approuvées par la PO et poussées). Supprimés en premier. | les deux |
 | "scores" | Les scores de René et les surcharges de la PO. | les deux |
-| "stories" | Les brouillons et les stories approuvées ; le fil en pause de chaque story part avec elle. | les deux |
+| "stories" | Les brouillons, les stories approuvées et les fiches de bug (une fiche de bug est une story de type bug) ; le fil en pause de chacune part avec elle. | les deux |
 | "evidence" | Les identifiants de retours gardés comme preuves des demandes et des thèmes. | les deux |
 | "need links" | Le lien de chaque besoin vers sa demande est remis à vide : chaque besoin est de nouveau ouvert. Les besoins restent. | les deux |
 | "requests" | Les demandes. | les deux |
@@ -72,14 +72,16 @@ Toute réinitialisation garde les mêmes données de base. Les noms ci-dessous s
 | "model calls" | Le journal des appels de chaque exécution. |
 | "chat threads" | Les conversations avec René. |
 
-Par défaut, une réinitialisation garde aussi les décisions de la PO, qui apparaissent comme quatre lignes de plus sous "Keeps" :
+Par défaut, une réinitialisation garde aussi les décisions de la PO, qui apparaissent comme six lignes de plus sous "Keeps" :
 
 | Ligne de "Keeps" | Ce qu'elle contient |
 |---|---|
 | "PO-kept themes" | Les thèmes façonnés par la PO. Un thème gardé garde ses demandes. |
 | "PO-kept requests" | Les demandes que la PO a renommées, dans lesquelles elle a fusionné, qu'elle a déplacées ou où elle a rangé des besoins. Une demande gardée garde ses besoins et son lien de thème ; une demande gardée dans un thème non gardé reste, sans thème. |
-| "not-a-request needs" | Les besoins que la PO a marqués « Pas une demande ». Ils restent à l'écart. |
-| "frozen readings" | Les retours qui portent un besoin gardé. Leur lecture est figée, donc une réinitialisation depuis la lecture ne vide pas une demande gardée. |
+| "not-a-request needs" | Les besoins que la PO a mis de côté avec « Sans suite ». La boîte de dialogue nomme encore cette ligne "not-a-request needs". Ils restent à l'écart. |
+| "later needs" | Les besoins que la PO a mis de côté avec « Plus tard ». Ils restent à l'écart. |
+| "frozen readings" | Les retours dont la lecture est celle de la PO. Chaque opération de la PO sur un besoin (le reformuler, le scinder, le fusionner, l'ajouter, le supprimer, le ranger) fige la lecture de son retour : une réinitialisation depuis la lecture ne vide jamais une demande gardée ni ne perd un besoin écrit par la PO. Un retour qui porte un besoin gardé est figé aussi. |
+| "out-of-analysis feedback" | Les retours que la PO a sortis de l'analyse avec « Hors analyse ». La ligne n'est jamais supprimée par une réinitialisation ; seule celle qui oublie les décisions de la PO la ramène. |
 
 <figure class="diagram">
 
@@ -109,12 +111,12 @@ flowchart LR
 
 ## L'option "Also forget the PO's decisions"
 
-La case "Also forget the PO's decisions" est décochée par défaut. Sa description dans la boîte dit : "Off: the themes and requests she renamed, merged, moved or placed needs into stay as she left them, and the needs she marked « Pas une demande » stay aside. On: they are cleared too, like everything else."
+La case "Also forget the PO's decisions" est décochée par défaut. Sa description dans la boîte dit : "Off: the themes and requests she renamed, merged, moved or placed needs into stay as she left them, and the needs she marked « Pas une demande » stay aside. On: they are cleared too, like everything else." Les mots de la boîte datent d'avant les marques plus fines : "kept" couvre les six décisions listées sous "Keeps" (les besoins mis de côté avec « Sans suite » ou « Plus tard » et les retours sortis de l'analyse avec « Hors analyse » restent aussi à l'écart).
 
 Quand la case est cochée :
 
-- les quatre lignes "PO-kept themes", "PO-kept requests", "not-a-request needs" et "frozen readings" passent de "Keeps" à "Clears" ;
-- les quatre marques sont effacées en premier, puis les mêmes instructions effacent toutes les lignes : rien de ce que la PO a façonné ne survit ;
+- les six lignes "PO-kept themes", "PO-kept requests", "not-a-request needs", "later needs", "frozen readings" et "out-of-analysis feedback" passent de "Keeps" à "Clears" ;
+- les six marques sont effacées en premier, puis les mêmes instructions effacent toutes les lignes : rien de ce que la PO a façonné ne survit ;
 - avec "From reading", chaque retour est relu, et la phrase de la boîte compte donc tous les retours et non plus tous sauf les lectures figées.
 
 Écrit : case cochée, efface aussi les marques de la PO sur les thèmes, demandes, besoins et lectures.

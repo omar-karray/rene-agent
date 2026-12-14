@@ -54,7 +54,7 @@ The open tab is kept in the address as `?tab=`: the first tab has no parameter, 
 
 ## The runner of a stage
 
-"Runner" is a bordered block with the header line "One action at a time across the whole pipeline." On a stage that calls a model it adds that each graph runs on its own model, chosen on its cell or its card, and shows "environment default" with a chip naming the default provider and model.
+"Runner" is a bordered block with the header line "One action at a time across the whole pipeline." On a stage that calls a model it adds that each graph runs on its own model, chosen on its cell or its card (the same choice is made on "Assignments", see [Assignments](/console/assignments/)), and shows "environment default" with a chip naming the default provider and model.
 
 Each action is a cell. The cells of one page sit side by side when the stage has two actions.
 
@@ -64,8 +64,8 @@ Each action is a cell. The cells of one page sit side by side when the stage has
 | Button | "Run" on most actions, "Rebuild" on the knowledge index. While the action runs the button reads "Running" with a spinner, and "Starting" while the request is sent. |
 | Blurb | One line saying what the action does. |
 | Status line | On the knowledge index only: see [Knowledge index](/console/knowledge-index/). |
-| Model | For model actions, the model chip with a dropdown to choose the provider and model of the next run. For the others, the text "no model", or "no LLM · EmbeddingGemma, in process" for the knowledge index. |
-| Refusal | "Refused here: `<reason>`" in red when the model cannot run: no model configured, a provider locked as a cloud model without its PII masker, or a provider that is unreachable, misconfigured or missing its model. The button is disabled. |
+| Model | For model actions, the model chip with a dropdown to choose the provider and model of the next run. The dropdown lists every provider of the catalog with its models; a model the graph cannot take (never verified, failed a check it needs, or disabled) is greyed, cannot be chosen, and says why under its name. A chat that shares the self-hosted server with a run waits its turn. For the others, the text "no model", or "no LLM · EmbeddingGemma, in process" for the knowledge index. |
+| Refusal | "Refused here: `<reason>`" in red when the model cannot run: no model configured, a provider locked as a cloud model without its PII masker, or a provider that is unreachable, misconfigured or missing its model. The button is disabled. The API refuses the same cases, and a model that the catalog marks as not verified for the graph's needs. |
 | Last run | A status dot (done, failed, running), the run key, its age ("just now", "3 min ago"), its duration and one line of what it did; "no end recorded yet" for a run without an end; "Never run." when none exists. |
 
 Seed shows "Never loaded from here (make seed keeps no run row)." when no seed run is recorded.
@@ -123,4 +123,4 @@ The block's line says "The latest `<Analysis or Prioritize>` against the run bef
 
 For "Analysis" the counts are themes, requests (per kind), bugs (per severity), feedback read, feedback in no theme, and the run's cost: model calls, retries, failed items and seconds. For "Prioritize" the counts are candidates, ranked, unscored, set aside and the same cost lines. "Prioritize" adds the top ten as the run ranked it: for each request its rank (and the previous rank in brackets), its title, its RICE score (before and after when it changed) and a marker: "entered", "left", "↑`<n>`", "↓`<n>`" or "=". Requests are matched by title text because ids change across resets, so a title written differently reads as one request leaving and another entering. When the two runs ranked under different lenses the block says "The two runs ranked under different lenses."
 
-Source: `web/app/console/pipeline/_components/stage-page.tsx`, `web/app/console/runs/runner.tsx`, `web/app/console/runs/live-run-view.tsx`, `web/app/console/runs/live-run.ts`, `web/app/console/runs/live-graph-view.tsx`, `web/app/console/runs/comparison.tsx`, `web/app/console/runs/page-tabs.tsx`, `web/app/console/runs/runs-tab.tsx`, `web/app/console/runs/data-tab.tsx`, `web/app/console/runs/actions.ts`, endpoints `GET /runs/{id}/trace`, `GET /console/runs`, `GET /console/runs/comparison`
+Source: `web/app/console/pipeline/_components/stage-page.tsx`, `web/app/console/runs/runner.tsx`, `web/app/console/_components/model-picker.tsx`, `web/app/console/runs/live-run-view.tsx`, `web/app/console/runs/live-run.ts`, `web/app/console/runs/live-graph-view.tsx`, `web/app/console/runs/comparison.tsx`, `web/app/console/runs/page-tabs.tsx`, `web/app/console/runs/runs-tab.tsx`, `web/app/console/runs/data-tab.tsx`, `web/app/console/runs/actions.ts`, endpoints `GET /runs/{id}/trace`, `GET /console/runs`, `GET /console/runs/comparison`

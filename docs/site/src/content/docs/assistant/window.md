@@ -5,7 +5,7 @@ sidebar:
   order: 20
 ---
 
-René's chat is one window that follows the PO across every screen of the app. This page covers the window itself: how it opens, its four sizes, how it is moved, the buttons of its header, the threads and the history, the notices of finished runs, the line under the composer and every keyboard shortcut. How to ask a question is on [Asking René](/assistant/asking/). A **thread** is one conversation with René, kept with its messages; the window shows one thread at a time.
+René's chat is one window that follows the PO across every screen of the app. This page covers the window itself: how it opens, its four sizes, how it is moved, the buttons of its header, the threads and the history, the notices of finished runs, the composer, the model and skill chips and every keyboard shortcut. How to ask a question is on [Asking René](/assistant/asking/). A **thread** is one conversation with René, kept with its messages; the window shows one thread at a time.
 
 <img src="/screens/en/light/chat-window.png" alt="René's chat window with an answer that cites feedback ids and a theme." class="dark:sl-hidden" loading="lazy" />
 <img src="/screens/en/dark/chat-window.png" alt="René's chat window with an answer that cites feedback ids and a theme." class="light:sl-hidden" loading="lazy" />
@@ -60,6 +60,7 @@ A small button next to the title, « Copier l'identifiant de la conversation » 
 - The list is grouped by « Aujourd'hui » (Today), « Hier » (Yesterday), « Cette semaine » (This week) and « Plus ancien » (Older). Each row shows the title, the number of exchanges (« 3 échanges ») and, for the open thread, the mark « Conversation ouverte ». A thread started in the developer console carries the tag « console » (« Commencée dans la console de développement »).
 - « Rechercher une conversation » filters the list as you type (case and accents do not matter); with no match it says « Aucune conversation ne contient « … ». » An empty history says « Aucune conversation pour l'instant. » While loading: « Chargement des conversations… »; on failure: « Les conversations ne peuvent pas être chargées. »
 - A click, or <kbd>Enter</kbd>, opens a thread with its messages and the cards it contained.
+- The list shows only the signed-in person's own conversations: another person's threads are never listed or opened.
 - « Renommer » changes the title: type the new title (« Titre de la conversation ») and press <kbd>Enter</kbd> to save or <kbd>Esc</kbd> to cancel (« Entrée pour enregistrer, Échap pour annuler »). A thread's title is its first question, shortened, until the PO renames it.
 - « Supprimer » asks for confirmation: « Supprimer cette conversation ? Son texte est effacé partout. » (Delete this conversation? Its text is erased everywhere.) The answer is « Supprimer » or « Annuler ». Deleting erases the thread for real; it cannot be undone. While René is writing a reply the deletion is refused: « Arrêtez la réponse en cours avant de supprimer cette conversation. »
 - When an action fails the list says « L'action a échoué : » with the reason.
@@ -78,18 +79,31 @@ A chip is followed by « voir » (see). Clicking it sends a ready-made question 
 
 ## The composer and the line under it
 
-The text field says « Posez une question à René… » (Ask René a question…); the line under it starts with the two shortcuts it opens: « @ un objet · / une compétence ». A new, empty thread shows « Posez vos questions sur les retours clients, le classement, les bugs ou une story. Chaque chiffre vient des données, chaque source s'ouvre d'un clic. » and the starters of the screen ([Asking René](/assistant/asking/#starters)). A message is at most 2,000 characters.
+The text field says « Posez une question à René… » (Ask René a question…). A new, empty thread shows the name « René » with the line « le copilote des Product Owners de Cadenza », then « Posez vos questions sur les retours clients, le classement, les bugs ou une story. Chaque chiffre vient des données, chaque source s'ouvre d'un clic. » and up to four starters ([Asking René](/assistant/asking/#starters)), those of the selected object first. A message is at most 2,000 characters.
 
-- « Envoyer » sends the message; « Envoi… » shows while it goes. While René writes, the button becomes « Arrêter la réponse ».
-- While a reply is under way the window shows its phase: « En attente du modèle : il termine une autre demande… », « Réflexion… », « Consultation des données… », « Rédaction de la réponse… », then « Vérification des chiffres… ». A story being drafted shows « Rédaction de la story… » with its steps (« lecture de la demande », « premier jet », « relecture INVEST », « correction », « estimation »).
+Above the field, the subject bar shows « Sujet » and « À l'écran » ([René and you, on the same objects](/assistant/working-together/#the-subject-follows-the-screen)). The field and its controls share one frame. Its bottom row holds, from left to right:
+
+- the **model chip** (next section);
+- the **skill chip**: « Compétence ▾ » when no skill is active, else the active skill's title. Its menu, « Compétence de René », lists the skills and « Quitter » ([Skills](/assistant/skills/));
+- the **tokens** of the last reply (« 1,8 k jetons »), with a ring;
+- the **send icon**: « Envoyer »; « Envoi… » shows while it goes. While René writes it becomes « Arrêter la réponse ».
+
+Below the frame, a quiet hint line lists the keys (see « Keyboard »).
+
+- **While a card waits.** When a card of the thread waits for the PO's decision (a proposal, a step card of the guided analysis, a cleanup card), « Envoyer » and Enter are disabled and the words « Répondez d'abord à la carte » show beside the button. The text typed stays in the field. A story or a bug sheet waiting for validation does not block the composer.
+- **While René answers**, the window shows the phase: « En attente du modèle : il termine une autre demande… », « Réflexion… », « Consultation des données… », « Rédaction de la réponse… », then « Vérification des chiffres… ». While the model writes, a status line reads « René écrit… » and changes its phrase every few seconds. A story being drafted shows « Rédaction de la story… » with its steps (« lecture de la demande », « premier jet », « relecture INVEST », « correction », « estimation »).
 - The text of the answer appears as a draft while code checks it: « Vérification… ». If the first version fails the check, the window says « La première version n'a pas passé la vérification : René la corrige. »
 - An interrupted reply says « Réponse interrompue. »; a failed one « La réponse a échoué. » with « Réessayer » and, folded, « Détail technique ».
 - « Copier la réponse » copies an answer (« Copié » confirms).
+- **« Pendant ce temps ».** At the top of the thread, a block lists what the PO did elsewhere since the last turn (a story sent, a change made on a page, an S1 bug raised by a run), newest first, each line written by code. « Masquer cette ligne » hides a line. A click on a card of the thread is not listed there: René's reaction is a line in the thread at the time of the click.
 
-Under the field, a quiet line shows the model that answers and the tokens of the last reply:
+### The model chip
 
-- « Modèle : <name>. Changer de modèle » opens « Modèle de la conversation ». The choice applies only to the PO's conversations with René, in this browser; analysis, prioritization and stories each follow the model chosen for them in the console. The default entry reads « Par défaut (<provider>) » with « Choisi dans la console ». An entry can be locked: « Verrouillé tant que les données ne sont pas pseudonymisées » (the cloud provider is blocked until personal data is masked), or « Aucune clé d'API sur le serveur » (no API key on the server).
-- « 1,8 k jetons » (tokens) with a ring that fills as the model's context window fills. The tooltip gives the last reply (« Dernière réponse »: tokens in and out, number of model calls, the window used out of its size with a percentage) and the whole conversation (« Conversation »: total tokens over the number of replies), and says « Comptés par le fournisseur du modèle, jamais estimés. » (Counted by the model's provider, never estimated.) The meter appears once the first reply has finished.
+The model chip shows « Modèle : <name>. Changer de modèle » and opens « Modèle de la conversation ». The entries are grouped « Auto-hébergé » (self-hosted) and « Cloud ». The default entry reads « Par défaut » with « Choisi dans la console : <label> », the model assigned to the chat in the console. The choice applies only to the PO's conversations with René, in this browser; analysis, prioritization and stories each follow the model chosen for them in the console. A cloud entry can be locked: « Verrouillé tant que les données ne sont pas pseudonymisées », or « Aucune clé d'API sur le serveur ». The menu may also say « Chargement des modèles… », « La liste des modèles ne répond pas pour l'instant. » or, while a reply is under way, « Une réponse est en cours : vous changerez de modèle une fois qu'elle sera finie. » If the chosen model is not offered any more, René answers with the default and says so: « Votre modèle n'est plus proposé : René répond avec <label>. »
+
+### The tokens
+
+« 1,8 k jetons » (tokens) with a ring that fills as the model's context window fills. The tooltip gives the last reply (« Dernière réponse »: tokens in and out, number of model calls, the window used out of its size with a percentage) and the whole conversation (« Conversation »: total tokens over the number of replies), and says « Comptés par le fournisseur du modèle, jamais estimés. » (Counted by the model's provider, never estimated.) The meter appears once the first reply has finished.
 
 <figure class="diagram">
 
@@ -122,7 +136,7 @@ The shortcuts of the whole app are listed on [Reading a screen](/app/reading-a-s
 | Keys | Where | What they do |
 |---|---|---|
 | <kbd>⌘</kbd> <kbd>K</kbd> / <kbd>Ctrl</kbd> <kbd>K</kbd> | Anywhere | Open the window and focus the composer; from inside the open window, reduce it. |
-| <kbd>Enter</kbd> | Composer | Send the message. |
+| <kbd>Enter</kbd> | Composer | Send the message (disabled while a card waits). |
 | <kbd>Shift</kbd> <kbd>Enter</kbd> | Composer | New line. |
 | <kbd>Esc</kbd> | In the window | Stop the reply being written; with no reply under way, reduce the window to the pill. |
 | <kbd>↑</kbd> <kbd>↓</kbd> <kbd>Enter</kbd> <kbd>Tab</kbd> <kbd>Esc</kbd> | `@` picker, `/` menu | Choose, insert, close ([Asking René](/assistant/asking/#mentioning-an-object), [Skills](/assistant/skills/)). |
@@ -136,6 +150,7 @@ The hint under the composer says the same in French, after the two shortcuts: «
 ## Related
 
 - [Asking René](/assistant/asking/): the subject bar, the `@` picker, what René reads and how an answer is checked.
-- [Proposals: « oui » / « non »](/assistant/proposals/): the cards that appear in the thread.
-- [Skills](/assistant/skills/): the `/` menu and the skill bar.
+- [Proposals](/assistant/proposals/): the cards that appear in the thread.
+- [Skills](/assistant/skills/): the `/` menu and the skill chip.
+- [René and you, on the same objects](/assistant/working-together/): the subject, the cards and « Pendant ce temps ».
 - [Reading a screen](/app/reading-a-screen/): the shortcuts of the whole app.

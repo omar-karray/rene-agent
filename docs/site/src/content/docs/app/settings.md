@@ -5,7 +5,7 @@ sidebar:
   order: 130
 ---
 
-« Réglages » (Settings) is the screen where the PO chooses which model answers her in René's chat window and checks that the services René depends on are running. It is reached by the gear in the header. The system status, « État du système », is its last section. This page describes both sections and the three menus of the header (language, theme, account). The screen is French by default; labels are quoted as they appear.
+« Réglages » (Settings) is the screen where the PO chooses which model answers in René's chat window and checks that the services René depends on are running. It is reached by the gear in the header. The system status, « État du système », is its last section. This page describes both sections and the three menus of the header (language, theme, account). The screen is French by default; labels are quoted as they appear.
 
 ## Réglages
 
@@ -33,7 +33,7 @@ Each option shows a state pill, refreshed every 30 seconds:
 
 An option the PO cannot pick is greyed out, with the reason under it. Without an API key on the server, Mistral says « Indisponible : aucune clé d'API n'est configurée sur le serveur. » (Unavailable: no API key is configured on the server.) While the section loads, a grey placeholder holds its place; if the model status cannot be read, a red note appears with the technical detail.
 
-Model ids and response times are not shown here; they belong to the developer console ([Models](/console/models/)).
+Model ids and response times are not shown here; they belong to the developer console ([Model assignments](/console/assignments/)).
 
 ## System status
 
@@ -77,13 +77,15 @@ Three controls sit in the header, beside the gear.
 
   On a machine without the sign-in (a developer's stack) the avatar shows a person icon and the menu reads « Session locale » (Local session), « Pas de connexion sur cette machine » (No sign-in on this machine). Its « Se déconnecter » opens René's own sign-in page in its « Vous êtes déconnecté. » (You are signed out) view: a preview of that page, which ends nothing, since there is no session to end. If the account cannot be read, the menu says « Compte indisponible » (Account unavailable).
 
-**Signing in.** On the public beta, every address of René opens on a sign-in page first. It carries René's « R » and is dark, like René itself. The user name and password are handed out by the owner; there is no self-service sign-up or password reset. A session lasts up to twelve hours, and ends after two hours without activity; « Remember me » on the sign-in page keeps it for a month on that browser.
+  Administrators also see **Activity panel** in the account menu. It turns on a floating window, bottom right, with the live activity feed. It is a developer tool: its words are English, it is off by default, and the choice is kept per browser ([Activity](/console/activity/)).
+
+Signing in, the session's length, signing out and the roles have their own page: [Signing in](/app/signing-in/).
 
 [René App](/app/) describes the rest of the header.
 
 ## Related
 
 - [René App](/app/): the six screens and the header.
-- [Models](/console/models/): the model chosen for each graph, and the console's default for the chat.
+- [Model assignments](/console/assignments/): the model chosen for each graph, and the console's default for the chat.
 - [Models and providers](/core/models/): the two providers and how a model call is made.
 - [What René can and cannot do](/assistant/limits/): which model answers, and what is masked for the cloud provider.

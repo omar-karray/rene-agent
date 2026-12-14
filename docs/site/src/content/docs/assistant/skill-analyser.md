@@ -1,64 +1,80 @@
 ---
 title: "/analyser: analyse new feedback"
-description: "How the /analyser skill walks through new feedback in the chat."
+description: "How the /analyser skill walks through new feedback in the chat, in two steps: the needs, then where each goes."
 sidebar:
   order: 70
 ---
 
-The `/analyser` skill (« Analyser les retours », Analyse the feedback) runs the guided analysis from the chat: René reads the feedback not yet read, one item at a time, and proposes where each need goes. This page is for the Product Owner (PO) who prefers to do it in the conversation rather than leaving it to a full analysis run.
+The `/analyser` skill (« Analyser les retours », Analyse the feedback) runs the guided analysis from the chat: René reads the feedback not yet read, one item at a time, and the Product Owner (PO) settles it in two steps. This page is for the PO who prefers to do it in the conversation rather than leaving it to a full analysis run. The same analysis, seen from the screens, is on [Guided analysis](/app/guided-analysis/).
 
 ## What /analyser does
 
-Typing `/analyser` opens the guided analysis; the session runs here, in the chat, and there is one session at a time. See [Guided analysis](/app/guided-analysis/) for what the analysis reads and what a decision changes.
+Code leads the analysis, not the model. It reads the next feedback, and the PO answers on cards. René answers the PO's questions between two decisions and never moves the session. There is one session at a time.
 
-- If no session is running, the command starts one.
-- If the session is stopped, the command resumes it.
-- If a proposal already waits, the command shows it again.
-- `/analyser FB-412` (a feedback key) starts a new session on that feedback first, when it is unread; René then goes on with the other unread feedback, oldest first. If a session already waits, the command shows that session as before: the key does not jump the queue.
+For each feedback, two steps:
 
-« Flux » sends the command for the PO. After « Recevoir un retour client » (Receive a customer feedback), once the new feedback has been read, René's chat opens and sends `/analyser FB-<n>` by itself; if an answer is still streaming at that moment, the command is put in the composer for the PO to send. While a session runs, `/analyser FB-<n>` does not start another: the feedback joins the running session's queue, and René takes it at the queue's end. See [Flux](/app/flux/#receiving-a-customer-feedback).
+1. **Step 1, the needs** (« étape 1 sur 2 : les besoins »). René has read the feedback and lists its needs. The PO reads them, judges one otherwise, makes it a bug or a feature, removes one, or adds one (« Ajouter un besoin », by quoting the feedback's words). The words of a need are edited in the panel. Then « Valider les besoins ».
+2. **Step 2, where each need goes** (« étape 2 sur 2 : où ils vont »). Code has chosen a route for every need; under it, René writes one sentence of why (« Pourquoi »). A route is: join an existing request (« peut rejoindre … »), become a new request (a feature or a bug, with a title René wrote and the PO can change, and an optional theme), or go nowhere for now (« Plus tard » or « Sans suite »). The PO accepts René's route or picks another: another request (searched by key or words), a new request, or nowhere for now. Each choice is sent at once. Then « Valider » (« Valider les n » when there are several needs).
 
-Code leads the analysis, not the model. Code reads the next feedback item, proposes where each of its needs goes (into an existing request, or into a new request written from the feedback) and waits for the PO. A step run from the chat makes no call to René's model for the decision itself. René answers only the questions the PO asks between two decisions.
+## Starting
+
+- A bare `/analyser` with both new and partly read feedback waiting asks which first: « n nouveaux retours et p retours partiels attendent (…). Je commence par les nouveaux, ou je reprends d'abord les partiels ? », with the buttons « Les nouveaux » and « Les partiels ». With one kind only, it starts on it. A feedback left « Plus tard » is partial.
+- `/analyser FB-<n>`, or « analyse FB-<n> » in words, analyses that feedback: code loads the skill and opens the session. The named feedback are the whole queue, in order. A feedback already analysed is asked about: « FB-<n> est déjà analysé. Souhaitez-vous que je le réanalyse ? ». One that does not exist is told (« Je ne trouve pas FB-<n> : pouvez-vous vérifier le numéro ? »); one set « hors analyse » is told with an offer to put it back (« FB-<n> est hors analyse. Souhaitez-vous que je le remette dans l'analyse pour l'analyser ? »); one analysed by another person at that moment is told too (« FB-<n> est en cours d'analyse par un autre utilisateur : réessayez quand il sera libéré. »). Nothing starts on a named feedback that is refused.
+- If the session is stopped, the command resumes it. If a card already waits, the command shows it again, and a feedback named meanwhile joins the queue and comes right after.
+- When nothing is unread: « Aucun retour à analyser : tous sont analysés. »
+
+« Flux » sends the command for the PO. After « Recevoir un retour client » (Receive a customer feedback), once the new feedback has been read, René's chat opens and sends `/analyser FB-<n>` by itself; if an answer is still streaming at that moment, the command is put in the composer for the PO to send. See [Flux](/app/flux/#receiving-a-customer-feedback).
 
 <figure class="diagram">
 
 ```mermaid
 flowchart LR
-  accTitle: A step of /analyser
-  accDescr: Code reads the next unread feedback and proposes a placement for each need. The PO decides on the card. René answers questions between two decisions without moving the session.
-  next[Next unread feedback]
-  propose[Propose where each need goes]
-  decide[The PO decides]
-  apply[Apply or ignore]
-  ask[René answers a question]
-  next --> propose --> decide --> apply --> next
-  decide -.-> ask -.-> decide
+  accTitle: The two steps of /analyser
+  accDescr: Code opens the next feedback. Step 1: René has listed the needs and the PO validates them. Step 2: code has chosen a route for each need and René explains it; the PO validates or picks another route. Then the PO takes the next feedback or stops. Plus tard keeps a feedback's needs for later and makes it partial.
+  next[Next feedback]
+  needs[Step 1<br/>the needs]
+  routes[Step 2<br/>where each goes<br/>René says why]
+  done[Analysis done]
+  later[Plus tard<br/>partial feedback]
+  choice[Next feedback<br/>or Arrêter là]
+  next --> needs
+  needs -- Valider les besoins --> routes
+  needs -- Plus tard --> later
+  routes -- Valider --> done
+  routes -- Plus tard --> later
+  done --> choice
+  later --> choice
+  choice --> next
   class next src
-  class propose,apply,ask step
-  class decide po
+  class needs,routes step
+  class done,later,choice po
 ```
 
-<figcaption>Code advances the session; the PO decides each proposal; questions never move it.</figcaption>
+<figcaption>Code advances the session; the PO validates each step; « Plus tard » keeps the needs for later.</figcaption>
 </figure>
 
 ## A step in chat
 
-A step appears in the thread as a block drawn by code, in neutral ink (not violet): it carries no model chip because code wrote it. The card inside it keeps René's words violet, as everywhere.
+A step appears in the thread as a block drawn by code, in neutral ink (not violet): it carries no model chip because code wrote it. René's words inside the card (a need, a title, his why) stay violet.
 
-A step shows, in order:
+A card shows, in order: the feedback and its account, where the session stands (« Retour 2 sur 5 »; « Proposition 1 sur 2 » when one feedback makes several), the notes of the step, and the answers. Notes include « Rien à ranger : ce retour n'exprime aucune demande. », « Retour signalé (consigne suspecte) : rien n'est rédigé à partir de ses mots. », and « Ce retour porte un besoin que vous avez déjà validé : je garde votre lecture et je ne le relis pas. »
 
-1. What the PO's last answer did, or why it was refused (see below).
-2. Where the session stands: « Retour 2 sur 5 » (Feedback 2 of 5) with the feedback's chip, and « Proposition 1 sur 2 » (Proposal 1 of 2) when one feedback item makes several proposals.
-3. The notes of the step, such as « Rien à ranger : ce retour n'exprime aucune demande. » (Nothing to place: this feedback expresses no request.) or « Retour signalé (consigne suspecte) : René ne rédige rien à partir de ses mots. » (Flagged feedback: René writes nothing from its words.)
-4. The proposal card, with its buttons « Appliquer » (Apply), « Modifier » (Edit, to change the title of a new request before applying) and « Ignorer » (Ignore), and the buttons « Passer » (Skip) and « Arrêter » (Stop).
+The buttons:
 
-The PO answers in one of three ways, all read by code and never by the model:
+| Button | Where | What it does |
+|---|---|---|
+| « Valider les besoins » | Step 1 | The needs are right; step 2 opens. |
+| « Valider » / « Valider les n » | Step 2 | Applies every route as chosen. |
+| « Plus tard » | Both | Keeps the feedback's needs for later; the feedback stays partial and they return with the needs to handle. |
+| « Autres choix » | Both | « Réanalyser » (read the feedback again; the needs the PO kept stay), « Sortir le retour de l'analyse » (it is not proposed again; « Remettre dans l'analyse » brings it back). |
 
-- **A button** on the card. The button names the proposal it answers; a click on a card that is not the one on screen now is refused.
-- **A typed answer.** Inside the skill, a message that is exactly « oui » applies the proposal and « non » ignores it. The words « passer », « arrêter » and « reprendre » do what the buttons do.
-- **A question.** Any other message is a question for René, who answers with his reading tools (reading an object, listing, searching) and ends by saying that the proposal still waits for a decision. A question never moves the session.
+Once a step is behind, its card folds to its head: « Besoins de FB-<n> validés » (with « n reformulés par vous »), then « Analyse de FB-<n> terminée » with a line per need (« rejoint », « ouvre », « plus tard, avec les besoins à traiter », « sans suite »). An older card of the thread folds too: the latest one answers.
 
-When the queue ends, the step says « La file est terminée : chaque retour a été lu. » (The queue is finished: every feedback item has been read) with the tally, « Vos décisions » (Your decisions): applied, edited, ignored, skipped, stale. When nothing is unread it says « Aucun retour à analyser : tous sont déjà lus. » (No feedback to analyse: all are already read.)
+**What « Plus tard » and « Sans suite » mean.** « Plus tard » keeps a need open, in no request, and its feedback partial; it comes back. « Sans suite » sets it aside for good: René does not propose it again. The PO decides at the click, never René.
+
+After a feedback is done, the card offers « Retour suivant · FB-<n> » (« Terminer la file » at the end) and « Arrêter là ». « Arrêter là » ends the session: « D'accord, on s'arrête là. » The skill ends with it.
+
+The PO answers on the card, with the buttons. While a card waits, the composer is disabled (« Répondez d'abord à la carte »); the PO answers, then asks René anything. When the queue ends, the step says « La file est terminée. » with the tally, « Vos décisions » (applied, edited, ignored, skipped, stale, kept for later, without follow-up, replaced).
 
 ### When a step is refused
 
@@ -66,32 +82,30 @@ Code says why a step did nothing instead of ignoring it.
 
 | Message | Cause |
 |---|---|
-| « Cette proposition n'est plus celle à l'écran : la session a avancé (depuis Flux ou un autre message). Voici où elle en est. » | The card clicked is not the proposal the session holds now; the chat shows the current one. |
+| « Cette proposition n'est plus celle à l'écran : la session a avancé depuis. Voici la proposition en cours. » | The card clicked is not the proposal the session holds now; the chat shows the current one. |
 | « Aucune proposition n'attend votre décision. » | A decision with nothing waiting. |
-| « La session n'est pas en pause : rien à reprendre. » | « Reprendre » while the session is not stopped. |
+| « La session n'est pas arrêtée : rien à reprendre. » | « Reprendre » while the session is not stopped. |
 | « Une étape de l'analyse est déjà en cours (ici, dans le panneau de Flux ou ailleurs). Réessayez dans un instant, quand elle sera terminée. » | Another step of a guided session is running. |
-| « L'analyse des retours est en cours. Réessayez dans un instant, quand elle sera terminée. » | A full analysis run is going on. |
-| « Le classement est en cours de calcul. Réessayez dans un instant, quand il sera terminé. » | A prioritization run is going on. |
-| « Une remise à zéro de l'analyse est en cours. Réessayez quand elle sera terminée. » | A reset of the analysis is going on. |
-| « Des stories sont en cours de rédaction. Réessayez dans un instant, quand elles seront prêtes. » | A batch of stories is being drafted. |
-| « Titre refusé, rien n'a changé : » followed by the reason | The new title is empty, too long, or the one proposed. |
+| « Ce titre n'a pas pu être retenu : rien n'a été appliqué. » | The new title is empty, too long, or the one proposed. |
+| « Cette reformulation n'a pas pu être retenue : rien n'a été appliqué. » | A need's new words were refused. |
 | « L'analyse guidée n'est pas disponible ici. » | No guided session is available. |
 
 ## Stopping and resuming
 
-« Arrêter » stops the session at the current proposal, which stays waiting; « Reprendre » (Resume) continues from there. A session also pauses by itself, and the step says why:
+A session pauses by itself, and the step says why:
 
-- « Session arrêtée. « Reprendre » revient où vous en étiez. » when the PO stopped it.
-- « Le serveur du modèle ne répond plus. « Reprendre » relit le même retour quand il répond. » when the model provider failed.
-- A few feedback items passed with nothing to propose: « Reprendre » continues the queue. In the chat, code resumes this kind of pause by itself, up to five times in one message, so one message never waits on a long queue.
+- « Session arrêtée : « Reprendre » revient où vous en étiez. » when the PO stopped it.
+- « Le serveur du modèle ne répond plus pour le moment : dès qu'il répond, « Reprendre » relit le même retour. » when the model provider failed.
+- A few feedback passed with nothing to propose: « Quelques retours passés sans rien à proposer : « Reprendre » continue la file. » In the chat, code resumes this kind of pause by itself, up to five times in one message.
+- Between two feedback, « Retour suivant » continues the queue.
 
-« Passer » (Skip this feedback) ignores the current proposal and the following ones of the same feedback; its needs stay open. « Quitter » on the skill bar leaves the skill and keeps the session where it stands.
+« Quitter » in the skill chip leaves the skill and keeps the session where it stands; `/analyser` resumes it.
 
-A feedback item that tries to give instructions to an AI is flagged: René writes nothing from its words and the item is never obeyed.
+A feedback that tries to give instructions to an AI is flagged: « Attention : ce retour contient des consignes qui me sont adressées. Je les ignore. » René writes nothing from its words and the item is never obeyed.
 
 ## Related
 
 - [Guided analysis](/app/guided-analysis/): the concept, the entry points, and what a decision changes.
 - [Skills](/assistant/skills/): starting and leaving a skill.
-- [Proposals](/assistant/proposals/): the card, « oui » and « non ».
+- [Proposals](/assistant/proposals/): the cards and their buttons.
 - [From feedback to themes](/method/understanding-feedback/): how needs, requests and themes are formed.

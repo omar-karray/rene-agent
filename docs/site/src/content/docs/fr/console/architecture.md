@@ -18,7 +18,7 @@ La page appelle `GET /system/overview` au chargement, puis toutes les 10 seconde
 | Titre "Architecture" | La page, avec la ligne "Browser → Traefik → copilot-web / copilot-api → Postgres · silo · Mailpit · Plane · LLM. Live, every 10 s." |
 | Compteurs de statut | Un compteur par statut : ok, degraded, down, planned (un point coloré, le nombre, le mot). |
 | Horloge de rafraîchissement | Une icône qui tourne pendant la relecture, puis l'heure du dernier rafraîchissement. |
-| Lien "Environment default: `<fournisseur>` · models in Settings" | Nomme le fournisseur utilisé par les graphes qui n'ont pas de choix propre ; ouvre "Models" ([Modèles](/fr/console/models/)). |
+| Lien "Environment default: `<fournisseur>` · models in Settings" | Nomme le fournisseur utilisé par les graphes qui n'ont pas de choix propre ; ouvre "Assignments" ([Affectations](/fr/console/assignments/)). |
 | Boutons "Fold all" et "Open all" | Replient ou ouvrent tous les blocs en dessous. |
 | Blocs | Six blocs repliables de cartes de services (section suivante). |
 
@@ -37,7 +37,7 @@ Les six blocs et les cartes qu'ils contiennent :
 | "Applications" | Nos deux services | copilot-web (l'interface Next.js, écrans du produit et cette console), copilot-api (FastAPI et LangGraph), et Prefect (flux planifiés), listé avec le statut `planned`. |
 | "Data" | Stockage relationnel et vectoriel, stockage d'objets | Postgres + pgvector, silo (stockage S3 partagé avec Plane), le client de stockage (les backends `s3` et `local`). |
 | "Integrations" | Les vrais outils de la PO : boîte de réception et backlog | Mailpit, Plane, et BookStack (wiki produit), listé avec le statut `planned`. |
-| "AI" | Modèles de chat (un par graphe, choisi dans Settings, Models), embeddings | Embeddings, le modèle auto-hébergé, l'API Mistral. |
+| "AI" | Modèles de chat (un par graphe, choisi dans Settings → Assignments), embeddings | Embeddings, le modèle auto-hébergé, l'API Mistral. |
 
 Une carte montre un point de statut et le nom du composant, un badge de version facultatif, le rôle en une ligne, puis ses faits et un lien vers le service quand il a une adresse.
 
@@ -62,7 +62,7 @@ Les faits d'une carte dépendent du service :
 | Client de stockage | Le backend actif et la santé de chaque backend. |
 | Embeddings | Backend (serveur de modèles ou dans le processus), modèle, dimension des vecteurs ; pour le backend dans le processus, les fichiers du modèle dans le volume et l'état chargé ou non. |
 | Modèle auto-hébergé | Un nom formé de l'endroit où il tourne suivi de "self-hosted", le modèle, sa santé, et "active: yes" quand c'est le défaut de l'environnement. |
-| API Mistral | Le modèle, sa santé, "active: yes" quand c'est le défaut, et la ligne "in the app" quand le fournisseur est verrouillé jusqu'à la rédaction des données personnelles. |
+| API Mistral | Le modèle, sa santé, "active: yes" quand c'est le défaut. Les appels à ce fournisseur cloud sont masqués. |
 | Sites publiés | Lien vers le site et son accès : "public", "Cloudflare Access (login)" ou "HTTP `<code>`". |
 
 Le modèle auto-hébergé est un serveur de modèles auto-hébergé compatible OpenAI (LM Studio sur un Mac mini dans la démo).
@@ -72,8 +72,8 @@ Le modèle auto-hébergé est un serveur de modèles auto-hébergé compatible O
 La page Architecture ne dessine aucun graphe. Un graphe (un programme LangGraph de René) est dessiné sur deux autres pages, toutes deux à partir du graphe compilé lui-même, si bien que le dessin ne peut pas différer du code :
 
 - l'onglet Graph de chaque page d'étape du pipeline ([Les étapes du pipeline](/fr/console/pipeline/)), pour le graphe que cette étape lance ;
-- l'onglet Graphs de "Runs" ([Exécutions](/fr/console/runs/)), pour tous les graphes, y compris stories, assistant, changes et les deux outils de la console.
+- l'onglet Graphs de "Runs" ([Exécutions](/fr/console/runs/)), pour tous les graphes, y compris stories, les fiches de bug (`bug_sheet`), l'analyse guidée (`guided_analysis`), assistant, changes et les deux outils de la console.
 
-Le bloc "AI" relie la carte aux graphes : la ligne "Environment default" nomme le fournisseur qu'un graphe utilise quand aucun modèle n'est choisi pour lui, et le choix propre à chaque graphe se fait dans "Models".
+Le bloc "AI" relie la carte aux graphes : la ligne "Environment default" nomme le fournisseur qu'un graphe utilise quand aucun modèle n'est choisi pour lui, et le choix propre à chaque graphe se fait dans "Assignments".
 
 Source : `web/app/console/page.tsx`, `web/app/console/_components/system-overview.tsx`, `web/app/console/_components/published-sites.tsx`, `web/app/console/_components/status.tsx`, `web/app/console/_components/fold.tsx`, `api/app/platform/system.py` (endpoint `GET /system/overview`)

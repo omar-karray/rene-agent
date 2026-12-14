@@ -15,35 +15,79 @@ A **change** is one operation applied to the analysis: it has an actor (`po`, `r
 
 ## Operations
 
-Each operation is one pure module under `api/app/changes/ops/`, holding its checks, its diff and its inverse; `ops/__init__.py` lists them all, and adding one is a module and a line there.
+Each operation is one pure module under `api/app/changes/ops/`, holding its checks, its diff and its inverse; the package registers every module that declares an `OPERATION`, and adding one is a module. There are 22. `POST /changes` and `POST /changes/preview` take one body per operation, told apart by the `operation` field, so the API description lists each operation with its exact fields. Every operation has an inverse.
 
-| Operation | What it does | Refused when |
+| Operation | Body | What it does |
 |---|---|---|
-| `rename` | Sets the PO's own title on a request or label on a theme, shown instead of the generated one | The title is empty, too long, or the one shown now |
-| `merge` | Moves the needs of an absorbed request into the kept one and deletes the absorbed request | The two are the same request, or the absorbed one holds a story or a PO priority |
-| `move` | Moves a request to another theme | The theme is the one the request is in |
-| `delete` (« Pas une demande ») | Deletes a request and sets its needs aside, so grouping never reads them again | The request holds a story or a PO priority |
-| `place` | Moves one need into a request, from another request, from the open needs or from those set aside | The need is already there, or it is its request's last need |
-| `reprioritize` | Overrides a request's Impact level, Effort, MoSCoW ceiling or next-sprint pin, with a note | The request is a bug, or the new state is the current one |
-| `create` | Creates a request René wrote in the guided analysis from open needs | A need is not open. Proposed only: no page applies it directly |
+| `rename` | `target` (`REQ-<n>` or `TH-<n>`), `title` | Sets the PO's own title on a request or label on a theme, shown instead of the generated one |
+| `place` | `need`, `request` | Moves one need into a request, from another request, from the open needs or from those set aside |
+| `move` | `request`, `theme` | Moves a request to another theme |
+| `merge` | `absorbed`, `into` | Moves the needs of the absorbed request into the kept one and deletes the absorbed request |
+| `delete` | `request`, `choice` (`excluded` or `later`) | Deletes a request and sets its needs aside, « Sans suite » or « Plus tard » |
+| `create` | `kind`, `title`, `description`, `needs`, optionally `own` | Creates a request from open needs, from a card or from a page |
+| `reprioritize` | `request`, `override` | Overrides a request's Impact level, Effort, MoSCoW ceiling or next-sprint pin, with a note; every field empty clears it |
+| `exclude`, `include` | `feedback` | Takes a whole feedback out of the analysis (« hors analyse »), or brings it back |
+| `release` | `need`, `choice` (`later` or `excluded`), optionally `why` | Sets a need aside; the choice is the PO's, never defaulted. A need taken out of its request needs its choice at the click |
+| `edit_need` | `need`, `statement` and/or `kind` | Rewords a need or changes its kind (feature or bug) |
+| `split_need` | `need`, two `parts` | Splits one need in two; each part keeps its share of the customer's exact quotes |
+| `merge_needs` | `absorbed`, `into`, `statement` | Merges two needs of the same feedback only; the quotes are joined by code |
+| `add_need` | `feedback`, `kind`, `statement`, `quotes` | Adds a need René missed, with at least one quote copied from the customer |
+| `delete_need` | `need` | Deletes a need René invented; the log keeps it whole |
+| `judge_need` | `need`, `resolution` | Replaces grounding's verdict on a need with the PO's |
+| `create_theme` | `label`, `requests`, optionally `summary` | Creates a theme from requests; never an empty theme |
+| `merge_theme` | `absorbed`, `into` | Moves the absorbed theme's requests into the kept theme and deletes the absorbed theme |
+| `delete_theme` | `theme` | Deletes a theme that holds no request |
+| `bug_status` | `request`, `status`, optionally `note` | Sets a bug's status: « à trier », « à corriger » or « ne sera pas corrigé » (this one needs a note) |
+| `bug_severity` | `request`, `severity`, optionally `note` | Sets the PO's severity over code's triage; empty lifts it |
+| `reclassify` | `request`, `kind` | « Ce n'est pas un bug », or the reverse: the request's kind, its needs' kind following |
 
-A request's or a theme's text is two columns, the generated one and the PO's own (`po_title`, `po_label`, null when the PO has set none). Every screen, the assistant and the story draft show the PO's text when it exists, through one function in Python and its SQL twin. No run writes the PO's text.
+A request's or a theme's text is two columns, the generated one and the PO's own (`po_title`, `po_label`, and `po_statement` for a need, null when the PO has set none). Every screen, the assistant and the story draft show the PO's text when it exists. No run writes the PO's text. `reanalyse` is not an operation: a reread is not a change, and the preview answers 501 for it.
 
-Targets are named by typed key (`REQ-<n>` for a request, `TH-<n>` for a theme); a need has no key and appears as `need:<n>` inside a log entry.
+Targets are named by typed key: `REQ-<n>` for a request, `TH-<n>` for a theme, `BES-<n>` for a need, `FB-<n>` for a feedback. `GET /changes?target=` takes any of the four.
+
+### Refusals
+
+An operation refuses with a reason, never by silently doing nothing. The sixteen reasons, from `api/app/domain/changes.py`:
+
+| Reason | Meaning |
+|---|---|
+| `same_request`, `same_theme`, `same_need` | An operation names the same object twice |
+| `last_need` | It would leave a request with no need |
+| `has_story`, `has_po_priority` | The request holds a story, or the PO's priority |
+| `is_bug`, `not_bug` | A feature-only operation on a bug, or a bug-only operation on a feature |
+| `same_priority`, `unchanged` | It changes nothing |
+| `not_open` | A need is not open |
+| `not_empty` | A theme still holds requests |
+| `other_feedback` | Two needs of different feedback cannot merge |
+| `not_verbatim` | A quote is not the customer's words |
+| `not_placed` | A need in no request cannot be released from one |
+| `placed` | A verdict that asks for no request, on a need a request holds |
+
+The preview adds its own answers: 404 for an unknown target, 422 for a body that fails its checks, 501 for an operation not built.
 
 ## Preview
 
-`POST /changes/preview` takes one operation's arguments and returns what it would do now, as a diff, or why it cannot (`same_request`, `same_theme`, `last_need`, `has_story`, `has_po_priority`). Nothing is written. The screens show the preview before the PO confirms.
+`POST /changes/preview` takes one operation's body and returns what it would do now, as a diff, or why it cannot. Nothing is written. The screens show the preview before the PO confirms.
 
 ## Apply
 
-Each service method is one transaction. The rows an operation reads are loaded under a row lock with each need's request and each request's theme, so two changes to one row run one after the other. The writes run in a closed vocabulary (set the PO's text, keep mark, theme, needs, delete or insert a request, set a priority), then what is derived from the needs follows: the requests' centroids and evidence, the themes' members and centroids. The service writes the change-log entry and an activity event (`change.applied`) in the same transaction.
+Each service method is one transaction. The rows an operation reads are loaded under a row lock with each need's request and each request's theme, so two changes to one row run one after the other. The writes run in a closed vocabulary, then what is derived from the needs follows: the requests' centroids and evidence, the themes' members and centroids; a reworded need's vector follows at the next embedding pass. The service writes the change-log entry and an activity event (`change.applied`) in the same transaction.
+
+Any signed-in person applies changes through `/changes`. René never applies one: his tool only writes a proposal. Stories are not change operations; they have their own graph, and the story cards in the chat resume it ([The story graph](/core/stories/)).
 
 Ways in, with the same rules:
 
-- **On a page.** `POST /changes` applies at once after the PO's confirmation (actor `po`, via `screen`); `POST /requests/{id}/rename` and `POST /themes/{id}/rename` are the rename shortcuts.
-- **In the chat.** René's tool writes a proposal; the `changes` graph (`load_proposal`, `await_decision`, `apply_decision`) pauses at `interrupt()`. `POST /proposals/{id}/decision` with `apply`, `edit` or `reject`, or a typed « oui » or « non » that code reads, resumes it (actor `rene`, via `chat`). A decided proposal answers its outcome again and writes nothing, so a double click applies once. A target that changed since the proposal makes it `stale`, not applied. One thread per proposal, `proposal-<id>`, checkpointed in Postgres.
-- **In the guided analysis.** Each placement is a proposal decided in René's chat (actor `rene`, via `screen`).
+- **On a page.** `POST /changes` applies at once after the PO's confirmation (actor `po`, via `screen`). A rename is an operation like the others: `POST /changes {operation: "rename", …}`.
+- **In the chat.** René's tool writes a proposal; the `changes` graph (`load_proposal`, `await_decision`, `apply_decision`) pauses at `interrupt()`. `POST /proposals/{id}/decision` with `apply`, `edit` or `reject` (and `choice` for a `release` card), or a typed « oui » or « non » that code reads, resumes it (actor `rene`, via `chat`). A decided proposal answers its outcome again and writes nothing, so a double click applies once. A proposal has a status: `waiting`, `applied`, `rejected`, `stale` (its target changed since), `done` (the PO made that very change on a page meanwhile) or `replaced` (René proposed another for the same need). One thread per proposal, `proposal-<id>`, checkpointed in Postgres.
+- **In the guided analysis.** « Valider » on the routes card applies René's routes as his proposals (actor `rene`) and the PO's own routes as actor `po`, via `screen` or `chat` ([The analysis graph](/core/analysis/)).
+
+### Who wrote the words
+
+`title_by` and `statement_by` tell who wrote the words shown now, `rene` or `po`. They are derived from the standing log entries, never stored (`api/app/changes/written_by.py`): an entry the PO made wrote the PO's words; an entry decided from René's card wrote René's words when what it applied is what the card proposed, the PO's when they edited it first. The screens mark the PO's words against René's last.
+
+### Who set a need aside, and why
+
+A need set aside waits « plus tard » or « sans suite » by its own columns. The newest standing `release` entry that names it says who put it there (René's route, validated by the PO, or the PO's own choice) and, for René's route, his reason (`api/app/changes/asides.py`). A need set aside by another operation, a deleted request for instance, has no such entry: the date stands alone.
 
 ## Undo
 
@@ -82,23 +126,29 @@ sequenceDiagram
 | Fate | Meaning |
 |---|---|
 | `merge` | The request was merged into another; the answer names the request that holds its needs now |
-| `delete` | The request was set aside as « Pas une demande » |
+| `delete` | The request was deleted and its needs set aside |
 
 The answer also says by which change and whether it can still be undone. It is 404 when the request exists or the log says nothing of it. A link to a request that is gone follows it to the request that holds its needs.
 
 ## Survival across resets
 
-The feedback is fixed input; everything derived from it can be cleared and rebuilt. A reset of the analysis clears what René grouped and built, and keeps what the PO shaped. The PO's changes write four facts, one timestamp each, and nothing else writes them (a test holds every other module to it):
+The feedback is fixed input; everything derived from it can be cleared and rebuilt. A reset of the analysis clears what René grouped and built, and keeps what the PO shaped. The PO's changes write six facts, one timestamp each, and nothing else writes them (a test holds every other module to it):
 
 | Fact | Set when |
 |---|---|
-| `theme.po_kept_at`, `request.po_kept_at` | The PO renamed, merged into, moved or placed into the row, or accepted a request René created |
-| `feedback_need.excluded_at` | The PO set a need aside with « Pas une demande » |
-| `feedback.reading_frozen_at` | A need of the feedback is kept, so its reading is the PO's |
+| `theme.po_kept_at`, `request.po_kept_at` | The PO renamed, merged into, moved or placed into the row, accepted a request René created, created or merged a theme, reprioritized, or set a bug's status, severity or kind |
+| `feedback_need.excluded_at` | A need was set aside « Sans suite » |
+| `feedback_need.later_at` | A need was set aside « Plus tard » |
+| `feedback.reading_frozen_at` | Any need operation: the feedback's reading is the PO's from then on |
+| `feedback.excluded_at` | The feedback was taken out of the analysis |
 
-The kept rows are one cascade, derived and never stored: a kept theme keeps its requests; a kept request keeps its needs (and a need set aside stays set aside); a kept need freezes its feedback's reading, so a reset of the readings never empties a kept request. The reading stage never replaces a frozen reading. The PO's overrides are kept with the requests she prioritised.
+The kept rows are one cascade, derived and never stored: a kept theme keeps its requests; a kept request keeps its needs (and a need set aside stays set aside); a kept need freezes its feedback's reading, so a reset of the readings never empties a kept request. The reading stage skips a feedback whose reading a need operation froze. The PO's overrides are kept with the requests they prioritized.
 
-The mark is sticky: an undo restores the rows, never the mark, since another of the PO's changes may rest on it. The console's reset has a choice to forget the PO's decisions, which clears the four facts first so the same statements clear everything. A reset also deletes René's own Plane work items (those with `external_source = po-copilot`), never the seed backlog, Intake or comments, and refuses to run while any run is alive.
+The mark is sticky: an undo restores the rows, never the mark, since another of the PO's changes may rest on it. The console's reset has a choice to forget the PO's decisions, which clears the six facts first so the same statements clear everything. A reset also deletes René's own Plane work items (those with his `external_source`), never the seed backlog, Intake or comments, and refuses to run while any run is alive.
+
+## The guided cleanup
+
+The backlog cleanup (`api/app/cleanup/`, graph `guided_cleanup`) is the same path: code finds the candidates in a fixed order (duplicate requests, requests and themes left thin, needs that fit no request, needs set aside for a long time), and René proposes them one card at a time through the changes service, in the conversation. Each card is decided at an `interrupt()` and applied by the same operations, with the same log and the same undo. No model is called.
 
 ## Related
 

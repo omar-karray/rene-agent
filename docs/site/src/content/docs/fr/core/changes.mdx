@@ -15,35 +15,79 @@ Une **modification** est une opération appliquée à l'analyse : elle a un acte
 
 ## Opérations
 
-Chaque opération est un module pur sous `api/app/changes/ops/`, qui contient ses contrôles, son diff et son inverse ; `ops/__init__.py` les liste toutes, et en ajouter une revient à ajouter un module et une ligne à cet endroit.
+Chaque opération est un module pur sous `api/app/changes/ops/`, qui contient ses vérifications, son diff et son inverse ; le paquet enregistre chaque module qui déclare un `OPERATION`, et ajouter une opération revient à ajouter un module. Il y en a 22. `POST /changes` et `POST /changes/preview` prennent un corps par opération, distingué par le champ `operation` : la description de l'API liste donc chaque opération avec ses champs exacts. Chaque opération a un inverse.
 
-| Opération | Ce qu'elle fait | Refusée quand |
+| Opération | Corps | Ce qu'elle fait |
 |---|---|---|
-| `rename` | Fixe le titre propre à la PO sur une demande, ou le libellé sur un thème, affiché à la place de celui qui a été généré | Le titre est vide, trop long, ou identique à celui affiché |
-| `merge` | Déplace les besoins d'une demande absorbée vers la demande conservée et supprime la demande absorbée | Les deux sont la même demande, ou l'absorbée porte une story ou une priorité de la PO |
-| `move` | Déplace une demande vers un autre thème | Le thème est celui où se trouve déjà la demande |
-| `delete` (« Pas une demande ») | Supprime une demande et met ses besoins de côté, pour que le regroupement ne les relise jamais | La demande porte une story ou une priorité de la PO |
-| `place` | Déplace un besoin vers une demande, depuis une autre demande, depuis les besoins ouverts ou depuis ceux mis de côté | Le besoin y est déjà, ou il est le dernier besoin de sa demande |
-| `reprioritize` | Remplace le niveau d'Impact, l'Effort, le plafond MoSCoW ou l'épingle du prochain sprint d'une demande, avec une note | La demande est un bug, ou le nouvel état est l'état actuel |
-| `create` | Crée, à partir de besoins ouverts, une demande que René a écrite dans l'analyse guidée | Un besoin n'est pas ouvert. Proposée seulement : aucune page ne l'applique directement |
+| `rename` | `target` (`REQ-<n>` ou `TH-<n>`), `title` | Pose le titre propre de la PO sur une demande, ou l'intitulé sur un thème, affiché à la place de celui généré |
+| `place` | `need`, `request` | Déplace un besoin dans une demande, depuis une autre demande, depuis les besoins ouverts ou ceux laissés de côté |
+| `move` | `request`, `theme` | Déplace une demande vers un autre thème |
+| `merge` | `absorbed`, `into` | Déplace les besoins de la demande absorbée dans celle conservée et supprime la demande absorbée |
+| `delete` | `request`, `choice` (`excluded` ou `later`) | Supprime une demande et laisse ses besoins de côté, « Sans suite » ou « Plus tard » |
+| `create` | `kind`, `title`, `description`, `needs`, éventuellement `own` | Crée une demande à partir de besoins ouverts, depuis une carte ou depuis une page |
+| `reprioritize` | `request`, `override` | Remplace le niveau d'Impact, l'Effort, le plafond MoSCoW ou l'épingle du prochain sprint d'une demande, avec une note ; tous les champs vides l'effacent |
+| `exclude`, `include` | `feedback` | Sort un retour entier de l'analyse (« hors analyse »), ou le remet |
+| `release` | `need`, `choice` (`later` ou `excluded`), éventuellement `why` | Laisse un besoin de côté ; le choix est celui de la PO, jamais par défaut. Un besoin sorti de sa demande reçoit son choix au clic |
+| `edit_need` | `need`, `statement` et/ou `kind` | Reformule un besoin ou change son genre (fonctionnalité ou bug) |
+| `split_need` | `need`, deux `parts` | Sépare un besoin en deux ; chaque partie garde sa part des citations exactes du client |
+| `merge_needs` | `absorbed`, `into`, `statement` | Fusionne deux besoins d'un même retour seulement ; le code joint les citations |
+| `add_need` | `feedback`, `kind`, `statement`, `quotes` | Ajoute un besoin que René a manqué, avec au moins une citation copiée du client |
+| `delete_need` | `need` | Supprime un besoin que René a inventé ; le journal le garde entier |
+| `judge_need` | `need`, `resolution` | Remplace le verdict de l'ancrage sur un besoin par celui de la PO |
+| `create_theme` | `label`, `requests`, éventuellement `summary` | Crée un thème à partir de demandes ; jamais un thème vide |
+| `merge_theme` | `absorbed`, `into` | Déplace les demandes du thème absorbé dans le thème conservé et supprime le thème absorbé |
+| `delete_theme` | `theme` | Supprime un thème qui ne contient aucune demande |
+| `bug_status` | `request`, `status`, éventuellement `note` | Fixe le statut d'un bug : « à trier », « à corriger » ou « ne sera pas corrigé » (celui-ci exige une note) |
+| `bug_severity` | `request`, `severity`, éventuellement `note` | Fixe la gravité de la PO par-dessus le tri du code ; vide, elle l'efface |
+| `reclassify` | `request`, `kind` | « Ce n'est pas un bug », ou l'inverse : le genre de la demande, celui de ses besoins suivant |
 
-Le texte d'une demande ou d'un thème tient en deux colonnes, celle générée et celle de la PO (`po_title`, `po_label`, nulles tant qu'elle n'en fixe pas). Chaque écran, l'assistant et le brouillon de story affichent le texte de la PO quand il existe, au moyen d'une seule fonction en Python et de son jumeau en SQL. Aucune exécution n'écrit le texte de la PO.
+Le texte d'une demande ou d'un thème tient en deux colonnes, celle générée et celle de la PO (`po_title`, `po_label`, et `po_statement` pour un besoin, nulles quand la PO n'en a pas posé). Chaque écran, l'assistant et le brouillon de story montrent le texte de la PO quand il existe. Aucun run n'écrit le texte de la PO. `reanalyse` n'est pas une opération : relire n'est pas un changement, et l'aperçu répond 501.
 
-Les cibles sont nommées par une clé typée (`REQ-<n>` pour une demande, `TH-<n>` pour un thème) ; un besoin n'a pas de clé et apparaît sous la forme `need:<n>` dans une entrée du registre.
+Les cibles se nomment par clé typée : `REQ-<n>` pour une demande, `TH-<n>` pour un thème, `BES-<n>` pour un besoin, `FB-<n>` pour un retour. `GET /changes?target=` accepte les quatre.
+
+### Refus
+
+Une opération refuse avec une raison, jamais en ne faisant rien en silence. Les seize raisons, de `api/app/domain/changes.py` :
+
+| Raison | Sens |
+|---|---|
+| `same_request`, `same_theme`, `same_need` | Une opération nomme deux fois le même objet |
+| `last_need` | Elle laisserait une demande sans besoin |
+| `has_story`, `has_po_priority` | La demande porte une story, ou la priorité de la PO |
+| `is_bug`, `not_bug` | Une opération réservée aux fonctionnalités sur un bug, ou réservée aux bugs sur une fonctionnalité |
+| `same_priority`, `unchanged` | Elle ne change rien |
+| `not_open` | Un besoin n'est pas ouvert |
+| `not_empty` | Un thème contient encore des demandes |
+| `other_feedback` | Deux besoins de retours différents ne fusionnent pas |
+| `not_verbatim` | Une citation n'est pas le texte du client |
+| `not_placed` | Un besoin sans demande ne peut pas être retiré d'une demande |
+| `placed` | Un verdict qui ne demande aucune demande, sur un besoin qu'une demande contient |
+
+L'aperçu ajoute ses propres réponses : 404 pour une cible inconnue, 422 pour un corps qui échoue à ses vérifications, 501 pour une opération non construite.
 
 ## Aperçu
 
-`POST /changes/preview` prend les arguments d'une opération et renvoie ce qu'elle ferait maintenant, sous forme de diff, ou la raison pour laquelle elle ne peut pas s'appliquer (`same_request`, `same_theme`, `last_need`, `has_story`, `has_po_priority`). Rien n'est écrit. Les écrans affichent l'aperçu avant que la PO confirme.
+`POST /changes/preview` prend le corps d'une opération et renvoie ce qu'elle ferait maintenant, sous forme de diff, ou pourquoi elle ne le peut pas. Rien n'est écrit. Les écrans montrent l'aperçu avant que la PO confirme.
 
 ## Application
 
-Chaque méthode du service est une transaction. Les lignes qu'une opération lit sont chargées sous verrou de ligne, avec la demande de chaque besoin et le thème de chaque demande, si bien que deux modifications d'une même ligne s'exécutent l'une après l'autre. Les écritures suivent un vocabulaire fermé (fixer le texte de la PO, poser la marque de conservation, le thème, les besoins, supprimer ou insérer une demande, fixer une priorité), puis ce qui est dérivé des besoins suit : les centroïdes et les preuves des demandes, les membres et les centroïdes des thèmes. Le service écrit l'entrée du registre des modifications et un événement d'activité (`change.applied`) dans la même transaction.
+Chaque méthode du service est une transaction. Les lignes qu'une opération lit sont chargées sous verrou de ligne avec la demande de chaque besoin et le thème de chaque demande : deux changements sur une même ligne s'exécutent l'un après l'autre. Les écritures suivent un vocabulaire fermé, puis ce qui se déduit des besoins suit : centroïdes et preuves des demandes, membres et centroïdes des thèmes ; le vecteur d'un besoin reformulé suit à la passe d'embeddings suivante. Le service écrit l'entrée du journal des changements et un évènement d'activité (`change.applied`) dans la même transaction.
+
+Toute personne connectée applique des changements par `/changes`. René n'en applique jamais : son outil écrit seulement une proposition. Les stories ne sont pas des opérations de changement ; elles ont leur propre graphe, que les cartes de story du chat reprennent ([Le graphe des stories](/fr/core/stories/)).
 
 Les voies d'entrée, avec les mêmes règles :
 
-- **Sur une page.** `POST /changes` applique aussitôt après la confirmation de la PO (acteur `po`, par `screen`) ; `POST /requests/{id}/rename` et `POST /themes/{id}/rename` sont les raccourcis de renommage.
-- **Dans la discussion.** L'outil de René écrit une proposition ; le graphe `changes` (`load_proposal`, `await_decision`, `apply_decision`) se met en pause sur `interrupt()`. `POST /proposals/{id}/decision` avec `apply`, `edit` ou `reject`, ou un « oui » ou un « non » saisi que le code lit, le reprend (acteur `rene`, par `chat`). Une proposition déjà décidée répond de nouveau avec son résultat et n'écrit rien, si bien qu'un double clic n'applique qu'une fois. Une cible qui a changé depuis la proposition la rend `stale`, non appliquée. Un fil par proposition, `proposal-<id>`, avec point de contrôle dans Postgres.
-- **Dans l'analyse guidée.** Chaque placement est une proposition décidée dans la discussion de René (acteur `rene`, par `screen`).
+- **Sur une page.** `POST /changes` applique aussitôt après la confirmation de la PO (acteur `po`, via `screen`). Un renommage est une opération comme les autres : `POST /changes {operation: "rename", …}`.
+- **Dans le chat.** L'outil de René écrit une proposition ; le graphe `changes` (`load_proposal`, `await_decision`, `apply_decision`) s'arrête à `interrupt()`. `POST /proposals/{id}/decision` avec `apply`, `edit` ou `reject` (et `choice` pour une carte `release`), ou un « oui » ou « non » tapé que le code lit, le reprend (acteur `rene`, via `chat`). Une proposition décidée répond de nouveau son résultat et n'écrit rien : un double clic n'applique qu'une fois. Une proposition a un statut : `waiting`, `applied`, `rejected`, `stale` (sa cible a changé depuis), `done` (la PO a fait ce même changement sur une page entre-temps) ou `replaced` (René en a proposé une autre pour le même besoin). Un fil par proposition, `proposal-<id>`, sauvegardé dans Postgres.
+- **Dans l'analyse guidée.** « Valider » sur la carte des routes applique les routes de René comme ses propositions (acteur `rene`) et les routes propres de la PO avec l'acteur `po`, via `screen` ou `chat` ([Le graphe d'analyse](/fr/core/analysis/)).
+
+### Qui a écrit les mots
+
+`title_by` et `statement_by` disent qui a écrit les mots affichés maintenant, `rene` ou `po`. Ils sont déduits des entrées du journal encore en vigueur, jamais stockés (`api/app/changes/written_by.py`) : une entrée faite par la PO a écrit les mots de la PO ; une entrée décidée depuis une carte de René a écrit les mots de René quand ce qu'elle a appliqué est ce que la carte proposait, ceux de la PO quand elle l'a modifié d'abord. Les écrans marquent les mots de la PO par rapport aux derniers de René.
+
+### Qui a laissé un besoin de côté, et pourquoi
+
+Un besoin laissé de côté attend « plus tard » ou « sans suite » par ses propres colonnes. L'entrée `release` en vigueur la plus récente qui le nomme dit qui l'a mis là (la route de René, validée par la PO, ou le choix de la PO) et, pour une route de René, sa raison (`api/app/changes/asides.py`). Un besoin laissé de côté par une autre opération, une demande supprimée par exemple, n'a pas d'entrée de ce genre : seule la date reste.
 
 ## Annulation
 
@@ -82,23 +126,29 @@ sequenceDiagram
 | Sort | Sens |
 |---|---|
 | `merge` | La demande a été fusionnée dans une autre ; la réponse nomme la demande qui détient maintenant ses besoins |
-| `delete` | La demande a été mise de côté comme « Pas une demande » |
+| `delete` | La demande a été supprimée et ses besoins laissés de côté |
 
 La réponse dit aussi par quelle modification et si elle peut encore être annulée. Elle est 404 quand la demande existe ou que le registre n'en dit rien. Un lien vers une demande disparue suit celle-ci jusqu'à la demande qui détient ses besoins.
 
 ## Survie aux réinitialisations
 
-Les retours clients sont l'entrée fixe ; tout ce qui en est dérivé peut être effacé et reconstruit. Une réinitialisation de l'analyse efface ce que René a regroupé et construit, et conserve ce que la PO a façonné. Les modifications de la PO écrivent quatre faits, avec un horodatage chacun, et rien d'autre ne les écrit (un test y astreint tous les autres modules) :
+Les retours clients sont l'entrée fixe ; tout ce qui en est dérivé peut être effacé et reconstruit. Une réinitialisation de l'analyse efface ce que René a regroupé et construit, et conserve ce que la PO a façonné. Les modifications de la PO écrivent six faits, avec un horodatage chacun, et rien d'autre ne les écrit (un test y astreint tous les autres modules) :
 
 | Fait | Posé quand |
 |---|---|
-| `theme.po_kept_at`, `request.po_kept_at` | La PO a renommé la ligne, fusionné dedans, l'a déplacée ou y a placé un besoin, ou a accepté une demande que René a créée |
-| `feedback_need.excluded_at` | La PO a mis un besoin de côté avec « Pas une demande » |
-| `feedback.reading_frozen_at` | Un besoin du retour est conservé, donc sa lecture est celle de la PO |
+| `theme.po_kept_at`, `request.po_kept_at` | La PO a renommé la ligne, fusionné dedans, l'a déplacée ou y a placé un besoin, a accepté une demande que René a créée, a créé ou fusionné un thème, a repriorisé, ou a fixé le statut, la gravité ou le genre d'un bug |
+| `feedback_need.excluded_at` | Un besoin a été laissé de côté « Sans suite » |
+| `feedback_need.later_at` | Un besoin a été laissé de côté « Plus tard » |
+| `feedback.reading_frozen_at` | Toute opération sur un besoin : la lecture du retour est dès lors celle de la PO |
+| `feedback.excluded_at` | Le retour a été sorti de l'analyse |
 
-Les lignes conservées forment une cascade, dérivée et jamais stockée : un thème conservé garde ses demandes ; une demande conservée garde ses besoins (et un besoin mis de côté reste de côté) ; un besoin conservé fige la lecture de son retour, de sorte qu'une réinitialisation des lectures ne vide jamais une demande conservée. L'étape de lecture ne remplace jamais une lecture figée. Les dérogations de la PO sont conservées avec les demandes qu'elle a priorisées.
+Les lignes conservées forment une cascade, dérivée et jamais stockée : un thème conservé garde ses demandes ; une demande conservée garde ses besoins (et un besoin mis de côté reste de côté) ; un besoin conservé fige la lecture de son retour, de sorte qu'une réinitialisation des lectures ne vide jamais une demande conservée. L'étape de lecture saute un retour dont une opération sur un besoin a figé la lecture. Les dérogations de la PO sont conservées avec les demandes qu'elle a priorisées.
 
-La marque est collante : une annulation restaure les lignes, jamais la marque, puisqu'une autre modification de la PO peut s'appuyer dessus. La réinitialisation de la console propose d'oublier les décisions de la PO, ce qui efface d'abord les quatre faits pour que les mêmes instructions effacent tout. Une réinitialisation supprime aussi les work items Plane propres à René (ceux dont `external_source = po-copilot`), jamais le backlog de départ, l'Intake ni les commentaires, et refuse de s'exécuter tant qu'une exécution est vivante.
+La marque est collante : une annulation restaure les lignes, jamais la marque, puisqu'une autre modification de la PO peut s'appuyer dessus. La réinitialisation de la console propose d'oublier les décisions de la PO, ce qui efface d'abord les six faits pour que les mêmes instructions effacent tout. Une réinitialisation supprime aussi les work items Plane propres à René (ceux de sa `external_source`), jamais le backlog de départ, l'Intake ni les commentaires, et refuse de s'exécuter tant qu'une exécution est vivante.
+
+## Le ménage guidé
+
+Le ménage du backlog (`api/app/cleanup/`, graphe `guided_cleanup`) suit le même chemin : le code trouve les candidats dans un ordre fixe (demandes en double, demandes et thèmes réduits à presque rien, besoins qui ne vont dans aucune demande, besoins laissés de côté depuis longtemps), et René les propose une carte à la fois par le service de changements, dans la conversation. Chaque carte est décidée à un `interrupt()` et appliquée par les mêmes opérations, avec le même journal et la même annulation. Aucun modèle n'est appelé.
 
 ## À lire aussi
 

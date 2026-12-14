@@ -28,7 +28,7 @@ Cette page explique comment René est vérifié et ce que les vérifications ont
 - eslint et TypeScript sur l'application web ;
 - le lint de la documentation, qui construit ce site et le wiki de Cadenza et échoue sur un secret, une adresse ou un hôte privé, une vraie adresse e-mail, ou un diagramme qui rompt le style de diagramme partagé.
 
-La CI du dépôt (CircleCI) appelle les mêmes cibles `make`, si bien qu'une exécution locale et la CI ne peuvent pas diverger.
+La CI du dépôt (CircleCI) appelle les mêmes cibles `make`, si bien qu'une exécution locale et la CI ne peuvent pas diverger. Ses jobs sont : l'API (`make lint-api`, puis `make test`), l'application web (`make lint-web`, les tests propres du web avec `pnpm test`, et le build de production), la documentation (`make docs-lint` pour ce site et `make cadenza-build` pour le wiki de Cadenza), la configuration de production (`docker compose config` sur la stack locale et sa surcouche de production, et `shellcheck` sur les scripts de déploiement), et le déploiement.
 
 ## Évaluations
 
@@ -45,9 +45,11 @@ Les évaluations appellent un vrai modèle : elles se lancent donc à la main su
 | Rédaction de story, critique, estimation | `make eval-stories` | Les étapes modèle de la story : persona, besoins cités, critères ; le critique INVEST sur des variantes cassées ; l'estimation contre des stories de référence |
 | Discussion de René | `make eval-assistant` | Un vrai tour sur un jeu de questions, par couche : choix d'outil, chiffres, citations, nouveaux essais, repli, sécurité |
 | Référence agent libre | `make eval-baseline` | Un agent libre à qui l'on confie le même travail, pour tester le choix d'un workflow |
+| Lecture d'intention | `make eval-intent` | Le routeur sur 78 messages français étiquetés : l'intention juste par type, les arguments d'un « et si », l'action d'un changement, le chemin que prend le code, la part des lectures qui retombent sur l'agent, les secondes par lecture du modèle |
+| Lecture d'intention, style de saisie | `make eval-phrasing` | La même lecture sur 74 messages tapés comme la PO tape (sans accents, abréviations, fautes), chacun étiqueté de l'action que René doit prendre |
 | Chaîne complète | `make e2e` | D'un état amorcé jamais analysé jusqu'à une story approuvée dans Plane, vérifié contre les étiquettes |
 
-Les évaluations qui appellent un modèle tournent sur les deux fournisseurs quand l'étape le permet ; une modification de prompt relance le type correspondant et l'écart de score est noté.
+Les évaluations qui appellent un modèle tournent sur les deux fournisseurs quand l'étape le permet ; une modification de prompt relance le type correspondant et l'écart de score est noté. Aucune évaluation ne couvre les fiches de bug : elles sont tenues par des contrôles de code et des tests sur de faux modèles, comme le graphe des stories.
 
 ## Derniers résultats mesurés
 

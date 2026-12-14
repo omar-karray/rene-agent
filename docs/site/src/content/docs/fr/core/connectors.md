@@ -9,7 +9,7 @@ René lit les retours clients là où la PO les reçoit et écrit les stories ap
 
 | Client | Sert à | Où |
 |---|---|---|
-| `PlaneClient` | Projets, work items, Intake, commentaires : ingestion, amorçage, envoi des stories approuvées, réinitialisation par l'opérateur | `api/app/connectors/plane.py` |
+| `PlaneClient` | Projets, work items, Intake, commentaires : ingestion, amorçage, envoi des stories approuvées et des fiches de bug, réinitialisation par l'opérateur | `api/app/connectors/plane.py` |
 | `MailpitClient` | La boîte de support : lire les e-mails des clients, la vider lors d'une réinitialisation de démo | `api/app/connectors/mailpit.py` |
 | Expéditeur SMTP | Envoyer le digest hebdomadaire par le SMTP de Mailpit | `api/app/connectors/smtp.py` |
 | `Storage` | Dépôts, archive brute, exports de stories : un backend `s3` ou `local` | `api/app/core/storage.py` |
@@ -41,7 +41,9 @@ Plane est le backlog de la PO. `PlaneClient` tient en un seul fichier, avec une 
 | `created_at` ne peut pas être fixé, et l'auteur d'un commentaire est toujours l'utilisateur de la clé d'API | Le texte relayé porte son expéditeur et sa date sur sa première ligne, un paragraphe « De : » comme le ferait un transfert de helpdesk ; les dates du jeu de données vivent dans la base de René |
 | Une clé d'API est limitée en débit | Sur un 429, le client attend la fin de la limite (60 secondes au plus) et réessaie, deux fois au plus |
 
-Chaque item que René crée dans Plane porte `external_source` et `external_id`, donc relancer un amorçage ou un envoi ne crée jamais un second item. La même paire permet à la réinitialisation de l'opérateur de ne supprimer que ce que René a créé.
+Chaque item que René crée dans Plane porte `external_source` et `external_id`, donc relancer un amorçage ou un envoi ne crée jamais un second item : celle d'une story est `story-<id>`, celle d'une fiche de bug est `bug-<id>`. Une fiche de bug est créée dans le **backlog** avec `create_work_item`, jamais dans l'intake, où arrivent les retours clients. La même paire permet à la réinitialisation de l'opérateur de ne supprimer que ce que René a créé.
+
+**Le miroir du backlog.** `api/app/backlog/snapshot.py` garde un instantané en lecture seule des work items du projet (référence, titre, état et son groupe, `completed_at`, auteur) et de son intake, mis en cache dans le processus pendant environ une minute (10 secondes après un échec, pour ne pas harceler un Plane en panne). Les pages le lisent, et la vie d'un bug envoyé aussi : un bug est `fixed` quand son item est dans le groupe « terminé » de Plane, et `reopened` quand un signalement compté arrive après (voir [Fiches de bug](/fr/core/bugs/)). Quand Plane est illisible, rien ne quitte la réserve de bugs. Quand l'instantané change entre deux lectures, l'API enregistre les comptes comme un évènement d'activité.
 
 Les webhooks de Plane arrivent sur `POST /webhooks/plane`. Quand un secret est configuré, le récepteur vérifie la signature HMAC-SHA256 du corps brut et refuse une livraison non signée ou mal signée. Il garde en mémoire les 50 dernières livraisons pour la console et ne fait rien d'autre avec elles.
 
@@ -56,7 +58,7 @@ Les webhooks de Plane arrivent sur `POST /webhooks/plane`. Quand un secret est c
 
 Un bucket contient trois préfixes : `drops/` (les retours dans l'application déposés en fichiers JSON et lus par le graphe d'ingestion), `raw/` (une copie de chaque charge utile ingérée, gardée comme preuve et au mieux, si bien qu'elle ne bloque jamais l'ingestion) et `exports/` (la copie Markdown de chaque story approuvée). Les points de contrôle des graphes et les lignes de retours sont dans Postgres, les embeddings dans pgvector.
 
-Le backend actif change à l'exécution avec `PUT /storage/active`, comme le fournisseur de modèles, et `GET /health/storage` indique l'accessibilité des deux. `boto3` est synchrone, donc chaque appel s'exécute dans un thread de travail et la boucle d'événements n'attend jamais le réseau.
+Le backend actif change à l'exécution avec `PUT /storage/active`, que seul un administrateur peut appeler, et `GET /health/storage` indique l'accessibilité des deux. `boto3` est synchrone, donc chaque appel s'exécute dans un thread de travail et la boucle d'événements n'attend jamais le réseau.
 
 ## Le wiki Cadenza
 

@@ -5,7 +5,7 @@ sidebar:
   order: 140
 ---
 
-This page describes how René keeps personal data away from the cloud model: what is masked, the placeholders, where the masking runs and how it is proven. It is written for technical reviewers and developers. The rule is enforced in code: no raw personal data goes to the Mistral provider, and embeddings never go to a cloud API at all. The default provider is the self-hosted model server, where text stays on the machine.
+This page describes how René keeps personal data away from the cloud model: what is masked, the placeholders, where the masking runs and how it is proven. It is written for technical reviewers and developers. The rule is enforced in code: no raw personal data goes to a third-party provider, and embeddings never go to a cloud API at all. A provider is masked by its **privacy class**, never by its name: Mistral, and any provider an administrator adds in the console without confirming it is self-hosted, are third-party; the self-hosted model server is not, and text sent there stays on the machine.
 
 ## What is masked
 
@@ -32,17 +32,17 @@ The placeholders are French, like the prompts around them, so the model reads «
 
 ## Where masking runs
 
-Masking lives inside `LLMClient`, in `api/app/core/llm.py`, the one module that talks to chat models, so no graph knows about placeholders. A client built for the cloud provider holds a masker; each call, its retry included, gets one masking so a value keeps one placeholder across the whole payload.
+Masking lives inside `LLMClient`, in `api/app/core/llm/client.py`, in the package that talks to chat models, so no graph knows about placeholders. A client built for a third-party provider holds a masker; each call, its retry included, gets one masking so a value keeps one placeholder across the whole payload.
 
 <figure class="diagram">
 
 ```mermaid
 flowchart LR
   accTitle: Masking around a cloud call
-  accDescr: The text a graph wants to send, with names, e-mails, phone numbers and URLs, is masked into placeholders. The masked text goes to the Mistral cloud API. The answer, with placeholders, is restored to the real values before any code reads it. The call log keeps the masked text.
+  accDescr: The text a graph wants to send, with names, e-mails, phone numbers and URLs, is masked into placeholders. The masked text goes to the cloud provider. The answer, with placeholders, is restored to the real values before any code reads it. The call log keeps the masked text.
   text[Text from a graph<br/>customer words, names]
   mask[Mask<br/>placeholders]
-  cloud[Mistral API]
+  cloud[Cloud provider<br/>Mistral or any third-party]
   unmask[Restore<br/>real values]
   graph[Graph code<br/>reads the answer]
   log[Call log<br/>masked text only]
@@ -60,16 +60,18 @@ flowchart LR
 - **Back, before any code reads them:** a structured answer (before the caller's check, so a restored quote is compared with the customer's own words), the tool calls of a tool turn (before the tool runs), each streamed snapshot (a placeholder cut in the middle is held back) and the playground's free text.
 - **The call log** records what the chat model received and answered, the masked text, and never the mapping.
 
-Calls to the self-hosted provider are not masked: the text never leaves the machine. The feedback generator, a developer tool outside René, uses a different guard: a one-way gate that refuses any text not built from the fictional company's canon or the run's own answers, then still scrubs e-mail addresses and phone numbers. That guard unlocks the generator's client only; René's router still requires the masker.
+Calls to a self-hosted provider are not masked: the text never leaves the machine. **The PO's name** follows the same rule: the assistant's prompts say it only to a self-hosted provider, and no cloud provider ever receives it.
+
+The feedback generator, a developer tool that also writes Flux's test feedback, may run on a cloud model. It uses a different guard: a one-way gate that refuses any text not built from the fictional company's canon or the run's own answers, then still scrubs e-mail addresses and phone numbers. That guard unlocks the generator's client only; René's router still requires the masker.
 
 ## How it is checked
 
-- **`make pii-check`** and the console's « Privacy » check scan every call of the call log made on the Mistral provider: instructions, messages, tool results and the model's answer. They use the masking's own detectors on today's lexicon. The check passes with 0 findings; each finding is reported with its run, call and step, so a leak can be traced to its prompt. It is read-only: one query, nothing written, nothing sent.
+- **`make pii-check`** and the console's « Privacy » check scan the calls of the call log made on the Mistral provider: instructions, messages, tool results and the model's answer. They use the masking's own detectors on today's lexicon. The check passes with 0 findings; each finding is reported with its run, call and step, so a leak can be traced to its prompt. It is read-only: one query, nothing written, nothing sent.
 - **Tests** prove that a cloud client cannot exist without a redactor, that it sends only masked text for every call shape (structured, tool turn, stream), and that René's router refuses the generator's guard as a substitute.
-- **The limit, stated plainly:** the check cannot see a name absent from René's data, since that name is not in the lexicon. It covers the calls the graphs log; the question-set writer logs no call, and its masking is proven by the offline tests.
+- **The limit, stated plainly:** the check reads the calls logged on Mistral only, not those of another third-party provider added in the console, which the masking covers but the check does not scan. It cannot see a name absent from René's data, since that name is not in the lexicon. It covers the calls the graphs log; the question-set writer logs no call, and its masking is proven by the offline tests.
 
 ## Related
 
-- [Models and providers](/core/models/): the two providers and where embeddings run.
+- [Models and providers](/core/models/): the providers, their privacy class and where embeddings run.
 - [Trust](/core/trust/): customer text as data, and the rest of the safeguards.
 - [Commands](/core/commands/): `pii-check` and the other checks.

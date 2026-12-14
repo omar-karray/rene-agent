@@ -11,6 +11,8 @@ Une **demande** est une fonctionnalité ou un bug que réclament un ou plusieurs
 
 <!-- screen: app-requests.png -->
 
+Pendant qu'une analyse tourne, René écrit les demandes en direct : une demande qu'il est en train d'écrire apparaît d'abord en tête de la liste sous forme de carte brouillon avec son étape (« rattache 2 besoins » sur la ligne de ses besoins, « rapproche du backlog » sur la ligne du backlog), puis prend sa place dans le tri. [René au travail](/fr/app/rene-at-work/) le décrit. Un titre que la PO a écrit porte sa marque et sa couleur ([Vos modifications et celles de René](/fr/app/your-edits/)).
+
 ## Fonctionnalités et bugs
 
 L'écran a trois onglets regroupés sous « Type de demande » : « Toutes », « Fonctionnalités » et « Bugs ». Chacun affiche son nombre ; dans les données de démonstration, 73 demandes se répartissent en 55 fonctionnalités et 18 bugs. L'onglet est gardé dans l'adresse sous la forme `?kind=feature` ou `?kind=bug` (sans paramètre : toutes), donc un lien rouvre le même onglet. Les anciens liens de la forme `/demandes?tab=…` ouvrent cet écran.
@@ -48,11 +50,11 @@ Le menu de gravité apparaît quand l'onglet « Bugs » est choisi ; quitter c
 Une demande a une page complète, `/demandes/<id>`, atteinte avec la flèche du panneau latéral (« Ouvrir la page dans un nouvel onglet »). De haut en bas :
 
 - **La chaîne** dans laquelle la demande se trouve : retour, thème, demande, story, élément du backlog ([Le panneau latéral](/fr/app/side-panel/#la-chaîne)).
-- **L'en-tête** : l'étiquette « Demande », le type, « signal isolé » quand aucun thème ne la contient, et le menu « Modifier » ([Corriger l'analyse](/fr/app/changing-the-analysis/)). Puis le titre, avec « Renommer », et la description, écrite par René (violet) avec sa puce de provenance.
+- **L'en-tête** : l'étiquette « Demande », le type, « signal isolé » quand aucun thème ne la contient, le menu « Modifier » ([Corriger l'analyse](/fr/app/changing-the-analysis/)) et, dans le panneau, le bouton « Changer le type » à côté de l'étiquette de type : une fonctionnalité devient un bug et inversement (une fonctionnalité que la PO a priorisée ne le peut pas, et la boîte dit pourquoi). Puis le titre, avec « Renommer », et la description, écrite par René (violet) avec sa puce de provenance.
 - **« Priorité »**. Pour une fonctionnalité du plan : sa place (« n° 2 sur 55 »), son rang RICE, sa catégorie MoSCoW, le badge « Prochain sprint » quand elle tient dans le prochain sprint, son mouvement depuis le run précédent, les puces de facteurs, le score RICE marqué « calculé », la phrase qui dit comment elle a été placée et sous quelle lentille (« Classement par défaut : sans lentille, à la capacité du sprint. » ou « Classement sous la lentille « … ». »), ses alertes et l'épingle du prochain sprint ([Ajuster le plan](/fr/app/adjusting-the-plan/#les-épingles)). Le bouton « Pourquoi ? » ouvre l'explication ; le lien « Voir dans Priorisation » ouvre le plan. Pour une fonctionnalité que le plan ne peut pas placer, la carte dit pourquoi, par exemple « Pas encore dans le plan : le modèle ne l'a pas encore évaluée. », « Pas classée : aucune preuve analysée ne la soutient pour l'instant. », ou « Pas dans le plan : son évaluation a échoué au dernier passage, elle sera reprise au suivant. » ou « Pas classée : aucun de ses retours ne vient d'un compte client identifié, Reach ne peut rien compter. ». Pour un bug, elle montre la gravité et ses faits, et le panneau dit « Un bug n'entre jamais dans le classement : il est trié par gravité. »
 - **« Son besoin » / « Ses n besoins »** : les besoins que René a lus dans les retours et rangés dans cette demande, un par ligne, avec le retour d'où il vient. Un besoin issu d'un retour signalé affiche « retour signalé : ses mots ne sont pas montrés ». « Placer dans… » déplace un besoin vers une autre demande. Quand une demande n'a aucun besoin (analyse antérieure), la liste dit « Aucun besoin lu pour cette demande (analyse antérieure). »
 - **« Backlog »** : « Élément du backlog » avec l'élément quand le contrôle de René a rapproché la demande d'un élément existant (survol : « Le contrôle du backlog l'a rapprochée de cet élément existant de Plane. »), l'élément créé avec « Créé dans Plane à partir de la story …, après votre validation. » quand une story validée l'a créé, ou « Pas encore au backlog ».
-- **« Stories »** : chaque story avec son état, ou « Aucune story pour cette demande. » et le bouton « Rédiger la story » (survol : « Ouvre Stories avec cette demande choisie ; la rédaction démarre quand vous la lancez. »), et « Voir dans Stories ». Un bug dit « Un bug part en triage, pas en user story. »
+- **« Stories »** : chaque story avec son état, ou « Aucune story pour cette demande. » et le bouton « Rédiger la story ». Le bouton n'envoie rien : il écrit la commande `/story REQ-<n>` dans la zone de saisie de René, sans quitter la page (aide : « Prépare la commande dans le chat, sans quitter la page ; la rédaction démarre quand vous l'envoyez. »), et la rédaction démarre quand la PO l'envoie ([Stories](/fr/app/stories/)). Un bug dit « Un bug part en triage, pas en user story. »
 - **« Historique »** : les modifications faites à la demande, chacune avec « Annuler ».
 - **« Preuves »**, avec le texte d'aide « Les retours qui justifient cette demande, du plus récent au plus ancien, avec la citation retenue pour chacun. » : chaque retour qui justifie la demande, du plus récent au plus ancien, avec la citation retenue pour lui, son canal, sa date et son compte, et un lien qui l'ouvre dans le panneau latéral. La liste s'affiche par pages (« 1–20 sur 53 »), avec « Précédents » et « Suivants ». Un retour sans compte connu dit « Sans compte identifié » ; un retour écrit par l'équipe de Cadenza pour un client dit « relayé par l'équipe » ; un retour signalé n'affiche aucune citation, « Adressé à l'IA : sa citation n'est pas reprise ici. ». Quand il n'y en a aucune, la liste dit « Aucune preuve pour cette demande. »
 
@@ -74,9 +76,15 @@ Une demande bug porte un badge de gravité, « Bug · S1 », « Bug · S2 »
 
 Dans les données de démonstration, 18 bugs sont triés : 11 sont S1, un est S2 et 6 sont S3. Le plus grave, « Rétablir la fiabilité des réponses de l'assistant Spart AI », est S1 avec 18 comptes. [Le tri des bugs](/fr/method/bug-triage/) explique la règle ; les bugs sont listés par gravité dans le bloc « Bugs » de « Priorisation », sous les fonctionnalités ([Priorisation](/fr/app/prioritization/#fonctionnalités-et-bugs)).
 
+### La gravité de la PO et la fiche de bug
+
+La PO peut fixer une gravité à elle et un statut sur un bug (« à trier », « à corriger », « ne sera pas corrigé »). Le badge montre alors le niveau de la PO avec une marque de personne, et son texte au survol donne les deux : « Gravité du code : S2 · La vôtre : S1 ». La gravité calculée reste visible et « Celle du calcul (Sx) » retire celle de la PO. Un bug devient une fiche de bug avec « Rédiger la fiche » : [Bugs et fiches de bug](/fr/app/bugs/) décrit les choix de gravité et de statut, la fiche et son trajet jusqu'à Plane. Dans « Priorisation », les bugs forment la vue « Bugs » du plan.
+
 ## À lire aussi
 
 - [Priorisation](/fr/app/prioritization/) : où se décide l'ordre des fonctionnalités.
 - [Le panneau latéral](/fr/app/side-panel/) : la vue demande ouverte depuis un titre.
 - [Stories](/fr/app/stories/) : de la demande à la story prête pour Plane.
 - [Corriger l'analyse](/fr/app/changing-the-analysis/) : renommer, fusionner, déplacer, mettre de côté.
+- [Bugs et fiches de bug](/fr/app/bugs/) : gravité, statut, la fiche et Plane.
+- [René au travail](/fr/app/rene-at-work/) : les cartes brouillon en direct.

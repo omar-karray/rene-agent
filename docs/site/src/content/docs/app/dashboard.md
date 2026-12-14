@@ -22,6 +22,8 @@ Below the window come four figures in one strip, then the blocks: « Bugs à tr
 
 Each block names one kind of object, says how many there are and how they are ordered, and has a link « Voir tout » (See all) to the screen that holds them all. Code picks and orders the lines; René wrote the titles, which are violet. Each line opens its object in [the side panel](/app/side-panel/).
 
+A title the PO wrote or renamed carries the PO's mark and the chip « Vous » instead of René's violet ([Your edits and René's](/app/your-edits/)). A title René is rewriting plays live as he writes it ([René at work](/app/rene-at-work/)).
+
 ### Figures
 
 « En chiffres » (In figures) is a strip of four tiles. Each tile is a link to its screen.

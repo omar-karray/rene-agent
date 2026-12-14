@@ -55,7 +55,7 @@ Step states are "waiting", "running", "done", "failed" and "not needed".
 
 ## Parameters of the generator form
 
-The form is the card "New batch". Its subtitle reads "Code plans every item from the seed (channel, kind, company, module, date); the model only writes the text." The top right shows "writes with" and a chip with the cloud provider and model name. The form fields:
+The form is the card "New batch". Its subtitle reads "Code plans every item from the seed (channel, kind, company, module, date); the model only writes the text." The top right shows "writes with" and an amber chip with the model. The model is chosen in "Assignments" ([Assignments](/console/assignments/)), where it lists Mistral models only: the generator writes on the cloud model, behind masking. A read-only account sees the form actions greyed with the title "Admins only: this account is read-only". The form fields:
 
 | Field | Control | Meaning |
 |---|---|---|
@@ -142,6 +142,11 @@ The load is refused while an ingest, an analysis, a prioritize run or a generati
 
 After a successful load the page shows a green box with the count ("N items in their channels"), the writes per channel (`accounts +n`, then each channel, with "(n already)" for items already present) and a line saying which ingest run is reading the items. When the ingest could not start, the line says why and points to the Runs page.
 
-Below it, the live ingest appears in a panel "Ingest #<n>" with a "running", "done" or "failed" badge, a link "steps and calls in Runs", and the ingest report when done. A button "Lancer l'analyse" starts the analysis on the new feedback. Writes: starts the analysis run (`POST /analysis/run`), which reads each new feedback on the active model and writes requests and themes. The button is disabled with the reason "Waits for the ingest to finish.", "The ingest failed: see its error above, then run it from the Runs page.", "A run is going on: one at a time." or "Checking what runs…". The analysis then shows in a second panel "Analysis #<n>" with the same live view. A refusal shows "Analysis refused. HTTP <status>: <message>". Prioritize is not started here; it stays on the Runs page.
+Below it, the live ingest appears in a panel "Ingest #<n>" with a "running", "done" or "failed" badge, a link "steps and calls in Runs", and the ingest report when done. A button "Lancer l'analyse" starts the analysis on the new feedback. Writes: starts the analysis run (`POST /analysis/run`), which reads each new feedback on the model assigned to Analysis and writes requests and themes. When the analysis created or changed requests, a prioritization starts by itself after it, as its own run. The button is disabled with the reason "Waits for the ingest to finish.", "The ingest failed: see its error above, then run it from the Runs page.", "A run is going on: one at a time." or "Checking what runs…". The analysis then shows in a second panel "Analysis #<n>" with the same live view. A refusal shows "Analysis refused. HTTP <status>: <message>". The panel's own line says that Prioritize stays on the Runs page; that is out of date, since the analysis chains a prioritization.
+
+## Relation to Flux's "Recevoir un retour client"
+
+The product's Flux screen has its own button, « Recevoir un retour client » (Receive a customer feedback), that uses the same generator on one item. The item is dated now (the real clock, not `DEMO_NOW`), is written by the generator or by the tester, is reviewed, goes to its channel, is read by ingest, then is left unread or sent into the analysis. It is open to admins and reviewers; the console's generator stays an admin's. It has its own model chip, which offers the catalog's verified models (self-hosted ones included, a cloud one behind masking). Only one Flux flow runs at a time, and it is refused while a console generation, a load, an ingest, an analysis or a prioritization runs.
+
 
 Source: `web/app/console/generate/page.tsx`, `web/app/console/generate/generate-page.tsx`, `web/app/console/generate/generate-form.tsx`, `web/app/console/generate/batch-review.tsx`, `web/app/console/generate/after-load.tsx`, `web/app/console/generate/api.ts`, `api/app/seedgen/routes.py`, `api/app/seedgen/graph.py`, `api/app/seedgen/plan.py`, `api/app/seedgen/batch.py`, `api/app/seedgen/checks.py`, `api/app/seedgen/__main__.py`

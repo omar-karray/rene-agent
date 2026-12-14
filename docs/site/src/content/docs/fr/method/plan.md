@@ -13,7 +13,7 @@ L'horizon est la durée en sprints que couvre le plan : 3 sprints de 40 points, 
 
 ## La réserve bugs
 
-Une part de l'horizon, 20 %, est réservée aux bugs : 24 points sur 120. La capacité des fonctionnalités que remplit MoSCoW est le reste : 96 points. Les bugs ne passent jamais par RICE. Ils forment leur propre liste, rangée par gravité (voir [Le tri des bugs](/fr/method/bug-triage/)). La réserve dimensionne les fonctionnalités ; elle ne raccourcit pas la liste des bugs, et un bug S1 est à traiter maintenant quelle que soit la réserve.
+Une part de l'horizon, 20 %, est réservée aux bugs : 24 points sur 120. La capacité des fonctionnalités que remplit MoSCoW est le reste : 96 points. Les bugs ne passent jamais par RICE. Ils forment leur propre liste, rangée par gravité, celle de la PO quand elle en a fixé une (voir [Le tri des bugs](/fr/method/bug-triage/)). Un bug corrigé dans Plane, ou « ne sera pas corrigé », quitte la liste. La réserve dimensionne les fonctionnalités ; elle ne raccourcit pas la liste des bugs, et un bug S1 est à traiter maintenant quelle que soit la réserve.
 
 <figure class="diagram">
 
@@ -53,6 +53,8 @@ Ce qui ne tient pas est Won't. Les Must passent en premier : le code place les d
 
 Le plan range ensuite les fonctionnalités par catégorie (Must, Should, Could, Won't) puis, dans une catégorie, par rang RICE. Le rang RICE reste visible dans sa propre colonne. Chaque décision garde sa raison.
 
+L'écran propose le plan en tableau (« Tableau ») ou en cartes (« Cartes » : « Prochain sprint », « Ensuite », « Pas cet horizon »). Les deux montrent le même plan, calculé par le code ; déplacer une carte vers une autre colonne ouvre seulement une simulation, et une carte déposée dans sa propre colonne revient à sa place, car le rang est calculé par le code. Voir [La priorisation](/fr/app/prioritization/).
+
 ## Le plafond des demandes fragiles
 
 Une demande qui porte le signalement pression d'un compte unique ou le signalement signal faible ne peut pas être proposée au-dessus de Could. Le code applique ce plafond à la proposition du modèle. Le plafond que la PO fixe elle-même n'est jamais abaissé : une PO qui corrige une catégorie le fait les yeux ouverts.
@@ -65,7 +67,7 @@ La ligne du prochain sprint marque la partie du plan qui tient dans un sprint. U
 
 Une épingle est la décision de la PO de forcer une fonctionnalité dans le prochain sprint ou de l'en écarter : « Mettre dans le prochain sprint » ou « Pas ce sprint ». Une épingle agit sur la ligne du prochain sprint seulement. Le plan autour reste celui de René : MoSCoW sur l'horizon est calculé comme sans épingle, et la catégorie d'une fonctionnalité ne change pas.
 
-Les fonctionnalités épinglées dedans passent au-dessus de la ligne en premier, dans l'ordre du plan, quels que soient leur catégorie et leurs points. Le code remplit ensuite la place qu'elles laissent avec les fonctionnalités non épinglées, dans l'ordre du plan, en sautant celles épinglées dehors. Quand les épingles dépassent à elles seules les 32 points du sprint, elles restent toutes au-dessus de la ligne et le plan le dit (« 41 points épinglés pour 32 de capacité », par exemple) : rien n'est retiré en silence. « Retirer l'épingle » supprime une épingle.
+Les fonctionnalités épinglées dedans passent au-dessus de la ligne en premier, dans l'ordre du plan, quels que soient leur catégorie et leurs points. Le code remplit ensuite la place qu'elles laissent avec les fonctionnalités non épinglées, dans l'ordre du plan, en sautant celles épinglées dehors. Quand les épingles dépassent à elles seules les 32 points du sprint, elles restent toutes au-dessus de la ligne et le plan le dit : « 41 points épinglés pour 32 de capacité : toutes les demandes épinglées restent dans le prochain sprint. » (les nombres sont ceux de l'exemple). Rien n'est retiré en silence. « Retirer l'épingle » supprime une épingle.
 
 ## Mouvement depuis la dernière exécution
 

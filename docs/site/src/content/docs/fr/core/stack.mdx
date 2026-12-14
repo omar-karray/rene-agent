@@ -7,7 +7,7 @@ sidebar:
 
 import SystemFilm from '../../../../components/SystemFilm.astro';
 
-Cette page liste chaque service de la stack docker compose, le code que René y ajoute, et les deux éléments qui tournent en dehors : le serveur de modèles et l'API Mistral. Elle s'adresse aux développeurs qui exploitent ou étendent la stack. Tout tourne sur une seule machine, dans une seule stack compose sans profils : `make up` démarre René, Plane et chaque service de support ensemble, et chaque tag d'image est épinglé.
+Cette page liste chaque service de la stack docker compose, le code que René y ajoute, et les deux éléments qui tournent en dehors : le serveur de modèles et les fournisseurs cloud. Elle s'adresse aux développeurs qui exploitent ou étendent la stack. Tout tourne sur une seule machine, dans une seule stack compose sans profils : `make up` démarre René, Plane et chaque service de support ensemble, et chaque tag d'image est épinglé.
 
 <SystemFilm chapter="stack" />
 
@@ -15,7 +15,7 @@ Cette page liste chaque service de la stack docker compose, le code que René y 
 
 | Service | Image et version | Rôle | Adresse |
 |---|---|---|---|
-| `traefik` | Traefik 3.8 | Le seul point d'entrée HTTP ; les routes sont déclarées en labels sur chaque service | `http://traefik.localhost` (tableau de bord) |
+| `traefik` | Traefik 3.8 | Le seul point d'entrée HTTP ; les routes sont déclarées en labels sur chaque service | `http://traefik.localhost` (tableau de bord) ; le point d'entrée `ops` en boucle locale, `http://copilot.localhost:8081`, n'a pas de connexion |
 | `postgres` | `pgvector/pgvector` 0.8.7 sur Postgres 16 | Les lignes de René, les vecteurs et les fils de graphes en pause, dans une seule base | port 5433 de la boucle locale pour les outils de développement |
 | `mailpit` | Mailpit 1.34 | La boîte de support : un serveur SMTP avec une API de lecture ; reçoit aussi le courrier propre de Plane | `http://mail.localhost`, SMTP sur le port 1025 de la boucle locale |
 | `silo`, `silo-init` | `pgsty/silo` (API S3) | Stockage objet partagé avec Plane ; `silo-init`, à exécution unique, crée le bucket de René | `http://storage.localhost` (console seulement) |
@@ -26,14 +26,14 @@ Cette page liste chaque service de la stack docker compose, le code que René y 
 
 Plusieurs services forment Plane : `plane-web`, `plane-space`, `plane-admin`, `plane-live`, `plane-api`, `plane-worker`, `plane-beat`, `plane-migrator` (à exécution unique) et `plane-proxy`, vers lequel Traefik route `plane.localhost`.
 
-Traefik n'écoute que sur le port 80 de l'interface de boucle locale. L'API S3 de silo reste sur le réseau interne ; seule sa console est routée. Chaque service de longue durée a un contrôle de santé, et `copilot-api` attend Postgres, Mailpit et le bucket avant de démarrer. En ligne, la surcouche de production ajoute Authelia devant chaque route publique : une seule connexion, qui pose l'en-tête `Remote-User` que lit l'[API](/fr/core/api/).
+Traefik n'écoute que sur le port 80 de l'interface de boucle locale. L'API S3 de silo reste sur le réseau interne ; seule sa console est routée. Chaque service de longue durée a un contrôle de santé, et `copilot-api` attend Postgres, Mailpit et le bucket avant de démarrer. René a sa propre connexion : le forward-auth `rene-gate` de Traefik interroge l'API sur `GET /auth/forward` avant de transmettre une requête à `copilot-web` ou `copilot-api`, et l'API répond avec les en-têtes `Remote-*` de la personne connectée. En local, la porte couvre ces deux services ; en ligne, elle couvre chaque route publique. `AUTH_GATE=on` est la valeur par défaut, et `off` la lève : tout le monde est alors la personne `local`. Les deux comptes locaux viennent de `.env` (`AUTH_ADMIN_USERNAME`, `AUTH_REVIEWER_USERNAME`, avec des mots de passe que `make env` génère). Traefik écoute aussi sur le port 8081 de la boucle locale, le point d'entrée `ops`, sans connexion, qui nomme chaque requête `ops` (un administrateur), pour les scripts, `make e2e` et les contrôles de santé. Voir [Connexion, sessions et rôles](/fr/core/sign-in/).
 
 <figure class="diagram">
 
 ```mermaid
 flowchart LR
   accTitle: Qui parle à qui
-  accDescr: Le navigateur atteint copilot-web, copilot-api, Plane et Mailpit à travers Traefik. Seul copilot-api parle à Postgres avec pgvector, au stockage S3 silo partagé avec Plane, à Plane et Mailpit, au serveur de modèles auto-hébergé et à l'API cloud Mistral.
+  accDescr: Le navigateur atteint copilot-web, copilot-api, Plane et Mailpit à travers Traefik. Seul copilot-api parle à Postgres avec pgvector, au stockage S3 silo partagé avec Plane, à Plane et Mailpit, au serveur de modèles auto-hébergé et aux fournisseurs cloud derrière le masquage. Traefik demande à l'API si la personne est connectée avant de transmettre une requête à copilot-web ou copilot-api.
   browser[Navigateur]
   traefik[Traefik<br/>point d'entrée unique]
   web[copilot-web]
@@ -43,7 +43,7 @@ flowchart LR
   plane[Plane]
   mailpit[Mailpit]
   server[Serveur de modèles<br/>auto-hébergé]
-  mistral[API Mistral]
+  cloud[Fournisseurs cloud<br/>masqués]
   browser --> traefik
   traefik --> web
   traefik --> api
@@ -54,10 +54,11 @@ flowchart LR
   api --> plane
   api --> mailpit
   api -.-> server
-  api -.-> mistral
+  api -.-> cloud
+  traefik -.->|demande si connecté| api
   class browser,traefik,db,silo src
   class web,api step
-  class plane,mailpit,server,mistral ext
+  class plane,mailpit,server,cloud ext
 ```
 
 <figcaption>Un seul point d'entrée pour le navigateur ; seul copilot-api parle aux données, aux outils et aux modèles.</figcaption>
@@ -89,10 +90,10 @@ Faire tourner la stack demande Docker avec au moins 12 Go de mémoire (16 Go rec
 
 ## Hors de la stack
 
-Deux systèmes répondent aux appels de modèles de langage et ne font pas partie de la stack compose :
+Deux types de systèmes répondent aux appels de modèles de langage et ne font pas partie de la stack compose :
 
 - **Le serveur de modèles** est un serveur auto-hébergé compatible OpenAI : LM Studio sur un Mac mini dans la démo. Il sert le modèle de discussion et, par défaut, le modèle d'embeddings. Le changer revient à changer une URL et un identifiant de modèle dans les réglages.
-- **L'API Mistral** est le fournisseur cloud. Elle ne reçoit que du texte masqué ; voir [Confidentialité](/fr/core/privacy/).
+- **Les fournisseurs cloud** sont des API tierces : l'API Mistral, et tout fournisseur qu'un administrateur ajoute dans la console. Chacun ne reçoit que du texte masqué ; voir [Confidentialité](/fr/core/privacy/).
 
 Voir [Modèles et fournisseurs](/fr/core/models/) pour la façon dont un graphe choisit entre eux.
 

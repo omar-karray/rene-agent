@@ -52,9 +52,11 @@ Every theme, request, score and story keeps the ids of the feedback that justify
 
 René never writes to the PO's backlog on its own.
 
-- A story waits at a LangGraph `interrupt()`, checkpointed in Postgres, for the PO to approve, reject or ask for a new draft. Only an approval resumes the graph towards `push_to_plane` (see [The story graph](/core/stories/)).
+- A story waits at a LangGraph `interrupt()`, checkpointed in Postgres, for the PO to approve, regenerate, edit, set aside, take back or delete (a soft delete, which can be restored). Only an approval resumes the graph towards `push_to_plane` (see [The story graph](/core/stories/)).
 - The push is idempotent: one story is one work item, whatever crashes or retries happen.
-- The assistant has no Plane tool. It can start a draft when the PO asks for one; the draft then waits for the same approval.
+- A bug sheet is the other write to Plane. It follows the same pattern: the sheet waits at `review`, and only the PO's click sends it to the backlog (see [Bug sheets](/core/bugs/)).
+- The assistant has no Plane tool. It can start a draft of a story or a bug sheet when the PO asks for one; the draft then waits for the same approval.
+- **René's changes to the analysis are cards.** A rename, a merge or any other change René proposes is a proposal that waits on a card at the changes graph's pause. The PO decides it, and it is applied by the same operations, logged and undoable like the PO's own (see [Changes and undo](/core/changes/)).
 - The one other write to Plane is the console's reset of the analysis. It deletes only the items René created, found by their external source, never the backlog, the intake or comments. It is an operator's tool, outside René's graphs and the product, and confirmed each time.
 
 ## Determinism
@@ -63,11 +65,16 @@ The model reads and writes; code computes. That split is what makes a result rep
 
 - **Numbers come from code.** Reach, RICE, ranks, capacity and dates are pure functions in code. No prompt asks a model to count, sort or do date arithmetic (see [Prioritization](/core/prioritization/)).
 - **Structured output.** Every model call returns a validated object, with one retry that feeds the error back (see [Models](/core/models/#structured-output)).
-- **The demo clock.** Anything that depends on "now" reads the clock through `DEMO_NOW`, so a baked demo gives the same answer on any day.
-- **Provenance in the screens.** Everything the model wrote carries one violet accent and a chip naming the model and the run; numbers computed by code keep the ordinary text colour. The API's `generated_by` comes from the runs the graphs recorded, and a row with no run gets no model name.
+- **The demo clock.** Anything that depends on "now" reads the clock through `DEMO_NOW`, so a baked demo gives the same answer on any day. The exception is security: the sign-in's sessions and lockouts read the real clock.
+- **Provenance in the screens.** Everything the model wrote carries one violet accent and a chip naming the model and the run; numbers computed by code keep the ordinary text colour. The API's `generated_by` comes from the runs the graphs recorded, and a row with no run gets no model name. Words the PO wrote carry the PO's own colour, and the mark follows whoever wrote last: it is derived from the change log, never stored, and an edit of René's words is marked as an edit.
+
+## Sign-in and roles
+
+Every request is checked by René's own gate: Traefik asks the API whether the person is signed in, a client can never name itself, and every write needs a signed-in person and René's own origin. Sessions are short (12 hours at most, 2 hours of inactivity), the cookie is `HttpOnly`, wrong passwords lock an account for a time and throttle an address. Two roles exist: administrators act everywhere, reviewers read the console and use the product without changing anything in the console, enforced in the API. The sign-in's security clocks read the real clock, never the demo clock. See [Sign-in, sessions and roles](/core/sign-in/).
 
 ## Related
 
+- [Sign-in, sessions and roles](/core/sign-in/): the gate, sessions and the two roles.
 - [Privacy](/core/privacy/): what leaves the machine, and how personal data is masked before a cloud call.
 - [The story graph](/core/stories/): the interrupt and the idempotent push in detail.
 - [Analysis](/core/analysis/): how the reading flags a message and how evidence is checked.

@@ -50,28 +50,29 @@ The "Events" panel lists each event of the thread as the server sends it: its nu
 
 The "Model calls" panel reads "after a turn has started" until a turn exists. Then it shows the run key of the turn and two toggle buttons, `agent` and `answer`, the two nodes of the `assistant` graph that call the model. Pressing one opens the call log of that node: the calls as sent and as answered, as described in [Runs and graphs](/console/runs/#the-call-log-of-a-model-step). While the turn runs, the panel says "Shown once the turn ends."
 
-## Tool set of the assistant (v1 and v2 setting values)
+## Tool set of the assistant
 
-The **tool set** is the list of read tools René can call. It is a setting, not a control of this page: the environment variable `ASSISTANT_TOOLS` takes `v1` or `v2`, and `v2` is the default.
+René has one read tool set. The environment variable `ASSISTANT_TOOLS` takes one value, `v2` (the default). A run of the assistant records the set it used.
 
-| Value | Tools |
+| Kind | Tools |
 |---|---|
-| `v2` | Six general read tools: `get_items`, `list_items`, `count_items`, `search`, `get_method`, `get_activity`; plus `simulate_ranking` (a what-if over the plan, never saved) and `draft_story`. |
-| `v1` | Thirteen named read tools: `search_feedback`, `count_feedback`, `get_themes`, `get_ranking`, `get_object`, `search_backlog`, `search_wiki`, `search_docs`, `get_product_modules`, `list_accounts`, `get_bug_triage`, `get_method`, `get_activity`; plus `draft_story`. |
+| Read | `get_items`, `list_items`, `count_items`, `search`, `get_method`, `get_activity`, `simulate_ranking` (a what-if over the plan, never saved) and `draft_story`. |
+| Base proposals (when writes are on, in every turn that asks for a change and inside every skill) | `propose_rename`, `propose_priority`, a need placed or set aside, a new request from a need, a feedback taken out of the analysis or brought back. |
 
-The older names `classic` and `six` are read as `v1` and `v2`. A single message can carry its own `tools` value; only the [Assistant workbench](/console/assistant-workbench/) sends it, so a model can be compared on both sets. The Assistant page itself always uses the global setting. A run of the assistant records the set it used.
+A skill adds its tools on top of the base ones; it never takes a base tool away. The Bench can launch a question with its own tool set; the Assistant page uses the global setting.
 
 ## Skills listed in the assistant
 
-A **skill** is a guided mode the PO starts by typing its command as the first word of a message. The API lists them at `GET /assistant/skills` (name, title, description, command). Each skill declares the tools it may use.
+A **skill** is a guided mode with its method and its extra tools. The PO starts one by its command as the first word of a message, from the skill chip, or by a clear ask in words: René's router reads the ask and code loads the matching skill, so no skill refuses an ask. A skill ends by itself on its end event. The API lists them at `GET /assistant/skills` (name, title, description, command, version).
 
-| Command | Title | What it does | Tools it may use |
+| Command | Title | What it does | Tools it adds to the read tools |
 |---|---|---|---|
-| `/analyser` | "Analyser les retours" | Code reads the unread feedback one by one and proposes where to put each need; the PO decides each proposal, René answers questions between decisions. | `get_items`, `list_items`, `search` |
-| `/organiser` | "Organiser les demandes" | René looks at one request or the requests of a theme and proposes one change at a time (merge, move, rename, « Pas une demande »), which the PO decides on its card. | `get_items`, `list_items`, `search`, `propose_rename`, `propose_merge`, `propose_move`, `propose_delete` |
-| `/point` | "Point du jour" | What changed since the PO's last visit and what waits for a decision, in three short paragraphs, each number coming from a tool. | `get_activity`, `list_items`, `count_items`, `get_items` |
+| `/analyser` | "Analyser les retours" | Code reads the unread feedback one by one in two steps (the needs, then where each goes) and the PO decides on each card; René answers questions between decisions. Also loaded by « analyse FB-<n> » in words. Ends when the analysis is done or stopped. | `propose_need_change`, `propose_feedback_change` |
+| `/organiser` | "Organiser les demandes" | René looks at one request or theme and proposes one change at a time, and leads the backlog cleanup (« fais le ménage »). Loaded by a merge, a move, a delete, a cleanup, or a theme to create, merge or delete. | `propose_merge`, `propose_move`, `propose_delete`, `propose_theme`, `propose_need_change`, `propose_bug_change` |
+| `/point` | "Point du jour" | What changed since the PO's last visit and what waits for a decision, in three short paragraphs, each number coming from a tool. Proposes a change only when asked. | `get_activity`, `list_items`, `count_items`, `get_items` (read only) |
+| `/story` | "Rédiger les stories" | A user story for a request, or a bug sheet for a bug; then edit, set aside or delete a story on a card. Loaded by a story draft, edit, set-aside or delete in words. Ends when the story or sheet is sent, set aside or deleted. Sending to Plane stays the PO's click. | `draft_story`, `draft_bug_sheet`, `propose_story_edit`, `propose_story_set_aside`, `propose_story_delete` |
 
-A slash word that names no skill is plain text. Only the PO's own message can start a skill; a customer text cannot. A skill is started with `POST /assistant/threads/{id}/skill`, left with `DELETE /assistant/threads/{id}/skill`; both are refused (409) while a turn runs.
+A slash word that names no skill is plain text. Only the PO's own message can start a skill; customer text never does. A skill is started with `POST /assistant/threads/{id}/skill`, left with `DELETE /assistant/threads/{id}/skill`; both are refused (409) while a turn runs. The chip under the composer reads "Compétence ▾" when none is active, else the skill's title.
 
 ## Threads of the assistant, including console threads
 
@@ -87,7 +88,7 @@ The history button opens a list of past conversations, newest activity first. Th
 | "Delete" | Asks "Delete this conversation? Its text is erased everywhere." and, once confirmed, erases the text everywhere; runs and their numbers stay. Refused while its answer runs ("Stop the current answer before deleting this conversation."). |
 | Empty and error states | "No conversations yet.", "No conversation contains “<query>”.", "Conversations cannot be loaded." |
 
-A thread records its **origin**: `product` for René's window in the app, `console` for this page. Both kinds show in the same list so that a conversation can be found from either place. The chat is stored by the API: an API restart in the middle of a turn ends the turn, and the next message repairs the thread.
+A thread records its **origin**: `product` for René's window in the app, `console` for this page. Both kinds show in the same list so that a conversation can be found from either place. Conversations are per person: the history lists only the signed-in person's own, and another person's thread answers 404. The chat is stored by the API: an API restart in the middle of a turn ends the turn, and the next message repairs the thread.
 
 Writes: renaming and deleting change the stored thread.
 
@@ -95,15 +96,15 @@ Endpoints: `POST /assistant/threads` with `{origin}` (201), `POST /assistant/thr
 
 ## Writes switch of the assistant
 
-The **writes switch** decides whether René can propose changes in the chat. It is a setting, not a control of this page: the environment variable `ASSISTANT_WRITES` is `false` by default.
+The **writes switch** decides whether René can propose changes in the chat. It is a setting, not a control of this page: the environment variable `ASSISTANT_WRITES` is `false` by default. It binds the proposals of every skill and the backlog cleanup together.
 
 | Value | Behaviour |
 |---|---|
-| `false` | René binds no change tool. He reads and drafts stories, and proposes nothing. Renaming on the app's pages and undoing a change work either way. |
-| `true` | René can propose a rename of a request or a theme and a priority change. A proposal changes nothing until the PO applies it with the button on its card. |
+| `false` | René binds no change tool and runs no cleanup. He reads, drafts stories and bug sheets, and proposes nothing. Renaming on the app's pages and undoing a change work either way. |
+| `true` | René can propose the base changes in any turn that asks for one, each skill's proposals inside the skill, and leads the cleanup. A proposal changes nothing until the PO decides it on its card. |
 
-The **intent read** is a setting too: `ASSISTANT_INTENT` is `true` by default and makes René read what the PO wants first (a what-if, a question on René's own docs, a change, any other question) before the agent picks a tool. Set it to `false` to send every turn straight to the agent. The read applies to the six-tool set only, and not inside a skill the PO started.
+The **intent read** is a setting too: `ASSISTANT_INTENT` is `true` by default. René's router reads each message first (code's own rules, else one model read) and names one of five intents: a what-if (code runs the simulation), a question on René's own docs (code searches the docs), a change (code loads the right skill or opens the guided analysis), a question (the agent reads with tools), or an acknowledgment of a card just decided (code answers "C'est noté"). Set it to `false` to send every turn straight to the agent. Inside a skill, the skill leads its tools.
 
-The skill `/organiser` proposes changes through its own tools, always decided by the PO on the card. The question workbench has an opt-in under "Launch options" for the questions that write; it needs `ASSISTANT_WRITES` on, and skips them otherwise.
+The Bench has an opt-in under "Run options", "Ask the <n> questions that write", for the questions that propose or draft; they change data, so they run only while the target's writes are on, and are skipped otherwise. See [Bench](/console/bench/).
 
-Source: `web/app/console/assistant/bench.tsx`, `web/app/console/assistant/page.tsx`, `web/app/(produit)/_components/chat/chat-history.tsx`, `api/app/assistant/routes.py`, `api/app/assistant/tools/sets/names.py`, `api/app/assistant/tools/sets/v1.py`, `api/app/assistant/tools/sets/v2.py`, `api/app/assistant/skills/`, `api/app/assistant/threads.py`, `.env.example`
+Source: `web/app/console/assistant/bench.tsx`, `web/app/console/assistant/page.tsx`, `web/app/(produit)/_components/chat/chat-history.tsx`, `web/components/bench/words/workbench.ts`, `api/app/assistant/routes.py`, `api/app/assistant/tools/sets/names.py`, `api/app/assistant/tools/sets/toolset.py`, `api/app/assistant/tools/writes/tools.py`, `api/app/assistant/skills/*/SKILL.md`, `api/app/assistant/threads.py`, `api/app/assistant/dependencies.py`, `.env.example`

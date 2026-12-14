@@ -22,6 +22,8 @@ Sous la fenêtre viennent quatre chiffres dans une même bande, puis les blocs :
 
 Chaque bloc nomme une sorte d'objet, dit combien il y en a et comment ils sont ordonnés, et porte un lien « Voir tout » vers l'écran qui les contient tous. Le code choisit et ordonne les lignes ; René a écrit les titres, qui sont violets. Chaque ligne ouvre son objet dans [le panneau latéral](/fr/app/side-panel/).
 
+Un titre que la PO a écrit ou renommé porte la marque de la PO et la pastille « Vous » à la place du violet de René ([Vos modifications et celles de René](/fr/app/your-edits/)). Un titre que René est en train de réécrire se joue en direct pendant qu'il l'écrit ([René au travail](/fr/app/rene-at-work/)).
+
 ### Chiffres
 
 « En chiffres » est une bande de quatre tuiles. Chaque tuile est un lien vers son écran.

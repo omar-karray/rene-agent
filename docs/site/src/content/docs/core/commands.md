@@ -19,6 +19,18 @@ This page lists the `make` targets a developer uses, grouped by purpose. `make h
 | `make status` | Shows the health of every service, the URLs and which `.env` keys are set, never their values; `make doctor` is an alias |
 | `make console` | Opens the developer console |
 
+## Sign-in and keys
+
+| Target | What it does |
+|---|---|
+| `make user-add ACCOUNT=<username> GROUP=admins\|reviewers [NAME="…"] [EMAIL=…]` | Creates a sign-in account |
+| `make user-passwd ACCOUNT=<username>` | Sets a new password, asked twice; the account's sessions end |
+| `make user-unlock ACCOUNT=<username>` | Lifts an account's sign-in lock by clearing its recent failures |
+| `make users` | Lists the sign-in accounts, with no password and no hash |
+| `make secrets-rotate` | Makes a new `SECRETS_KEY`, re-seals every console provider key, writes `.env` and restarts the API |
+
+See [Sign-in, sessions and roles](/core/sign-in/).
+
 ## Stack
 
 | Target | What it does |
@@ -35,7 +47,7 @@ This page lists the `make` targets a developer uses, grouped by purpose. `make h
 
 | Target | What it does |
 |---|---|
-| `make migrate` | Applies the Alembic migrations and LangGraph's checkpoint tables; idempotent, run after every pull |
+| `make migrate` | Applies the Alembic migrations and LangGraph's checkpoint tables, then creates the two sign-in accounts named in `.env` when they are missing; idempotent, run after every pull |
 | `make seed` | Loads the Cadenza dataset into the accounts table, storage, Mailpit and Plane; idempotent (`make seed T=plane` loads one target) |
 | `make ingest` | Runs the ingest graph: the four channels into the `feedback` table |
 | `make analysis` | Runs the whole `analyze` graph; `LIMIT=20`, `IDS=…` and `AGAIN=1` narrow or repeat it |
@@ -72,16 +84,28 @@ This page lists the `make` targets a developer uses, grouped by purpose. `make h
 | `make eval-grounding` | Scores grounding retrieval on gold pairs, with embeddings only |
 | `make eval-analysis` | Scores the saved themes against the gold families, with no model call |
 | `make sweep-themes` | Sweeps `THEME_DISTANCE` on the stored request centroids, with no model call |
-| `make eval-match VARIANT=shortlist\|v2` | Scores backlog matching: the code shortlist, or the model judge |
+| `make eval-match VARIANT=shortlist\|v1\|v2` | Scores backlog matching on the live data: the code shortlist (no calls), or the model judge |
+| `make eval-intent PROVIDER=local\|mistral [REPEAT=3] [LIMIT=n]` | Scores René's intent read, the router, on its labelled messages |
+| `make eval-phrasing PROVIDER=local\|mistral [REPEAT=3] [LIMIT=n]` | Scores the same read on the PO's typed style |
+| `make eval-import` | Loads the step-eval runs kept before the console's history into it, once; idempotent, and lists what it cannot map |
 | `make eval-prioritization PROVIDER=… KIND=assess\|moscow\|explain` | Scores the prioritization model steps |
 | `make eval-stories PROVIDER=… KIND=draft\|critic\|estimate` | Scores the story model steps |
-| `make eval-assistant SET=… MODELS=local,mistral` | Asks René a question set and scores the answers by layer |
-| `make eval-assistant SESSION=<id> ONLY=not_pass CHAT=b` | Asks again, in an existing session, the turns selected (presets or `q01:a q05 q07-q09`), each chat on the model of its latest answers |
-| `make bench-resolve` | Resolves the lead-written question sets on today's data, with no model call |
+| `make eval-assistant SET=… MODELS=local,mistral` | Asks René a question set, a session per model, and scores the answers by layer; `LIMIT`, `REPEAT`, `MODE`, `WRITES=1` and `STRICT=1` narrow or change the run |
+| `make eval-assistant SESSION=<id> ONLY=not_pass` | Asks again, in an existing session, the turns selected (a preset or `"q01 q05"`) |
+| `make bench-resolve [SOURCE=golden\|golden:ranking\|questions\|focus\|writes]` | Resolves the lead-written question sets on today's data, with no model call |
 | `make eval-baseline` | Gives a free agent the same job as the workflow, to compare |
 | `make knowledge-eval` | Measures recall of the knowledge search on gold queries, with no model call |
 
 See [Quality and evals](/core/quality/) for what each evaluation measures.
+
+## Release and server
+
+| Target | What it does |
+|---|---|
+| `make release RENE_REGISTRY=<registry> HOST=<ssh-alias> [STEP=images\|ship\|all\|load\|offline]` | Builds René's images (linux/arm64), pushes them and deploys the current commit to a server |
+| `make auth-activity HOST=<ssh-alias> [DAYS=7] [WHO=<user>] [LIMIT=50]` | Shows who signed in to a server, when, and the failures, read over SSH from `auth_attempt`; read-only |
+| `make auth-activity-help` | Says what `auth-activity` shows, its options and examples |
+| `make help` | Lists the targets by section |
 
 ## Demo state
 

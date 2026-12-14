@@ -38,15 +38,15 @@ Le graphe nommé `ingest` compte neuf étapes, dessinées dans l'onglet "Graph".
 |---|---|
 | `fetch_mailpit` | Lit la boîte de support de Mailpit. |
 | `fetch_plane_intake` | Lit les éléments d'intake de Plane. |
-| `fetch_plane_comments` | Lit les commentaires des work items de Plane. |
+| `fetch_plane_comments` | Lit les commentaires des work items de Plane, sauf ceux des work items propres à René (une story ou une fiche de bug qu'il a envoyée) : René ne lit pas ce qui s'écrit sous son propre travail. |
 | `fetch_storage_drops` | Lit les messages de l'application déposés dans le stockage. |
 | `normalize_messages` | Attend les quatre lectures et met chaque élément sous une même forme de retour. |
-| `drop_duplicates` | Écarte ce qui est déjà stocké. |
+| `drop_duplicates` | Écarte ce qui est déjà stocké, puis les répétitions des mêmes mots du même auteur, dans cette exécution ou face à ce qui est stocké, même quand elles arrivent par un autre canal. Le plus ancien écrit est gardé. Une répétition écartée compte comme "already there". |
 | `save_feedback` | Insère les nouvelles lignes de retours. |
 | `attribute_relayed` | Relie les messages écrits par le personnel de Cadenza au seul compte que leur texte nomme. |
 | `archive_payloads` | Archive une fois la charge des lignes qui viennent d'être insérées. |
 
-Un canal en échec (Plane arrêté, stockage injoignable) enregistre une erreur pour ce canal seulement ; les autres sont ingérés quand même et l'exécution suivante rattrape ce qui a manqué. La ligne de résultat de la vue en direct dit "`<n>` new, `<n>` already there, `<s>` s" suivie des comptes par canal (`email`, `intake`, `comment`, `inapp`, chacun "+n"), et une ligne rouge par canal en erreur. Un compte de messages du personnel reliés apparaît sous la forme "`<n>` relayed by staff linked" quand il dépasse 0.
+Les commentaires écrits par l'équipe dans Plane sont aussi ignorés. Un canal en échec (Plane arrêté, stockage injoignable) enregistre une erreur pour ce canal seulement ; les autres sont ingérés quand même et l'exécution suivante rattrape ce qui a manqué. La ligne de résultat de la vue en direct dit "`<n>` new, `<n>` already there, `<s>` s" suivie des comptes par canal (`email`, `intake`, `comment`, `inapp`, chacun "+n"), et une ligne rouge par canal en erreur. Un compte de messages du personnel reliés apparaît sous la forme "`<n>` relayed by staff linked" quand il dépasse 0.
 
 ## Ce que chaque action écrit
 

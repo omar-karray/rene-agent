@@ -58,7 +58,7 @@ Trois critères ou plus donnent une confiance forte (1), deux une confiance moye
 L'effort est toujours en points de story. Il vient de la première de trois sources qui répond :
 
 1. La correction de la PO.
-2. La somme des points des stories approuvées ou envoyées de la demande.
+2. La somme des points des stories approuvées ou envoyées de la demande. Quand la PO a choisi ses propres points pour une story (« Vos points pour cette story »), ce sont ces points qui comptent.
 3. La taille de t-shirt de René, traduite en points.
 
 | Taille | Points |
@@ -73,7 +73,7 @@ Un effort nul est refusé. Quand la PO corrige l'effort, le classement se recalc
 
 ## Valeur / effort
 
-La vue valeur / effort place chaque demande par rapport aux médianes de valeur et d'effort de l'ensemble classé ; une valeur ou un effort au moins égal à la médiane compte comme haut.
+Le quadrant valeur / effort est calculé par l'API pour chaque demande classée. Il n'a pas d'écran à lui : les quatre noms ci-dessous sont ceux de la méthode, pas des libellés de l'application. Il place chaque demande par rapport aux médianes de valeur et d'effort de l'ensemble classé ; une valeur ou un effort au moins égal à la médiane compte comme haut.
 
 | Valeur | Effort | Quadrant |
 |---|---|---|

@@ -5,7 +5,7 @@ sidebar:
   order: 130
 ---
 
-« Réglages » est l'écran où la PO choisit quel modèle lui répond dans la fenêtre de discussion de René et vérifie que les services dont René dépend fonctionnent. On y accède par l'engrenage de l'en-tête. L'état du système, « État du système », en est la dernière section. Cette page décrit les deux sections et les trois menus de l'en-tête (langue, thème, compte).
+« Réglages » est l'écran où la PO choisit quel modèle lui répond dans la fenêtre de discussion de René et vérifie que les services dont René dépend fonctionnent. On y accède par l'engrenage de l'en-tête. L'état du système, « État du système », en est la dernière section. Cette page décrit les deux sections et les trois menus de l'en-tête (langue, thème, compte). La connexion a sa propre page, [Se connecter](/fr/app/signing-in/).
 
 ## Réglages
 
@@ -33,7 +33,7 @@ Chaque option montre une pastille d'état, rafraîchie toutes les 30 secondes :
 
 Une option que la PO ne peut pas choisir est grisée, avec la raison dessous. Sans clé d'API sur le serveur, Mistral dit « Indisponible : aucune clé d'API n'est configurée sur le serveur. » Pendant le chargement de la section, un gabarit gris tient sa place ; si l'état des modèles ne peut pas être lu, une note rouge apparaît avec le détail technique.
 
-Les identifiants de modèle et les temps de réponse ne sont pas montrés ici ; ils appartiennent à la console développeur ([Modèles](/fr/console/models/)).
+Les identifiants de modèle et les temps de réponse ne sont pas montrés ici ; ils appartiennent à la console développeur ([Affectations des modèles](/fr/console/assignments/)).
 
 ## État du système
 
@@ -77,13 +77,15 @@ Trois contrôles se tiennent dans l'en-tête, à côté de l'engrenage.
 
   Sur une machine sans connexion (la pile d'un développeur), l'avatar affiche une icône de personne et le menu lit « Session locale », « Pas de connexion sur cette machine ». Son « Se déconnecter » ouvre la page de connexion de René dans sa vue « Vous êtes déconnecté. » : un aperçu de cette page, qui ne ferme rien, puisqu'il n'y a pas de session à fermer. Si le compte ne peut pas être lu, le menu dit « Compte indisponible ».
 
-**Se connecter.** Sur la bêta publique, chaque adresse de René s'ouvre d'abord sur une page de connexion. Elle porte le « R » de René et elle est sombre, comme René. Le nom d'utilisateur et le mot de passe sont remis par le propriétaire ; il n'y a ni inscription ni réinitialisation du mot de passe en libre-service. Une session dure au plus douze heures et se ferme après deux heures sans activité ; « Remember me » sur la page de connexion la garde un mois sur ce navigateur.
+  Les administrateurs voient aussi **Activity panel** dans le menu du compte. Il active une fenêtre flottante, en bas à droite, avec le fil d'activité en direct. C'est un outil de développeur : ses mots sont en anglais, il est désactivé par défaut, et le choix est gardé par navigateur ([Activité](/fr/console/activity/)).
+
+La connexion, la durée de la session, la déconnexion et les rôles ont leur propre page : [Se connecter](/fr/app/signing-in/).
 
 [René App](/fr/app/) décrit le reste de l'en-tête.
 
 ## À lire aussi
 
 - [René App](/fr/app/) : les six écrans et l'en-tête.
-- [Modèles](/fr/console/models/) : le modèle choisi pour chaque graphe, et le choix par défaut de la console pour la conversation.
+- [Affectations des modèles](/fr/console/assignments/) : le modèle choisi pour chaque graphe, et le choix par défaut de la console pour la conversation.
 - [Modèles et fournisseurs](/fr/core/models/) : les deux fournisseurs et la façon dont un appel au modèle est fait.
 - [Ce que René peut et ne peut pas faire](/fr/assistant/limits/) : quel modèle répond, et ce qui est masqué pour le fournisseur cloud.
