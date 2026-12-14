@@ -28,7 +28,7 @@ const STATE_LOOK: Record<ReviewState, Look> = {
   sent: { icon: CircleCheck, ink: "text-ok" },
   fixed: { icon: CircleCheck, ink: "text-ok" },
   reopened: { icon: CircleAlert, ink: "text-warn" },
-  rejected: { icon: CircleMinus, ink: "text-muted-foreground" },
+  set_aside: { icon: CircleMinus, ink: "text-muted-foreground" },
 };
 
 /** An item's state as a mark: its glyph and its words, in the state's ink (René's mark, working, while he drafts). */

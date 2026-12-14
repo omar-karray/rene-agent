@@ -17,7 +17,8 @@ the story graph's pattern (`stories/graphs/story.py`). Wiring only.
   counts **now** (the PO may have overridden it after the draft); idempotent. **A failed send** records
   `push_error` and raises, leaving the thread pending at this node; `runner.retry_send` resumes it there.
   Only a thread that passed `approve` reaches it: the PO's click is the only way to Plane.
-- `reject`: status `rejected`; nothing was sent.
+- `reject`: status `set_aside` (the stories' status since 0038, ADR-127; the sheet's action keeps its name
+  and its end: a sheet set aside is decided, and the bug's row offers a new one); nothing was sent.
 """
 
 from typing import Any, TypedDict
@@ -158,8 +159,8 @@ async def send_to_plane(state: SheetState, runtime: Context) -> SheetState:
 
 
 async def reject(state: SheetState, runtime: Context) -> SheetState:
-    await runtime.context.store.update_sheet(state["sheet_id"], status="rejected")
-    return {"status": "rejected"}
+    await runtime.context.store.update_sheet(state["sheet_id"], status="set_aside")
+    return {"status": "set_aside"}
 
 
 def build_graph() -> StateGraph[SheetState, BugsContext, SheetState, SheetState]:

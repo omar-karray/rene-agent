@@ -185,14 +185,15 @@ export const api = {
     request<StoryListItem[]>(status ? `/stories?status=${status}` : "/stories"),
   story: (storyId: number) => request<StoryView>(`/stories/${storyId}`),
   /** The PO's decision; `story` (the edits) comes with `approve` only. Approve is the only path to Plane. */
-  resumeStory: (storyId: number, action: StoryAction, story?: UserStory) =>
-    request<StoryOutcome>(`/stories/${storyId}/resume`, jsonBody("POST", story ? { action, story } : { action })),
+  /** The PO's answer at the review; `approve` may carry their last words and points (ADR-127: the PO's points). */
+  resumeStory: (storyId: number, action: StoryAction, edits: { story?: UserStory; points?: number } = {}) =>
+    request<StoryOutcome>(`/stories/${storyId}/resume`, jsonBody("POST", { action, ...edits })),
   /**
    * René's card on a story, applied by the PO (rev 2 layer 4b, ADR-114): `edit` saves the words and waits at the review
    * again, nothing sent; 409 when the story no longer waits. The delete is soft, `restore` undoes it.
    */
-  editStory: (storyId: number, story: UserStory) =>
-    request<StoryOutcome>(`/stories/${storyId}/resume`, jsonBody("POST", { action: "edit", story })),
+  editStory: (storyId: number, edits: { story?: UserStory; points?: number }) =>
+    request<StoryOutcome>(`/stories/${storyId}/resume`, jsonBody("POST", { action: "edit", ...edits })),
   deleteStory: (storyId: number) => request<StoryDeletion>(`/stories/${storyId}`, { method: "DELETE" }),
   restoreStory: (storyId: number) => request<StoryDeletion>(`/stories/${storyId}/restore`, { method: "POST" }),
   /** « Réessayer l'envoi »: the failed push of an approved story, from the node that failed; 409 when none to retry. */
@@ -286,7 +287,7 @@ export const api = {
     request<SheetOutcome>(`/bugs/sheets/${sheetId}/resume`, jsonBody("POST", sheet ? { action, sheet } : { action })),
   /** « Réessayer l'envoi »: the failed send of an approved sheet; 409 when none to retry. */
   retryBugSheetSend: (sheetId: number) => request<SheetOutcome>(`/bugs/sheets/${sheetId}/send`, { method: "POST" }),
-  /** « Supprimer »: a draft or rejected sheet only (a soft delete); « Annuler » brings it back. */
+  /** « Supprimer »: a draft or a set-aside (rejected) sheet only (a soft delete); « Annuler » brings it back. */
   deleteBugSheet: (sheetId: number) => request<SheetDeletion>(`/bugs/sheets/${sheetId}`, { method: "DELETE" }),
   restoreBugSheet: (sheetId: number) =>
     request<SheetDeletion>(`/bugs/sheets/${sheetId}/restore`, { method: "POST" }),

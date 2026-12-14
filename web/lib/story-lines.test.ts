@@ -70,9 +70,11 @@ test("René's cards on a story: their line, in French and English", () => {
   const edit = storyProposalOf({ ...EDIT, changed: ["title", "acceptance_criteria"] })!;
   assert.equal(proposedText(edit, STORY_LINES_FR), "En attente de votre décision : modifier la story US-21 (le titre, les critères).");
   assert.equal(proposedText(edit, STORY_LINES_EN), "Awaiting your decision: edit story US-21 (the title, the criteria).");
-  const reject = storyProposalOf({ kind: "reject", story_id: 21, request_id: 12, line: "…" })!;
-  assert.equal(proposedText(reject, STORY_LINES_FR), "En attente de votre décision : rejeter la story US-21.");
-  assert.equal(proposedText(reject, STORY_LINES_EN), "Awaiting your decision: reject story US-21.");
+  const aside = storyProposalOf({ kind: "set_aside", story_id: 21, request_id: 12, line: "…" })!;
+  assert.equal(proposedText(aside, STORY_LINES_FR), "En attente de votre décision : laisser la story US-21 de côté.");
+  assert.equal(proposedText(aside, STORY_LINES_EN), "Awaiting your decision: set story US-21 aside.");
+  // a card a thread kept from before migration 0038 said « reject »: it reads as setting aside
+  assert.equal(storyProposalOf({ kind: "reject", story_id: 21, request_id: 12, line: "…" })?.kind, "set_aside");
   const del = storyProposalOf({ kind: "delete", story_id: 21, request_id: 12, line: "…" })!;
   assert.equal(proposedText(del, STORY_LINES_FR), "En attente de votre décision : supprimer la story US-21.");
   assert.equal(proposedText(del, STORY_LINES_EN), "Awaiting your decision: delete story US-21.");
@@ -83,11 +85,11 @@ test("René's cards on a story: their line, in French and English", () => {
 test("the line once applied, and the send's summary, in French and English", () => {
   const edit = storyProposalOf(EDIT)!;
   const del = { ...edit, kind: "delete" } as StoryProposal;
-  const reject = { ...edit, kind: "reject" } as StoryProposal;
+  const aside = { ...edit, kind: "set_aside" } as StoryProposal;
   assert.equal(appliedText(edit, STORY_LINES_FR), "C'est fait : US-21 est modifiée ; elle attend toujours votre validation.");
   assert.equal(appliedText(edit, STORY_LINES_EN), "Done: US-21 is edited; it still awaits your approval.");
-  assert.equal(appliedText(reject, STORY_LINES_FR), "Story rejetée : rien n'a été envoyé dans Plane.");
-  assert.equal(appliedText(reject, STORY_LINES_EN), "Story rejected: nothing was sent to Plane.");
+  assert.equal(appliedText(aside, STORY_LINES_FR), "C'est fait : US-21 est mise de côté ; elle reste dans Stories, « De côté ».");
+  assert.equal(appliedText(aside, STORY_LINES_EN), "Done: US-21 is set aside; it stays in Stories, “Set aside”.");
   assert.equal(
     appliedText(del, STORY_LINES_FR),
     "C'est fait : la story US-21 est supprimée. Vous pouvez la remettre avec « Annuler ».",
@@ -105,11 +107,12 @@ test("where a card stands is read from the story now", () => {
   assert.equal(cardState(edit, now(AFTER)), "applied");
   assert.equal(cardState(edit, now({ ...BEFORE, title: "Autre titre" })), "stale"); // edited elsewhere meanwhile
   assert.equal(cardState(edit, now(BEFORE, { status: "pushed", waiting: false })), "stale");
-  const reject = { ...edit, kind: "reject" } as StoryProposal;
-  assert.equal(cardState(reject, now(BEFORE)), "waiting");
-  assert.equal(cardState(reject, now(BEFORE, { status: "rejected", waiting: false })), "applied");
+  const aside = { ...edit, kind: "set_aside" } as StoryProposal;
+  assert.equal(cardState(aside, now(BEFORE)), "waiting");
+  assert.equal(cardState(aside, now(BEFORE, { status: "set_aside", waiting: false })), "applied");
   const del = { ...edit, kind: "delete" } as StoryProposal;
-  assert.equal(cardState(del, now(BEFORE, { status: "rejected", waiting: false })), "waiting");
+  // a story set aside is kept and may still be deleted (the soft-delete rule: never one in Plane)
+  assert.equal(cardState(del, now(BEFORE, { status: "set_aside", waiting: false })), "waiting");
   assert.equal(cardState(del, now(BEFORE, { deleted_at: "2026-12-11T10:00:00Z" })), "applied");
   assert.equal(cardState(del, null), "applied");
   assert.equal(cardState(del, now(BEFORE, { status: "pushed", waiting: false })), "stale"); // never on a story in Plane

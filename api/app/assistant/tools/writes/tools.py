@@ -10,7 +10,7 @@ operation of `changes/ops/`, written through the one proposal path (`writes/prop
   (`graph/binding.py`, ADR-112 amended).
 - `SKILL_TOOLS`, the proposals a skill adds (its `tools` list, `skills/*/SKILL.md`), never bound outside one:
   merge, move and delete (requests and themes), a new theme, a need corrected, a bug's status, severity or
-  kind (« Organiser les demandes »); a need corrected (« Analyser les retours »); a story edited, rejected
+  kind (« Organiser les demandes »); a need corrected (« Analyser les retours »); a story edited, set aside
   or deleted (« Rédiger les stories », `writes/story_cards.py`, rev 2 layer 4b).
 
 Descriptions are French, short, and say when to use the tool; their examples are invented.

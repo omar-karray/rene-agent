@@ -18,15 +18,18 @@ from app.assistant.skills.model import EndEvent
 
 # Where a watched story stands: still to decide (`open`: waiting, being written, or approved with its send to
 # retry), or one of the three ends.
-Outcome = Literal["open", "pushed", "rejected", "deleted"]
+# `set_aside`: « Laisser de côté » (ADR-127, 0038; `rejected` before). Its end keeps the name the skill's
+# file declares (`ends_on`, SKILL.md): `story_rejected`, `bug_rejected`, renamed with that file (a prompt,
+# with its eval).
+Outcome = Literal["open", "pushed", "set_aside", "deleted"]
 END_OF: Mapping[Outcome, EndEvent] = {
     "pushed": "story_pushed",
-    "rejected": "story_rejected",
+    "set_aside": "story_rejected",
     "deleted": "story_deleted",
 }
 SHEET_END_OF: Mapping[Outcome, EndEvent] = {
     "pushed": "bug_pushed",
-    "rejected": "bug_rejected",
+    "set_aside": "bug_rejected",
     "deleted": "bug_deleted",
 }
 
@@ -41,13 +44,13 @@ class Decided(Protocol):
 
 def outcome_of(card: Decided | None) -> Outcome:
     """A watched story's or sheet's outcome from its card: None is one the PO deleted (it was watched, so it
-    existed); sent, rejected; anything else is still open."""
+    existed); sent, set aside; anything else is still open."""
     if card is None:
         return "deleted"
     if card.status == "pushed":
         return "pushed"
-    if card.status == "rejected":
-        return "rejected"
+    if card.status == "set_aside":
+        return "set_aside"
     return "open"
 
 

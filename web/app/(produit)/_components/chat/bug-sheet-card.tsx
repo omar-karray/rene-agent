@@ -125,7 +125,7 @@ export function BugSheetCard({ sheetId }: { sheetId: number }) {
   const deleted = Boolean(view.deleted_at);
   const busy = decide.isPending || retry.isPending || remove.isPending || restore.isPending;
   const pushFailed = status === "approved" && Boolean(view.push_error) && !deleted;
-  const deletable = (status === "draft" || status === "rejected") && !deleted;
+  const deletable = (status === "draft" || status === "set_aside") && !deleted;
   const line = lifeLine(w, request, view);
   const accounts = body.accounts.flatMap((key) => {
     const ref = parseKey(key);

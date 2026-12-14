@@ -35,6 +35,8 @@ export type MenuAction = {
   /** One line, two at most: what the choice does. */
   description: string;
   icon?: LucideIcon;
+  /** A choice that removes something (« Supprimer »): its title and icon in the destructive red. */
+  danger?: boolean;
   onSelect: () => void;
 };
 
@@ -53,8 +55,8 @@ export function ActionRow({
   className,
 }: {
   actions: readonly CardAction[];
-  /** The menu button's label (« More choices ») and its items; none or no items: no menu. */
-  menu?: { label: string; items: readonly MenuAction[] };
+  /** The menu button's label (« More choices », or « ··· » with `ariaLabel` saying it) and its items; none or no items: no menu. */
+  menu?: { label: string; ariaLabel?: string; items: readonly MenuAction[] };
   disabled?: boolean;
   className?: string;
 }) {
@@ -65,17 +67,29 @@ export function ActionRow({
           {a.label}
         </Button>
       ))}
-      {menu && menu.items.length > 0 && <ActionMenu label={menu.label} items={menu.items} disabled={disabled} />}
+      {menu && menu.items.length > 0 && (
+        <ActionMenu label={menu.label} ariaLabel={menu.ariaLabel} items={menu.items} disabled={disabled} />
+      )}
     </div>
   );
 }
 
 /** The menu button (outline XS with its chevron) and its described items: opens below, flips up when there is no room. */
-export function ActionMenu({ label, items, disabled = false }: { label: string; items: readonly MenuAction[]; disabled?: boolean }) {
+export function ActionMenu({
+  label,
+  ariaLabel,
+  items,
+  disabled = false,
+}: {
+  label: string;
+  ariaLabel?: string;
+  items: readonly MenuAction[];
+  disabled?: boolean;
+}) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild disabled={disabled}>
-        <Button type="button" size="xs" variant="outline" disabled={disabled}>
+        <Button type="button" size="xs" variant="outline" disabled={disabled} aria-label={ariaLabel}>
           {label}
           <ChevronDown aria-hidden data-icon="inline-end" />
         </Button>
@@ -93,7 +107,10 @@ export function ActionMenu({ label, items, disabled = false }: { label: string; 
 export function MenuActionItem({ item }: { item: MenuAction }) {
   const Icon = item.icon;
   return (
-    <DropdownMenuItem className="items-start" onSelect={item.onSelect}>
+    <DropdownMenuItem
+      className={cn("items-start", item.danger && "text-destructive focus:bg-destructive/10 focus:text-destructive [&_svg]:text-destructive")}
+      onSelect={item.onSelect}
+    >
       {Icon ? <Icon aria-hidden className="mt-0.5 size-4" /> : null}
       <span className="flex min-w-0 flex-col gap-0.5">
         <span className="font-medium">{item.label}</span>

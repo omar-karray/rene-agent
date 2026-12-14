@@ -160,7 +160,7 @@ class MemorySheetStore:
         }
         update |= {k: v for k, v in given.items() if v is not None}
         self.records[sheet_id] = record.model_copy(update=update)
-        if status in ("approved", "pushed", "rejected") and status != record.status:
+        if status in ("approved", "pushed", "set_aside") and status != record.status:
             data = {"plane_ref": plane_ref, "priority": priority} if status == "pushed" else {}
             self.events.append((status, sheet_id, data))
         if push_error is not None:
@@ -172,7 +172,7 @@ class MemorySheetStore:
 
     async def delete_sheet(self, sheet_id: int) -> bool:
         record = self.records.get(sheet_id)
-        if record is None or record.deleted_at is not None or record.status not in ("draft", "rejected"):
+        if record is None or record.deleted_at is not None or record.status not in ("draft", "set_aside"):
             return False
         self.records[sheet_id] = record.model_copy(update={"deleted_at": NOW})
         self.events.append(("deleted", sheet_id, {}))

@@ -24,7 +24,7 @@ NO_RUNS = LastRuns(
     bugs=0,
     prioritize=None,
     ranked=0,
-    stories={"draft": 0, "approved": 0, "pushed": 0, "rejected": 0},
+    stories={"draft": 0, "approved": 0, "pushed": 0, "set_aside": 0},
 )
 
 
@@ -157,7 +157,7 @@ def test_last_runs_are_passed_through_whole_never_windowed() -> None:
         update={
             "prioritize": RunStamp(run_id=46, finished_at=AT + timedelta(days=90)),
             "ranked": 20,
-            "stories": {"draft": 1, "approved": 0, "pushed": 1, "rejected": 0},
+            "stories": {"draft": 1, "approved": 0, "pushed": 1, "set_aside": 0},
         }
     )
 

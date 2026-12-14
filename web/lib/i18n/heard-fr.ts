@@ -7,7 +7,7 @@
 
 import type { ChangeOperation } from "../changes";
 import { alarmLine, bugHeardLine, isBugEvent } from "../bug-lines.ts";
-import { keyList, type Heard, type HeardWords } from "../heard.ts"; // with its extension: `node --test` loads it
+import { keyList, type EditedPart, type Heard, type HeardWords } from "../heard.ts"; // with its extension: `node --test` loads it
 import { BUG_FR } from "./bug-fr.ts";
 import { factsOfHeard, organiseLine, undoneLine } from "../organise-lines.ts";
 import { ORGANISE_FR } from "./organise-fr.ts";
@@ -45,6 +45,14 @@ const OPERATIONS: Record<ChangeOperation, string> = {
 };
 
 const keys = (h: Heard) => keyList(h.refs, "et");
+
+/** A story edit's parts, as the PO's line names them. */
+const PARTS: Record<EditedPart, string> = {
+  title: "le titre",
+  description: "la description",
+  criteria: "les critères",
+  points: "les points",
+};
 const change = (h: Heard) => (h.operation ? OPERATIONS[h.operation] : "modification");
 
 function line(h: Heard): string {
@@ -62,15 +70,23 @@ function line(h: Heard): string {
         ? `La proposition sur ${keys(h)} était périmée (l'analyse a changé entre-temps) : rien n'a été appliqué.`
         : `Entendu, je laisse tout en l'état : rien n'a changé (${keys(h)}).`;
     case "story.drafted":
-      return `La story ${story} est prête : elle attend votre validation.`;
-    case "story.rejected":
+      return h.again
+        ? `J'ai réécrit ${story} : elle attend votre validation.`
+        : `La story ${story} est prête : elle attend votre validation.`;
+    case "story.rejected": // an event from before migration 0038
       return `Story ${story} rejetée : rien n'a été envoyé dans Plane.`;
+    case "story.set_aside":
+      return `${story} est mise de côté : elle reste dans Stories, « De côté », et se reprend quand vous voulez.`;
+    case "story.taken_back":
+      return `${story} est reprise : elle attend votre validation.`;
     case "story.pushed":
       return `C'est envoyé : la story ${story} est dans Plane${h.planeRef ? `, ${h.planeRef}` : ""}.`;
     case "story.push_failed":
       return `L'envoi de ${story} dans Plane n'a pas abouti, mais rien n'est perdu : vous pouvez le relancer avec « Réessayer l'envoi ».`;
     case "story.edited":
-      return `C'est noté : la story ${story} est modifiée, elle attend votre validation.`;
+      return h.fields?.length
+        ? `Noté : vous avez changé ${keyList(h.fields.map((f) => PARTS[f]), "et")} de ${story}.`
+        : `C'est noté : la story ${story} est modifiée, elle attend votre validation.`;
     case "story.deleted":
       return `C'est fait : la story ${story} est supprimée. Vous pouvez la remettre avec « Annuler ».`;
     case "story.restored":

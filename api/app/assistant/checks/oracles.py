@@ -173,7 +173,7 @@ class StoryFact:
 
     id: int
     request_id: int
-    status: str  # draft | approved | pushed | rejected
+    status: str  # draft | approved | pushed | set_aside
 
 
 @dataclass(frozen=True)

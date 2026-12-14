@@ -66,7 +66,7 @@ class ToolResult:
     # before and after, the features that move): the chat's card shows it under the proposal (TV.1).
     preview: dict[str, Any] | None = None
     # Rev 2 layer 4b (L5): the line code writes under a story card, by its code (`writes/story.py`'s
-    # `StoryLine`: drafted, waiting, another), and a card René proposes on a story (edit, reject, delete,
+    # `StoryLine`: drafted, waiting, another), and a card René proposes on a story (edit, set aside, delete,
     # `writes/story_cards.py`), which the chat shows and the PO decides on with the story's own routes.
     story_line: dict[str, Any] | None = None
     story_proposal: dict[str, Any] | None = None

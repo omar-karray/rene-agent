@@ -46,9 +46,19 @@ def item(
     )
 
 
+LEGACY_REASONS = {"rejected": "set_aside"}  # a batch run kept before 0038 (ADR-127) skipped `rejected`
+
+
 def lines(*parts: Iterable[dict[str, Any]]) -> list[BatchItem]:
-    """The lines a graph state keeps as JSON (the selection's skips, then each pass's line)."""
-    return [BatchItem.model_validate(line) for part in parts for line in part]
+    """The lines a graph state or a run's stats keep as JSON (the selection's skips, then each pass's line);
+    a skip's reason of before 0038 read under its name of now."""
+    return [
+        BatchItem.model_validate({**line, "skip_reason": LEGACY_REASONS.get(reason, reason)})
+        if (reason := line.get("skip_reason")) is not None
+        else BatchItem.model_validate(line)
+        for part in parts
+        for line in part
+    ]
 
 
 def build_report(

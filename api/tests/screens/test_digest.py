@@ -27,7 +27,7 @@ EMPTY_RUNS = LastRuns(
     bugs=0,
     prioritize=None,
     ranked=0,
-    stories={"draft": 0, "approved": 0, "pushed": 0, "rejected": 0},
+    stories={"draft": 0, "approved": 0, "pushed": 0, "set_aside": 0},
 )
 
 

@@ -56,7 +56,7 @@ def story(story_id: int, request: int, status: Status, plane_issue_id: str | Non
 
 class FakeStories:
     def __init__(self) -> None:
-        self.rows = [story(3, 1, "draft"), story(2, 3, "rejected"), story(1, 1, "pushed", "w-31")]
+        self.rows = [story(3, 1, "draft"), story(2, 3, "set_aside"), story(1, 1, "pushed", "w-31")]
 
     async def list_stories(
         self, status: Status | None = None, request_id: int | None = None
@@ -216,7 +216,7 @@ def test_without_plane_a_pushed_story_keeps_its_id_and_the_page_still_answers(pl
 
 
 def test_a_request_with_no_pushed_story_never_waits_on_plane(plane: Plane) -> None:
-    assert [s["status"] for s in get("/requests/3")["stories"]] == ["rejected"]
+    assert [s["status"] for s in get("/requests/3")["stories"]] == ["set_aside"]
     assert plane.reads == 0
 
 

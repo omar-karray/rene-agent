@@ -11,8 +11,8 @@ A send that fails at Plane is not an error of the invocation: the sheet stays `a
 it stopped at; only a thread past `approve` waits there, so the PO's decision stays the only way to Plane
 (hard rule 4). One decision or retry at a time per sheet, per process.
 
-A soft delete (`delete_sheet`) marks a draft or a rejected sheet, never one approved or sent (`NotDeletable`);
-its thread stays parked and `resume_sheet` refuses it. `restore_sheet` is its undo.
+A soft delete (`delete_sheet`) marks a draft or a set-aside (rejected) sheet, never one approved or sent
+(`NotDeletable`); its thread stays parked and `resume_sheet` refuses it. `restore_sheet` is its undo.
 """
 
 import asyncio
@@ -221,9 +221,9 @@ def outcome_of(record: SheetRecord, waiting: bool) -> SheetOutcome:
 
 async def current_sheet(context: BugsContext, request_id: int) -> SheetOutcome | None:
     """The request's live sheet that holds it: one waiting for the PO, approved, or sent; None otherwise (no
-    sheet, or only rejected ones)."""
+    sheet, or only ones the PO rejected, set aside since 0038)."""
     for row in await context.store.sheets_of(request_id):  # newest first
-        if row.status == "rejected":
+        if row.status == "set_aside":
             continue
         record, waiting = await waiting_sheet(context, row.id)
         if row.status != "draft" or waiting:

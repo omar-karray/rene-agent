@@ -64,7 +64,7 @@ test("a story's tag: waiting on the PO warns, sent is firm, a draft or a rejecti
   assert.equal(STORY_TONE.pushed, "neutral");
   assert.equal(STORY_TONE.approved, "neutral");
   assert.equal(STORY_TONE.draft, "muted");
-  assert.equal(STORY_TONE.rejected, "muted");
+  assert.equal(STORY_TONE.set_aside, "muted");
 });
 
 test("the theme's meta line keeps its rise only: the rest is said again below", () => {

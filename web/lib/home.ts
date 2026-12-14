@@ -46,7 +46,7 @@ export type BugNews = {
 /** The database's real clock: shown as is, never compared with the demo clock. */
 export type RunStamp = { run_id: number; finished_at: string };
 
-export const STORY_STATUSES = ["pushed", "approved", "draft", "rejected"] as const;
+export const STORY_STATUSES = ["pushed", "approved", "draft", "set_aside"] as const;
 export type StoryCountStatus = (typeof STORY_STATUSES)[number];
 
 /** The last runs' totals: not windowed. */

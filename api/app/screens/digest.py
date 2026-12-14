@@ -167,7 +167,7 @@ def _sections(news: News, tz: ZoneInfo) -> list[_Section]:
     stories = (
         f"User stories : {_plural(s['pushed'], 'envoyée', 'envoyées')} dans Plane, "
         f"{_plural(s['approved'], 'validée', 'validées')}, {s['draft']} en relecture, "
-        f"{_plural(s['rejected'], 'rejetée', 'rejetées')}."
+        f"{s['set_aside']} de côté."
     )
     return [
         _Section("Retours clients", feedback, ""),

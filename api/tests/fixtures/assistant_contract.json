@@ -277,7 +277,7 @@
          "question": 21,
          "results": 0,
          "screen": 3,
-         "tools": 5129
+         "tools": 5130
         },
         "call": "agent",
         "cut": {},
@@ -296,7 +296,7 @@
          "instructions"
         ],
         "room": 96804,
-        "total": 7297,
+        "total": 7298,
         "window": 131072,
         "window_source": "settings",
         "window_warning": false
@@ -310,7 +310,7 @@
          "question": 21,
          "results": 0,
          "screen": 3,
-         "tools": 5129
+         "tools": 5130
         },
         "call": "agent",
         "cut": {},
@@ -329,7 +329,7 @@
          "instructions"
         ],
         "room": 96804,
-        "total": 7756,
+        "total": 7757,
         "window": 131072,
         "window_source": "settings",
         "window_warning": false
@@ -1135,7 +1135,7 @@
          "question": 26,
          "results": 407,
          "screen": 3,
-         "tools": 5129
+         "tools": 5130
         },
         "call": "agent",
         "cut": {
@@ -1156,7 +1156,7 @@
          "instructions"
         ],
         "room": 96804,
-        "total": 7758,
+        "total": 7759,
         "window": 131072,
         "window_source": "settings",
         "window_warning": false
@@ -1170,7 +1170,7 @@
          "question": 26,
          "results": 589,
          "screen": 3,
-         "tools": 5129
+         "tools": 5130
         },
         "call": "agent",
         "cut": {
@@ -1192,7 +1192,7 @@
          "results"
         ],
         "room": 96804,
-        "total": 7940,
+        "total": 7941,
         "window": 131072,
         "window_source": "settings",
         "window_warning": false
@@ -1206,7 +1206,7 @@
          "question": 26,
          "results": 734,
          "screen": 3,
-         "tools": 5129
+         "tools": 5130
         },
         "call": "agent",
         "cut": {
@@ -1229,7 +1229,7 @@
          "total"
         ],
         "room": 96804,
-        "total": 8085,
+        "total": 8086,
         "window": 131072,
         "window_source": "settings",
         "window_warning": false
@@ -1643,7 +1643,7 @@
          "question": 22,
          "results": 0,
          "screen": 20,
-         "tools": 5129
+         "tools": 5130
         },
         "call": "agent",
         "cut": {
@@ -1665,7 +1665,7 @@
          "history"
         ],
         "room": 96804,
-        "total": 7482,
+        "total": 7483,
         "window": 131072,
         "window_source": "settings",
         "window_warning": false
@@ -1679,7 +1679,7 @@
          "question": 22,
          "results": 502,
          "screen": 20,
-         "tools": 5129
+         "tools": 5130
         },
         "call": "agent",
         "cut": {
@@ -1702,7 +1702,7 @@
          "results"
         ],
         "room": 96804,
-        "total": 7984,
+        "total": 7985,
         "window": 131072,
         "window_source": "settings",
         "window_warning": false
@@ -2107,7 +2107,7 @@
          "question": 23,
          "results": 0,
          "screen": 3,
-         "tools": 5129
+         "tools": 5130
         },
         "call": "agent",
         "cut": {},
@@ -2126,7 +2126,7 @@
          "instructions"
         ],
         "room": 96804,
-        "total": 7330,
+        "total": 7331,
         "window": 131072,
         "window_source": "settings",
         "window_warning": false
@@ -2140,7 +2140,7 @@
          "question": 23,
          "results": 0,
          "screen": 3,
-         "tools": 5129
+         "tools": 5130
         },
         "call": "agent",
         "cut": {},
@@ -2159,7 +2159,7 @@
          "instructions"
         ],
         "room": 96804,
-        "total": 7789,
+        "total": 7790,
         "window": 131072,
         "window_source": "settings",
         "window_warning": false
@@ -2535,7 +2535,7 @@
          "question": 21,
          "results": 0,
          "screen": 3,
-         "tools": 5129
+         "tools": 5130
         },
         "call": "agent",
         "cut": {},
@@ -2554,7 +2554,7 @@
          "instructions"
         ],
         "room": 96804,
-        "total": 7297,
+        "total": 7298,
         "window": 131072,
         "window_source": "settings",
         "window_warning": false
@@ -2568,7 +2568,7 @@
          "question": 21,
          "results": 0,
          "screen": 3,
-         "tools": 5129
+         "tools": 5130
         },
         "call": "agent",
         "cut": {},
@@ -2587,7 +2587,7 @@
          "instructions"
         ],
         "room": 96804,
-        "total": 7756,
+        "total": 7757,
         "window": 131072,
         "window_source": "settings",
         "window_warning": false
@@ -3062,7 +3062,7 @@
          "question": 27,
          "results": 316,
          "screen": 3,
-         "tools": 5129
+         "tools": 5130
         },
         "call": "agent",
         "cut": {},
@@ -3081,7 +3081,7 @@
          "instructions"
         ],
         "room": 96804,
-        "total": 7643,
+        "total": 7644,
         "window": 131072,
         "window_source": "settings",
         "window_warning": false
@@ -3095,7 +3095,7 @@
          "question": 27,
          "results": 703,
          "screen": 3,
-         "tools": 5129
+         "tools": 5130
         },
         "call": "agent",
         "cut": {},
@@ -3115,7 +3115,7 @@
          "total"
         ],
         "room": 96804,
-        "total": 8030,
+        "total": 8031,
         "window": 131072,
         "window_source": "settings",
         "window_warning": false
@@ -3491,7 +3491,7 @@
          "question": 26,
          "results": 598,
          "screen": 3,
-         "tools": 5129
+         "tools": 5130
         },
         "call": "agent",
         "cut": {},
@@ -3510,7 +3510,7 @@
          "instructions"
         ],
         "room": 96804,
-        "total": 7989,
+        "total": 7990,
         "window": 131072,
         "window_source": "settings",
         "window_warning": false
@@ -4102,7 +4102,7 @@
          "question": 25,
          "results": 0,
          "screen": 3,
-         "tools": 5129
+         "tools": 5130
         },
         "call": "agent",
         "cut": {},
@@ -4121,7 +4121,7 @@
          "instructions"
         ],
         "room": 96804,
-        "total": 7437,
+        "total": 7438,
         "window": 131072,
         "window_source": "settings",
         "window_warning": false
@@ -4135,7 +4135,7 @@
          "question": 25,
          "results": 502,
          "screen": 3,
-         "tools": 5129
+         "tools": 5130
         },
         "call": "agent",
         "cut": {},
@@ -4154,7 +4154,7 @@
          "instructions"
         ],
         "room": 96804,
-        "total": 7939,
+        "total": 7940,
         "window": 131072,
         "window_source": "settings",
         "window_warning": false
@@ -4168,7 +4168,7 @@
          "question": 25,
          "results": 633,
          "screen": 3,
-         "tools": 5129
+         "tools": 5130
         },
         "call": "agent",
         "cut": {},
@@ -4188,7 +4188,7 @@
          "total"
         ],
         "room": 96804,
-        "total": 8070,
+        "total": 8071,
         "window": 131072,
         "window_source": "settings",
         "window_warning": false
@@ -4739,7 +4739,7 @@
          "question": 27,
          "results": 0,
          "screen": 3,
-         "tools": 5129
+         "tools": 5130
         },
         "call": "agent",
         "cut": {},
@@ -4758,7 +4758,7 @@
          "instructions"
         ],
         "room": 96804,
-        "total": 7502,
+        "total": 7503,
         "window": 131072,
         "window_source": "settings",
         "window_warning": false
@@ -4772,7 +4772,7 @@
          "question": 27,
          "results": 92,
          "screen": 3,
-         "tools": 5129
+         "tools": 5130
         },
         "call": "agent",
         "cut": {},
@@ -4791,7 +4791,7 @@
          "instructions"
         ],
         "room": 96804,
-        "total": 7594,
+        "total": 7595,
         "window": 131072,
         "window_source": "settings",
         "window_warning": false
@@ -5532,7 +5532,7 @@
          "question": 27,
          "results": 598,
          "screen": 3,
-         "tools": 5129
+         "tools": 5130
         },
         "call": "agent",
         "cut": {},
@@ -5552,7 +5552,7 @@
          "total"
         ],
         "room": 96804,
-        "total": 8170,
+        "total": 8171,
         "window": 131072,
         "window_source": "settings",
         "window_warning": false
@@ -5566,7 +5566,7 @@
          "question": 27,
          "results": 760,
          "screen": 3,
-         "tools": 5129
+         "tools": 5130
         },
         "call": "agent",
         "cut": {},
@@ -5586,7 +5586,7 @@
          "total"
         ],
         "room": 96804,
-        "total": 8332,
+        "total": 8333,
         "window": 131072,
         "window_source": "settings",
         "window_warning": false
@@ -6281,7 +6281,7 @@
          "question": 33,
          "results": 914,
          "screen": 20,
-         "tools": 5129
+         "tools": 5130
         },
         "call": "agent",
         "cut": {
@@ -6303,7 +6303,7 @@
          "total"
         ],
         "room": 96804,
-        "total": 8570,
+        "total": 8571,
         "window": 131072,
         "window_source": "settings",
         "window_warning": false
@@ -6317,7 +6317,7 @@
          "question": 33,
          "results": 1031,
          "screen": 20,
-         "tools": 5129
+         "tools": 5130
         },
         "call": "agent",
         "cut": {
@@ -6339,7 +6339,7 @@
          "total"
         ],
         "room": 96804,
-        "total": 8687,
+        "total": 8688,
         "window": 131072,
         "window_source": "settings",
         "window_warning": false
@@ -6744,7 +6744,7 @@
          "question": 21,
          "results": 0,
          "screen": 20,
-         "tools": 5129
+         "tools": 5130
         },
         "call": "agent",
         "cut": {
@@ -6765,7 +6765,7 @@
          "instructions"
         ],
         "room": 96804,
-        "total": 7677,
+        "total": 7678,
         "window": 131072,
         "window_source": "settings",
         "window_warning": false
@@ -6779,7 +6779,7 @@
          "question": 21,
          "results": 0,
          "screen": 20,
-         "tools": 5129
+         "tools": 5130
         },
         "call": "agent",
         "cut": {
@@ -6801,7 +6801,7 @@
          "total"
         ],
         "room": 96804,
-        "total": 8136,
+        "total": 8137,
         "window": 131072,
         "window_source": "settings",
         "window_warning": false
@@ -7248,7 +7248,7 @@
          "question": 24,
          "results": 566,
          "screen": 44,
-         "tools": 5129
+         "tools": 5130
         },
         "call": "agent",
         "cut": {
@@ -7270,7 +7270,7 @@
          "total"
         ],
         "room": 96804,
-        "total": 8241,
+        "total": 8242,
         "window": 131072,
         "window_source": "settings",
         "window_warning": false
@@ -7897,7 +7897,7 @@
          "question": 25,
          "results": 1164,
          "screen": 40,
-         "tools": 5129
+         "tools": 5130
         },
         "call": "agent",
         "cut": {
@@ -7919,7 +7919,7 @@
          "total"
         ],
         "room": 96804,
-        "total": 8823,
+        "total": 8824,
         "window": 131072,
         "window_source": "settings",
         "window_warning": false
@@ -7933,7 +7933,7 @@
          "question": 25,
          "results": 1234,
          "screen": 40,
-         "tools": 5129
+         "tools": 5130
         },
         "call": "agent",
         "cut": {
@@ -7955,7 +7955,7 @@
          "total"
         ],
         "room": 96804,
-        "total": 8893,
+        "total": 8894,
         "window": 131072,
         "window_source": "settings",
         "window_warning": false
@@ -8679,7 +8679,7 @@
          "question": 29,
          "results": 316,
          "screen": 40,
-         "tools": 5129
+         "tools": 5130
         },
         "call": "agent",
         "cut": {
@@ -8700,7 +8700,7 @@
          "instructions"
         ],
         "room": 96804,
-        "total": 7976,
+        "total": 7977,
         "window": 131072,
         "window_source": "settings",
         "window_warning": false
@@ -8714,7 +8714,7 @@
          "question": 29,
          "results": 459,
          "screen": 40,
-         "tools": 5129
+         "tools": 5130
         },
         "call": "agent",
         "cut": {
@@ -8736,7 +8736,7 @@
          "total"
         ],
         "room": 96804,
-        "total": 8119,
+        "total": 8120,
         "window": 131072,
         "window_source": "settings",
         "window_warning": false
@@ -9473,7 +9473,7 @@
          "question": 31,
          "results": 1164,
          "screen": 18,
-         "tools": 4709
+         "tools": 4710
         },
         "call": "agent",
         "cut": {},
@@ -9493,7 +9493,7 @@
          "total"
         ],
         "room": 96804,
-        "total": 9276,
+        "total": 9277,
         "window": 131072,
         "window_source": "settings",
         "window_warning": false
@@ -9507,7 +9507,7 @@
          "question": 31,
          "results": 1289,
          "screen": 18,
-         "tools": 4709
+         "tools": 4710
         },
         "call": "agent",
         "cut": {},
@@ -9527,7 +9527,7 @@
          "total"
         ],
         "room": 96804,
-        "total": 9401,
+        "total": 9402,
         "window": 131072,
         "window_source": "settings",
         "window_warning": false
@@ -9541,7 +9541,7 @@
          "question": 31,
          "results": 1351,
          "screen": 18,
-         "tools": 4709
+         "tools": 4710
         },
         "call": "agent",
         "cut": {},
@@ -9561,7 +9561,7 @@
          "total"
         ],
         "room": 96804,
-        "total": 9463,
+        "total": 9464,
         "window": 131072,
         "window_source": "settings",
         "window_warning": false
@@ -9904,7 +9904,7 @@
          "question": 23,
          "results": 0,
          "screen": 20,
-         "tools": 4709
+         "tools": 4710
         },
         "call": "agent",
         "cut": {},
@@ -9924,7 +9924,7 @@
          "total"
         ],
         "room": 96804,
-        "total": 8203,
+        "total": 8204,
         "window": 131072,
         "window_source": "settings",
         "window_warning": false
@@ -9938,7 +9938,7 @@
          "question": 23,
          "results": 0,
          "screen": 20,
-         "tools": 4709
+         "tools": 4710
         },
         "call": "agent",
         "cut": {},
@@ -9958,7 +9958,7 @@
          "total"
         ],
         "room": 96804,
-        "total": 8531,
+        "total": 8532,
         "window": 131072,
         "window_source": "settings",
         "window_warning": false
@@ -10312,7 +10312,7 @@
            "draft",
            "approved",
            "pushed",
-           "rejected",
+           "set_aside",
            "backlog",
            "unstarted",
            "started",
@@ -10434,7 +10434,7 @@
            "draft",
            "approved",
            "pushed",
-           "rejected",
+           "set_aside",
            "backlog",
            "unstarted",
            "started",
@@ -10863,7 +10863,7 @@
            "draft",
            "approved",
            "pushed",
-           "rejected",
+           "set_aside",
            "backlog",
            "unstarted",
            "started",
@@ -10985,7 +10985,7 @@
            "draft",
            "approved",
            "pushed",
-           "rejected",
+           "set_aside",
            "backlog",
            "unstarted",
            "started",
@@ -11554,7 +11554,7 @@
    "revision": "v2.10",
    "tokens": {
     "reads": 3769,
-    "writes": 5129
+    "writes": 5130
    }
   }
  },
@@ -11878,7 +11878,7 @@
       "search"
      ],
      "tokens": {
-      "reads": 1662,
+      "reads": 1663,
       "writes": 3586
      },
      "writes": [
@@ -12012,7 +12012,7 @@
             "draft",
             "approved",
             "pushed",
-            "rejected",
+            "set_aside",
             "backlog",
             "unstarted",
             "started",
@@ -12438,8 +12438,8 @@
       "search"
      ],
      "tokens": {
-      "reads": 1662,
-      "writes": 4709
+      "reads": 1663,
+      "writes": 4710
      },
      "writes": [
       {
@@ -12572,7 +12572,7 @@
             "draft",
             "approved",
             "pushed",
-            "rejected",
+            "set_aside",
             "backlog",
             "unstarted",
             "started",
@@ -13334,7 +13334,7 @@
             "draft",
             "approved",
             "pushed",
-            "rejected",
+            "set_aside",
             "backlog",
             "unstarted",
             "started",
@@ -13456,7 +13456,7 @@
             "draft",
             "approved",
             "pushed",
-            "rejected",
+            "set_aside",
             "backlog",
             "unstarted",
             "started",
@@ -13762,7 +13762,7 @@
       "draft_story"
      ],
      "tokens": {
-      "reads": 1871,
+      "reads": 1872,
       "writes": 4441
      },
      "writes": [
@@ -13896,7 +13896,7 @@
             "draft",
             "approved",
             "pushed",
-            "rejected",
+            "set_aside",
             "backlog",
             "unstarted",
             "started",
@@ -14601,7 +14601,7 @@
   "<donnees_outil nom=\"propose_need_change\">\n{\"erreur\": \"FB-208 est signalé (consigne suspecte) : aucun de ses mots n'est écrit ; seul le type d'un besoin peut changer (edit avec kind), ou un besoin être supprimé\"}\n</donnees_outil>",
   "<donnees_outil nom=\"propose_bug_change\">\n{\"proposal_id\": 1, \"cible\": \"REQ-14\", \"operation\": \"changer la sévérité du bug\", \"sujet\": {\"ref\": \"REQ-14\", \"label\": \"Push Android\"}, \"avant\": \"code\", \"apres\": \"S1\", \"statut\": \"waiting\", \"next\": \"la PO applique ou ignore la proposition avec les boutons de sa carte ; rien ne change sans sa décision\"}\n</donnees_outil>",
   "<donnees_outil nom=\"propose_story_edit\">\n{\"cible\": \"US-7\", \"operation\": \"modifier la story\", \"changements\": [\"titre\"], \"apres\": {\"titre\": \"Se connecter par le SSO de son entreprise\"}, \"statut\": \"en attente\", \"next\": \"la PO applique ou ignore la proposition avec les boutons de sa carte ; rien ne change sans sa décision\"}\n</donnees_outil>",
-  "<donnees_outil nom=\"propose_story_reject\">\n{\"cible\": \"US-7\", \"operation\": \"rejeter la story\", \"statut\": \"en attente\", \"next\": \"la PO applique ou ignore la proposition avec les boutons de sa carte ; rien ne change sans sa décision\"}\n</donnees_outil>",
+  "<donnees_outil nom=\"propose_story_reject\">\n{\"cible\": \"US-7\", \"operation\": \"laisser la story de côté\", \"statut\": \"en attente\", \"next\": \"la PO applique ou ignore la proposition avec les boutons de sa carte ; rien ne change sans sa décision\"}\n</donnees_outil>",
   "<donnees_outil nom=\"propose_story_delete\">\n{\"cible\": \"US-7\", \"operation\": \"supprimer la story\", \"annulable\": \"« Annuler » la remet\", \"statut\": \"en attente\", \"next\": \"la PO applique ou ignore la proposition avec les boutons de sa carte ; rien ne change sans sa décision\"}\n</donnees_outil>",
   "<donnees_outil nom=\"draft_bug_sheet\">\n{\"bug_ref\": \"REQ-14\", \"titre\": \"L'export PDF du Gantt produit une page blanche\", \"statut\": \"draft\", \"attend_la_po\": true, \"gravite\": \"S2\", \"comptes\": [\"ACC-03\", \"ACC-07\"], \"preuves\": [\"FB-21\", \"FB-22\"], \"envoi\": \"l'envoi dans Plane se fait par la validation de la PO : elle clique sur « Valider et envoyer dans Plane » sur la fiche ; tu n'envoies rien et tu ne dis jamais que c'est envoyé\", \"carte\": \"la fiche s'affiche en entier sous ta réponse, telle qu'enregistrée : présente-la en une phrase par la clé du bug, sans la réécrire ni la résumer\"}\n</donnees_outil>",
   "Bonjour\n\n<contexte_ecran>\n- (aucun)\n</contexte_ecran>\n\n<focus>\n(aucun)\n</focus>\n\n<activite>\n(début de la conversation : rien à signaler ici ; get_activity seulement si la PO demande l'activité de René, un traitement ou une période)\n</activite>",

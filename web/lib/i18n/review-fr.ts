@@ -34,7 +34,7 @@ export const REVIEW_FR = {
   },
   views: {
     label: "Vues",
-    names: { forYou: "Pour vous", sent: "Envoyées", rejected: "Rejetées", all: "Toutes" } satisfies Record<ListView, string>,
+    names: { forYou: "Pour vous", sent: "Envoyées", set_aside: "De côté", all: "Toutes" } satisfies Record<ListView, string>,
     count: (view: string, n: number) => `${view} : ${n}`,
   },
   groups: {
@@ -46,7 +46,7 @@ export const REVIEW_FR = {
     waiting: "À valider",
     resend: "À renvoyer",
     sent: "Envoyées dans Plane",
-    rejected: "Rejetées",
+    set_aside: "De côté",
   } satisfies Record<BoardColumn, string>,
   search: {
     label: "Rechercher",
@@ -73,7 +73,7 @@ export const REVIEW_FR = {
     sent: "Envoyée",
     fixed: "Corrigé dans Plane",
     reopened: "Réouvert",
-    rejected: "Rejetée",
+    set_aside: "De côté",
   } satisfies Record<ReviewState, string>,
   row: {
     bug: "Bug",
@@ -99,7 +99,7 @@ export const REVIEW_FR = {
     forYou: "Aucune story n'attend votre validation.",
     seeAll: "Voir toutes les stories",
     sent: "Aucune story envoyée dans Plane pour l'instant.",
-    rejected: "Aucune story rejetée.",
+    set_aside: "Aucune story laissée de côté.",
     filtered: "Aucune story ne répond à ces filtres.",
   },
   error: {
@@ -162,12 +162,12 @@ export const REVIEW_FR = {
     editedNote: (n: number) => `${plural(n, "champ modifié", "champs modifiés")} : ${n > 1 ? "ils partiront" : "il partira"} avec la validation.`,
     hints: {
       regenerate: `${BRAND.name} la rédige à nouveau à partir des mêmes retours ; rien ne part d'ici là.`,
-      reject: "Écarter la story : rien ne part dans Plane.",
-      delete: "Retirer la story de la liste : « Annuler » la rétablit.",
+      setAside: "Elle reste dans Stories, « De côté » : reprenez-la quand vous voulez.",
+      delete: "Annulable depuis le fil ou Stories.",
     },
     delete: "Supprimer",
     deleting: "Suppression…",
-    rejectedLine: "Une story rejetée peut être supprimée de la liste.",
+    setAsideLine: "De côté : reprenez-la quand vous voulez, ou supprimez-la.",
     bugRejectedLine: "Une fiche rejetée peut être supprimée de la liste.",
     pushFailedLine: "Validée, mais l'envoi dans Plane a échoué. Rien n'a été créé en double.",
     editedCritique: "Critiquée avant vos modifications : le verdict porte sur le texte rédigé par l'agent.",

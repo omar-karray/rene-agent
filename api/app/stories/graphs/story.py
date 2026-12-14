@@ -2,10 +2,12 @@
 Plane. Wiring only; v1's shape and step names kept (ADR-038, ADR-044, ADR-053).
 
   START ─ load_request ─ draft ─ invest_critic ─┬─ estimate ─ review ⏸ ─┬─ approve ─ push_to_plane ─ export
-                           ▲          ▲         │                       ├─ reject ─ END
+                           ▲          ▲         │                       │
                            │          └ revise ─┘ (≤ 2, then estimate)   │
                            └─────────────────────────────────────────────┘ regenerate
                                                    review ⏸ ─ edit ─ apply_edit ─ review ⏸   (rev 2)
+                                                   review ⏸ ─ set_aside ─ review ⏸          (ADR-127)
+                                                   review ⏸ ─ take_back ─ review ⏸
 
 - `load_request`: the draft's input (`basis.select.story_input`): `NotAStory` for a bug request (D4).
 - `draft`, `revise` (S1's drafter), `invest_critic` (reads the needs behind the story, D9), `estimate`: as v1;
@@ -22,7 +24,15 @@ Plane. Wiring only; v1's shape and step names kept (ADR-038, ADR-044, ADR-053).
   raises, leaving the thread pending at this node; `runner.retry_push` re-invokes the same thread
   (`ainvoke(None, config)`), which LangGraph resumes from the failed node. Only a thread that passed `approve`
   can reach it, so rule 4 holds. This semantics is proved by an offline test before any UI builds on it.
-- `export`: best effort. `reject`: status `rejected`, `story.rejected` staged.
+- `export`: best effort.
+- `set_aside` (ADR-127, « Laisser de côté », was `reject`): status `set_aside`, `story.set_aside` staged, and
+  back to `review`: the story is kept and stays editable (`edit`), and `take_back` (« Reprendre ») puts it
+  back to `draft`, waiting for the PO, with `story.taken_back` staged. Which action a story may take in which
+  status is the runner's rule (`runner.ACTIONS`): set aside, it is never approved or regenerated before it is
+  taken back. A thread that ended at the old `reject` node is reopened at `review` by the runner
+  (`runner.reopen`).
+- The PO's points (ADR-127): `edit` and `approve` may carry them; they are saved on the row (`points`) and
+  in the state, beside René's estimate, and the work item says them (`delivery.render.points_line`).
 
 The PO's review sees what code will send: the same function (`delivery.plane.plane_payload`) builds the
 preview (`runner.plane_preview`) and the push, from the thread's input (the cited needs' statements, the
@@ -67,6 +77,7 @@ class StoryState(TypedDict, total=False):
     revise_failure: str | None
     estimate: dict[str, Any] | None  # Estimate, as JSON; None: see estimate_failure
     estimate_failure: str | None
+    points: int | None  # the PO's points (ADR-127); None: René's estimate stands
     decision: dict[str, Any]  # ReviewDecision, as JSON
     status: Status
     plane_issue_id: str
@@ -85,6 +96,7 @@ FRESH: StoryState = {
     "revise_failure": None,
     "estimate": None,
     "estimate_failure": None,
+    "points": None,
 }
 # What a critique, a revision or an estimate may fail with without stopping the graph: the row keeps why
 # (`StepFailure`) and the story still reaches the PO, without that aid. The draft was saved before: failing
@@ -184,6 +196,7 @@ async def draft(state: StoryState, runtime: Context) -> StoryState:
             drafted_run_id=ctx.run_id,
             status="draft",
             clear_assessment=True,
+            redrafted=True,
         )
     else:
         story_id = await ctx.store.create_story(
@@ -209,9 +222,9 @@ async def draft(state: StoryState, runtime: Context) -> StoryState:
 
 
 async def sibling_titles(state: StoryState, runtime: Context) -> list[str]:
-    """The titles of the request's other stories the PO has not rejected, newest first."""
+    """The titles of the request's other stories the PO has not set aside, newest first."""
     rows = await runtime.context.store.list_stories(request_id=state["request_id"])
-    return [row.title for row in rows if row.id != state["story_id"] and row.status != "rejected"]
+    return [row.title for row in rows if row.id != state["story_id"] and row.status != "set_aside"]
 
 
 async def invest_critic(state: StoryState, runtime: Context) -> StoryState:
@@ -298,7 +311,13 @@ async def review(state: StoryState) -> StoryState:
     return {"decision": ReviewDecision.model_validate(answer).model_dump(mode="json")}
 
 
-AFTER_REVIEW = {"approve": "approve", "reject": "reject", "regenerate": "draft", "edit": "apply_edit"}
+AFTER_REVIEW = {
+    "approve": "approve",
+    "set_aside": "set_aside",
+    "take_back": "take_back",
+    "regenerate": "draft",
+    "edit": "apply_edit",
+}
 
 
 def after_review(state: StoryState) -> str:
@@ -309,24 +328,29 @@ CODE_FIELDS = ("evidence_ids", "evidence_needs", "problem", "module")  # set by 
 
 
 class Edited(TypedDict, total=False):
-    """What the PO's words change in the state and on the row: the story, and the stale aids if any."""
+    """What the PO's words change in the state and on the row: the story, the stale aids if any, and the
+    PO's points when they set them."""
 
     story: UserStory
     verdict: InvestVerdict | None
     estimate: Estimate | None
+    points: int | None
 
 
 def with_pos_words(state: StoryState) -> tuple[StoryState, Edited]:
     """The PO's words, code's evidence: the citations, the problem and the module stay as code set them.
     When the text differs from the reviewed one, the verdict and the estimate are marked `stale` (they
-    describe another text); the points stay. Returns the state's update and what the row saves."""
+    describe another text); the points stay unless the PO set theirs (ADR-127), René's estimate kept beside
+    them. Returns the state's update and what the row saves."""
     reviewed = UserStory.model_validate(state["story"])
     decision = ReviewDecision.model_validate(state["decision"])
     story = reviewed
     if decision.story is not None:
         story = decision.story.model_copy(update={name: getattr(reviewed, name) for name in CODE_FIELDS})
     update: StoryState = {"story": story.model_dump(mode="json")}
-    saved: Edited = {"story": story, "verdict": None, "estimate": None}
+    saved: Edited = {"story": story, "verdict": None, "estimate": None, "points": decision.points}
+    if decision.points is not None:
+        update["points"] = decision.points
     if story != reviewed:
         if (verdict := verdict_of(state)) is not None:
             stale_verdict = verdict.model_copy(update={"stale": True})
@@ -343,7 +367,11 @@ async def apply_edit(state: StoryState, runtime: Context) -> StoryState:
     """The PO's edit at the review (`edit`): saved on the row and in the thread, then back to the review."""
     update, saved = with_pos_words(state)
     await runtime.context.store.edit_story(
-        state["story_id"], saved["story"], invest=saved["verdict"], estimate=saved["estimate"]
+        state["story_id"],
+        saved["story"],
+        invest=saved["verdict"],
+        estimate=saved["estimate"],
+        points=saved["points"],
     )
     return update
 
@@ -357,6 +385,7 @@ async def approve(state: StoryState, runtime: Context) -> StoryState:
         status="approved",
         invest=saved["verdict"],
         estimate=saved["estimate"],
+        points=saved["points"],
     )
     return {**update, "status": "approved"}
 
@@ -377,6 +406,7 @@ async def push_to_plane(state: StoryState, runtime: Context) -> StoryState:
         parent=story_input.backlog,
         feedback_links=feedback_links(story, ctx.web_url),
         statements=cited_statements(story, story_input),
+        points=state.get("points"),
     )
     try:
         async with ctx.plane() as plane:
@@ -402,9 +432,16 @@ async def export(state: StoryState, runtime: Context) -> StoryState:
     return {"export_key": key}
 
 
-async def reject(state: StoryState, runtime: Context) -> StoryState:
-    await runtime.context.store.update_story(state["story_id"], status="rejected")
-    return {"status": "rejected"}
+async def set_aside(state: StoryState, runtime: Context) -> StoryState:
+    """« Laisser de côté »: kept, editable, back at the review (the runner lets it `edit`, `take_back`)."""
+    await runtime.context.store.update_story(state["story_id"], status="set_aside")
+    return {"status": "set_aside"}
+
+
+async def take_back(state: StoryState, runtime: Context) -> StoryState:
+    """« Reprendre »: the set-aside story waits for the PO's decision again."""
+    await runtime.context.store.take_back(state["story_id"])
+    return {"status": "draft"}
 
 
 def build_graph() -> StateGraph[StoryState, StoriesContext, StoryState, StoryState]:
@@ -419,7 +456,8 @@ def build_graph() -> StateGraph[StoryState, StoriesContext, StoryState, StorySta
     graph.add_node("approve", approve)
     graph.add_node("push_to_plane", push_to_plane)
     graph.add_node("export", export)
-    graph.add_node("reject", reject)
+    graph.add_node("set_aside", set_aside)
+    graph.add_node("take_back", take_back)
     graph.add_edge(START, "load_request")
     graph.add_edge("load_request", "draft")
     graph.add_edge("draft", "invest_critic")
@@ -427,12 +465,15 @@ def build_graph() -> StateGraph[StoryState, StoriesContext, StoryState, StorySta
     graph.add_conditional_edges("invest_critic", after_critic, ["revise", "estimate"])
     graph.add_conditional_edges("revise", after_revise, ["invest_critic", "estimate"])
     graph.add_edge("estimate", "review")
-    graph.add_conditional_edges("review", after_review, ["approve", "reject", "draft", "apply_edit"])
+    graph.add_conditional_edges(
+        "review", after_review, ["approve", "set_aside", "take_back", "draft", "apply_edit"]
+    )
     graph.add_edge("apply_edit", "review")
+    graph.add_edge("set_aside", "review")
+    graph.add_edge("take_back", "review")
     graph.add_edge("approve", "push_to_plane")
     graph.add_edge("push_to_plane", "export")
     graph.add_edge("export", END)
-    graph.add_edge("reject", END)
     return graph
 
 

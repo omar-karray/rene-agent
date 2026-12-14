@@ -6,7 +6,7 @@
  *   « oui »): « La story US-s est prête : elle attend votre validation. », or the waiting one handed back with the offer
  *   of another; written here in the PO's locale from its data (the API's French is the transcript's);
  * - the line while a draft is written: « Je rédige la story de REQ-m… », « Je rédige une autre story pour REQ-m… »;
- * - René's cards on a story (`story_proposal`: edit, reject, delete): their line, the edit's before → after, where the
+ * - René's cards on a story (`story_proposal`: edit, set aside, delete): their line, the edit's before → after, where the
  *   card stands now (read from the story itself: a story is no change operation, it keeps no proposal row, ADR-114),
  *   and the PO's words to apply it with the story's own routes;
  * - what the send will carry, said before the PO's click (L5.6): the send itself stays their button (hard rule 4).
@@ -33,7 +33,7 @@ export const STORY_FIELDS = [
 ] as const;
 export type StoryField = (typeof STORY_FIELDS)[number];
 
-export type StoryProposalKind = "edit" | "reject" | "delete";
+export type StoryProposalKind = "edit" | "set_aside" | "delete";
 /** René's card on a story, as the chip carries it; `changed`, `before`, `after`: an edit's. */
 export type StoryProposal = {
   kind: StoryProposalKind;
@@ -58,7 +58,7 @@ export type StoryLineWords = {
   draftingAnother: (request: string) => string;
   proposed: {
     edit: (story: string, changes: string) => string;
-    reject: (story: string) => string;
+    set_aside: (story: string) => string;
     delete: (story: string) => string;
   };
   /** What an edit changes, as its line names it (« le titre, les critères »). */
@@ -66,7 +66,7 @@ export type StoryLineWords = {
   /** The line once applied: René's words of the outcome. */
   applied: {
     edit: (story: string) => string;
-    reject: (story: string) => string;
+    set_aside: (story: string) => string;
     delete: (story: string) => string;
   };
   restored: (story: string) => string;
@@ -81,7 +81,9 @@ export type StoryLineWords = {
 };
 
 const CODES: readonly string[] = ["drafted", "another", "waiting"];
-const KINDS: readonly string[] = ["edit", "reject", "delete"];
+const KINDS: readonly string[] = ["edit", "set_aside", "delete"];
+/** A card a thread kept from before the set-aside (migration 0038) said `reject`: it reads as setting aside. */
+const LEGACY_KINDS: Readonly<Record<string, StoryProposalKind>> = { reject: "set_aside" };
 
 /** A story line read from the API, or null when it is not one. */
 export function storyLineOf(raw: unknown): StoryLine | null {
@@ -96,7 +98,8 @@ export function storyLineOf(raw: unknown): StoryLine | null {
 /** René's card on a story read from the API, or null when it is not one. */
 export function storyProposalOf(raw: unknown): StoryProposal | null {
   if (typeof raw !== "object" || raw === null) return null;
-  const { kind, story_id, request_id, line, changed, before, after } = raw as Record<string, unknown>;
+  const { kind: told, story_id, request_id, line, changed, before, after } = raw as Record<string, unknown>;
+  const kind = typeof told === "string" ? (LEGACY_KINDS[told] ?? told) : told;
   if (typeof kind !== "string" || !KINDS.includes(kind)) return null;
   if (typeof story_id !== "number" || typeof request_id !== "number" || typeof line !== "string") return null;
   const fields = Array.isArray(changed) ? changed.filter((f): f is StoryField => STORY_FIELDS.includes(f)) : undefined;
@@ -144,17 +147,17 @@ function holds(story: UserStory, side: UserStory, fields: readonly StoryField[])
 
 /**
  * Where the card stands, from the story as it is now (null: gone). An edit is applied once the story holds its
- * words, waiting while it still holds the words it was proposed on; a reject once rejected; a delete once deleted.
+ * words, waiting while it still holds the words it was proposed on; a set-aside once set aside; a delete once deleted.
  * Anything else: the story moved on, the card is past.
  */
 export function cardState(p: StoryProposal, now: StoryNow | null): StoryCardState {
   if (p.kind === "delete") {
     if (now === null || now.deleted_at) return "applied";
-    return now.status === "draft" || now.status === "rejected" ? "waiting" : "stale";
+    return now.status === "draft" || now.status === "set_aside" ? "waiting" : "stale";
   }
   if (now === null || now.deleted_at) return "stale";
-  if (p.kind === "reject") {
-    if (now.status === "rejected") return "applied";
+  if (p.kind === "set_aside") {
+    if (now.status === "set_aside") return "applied";
     return now.waiting ? "waiting" : "stale";
   }
   const fields = p.changed ?? [];

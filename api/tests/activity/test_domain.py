@@ -65,6 +65,8 @@ ONE_OF_EACH = [
     event(25, "story.restored", "po", refs=("US-8", "REQ-35")),
     event(26, "provider.deleted", "po", provider="google-ai-studio", models=2),
     event(27, "model.deleted", "po", provider="google-ai-studio", model="google-ai-studio/gemma-x"),
+    event(28, "story.set_aside", "po", refs=("US-8", "REQ-35")),
+    event(29, "story.taken_back", "po", refs=("US-8", "REQ-35")),
 ]
 
 
@@ -98,6 +100,8 @@ def test_every_type_makes_one_fact() -> None:
         ["story US-8 remise par la PO (REQ-35)"],
         ["fournisseur de modèles supprimé : google-ai-studio (2 modèles retirés du catalogue)"],
         ["modèle retiré du catalogue : google-ai-studio/gemma-x"],
+        ["story US-8 mise de côté par la PO (REQ-35)"],
+        ["story US-8 reprise par la PO (REQ-35)"],
     ]
 
 

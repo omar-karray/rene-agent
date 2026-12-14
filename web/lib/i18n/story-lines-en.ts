@@ -13,7 +13,7 @@ export const STORY_LINES_EN: StoryLineWords = {
   draftingAnother: (request) => `Writing another story for ${request}…`,
   proposed: {
     edit: (story, changes) => `Awaiting your decision: edit story ${story} (${changes}).`,
-    reject: (story) => `Awaiting your decision: reject story ${story}.`,
+    set_aside: (story) => `Awaiting your decision: set story ${story} aside.`,
     delete: (story) => `Awaiting your decision: delete story ${story}.`,
   },
   fields: {
@@ -28,13 +28,13 @@ export const STORY_LINES_EN: StoryLineWords = {
   },
   applied: {
     edit: (story) => `Done: ${story} is edited; it still awaits your approval.`,
-    reject: () => "Story rejected: nothing was sent to Plane.",
+    set_aside: (story) => `Done: ${story} is set aside; it stays in Stories, “Set aside”.`,
     delete: (story) => `Done: story ${story} is deleted. You can bring it back with “Undo”.`,
   },
   restored: (story) => `Undone: story ${story} is back.`,
   stale: "This story no longer awaits a decision.",
   goesWith: (story, criteria) => `Story ${story} will go with its ${criteria} criteria and its estimate.`,
-  titles: { edit: "Edit the story", reject: "Reject the story", delete: "Delete the story" },
+  titles: { edit: "Edit the story", set_aside: "Set the story aside", delete: "Delete the story" },
   undo: "Undo",
   undoing: "Undoing…",
 };

@@ -115,7 +115,7 @@ def test_the_run_keeps_its_report_in_its_stats() -> None:
     report = batch(world, n=1, trigger="console", lens=None)
 
     stats = world.store.stats[report.run_id]
-    assert stats["status"] == "done" and stats["trigger"] == "console" and stats["include_rejected"] is False
+    assert stats["status"] == "done" and stats["trigger"] == "console" and stats["include_set_aside"] is False
     assert (stats["requested"], stats["drafted"], stats["skipped"], stats["failed"]) == (1, 1, 0, 0)
     assert [line["request_id"] for line in stats["items"]] == [1]
     assert [s["node"] for s in stats["steps"]] == ["select_requests", "draft_each", "report"]
@@ -132,8 +132,8 @@ def test_skips_name_their_reason_and_the_next_request_takes_the_place() -> None:
         r3=request(3, backlog=BacklogLink(work_item_id="wi-7", ref="CAD-7")),
     )
     kept = asyncio.run(keep(world, 1))
-    world.store.records[99] = world.store.records[kept].model_copy(  # request 4: its story was rejected
-        update={"id": 99, "request_id": 4, "thread_id": "story-rejected", "status": "rejected"}
+    world.store.records[99] = world.store.records[kept].model_copy(  # request 4: its story was set aside
+        update={"id": 99, "request_id": 4, "thread_id": "story-set-aside", "status": "set_aside"}
     )
 
     report = batch(world, n=1)
@@ -142,7 +142,7 @@ def test_skips_name_their_reason_and_the_next_request_takes_the_place() -> None:
         (1, "skipped", "has_story"),
         (2, "skipped", "bug"),
         (3, "skipped", "in_backlog"),
-        (4, "skipped", "rejected"),
+        (4, "skipped", "set_aside"),
         (5, "drafted", None),
     ]
     assert report.items[0].story_id == kept
@@ -150,15 +150,15 @@ def test_skips_name_their_reason_and_the_next_request_takes_the_place() -> None:
     assert (report.drafted, report.skipped) == (1, 4)
 
 
-def test_a_rejected_request_is_drafted_again_when_asked() -> None:
+def test_a_set_aside_request_is_drafted_again_when_asked() -> None:
     world = batch_world(*passing(), *passing())
-    rejected = asyncio.run(keep(world, 1))
-    world.store.records[rejected] = world.store.records[rejected].model_copy(update={"status": "rejected"})
+    aside = asyncio.run(keep(world, 1))
+    world.store.records[aside] = world.store.records[aside].model_copy(update={"status": "set_aside"})
 
-    report = batch(world, n=1, include_rejected=True)
+    report = batch(world, n=1, include_set_aside=True)
 
     assert lines(report) == [(1, "drafted", None)]
-    assert report.items[0].story_id != rejected
+    assert report.items[0].story_id != aside
 
 
 def test_one_story_failing_does_not_stop_the_batch() -> None:

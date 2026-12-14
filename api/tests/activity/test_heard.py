@@ -34,10 +34,14 @@ CHAT = "chat-open"
         ),
         ("proposal.decided", "po", {"status": "stale", "operation": "rename"}, {"status": "stale"}),
         ("story.drafted", "rene", {}, {}),
+        ("story.drafted", "rene", {"again": True}, {"again": True}),
         ("story.rejected", "po", {}, {}),
         ("story.pushed", "po", {"plane_issue_id": "w-1", "plane_ref": "CAD-12"}, {"plane_ref": "CAD-12"}),
         ("story.push_failed", "po", {}, {}),
         ("story.edited", "po", {}, {}),
+        ("story.edited", "po", {"fields": ["title", "points", 3]}, {"fields": ["title", "points"]}),
+        ("story.set_aside", "po", {}, {}),
+        ("story.taken_back", "po", {}, {}),
         ("story.deleted", "po", {}, {}),
         ("story.restored", "po", {}, {}),
     ],
@@ -51,7 +55,7 @@ def test_each_kind_the_po_did_elsewhere_is_heard_with_its_keys_and_outcome(
 
 
 def test_every_heard_kind_has_its_case() -> None:
-    assert len(HEARD_TYPES) == 11 and "story.approved" not in HEARD_TYPES  # its send tells it
+    assert len(HEARD_TYPES) == 13 and "story.approved" not in HEARD_TYPES  # its send tells it
     assert "run.finished" in HEARD_TYPES  # its S1 alarms only (the tests below)
 
 

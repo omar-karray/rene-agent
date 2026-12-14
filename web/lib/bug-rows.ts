@@ -7,7 +7,7 @@ import type { BugItem, BugSheetState } from "./plan";
 import type { Severity } from "./product";
 
 /**
- * A sheet's state, five moments (board 4): none yet (or rejected: nothing went out), waiting for the PO (drafted, or
+ * A sheet's state, five moments (board 4): none yet (or set aside, the PO's « Rejeter »: nothing went out), waiting for the PO (drafted, or
  * validated and its send still to retry), in Plane with its key, fixed there, or back since the fix with its new
  * reports.
  */
@@ -19,7 +19,7 @@ export type SheetState =
   | { kind: "back"; reports: number };
 
 export function sheetState(sheet: BugSheetState | null | undefined): SheetState {
-  if (!sheet || sheet.status === "rejected") return { kind: "none" };
+  if (!sheet || sheet.status === "set_aside") return { kind: "none" };
   if (sheet.status === "draft" || sheet.status === "approved") return { kind: "waiting" };
   const ref = sheet.plane_ref ?? null;
   if (sheet.life === "reopened") return { kind: "back", reports: sheet.new_reports ?? 0 };
@@ -27,7 +27,7 @@ export function sheetState(sheet: BugSheetState | null | undefined): SheetState 
   return { kind: "sent", ref };
 }
 
-/** « Rédiger la fiche » is offered on a bug with no sheet going (none yet, or the last one rejected). */
+/** « Rédiger la fiche » is offered on a bug with no sheet going (none yet, or the last one rejected, set aside since ADR-127). */
 export function canDraftSheet(sheet: BugSheetState | null | undefined): boolean {
   return sheetState(sheet).kind === "none";
 }

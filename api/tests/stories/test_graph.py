@@ -264,14 +264,14 @@ def test_an_edit_with_an_unknown_persona_is_refused_and_the_story_still_waits() 
     assert run(resume_story(world.context(), drafted.story_id, APPROVE)).status == "pushed"
 
 
-def test_rejected_nothing_leaves_and_a_new_draft_can_follow() -> None:
+def test_set_aside_nothing_leaves_and_a_new_draft_can_follow() -> None:
     world = World(*passing(), *passing(title="Exporter le planning Gantt en PDF"))
     drafted = run(start_story(world.context(), 7))
-    outcome = run(resume_story(world.context(), drafted.story_id, ReviewDecision(action="reject")))
+    outcome = run(resume_story(world.context(), drafted.story_id, ReviewDecision(action="set_aside")))
 
-    assert (outcome.status, outcome.waiting) == ("rejected", False)
+    assert (outcome.status, outcome.waiting) == ("set_aside", False)
     assert world.plane.items == [] and world.exports.files == {}
-    assert world.store.events[-1] == ("story.rejected", 1)
+    assert world.store.events[-1] == ("story.set_aside", 1)
     with pytest.raises(NotWaiting):
         run(resume_story(world.context(), drafted.story_id, APPROVE))
 
@@ -290,6 +290,7 @@ def test_regenerate_drafts_again_in_the_same_story_and_waits_again() -> None:
     assert record.drafted_run_id == again.run_id  # the run that wrote the current text
     assert len(world.store.records) == 1 and world.plane.items == []
     assert again.generated_by is not None and again.generated_by.run_id == again.run_id
+    assert world.store.events[-1] == ("story.drafted", 1)  # told again: René's line in the thread
 
 
 def test_only_a_waiting_story_can_be_decided() -> None:
@@ -297,7 +298,7 @@ def test_only_a_waiting_story_can_be_decided() -> None:
     drafted = run(start_story(world.context(), 7))
     run(resume_story(world.context(), drafted.story_id, APPROVE))
     with pytest.raises(NotWaiting):
-        run(resume_story(world.context(), drafted.story_id, ReviewDecision(action="reject")))
+        run(resume_story(world.context(), drafted.story_id, ReviewDecision(action="set_aside")))
     with pytest.raises(StoryNotFound):
         run(resume_story(world.context(), 99, APPROVE))
     assert len(world.plane.created) == 1
@@ -382,7 +383,7 @@ def test_a_failed_push_cannot_be_retried_through_the_review() -> None:
     drafted = run(start_story(world.context(), 7))
     run(resume_story(world.context(), drafted.story_id, APPROVE))
     with pytest.raises(NotWaiting):  # the decision is taken: only the retry moves it on
-        run(resume_story(world.context(), drafted.story_id, ReviewDecision(action="reject")))
+        run(resume_story(world.context(), drafted.story_id, ReviewDecision(action="set_aside")))
 
 
 # ── The INVEST loop and the steps that may fail ─────────────────────────────────────────────────────
@@ -452,5 +453,6 @@ def test_the_graph_is_drawn_with_v1s_step_names() -> None:
         "approve",
         "push_to_plane",
         "export",
-        "reject",
+        "set_aside",  # ADR-127, was `reject`
+        "take_back",
     }

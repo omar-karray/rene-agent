@@ -30,9 +30,9 @@ import { useOpenRef } from "./refs";
 import { AtEnd, Typed, useTypingHold, useWriting, useWritten } from "./typing";
 
 /**
- * René's card on a story (rev 2 layer 4b, plan L5.3 and L5.4): edit, reject or delete, proposed in the chat, applied by
+ * René's card on a story (rev 2 layer 4b, plan L5.3 and L5.4): edit, set aside or delete, proposed in the chat, applied by
  * the PO's click with the story's own routes (a story is no change operation, ADR-114): Appliquer sends `edit` (the
- * words saved, the story waits at its review again, nothing sent) or `reject` to `POST /stories/{id}/resume`, or
+ * words saved, the story waits at its review again, nothing sent) or `set_aside` to `POST /stories/{id}/resume`, or
  * `DELETE /stories/{id}` (soft, « Annuler » restores it). The send to Plane is never here: only the story card's own
  * button (hard rule 4).
  *
@@ -72,8 +72,8 @@ function ProposalOnStory({ proposal }: { proposal: StoryProposal }) {
   };
   const apply = useMutation({
     mutationFn: async (now: UserStory) => {
-      if (proposal.kind === "edit") return api.editStory(storyId, editedStory(now, proposal));
-      if (proposal.kind === "reject") return api.resumeStory(storyId, "reject");
+      if (proposal.kind === "edit") return api.editStory(storyId, { story: editedStory(now, proposal) });
+      if (proposal.kind === "set_aside") return api.resumeStory(storyId, "set_aside");
       return api.deleteStory(storyId);
     },
     onSuccess: (outcome) => {

@@ -38,7 +38,9 @@ HEARD_TYPES: tuple[ActivityType, ...] = (
     "change.undone",
     "proposal.decided",
     "story.drafted",
-    "story.rejected",
+    "story.rejected",  # an old row's (before 0038): heard as it was told then
+    "story.set_aside",  # ADR-127: « Laisser de côté », and « Reprendre »
+    "story.taken_back",
     "story.pushed",
     "story.push_failed",
     "story.edited",
@@ -77,6 +79,11 @@ class Heard(BaseModel):
     proposal_id: int | None = Field(default=None, exclude_if=lambda p: p is None)
     # rev 2 layer 4b (LB.5): a run's end, the bug requests it made S1 (« Attention : FB-n signale … »)
     alarms: list[S1Alarm] = Field(default_factory=list, exclude_if=lambda a: not a)
+    # ADR-127: a story's edit, the parts the PO changed (`stories.written_by.edited_fields`), for the line
+    # « Noté : vous avez changé le titre de US-32. »
+    fields: list[str] = Field(default_factory=list, exclude_if=lambda f: not f)
+    # ADR-127: a story drafted again (a regenerate), « J'ai réécrit US-32 … »
+    again: bool = Field(default=False, exclude_if=lambda a: not a)
     at: datetime
 
 
@@ -123,5 +130,14 @@ def heard_of(event: Event, username: str, thread_id: str | None) -> Heard | None
         priority=str(priority) if priority else None,
         detail=detail if isinstance(detail := event.data.get("detail"), dict) else None,
         proposal_id=proposal if isinstance(proposal, int) and not isinstance(proposal, bool) else None,
+        fields=fields_of(event),
+        again=event.type == "story.drafted" and event.data.get("again") is True,
         at=event.at,
     )
+
+
+def fields_of(event: Event) -> list[str]:
+    """A story edit's changed parts (codes: `title`, `description`, `criteria`, `points`), each kept only when
+    it is text; none for any other event."""
+    raw = event.data.get("fields") if event.type == "story.edited" else None
+    return [f for f in raw if isinstance(f, str)] if isinstance(raw, list) else []

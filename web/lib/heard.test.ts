@@ -61,6 +61,31 @@ const CASES: [Heard, string, string][] = [
     "Story US-7 rejected: nothing was sent to Plane.",
   ],
   [
+    heard("story.drafted", ["US-7", "REQ-34"], { again: true }),
+    "J'ai réécrit US-7 : elle attend votre validation.",
+    "I rewrote US-7: it awaits your approval.",
+  ],
+  [
+    heard("story.set_aside", ["US-7", "REQ-34"]),
+    "US-7 est mise de côté : elle reste dans Stories, « De côté », et se reprend quand vous voulez.",
+    "US-7 is set aside: it stays in Stories, “Set aside”, and you can take it back whenever you like.",
+  ],
+  [
+    heard("story.taken_back", ["US-7", "REQ-34"]),
+    "US-7 est reprise : elle attend votre validation.",
+    "US-7 is taken back: it awaits your approval.",
+  ],
+  [
+    heard("story.edited", ["US-7", "REQ-34"], { fields: ["title"] }),
+    "Noté : vous avez changé le titre de US-7.",
+    "Noted: you changed the title of US-7.",
+  ],
+  [
+    heard("story.edited", ["US-7", "REQ-34"], { fields: ["title", "criteria", "points"] }),
+    "Noté : vous avez changé le titre, les critères et les points de US-7.",
+    "Noted: you changed the title, the criteria and the points of US-7.",
+  ],
+  [
     heard("story.pushed", ["US-7", "REQ-34"], { planeRef: "CAD-12" }),
     "C'est envoyé : la story US-7 est dans Plane, CAD-12.",
     "Sent: story US-7 is in Plane, CAD-12.",
@@ -126,6 +151,11 @@ const BUG_CASES: [Heard, string, string][] = [
     "Sent: bug REQ-34 is in Plane.",
   ],
   [
+    heard("story.set_aside", ["REQ-34"], { kind: "bug" }),
+    "Fiche du bug REQ-34 rejetée : rien n'a été envoyé dans Plane.",
+    "Sheet of bug REQ-34 rejected: nothing was sent to Plane.",
+  ],
+  [
     heard("story.rejected", ["REQ-34"], { kind: "bug" }),
     "Fiche du bug REQ-34 rejetée : rien n'a été envoyé dans Plane.",
     "Sheet of bug REQ-34 rejected: nothing was sent to Plane.",
@@ -157,7 +187,8 @@ test("a bug's sheet event: its own line in French and English, never the story's
     assert.equal(HEARD_FR.line(event), fr, event.type);
     assert.equal(HEARD_EN.line(event), en, event.type);
   }
-  const storyTypes = HEARD_TYPES.filter((type) => type.startsWith("story."));
+  // a sheet's « Rejeter » stays final: no sheet is ever taken back
+  const storyTypes = HEARD_TYPES.filter((type) => type.startsWith("story.") && type !== "story.taken_back");
   assert.deepEqual(new Set(BUG_CASES.map(([e]) => e.type)), new Set(storyTypes));
   // A change event never carries the bug kind; if it did, it keeps its change line.
   assert.equal(HEARD_FR.line(heard("change.applied", ["REQ-34"], { operation: "rename", kind: "bug" })), "C'est fait : renommage (REQ-34).");
@@ -203,6 +234,11 @@ test("an after event is parsed from the stream's data; anything malformed is dro
   assert.deepEqual(alarm?.alarms, [{ request: "REQ-34", feedback: "FB-29" }]);
   assert.equal(parseHeard(JSON.stringify({ id: 45, type: "run.finished", refs: [], alarms: [] })), null);
   assert.equal(parseHeard(JSON.stringify({ id: 46, type: "run.finished", refs: [] })), null);
+  // a story edit's parts and a redraft (this lane): unknown parts dropped, `again` only when true
+  const edited = parseHeard(JSON.stringify({ id: 47, type: "story.edited", refs: ["US-7"], fields: ["title", "persona", 3], at: "" }));
+  assert.deepEqual(edited?.fields, ["title"]);
+  assert.equal(parseHeard(JSON.stringify({ id: 48, type: "story.drafted", refs: ["US-7"], again: true, at: "" }))?.again, true);
+  assert.equal(parseHeard(JSON.stringify({ id: 49, type: "story.drafted", refs: ["US-7"], again: "yes", at: "" }))?.again, undefined);
   assert.equal(parseHeard("{"), null);
   assert.equal(parseHeard(JSON.stringify({ id: 1, type: "settings.changed", refs: [] })), null);
   assert.equal(parseHeard(JSON.stringify({ id: "1", type: "story.pushed", refs: [] })), null);
