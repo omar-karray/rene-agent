@@ -15,11 +15,10 @@ import { useTriage } from "../_components/bug-triage";
 import { useThemes } from "../_components/catalog";
 import { PanelLink } from "../_components/feedback-sheet";
 import { RequestKindBadge } from "../_components/request-detail";
-import { SignalBadge } from "../_components/status";
 import { Num } from "../_components/text";
 import { IsolatedTag, TITLE_LINK } from "../_components/request-tags";
 import { phaseClass, useLiveList, useLiveRow } from "../_components/live/live-text";
-import { DraftRequestRow, RequestBacklogLine, type RequestDraft } from "./request-live";
+import { DraftRequestRow, RequestBacklogLine, RequestStoriesWords, type RequestDraft } from "./request-live";
 import { usePlan } from "../priorisation/use-plan";
 
 /** What a row joins to its request, each from the endpoint that owns it. */
@@ -235,14 +234,7 @@ function RequestRow({
         <RequestBacklogLine request={request} t={t} />
       </td>
       <td className="px-3 py-2.5 text-xs whitespace-nowrap text-muted-foreground">
-        {stories.length === 0 ? (
-          "—"
-        ) : (
-          <span className="flex flex-wrap items-center gap-1.5">
-            {c.stories(stories.length)}
-            {stories.some((s) => s.waiting) && <SignalBadge signal="neutral">{t.dashboard.stories.review}</SignalBadge>}
-          </span>
-        )}
+        <RequestStoriesWords request={request.id} stories={stories} none="—" t={t} />
       </td>
       <td className="px-3 py-2.5 text-right whitespace-nowrap">
         {rank !== undefined ? (

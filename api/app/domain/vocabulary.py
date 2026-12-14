@@ -197,3 +197,6 @@ ACTIVITY_ACTORS: tuple[ActivityActor, ...] = get_args(ActivityActor)
 # The resolutions that make a need something to build or fix, so a request (`app/analysis/requests`): the
 # others are answered by the documentation (exists, shipped) and never reach the backlog.
 REQUESTABLE: frozenset[Resolution] = frozenset({"known_limit", "defect", "new"})
+# The resolutions the documentation answers: « déjà possible », « déjà livré » (the routes card, ADR-127).
+Documented = Literal["exists", "shipped"]
+DOCUMENTED: frozenset[Resolution] = frozenset(get_args(Documented))

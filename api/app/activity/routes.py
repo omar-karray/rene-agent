@@ -16,6 +16,10 @@
     or deleted from the Stories page (`heard.heard_of`). The web writes René's « after » line from it, by
     code, in French or English, after the turn running in that conversation, if any. A run that made a bug S1
     (rev 2 layer 4b, LB.5) is told both ways: its notice, then its alarm as an « after » line, the same id.
+  - `event: changed` (owner, 2026-12-14): on the page's stream (no `thread`), every change applied or undone
+    and every story row that comes, goes or changes, whoever made it (René's card, a guided « Valider », a
+    run's writes, another person), when no « after » line carries it already (`heard.changed_of`). The web
+    refreshes the screens that show what it touched (`web/lib/refresh.ts`), as for the PO's own change.
 
 The stream reads the table every `POLL_S` seconds (one query on the primary key) rather than listening in
 process: a run started by `make analysis` or Studio, in another process, is told too, and only once its event
@@ -34,7 +38,7 @@ from fastapi import APIRouter, Depends, Header, Query
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
-from app.activity.heard import HEARD_TYPES, Heard, heard_of
+from app.activity.heard import HEARD_TYPES, Changed, Heard, changed_of, heard_of
 from app.activity.log import MAX_LIMIT, ActivityLog, ActivityQuery, get_activity_log
 from app.activity.scope import acting_user
 from app.core.settings import Settings, get_settings
@@ -120,8 +124,8 @@ def notice_of(event: Event) -> Notice | None:
     return Notice(id=event.id, type=event.type, graph=graph, run_id=run_id, ref=run_key(run_id), at=event.at)
 
 
-def sse(told: Notice | Heard) -> str:
-    kind = "notice" if isinstance(told, Notice) else "after"
+def sse(told: Notice | Heard | Changed) -> str:
+    kind = "notice" if isinstance(told, Notice) else "after" if isinstance(told, Heard) else "changed"
     return f"id: {told.id}\nevent: {kind}\ndata: {json.dumps(told.model_dump(mode='json'))}\n\n"
 
 
@@ -134,12 +138,15 @@ class Listener:
     thread_id: str | None = None
 
 
-def told_to(event: Event, listener: Listener | None) -> tuple[Notice | Heard, ...]:
-    """What the event is to the listening chat: a run's notice, an « after » line, both (an analysis that
-    made a bug S1: its notice, then its alarm), or nothing."""
+def told_to(event: Event, listener: Listener | None) -> tuple[Notice | Heard | Changed, ...]:
+    """What the event is to the listener: a run's notice, an « after » line, both (an analysis that made a
+    bug S1: its notice, then its alarm), or nothing; on the page's stream (no conversation), a change no
+    « after » line carries is sent as `changed`, so every screen follows it, whoever made it."""
     notice = notice_of(event)
     heard = None if listener is None else heard_of(event, listener.username, listener.thread_id)
-    return tuple(told for told in (notice, heard) if told is not None)
+    page = listener is not None and listener.thread_id is None
+    changed = changed_of(event) if page and heard is None else None
+    return tuple(told for told in (notice, heard, changed) if told is not None)
 
 
 async def notices(

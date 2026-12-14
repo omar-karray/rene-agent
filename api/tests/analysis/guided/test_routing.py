@@ -12,9 +12,10 @@ from app.analysis.guided.routing import (
     choose,
     nearest,
     new_requests,
+    page_routes,
     routes_of,
 )
-from app.analysis.requests.model import OpenNeed, WrittenRequest
+from app.analysis.requests.model import NeedInPlace, OpenNeed, WrittenRequest
 from app.analysis.requests.place import Placement
 from app.analysis.requests.store import SavedRequest
 from app.analysis.requests.write import Writing
@@ -150,3 +151,83 @@ def test_valider_creates_rene_s_drafts_for_the_needs_that_kept_them_then_the_po_
     (made_one,) = new_requests(typed, drafted)
     assert (made_one.title, made_one.own) == ("Alerter avant le quota", "Alerter l'administrateur")
     assert new_requests(choose(routes(), RouteChoice(need=3, to="later"), WORDS), drafted) == []
+
+
+# ── The panel's card, at any time: code's route, no model (owner, 2026-12-14) ─────────────────────────
+
+
+def in_place(
+    id: int,
+    vector: list[float] | None,
+    *,
+    kind: str = "feature",
+    request: int | None = None,
+    resolution: str | None = "new",
+    aside: str | None = None,
+    alone: bool = False,
+) -> NeedInPlace:
+    return NeedInPlace(
+        id=id,
+        feedback_id=931,
+        position=id - 1,
+        kind=kind,  # type: ignore[arg-type]
+        statement=f"  besoin   {id} ",
+        vector=vector,
+        suspicious=False,
+        request_id=request,
+        resolution=resolution,  # type: ignore[arg-type]
+        aside=aside,  # type: ignore[arg-type]
+        alone=alone,
+    )
+
+
+def test_page_routes_join_by_the_automated_runs_rule_else_a_new_request_in_the_needs_own_words() -> None:
+    near_far = [0.6, 0.8, 0.0]  # below the join's similarity to REQ-306, closest to it all the same
+    routes = page_routes(
+        [in_place(1, [1.0, 0.0, 0.0]), in_place(2, near_far, aside="later")],
+        [saved(306, [1.0, 0.0, 0.0]), saved(307, [0.0, 0.0, 1.0])],
+    )
+    assert [(r.n, r.suggested, r.near) for r in routes] == [
+        (1, Route(to="request", request=306), 306),  # « rejoindre REQ-306 »
+        (2, Route(to="new", kind="feature", title="besoin 2"), 306),  # « peut rejoindre REQ-306 » beside
+    ]
+
+
+def test_page_routes_keep_a_placed_need_where_it_is_with_the_nearest_other_request_beside() -> None:
+    routes = page_routes(
+        [in_place(1, [1.0, 0.0, 0.0], request=306, alone=True)],
+        [saved(306, [1.0, 0.0, 0.0]), saved(307, [0.9, 0.1, 0.0])],
+    )
+    (line,) = routes
+    assert (line.suggested, line.request, line.near, line.alone) == (
+        Route(to="request", request=306),
+        306,
+        307,
+        True,
+    )
+
+
+def test_page_routes_say_the_documentations_answer_and_keep_sans_suite() -> None:
+    routes = page_routes(
+        [
+            in_place(1, [1.0, 0.0, 0.0], resolution="exists"),
+            in_place(2, [1.0, 0.0, 0.0], resolution="shipped", aside="later"),
+            in_place(3, [1.0, 0.0, 0.0], aside="excluded"),
+            in_place(4, None, kind="bug"),  # no vector: no join, no nearest
+        ],
+        [saved(306, [1.0, 0.0, 0.0])],
+    )
+    assert [(r.suggested.to, r.suggested.resolution, r.near) for r in routes] == [
+        ("answered", "exists", 306),
+        ("answered", "shipped", 306),
+        ("excluded", None, 306),
+        ("new", None, None),
+    ]
+    assert routes[3].suggested.kind == "bug"
+
+
+def test_an_answered_route_comes_with_its_resolution_only() -> None:
+    with pytest.raises(ValidationError):
+        Route(to="answered")
+    with pytest.raises(ValidationError):
+        Route(to="later", resolution="exists")

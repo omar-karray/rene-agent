@@ -22,10 +22,10 @@ from app.analysis.guided.routing import RouteChoice
 from app.analysis.guided.session import GuidedView, session_of
 from app.analysis.guided.states import FeedbackFacts, NeedFacts, feedback_status
 from app.analysis.reading.embed import Texts
-from app.analysis.requests.model import OpenNeed, RequestPlan
+from app.analysis.requests.model import NeedInPlace, OpenNeed, RequestPlan
 from app.changes.service import Changes
 from app.core.llm import LLMUnavailable
-from app.domain.vocabulary import REQUESTABLE, NeedKind
+from app.domain.vocabulary import DOCUMENTED, REQUESTABLE, NeedKind
 from tests.analysis.support.fakes import (
     MemoryReadingStore,
     MemoryRequestStore,
@@ -157,6 +157,8 @@ class ReadRequests(MemoryRequestStore):
     SQL store's `open_needs` reads only embedded needs)."""
 
     readings: MemoryReadingStore = field(default_factory=MemoryReadingStore)
+    # The PO's verdicts (`judge_need`, the change store's `resolutions`): they win over grounding's
+    judged: Callable[[], dict[int, Any]] = field(default=lambda: {})
 
     def _sync(self) -> None:
         if isinstance(self.readings, GuidedReadings):
@@ -165,10 +167,16 @@ class ReadRequests(MemoryRequestStore):
         for stored in self.readings.needs:
             if stored.vector is None:
                 continue
-            if stored.values.get("resolution") not in REQUESTABLE:
+            judged = self.judged()
+            resolution = judged[stored.id] if stored.id in judged else stored.values.get("resolution")
+            if resolution not in REQUESTABLE:
                 self.unrequestable.add(stored.id)
             else:
                 self.unrequestable.discard(stored.id)
+            if resolution in DOCUMENTED:
+                self.answered[stored.id] = resolution
+            else:
+                self.answered.pop(stored.id, None)
             if stored.id in known:
                 continue
             row = self.readings.rows[stored.feedback_id]
@@ -188,12 +196,23 @@ class ReadRequests(MemoryRequestStore):
             )
 
     async def open_needs(
-        self, ids: Any = (), *, feedback_ids: Any = (), include_later: bool = False
+        self,
+        ids: Any = (),
+        *,
+        feedback_ids: Any = (),
+        include_later: bool = False,
+        include_answered: bool = False,
     ) -> list[OpenNeed]:
         self._sync()
         unembedded = {n.id for n in self.readings.needs if n.vector is None}
-        found = await super().open_needs(ids, feedback_ids=feedback_ids, include_later=include_later)
+        found = await super().open_needs(
+            ids, feedback_ids=feedback_ids, include_later=include_later, include_answered=include_answered
+        )
         return [n for n in found if n.id not in unembedded]
+
+    async def needs_in_place(self, feedback_id: int) -> list[NeedInPlace]:
+        self._sync()
+        return await super().needs_in_place(feedback_id)
 
 
 @dataclass
@@ -275,6 +294,7 @@ class World:
         self.changes_store = MemoryChangeStore(requests=self.requests, themes=MemoryThemeStore(self.requests))
         tables = self.changes_store.tables
         self.readings.reworded = lambda: tables.unembedded
+        self.requests.judged = lambda: tables.resolutions
         self.model = GuidedModel()
         self.runs = MemoryRunStore()
         self.facts = MemoryFacts(self.readings, self.requests, tables=tables)

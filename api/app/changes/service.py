@@ -17,7 +17,8 @@ Each method is one transaction (`ChangeStore.transaction`):
   operation's `reserves`): `create`'s request, `create_theme`'s theme, `add_need`'s and `split_need`'s need;
 - the rows an operation reads are loaded under a row lock, with each need's request and each request's theme
   (`_load`), so two changes to one row run one after the other;
-- the writes run in order, then what is derived from the needs follows (`ChangeTx.refresh`, G2);
+- the writes run in order; a need they left without a vector is embedded again, in process (`vectors.py`,
+  rule 12); then what is derived from the needs follows (`ChangeTx.refresh`, G2): on apply and undo alike;
 - `decide` is idempotent: a decided proposal returns its outcome and writes nothing (the proposal row is
   locked, and `change_log.proposal_id` is unique). Rows that changed since the proposal make it `stale`;
 - `undo` applies an entry's inverse with no model call, once, while its rows are as it left them; it writes an
@@ -61,6 +62,7 @@ from app.changes.store import (
     NewProposal,
     ProposalRow,
 )
+from app.changes.vectors import EmbedderOf, embed_stale
 from app.domain.activity import NewEvent
 from app.domain.changes import (
     ChangeDetail,
@@ -452,9 +454,14 @@ async def _load(tx: ChangeTx, refs: Iterable[str], *, lock: bool) -> World:
     return World(requests=requests, themes=themes, needs=needs, feedback=feedback, run=run)
 
 
-async def _execute(tx: ChangeTx, writes: Iterable[Write], refresh: Iterable[int]) -> None:
+async def _execute(
+    tx: ChangeTx, writes: Iterable[Write], refresh: Iterable[int], embedder: EmbedderOf | None = None
+) -> None:
+    """The writes in order; the needs they left without a vector embedded (`vectors.embed_stale`); then what
+    is derived from the needs (`refresh`) reads the vectors as they are now."""
     for write in writes:
         await _write(tx, write)
+    await embed_stale(tx, embedder)
     await tx.refresh(sorted(set(refresh)))
 
 
@@ -648,7 +655,7 @@ async def _set_aside(
     if (need.later, need.excluded) == (choice == "later", choice == "excluded"):
         return 1
     change = release.change(args, world)
-    await _execute(tx, change.writes, change.refresh)
+    await _execute(tx, change.writes, change.refresh)  # a release drops no vector
     entry = NewEntry(
         actor=actor,
         via=via,
@@ -684,8 +691,12 @@ async def _release(tx: ChangeTx, keys: Iterable[str]) -> list[str]:
 
 
 class Changes:
-    def __init__(self, store: ChangeStore) -> None:
+    """`embedder`: what embeds a need a change left without a vector (`vectors.py`, built when first needed);
+    None: none is made, the vector waits for a safety net (the tests' default)."""
+
+    def __init__(self, store: ChangeStore, embedder: EmbedderOf | None = None) -> None:
         self._store = store
+        self._embedder = embedder
 
     # On a page ─────────────────────────────────────────────────────────────────────────────────────
 
@@ -721,7 +732,7 @@ class Changes:
             args = await _reserve(tx, op, args)
             world = await _load(tx, op.reads(args), lock=True)
             change = op.change(args, world)
-            await _execute(tx, change.writes, change.refresh)
+            await _execute(tx, change.writes, change.refresh, self._embedder)
             entry = await _log(
                 tx,
                 NewEntry(
@@ -825,7 +836,7 @@ class Changes:
                     change = op.change(args, world)
                 except (OperationRefused, TargetNotFound):  # a rule that held when proposed no longer does
                     return proposal_view(await close(row, "stale"), None)
-                await _execute(tx, change.writes, change.refresh)
+                await _execute(tx, change.writes, change.refresh, self._embedder)
                 entry = await _log(
                     tx,
                     NewEntry(
@@ -947,7 +958,7 @@ class Changes:
                     raise UndoRefused(refused)
                 assert inverse is not None
                 before, after = operation(entry.operation).undo_log(entry.before, entry.after, world)
-                await _execute(tx, inverse.writes, inverse.refresh)
+                await _execute(tx, inverse.writes, inverse.refresh, self._embedder)
                 undo = await _log(
                     tx,
                     NewEntry(

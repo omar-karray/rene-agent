@@ -13,12 +13,11 @@ import { AiBlock, AiText } from "../_components/ai";
 import { PanelLink } from "../_components/feedback-sheet";
 import { PanelChip } from "../_components/object-chip";
 import { RequestKindBadge } from "../_components/request-detail";
-import { SignalBadge } from "../_components/status";
 import { Num } from "../_components/text";
 import { IsolatedTag } from "../_components/request-tags";
 import { phaseClass, useLiveList, useLiveRow } from "../_components/live/live-text";
 import { useFlipLanding } from "../_components/live/rene-work";
-import { DraftRequestCard, RequestBacklogLine, RequestEvidenceWords, type RequestDraft } from "./request-live";
+import { DraftRequestCard, RequestBacklogLine, RequestEvidenceWords, RequestStoriesWords, type RequestDraft } from "./request-live";
 import type { Joins } from "./request-table";
 
 /*
@@ -241,12 +240,7 @@ function RequestCard({
 
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
         <RequestBacklogLine request={request} t={t} />
-        {stories.length > 0 && (
-          <span className="inline-flex items-center gap-1.5 text-muted-foreground">
-            {c.stories(stories.length)}
-            {stories.some((s) => s.waiting) && <SignalBadge signal="neutral">{t.dashboard.stories.review}</SignalBadge>}
-          </span>
-        )}
+        <RequestStoriesWords request={request.id} stories={stories} t={t} />
       </div>
 
       <PanelLink

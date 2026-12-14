@@ -51,7 +51,11 @@ Held = Literal["need", "bug", "compliment", "question", "flagged"]
 
 # `kept`: « Réanalyser » on a feedback that holds a need the PO kept: it is not read again (its reading is
 # hers, `reading/store.py`), its open needs are proposed again.
-Note = Literal["read_failed", "kept", "nothing_to_place", "flagged", "flagged_only", "recovered"]
+# `settled_meanwhile` (ADR-127): its needs were all settled on a page between the two steps: no routes card,
+# René says so. Added, never renamed: a session checkpointed before keeps its notes.
+Note = Literal[
+    "read_failed", "kept", "nothing_to_place", "flagged", "flagged_only", "recovered", "settled_meanwhile"
+]
 NOTES: tuple[Note, ...] = get_args(Note)
 
 

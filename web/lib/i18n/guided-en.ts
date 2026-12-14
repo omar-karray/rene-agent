@@ -133,6 +133,7 @@ export const GUIDED_EN = {
     flagged: "Flagged feedback (suspicious instruction): nothing is written from its words.",
     flagged_only: "Its needs join no existing request: they stay open.",
     recovered: "The model did not answer after two tries: code completed this request.",
+    settled_meanwhile: "Its needs were placed meanwhile: nothing left to place.",
   },
   paused: {
     po: "Session stopped: « Resume » comes back where you were.",
@@ -190,12 +191,13 @@ export const GUIDED_EN = {
     },
     ended: {
       title: (key: string) => `Analysis of ${key} done`,
-      sub: (needs: number, c: { placed: number; later: number; excluded: number; stale: number }) =>
+      sub: (needs: number, c: { placed: number; later: number; excluded: number; answered: number; stale: number }) =>
         [
           count(needs, "need", "needs"),
           c.placed ? `${c.placed} placed` : "",
           c.later ? `${c.later} later` : "",
           c.excluded ? `${c.excluded} no follow-up` : "",
+          c.answered ? `${c.answered} already covered` : "",
         ]
           .filter(Boolean)
           .join(" · "),
@@ -206,6 +208,7 @@ export const GUIDED_EN = {
       later: "later, with the needs to settle",
       excluded: "no follow-up",
       moved: "moved meanwhile: nothing applied",
+      answered: { exists: "no request: already possible", shipped: "no request: already shipped" },
     },
     panelTitle: (stage: "needs" | "routes") => `Analysis with ${BRAND.name} · step ${stage === "needs" ? 1 : 2} of 2`,
     panelHint: {
@@ -232,6 +235,7 @@ export const GUIDED_EN = {
     newRequest: (kind: string) => `a new request (${kind})`,
     laterRoute: "later",
     excludedRoute: "no follow-up",
+    answeredRoute: { exists: "already possible", shipped: "already shipped" },
     why: "Why",
     whyAside: {
       no_request: "No request close, and none written for it.",
@@ -244,6 +248,20 @@ export const GUIDED_EN = {
     anotherHint: "@key or words",
     noMatch: "No request of this kind matches.",
     canJoin: "can join",
+    stays: "stays in",
+    movedNow: {
+      request: "Placed meanwhile, « Validate » leaves it be: it is in",
+      excluded: "Set to no follow-up meanwhile: « Validate » leaves it be.",
+    },
+    answered: { exists: "Already possible", shipped: "Already shipped" },
+    answeredHint: "No request: the documentation already answers it. Nothing is written.",
+    routes: {
+      open: "Place",
+      openHint: "Choose where this need goes: a request, a new one, later or no follow-up.",
+      close: "Close",
+      alone: (request: string) =>
+        `This is the only need of ${request}: it cannot leave without emptying it. Merge the requests instead.`,
+    },
     kindLabel: "Type",
     titleBy: (rene: boolean) => (rene ? `Request title, proposed by ${BRAND.name}` : "Request title"),
     themeNone: "none · optional",
@@ -290,13 +308,16 @@ export const GUIDED_EN = {
       newTitle: (n: number, title: string) =>
         `Need ${n}: a new request, as you say. I propose the title « ${title} »; it is edited in the panel.`,
       ended: (parts: string[]) => `Done: ${parts.join(", ")}.`,
+      nothingFiled: (parts: string[]) => `Nothing to place: ${parts.join(", ")}.`,
       endPart: {
         joins: (n: number, request: string) => `need ${n} joins ${request}`,
         opens: (n: number, request: string) => `need ${n} opens ${request}`,
         waits: (n: number) => `need ${n} waits`,
         excluded: (n: number) => `need ${n} has no follow-up`,
         moved: (n: number) => `need ${n} had changed meanwhile: nothing applied`,
+        answered: (n: number, words: string) => `need ${n} stays without a request: ${words}`,
       },
+      settledMeanwhile: (key: string) => `Nothing left to place for ${key}: its needs were placed meanwhile.`,
       keptLater: (key: string, aside: number) =>
         `${key} kept for later: ${aside > 1 ? `its ${aside} needs come back` : "its need comes back"} with the needs to settle.`,
       excluded: (key: string) => `${key} is out of the analysis: I will not propose it again.`,

@@ -11,15 +11,19 @@ import type { Route } from "@/lib/guided";
 import { formatKey } from "@/lib/keys";
 import { cn } from "@/lib/utils";
 import { AiText } from "../ai";
+import { RefChips } from "../chat/refs";
 import { PanelChip } from "../object-chip";
 import { useRequests, useThemes } from "../catalog";
 
 /*
- * Where one need goes (the two-step analysis, ADR-127, board 4 pick A and board 6), one choice of four: René's request
- * (« peut rejoindre » and his why, in his violet), another request (searched by key or words: the need's kind first,
- * with its evidence count), a new request (a feature or a bug, its title: René's draft or the PO's), or nowhere for now
- * (« Plus tard » | « Sans suite »); a theme for a new request, optional. The same picker on René's routes card and in
- * the panel; controlled: the card sends each choice at once (a turn of the thread), the panel keeps it until « Ranger ».
+ * Where one need goes (the two-step analysis, ADR-127, board 4 pick A and board 6), one choice of four: the suggested
+ * route on top (René's request, « peut rejoindre » and his why, in his violet; on the panel, code's, and « reste dans
+ * REQ-n » for a need already in it; or « Déjà possible » with the documentation it cites, for a need it answers), another
+ * request (searched by key or words: the need's kind first, with its evidence count), a new request (a feature or a bug,
+ * its title: René's draft or the PO's), or nowhere for now (« Plus tard » | « Sans suite »); a theme for a new request,
+ * optional. On the panel, the nearest other request comes second (`near`). The same picker on René's routes card and
+ * in the panel; controlled: the card sends each choice at once (a turn of the thread), the panel keeps it until
+ * « Ranger ».
  */
 
 /** The route a saved `Route` is, as the picker holds it. */
@@ -35,7 +39,7 @@ export function draftOf(route: Route): RouteDraft {
 
 export type { RouteDraft };
 
-type Option = "rene" | "another" | "new" | "nowhere";
+type Option = "rene" | "near" | "another" | "new" | "nowhere";
 
 export function RoutePicker({
   kind,
@@ -46,6 +50,10 @@ export function RoutePicker({
   onChange,
   disabled = false,
   id,
+  current = null,
+  near = null,
+  cited = [],
+  byCode = false,
 }: {
   /** The need's own kind: the requests of it come first, and a new request starts as it. */
   kind: NeedKind;
@@ -60,22 +68,36 @@ export function RoutePicker({
   disabled?: boolean;
   /** For the labels: unique per picker on the page. */
   id: string;
+  /** The request the need is in now (the panel): the suggested route to it reads « reste dans ». */
+  current?: number | null;
+  /** The nearest other request (the panel), offered beside the suggested route. */
+  near?: number | null;
+  /** The documentation sections an `answered` route cites (`wiki:<id>`). */
+  cited?: readonly number[];
+  /** The suggested route is code's (the panel), not René's: a new request's title is the need's own words. */
+  byCode?: boolean;
 }) {
   const t = useT();
   const w = t.chat.guided.stage;
   const requests = useRequests();
   const themes = useThemes(value?.to === "new");
   const reneRequest = suggested?.to === "request" ? suggested.request : null;
+  const answered = suggested?.to === "answered" ? suggested : null;
+  const nearRequest = near !== null && near !== reneRequest ? near : null;
   const shown: Option | "" =
     value === null
       ? ""
       : value.to === "request"
         ? value.request === reneRequest
           ? "rene"
-          : "another"
-        : value.to === "new"
-          ? "new"
-          : "nowhere";
+          : value.request === nearRequest
+            ? "near"
+            : "another"
+        : value.to === "answered"
+          ? "rene"
+          : value.to === "new"
+            ? "new"
+            : "nowhere";
   // « Une autre demande » is open before a request is picked: the search waits for one.
   const [searching, setSearching] = useState(false);
   const option: Option | "" = searching ? "another" : shown;
@@ -88,6 +110,8 @@ export function RoutePicker({
   const pick = (next: Option) => {
     setSearching(next === "another");
     if (next === "rene" && reneRequest !== null) onChange({ to: "request", request: reneRequest });
+    else if (next === "rene" && answered) onChange({ to: "answered" });
+    else if (next === "near" && nearRequest !== null) onChange({ to: "request", request: nearRequest });
     else if (next === "new") {
       const rene = suggested?.to === "new" ? suggested : null;
       onChange({
@@ -99,7 +123,7 @@ export function RoutePicker({
     } else if (next === "nowhere") onChange({ to: suggested?.to === "excluded" ? "excluded" : "later" });
   };
   const found = searchRequests(
-    (requests.data ?? []).filter((r) => r.id !== reneRequest),
+    (requests.data ?? []).filter((r) => r.id !== reneRequest && r.id !== nearRequest),
     kind,
     words,
   );
@@ -119,9 +143,23 @@ export function RoutePicker({
         aria-label={w.destination}
         className="min-w-0 gap-2 [&>*]:min-w-0"
       >
+        {answered && (
+          <div className="flex flex-col gap-1">
+            {radio("rene", w.answered[answered.resolution ?? "exists"])}
+            <div className="flex min-w-0 flex-col gap-1 pl-6">
+              {why && (
+                <AiText lang="fr" className="text-xs break-words">
+                  {why}
+                </AiText>
+              )}
+              {cited.length > 0 && <RefChips refs={cited.map((c) => ({ type: "wiki" as const, id: c }))} />}
+              <span className="text-[11px] text-muted-foreground">{w.answeredHint}</span>
+            </div>
+          </div>
+        )}
         {reneRequest !== null && (
           <div className="flex flex-col gap-1">
-            {radio("rene", w.canJoin)}
+            {radio("rene", reneRequest === current ? w.stays : w.canJoin)}
             <div className="flex min-w-0 flex-col gap-1 pl-6">
               <PanelChip type="request" id={reneRequest} className="max-w-full min-w-0 self-start" />
               {why && (
@@ -130,6 +168,12 @@ export function RoutePicker({
                 </AiText>
               )}
             </div>
+          </div>
+        )}
+        {nearRequest !== null && (
+          <div className="flex flex-col gap-1">
+            {radio("near", w.canJoin)}
+            <PanelChip type="request" id={nearRequest} className="ml-6 max-w-full min-w-0 self-start" />
           </div>
         )}
         <div className="flex flex-col gap-1.5">
@@ -197,7 +241,7 @@ export function RoutePicker({
                 />
               </div>
               <label className="flex flex-col gap-0.5 text-[11px] text-muted-foreground">
-                {w.titleBy(suggested?.to === "new" && value.title === suggested.title)}
+                {w.titleBy(!byCode && suggested?.to === "new" && value.title === suggested.title)}
                 <Input
                   lang="fr"
                   value={title}

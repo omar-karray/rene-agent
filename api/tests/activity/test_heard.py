@@ -8,7 +8,7 @@ import json
 import pytest
 
 from app.activity.heard import HEARD_TYPES, heard_of
-from app.activity.routes import Listener, notices
+from app.activity.routes import Listener, notices, told_to
 from tests.activity.support.fakes import FakeActivityLog, event
 
 PO = "alice"
@@ -186,3 +186,43 @@ def test_the_stream_tells_an_analysis_that_made_a_bug_s1_as_its_notice_then_its_
     assert notice.startswith("id: 3\nevent: notice\n")
     assert alarm.startswith("id: 3\nevent: after\n")
     assert json.loads(alarm.split("data: ", 1)[1])["alarms"] == ALARMS[:1]
+
+
+# ── The page's refresh (owner, 2026-12-14): every change, whoever made it ─────────────────────────────
+
+
+def test_the_pages_stream_sends_every_change_no_after_line_carries_as_changed() -> None:
+    log = FakeActivityLog(
+        events=[
+            event(2, "change.applied", "po", username=PO, operation="place"),  # theirs: an « after » line
+            event(3, "change.applied", "pipeline", username=PO, operation="create"),  # a run's writes
+            event(4, "change.undone", "po", username="bob", operation="merge"),  # another person's
+            event(5, "story.drafted", "pipeline", username=PO, refs=("US-9", "REQ-34")),  # a batch's draft
+            event(6, "proposal.decided", "po", username="bob", status="rejected"),  # no row changed
+        ]
+    )
+
+    async def take(count: int) -> list[str]:
+        sent: list[str] = []
+
+        async def sleep(_: float) -> None:
+            return None
+
+        async for chunk in notices(log, 1, Listener(PO), poll=1.0, heartbeat=60.0, sleep=sleep):
+            sent.append(chunk)
+            if len(sent) == count:
+                break
+        return sent
+
+    mine, run_wrote, other, drafted = asyncio.run(take(4))
+    assert mine.startswith("id: 2\nevent: after\n")
+    assert run_wrote.startswith("id: 3\nevent: changed\n")
+    assert json.loads(run_wrote.split("data: ", 1)[1])["operation"] == "create"
+    assert other.startswith("id: 4\nevent: changed\n") and drafted.startswith("id: 5\nevent: changed\n")
+
+
+def test_a_conversations_stream_sends_no_refresh() -> None:
+    told = told_to(
+        event(3, "change.applied", "pipeline", username=PO, operation="create"), Listener(PO, CHAT)
+    )
+    assert told == ()

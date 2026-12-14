@@ -148,6 +148,7 @@ export const GUIDED_FR = {
     flagged: "Retour signalé (consigne suspecte) : rien n'est rédigé à partir de ses mots.",
     flagged_only: "Ses besoins ne rejoignent aucune demande existante : ils restent ouverts.",
     recovered: "Le modèle n'a pas répondu après deux essais : le code a complété cette demande.",
+    settled_meanwhile: "Ses besoins ont été rangés entre-temps : plus rien à ranger.",
   },
   paused: {
     po: "Session arrêtée : « Reprendre » revient où vous en étiez.",
@@ -207,12 +208,13 @@ export const GUIDED_FR = {
     },
     ended: {
       title: (key: string) => `Analyse de ${key} terminée`,
-      sub: (needs: number, c: { placed: number; later: number; excluded: number; stale: number }) =>
+      sub: (needs: number, c: { placed: number; later: number; excluded: number; answered: number; stale: number }) =>
         [
           plural(needs, "besoin", "besoins"),
           c.placed ? plural(c.placed, "rangé", "rangés") : "",
           c.later ? `${c.later} plus tard` : "",
           c.excluded ? `${c.excluded} sans suite` : "",
+          c.answered ? `${c.answered} déjà ${c.answered > 1 ? "couverts" : "couvert"}` : "",
         ]
           .filter(Boolean)
           .join(" · "),
@@ -223,6 +225,7 @@ export const GUIDED_FR = {
       later: "plus tard, avec les besoins à traiter",
       excluded: "sans suite",
       moved: "déplacé entre-temps : rien appliqué",
+      answered: { exists: "sans demande : déjà possible", shipped: "sans demande : déjà livré" },
     },
     panelTitle: (stage: "needs" | "routes") => `Analyse avec ${BRAND.name} · étape ${stage === "needs" ? 1 : 2} sur 2`,
     panelHint: {
@@ -249,6 +252,7 @@ export const GUIDED_FR = {
     newRequest: (kind: string) => `une nouvelle demande (${kind})`,
     laterRoute: "plus tard",
     excludedRoute: "sans suite",
+    answeredRoute: { exists: "déjà possible", shipped: "déjà livré" },
     why: "Pourquoi",
     whyAside: {
       no_request: "Aucune demande proche, et aucune rédigée pour lui.",
@@ -261,6 +265,20 @@ export const GUIDED_FR = {
     anotherHint: "@clé ou mots",
     noMatch: "Aucune demande de ce type ne correspond.",
     canJoin: "peut rejoindre",
+    stays: "reste dans",
+    movedNow: {
+      request: "Rangé entre-temps, « Valider » n'y touche plus : il est dans",
+      excluded: "Mis sans suite entre-temps : « Valider » n'y touche plus.",
+    },
+    answered: { exists: "Déjà possible", shipped: "Déjà livré" },
+    answeredHint: "Sans demande : la documentation y répond déjà. Rien n'est écrit.",
+    routes: {
+      open: "Ranger",
+      openHint: "Choisir où va ce besoin : une demande, une nouvelle, plus tard ou sans suite.",
+      close: "Fermer",
+      alone: (request: string) =>
+        `C'est le seul besoin de ${request} : il ne peut pas en sortir sans la vider. Fusionnez plutôt les demandes.`,
+    },
     kindLabel: "Type",
     titleBy: (rene: boolean) => (rene ? `Titre de la demande, proposé par ${BRAND.name}` : "Titre de la demande"),
     themeNone: "aucun · facultatif",
@@ -307,13 +325,16 @@ export const GUIDED_FR = {
       newTitle: (n: number, title: string) =>
         `Besoin ${n} : une nouvelle demande, selon vous. Je propose le titre « ${title} » ; il se modifie dans le panneau.`,
       ended: (parts: string[]) => `C'est fait : ${parts.join(", ")}.`,
+      nothingFiled: (parts: string[]) => `Rien à ranger : ${parts.join(", ")}.`,
       endPart: {
         joins: (n: number, request: string) => `le besoin ${n} rejoint ${request}`,
         opens: (n: number, request: string) => `le besoin ${n} ouvre ${request}`,
         waits: (n: number) => `le besoin ${n} attend`,
         excluded: (n: number) => `le besoin ${n} est sans suite`,
         moved: (n: number) => `le besoin ${n} avait changé entre-temps : rien n'est appliqué`,
+        answered: (n: number, words: string) => `le besoin ${n} reste sans demande : ${words}`,
       },
+      settledMeanwhile: (key: string) => `Plus rien à ranger pour ${key} : ses besoins ont été rangés entre-temps.`,
       keptLater: (key: string, aside: number) =>
         `${key} gardé pour plus tard : ${aside > 1 ? `ses ${aside} besoins reviennent` : "son besoin revient"} avec les besoins à traiter.`,
       excluded: (key: string) => `${key} est sorti de l'analyse : je ne vous le proposerai plus.`,

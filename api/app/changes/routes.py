@@ -56,6 +56,7 @@ from app.changes.service import (
     UndoRefused,
 )
 from app.changes.store import SqlChangeStore
+from app.core.embeddings import get_embedder
 from app.db.checkpointer import shared_checkpointer
 from app.db.session import get_sessionmaker
 from app.domain.changes import OperationRefused, Target, TargetKeyError, TargetNotFound, TitleRefused
@@ -65,7 +66,8 @@ router = APIRouter(tags=["changes"])
 
 
 def get_changes() -> Changes:
-    return Changes(SqlChangeStore(get_sessionmaker()))
+    """The change service on Postgres, embedding the needs a change rewords at the change (`vectors.py`)."""
+    return Changes(SqlChangeStore(get_sessionmaker()), embedder=get_embedder)
 
 
 Service = Annotated[Changes, Depends(get_changes)]

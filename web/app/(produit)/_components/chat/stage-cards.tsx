@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Check, Clock, Ban, CornerUpLeft, Sparkles } from "lucide-react";
+import { Ban, BookOpen, Check, Clock, CornerUpLeft, Sparkles } from "lucide-react";
 import { ActionRow, type CardAction, type MenuAction } from "@/components/kit/card/action-row";
 import { CardFrame } from "@/components/kit/card/card-frame";
 import { InfoChip } from "@/components/kit/info-chip";
@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import {
   finalRoute,
+  movedSince,
   routedCounts,
   routeWhere,
   type GuidedButton,
@@ -20,7 +21,7 @@ import {
   type StageCard,
 } from "@/lib/guided";
 import { formatKey } from "@/lib/keys";
-import type { FeedbackDetail } from "@/lib/product";
+import type { FeedbackDetail, NeedView } from "@/lib/product";
 import { cn } from "@/lib/utils";
 import { statementByPo } from "@/lib/written-by";
 import { AiText, PoMark } from "../ai";
@@ -39,7 +40,9 @@ import { PanelChip } from "../object-chip";
  *   its words are edited in the panel only), « Ajouter un besoin » at the foot, then « Valider les besoins »,
  *   « Plus tard » and « Autres choix » (« Réanalyser », « Sortir le retour de l'analyse »).
  * - Step 2, where each need goes: René's route on top, the PO's choice of four (`RoutePicker`), then
- *   « Valider les n » and « Plus tard ». A choice is a turn of the thread, sent at once.
+ *   « Valider les n » and « Plus tard ». A choice is a turn of the thread, sent at once. The card holds René's
+ *   proposal (the session's routes, read live); where each need stands is the panel's read (`["feedback", id]`): a
+ *   need placed or set aside « sans suite » since (on a page, by anyone) says where it is and offers no choice.
  * - Once a step is behind, its card folds to its head: « Besoins de FB-931 validés », then « Analyse de FB-931
  *   terminée » with a line per need. An older card of the thread folds to its head too: the latest one answers.
  *
@@ -87,6 +90,8 @@ export function StageCardView({
   const t = useT();
   const w = t.chat.guided.stage;
   const feedback = useFeedback(card.feedbackId);
+  // René's proposal as the session holds it now (a route the PO chose in the panel shows here at once)
+  const note = useStageNote(card.feedbackId);
   const f = feedback.data;
   const stage = card.kind;
   const sub = [f?.account?.name, w.stepOf[stage]].filter(Boolean).join(" · ");
@@ -105,7 +110,14 @@ export function StageCardView({
       {card.kind === "needs" ? (
         <NeedsCard feedback={f} head={head} on={on} onGuided={onGuided} disabled={disabled} />
       ) : (
-        <RoutesCard feedback={f} routes={card.routes} head={head} on={on} onGuided={onGuided} disabled={disabled} />
+        <RoutesCard
+          feedback={f}
+          routes={note?.stage === "routes" ? note.routes : card.kind === "routes" ? card.routes : []}
+          head={head}
+          on={on}
+          onGuided={onGuided}
+          disabled={disabled}
+        />
       )}
       {steps}
     </div>
@@ -206,12 +218,14 @@ function RoutesCard({
       { action: "route", ...on, route: { need: r.need, ...draft } },
       w.said.route(r.n, routeWhere({ to: draft.to, request: draft.request ?? null, kind: draft.kind ?? null }, t.chat.guided)),
     );
+  // « Valider » applies the routes of the needs still in play: those moved since are left as they are
+  const inPlay = f ? routes.filter((r) => movedSince(needs.find((n) => n.id === r.need)) === null).length : routes.length;
   const actions: CardAction[] = [
     {
       id: "validate",
-      label: w.validateRoutes(routes.length),
+      label: w.validateRoutes(inPlay),
       tone: "primary",
-      onSelect: () => void onGuided({ action: "validate", ...on }, w.said.validateRoutes(routes.length)),
+      onSelect: () => void onGuided({ action: "validate", ...on }, w.said.validateRoutes(inPlay)),
     },
     { id: "later", label: w.later, tone: "secondary", onSelect: () => void onGuided({ action: "later", ...on }, w.said.later) },
   ];
@@ -235,7 +249,7 @@ function RoutesCard({
                 backlog={undefined}
                 locale={locale}
                 t={t}
-                below={<RouteChoice route={r} kind={need.kind} statement={need.statement} disabled={disabled} onRoute={(d) => route(r, d)} />}
+                below={<RouteChoice route={r} need={need} disabled={disabled} onRoute={(d) => route(r, d)} />}
               />
             </li>
           );
@@ -245,27 +259,46 @@ function RoutesCard({
   );
 }
 
-/** One need's route on the routes card: René's, then the PO's choice; « votre choix » and the way back to his. */
+/**
+ * One need's route on the routes card: René's, then the PO's choice; « votre choix » and the way back to his. A need
+ * placed or set aside since (`movedSince`, from the need as the database has it) says where it is, with no choice.
+ */
 export function RouteChoice({
   route,
-  kind,
-  statement,
+  need,
   disabled,
   onRoute,
 }: {
   route: NeedRoute;
-  kind: "feature" | "bug";
-  statement: string;
+  /** The need as the panel reads it now (`["feedback", id]`). */
+  need: NeedView;
   disabled: boolean;
   onRoute: (draft: RouteDraft) => void;
 }) {
   const t = useT();
   const w = t.chat.guided.stage;
   const rene = route.suggested;
-  const why = route.why ?? (rene.why ? w.whyAside[rene.why] : null);
+  const moved = movedSince(need);
+  if (moved !== null && moved.to !== "gone") {
+    return (
+      <p className="flex min-w-0 flex-wrap items-center gap-1.5 pt-1 text-xs text-muted-foreground">
+        {moved.to === "request" ? (
+          <>
+            {w.movedNow.request}
+            <PanelChip type="request" id={moved.request} className="max-w-full min-w-0 shrink" />
+          </>
+        ) : (
+          w.movedNow.excluded
+        )}
+      </p>
+    );
+  }
+  const answered = rene.to === "answered";
+  // René's why for his request or his « plus tard »; for a need the documentation answers, grounding's sentence
+  const why = answered ? need.reason : (route.why ?? (rene.why ? w.whyAside[rene.why] : null));
   return (
     <div className="flex min-w-0 flex-col gap-2 pt-1">
-      {rene.to !== "request" && (
+      {rene.to !== "request" && !answered && (
         <AiText lang="fr" className="text-xs break-words">
           {routeWhere(rene, t.chat.guided)}
           {why ? ` : ${why}` : ""}
@@ -273,10 +306,11 @@ export function RouteChoice({
       )}
       <RoutePicker
         id={`route-${route.need}`}
-        kind={kind}
-        statement={statement}
+        kind={need.kind}
+        statement={need.statement}
         suggested={rene}
-        why={rene.to === "request" ? why : null}
+        why={rene.to === "request" || answered ? why : null}
+        cited={answered ? need.cited : []}
         value={draftOf(finalRoute(route))}
         disabled={disabled}
         onChange={onRoute}
@@ -337,6 +371,11 @@ export function AnalysisEnded({ feedbackId, routed }: { feedbackId: number; rout
                 <Check aria-hidden className="size-3.5 text-muted-foreground" />
                 <span>{r.to === "new" ? w.endRow.opens : w.endRow.joins}</span>
                 {r.request !== null && <PanelChip type="request" id={r.request} className="max-w-full min-w-0 shrink" />}
+              </>
+            ) : r.to === "answered" ? (
+              <>
+                <BookOpen aria-hidden className="size-3.5 text-muted-foreground" />
+                <span className="text-muted-foreground">{w.endRow.answered[r.resolution ?? "exists"]}</span>
               </>
             ) : (
               <>

@@ -14,6 +14,7 @@ import type {
 } from "./changes";
 import { parseAccount, type Account } from "./account";
 import { leaveOnUnauthorized } from "./auth";
+import type { FeedbackRoutes } from "./analysis-steps";
 import type { CardAnswer, GuidedStart, GuidedView, StageAnswer } from "./guided";
 import { formatKey } from "./keys";
 import { parseHealth, type HealthReport, type LlmHealth, type StorageBackend, type StorageHealth } from "./health";
@@ -236,6 +237,8 @@ export const api = {
 
   /** « Analyser avec René » (P7): the session as the Flux panel shows it; no model call. */
   guided: () => request<GuidedView>("/analysis/guided"),
+  /** Code's route for each need of one feedback, wherever it is now (the panel's routes card; no model call). */
+  feedbackRoutes: (feedbackId: number) => request<FeedbackRoutes>(`/analysis/routes/${feedbackId}`),
   /**
    * A new session, run to its first proposal (synchronous: a few model calls): over the new feedback (`scope` `new`, the
    * default) or the partial ones (`partial`), or over the `named` feedback only, in that order (`again`: read again,

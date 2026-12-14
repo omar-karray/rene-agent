@@ -10,12 +10,16 @@ import { formatKey } from "@/lib/keys";
 import type { PlanPlace } from "@/lib/plan";
 import { STORY_TONE, backlogLine } from "@/lib/object-panels";
 import type { RequestDetail } from "@/lib/product";
+import { cn } from "@/lib/utils";
+import { workingLabel } from "@/lib/live-work";
 import { storyCommand, storyState } from "@/lib/stories";
 import { AiText } from "./ai";
 import { useChat } from "./chat/chat-context";
 import { TriageFacts } from "./bug-triage";
 import { PlaneRef } from "./feedback-route";
 import { PanelLink } from "./feedback-sheet";
+import { useStoryDrafting } from "./live/live-work";
+import { ReneWorking } from "./live/rene-work";
 
 /*
  * A request's route in its side panel (design-2/object-panels/spec.md), read the way a need's route reads in the
@@ -98,12 +102,25 @@ function BacklogLine({ request, t }: { request: RequestDetail; t: Dictionary }) 
 }
 
 /**
+ * René writing a story for the request now (the run's work log, R7): his step and since when, where the request's
+ * stories are listed; null when nothing is under way. The story itself lands with the chat's card (`story.drafted`).
+ */
+export function StoryDrafting({ request, t, className }: { request: number; t: Dictionary; className?: string }) {
+  const work = useStoryDrafting(request);
+  if (work === null) return null;
+  return <ReneWorking label={workingLabel(work, t.live)} since={work.since} className={className} />;
+}
+
+/**
  * « Rédiger la story »: no write and no navigation (owner, 2026-12-14): `/story REQ-n` waits in the chat's composer,
  * which opens, and the PO sends it from where they are. Without a chat mounted, Stories opens with the request picked.
+ * While René writes one for it, his working line stands in its place (no second draft started meanwhile).
  */
 export function DraftStory({ request, t, className }: { request: number; t: Dictionary; className?: string }) {
   const chat = useChat();
+  const drafting = useStoryDrafting(request);
   const r = t.objects.request;
+  if (drafting !== null) return <StoryDrafting request={request} t={t} className={cn("text-sm", className)} />;
   const label = (
     <>
       <ReneIcon />
@@ -127,13 +144,14 @@ export function DraftStory({ request, t, className }: { request: number; t: Dict
 /** Its stories, newest first: key (opens it in the panel), state, René's title, its work item once pushed (unless the backlog line names it). */
 function Stories({ request, t }: { request: RequestDetail; t: Dictionary }) {
   const r = t.objects.request;
+  const drafting = useStoryDrafting(request.id) !== null;
   if (request.stories.length === 0) {
     if (request.kind === "bug") return <p className="text-muted-foreground">{r.bugNoStory}</p>;
     return (
       <div className="flex flex-col items-start gap-2">
         <p className="text-muted-foreground">{r.noStory}</p>
         <DraftStory request={request.id} t={t} />
-        <p className="text-xs text-muted-foreground">{r.draftHint}</p>
+        {!drafting && <p className="text-xs text-muted-foreground">{r.draftHint}</p>}
       </div>
     );
   }
@@ -142,6 +160,11 @@ function Stories({ request, t }: { request: RequestDetail; t: Dictionary }) {
   const named = line.via === "none" ? null : line.item.id;
   return (
     <ul className="flex flex-col gap-2">
+      {drafting && (
+        <li>
+          <StoryDrafting request={request.id} t={t} className="text-sm" />
+        </li>
+      )}
       {request.stories.map((story) => {
         const state = storyState(story);
         return (

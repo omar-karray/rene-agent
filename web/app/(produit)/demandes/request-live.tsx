@@ -1,17 +1,19 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { MessageSquareText } from "lucide-react";
 import { ObjectKey } from "@/components/object-key";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Dictionary } from "@/lib/i18n/fr";
 import { draftKey, formatKey } from "@/lib/keys";
 import { outcomeLine, workingLabel, type ObjectWork, type WorkRow } from "@/lib/live-work";
-import type { CustomerRequest } from "@/lib/product";
+import type { CustomerRequest, StoryListItem } from "@/lib/product";
 import { cn } from "@/lib/utils";
 import { AiBlock, AiText } from "../_components/ai";
-import { useReneDrafts, useReneOn, useReneSaved, useRefetchOnWork } from "../_components/live/live-work";
+import { useReneDrafts, useReneOn, useReneSaved, useRefetchOnWork, useStoryDrafting } from "../_components/live/live-work";
 import { ReneFound, ReneWorking, TypedText, WorkLine } from "../_components/live/rene-work";
 import { RequestBacklogState } from "../_components/request-detail";
+import { SignalBadge } from "../_components/status";
 
 /*
  * René at work on Demandes (R7 board 3, A; the run work log, ADR-126). A request he is writing shows before it exists:
@@ -171,6 +173,32 @@ export function RequestEvidenceWords({ request, t }: { request: CustomerRequest;
           +{grew}
         </span>
       )}
+    </span>
+  );
+}
+
+/**
+ * The row's stories: « en rédaction » while René writes one for the request (his step, from the run's work log, as the
+ * request's panel shows it), else their count and « à relire ». `none`: what the row shows with no story.
+ */
+export function RequestStoriesWords({
+  request,
+  stories,
+  none = null,
+  t,
+}: {
+  request: number;
+  stories: readonly StoryListItem[];
+  none?: ReactNode;
+  t: Dictionary;
+}) {
+  const work = useStoryDrafting(request);
+  if (work !== null) return <ReneWorking label={workingLabel(work, t.live)} since={work.since} />;
+  if (stories.length === 0) return none;
+  return (
+    <span className="inline-flex flex-wrap items-center gap-1.5 text-muted-foreground">
+      {t.catalogue.stories(stories.length)}
+      {stories.some((s) => s.waiting) && <SignalBadge signal="neutral">{t.dashboard.stories.review}</SignalBadge>}
     </span>
   );
 }

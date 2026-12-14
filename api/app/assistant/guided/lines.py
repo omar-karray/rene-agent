@@ -492,7 +492,15 @@ def story(driven: Driven, answered: ProposalView | None) -> dict[str, Any]:
 
 # ── The two-step analysis (ADR-127) ─────────────────────────────────────────────────────────────────
 
-StageTold = Literal["needs_validated", "routed_one", "routes_validated", "kept_later", "excluded", "noted"]
+StageTold = Literal[
+    "needs_validated",
+    "routed_one",
+    "routes_validated",
+    "kept_later",
+    "excluded",
+    "noted",
+    "settled_meanwhile",
+]
 
 
 def _route_said(route: NeedRoute) -> dict[str, Any]:
@@ -538,6 +546,10 @@ def stage_of(driven: Driven) -> dict[str, Any] | None:
         routed = view.seen[0].get("routed")
         if routed is not None:
             return told | {"told": "routes_validated", "routed": routed}
+    if before.stage == "needs" and any(
+        s["feedback_id"] == before.feedback_id and "settled_meanwhile" in s["notes"] for s in view.seen
+    ):  # « Valider les besoins », and none was left to route: all settled on a page meanwhile
+        return told | {"told": "settled_meanwhile"}
     if view.tally.get("excluded", 0) > before.tally.get("excluded", 0) and before.stage == "needs":
         return told | {"told": "excluded"}
     if view.tally.get("skipped", 0) > before.tally.get("skipped", 0):
@@ -545,14 +557,22 @@ def stage_of(driven: Driven) -> dict[str, Any] | None:
     return None
 
 
+ANSWERED_WORDS = {"exists": "déjà possible", "shipped": "déjà livré"}
+
+
 def _ends(routed: Sequence[Mapping[str, Any]]) -> str:
-    """« C'est fait : le besoin 1 rejoint REQ-306, le besoin 3 ouvre REQ-372, le besoin 2 attend. »"""
+    """« C'est fait : le besoin 1 rejoint REQ-306, le besoin 3 ouvre REQ-372, le besoin 2 attend. »; a need
+    the documentation answers « reste sans demande : déjà possible »; nothing written: « Rien à ranger »."""
     parts = []
-    for r in sorted(routed, key=lambda r: (r["to"] in ("later", "excluded"), r["n"])):
+    aside = ("later", "excluded", "answered")
+    for r in sorted(routed, key=lambda r: (r["to"] in aside, r["n"])):
         need = f"le besoin {r['n']}"
         request = None if r.get("request") is None else format_key("request", r["request"])
         if not r.get("done", True):
             parts.append(f"{need} avait changé entre-temps : rien n'est appliqué")
+        elif r["to"] == "answered":
+            words = ANSWERED_WORDS.get(r.get("resolution") or "", "déjà possible")
+            parts.append(f"{need} reste sans demande : {words}")
         elif r["to"] == "request":
             parts.append(f"{need} rejoint {request}")
         elif r["to"] == "new":
@@ -561,7 +581,11 @@ def _ends(routed: Sequence[Mapping[str, Any]]) -> str:
             parts.append(f"{need} attend")
         else:
             parts.append(f"{need} est sans suite")
-    return f"C'est fait : {', '.join(parts)}." if parts else ""
+    if not parts:
+        return ""
+    wrote = any(r.get("done", True) and r["to"] != "answered" for r in routed)
+    head = "C'est fait" if wrote else "Rien à ranger"
+    return f"{head} : {', '.join(parts)}."
 
 
 NOTED: dict[str, str] = {
@@ -639,6 +663,8 @@ def stage_lines(told: Mapping[str, Any] | None) -> list[str]:
             return [_ends(told["routed"])]
         case "excluded":
             return [f"{key} est sorti de l'analyse : je ne vous le proposerai plus."]
+        case "settled_meanwhile":
+            return [f"Plus rien à ranger pour {key} : ses besoins ont été rangés entre-temps."]
         case _:
             aside = told.get("aside", 0)
             needs = f"ses {aside} besoins reviennent" if aside > 1 else "son besoin revient"

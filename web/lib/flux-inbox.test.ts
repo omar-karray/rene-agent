@@ -18,6 +18,7 @@ import {
   needChipState,
   needChips,
   parseInboxPrefs,
+  rowOf,
   rowMark,
   selectionState,
   toAnalyse,
@@ -211,4 +212,17 @@ test("a request a need names moves into its chip; the others stay apart, never t
     [272, 9],
     "flagged: no need, its requests stay apart",
   );
+});
+
+test("the panel's row is read by id from the feed's pages: refetched, it follows; gone from the list, null", () => {
+  const row = (id: number, status: FeedItem["status"]): FeedItem => ({ id, status }) as FeedItem;
+  const before = [[{ items: [row(1, "new"), row(2, "new")] }, { items: [row(3, "partial")] }]];
+  assert.equal(rowOf(before, 3)?.status, "partial");
+  // a refetch after « Ranger » (or René's step) replaces the pages: the same id reads the new row
+  const after = [[{ items: [row(1, "new"), row(2, "new")] }, { items: [row(3, "analysed")] }]];
+  assert.equal(rowOf(after, 3)?.status, "analysed");
+  // the filter dropped it, or the list is not read yet: the panel derives its state from its own detail
+  assert.equal(rowOf([[{ items: [row(1, "new")] }]], 3), null);
+  assert.equal(rowOf([undefined], 3), null);
+  assert.equal(rowOf(after, null), null);
 });
