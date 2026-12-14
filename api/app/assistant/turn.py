@@ -30,7 +30,7 @@ from app.assistant.graph.state import AssistantContext, AssistantState, PageCont
 from app.assistant.guided.moves import GuidedButton
 from app.assistant.memory.focus import Focus, focus_of
 from app.assistant.views import prompts_sent, skill_sent
-from app.core.llm import LLMRouter, ModelProvider
+from app.core.llm import LLMRouter
 from app.runtime.calls import CallLog
 from app.runtime.recorder import StepRecorder
 
@@ -69,7 +69,7 @@ async def run_turn(
     page: PageContext | None = None,
     on_started: Callable[[int], None] | None = None,
     *,
-    chosen: ModelProvider | None = None,
+    chosen: str | None = None,  # `local`, `mistral` or a catalog provider id (rev 3)
     chosen_model: str | None = None,
     button: GuidedButton | None = None,
     po_name: str | None = None,

@@ -9,7 +9,7 @@ import pytest
 
 from app.core.llm import LLMClient, LLMUnavailable, ProviderConfig, ProviderLimit, classify, limit_view
 from app.core.llm.errors import HIDDEN
-from app.core.llm.limits import LimitInfo, limit_of, until
+from app.core.llm.limits import LimitInfo, limit_detail, limit_of, until
 from tests.support.fakes import ScriptedToolModel
 from tests.support.limits import fixture, from_fixture, mistral_error, openai_error
 from tests.support.llm import Verdict
@@ -67,14 +67,32 @@ def test_a_limit_under_another_exception_is_found() -> None:
 @pytest.mark.parametrize(
     "error",
     [
-        openai_error(503, {"error": {"message": "per minute overloaded"}}),
+        openai_error(503, "Service Unavailable"),  # a bare 503 (a server with no model loaded): no notice
+        openai_error(503, None),
+        mistral_error(503, '{"code":"unreachable_backend"}'),
         openai_error(400, {"error": {"message": "bad request"}}),
         TimeoutError("slow"),
         httpx.ConnectError("refused"),
     ],
 )
-def test_anything_but_a_429_is_no_limit(error: BaseException) -> None:
+def test_anything_but_a_429_or_a_busy_provider_is_no_limit(error: BaseException) -> None:
     assert classify(error) is None
+
+
+# ── busy: the provider's capacity, not the PO's quota ─────────────────────────────────────────────────
+
+
+def test_google_503_high_demand_is_busy() -> None:
+    assert classify(from_fixture("error_503")) == LimitInfo(kind="busy", retry_after=None)
+
+
+def test_an_overloaded_529_is_busy_and_keeps_a_retry_after_header() -> None:
+    body = {"type": "error", "error": {"type": "overloaded_error", "message": "Overloaded"}}
+    assert classify(openai_error(529, body, {"retry-after": "8"})) == LimitInfo(kind="busy", retry_after=8)
+
+
+def test_a_busy_view_lasts_a_minute_when_no_wait_is_named() -> None:
+    assert until("busy", None, NOW) == datetime(2026, 12, 14, 15, 1, tzinfo=UTC)
 
 
 # ── until when, and the view ──────────────────────────────────────────────────────────────────────────
@@ -204,15 +222,14 @@ async def test_a_recorded_google_400_keeps_its_message_in_the_detail() -> None:
 
 
 @pytest.mark.anyio
-async def test_a_recorded_google_503_high_demand_is_no_limit_and_says_why() -> None:
+async def test_a_recorded_google_503_high_demand_is_a_busy_provider_and_says_why() -> None:
     client = LLMClient(CONFIG, ScriptedToolModel(script=[from_fixture("error_503")]))
 
     with pytest.raises(LLMUnavailable) as raised:
         await client.structured(Verdict, [])
 
-    assert not isinstance(raised.value, ProviderLimit)
+    assert isinstance(raised.value, ProviderLimit) and raised.value.kind == "busy"
     assert "experiencing high demand" in str(raised.value)
-    assert classify(from_fixture("error_503")) is None
 
 
 @pytest.mark.anyio
@@ -236,3 +253,8 @@ def test_a_list_wrapped_429_is_a_limit_and_a_body_code_alone_says_so_too() -> No
     wrapped = RuntimeError("quota")  # no HTTP status of its own, the provider's body kept
     wrapped.body = body  # type: ignore[attr-defined]
     assert classify(wrapped) == LimitInfo(kind="unknown", retry_after=None)
+
+
+def test_a_route_s_503_detail_tells_a_busy_provider_from_a_quota() -> None:
+    assert limit_detail(limit("busy", None)) == "provider busy"
+    assert limit_detail(limit("day", None)) == limit_detail(limit("minute")) == "provider limit"

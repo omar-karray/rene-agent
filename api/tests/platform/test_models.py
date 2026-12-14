@@ -39,7 +39,7 @@ from tests.analysis.support.fakes import (
     need,
     reading,
 )
-from tests.assistant.support.api import connect
+from tests.assistant.support.api import connect, follow
 from tests.assistant.support.chat import STOP, WIDE_WINDOW, Chat
 from tests.platform.support.models import (
     KEYED_ENV,
@@ -301,32 +301,30 @@ def test_the_console_chooses_only_graphs_of_its_registry() -> None:
     assert set(MODEL_GRAPHS) | set(MISTRAL_ONLY) <= set(GRAPHS)
 
 
-def test_a_message_is_refused_for_a_model_that_cannot_answer() -> None:
-    """409 before any turn starts: a provider without its key, a model outside the list; 422: a model without
-    its provider."""
-    chat = Chat()
-    for client in connect(chat, LLMRouter(LOCAL_ENV, models={"local": chat.model})):
+def test_a_choice_that_cannot_answer_falls_back_to_the_console_s() -> None:
+    """Never refused (rev 3, `assistant/models.py`): a provider without its key, a model outside the list,
+    each answers on the console's choice (here the environment default); 422: a model without its provider."""
+    keyless = Chat(STOP, answer_json("Bonjour."))
+    for client in connect(keyless, LLMRouter(LOCAL_ENV, models={"local": keyless.model})):
         thread = client.post("/assistant/threads").json()["thread_id"]
-        keyless = client.post(
+        sent = client.post(
             f"/assistant/threads/{thread}/messages", json={"text": "Bonjour", "provider": "mistral"}
         )
-        assert keyless.status_code == 409
-        assert "no Mistral API key" in keyless.json()["detail"]
+        follow(client, thread)
+        assert sent.status_code == 202 and keyless.runs.runs[1]["provider"] == "local"
 
+    chat = Chat(STOP, answer_json("Bonjour."))
     llm = LLMRouter(LISTED_ENV, models={"local": chat.model, "mistral": chat.model}, masker=NoMasking())
     for client in connect(chat, llm):
         thread = client.post("/assistant/threads").json()["thread_id"]
         url = f"/assistant/threads/{thread}/messages"
-        unknown = client.post(url, json={"text": "Bonjour", "provider": "mistral", "model": LARGE})
         orphan = client.post(url, json={"text": "Bonjour", "model": SMALL})
+        unknown = client.post(url, json={"text": "Bonjour", "provider": "mistral", "model": LARGE})
+        follow(client, thread)
 
-        assert unknown.status_code == 409
-        assert unknown.json()["detail"] == (
-            "the chosen model cannot answer: "
-            f"{LARGE} is not an allowed mistral model (allowed: {MEDIUM}, {SMALL}; MISTRAL_MODELS in .env)"
-        )
         assert orphan.status_code == 422 and "a model needs its provider" in orphan.text
-    assert chat.runs.runs == {}  # no turn started
+        assert unknown.status_code == 202
+        assert (chat.runs.runs[1]["provider"], chat.runs.runs[1]["model"]) == ("local", "gemma-test")
 
 
 # ── the allowed models ──────────────────────────────────────────────────────────────────────────────

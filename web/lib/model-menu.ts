@@ -1,8 +1,9 @@
 /**
  * The model chip under René's composer and its menu (rev 2 layer 5), as pure rules: the skill menu's sibling. The chip
  * names the model that answers (violet: it writes); the menu lists what the PO can pick for this browser (`chat-model.ts`,
- * ADR-062, TC.14): « Par défaut » (the console's choice), then the models grouped by where they run, self-hosted or cloud,
- * each with its name, its id and its host. A provider that cannot answer now is closed with its reason, in the words of
+ * ADR-062, TC.14): « Par défaut » (the console's choice), then the models the API offers the chat (rev 3, `chat_models`:
+ * product scope, enabled, verified), grouped by provider, each with its name, its id and where it runs, self-hosted or
+ * cloud (masked). A provider that cannot answer now is closed with its reason, in the words of
  * the health data (`GET /api/health/llm`); while a turn runs every choice waits. One calm line under the composer when
  * the model that answers is down, when the PO's choice no longer applies, or when the list does not answer.
  *
@@ -10,13 +11,13 @@
  */
 import { choiceValue, type ChatChoice } from "./chat-choice.ts";
 import {
-  allowedModels,
   chatModel,
+  chatOffers,
   chatProvider,
   modelFamily,
   shortModel,
   usableChoice,
-  type ChatModel,
+  type ChatOffer,
   type LlmHealth,
   type ProviderHealth,
 } from "./health.ts";
@@ -24,20 +25,18 @@ import {
 /** The menu's value for « the console's choice » (no choice kept by this browser). */
 export const DEFAULT_VALUE = "default";
 
-/** Where a provider runs: the menu's two groups. */
+/** Where a provider runs: self-hosted, or a cloud whose calls are masked (hard rule 12). */
 export type ModelPlace = "self" | "cloud";
-
-const PLACE: Record<ChatModel, ModelPlace> = { local: "self", mistral: "cloud" };
-const ORDER: readonly ChatModel[] = ["local", "mistral"];
 
 type Problem = Exclude<ProviderHealth["status"], "ok">;
 
-/** Words the dictionary already has (`ai.hosts`, `badge.providers`, `badge.problems`), passed in by the caller. */
+/** Words the dictionary already has (`ai.hosts`, `badge.providers`, `badge.problems`), passed in by the caller. The
+ * environment's providers only (`local`, `mistral`); a provider added in the console is named by the API's label. */
 export type ModelMenuNames = {
   /** Where a model runs, while the API gives no label: « Mac mini », « Mistral ». */
-  hosts: Record<ChatModel, string>;
+  hosts: Partial<Record<string, string>>;
   /** The chip's provider word: « Local », « Mistral ». */
-  chips: Record<ChatModel, string>;
+  chips: Partial<Record<string, string>>;
   problems: Record<Problem, string>;
 };
 
@@ -48,7 +47,8 @@ export type ModelMenuWords = {
   menuTitle: string;
   byDefault: string;
   byDefaultLine: (label: string) => string;
-  groups: Record<ModelPlace, string>;
+  /** Where a model runs, under its name: « Auto-hébergé », « Cloud · données masquées ». */
+  places: Record<ModelPlace, string>;
   /** Why a provider is closed: the cloud one until the data is pseudonymized, no key, or its health. */
   locked: string;
   noKey: string;
@@ -71,11 +71,11 @@ export type ModelMenuInput = { health: ModelList; choice: ChatChoice | null; run
 
 export type ModelOption = {
   value: string;
-  /** « gemma-4 »: the family, as the chip says it. */
+  /** « Gemma 4 26B »: the catalog's name for it; its family (« gemma-4 ») when the catalog gives none. */
   name: string;
   /** « gemma-4-26b-a4b-qat »: the id without its organisation. */
   id: string;
-  /** Where it runs, or why it cannot be chosen now. */
+  /** Self-hosted or cloud (masked), or why it cannot be chosen now. */
   line: string;
   current: boolean;
   disabled: boolean;
@@ -83,7 +83,8 @@ export type ModelOption = {
   closed: boolean;
 };
 
-export type ModelGroup = { place: ModelPlace; heading: string; options: readonly ModelOption[] };
+/** One provider's models: its heading is where it runs (« Mac mini », « Google AI Studio »). */
+export type ModelGroup = { provider: string; place: ModelPlace; heading: string; options: readonly ModelOption[] };
 
 export type ModelMenuView = {
   label: string;
@@ -106,8 +107,21 @@ export type ModelMenuView = {
   errorLine: string | null;
 };
 
-function host(llm: LlmHealth, provider: ChatModel, n: ModelMenuNames): string {
-  return llm.providers.find((p) => p.provider === provider)?.label || n.hosts[provider];
+/** Where a provider runs: the API's label, the dictionary's word while it gives none, its id at worst. */
+function host(llm: LlmHealth, provider: string, n: ModelMenuNames): string {
+  return llm.providers.find((p) => p.provider === provider)?.label || n.hosts[provider] || provider;
+}
+
+/** The chip's word for a provider: « Local », « Mistral »; a console provider's label (« Google AI Studio »). */
+function chipWord(llm: LlmHealth, provider: string, n: ModelMenuNames): string {
+  return n.chips[provider] ?? host(llm, provider, n);
+}
+
+const place = (offer: ChatOffer): ModelPlace => (offer.privacy === "self_hosted" ? "self" : "cloud");
+
+/** A model's name in the menu: the catalog's, else its family (an older API names none). */
+function modelLabel(model: { id: string; label: string }): string {
+  return model.label && model.label !== model.id ? model.label : modelFamily(model.id);
 }
 
 /** Why the chat cannot use a provider now, or null: locked, no key (ADR-058), or its health says it does not answer. */
@@ -142,34 +156,32 @@ export function modelMenu(input: ModelMenuInput, w: ModelMenuWords, n: ModelMenu
   const active = chatProvider(llm, choice);
   const model = chatModel(llm, choice);
   const usable = usableChoice(llm, choice);
-  const label = model ? `${modelFamily(model)} · ${n.chips[active]}` : n.chips[active];
+  const word = chipWord(llm, active, n);
+  const label = model ? `${modelFamily(model)} · ${word}` : word;
   const value = usable && model ? choiceValue(usable.provider, model) : DEFAULT_VALUE;
-  const groups: ModelGroup[] = [];
-  for (const place of ["self", "cloud"] as const) {
-    const options = ORDER.filter((p) => PLACE[p] === place).flatMap((provider) => {
-      const h = llm.providers.find((p) => p.provider === provider);
-      if (!h) return [];
-      const reason = providerReason(llm, h, w, n);
-      return allowedModels(h).map((m) => ({
-        value: choiceValue(provider, m),
-        name: modelFamily(m),
-        id: shortModel(m),
-        line: reason ?? host(llm, provider, n),
-        current: choiceValue(provider, m) === value,
-        disabled: locked !== null || reason !== null,
-        closed: reason !== null,
-      }));
-    });
-    if (options.length) groups.push({ place, heading: w.groups[place], options });
-  }
+  const groups: ModelGroup[] = chatOffers(llm).flatMap((offer) => {
+    const h = llm.providers.find((p) => p.provider === offer.provider);
+    if (!h || offer.models.length === 0) return [];
+    const reason = providerReason(llm, h, w, n);
+    const options = offer.models.map((m) => ({
+      value: choiceValue(offer.provider, m.id),
+      name: modelLabel(m),
+      id: shortModel(m.id),
+      line: reason ?? w.places[place(offer)],
+      current: choiceValue(offer.provider, m.id) === value,
+      disabled: locked !== null || reason !== null,
+      closed: reason !== null,
+    }));
+    return [{ provider: offer.provider, place: place(offer), heading: offer.label || host(llm, offer.provider, n), options }];
+  });
   const consoleModel = llm.chat_default_model;
   const consoleLabel = consoleModel
     ? `${modelFamily(consoleModel)} · ${host(llm, llm.chat_default, n)}`
     : host(llm, llm.chat_default, n);
   return {
     label,
-    name: model ? modelFamily(model) : n.chips[active],
-    where: model ? n.chips[active] : null,
+    name: model ? modelFamily(model) : word,
+    where: model ? word : null,
     ariaLabel: w.chipLabel(label),
     title: model,
     value,
@@ -186,7 +198,7 @@ export function modelMenu(input: ModelMenuInput, w: ModelMenuWords, n: ModelMenu
 function errorLine(
   llm: LlmHealth,
   choice: ChatChoice | null,
-  active: ChatModel,
+  active: string,
   model: string | null,
   w: ModelMenuWords,
   n: ModelMenuNames,

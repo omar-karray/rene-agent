@@ -10,6 +10,7 @@ import {
   countdown,
   limitNotice,
   sameLocalDay,
+  waitsNot,
   secondsLeft,
   type LimitNotice,
   type ProviderLimitView,
@@ -36,7 +37,7 @@ export function useLimitNotice(entries: readonly { kind: string; turn: number; l
   const candidate = limitNotice(entries, now, dismissed);
   const notice = now === 0 ? null : candidate;
   const until = candidate ? Date.parse(candidate.limit.until) : null;
-  const grace = candidate?.limit.kind === "unknown" ? 0 : READY_GRACE_S * 1000;
+  const grace = candidate && waitsNot(candidate.limit.kind) ? 0 : READY_GRACE_S * 1000;
   useEffect(() => {
     if (until === null) return;
     const at = Date.now();
@@ -67,7 +68,13 @@ export function limitLine(limit: ProviderLimitView, locale: Locale, t: Dictionar
   const time = formatTime(limit.until, locale) ?? "";
   if (limit.kind === "minute") return w.minute(limit.label, time);
   if (limit.kind === "day") return w.day(limit.label, sameLocalDay(limit.until, Date.now()) ? w.todayAt(time) : w.tomorrowAt(time));
+  if (limit.kind === "busy") return w.busy(limit.label);
   return w.unknown(limit.label);
+}
+
+/** The notice's title: « Limite atteinte sur gemma-4 · Google AI Studio », or « gemma-4 · Google AI Studio très sollicité ». */
+export function noticeTitle(limit: ProviderLimitView, t: Dictionary): string {
+  return limit.kind === "busy" ? t.chat.limit.busyTitle(limitModel(limit)) : t.chat.limit.title(limitModel(limit));
 }
 
 /** The notice's line on when, in the PO's words: a countdown, the day's reset in their own time, or « in a moment ». */
@@ -78,6 +85,7 @@ function whenLine(limit: ProviderLimitView, left: number, now: number, locale: L
     return w.day(sameLocalDay(limit.until, now) ? t.common.limit.todayAt(time) : t.common.limit.tomorrowAt(time));
   }
   if (limit.kind === "unknown") return w.unknown;
+  if (limit.kind === "busy") return w.busy;
   return left > 0 ? w.minute(countdown(left)) : w.ready;
 }
 
@@ -114,12 +122,11 @@ export function LimitNotice({
   return (
     <section
       aria-label={w.region}
-      lang="fr"
       className="flex flex-col gap-0.5 rounded-t-[11px] border-b border-ai/20 bg-ai-muted py-2 pr-1.5 pl-3"
     >
       <div className="flex min-w-0 items-center gap-2">
-        <p className="min-w-0 flex-1 truncate text-xs font-medium text-ai" title={w.title(limitModel(limit))}>
-          {w.title(limitModel(limit))}
+        <p className="min-w-0 flex-1 truncate text-xs font-medium text-ai" title={noticeTitle(limit, t)}>
+          {noticeTitle(limit, t)}
         </p>
         <button
           type="button"

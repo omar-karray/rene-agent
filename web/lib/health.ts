@@ -77,11 +77,12 @@ export function parseHealth(raw: unknown): HealthReport {
 
 // ── GET /api/health/llm (LLMRouter.health() in api/app/core/llm.py) ─────────────────────────────────────────────────
 
-/** A provider a graph, or the PO's chat, can run on (ADR-062). */
+/** A provider of the environment (ADR-062): the ones the dictionaries name (`ai.hosts`, `badge.providers`). */
 export type ChatModel = ActiveLlm;
 
 export type ProviderHealth = {
-  provider: ChatModel;
+  /** `local`, `mistral`, or a provider added in the console (`google-ai-studio`, rev 3). */
+  provider: string;
   status: "ok" | "unreachable" | "misconfigured" | "model_missing";
   /** Where it runs, as the UIs name it (TC.21: `LOCAL_LLM_LABEL`, « Mistral »). Absent from an older API. */
   label?: string;
@@ -100,23 +101,48 @@ export type ProviderHealth = {
   refusal: string | null;
 };
 
+/** One provider of the chat's model menu (rev 3, `chat_models`): where it runs, whether its calls are masked, and
+ * its models the PO may pick (product scope, enabled, verified for the chat), each with the catalog's name for it. */
+export type ChatOffer = {
+  provider: string;
+  label: string;
+  privacy: "self_hosted" | "third_party";
+  models: { id: string; label: string }[];
+};
+
 export type LlmHealth = {
   /** The process's provider, `default`: what a graph with no choice of its own runs on. */
   active: ActiveLlm;
   /** The environment default (`LLM_PROVIDER`). */
   default: ChatModel;
-  /** René's chat until the PO chooses: the console's choice for it, else the default. */
-  chat_default: ChatModel;
+  /** René's chat until the PO chooses: the console's choice for it (any provider id), else the default. */
+  chat_default: string;
   /** Its model: the console's model for the chat, else that provider's default. Absent from an older API. */
   chat_default_model?: string;
   providers: ProviderHealth[];
+  /** What the chat's model menu offers, by provider (rev 3). Absent from an older API: see `chatOffers`. */
+  chat_models?: ChatOffer[];
 };
+
+/**
+ * The chat's model menu, by provider: the API's list (rev 3); from an older API, its two providers' allowed models, as
+ * the menu listed them before (the self-hosted server first).
+ */
+export function chatOffers(llm: LlmHealth): ChatOffer[] {
+  if (llm.chat_models) return llm.chat_models;
+  return (["local", "mistral"] as const).flatMap((provider) => {
+    const health = llm.providers.find((p) => p.provider === provider);
+    if (!health) return [];
+    const privacy = provider === "local" ? ("self_hosted" as const) : ("third_party" as const);
+    return [{ provider, label: health.label ?? "", privacy, models: allowedModels(health).map((id) => ({ id, label: id })) }];
+  });
+}
 
 /**
  * The provider René's chat answers on (ADR-062): the PO's own choice when it can answer, else the console's choice for
  * the chat. `choice`: what this browser keeps.
  */
-export function chatProvider(llm: LlmHealth, choice: ChatChoice | null): ChatModel {
+export function chatProvider(llm: LlmHealth, choice: ChatChoice | null): string {
   return usableChoice(llm, choice)?.provider ?? llm.chat_default;
 }
 
@@ -126,13 +152,17 @@ export function allowedModels(health: ProviderHealth): string[] {
 }
 
 /**
- * The PO's choice if its provider can answer now (a key removed since it was made: back to the console's). A model the
- * API no longer lists is dropped, the provider kept: the chat then answers on that provider's default.
+ * The PO's choice if the menu still offers it and its provider can answer now; else null: the console's choice answers,
+ * silently (rev 3: a model no longer offered, a provider removed, a key withdrawn). From an older API (no `chat_models`)
+ * a model it no longer lists is dropped, the provider kept, as before.
  */
 export function usableChoice(llm: LlmHealth, choice: ChatChoice | null): ChatChoice | null {
   const health = llm.providers.find((p) => p.provider === choice?.provider);
-  if (choice === null || health === undefined || health.refusal !== null) return null;
-  return choice.model !== null && allowedModels(health).includes(choice.model) ? choice : { ...choice, model: null };
+  const offer = chatOffers(llm).find((o) => o.provider === choice?.provider);
+  if (choice === null || health === undefined || offer === undefined || health.refusal !== null) return null;
+  const offered = choice.model !== null && offer.models.some((m) => m.id === choice.model);
+  if (llm.chat_models) return offered ? choice : null;
+  return offered ? choice : { ...choice, model: null };
 }
 
 /**

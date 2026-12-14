@@ -11,7 +11,7 @@ export const MODEL_MENU_EN: ModelMenuWords = {
   menuTitle: "Chat model",
   byDefault: "Default",
   byDefaultLine: (label) => `Chosen in the console: ${label}`,
-  groups: { self: "Self-hosted", cloud: "Cloud" },
+  places: { self: "Self-hosted: nothing leaves the machine", cloud: "Cloud: personal data masked" },
   locked: "Locked until the data is pseudonymized",
   noKey: "No API key on the server",
   down: (host, problem) => `${host}: ${problem}`,

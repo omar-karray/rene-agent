@@ -254,6 +254,7 @@ export const fr = {
       model: "Le modèle n'a pas répondu correctement. Réessayez dans un instant, ou changez de modèle dans les réglages.",
       limit:
         "Limite du fournisseur atteinte : le fournisseur du modèle refuse de nouvelles demandes pour l'instant. Réessayez dans un moment, ou changez de modèle dans les réglages.",
+      busy: "Le fournisseur du modèle est très sollicité, réessayez dans un instant.",
       unexpected: (status: number) => `Erreur inattendue de l'API (HTTP ${status}).`,
     },
     /** The provider's rate limit or quota (rev 3): a run's line on a page, and the chat's notice; `when` in the PO's time. */
@@ -263,6 +264,8 @@ export const fr = {
       day: (label: string, when: string) =>
         `Limite du fournisseur atteinte : quota du jour épuisé chez ${label}, de nouveau disponible ${when}.`,
       unknown: (label: string) => `Limite du fournisseur atteinte chez ${label} : réessayez dans un moment.`,
+      /** The provider out of capacity (a 503 « high demand »), not the PO's quota. */
+      busy: (label: string) => `Le fournisseur (${label}) est très sollicité, réessayez dans un instant.`,
       todayAt: (time: string) => `aujourd'hui à ${time}`,
       tomorrowAt: (time: string) => `demain à ${time}`,
     },
@@ -1324,10 +1327,12 @@ export const fr = {
     limit: {
       region: "Limite du fournisseur",
       title: (model: string) => `Limite atteinte sur ${model}`,
+      busyTitle: (model: string) => `${model} très sollicité`,
       minute: (time: string) => `Réessayez dans ${time}`,
       ready: "C'est de nouveau possible.",
       day: (when: string) => `Quota du jour épuisé, de nouveau disponible ${when}`,
       unknown: "Réessayez dans un moment",
+      busy: "Le service est très sollicité en ce moment, ce n'est pas votre quota. Réessayez dans un instant ou changez de modèle.",
       switchModel: "Changer de modèle",
       retry: "Réessayer",
       close: "Fermer",

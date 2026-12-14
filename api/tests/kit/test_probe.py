@@ -7,10 +7,11 @@ import pytest
 from langchain_core.messages import AIMessage, ToolMessage
 
 from app.core.llm import LLMClient, ProviderConfig
-from app.kit.llm.catalog import ModelEntry, ProviderEntry
+from app.kit.llm.catalog import ModelEntry, ProviderEntry, StepResult
 from app.kit.llm.needs import GraphNeeds, unmet
-from app.kit.llm.probe import HARBOUR, HIGH_TIDE, probe
+from app.kit.llm.probe import BUSY_WAIT_S, HARBOUR, HIGH_TIDE, probe
 from tests.support.fakes import ScriptedToolModel
+from tests.support.limits import from_fixture, openai_error
 
 pytestmark = pytest.mark.anyio
 
@@ -119,3 +120,59 @@ async def test_an_environment_model_that_failed_its_verification_is_refused() ->
     entry, _ = await verify(AIMessage("Je ne sais pas."), JSON)
 
     assert unmet(TOOLS, entry, entry.id, ENV) is not None
+
+
+# ── A busy provider (rev 3): the step is tried once more after a pause, nothing else is ──────────────
+
+
+class FakeSleep:
+    def __init__(self) -> None:
+        self.waits: list[float] = []
+
+    async def __call__(self, seconds: float) -> None:
+        self.waits.append(seconds)
+
+
+async def verify_busy(*script: object) -> tuple[list[StepResult], FakeSleep]:
+    sleep = FakeSleep()
+    model = ScriptedToolModel(script=list(script))
+    verification = await probe(LLMClient(CONFIG, model), now=lambda: AT, sleep=sleep)
+    return list(verification.steps), sleep
+
+
+async def test_a_step_the_provider_was_busy_for_is_retried_once_and_passes() -> None:
+    steps, sleep = await verify_busy(from_fixture("error_503"), CALL, ANSWER, JSON)
+
+    assert [s.passed for s in steps] == [True, True, True]
+    assert sleep.waits == [BUSY_WAIT_S] == [5.0]
+    assert (
+        steps[0].detail
+        == "called tide_time with valid arguments (the provider was busy, retried once after 5 s)"
+    )
+    assert "retried" not in steps[1].detail
+
+
+async def test_a_step_busy_twice_fails_with_both_noted() -> None:
+    steps, sleep = await verify_busy(CALL, ANSWER, from_fixture("error_503"), from_fixture("error_503"))
+
+    assert [s.passed for s in steps] == [True, True, False]
+    assert sleep.waits == [5.0]
+    detail = steps[2].detail
+    assert detail.startswith("the provider was busy, retried once after 5 s: first ")
+    assert detail.count("high demand") == 2 and "; again " in detail
+
+
+@pytest.mark.parametrize(
+    "refusal",
+    [
+        openai_error(400, [{"error": {"code": 400, "message": "Thinking budget is not supported."}}]),
+        from_fixture("limit_minute"),  # a quota: waiting 5 s does not help
+        openai_error(503, "Service Unavailable"),  # a bare 503: not the provider's capacity
+    ],
+)
+async def test_nothing_but_a_busy_provider_is_retried(refusal: Exception) -> None:
+    steps, sleep = await verify_busy(refusal, JSON)
+
+    assert sleep.waits == []
+    assert not steps[0].passed and "retried" not in steps[0].detail
+    assert steps[2].passed

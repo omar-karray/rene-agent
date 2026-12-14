@@ -175,7 +175,7 @@ function ModelSection({ t }: { t: Dictionary }) {
   );
 }
 
-function ProviderStatus({ id, llm, t }: { id: ChatModel; llm: LlmHealth; t: Dictionary }) {
+function ProviderStatus({ id, llm, t }: { id: string; llm: LlmHealth; t: Dictionary }) {
   const health = llm.providers.find((p) => p.provider === id);
   if (!health) return null;
   if (health.locked) return <StatusPill tone="warn" label={t.settings.model.lockedStatus} />;

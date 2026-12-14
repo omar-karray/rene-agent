@@ -20,11 +20,17 @@ test("the JSON form keeps the model and round-trips", () => {
   assert.deepEqual(json(parseChoice(serializeChoice(choice))), choice);
 });
 
-for (const stored of [null, "", "openai", "claude", "{", "[]", '{"provider":"openai","model":"x"}', '{"model":"x"}']) {
+for (const stored of [null, "", "openai", "claude", "{", "[]", '{"provider":"a:b","model":"x"}', '{"model":"x"}']) {
   test(`anything else is no choice: ${JSON.stringify(stored)}`, () => {
     assert.equal(json(parseChoice(stored)), null);
   });
 }
+
+test("a catalog provider's choice reads as it is: the menu says whether it is still offered", () => {
+  const google = { provider: "google-ai-studio", model: "gemini-3.5-flash-lite" } as const;
+  assert.deepEqual(json(parseChoice(serializeChoice(google))), google);
+  assert.deepEqual(json(parseChoiceValue(choiceValue("google-ai-studio", "gemini-3.5-flash-lite"))), google);
+});
 
 test("a menu value names a provider and a model that may hold a colon", () => {
   assert.deepEqual(json(parseChoiceValue(choiceValue("local", "gemma:2b"))), { provider: "local", model: "gemma:2b" });

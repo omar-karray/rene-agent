@@ -12,6 +12,8 @@ export const RENE_HOST_WORDS: HostWords = {
     product: `product: ${BRAND.name}'s graphs and the lab`,
     lab: "lab: the generators and the bench only",
   },
+  // the chat's menu offers a product model once its verification passed (rev 3, `assistant/models.py`)
+  scopeHelp: `product: ${BRAND.name} uses it and the PO can pick it in the chat, once verified; lab: the bench only`,
   // the chat's fallback when neither the catalog nor `CONTEXT_WINDOW` says (`assistant/memory/budget.py`)
   unknownWindow: `Window unknown: ${BRAND.name} assumes 8,192 and may refuse every turn. Set it or test the provider.`,
 };

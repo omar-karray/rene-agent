@@ -1,8 +1,8 @@
 """A model's quirks (ADR-121): what a catalog model does that its protocol does not expect, undone in code.
 
-`registry.py` holds every quirk (name, stage, help, families, code) and the two stage entry points; one module
-per quirk holds its code (`thought.py`, `tool_calls.py`). The adapter and the client ask the registry for a
-model's quirks at their stage and name none.
+`registry.py` holds every quirk (name, stage, help, families, code) and the stage entry points; one module
+per quirk holds its code (`thought.py`, `tool_calls.py`, `signatures.py`). The adapter and the client ask the
+registry for a model's quirks at their stage and name none.
 """
 
 from app.core.llm.quirks.registry import (
@@ -10,6 +10,9 @@ from app.core.llm.quirks.registry import (
     AnswerQuirk,
     AnswerRepair,
     AnswerStage,
+    Exchange,
+    ExchangeQuirk,
+    ExchangeStage,
     Family,
     QuirkSpec,
     RequestQuirk,
@@ -18,6 +21,7 @@ from app.core.llm.quirks.registry import (
     StreamStage,
     TextFilter,
     answer_stage,
+    exchange_stage,
     known_quirks,
     request_omits,
     stream_stage,
@@ -30,6 +34,9 @@ __all__ = [
     "AnswerQuirk",
     "AnswerRepair",
     "AnswerStage",
+    "Exchange",
+    "ExchangeQuirk",
+    "ExchangeStage",
     "Family",
     "LeakedCall",
     "QuirkSpec",
@@ -40,6 +47,7 @@ __all__ = [
     "TextFilter",
     "ThoughtFilter",
     "answer_stage",
+    "exchange_stage",
     "known_quirks",
     "leaked_calls",
     "recover_tool_calls",

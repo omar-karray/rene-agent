@@ -13,7 +13,7 @@ export const MODEL_MENU_FR: ModelMenuWords = {
   menuTitle: "Modèle de la conversation",
   byDefault: "Par défaut",
   byDefaultLine: (label) => `Choisi dans la console : ${label}`,
-  groups: { self: "Auto-hébergé", cloud: "Cloud" },
+  places: { self: "Auto-hébergé : rien ne quitte la machine", cloud: "Cloud : données personnelles masquées" },
   locked: "Verrouillé tant que les données ne sont pas pseudonymisées",
   noKey: "Aucune clé d'API sur le serveur",
   down: (host, problem) => `${host} : ${problem}`,

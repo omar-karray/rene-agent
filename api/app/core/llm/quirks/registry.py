@@ -9,6 +9,9 @@ never for a quirk by name:
   `LLMClient.tool_turn`). Its code repairs that message, or leaves it as it was (None).
 - `request`: the request itself, before it is sent (`request_omits`, used by the OpenAI-compatible adapter).
   Its « code » is the request parameters the provider refuses for that model, which the call leaves out.
+- `exchange`: the transport both ways, on the JSON (`exchange_stage`, used by the OpenAI-compatible adapter):
+  what a reply carries that the next request must give back, which LangChain does not keep. Its code reads
+  each whole answer (`incoming`) and rewrites each request body (`outgoing`).
 
 A stage applies the model's quirks in the registry's order, each on the previous one's output. The help line
 is English: the console shows it beside the quirk's box (`GET /console/llm/quirks`). `Quirk` (`config.py`)
@@ -22,15 +25,16 @@ from __future__ import annotations
 
 from collections.abc import Callable, Collection
 from dataclasses import dataclass, field
-from typing import Literal, Protocol
+from typing import Any, Literal, Protocol
 
 from langchain_core.messages import AIMessage
 
 from app.core.llm.config import Privacy, Quirk
+from app.core.llm.quirks.signatures import KeepThoughtSignature
 from app.core.llm.quirks.thought import ThoughtFilter
 from app.core.llm.quirks.tool_calls import recover_tool_calls
 
-Stage = Literal["stream", "answer", "request"]
+Stage = Literal["stream", "answer", "request", "exchange"]
 
 
 class TextFilter(Protocol):
@@ -39,6 +43,15 @@ class TextFilter(Protocol):
     def feed(self, piece: str) -> str: ...
 
     def flush(self) -> str: ...
+
+
+class Exchange(Protocol):
+    """A model's requests and replies as JSON: `incoming` reads a whole chat answer, `outgoing` rewrites a
+    chat request's body before it leaves (and returns it)."""
+
+    def incoming(self, body: dict[str, Any]) -> None: ...
+
+    def outgoing(self, body: dict[str, Any]) -> dict[str, Any]: ...
 
 
 # A tool turn's answer and the tools bound in that request → the answer repaired, or None to leave it.
@@ -87,10 +100,26 @@ class RequestQuirk:
     stage: Literal["request"] = field(default="request", init=False)
 
 
-QuirkSpec = StreamQuirk | AnswerQuirk | RequestQuirk
+@dataclass(frozen=True)
+class ExchangeQuirk:
+    """A quirk of the `exchange` stage: `exchange` makes its code for one call (its state lives elsewhere)."""
+
+    name: Quirk
+    help: str
+    exchange: Callable[[], Exchange]
+    families: tuple[Family, ...] = ()
+    stage: Literal["exchange"] = field(default="exchange", init=False)
+
+
+QuirkSpec = StreamQuirk | AnswerQuirk | RequestQuirk | ExchangeQuirk
 
 # Gemma 4 as Google AI Studio serves it (`gemma-4-26b-a4b-it`), behind its OpenAI-compatible endpoint
 GEMMA_ON_GOOGLE = Family("gemma-4-", "third_party")
+# Gemini 3 there (`gemini-3.5-flash-lite`…), and Google's aliases that name its latest Gemini
+GEMINI_3_ON_GOOGLE = tuple(
+    Family(starts, "third_party")
+    for starts in ("gemini-3", "gemini-flash-latest", "gemini-flash-lite-latest", "gemini-pro-latest")
+)
 
 REGISTRY: tuple[QuirkSpec, ...] = (
     StreamQuirk(
@@ -108,9 +137,17 @@ REGISTRY: tuple[QuirkSpec, ...] = (
     RequestQuirk(
         "no_thinking_switch",
         help="leaves the thinking switch (reasoning_effort) out of every request: the provider refuses it "
-        "for this model (Google AI Studio's Gemma answers 400 « Thinking budget is not supported »)",
+        "for this model (Google AI Studio's Gemma answers 400 « Thinking budget is not supported », its "
+        "Gemini 3 400 « invalid argument »: its reasoning cannot be turned off)",
         omit=("reasoning_effort",),
-        families=(GEMMA_ON_GOOGLE,),
+        families=(GEMMA_ON_GOOGLE, *GEMINI_3_ON_GOOGLE),
+    ),
+    ExchangeQuirk(
+        "keep_thought_signature",
+        help="gives each tool call back with the thought signature the model put on it (Gemini 3 on Google "
+        "AI Studio answers 400 « Function call is missing a thought_signature » without it)",
+        exchange=KeepThoughtSignature,
+        families=GEMINI_3_ON_GOOGLE,
     ),
 )
 
@@ -185,6 +222,28 @@ def request_omits(quirks: Collection[str]) -> frozenset[str]:
     """The request parameters a model with these quirks must not send (its `request` stage); none: empty."""
     found = [q for q in REGISTRY if isinstance(q, RequestQuirk) and q.name in quirks]
     return frozenset(p for q in found for p in q.omit)
+
+
+@dataclass(frozen=True)
+class ExchangeStage:
+    """A model's `exchange` quirks, as the transport applies them to each chat request and whole answer."""
+
+    quirks: tuple[ExchangeQuirk, ...]
+
+    def incoming(self, body: dict[str, Any]) -> None:
+        for q in self.quirks:
+            q.exchange().incoming(body)
+
+    def outgoing(self, body: dict[str, Any]) -> dict[str, Any]:
+        for q in self.quirks:
+            body = q.exchange().outgoing(body)
+        return body
+
+
+def exchange_stage(quirks: Collection[str]) -> ExchangeStage | None:
+    """The `exchange` stage of a model with these quirks; None when it has none there (nothing to wrap)."""
+    found = tuple(q for q in REGISTRY if isinstance(q, ExchangeQuirk) and q.name in quirks)
+    return ExchangeStage(found) if found else None
 
 
 def answer_stage(quirks: Collection[str]) -> AnswerStage | None:

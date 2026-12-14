@@ -322,7 +322,14 @@ def test_endpoints_report_health() -> None:
         "local": True,
         "mistral": False,
     }
-    assert set(health) == {"active", "default", "providers", "chat_default", "chat_default_model"}
+    assert set(health) == {
+        "active",
+        "default",
+        "providers",
+        "chat_default",
+        "chat_default_model",
+        "chat_models",  # the chat's model menu (rev 3, `tests/assistant/test_chat_models.py`)
+    }
     assert gone.status_code in (404, 405)
 
 

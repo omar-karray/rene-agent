@@ -124,6 +124,12 @@ def provider_limit(kind: str, retry_after: int | None) -> ProviderLimit:
             "Google AI Studio limite les demandes pour le moment (erreur 429).",
             "2026-12-14T15:01:00+00:00",
         ),
+        (
+            "busy",
+            None,
+            "Google AI Studio est très sollicité en ce moment : ce n'est pas votre quota.",
+            "2026-12-14T15:01:00+00:00",
+        ),
     ],
 )
 def test_a_limit_says_its_kind_calmly_and_carries_until_when(

@@ -190,7 +190,7 @@ export function ModelEditor({ model: m, words, onDone }: { model: CatalogModel; 
           )}
         </Field>
       </div>
-      <Field label={W.scope}>
+      <Field label={W.scope} hint={words.scopeHelp}>
         {(control) => (
           <Select {...control} value={scope} onChange={(e) => setScope(e.target.value as Scope)}>
             <option value="product">{words.scopes.product}</option>

@@ -85,6 +85,7 @@ from app.assistant.graph.state import MAX_QUESTION_CHARS, AssistantContext, Page
 from app.assistant.guided.moves import GuidedButton
 from app.assistant.hub import AssistantHub, Event, Hub
 from app.assistant.memory.focus import MAX_WORKING_SET, Fact, Focus
+from app.assistant.models import admitted, offered
 from app.assistant.refs import ObjectRef, ObjectType, RefError, parse_ref
 from app.assistant.skills.model import Skill
 from app.assistant.skills.registry import SKILLS, skill_named
@@ -100,8 +101,8 @@ from app.assistant.threads import (
 )
 from app.assistant.tools.sets.names import ToolSetChoice
 from app.assistant.turn import CHAT_PREFIX, new_thread_id, run_turn
-from app.core.llm import LLMRouter, LLMUnavailable, ModelProvider
-from app.platform.llm import Router
+from app.core.llm import LLMRouter, LLMUnavailable
+from app.platform.llm import ChatCatalog, Router
 
 log = logging.getLogger(__name__)
 
@@ -123,8 +124,9 @@ class NewThread(BaseModel):
 class Message(BaseModel):
     text: str = Field(min_length=1, max_length=MAX_QUESTION_CHARS)
     context: PageContext | None = None
-    # The PO's own model for the chat, kept by their browser (ADR-062); None: the console's choice
-    provider: ModelProvider | None = None
+    # The PO's own model for the chat, kept by their browser (ADR-062): any provider id the chat's menu offers
+    # (`local`, `mistral`, a catalog id, rev 3); None: the console's choice
+    provider: str | None = Field(default=None, min_length=1, max_length=100)
     # One of that provider's allowed models; None: the console's model of it, else its default
     model: str | None = Field(default=None, min_length=1, max_length=100)
     # The turn's tool set, from the question workbench only (ADR-073); None: the global `ASSISTANT_TOOLS`.
@@ -189,10 +191,21 @@ async def _owned(hub: AssistantHub, threads: ThreadStore, thread_id: str) -> Non
 
 @router.post("/threads/{thread_id}/messages", status_code=202)
 async def post_message(
-    thread_id: str, body: Message, hub: Hub, ctx: Ctx, llm: Router, threads: Threads, request: Request
+    thread_id: str,
+    body: Message,
+    hub: Hub,
+    ctx: Ctx,
+    llm: Router,
+    threads: Threads,
+    request: Request,
+    catalog: ChatCatalog,
 ) -> TurnStarted:
     """Starts a turn; follow it at `GET /assistant/threads/{id}/events`. The signed-in person's display name
-    goes with it (René says it to a self-hosted model only, `turn.self_hosted_name`)."""
+    goes with it (René says it to a self-hosted model only, `turn.self_hosted_name`). The PO's model is one
+    the chat's menu offers now, else the console's choice answers (`assistant/models.py`): never refused."""
+    await llm.reload()  # the menu on the providers as they are now, as the turn's run will read them
+    provider, model = admitted(offered(llm, catalog), body.provider, body.model)
+    body = body.model_copy(update={"provider": provider, "model": model})
     started = await start_turn(hub, ctx, llm, threads, thread_id, body, po_name=display_name(request))
     return TurnStarted(turn_id=started)
 

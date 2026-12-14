@@ -11,10 +11,15 @@ Each step runs through the provider's own client (`core.llm.LLMClient`): its gat
 provider is third-party, its quirks. A step that fails says why in one line (a provider's error text is
 scrubbed of the key by the client); the steps after a failed tool call still run when they can. The result
 is stored on the model with its date (`store.record_verification`); the console shows each step's reply.
+
+A step the provider refused for want of capacity (`ProviderLimit` of kind `busy`: Google's 503 « high
+demand », rev 3) is tried once more after `BUSY_WAIT_S`, and its detail says so: a busy service says nothing
+of the model. Any other failure (a 400, a 429 quota, an invalid answer) is the step's result at once.
 """
 
 from __future__ import annotations
 
+import asyncio
 import json
 import time
 from collections.abc import Awaitable, Callable
@@ -25,12 +30,15 @@ from pydantic import BaseModel, ValidationError
 
 from app.core.llm.calls import ToolSpec
 from app.core.llm.client import LLMClient
-from app.core.llm.errors import LLMError
+from app.core.llm.errors import LLMError, ProviderLimit
 from app.kit.llm.catalog import ProbeStep, StepResult, Verification
 
 HARBOUR = "Port Vellane"  # invented: no real place, no customer, no person
 HIGH_TIDE = "06:42"
 REPLY_CHARS = 300
+BUSY_WAIT_S = 5.0  # before the one retry of a step the provider was too busy to answer
+
+Sleep = Callable[[float], Awaitable[None]]
 
 
 class TideArgs(BaseModel):
@@ -60,19 +68,45 @@ def _short(text: object) -> str:
     return str(text)[:REPLY_CHARS]
 
 
-async def _timed(name: ProbeStep, step: Callable[[], Awaitable[tuple[bool, str, str]]]) -> StepResult:
+def _busy(e: LLMError) -> bool:
+    return isinstance(e, ProviderLimit) and e.kind == "busy"
+
+
+async def _timed(
+    name: ProbeStep,
+    step: Callable[[], Awaitable[tuple[bool, str, str]]],
+    sleep: Sleep = asyncio.sleep,
+    wait: float = BUSY_WAIT_S,
+) -> StepResult:
+    """One step, timed; tried once more after `wait` when the provider was busy (and only then)."""
     t0 = time.monotonic()
+    retried = f"the provider was busy, retried once after {wait:g} s"
     try:
         passed, detail, reply = await step()
     except LLMError as e:
-        passed, detail, reply = False, _short(e), ""
+        if not _busy(e):
+            passed, detail, reply = False, _short(e), ""
+        else:
+            await sleep(wait)
+            try:
+                passed, detail, reply = await step()
+                detail = f"{detail} ({retried})"
+            except LLMError as again:
+                half = REPLY_CHARS // 2
+                detail = f"{retried}: first {str(e)[:half]}; again {str(again)[:half]}"
+                passed, reply = False, ""
     return StepResult(name, passed, detail, reply, round(time.monotonic() - t0, 2))
 
 
 async def probe(
-    client: LLMClient, *, now: Callable[[], datetime] = lambda: datetime.now(UTC)
+    client: LLMClient,
+    *,
+    now: Callable[[], datetime] = lambda: datetime.now(UTC),
+    sleep: Sleep = asyncio.sleep,
+    busy_wait: float = BUSY_WAIT_S,
 ) -> Verification:
-    """The three steps on `client`'s provider and model."""
+    """The three steps on `client`'s provider and model. `sleep` and `busy_wait`: the pause before a busy
+    step's one retry (a test passes a fake)."""
     history: list[BaseMessage] = [SYSTEM, ASK]
 
     async def tool_call() -> tuple[bool, str, str]:
@@ -119,8 +153,8 @@ async def probe(
         return True, f"valid JSON, {attempts}", reply
 
     steps = (
-        await _timed("tool_call", tool_call),
-        await _timed("tool_loop", tool_loop),
-        await _timed("json_schema", json_schema),
+        await _timed("tool_call", tool_call, sleep, busy_wait),
+        await _timed("tool_loop", tool_loop, sleep, busy_wait),
+        await _timed("json_schema", json_schema, sleep, busy_wait),
     )
     return Verification(at=now(), steps=steps)

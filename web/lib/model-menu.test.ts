@@ -55,7 +55,10 @@ function health(local: Partial<ProviderHealth> = {}, cloud: Partial<ProviderHeal
 const view = (input: Parameters<typeof modelMenu>[0], fr = true) =>
   modelMenu(input, fr ? MODEL_MENU_FR : MODEL_MENU_EN, fr ? FR_NAMES : EN_NAMES);
 
-test("no choice: the chip names the console's model, « Par défaut » is checked, the models grouped by where they run", () => {
+const SELF = "Auto-hébergé : rien ne quitte la machine";
+const MASKED = "Cloud : données personnelles masquées";
+
+test("no choice: the chip names the console's model, « Par défaut » is checked, the models grouped by provider", () => {
   const v = view({ health: health(), choice: null, running: false });
   assert.ok(v);
   assert.equal(v.label, "lumen-4 · Local");
@@ -68,13 +71,13 @@ test("no choice: the chip names the console's model, « Par défaut » is checke
     v.groups.map((g) => [g.heading, g.options.map((o) => [o.name, o.id, o.line, o.current, o.disabled])]),
     [
       [
-        "Auto-hébergé",
+        "Atelier",
         [
-          ["lumen-4", "lumen-4-26b-a4b-qat", "Atelier", false, false],
-          ["orbit-2", "orbit-2-27b", "Atelier", false, false],
+          ["lumen-4", "lumen-4-26b-a4b-qat", SELF, false, false],
+          ["orbit-2", "orbit-2-27b", SELF, false, false],
         ],
       ],
-      ["Cloud", [["mistral-medium", "mistral-medium-2604", "Mistral", false, false]]],
+      ["Mistral", [["mistral-medium", "mistral-medium-2604", MASKED, false, false]]],
     ],
   );
   assert.equal(v.locked, null);
@@ -148,8 +151,51 @@ test("a provider the API does not send: its group is left out", () => {
   );
 });
 
+// rev 3: the API's own list (`chat_models`): product scope, enabled, verified, any provider
+const GOOGLE: ProviderHealth = { ...CLOUD, provider: "google-ai-studio", label: "Google AI Studio", model: "nova-3-lite" };
+const OFFERED: LlmHealth = {
+  ...health(),
+  providers: [LOCAL, CLOUD, GOOGLE],
+  chat_models: [
+    { provider: "local", label: "Atelier", privacy: "self_hosted", models: [{ id: "acme/lumen-4-26b-a4b-qat", label: "Lumen 4 26B" }] },
+    { provider: "mistral", label: "Mistral", privacy: "third_party", models: [{ id: "mistral-medium-2604", label: "Mistral Medium" }] },
+    {
+      provider: "google-ai-studio",
+      label: "Google AI Studio",
+      privacy: "third_party",
+      models: [{ id: "nova-3-lite", label: "Nova 3 Lite" }],
+    },
+  ],
+};
+
+test("the API's list: one group per provider, the catalog's model names, a console provider chosen and named", () => {
+  const google = { provider: "google-ai-studio", model: "nova-3-lite" };
+  const v = view({ health: OFFERED, choice: google, running: false });
+  assert.deepEqual(
+    v?.groups.map((g) => [g.heading, g.options.map((o) => [o.name, o.line, o.current])]),
+    [
+      ["Atelier", [["Lumen 4 26B", SELF, false]]],
+      ["Mistral", [["Mistral Medium", MASKED, false]]],
+      ["Google AI Studio", [["Nova 3 Lite", MASKED, true]]],
+    ],
+  );
+  assert.equal(v?.value, "google-ai-studio:nova-3-lite");
+  assert.equal(v?.ariaLabel, "Modèle : nova-3-lite · Google AI Studio. Changer de modèle");
+  assert.equal(v?.errorLine, null);
+});
+
+test("a model the list no longer offers (orbit-2: lab, disabled or unverified): the console's answers", () => {
+  const stale = { provider: "local", model: "acme/orbit-2-27b" }; // the provider still serves it: the list decides
+  const v = view({ health: OFFERED, choice: stale, running: false });
+  assert.equal(v?.value, DEFAULT_VALUE);
+  assert.equal(v?.label, "lumen-4 · Local");
+  assert.ok(v?.groups.flatMap((g) => g.options).every((o) => o.id !== "orbit-2-27b"));
+  const gone = view({ health: OFFERED, choice: { provider: "retired-cloud", model: "x" }, running: false });
+  assert.equal(gone?.value, DEFAULT_VALUE);
+});
+
 test("French and English say the same things", () => {
   assert.deepEqual(Object.keys(MODEL_MENU_EN).sort(), Object.keys(MODEL_MENU_FR).sort());
   assert.deepEqual(Object.keys(MODEL_MENU_EN.errors).sort(), Object.keys(MODEL_MENU_FR.errors).sort());
-  assert.deepEqual(Object.keys(MODEL_MENU_EN.groups).sort(), Object.keys(MODEL_MENU_FR.groups).sort());
+  assert.deepEqual(Object.keys(MODEL_MENU_EN.places).sort(), Object.keys(MODEL_MENU_FR.places).sort());
 });

@@ -4,16 +4,18 @@
  *
  * A choice is a provider and one of its models. Stored since TC.14 as JSON (`{"provider":"mistral","model":
  * "mistral-small-2603"}`); before, as the bare provider (`local`, `mistral`), which still reads: the provider with no
- * model, i.e. the console's model of it when the console chose that provider, else its default (as the API resolves
- * it). A menu item names a choice as `provider:model`.
+ * model. Since rev 3 the provider is any id the chat's menu offers (`google-ai-studio`): what is kept is read as it is,
+ * and whether it is still offered is the menu's to say (`usableChoice`: a choice no longer offered falls back to the
+ * console's). A menu item names a choice as `provider:model`.
  */
-import type { ChatModel } from "./health";
 
-export type ChatChoice = { provider: ChatModel; model: string | null };
+export type ChatChoice = { provider: string; model: string | null };
 
-const PROVIDERS: readonly string[] = ["local", "mistral"];
+/** The only bare values a browser ever kept (before TC.14). */
+const BARE: readonly string[] = ["local", "mistral"];
 
-const isProvider = (value: unknown): value is ChatModel => typeof value === "string" && PROVIDERS.includes(value);
+/** A provider id as the API names one: no colon (a menu value cuts there), no blank. */
+const isProvider = (value: unknown): value is string => typeof value === "string" && /^[^\s:]+$/.test(value);
 
 function choice(provider: unknown, model: unknown): ChatChoice | null {
   if (!isProvider(provider)) return null;
@@ -23,7 +25,7 @@ function choice(provider: unknown, model: unknown): ChatChoice | null {
 /** What `localStorage` holds, read: the JSON form, the older bare provider, or no choice (anything else). */
 export function parseChoice(stored: string | null): ChatChoice | null {
   if (stored === null) return null;
-  if (isProvider(stored)) return { provider: stored, model: null }; // before TC.14
+  if (BARE.includes(stored)) return { provider: stored, model: null }; // before TC.14
   try {
     const value: unknown = JSON.parse(stored);
     if (typeof value !== "object" || value === null) return null;
@@ -40,7 +42,7 @@ export function serializeChoice(value: ChatChoice): string {
 }
 
 /** A menu item's value: `mistral:mistral-small-2603` (a provider has no colon; a model may, `gemma:2b`). */
-export function choiceValue(provider: ChatModel, model: string): string {
+export function choiceValue(provider: string, model: string): string {
   return `${provider}:${model}`;
 }
 
