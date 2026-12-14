@@ -18,7 +18,7 @@ The page calls `GET /system/overview` once at load and again every 10 seconds. T
 | Title "Architecture" | The page, with the line "Browser → Traefik → copilot-web / copilot-api → Postgres · silo · Mailpit · Plane · LLM. Live, every 10 s." |
 | Status counts | One count per status: ok, degraded, down, planned (a coloured dot, the number, the word). |
 | Refresh clock | A spinning icon while the page refetches, then the time of the last refresh. |
-| Link "Environment default: `<provider>` · models in Settings" | Names the provider used by graphs that have no choice of their own; opens "Models" ([Models](/console/models/)). |
+| Link "Environment default: `<provider>` · models in Settings" | Names the provider used by graphs that have no choice of their own; opens "Assignments" ([Assignments](/console/assignments/)). |
 | Buttons "Fold all" and "Open all" | Fold or open every block below. |
 | Blocks | Six foldable blocks of service cards (next section). |
 
@@ -37,7 +37,7 @@ The six blocks and the cards they hold:
 | "Applications" | Our two services | copilot-web (the Next.js UI, product screens and this console), copilot-api (FastAPI and LangGraph), and Prefect (scheduled flows), listed with the status `planned`. |
 | "Data" | Relational and vector store, object storage | Postgres + pgvector, silo (S3 storage shared with Plane), the Storage client (the `s3` and `local` backends). |
 | "Integrations" | The PO's real tools: inbox and backlog | Mailpit, Plane, and BookStack (product wiki), listed with the status `planned`. |
-| "AI" | Chat models (one per graph, chosen in Settings, Models), embeddings | Embeddings, the self-hosted model, the Mistral API. |
+| "AI" | Chat models (one per graph, chosen in Settings → Assignments), embeddings | Embeddings, the self-hosted model, the Mistral API. |
 
 A card shows a status dot and the component name, an optional version badge, the role in one line, then its facts and a link to the service when it has an address.
 
@@ -62,7 +62,7 @@ The facts on a card depend on the service:
 | Storage client | The active backend and the health of each backend. |
 | Embeddings | Backend (model server or in process), model, vector dimension; for the in-process backend, the model files in the volume and whether the model is loaded. |
 | Self-hosted model | A name made of where it runs followed by "self-hosted", the model, its health, and "active: yes" when it is the environment default. |
-| Mistral API | The model, its health, "active: yes" when it is the default, and the line "in the app" when the provider is locked until PII redaction. |
+| Mistral API | The model, its health, and "active: yes" when it is the default. Calls to this cloud provider are masked. |
 | Published sites | Link to the site and its access: "public", "Cloudflare Access (login)" or "HTTP `<code>`". |
 
 The self-hosted model is a self-hosted OpenAI-compatible model server (LM Studio on a Mac mini in the demo).
@@ -72,8 +72,8 @@ The self-hosted model is a self-hosted OpenAI-compatible model server (LM Studio
 The Architecture page draws no graph. A graph (one LangGraph program of René) is drawn on two other pages, both from the compiled graph itself, so the picture cannot differ from the code:
 
 - the Graph tab of each pipeline stage page ([Pipeline stages](/console/pipeline/)), for the graph that stage runs;
-- the Graphs tab of "Runs" ([Runs](/console/runs/)), for every graph, including stories, assistant, changes, and the two console tools.
+- the Graphs tab of "Runs" ([Runs](/console/runs/)), for every graph, including stories, bug sheets (`bug_sheet`), the guided analysis (`guided_analysis`), assistant, changes, and the two console tools.
 
-The "AI" block ties the map to the graphs: the line "Environment default" names the provider a graph uses when no model is chosen for it, and each graph's own choice is made on "Models".
+The "AI" block ties the map to the graphs: the line "Environment default" names the provider a graph uses when no model is chosen for it, and each graph's own choice is made on "Assignments".
 
 Source: `web/app/console/page.tsx`, `web/app/console/_components/system-overview.tsx`, `web/app/console/_components/published-sites.tsx`, `web/app/console/_components/status.tsx`, `web/app/console/_components/fold.tsx`, `api/app/platform/system.py` (endpoint `GET /system/overview`)

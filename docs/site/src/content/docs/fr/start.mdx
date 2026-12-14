@@ -14,7 +14,7 @@ hero:
 
 import SystemFilm from '../../../components/SystemFilm.astro';
 
-René est le copilote des Product Owners de Cadenza, un éditeur SaaS fictif de gestion de projet. Il lit les retours clients qui arrivent par e-mail, dans Plane et dans l'application, les regroupe en thèmes, classe les demandes avec un score que la PO peut démonter, et rédige des user stories. Rien n'arrive dans le backlog Plane avant que la PO l'ait approuvé.
+René est le copilote des Product Owners de Cadenza, un éditeur SaaS fictif de gestion de projet. Il lit les retours clients qui arrivent par e-mail, dans Plane et dans l'application, les regroupe en thèmes, classe les demandes avec un score que la PO peut démonter, et rédige des user stories. Rien n'arrive dans le backlog Plane avant que la PO l'ait approuvé : une story comme une fiche de bug ne partent que sur le clic de la PO.
 
 ## Ce que fait René
 
@@ -23,9 +23,9 @@ René fait quatre choses, dans cet ordre. Le code calcule chaque nombre ; le mod
 - **Lire.** Chaque message devient les besoins qu'il contient, avec les mots du client comme preuve. Un message qui tente de donner des ordres à l'IA est signalé, jamais obéi. Voir « Analyse » et « Flux » dans [René App](/fr/app/).
 - **Regrouper.** Les besoins qui disent la même chose deviennent des demandes, et les demandes des thèmes, avec les tendances et les thèmes en hausse. Voir « Analyse » et « Demandes ».
 - **Classer.** Les demandes reçoivent un score RICE et une classe MoSCoW calculés par le code, puis sont disposées en plan sur les prochains sprints. Voir « Priorisation ».
-- **Rédiger.** Le modèle rédige une user story avec ses critères d'acceptation et une estimation. La PO la relit, et seule une approbation crée l'élément de travail dans Plane. Voir « Stories ».
+- **Rédiger.** Le modèle rédige une user story avec ses critères d'acceptation et une estimation, ou, pour un bug, une fiche de bug avec ses étapes pour reproduire. La PO la relit, et seule une approbation crée l'élément de travail dans Plane. Voir « Stories » et « Priorisation ».
 
-Un assistant de conversation, lui aussi appelé René, répond aux questions sur les mêmes données, sur chaque écran.
+Un assistant de conversation, lui aussi appelé René, travaille sur les mêmes données, sur chaque écran. La PO et René travaillent sur les mêmes objets : le chat répond aux questions et propose des changements, les écrans modifient directement, et chaque changement est journalisé et peut être annulé. Le chat fait tourner quatre compétences guidées (analyser les retours, organiser les demandes, le point du jour, rédiger les stories) et l'analyse guidée en deux étapes. René a sa propre connexion : chaque personne se connecte, et chacune a ses propres conversations.
 
 ## Le film du système
 

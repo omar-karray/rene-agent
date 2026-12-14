@@ -28,7 +28,7 @@ This page explains how René is checked and what the checks have measured. It is
 - eslint and TypeScript on the web app;
 - the docs lint, which builds this site and the Cadenza wiki and fails on a secret, a private address or host, a real e-mail address, or a diagram that breaks the shared diagram style.
 
-The repository's CI (CircleCI) calls the same `make` targets, so a local run and CI cannot disagree.
+The repository's CI (CircleCI) calls the same `make` targets, so a local run and CI cannot disagree. Its jobs are: the API (`make lint-api`, then `make test`), the web app (`make lint-web`, the web's own tests with `pnpm test`, and the production build), the docs (`make docs-lint` for this site and `make cadenza-build` for the Cadenza wiki), the production configuration (`docker compose config` on the local stack and its production overlay, and `shellcheck` on the deploy scripts), and the deploy.
 
 ## Evals
 
@@ -44,10 +44,12 @@ The evaluations call a real model, so they run by hand on the running stack, nev
 | Impact, MoSCoW, rationale | `make eval-prioritization` | The prioritization's model steps: Impact right, the MoSCoW ceiling held, the rationale faithful |
 | Story draft, critic, estimate | `make eval-stories` | The story's model steps: persona, cited needs, criteria; the INVEST critic on broken variants; the estimate against reference stories |
 | René's chat | `make eval-assistant` | A real turn on a question set, by layer: tool choice, figures, cites, retries, fallbacks, safety |
+| Intent read | `make eval-intent` | The router on 78 labelled French messages: the intent right per kind, a what-if's arguments, a change's action, the path code takes, the share of reads that fall back to the agent, the seconds per model read |
+| Intent read, typed style | `make eval-phrasing` | The same read on 74 messages typed as the PO types (no accents, abbreviations, typos), each labelled with the action René must take |
 | Free-agent baseline | `make eval-baseline` | One free agent given the same job, to test the choice of a workflow |
 | Full chain | `make e2e` | From a seeded state never analysed to a story approved into Plane, checked against the labels |
 
-Evaluations that call a model run on both providers where the step allows it; a change to a prompt reruns the matching kind and the change in the score is noted.
+Evaluations that call a model run on both providers where the step allows it; a change to a prompt reruns the matching kind and the change in the score is noted. No eval covers bug sheets: they are held by code checks and tests on fake models, like the story graph's.
 
 ## Latest measured results
 

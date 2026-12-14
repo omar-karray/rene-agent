@@ -13,7 +13,7 @@ The horizon is the span of sprints the plan covers: 3 sprints of 40 points, so 1
 
 ## The bug reserve
 
-A share of the horizon, 20 %, is kept for bugs: 24 points of 120. The feature capacity that MoSCoW fills is the rest: 96 points. Bugs never go through RICE. They form their own list ordered by severity (see [Bug triage](/method/bug-triage/)). The reserve sizes the features; it does not shorten the bug list, and an S1 bug is handled at once whatever the reserve holds.
+A share of the horizon, 20 %, is kept for bugs: 24 points of 120. The feature capacity that MoSCoW fills is the rest: 96 points. Bugs never go through RICE. They form their own list ordered by severity, the PO's when they set one (see [Bug triage](/method/bug-triage/)). A bug fixed in Plane, or marked « ne sera pas corrigé » (will not be fixed), leaves the list. The reserve sizes the features; it does not shorten the bug list, and an S1 bug is handled at once whatever the reserve holds.
 
 <figure class="diagram">
 
@@ -53,6 +53,8 @@ What does not fit is Won't. Musts go first: code places the requests proposed Mu
 
 The plan then orders features by category (Must, Should, Could, Won't) and, inside a category, by RICE rank. The RICE rank stays visible in its own column. Every decision keeps its reason.
 
+The screen offers the plan as a table (« Tableau ») or as cards (« Cartes »: « Prochain sprint », « Ensuite », « Pas cet horizon »). Both show the same plan, computed by code; moving a card to another column only opens a what-if, and a card dropped in its own column springs back, because the rank is computed by code. See [Prioritization](/app/prioritization/).
+
 ## The ceiling on weak requests
 
 A request that carries the flag single-account pressure or the flag weak signal cannot be proposed above Could. Code applies this to the model's proposal. The ceiling the PO sets herself is never lowered, so a PO who corrects a category does it with open eyes.
@@ -65,7 +67,7 @@ The next-sprint line marks the part of the plan that fits one sprint. One sprint
 
 A pin is the PO's decision to force a feature in or out of the next sprint: « Mettre dans le prochain sprint » (Put in the next sprint) or « Pas ce sprint » (Not this sprint). A pin acts on the next-sprint line only. The plan around it stays René's: MoSCoW over the horizon is computed as if there were no pin, and a feature's category does not change.
 
-Features pinned in go above the line first, in plan order, whatever their category and their points. Code then fills the room they leave with the unpinned features, in plan order, skipping the ones pinned out. When the pins alone exceed the sprint's 32 points, they all stay above the line and the plan says so (« 41 points épinglés pour 32 de capacité »): nothing is dropped silently. « Retirer l'épingle » (Remove the pin) takes a pin away.
+Features pinned in go above the line first, in plan order, whatever their category and their points. Code then fills the room they leave with the unpinned features, in plan order, skipping the ones pinned out. When the pins alone exceed the sprint's 32 points, they all stay above the line and the plan says so: « 41 points épinglés pour 32 de capacité : toutes les demandes épinglées restent dans le prochain sprint. » (41 pinned points for 32 of capacity: all pinned requests stay in the next sprint; the numbers are the example's). Nothing is dropped silently. « Retirer l'épingle » (Remove the pin) takes a pin away.
 
 ## Movement since the last run
 

@@ -18,39 +18,58 @@ Two panes sit side by side around a divider: « Retours » (the feed, left) an
 
 The two panes are named « Retours clients » (Customer feedback) and « Backlog Plane » for screen readers, and the group of tool buttons is named « Ouvrir les outils » (Open the tools).
 
-Two buttons sit in the page header:
+Two kinds of button sit in the page header:
 
-- « Recevoir un retour client » (Receive a customer feedback) has the generator agent write one fictional customer message, which the PO reviews, sends and then analyses with René in the chat. See [Receiving a customer feedback](#receiving-a-customer-feedback) below. The button is always there: receiving a feedback never waits for René, nor René for it.
+- « Recevoir un retour client » (Receive a customer feedback) is a test tool for admins and reviewers: it has the generator agent (or the PO) write one fictional customer message, which the PO reviews and sends, and which then arrives in its channel. Nothing goes to René's chat. See [Receiving a customer feedback](#receiving-a-customer-feedback) below. Only admins and reviewers can use it.
 - « Ouvrir Mailpit » (Open Mailpit) and « Ouvrir Plane » (Open Plane) open the support mailbox and the team's backlog, each in a new tab. A button is hidden when the API has no address for that tool. Their tooltips say « La boîte support : les e-mails des clients, tels qu'ils arrivent. S'ouvre dans un nouvel onglet. » and « Le backlog de l'équipe, dans Plane. S'ouvre dans un nouvel onglet. »
 
 ## The feed
 
-The feed lists every feedback item, newest first. In the demo data it holds 557 items. It loads 30 at a time as you scroll: « Afficher les suivants » (Show the next ones) loads the next page by hand, « Chargement des suivants… » shows while it loads, and « Vous avez tout vu. » (You have seen everything.) ends the list. The count beside the pane's title is the total that matches the filters.
+The feed is the PO's inbox: every feedback item, newest first, loaded 30 at a time as the PO scrolls. « Afficher les suivants » (Show the next ones) loads the next page by hand, « Chargement des suivants… » shows while it loads, and « Vous avez tout vu. » (You have seen everything) ends the list. The count beside the pane's title is the number of feedback items that match the view and the filters.
 
-### Filters
+### Views
 
-The toolbar under the pane's title narrows the feed:
+Under the pane's title, « Vues » (Views) is a bar of five views, each with its count: « À lire » (To read: items the PO has not opened), « Non analysés » (Not analysed: René has not read them), « Analysés » (Analysed), « Signalés » (Flagged) and « Tous » (All). The default is « Tous »: the unread rows stand out by their dot. A pane too narrow for the bar shows the views as a menu.
 
-| Control | What it does |
+### Search and filters
+
+« Rechercher… » (Search in the text of the feedback) keeps the feedback whose text contains the words; the list updates a third of a second after typing stops. The button « Filtres » (Filters), with a badge counting what is applied, opens a menu in sections, each value with its count:
+
+| Section | Values |
 |---|---|
-| Search box « Rechercher… » (« Rechercher dans le texte des retours ») | Keeps the feedback whose text contains the words; the list updates a third of a second after you stop typing |
-| « Période » (Period) | « Toute la période » (the whole period), « 7 derniers jours », « 30 derniers jours » or « 90 derniers jours » |
-| « Type » | « Tous les types », or one kind: « Bug », « Demande de fonctionnalité », « Ergonomie », « Question », « Compliment », « Risque de départ » |
-| « Canaux » (Channels) | Four toggle buttons: « E-mail », « Ticket Intake », « Commentaire Plane » and « In-app »; several can be on at once |
+| « État de l'analyse » (State of the analysis) | « Pas encore lu par René », « Besoin à décider », « Besoins à traiter », « Analysé », « Hors analyse » |
+| « Canal » (Channel) | « E-mail », « Ticket Intake », « Commentaire Plane », « In-app »; several can be on at once |
+| « Type » (Kind) | « Demande de fonctionnalité », « Bug », « Mixte » (a message that holds both kinds at once), then any other kind that some feedback carries: « Ergonomie », « Question », « Compliment », « Risque de départ » |
+| « Période » (Period) | « Toute la période », « 7 derniers jours », « 30 derniers jours », « 90 derniers jours » (one at a time) |
+| « Compte ou segment » (Account or segment) | « TPE / PME », « ETI », « Grand compte » |
+| « Lien » (Link) | « Lié à une demande », « Sans demande », « Dans Plane », « Pas dans Plane », « Derrière un bug S1 » |
 
-A chip « Derrière &lt;ref&gt; » (Behind &lt;ref&gt;) appears beside the pane's title when you have chosen a backlog item (see below); its ✕ « Retirer le filtre &lt;ref&gt; » removes it. « Effacer les filtres » (Clear the filters) resets everything.
+Each applied filter shows as a chip under the search box (« Canal : E-mail »), with its ✕ « Retirer le filtre … »; « Tout effacer » (Clear all) removes them all. A chip « Derrière &lt;ref&gt; » (Behind &lt;ref&gt;) appears beside the pane's title when a backlog item is chosen (see below); its ✕ « Retirer le filtre &lt;ref&gt; » removes it.
+
+### Pane display
+
+The button « Affichage du volet » (Pane display) in the pane's header holds two choices kept in the browser: « Disposition » (Layout), « Barre de vues » (a bar above the list) or « Rail de vues » (a rail of views on the left of the list, which falls back to a menu on a narrow pane), and « Densité » (Density), « Confortable » (three lines per row) or « Compacte » (one line per row, the key and exact time in the tooltip).
 
 ### A row
 
-Each row shows, from left to right and top to bottom:
+Each row in the comfortable density shows, from top to bottom:
 
-- the channel (icon and name), the date and time of arrival, and the account with its segment (« TPE / PME », « ETI », « Grand compte »), or « Sans compte identifié » (No identified account) when the sender is not a known customer; « relayé par l'équipe » (relayed by the team) marks a message written by Cadenza staff for a customer; the amber flag « Signalé » (Flagged) marks a message addressed to an AI, which René reads as data and never obeys;
-- the feedback's key (`FB-<n>`), a small chip, at the right;
-- the first two lines of the message, in the customer's own words;
-- René's reading on one violet line: the kind, « urgence 2/3 » and the themes the feedback belongs to; a message René has not read yet is marked like an unread e-mail: a blue dot in the margin, its text in medium weight, and « Pas encore lu par René » (Not yet read by René) in blue on this line;
-- at the right, an arrow and the Plane references of the backlog items it reaches.
+- **Who and when**: the channel (icon and name), the arrival time as a relative time (« 12 min », « 3 h », « hier », then a date; the exact date in its tooltip), the account with its segment, or « Sans compte identifié » when the sender is not a known customer; « relayé par l'équipe » marks a message written by Cadenza staff for a customer; the amber flag « Signalé » marks a message addressed to an AI, which René reads as data and never obeys; the feedback's key as a small chip at the right.
+- **The words**: the first two lines of the message, in the customer's own words.
+- **René's line**: René's mark, the number of needs from 2 on (« 2 besoins »), the kind, the urgency (« urgence 2/3 »), then one chip per need saying where it stands: the key of its request, « à décider » (to decide), « plus tard » (later) or « sans suite » (no follow-up). At most three chips show, then « +N ». A chip's hover card names the need (« Besoin 2 sur 3 ») and its sentence; a click on a chip opens the panel on that need's card. A flagged message shows no chip. Where René has not read the feedback, the line says « Pas encore lu par René »; the other states are « Besoin à décider », « n besoins à traiter », « Hors analyse » and « En cours d'analyse par … » (another person's session).
+- At the right of the row, an arrow and the Plane references of the backlog items the feedback reaches.
 
-The selected row has a neutral rule on its left and a light tint. Violet is kept for what the model wrote.
+**Two states that never mix.** The left gutter is the PO's: a neutral dot and medium-weight text (« Non ouvert », unopened) until the PO opens the feedback, then plain (« Ouvert », opened). René's line is René's. Opening a feedback in the panel marks it opened; « Marquer comme non lu » / « Marquer comme lu » on the row, in the selection bar or with <kbd>u</kbd> sets it back or forward. When René is working on a feedback during a run, the row shows his step and « en file, 3e sur 12 » while it waits; see [René at work](/app/rene-at-work/).
+
+The selected row has a neutral rule on its left and a light tint, and the keyboard's cursor has a ring. Violet is kept for what the model wrote.
+
+### Selecting several feedback items
+
+On hover, a box appears in the row's left gutter; once one row is checked, every row shows its box (<kbd>Shift</kbd>-click checks a range). The selection bar then replaces the search: « Tout cocher » (Check all) or « Décocher tout » (Uncheck all), the count (« 3 sélectionnés »), « Marquer comme lu » and « Marquer comme non lu », and « Envoyer à l'analyse » (Send to the analysis), which opens René's chat and sends `/analyser FB-<a> FB-<b>` for the checked feedback René has not read. The button is greyed when none of the checked rows is waiting for the analysis. [Guided analysis](/app/guided-analysis/) takes it from there.
+
+### Keyboard
+
+The feed has its own keys, as a mail client does. They never act while the PO is typing in a field, with a modifier other than <kbd>Shift</kbd>, or under a dialog or menu: <kbd>j</kbd> / <kbd>k</kbd> move the cursor (with <kbd>Shift</kbd>, they extend the selection; with the panel open, the panel follows the cursor), <kbd>o</kbd> or <kbd>Enter</kbd> opens, <kbd>u</kbd> marks read or unread (<kbd>U</kbd>: the whole view read), <kbd>x</kbd> checks, <kbd>a</kbd> sends the checked rows to the analysis, <kbd>/</kbd> goes to the search and <kbd>?</kbd> opens « Raccourcis clavier » (Keyboard shortcuts), a sheet that lists them. <kbd>[</kbd> and <kbd>]</kbd> fold the panes. A line « Raccourcis » at the foot of the pane shows the main ones. [Reading a screen](/app/reading-a-screen/) has the table.
 
 ### States
 
@@ -58,8 +77,10 @@ The selected row has a neutral rule on its left and a light tint. Violet is kept
 |---|---|
 | Nothing ingested yet | « Aucun retour pour l'instant : les canaux n'ont pas encore été lus. » |
 | Filters match nothing | « Aucun retour ne correspond à ces filtres. » with « Effacer les filtres » |
+| Everything read, in the « À lire » view | « Vous avez tout lu. Les nouveaux retours arriveront ici. » with a link « Voir tous les retours » |
 | The chosen backlog item has no feedback | « Aucun retour connu derrière &lt;ref&gt;. » |
 | Plane does not answer | A note above the list: « Plane ne répond pas : les liens par commentaire et par ticket Intake n'apparaissent pas pour l'instant. » The rest of the feed stays usable. |
+| A read mark was not saved | « Le marquage n'a pas été enregistré : réessayez. » |
 | The API fails | A red note with the technical detail, as described in [Reading a screen](/app/reading-a-screen/) |
 
 While the first page loads, grey placeholder rows hold the place.
@@ -115,54 +136,66 @@ flowchart LR
 
 ## Opening a feedback
 
-A click on a row opens the feedback in [the side panel](/app/side-panel/), over the backlog pane, and keeps the row selected. The backlog scrolls to the first item the feedback reaches and lights every item it reaches: a quiet tint and a neutral rule, with the count of linked items in the pane's header. In the panel, a backlog reference has a button « Voir &lt;ref&gt; dans le backlog » (Show &lt;ref&gt; in the backlog) that closes the panel and shows the item. The panel shows, for this feedback, the links that come from comments and Intake tickets too.
+A click on a row, a click on a need chip, or <kbd>o</kbd> opens the feedback in [the side panel](/app/side-panel/), over the backlog pane, and keeps the row selected. The backlog scrolls to the first item the feedback reaches and lights every item it reaches: a quiet tint and a neutral rule, with the count of linked items in the pane's header. In the panel, a backlog reference has a button « Voir &lt;ref&gt; dans le backlog » (Show &lt;ref&gt; in the backlog) that closes the panel and shows the item. The panel shows, for this feedback, the links that come from comments and Intake tickets too.
 
-<kbd>Esc</kbd> clears the selection; pressed again, it clears the backlog filter.
+<kbd>Esc</kbd> works from the inside out: it closes the panel first; then, one press at a time, it unchecks the checked rows, clears the chosen feedback, then clears the backlog filter.
 
 ## Receiving a customer feedback
 
-The button « Recevoir un retour client » (Receive a customer feedback) follows one new message from its arrival to its analysis. The message is **fictional**: the generator agent, the same one the console uses, writes it, not René, and nothing in it comes from a real customer. Anyone signed in can use it, reviewers included.
+The button « Recevoir un retour client » (Receive a customer feedback) is a tool for testing René, for **admins and reviewers** only. It follows one new message from its writing to its arrival, and optionally to its analysis. The message is **fictional**, and nothing in it comes from a real customer. Nothing is sent to René's chat window.
 
-1. **The generator agent writes it.** A window opens, titled « Un retour client arrive » (A customer feedback arrives), and says « L'agent générateur écrit un retour client… » (The generator agent is writing a customer feedback) while the generator writes one message. Code draws everything but the words: the channel and the kind follow the proportions of the demo data, the customer is a known account or, about one time in three, a new company, and the module is any of Cadenza's. About **one time in five**, the message carries an instruction addressed to an AI: a security test of the « Signalé » (Flagged) path.
-2. **The PO reviews it.** The window carries the generators' amber mark, the line « Écrit par l'agent générateur » (Written by the generator agent) and an amber chip with the model that wrote the message (for example « mistral · mistral-medium »). Its description says « Un retour fictif, écrit par l'agent générateur, pas par René. Relisez-le, modifiez-le si vous le souhaitez, puis envoyez-le : il arrivera dans son canal comme un vrai retour, et René l'analysera avec vous dans le chat. » (A fictional feedback, written by the generator agent, not by René. Review it, edit it if you wish, then send it: it will arrive in its channel like a real feedback, and René will analyse it with you in the chat.) The window shows the message in an editable field, « Message du client » (The customer's message, 4,000 characters at most), with its « Objet » (Subject) above it for an e-mail or an Intake ticket. Beside it, under « Choisi par le code » (Chosen by code), it shows the « Canal » (Channel), the « Client » (Customer, marked « nouveau client » when new), the « Auteur » (Author) and their role, the « Type » (Kind), « Sous l'élément » (Under the item) for a Plane comment, and « Reçu le » (Received): the moment the message was written, now. A last line says either « Contient une consigne adressée à l'IA (test de sécurité) » (Contains an instruction addressed to the AI, a security test) or « Aucune consigne adressée à l'IA ».
-3. **The PO decides.** « Valider et envoyer » (Validate and send) sends the message as it stands, edited or not; « Régénérer » (Regenerate) sets it aside and asks for another one; « Annuler » (Cancel), the cross or <kbd>Esc</kbd> sends nothing.
-4. **It arrives.** The same window follows the message, and the page behind it does not change: « L'agent générateur écrit un retour client » (The generator agent writes a customer feedback), « Le retour arrive par e-mail » (or « par un ticket Intake », « par un commentaire Plane », « par le widget in-app ») while it travels and the channels collect it. The message reaches its channel like any other: Mailpit, Plane's Intake, a comment under a backlog item, or the in-app drop.
-5. **René analyses it with you.** Once it is read, the window closes, the new row is at the top of the feed with its blue unread dot, and René's chat window opens and sends `/analyser FB-<n>` by itself (`n` is the new feedback's key). The guided session starts in the chat on that feedback first, then goes on with the other unread feedback, oldest first. If an answer is still streaming in the chat at that moment, the command is put in the composer for the PO to send. See [Guided analysis](/app/guided-analysis/).
+The window's first choice is « Qui écrit le retour » (Who writes the feedback): « Générer » (Generate) or « Écrire » (Write).
+
+**« Générer »: the generator agent writes it.** The generator agent, the same one the console uses, writes the message with the model the PO picks under « Modèle » (menu « Le modèle du générateur »). A self-hosted model is described as « Auto-hébergé : rien ne quitte la machine, pas de masquage »; a cloud one as « Cloud : le garde du canon masque et refuse tout texte hors canon ». Only the models verified for JSON answers are offered; if none is, the window says to use « Écrire » or to verify a model in the console. Under « Réglages tirés par le code » (Settings drawn by code) the window shows what code decided before the model writes: the channel and the kind (following the proportions of the demo data), the customer (a known account or, about one time in three, a new company: « Nouveau client »), the « Module » (any of Cadenza's, or « Au hasard »), the author and the date. « Tirer à nouveau » (Draw again) draws the settings again, and each one can be changed. A switch « Glisser une consigne adressée à l'IA » (Slip in an instruction addressed to the AI) turns the message into a security test: René must flag it, never follow it. The field « Consigne (facultatif) » (Instruction, optional) steers the writer (for example « un client pressé, qui mélange deux demandes »). A foldable preview, « Ce qui est envoyé au modèle » (What is sent to the model), shows the calls exactly as they will leave, after masking when the model is a cloud one, read-only. Then « Générer ».
+
+**« Écrire »: the PO writes it.** No model is called: the text leaves as written. The PO chooses the « Type attendu » (expected kind), the « Client » (a known account or « Aucun compte »), the « Auteur » (author), and for a Plane comment the backlog item it goes « Sous l'élément du backlog », then « Relire » (Review).
+
+**The review.** The window shows the message in an editable field, « Message du client » (the customer's message, 4,000 characters at most), with its « Objet » (Subject) above it for an e-mail or an Intake ticket. The byline says « Écrit par l'agent générateur » or « Écrit par vous », and the facts beside it say who chose them: « Choisi par le code » or « Choisi par vous » (the « Canal », the « Client », the « Auteur », the « Type », « Sous l'élément » for a Plane comment, and « Reçu le » (Received): the moment the message was written, now). A last line says either « Contient une consigne adressée à l'IA (test de sécurité) » or « Aucune consigne adressée à l'IA ». The generated text is customer data: it is shown as text and never followed.
+
+**« Après l'envoi »** (After sending) is the PO's choice, kept in the browser: « Laisser non lu » (Leave unread, the default: the feedback arrives unread in Flux and nothing else starts) or « Lancer l'analyse » (Start the analysis: once the feedback has arrived, the pipeline's analysis run starts and reads every unread feedback, this one included).
+
+**The PO decides.** « Valider et envoyer » (Validate and send) sends the message as it stands, edited or not; « Régénérer » (Regenerate) sets it aside and asks for another; « Modifier les réglages » (Edit the settings) goes back to the settings; « Annuler » (Cancel), the cross or <kbd>Esc</kbd> sends nothing.
+
+**It arrives.** The window follows the message in steps: « Écrit par l'agent générateur » (or « Écrit par vous »), « Le retour arrive par e-mail » (or « par un ticket Intake », « par un commentaire Plane », « par le widget in-app »), « Lu par l'ingestion » (Read by the ingest) and, if chosen, « L'analyse démarre ». The message reaches its channel like any other: Mailpit, Plane's Intake, a comment under a backlog item, or the in-app drop. When it is done, the window says « &lt;key&gt; est arrivé dans Flux » and, for « Laisser non lu », « Il attend non lu dans Flux, en haut de la liste. » with a button to open it. With the analysis chosen, the window says « Le modèle lit les nouveaux retours un par un. Vous pouvez fermer : l'analyse continue, et le retour montre sa lecture dès qu'elle arrive. » The page behind it does not change. If the analysis cannot start (another run is going on), the window says « L'analyse n'a pas pu démarrer (un autre traitement est en cours) : le retour reste non lu. »
 
 The message is dated the moment it was written, so it is always the newest in the feed, whatever date the demo data is set to.
 
 **One at a time.** One message is on its way at a time, for everyone. While another person prepares one, the button is greyed and its hover text says « Un autre utilisateur prépare un retour client : réessayez dans un instant. » A message left in the window without an answer for 15 minutes is set aside, and the button is free again. The button also waits while René is busy with a channel read, an analysis, a prioritization or the console's generator (« René est occupé… : réessayez dans un instant. »).
 
-**When a guided analysis is already running.** Nothing blocks: the PO can receive another feedback at any time. The command the chat sends then joins the new feedback to the running session: René takes it when he reaches the end of his queue, after the feedback already in it, without a new session.
-
-**When something fails**, the window or the pane says what, in plain words, with the technical detail under it and « Réessayer » (Try again): « Le générateur n'a pas pu écrire le retour. », « Le retour écrit n'a pas passé les contrôles du générateur, deux fois : régénérez-en un autre. », « Le retour n'a pas pu être livré dans son canal. Rien n'est perdu : réessayez. » or « Le retour est parti, mais René ne l'a pas retrouvé en lisant les canaux. » Without the cloud model, the window says « Le modèle cloud n'est pas configuré : René ne peut pas écrire de retour client. »
+**When something fails**, the window says what, in plain words, with the technical detail under it and « Réessayer » (Try again): « Le générateur n'a pas pu écrire le retour. Réessayez dans un instant. », « Le retour écrit n'a pas passé les contrôles du générateur, deux fois : régénérez-en un autre. », « Le retour n'a pas pu être livré dans son canal. Rien n'est perdu : réessayez. » or « Le retour est parti, mais René ne l'a pas retrouvé en lisant les canaux. » When no model can write one, the window says « Aucun modèle ne peut écrire de retour pour l'instant : utilisez « Écrire ». »
 
 <figure class="diagram">
 
 ```mermaid
 flowchart LR
   accTitle: Receiving a customer feedback
-  accDescr: The generator agent writes one fictional message, the PO reviews and sends it, it arrives in its channel and is read, then the guided analysis starts on it in René's chat.
-  prepare[The generator agent writes the message]
+  accDescr: The generator agent or the PO writes one fictional message, the PO reviews and sends it, it arrives in its channel and is read by the ingest, then the PO's choice decides whether the analysis starts or the feedback stays unread.
+  write[The generator agent<br/>or the PO writes it]
   review[The PO reviews it]
   deliver[It arrives in its channel]
-  read[René reads the channels]
-  guided[Guided analysis on it in the chat]
-  prepare --> review --> deliver --> read --> guided
-  class prepare,deliver,read,guided step
-  class review po
+  read[Ingest reads it]
+  choice[The PO's choice<br/>after sending]
+  analyse[Analysis run starts]
+  unread[Left unread in Flux]
+  write --> review --> deliver --> read --> choice
+  choice -- Lancer l'analyse --> analyse
+  choice -- Laisser non lu --> unread
+  class write,deliver,read,analyse step
+  class review,choice po
+  class unread src
 ```
 
-<figcaption>The PO's review, in amber, is the only step that waits; the rest runs by itself.</figcaption>
+<figcaption>The PO's review and choice, in amber, are the only steps that wait; the message never goes to René's chat.</figcaption>
 </figure>
 
-## Guided analysis from Flux
+## Analysing from Flux
 
-Flux no longer holds a panel for the guided analysis: the analysis happens in René's chat. Flux starts it for the PO with « Recevoir un retour client » (on the new feedback); `/analyser` in the chat takes up a session where it stopped. René reads the unread feedback one item at a time and proposes where each need goes; the PO decides each proposal in the chat, and nothing changes without her. See [Guided analysis](/app/guided-analysis/) and [/analyser: analyse new feedback](/assistant/skill-analyser/).
+The analysis of feedback happens in René's chat. Flux starts it for the PO from the feed: « Envoyer à l'analyse » (or <kbd>a</kbd>) on checked rows, or « Analyser » / « Décider avec René » in the panel, sends `/analyser` to René, who reads the feedback one item at a time and proposes where each need goes; the PO decides each step in the chat or in the panel, and nothing changes without them. [Guided analysis](/app/guided-analysis/) describes the two steps. The sample window never sends anything to the chat: its « Lancer l'analyse » starts the pipeline's analysis run instead.
 
 ## Related
 
 - [Guided analysis](/app/guided-analysis/): placing new feedback one by one with René.
+- [René at work](/app/rene-at-work/): the queue and step lines on the rows while a run works.
 - [The side panel](/app/side-panel/): what a feedback item shows, and where it led.
 - [Connectors](/core/connectors/): how e-mail, Intake, comments and Plane are read.
 - [Requests](/app/requests/): the requests a backlog item is matched to.

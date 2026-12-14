@@ -22,7 +22,7 @@ L'onglet "Runs" liste les 30 exécutions les plus récentes, la plus récente d'
 |---|---|
 | (chevron) | Cliquer la ligne pour ouvrir ou fermer l'exécution. |
 | "#" | La clé de l'exécution, `RUN-<n>`. |
-| "run" | Un point d'état (done, failed, running) et le nom du graphe : `ingest`, `analyze`, `prioritize`, `stories`, `draft_stories`, `assistant`, `changes`, `seed`, `reset`, `knowledge`, etc. |
+| "run" | Un point d'état (done, failed, running) et le nom du graphe : `ingest`, `analyze`, `prioritize`, `stories`, `draft_stories`, `bug_sheet`, `guided_analysis`, `assistant`, `changes`, `seed`, `reset`, `knowledge`, etc. |
 | "model" | Le fournisseur et le modèle de l'exécution sous forme de puce violette, ou "no model". |
 | "started" | L'heure de début, dans la langue du navigateur. |
 | "duration" | Des secondes, ou des minutes et secondes. "running?" quand l'exécution n'a pas d'heure de fin. |
@@ -143,6 +143,8 @@ L'onglet "Graphs" dessine chaque graphe connu de la console, à partir du graphe
 | `changes` | Un changement que René a proposé dans le chat : en pause pour la décision de la PO, appliqué par le code. Aucun appel au modèle. |
 | `seedgen` | Outil de développement hors de René : des retours fictifs de Cadenza rédigés sur le modèle cloud. |
 | `questiongen` | Outil de la console : des questions pour évaluer René, avec les faits attendus choisis par le code. |
+| `bug_sheet` | Rédige la fiche d'un bug à partir des mots exacts de ceux qui l'ont signalé, attend la relecture de la PO, ne l'envoie dans Plane qu'au clic de la PO. |
+| `guided_analysis` | L'analyse guidée de la PO : chaque retour lu et ancré, ses besoins réglés, puis une route pour chaque besoin choisie par le code et expliquée par René, chaque étape attendant la PO. |
 
 Chaque carte contient :
 
@@ -150,7 +152,7 @@ Chaque carte contient :
 |---|---|
 | Titre | Le nom du graphe et une pastille "N nodes". |
 | Résumé | Une phrase sur le graphe. |
-| Puce du modèle avec liste déroulante | Pour les graphes dont la console choisit le modèle (`analyze`, `prioritize`, `stories`, `assistant`) : le fournisseur et le modèle de la prochaine exécution, et les derniers scores d'évaluation. Voir [Models](/fr/console/models/). |
+| Puce du modèle avec liste déroulante | Pour les graphes dont la console choisit le modèle (`analyze`, `prioritize`, `stories`, `assistant`) : le fournisseur et le modèle de la prochaine exécution, et les derniers scores d'évaluation. Une fiche de bug tourne sur le modèle de "Stories" et l'analyse guidée sur celui d'"Analysis" : ces deux cartes n'ont pas de puce propre. Les deux générateurs (`seedgen`, `questiongen`) portent une puce ambre qui ne liste que des modèles Mistral. Un modèle que le graphe ne peut pas prendre est grisé avec sa raison. Voir [Affectations](/fr/console/assignments/). |
 | Schéma | Le graphe sous forme d'image Mermaid. Les flèches en pointillés sont décidées à l'exécution. |
 | "Prompts by node" | Pour chaque nœud qui appelle le modèle, les liens vers les fichiers de prompt qu'il envoie. |
 | Pied de carte | "Last run RUN-<n>: <ce qu'elle a fait>." ou "Never run yet." |

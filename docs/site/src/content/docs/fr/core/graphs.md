@@ -14,15 +14,19 @@ Un **graphe** est un graphe d'états LangGraph dont les nœuds sont des étapes 
 | Graphe | Fait | Démarré par | Pause pour la PO |
 |---|---|---|---|
 | `ingest` | Les quatre canaux deviennent des lignes `feedback` ; aucun appel au modèle | `POST /ingest/run`, `make ingest` | non |
-| `analyze` | Les retours deviennent des besoins, des besoins ancrés, des demandes et des thèmes | `POST /analysis/run`, `make analysis` | non |
-| `guided_analysis` | Les nouveaux retours sont placés un à un, chaque placement étant une proposition | la discussion de René, la skill `/analyser` | oui : à chaque proposition, et à l'arrêt |
+| `analyze` | Les retours deviennent des besoins, des besoins ancrés, des demandes et des thèmes, en quatre étapes | `POST /analysis/run`, `make analysis` | non |
+| `guided_analysis` | La file de retours d'une personne est analysée en deux étapes : les besoins (`show_needs`, `await_needs`, `settle_needs`), puis où va chacun (`route_needs`, `explain_routes`, `await_routes`, `settle_routes`). Une session par personne ; chaque étape est son propre run ; le modèle est celui d'Analyse | la discussion de René, la skill `/analyser` | oui : à `await_needs`, à `await_routes`, et dans `pause_session` |
 | `prioritize` | Les demandes sont jugées, notées, classées et expliquées | `POST /prioritize/run`, enchaîné après une analyse | non |
-| `stories` | Une demande devient une story, relue, puis envoyée à Plane | `POST /stories/draft`, l'outil `draft_story` de l'assistant | oui : à `review` |
-| `draft_stories` | Le haut du plan est rédigé, un fil `stories` chacune | `POST /stories/batch` | non en soi ; chaque fil qu'il démarre attend |
-| `assistant` | Un message de la PO devient une réponse vérifiée | `POST /assistant/threads/{id}/messages` | non |
-| `changes` | Une proposition de René attend la décision de la PO | les outils `propose_*` de l'assistant | oui : à `await_decision` |
+| `stories` | Une demande devient une story, relue, puis envoyée à Plane (`load_request`, `draft`, `invest_critic`, `revise`, `estimate`, `review`, `apply_edit`, `approve`, `push_to_plane`, `export`, `set_aside`, `take_back`) | `POST /stories/draft`, l'outil `draft_story` de l'assistant | oui : à `review` |
+| `draft_stories` | Le haut du plan est rédigé, un fil `stories` chacune (`select_requests`, `draft_each`, `report`) | `POST /stories/batch` | non en soi ; chaque fil qu'il démarre attend |
+| `bug_sheet` | Une demande de bug devient une fiche, relue, puis envoyée à Plane (`load_bug`, `draft`, `review`, `apply_edit`, `approve`, `send_to_plane`, `set_aside`, `take_back`) ; voir [Fiches de bug](/fr/core/bugs/) | `POST /bugs/sheets` | oui : à `review` |
+| `assistant` | Un message de la PO devient une réponse vérifiée (`prepare`, `guide`, `clarify`, `read_intent`, `agent`, `tools`, `answer`) | `POST /assistant/threads/{id}/messages` | non |
+| `changes` | Une proposition de René attend la décision de la PO (`load_proposal`, `await_decision`, `apply_decision`) | les outils d'écriture de l'assistant | oui : à `await_decision` |
+| `guided_cleanup` | Le ménage du backlog : le code trouve les candidats, René propose une carte à la fois ; aucun appel au modèle et aucune ligne de run | la skill `/organiser` | oui : à chaque carte, et dans `pause_session` |
 
-Deux autres graphes sont des outils de développeur hors du produit : le générateur de retours (`seedgen`) et le rédacteur de jeux de questions (`questiongen`). Ils s'exécutent depuis la console, et le générateur reste sur le fournisseur Mistral avec sa propre garde.
+Deux autres graphes sont des outils de laboratoire hors du produit : le générateur de retours (`seedgen` : `plan`, `context`, `invent_companies`, `draft`, `check`, `write`) et le rédacteur de jeux de questions (`questiongen`). Ils s'exécutent depuis la console, et le générateur peut utiliser un modèle cloud, derrière la garde du canon. Le modèle de chaque graphe vient du catalogue de modèles et des affectations de la console ([Modèles et fournisseurs](/fr/core/models/)).
+
+Trois graphes sont **silencieux** : l'assistant, l'analyse guidée et la fiche de bug n'écrivent aucun évènement de run dans le fil d'activité, car un run par tour de chat, par clic ou par décision l'inonderait (`api/app/domain/activity.py`). Ce que la PO décide s'y trouve comme évènement propre. Ce que chaque graphe fait à chaque objet est dans le journal de travail ([René en direct](/fr/core/live/)).
 
 Chaque graphe est compilé une fois pour le dessin (la vue des graphes de la console et LangGraph Studio la lisent) et compilé de nouveau avec le checkpointer Postgres partagé quand il s'exécute avec une interruption. Le graphe `analyze` contient quatre sous-graphes compilés comme nœuds (`read_new_feedback`, `ground_needs`, `plan_requests`, `group_themes`) ; chacun s'exécute aussi seul.
 
@@ -30,7 +34,7 @@ Les dépendances arrivent dans un graphe par son contexte d'exécution : magasin
 
 ## Les noms d'étapes
 
-Une étape se nomme **verbe + objet** dans les mots du produit : `read_feedback`, `score_rice`, `push_to_plane`. Le nom d'un nœud est le nom de sa fonction, si bien que le code, les traces, la console et ces pages ne peuvent pas diverger. Un nom de nœud fait partie de chaque point de contrôle stocké, donc il ne change pas dès qu'un graphe peut être mis en pause. La console dessine un graphe à partir de la description propre à LangGraph, les étapes d'un sous-graphe étant montrées à la place du sous-graphe ; les noms d'étapes sont donc uniques dans les étapes d'un même graphe.
+Une étape se nomme **verbe + objet** dans les mots du produit : `read_feedback`, `score_rice`, `push_to_plane`. Les graphes dont l'état est sauvegardé puis repris (stories, fiches de bug, assistant, changements et `seedgen`) gardent des noms courts comme `draft`, `review` et `approve`. Le nom d'un nœud est le nom de sa fonction, si bien que le code, les traces, la console et ces pages ne peuvent pas diverger. Un nom de nœud fait partie de chaque point de contrôle stocké, donc il ne change pas dès qu'un graphe peut être mis en pause. La console dessine un graphe à partir de la description propre à LangGraph, les étapes d'un sous-graphe étant montrées à la place du sous-graphe ; les noms d'étapes sont donc uniques dans les étapes d'un même graphe.
 
 ## Comment une exécution est enregistrée
 
@@ -64,4 +68,5 @@ Chaque appel au modèle renvoie un objet d'un type Pydantic, validé, avec une r
 
 - [Le graphe d'analyse](/fr/core/analysis/), [Le graphe de priorisation et le plan](/fr/core/prioritization/), [Le graphe des stories](/fr/core/stories/), [Le graphe de l'assistant](/fr/core/assistant/) et [Modifications et annulation](/fr/core/changes/) : une page par graphe.
 - [Ingestion](/fr/core/ingest/) : le graphe qui n'utilise aucun modèle.
+- [Fiches de bug](/fr/core/bugs/) et [René en direct](/fr/core/live/) : le graphe des bugs et le journal de travail.
 - [Données](/fr/core/data/) : les tables `run` et `llm_call`.

@@ -52,9 +52,11 @@ Chaque thème, demande, score et story garde les identifiants des retours qui le
 
 René n'écrit jamais de lui-même dans le backlog de la PO.
 
-- Une story attend à un `interrupt()` LangGraph, enregistré dans Postgres, jusqu'à ce que la PO approuve, rejette ou demande un nouveau brouillon. Seule une approbation reprend le graphe vers `push_to_plane` (voir [Le graphe des stories](/fr/core/stories/)).
+- Une story attend à un `interrupt()` LangGraph, enregistré dans Postgres, jusqu'à ce que la PO approuve, régénère, modifie, laisse de côté, reprenne ou supprime (une suppression douce, qui peut être annulée). Seule une approbation reprend le graphe vers `push_to_plane` (voir [Le graphe des stories](/fr/core/stories/)).
 - L'envoi est idempotent : une story est un work item, quels que soient les plantages ou nouveaux essais.
-- L'assistant n'a aucun outil Plane. Il peut lancer un brouillon quand la PO en demande un ; le brouillon attend alors la même approbation.
+- Une fiche de bug est l'autre écriture dans Plane. Elle suit le même modèle : la fiche attend à `review`, et seul le clic de la PO l'envoie dans le backlog (voir [Fiches de bug](/fr/core/bugs/)).
+- L'assistant n'a aucun outil Plane. Il peut lancer le brouillon d'une story ou d'une fiche de bug quand la PO en demande un ; le brouillon attend alors la même approbation.
+- **Les changements de René sur l'analyse sont des cartes.** Un renommage, une fusion ou tout autre changement que René propose est une proposition qui attend sur une carte, à la pause du graphe des changements. La PO la décide, et elle est appliquée par les mêmes opérations, journalisée et annulable comme celles de la PO (voir [Modifications et annulation](/fr/core/changes/)).
 - La seule autre écriture dans Plane est la réinitialisation de l'analyse depuis la console. Elle ne supprime que les éléments créés par René, retrouvés par leur source externe, jamais le backlog, l'intake ni les commentaires. C'est un outil d'opérateur, extérieur aux graphes de René et au produit, et confirmé à chaque fois.
 
 ## Déterminisme
@@ -64,10 +66,15 @@ Le modèle lit et écrit ; le code calcule. Cette séparation rend un résultat 
 - **Les nombres viennent du code.** Reach, RICE, rangs, capacité et dates sont des fonctions pures du code. Aucun prompt ne demande à un modèle de compter, de trier ou de faire de l'arithmétique de dates (voir [Priorisation](/fr/core/prioritization/)).
 - **Sortie structurée.** Chaque appel de modèle renvoie un objet validé, avec un nouvel essai qui lui renvoie l'erreur (voir [Modèles](/fr/core/models/#sortie-structurée)).
 - **L'horloge de démo.** Tout ce qui dépend de « maintenant » lit l'horloge par `DEMO_NOW`, si bien qu'une démo figée donne la même réponse n'importe quel jour.
-- **Provenance dans les écrans.** Tout ce que le modèle a écrit porte un accent violet et une pastille nommant le modèle et l'exécution ; les nombres calculés par le code gardent la couleur de texte ordinaire. Le `generated_by` de l'API vient des exécutions que les graphes ont enregistrées, et une ligne sans exécution ne reçoit aucun nom de modèle.
+- **Provenance dans les écrans.** Tout ce que le modèle a écrit porte un accent violet et une pastille nommant le modèle et l'exécution ; les nombres calculés par le code gardent la couleur de texte ordinaire. Le `generated_by` de l'API vient des exécutions que les graphes ont enregistrées, et une ligne sans exécution ne reçoit aucun nom de modèle. Les mots que la PO a écrits portent la couleur propre de la PO, et la marque suit la personne qui a écrit en dernier : elle est dérivée du journal des changements, jamais stockée, et une modification des mots de René est marquée comme telle.
+
+## Connexion et rôles
+
+Chaque requête est vérifiée par la porte propre à René : Traefik demande à l'API si la personne est connectée, un client ne peut jamais se nommer lui-même, et chaque écriture exige une personne connectée et l'origine propre à René. Les sessions sont courtes (12 heures au plus, 2 heures d'inactivité), le cookie est `HttpOnly`, des mots de passe faux verrouillent un compte un temps et limitent une adresse. Il y a deux rôles : les administrateurs agissent partout, les relecteurs lisent la console et utilisent le produit sans rien changer dans la console, ce que l'API impose. Les horloges de sécurité de la connexion lisent l'horloge réelle, jamais l'horloge de démo. Voir [Connexion, sessions et rôles](/fr/core/sign-in/).
 
 ## À lire aussi
 
+- [Connexion, sessions et rôles](/fr/core/sign-in/) : la porte, les sessions et les deux rôles.
 - [Confidentialité](/fr/core/privacy/) : ce qui quitte la machine, et comment les données personnelles sont masquées avant un appel cloud.
 - [Le graphe des stories](/fr/core/stories/) : l'interruption et l'envoi idempotent en détail.
 - [Analyse](/fr/core/analysis/) : comment la lecture signale un message et comment la preuve est vérifiée.

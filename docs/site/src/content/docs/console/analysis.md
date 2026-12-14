@@ -18,15 +18,15 @@ The runner holds two cells.
 | 04 Reset analysis | "Clear what René derived (themes, requests, scores, stories, his Plane items), keep the feedback, like make reanalyze." | "Run", then a dialog | Deletes what René derived and his own work items in Plane; keeps the feedback. See [Reset analysis](/console/reset-analysis/). |
 | 05 Analysis | "Read each new feedback (one call each), embed it, group what no theme holds and name the new groups." | "Run" | Runs the analysis on the model provider; writes needs and their vectors, groundings, requests and themes. |
 
-The Analysis cell shows the model chip of the `analyze` graph with a dropdown: the provider and model of the next run, either the environment default, the self-hosted model, or one of the allowed Mistral models, with the latest evaluation scores under it. When the model cannot run, the button is disabled and the cell says "Refused here: `<reason>`".
+The Analysis cell shows the model chip of the `analyze` graph with a dropdown: the provider and model of the next run, either the environment default or any model of the catalog's providers (self-hosted or cloud), with the latest evaluation scores under it. A model that failed a check the graph needs, or was never verified, is greyed with its reason. When the model cannot run, the button is disabled and the cell says "Refused here: `<reason>`".
 
 Analysis details:
 
 - Button: "Run". It starts at once, with no confirmation.
 - Endpoint: `POST /analysis/run` answers HTTP 202 with the run id; `GET /analysis/run` says whether the last analysis still runs.
 - Refusals (HTTP 409): "an analysis is already running", "a prioritize run is running: analyze once it is done", "a reset is running: analyze once it is done", "a story batch is drafting: analyze once it is done".
-- The provider is the model of the `analyze` graph chosen on the cell or on "Models" ([Models](/console/models/)).
-- A run only reads feedback it has not read yet. A re-run with nothing new groups nothing and calls no model.
+- The provider is the model of the `analyze` graph chosen on the cell or on "Assignments" ([Assignments](/console/assignments/)); the choice applies to the next run.
+- A need that the PO set aside with "Sans suite" (no follow-up) or "Plus tard" (later) is not placed in a request by the run. A run only reads feedback it has not read yet. A re-run with nothing new groups nothing and calls no model.
 - When a run created or changed requests, code starts a prioritization after it, as its own run, so the plan never reads stale requests. That run appears on the "Prioritize" page ([Prioritize](/console/prioritize/)).
 - A run stops, with its work saved, when the model provider or the model server is unreachable; nothing is grouped on a partial set of requests.
 

@@ -47,13 +47,13 @@ flowchart LR
 - Chaque besoin est vectorisé à partir de son énoncé et de ses citations, et chaque retour à partir de son propre texte, sur le serveur de modèles. Un commentaire placé sous un work item Plane est lu avec le titre de cet item comme contexte délimité, car « Pareil chez nous » ne nomme aucun sujet par lui-même.
 - Un élément qui reste invalide après la nouvelle tentative demeure non lu pour le run suivant. Si le serveur de modèles est éteint, les lectures sont enregistrées sans vecteurs et le run s'arrête avant le regroupement.
 
-Un retour que les changements de la PO ont figé (voir [Changements et annulation](/fr/core/changes/)) n'est jamais relu.
+Un retour dont une opération sur un besoin a figé la lecture (voir [Changements et annulation](/fr/core/changes/)) n'est jamais relu.
 
 ## Vérification
 
 Étapes : `load_ungrounded_needs`, `retrieve_sections`, `judge_needs` (modèle), `save_groundings`.
 
-La **vérification** confronte chaque besoin à la documentation de Cadenza. Le code vectorise le besoin comme une requête et récupère ses 4 sections de wiki les plus proches, dans le wiki français uniquement. Le modèle juge le besoin au regard de ces sections et rend un verdict :
+La **vérification** confronte chaque besoin à la documentation de Cadenza. La PO peut remplacer le verdict d'un besoin par l'opération `judge_need` ; son verdict prévaut alors. Le code vectorise le besoin comme une requête et récupère ses 4 sections de wiki les plus proches, dans le wiki français uniquement. Le modèle juge le besoin au regard de ces sections et rend un verdict :
 
 | Verdict | Sens | Devient une demande |
 |---|---|---|
@@ -69,7 +69,7 @@ Un besoin dont la meilleure section score sous un seuil de 0,45 est tranché par
 
 Étapes : `load_open_needs`, `attach_to_requests`, `group_new_needs`, `write_requests` (modèle), `match_to_backlog` (présélection par le code, jugement du modèle), `save_requests`.
 
-- Un besoin ouvert est un besoin qui a un vecteur, aucune demande, et un verdict qui réclame quelque chose (`known_limit`, `defect`, `new`).
+- Un besoin ouvert est un besoin qui a un vecteur, aucune demande, et un verdict qui réclame quelque chose (`known_limit`, `defect`, `new`). Un besoin que la PO a laissé de côté, « Sans suite » ou « Plus tard », n'est pas ouvert.
 - `attach_to_requests` (code) : un besoin ouvert rejoint la demande enregistrée de son genre dans laquelle le regroupement l'aurait fusionné, ce qui conserve le titre de la demande pendant que ses preuves s'accumulent.
 - `group_new_needs` (code) : les autres sont regroupés par genre, par classification à liaison moyenne sur la distance cosinus, arrêtée à 0,395.
 - `write_requests` (modèle) : un appel par groupe écrit la demande à partir de tous ses énoncés. Un groupe de faible cohésion (sous 0,85) est présenté au modèle sous forme de paquets de besoins quasi identiques, et le modèle le partitionne en 1 à 4 demandes ; le code vérifie que la partition couvre chaque paquet exactement une fois, et la complète si la nouvelle tentative échoue.
@@ -88,42 +88,48 @@ Le texte d'un retour signalé n'atteint jamais un prompt ; ses besoins sont plac
 
 Un thème est son identifiant de ligne : les identifiants, les noms et les liens survivent à l'arrivée de nouvelles données.
 
+Chaque étape informe le journal de travail du run de ce qu'elle fait à chaque objet, de sorte que les écrans montrent René au travail ([René en direct](/fr/core/live/)).
+
 ## Le graphe d'analyse guidée
 
-L'analyse guidée place les nouveaux retours un par un, la PO décidant de chaque placement. Elle lit de la même façon et utilise les mêmes étapes sur un seul retour, mais le regroupement est une proposition par retour au lieu d'un run par lot.
+L'analyse guidée (`guided_analysis`) parcourt la file de retours d'une personne, un retour à la fois, en deux étapes que la PO règle : d'abord ses **besoins**, puis **où va chaque besoin**. Elle lit et vérifie avec les mêmes étapes que le run par lot ; le regroupement est une carte que la PO valide, pas un traitement par lot. Son modèle est celui choisi pour Analyse dans la console. Le code est dans `api/app/analysis/guided/`.
 
 <figure class="diagram">
 
 ```mermaid
 flowchart LR
   accTitle: Le graphe d'analyse guidée
-  accDescr: La file des retours non lus est chargée et le retour suivant est choisi. Il est lu, vérifié et ses besoins sont placés. Chaque placement devient une proposition ; la PO la décide, et le graphe passe à la proposition suivante ou au retour suivant. La PO peut mettre la session en pause, qui se met aussi en pause quand le serveur de modèles cesse de répondre.
+  accDescr: La file est chargée et le retour suivant est réservé. Il est lu et vérifié, puis l'étape 1 montre ses besoins et la PO les règle. À l'étape 2, le code oriente chaque besoin, René explique chaque route en une phrase, et la PO valide les routes. Le graphe passe ensuite au retour suivant. La session peut se mettre en pause, et le fait quand le serveur de modèles ne répond plus.
   queue[load_queue<br/>pick_feedback]
   read[read_feedback<br/>ground_needs]
-  place[place_needs<br/>propose_placement]
-  decide[La PO décide<br/>await_decision]
-  apply[apply_decision]
+  needs[show_needs]
+  await1[await_needs<br/>étape 1, la PO règle]
+  route[route_needs<br/>explain_routes]
+  await2[await_routes<br/>étape 2, la PO valide]
   pause[pause_session]
-  queue --> read --> place --> decide --> apply
-  apply --> place
-  apply --> queue
+  queue --> read --> needs --> await1 --> route --> await2
+  await2 --> queue
   read -.-> pause
-  apply -.-> pause
-  class queue,read,place,apply step
-  class decide,pause po
+  await2 -.-> pause
+  class queue,read,needs,route step
+  class await1,await2,pause po
 ```
 
-<figcaption>Chaque placement attend la PO à une interruption ; une pause reprend là où elle s'est arrêtée.</figcaption>
+<figcaption>Deux pauses pour la PO par retour, une par étape ; la session passe au retour suivant après l'étape 2.</figcaption>
 </figure>
 
-- `load_queue` et `pick_feedback` (code) listent les retours non lus, du plus ancien au plus récent, et prennent le suivant ; un retour sans rien à proposer est passé, au plus 3 dans une même étape avant que la session se mette en pause et que le panneau la reprenne.
-- `read_feedback` et `ground_needs` exécutent les étapes ci-dessus sur ce seul retour, avec les mêmes prompts, les mêmes vérifications et les mêmes nouvelles tentatives.
-- `place_needs` (code, et le modèle pour une nouvelle demande) transforme les besoins ouverts du retour en brouillons : un besoin vers une demande enregistrée, ou une nouvelle demande rédigée par le modèle.
-- `propose_placement` écrit le brouillon suivant comme une proposition via le service de changements.
-- `await_decision` est un `interrupt()` et rien d'autre. `apply_decision` applique le choix de la PO (appliquer, modifier le titre d'une nouvelle demande, ignorer), passe le reste du retour, ou met en pause.
-- `pause_session` est un `interrupt()` que « Reprendre » relance là où la session s'est arrêtée.
+- **Session.** Il y a une session par personne. Elle parcourt un périmètre : les nouveaux retours (par défaut), les retours partiels, ou seulement les retours que la PO a nommés, lus ou non. Un retour « hors analyse » n'est jamais mis en file. Chaque étape est sa propre ligne de run.
+- `load_queue` et `pick_feedback` (code) listent la file, placent d'abord le retour sur lequel la session a été lancée, et **réservent** le suivant : un retour que tient la session d'une autre personne est passé. Une réservation dure 30 minutes à partir de la dernière décision, puis se libère d'elle-même : un onglet fermé ne bloque personne. Un retour sans rien à proposer est passé sans s'arrêter, 3 au plus dans une étape avant que la session se mette en pause et que le panneau la reprenne.
+- `read_feedback` et `ground_needs` exécutent les étapes ci-dessus sur ce seul retour, avec les mêmes prompts, les mêmes vérifications et les mêmes nouvelles tentatives. Un retour qui contient un besoin conservé par la PO n'est pas relu.
+- **Étape 1.** `show_needs` liste les besoins restant à régler. `await_needs` est un `interrupt()` et rien d'autre. `settle_needs` prend la réponse de la PO : valider les besoins, les laisser pour plus tard, relire, sortir le retour de l'analyse, ou arrêter. Les changements propres à un besoin entre-temps (reformulé, retiré, jugé, ajouté) sont des opérations de changement appliquées aussitôt par `/changes` ; l'étape lit les besoins tels qu'ils sont quand elle continue.
+- **Étape 2.** `route_needs` (code) donne une route à chaque besoin : vers une demande existante (celle où le regroupement le rejoindrait), vers une nouvelle demande que René écrit, vers plus tard, ou vers aucune demande. `explain_routes` (modèle) écrit une phrase par route, vérifiée par le code, après que le code a choisi chaque route ; il n'en change aucune, et en cas d'échec la carte n'en montre pas. Les besoins d'un retour signalé ne sont jamais montrés. `await_routes` est un `interrupt()` ; `settle_routes` prend la réponse de la PO. La PO peut choisir une autre route pour un besoin avant de valider ; les deux sont gardées, et le journal dit de qui est chaque route. Valider applique chaque route finale par le service de changements ([Modifications et annulation](/fr/core/changes/)).
+- Entre deux retours, la session se met en pause pour que la PO lise la ligne de fin, puis reprend avec le suivant. `pause_session` est un `interrupt()` que « Reprendre » relance là où la session s'est arrêtée.
 
-Seul `apply_decision` écrit des données que la PO façonne, et seulement à sa reprise. Le modèle ne reprend jamais rien : ce sont les boutons du panneau qui le font, et les messages du chat que le code lit. Routes : `GET /analysis/guided`, `POST /analysis/guided/start`, `/decision` et `/resume`.
+Les nœuds antérieurs aux deux étapes (`place_needs`, `propose_placement`, `await_decision`, `apply_decision`) ne subsistent que pour reprendre une session mise en pause sur l'un d'eux.
+
+Seuls `settle_needs`, `settle_routes` et `apply_decision` écrivent des données que la PO façonne, et seulement à sa reprise. Le modèle ne reprend jamais rien : ce sont les boutons du panneau qui le font, et les messages du chat que le code lit. Tant qu'une étape s'exécute, ou qu'un autre run qui utilise le modèle ou réécrit les mêmes données tourne, un nouveau démarrage est refusé par un 409.
+
+Le statut d'une session est `idle`, `waiting`, `paused`, `running`, `crashed` ou `done`. L'état d'un besoin (ouvert, placé, plus tard, sans suite) et d'un retour (nouveau, partiel, analysé, hors analyse) est dérivé par le code de leurs faits, jamais stocké. Routes : `GET /analysis/guided`, `POST /analysis/guided/start`, `/decision` et `/resume`.
 
 ## Constantes
 
@@ -138,6 +144,7 @@ Seul `apply_decision` écrit des données que la PO façonne, et seulement à sa
 | Distance de regroupement des thèmes, similarité de rattachement | 0,22, 0,78 | `analysis/themes/group.py` |
 | Retours minimum pour un thème | 4 | `domain/clustering.py` |
 | Retours passés en une étape guidée | 3 | `analysis/guided/graph.py` |
+| Réservation d'un retour sans décision | 30 minutes | `analysis/guided/claims.py` |
 
 ## À lire aussi
 
@@ -145,4 +152,5 @@ Seul `apply_decision` écrit des données que la PO façonne, et seulement à sa
 - [Le graphe de priorisation et le plan](/fr/core/prioritization/) : ce qui classe ensuite les demandes.
 - [Index de connaissances](/fr/core/knowledge/) : la recherche par laquelle passe la vérification.
 - [Changements et annulation](/fr/core/changes/) : comment les changements de la PO interagissent avec un nouveau run.
+- [René en direct](/fr/core/live/) : le journal de travail que les étapes écrivent.
 - [Comprendre les retours](/fr/method/understanding-feedback/) : le même flux expliqué comme une méthode.

@@ -1,47 +1,51 @@
 ---
 title: "Skills"
-description: "What a skill is, how to start and leave one, and the three skills René offers."
+description: "What a skill is, how to start, change and leave one, and the four skills René offers."
 sidebar:
   order: 60
 ---
 
-A skill is a guided mode of René's chat that the Product Owner (PO) starts with a command. This page explains what a skill is, how to start it from the `/` menu or by typing, how to leave it, and lists the three skills: `/analyser`, `/organiser` and `/point`.
+A skill is a guided mode of René's chat. This page explains what a skill is, how it starts (by a command, from the chip under the composer, or by René's code when the PO clearly asks for what it does), how it ends, and lists the four skills: `/analyser`, `/organiser`, `/point` and `/story`.
 
 ## What a skill is
 
-A skill is a method René follows, step by step, with a narrower set of tools than in a free conversation. Each skill has a command, a French title, a one-line description and a short list of the tools it may use. While a skill is active, René uses only those tools and follows its method until the PO leaves it.
+A skill is a method René follows, step by step, with tools **added** to his base actions. Each skill has a command, a French title, a one-line description and a list of tools. The base actions are always there, in a skill or not: a rename, a priority, placing a need, a new request, taking a feedback out of the analysis or back in. A skill adds its own: a merge, a story edit, a bug's severity.
 
-Only the PO starts a skill. The command must be at the start of the PO's own message: René never starts a skill himself, and a customer's text, even one that contains « /organiser », cannot start one. A word that begins with a slash but names no skill is plain text.
+**No skill refuses an ask.** When the PO asks for something another skill does, René proposes it, and code loads the right skill. For example, in « Point du jour » the PO asks to merge two requests: René proposes the merge and « Organiser les demandes » loads.
 
 ## Starting a skill
 
-There are two ways to start a skill.
+- **Type the command** at the start of a message, optionally followed by an object: `/organiser REQ-<n>`. A bare command with only keys after it makes René say what he sees and which change he would propose, and ask; nothing is proposed before the PO answers.
+- **Pick it from the `/` menu.** When the message box holds only a slash and the start of a command (`/` or `/o`), the menu « Compétences » (Skills) opens above the box. Each row shows the command, the skill's French title and its description. The keys are <kbd>↑</kbd> <kbd>↓</kbd> to choose, <kbd>Enter</kbd> or <kbd>Tab</kbd> to insert the command, <kbd>Esc</kbd> to close. The menu says « Aucune compétence ne correspond. » when the typed letters match no command, and « La liste des compétences ne répond pas. » when it cannot be loaded.
+- **Use the chip.** Under the composer, the **skill chip** reads « Compétence ▾ » when none is active, else the active skill's title. Its menu, « Compétence de René », lists the skills and « Quitter » (Leave).
+- **Let code load it.** On a clear ask, code loads the right skill: a merge, a move or a deletion of a request, a theme operation, or « fais le ménage » loads « Organiser les demandes »; a story to write, edit, set aside or delete loads « Rédiger les stories »; « analyse FB-<n> » opens the guided analysis. The chip shows the change; no line is written in the thread.
 
-- **Type the command** at the start of a message, optionally followed by an object: `/organiser` followed by a request, then send the message as usual.
-- **Pick it from the `/` menu.** When the message box holds only a slash and the start of a command (`/` or `/o`), the menu « Compétences » (Skills) opens above the box. Each row shows the command, the skill's French title and its description. The keys are <kbd>↑</kbd> <kbd>↓</kbd> to choose, <kbd>Enter</kbd> or <kbd>Tab</kbd> to insert the command, <kbd>Esc</kbd> to close; the menu says it as « ↑ ↓ pour choisir · Entrée ou Tab pour insérer · Échap pour fermer ». Choosing a skill writes its command and a space into the message box; the PO may add an object, then sends.
+Only the PO's own message starts a skill. A customer's text, even one that contains « /organiser », never does. A word that begins with a slash but names no skill is plain text.
 
-The menu says « Aucune compétence ne correspond. » (No skill matches.) when the typed letters match no command, and « La liste des compétences ne répond pas. » (The list of skills is not responding.) when it cannot be loaded.
+## The skill chip
 
-## The skill bar
+The chip shows the thread's skill. Its tooltip says: with a skill, René follows its method, with its tools on top of the base actions; he changes skill on a clear ask; « Quitter » leaves it. Without a skill, he answers with his base actions.
 
-While a skill is active, a bar above the message box shows the skill's title and command, for example « Organiser les demandes · /organiser », with a « Quitter » (Leave) button. Hovering the bar says: René follows this skill's method, with its tools only, until the PO leaves it. The screen-reader label of the bar is « Compétence en cours » (Skill in progress).
+« Quitter » ends the skill and René goes back to his base actions. The chip waits while René is answering (« Une réponse est en cours : vous changerez de compétence une fois qu'elle sera finie. »). If a change fails, the chip says why: « La compétence n'a pas changé : une réponse était en cours. Réessayez quand elle sera finie. », « La compétence n'a pas changé : elle n'est plus proposée. » or « La compétence n'a pas changé. Réessayez dans un instant. »
 
-« Quitter » ends the skill and René returns to his usual tools. The button waits while René is answering; if the skill cannot be left, the window says « La compétence n'a pas pu être quittée : réessayez une fois la réponse terminée. » (The skill could not be left: try again once the answer is finished.) Leaving `/analyser` does not discard the guided analysis session: it stays where it is and `/analyser` resumes it.
+A skill also **ends by itself** on its own end event: « Analyser les retours » when the analysis is done or stopped, « Rédiger les stories » when the story or the sheet is sent, set aside or deleted. Leaving `/analyser` does not discard the guided analysis session: it stays where it is and `/analyser` resumes it.
 
-## The three skills
+## The four skills
 
-| Command | Title | What it does | Tools it may use |
+| Command | Title | What it does | What it can propose on top of the base actions |
 |---|---|---|---|
-| `/analyser` | « Analyser les retours » | Walks through feedback not yet read, one at a time, and proposes where each need goes; the PO decides each proposal. See [/analyser](/assistant/skill-analyser/). | Read tools only: get_items, list_items, search |
-| `/organiser` | « Organiser les demandes » | Looks at a request or a theme's requests and proposes one change at a time: merge, move, rename or « Pas une demande ». See [/organiser](/assistant/skill-organiser/). | get_items, list_items, search, and the proposal tools: propose_rename, propose_merge, propose_move, propose_delete |
-| `/point` | « Point du jour » | Three short paragraphs: what changed since the PO's last visit, what waits for a decision, what to watch. See [/point](/assistant/skill-point/). | get_activity, list_items, count_items, get_items |
+| `/analyser` | « Analyser les retours » | Walks through feedback not yet read, one at a time, in two steps: the needs, then where each goes. The PO decides on the cards. See [/analyser](/assistant/skill-analyser/). | A need corrected; a feedback taken out of the analysis or back in. |
+| `/organiser` | « Organiser les demandes » | Looks at a request or a theme and proposes one change at a time, or leads the backlog cleanup. See [/organiser](/assistant/skill-organiser/). | Merge, move, « Pas une demande », create, merge or delete a theme, correct a need, a bug's status, severity or type. |
+| `/point` | « Point du jour » | Three short paragraphs: what changed since the PO's last visit, what waits for a decision, what to watch. See [/point](/assistant/skill-point/). | Nothing, unless the PO asks. |
+| `/story` | « Rédiger les stories » | Drafts the story of a feature or the sheet of a bug. See [/story](/assistant/skill-story/). | Edit a story, set it aside, delete it; a bug sheet. |
 
-While René works, each call shows in the thread as a chip under its label ([What René reads](/assistant/asking/)). The proposal tools appear only when proposals are enabled on the deployment; without them `/organiser` can read but cannot propose.
+While René works, each call shows in the thread as a chip under its label ([What René reads](/assistant/asking/)). Which tool belongs to which skill, by name, is on the console's [Assistant](/console/assistant/) page.
 
 ## Related
 
 - [/analyser](/assistant/skill-analyser/): the guided analysis in chat.
-- [/organiser](/assistant/skill-organiser/): tidying requests and themes.
+- [/organiser](/assistant/skill-organiser/): tidying requests and themes, and the backlog cleanup.
 - [/point](/assistant/skill-point/): the catch-up.
-- [Proposals](/assistant/proposals/): the card René shows and how « oui » and « non » work.
+- [/story](/assistant/skill-story/): stories and bug sheets.
+- [Proposals](/assistant/proposals/): the card René shows.
 - [What René can and cannot do](/assistant/limits/): the limits that hold inside and outside a skill.

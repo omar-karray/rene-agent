@@ -9,7 +9,7 @@ La méthode de René est l'ensemble des règles qui transforment les retours cli
 
 ## Qui juge, qui calcule
 
-Le modèle lit et écrit ; le code calcule. Le partage est le même à chaque étape.
+Le modèle lit et écrit ; le code calcule. Le partage est le même à chaque étape. Les modifications de la PO suivent la même règle : la PO décide, et le code recalcule chaque nombre sans appel au modèle.
 
 | Le modèle (René) | Le code |
 |---|---|
@@ -19,37 +19,43 @@ Le modèle lit et écrit ; le code calcule. Le partage est le même à chaque é
 | Choisit un niveau d'Impact sur une grille et une taille de t-shirt pour l'effort | Transforme le niveau et la taille en nombres |
 | Propose une catégorie MoSCoW pour chaque demande | Applique la règle de capacité : il peut baisser une proposition, jamais la relever |
 | Rédige une user story et la critique selon INVEST | Décide si la story passe, compte les révisions, vérifie l'estimation |
+| Rédige une fiche de bug (titre, impact, étapes pour reproduire, attendu, constaté) | Écrit la gravité, les comptes, les preuves et la priorité dans Plane |
+| Dit, pour chaque besoin, pourquoi il va dans une demande (une phrase) | Choisit chaque route : la demande que rejoint un besoin, ou une nouvelle |
 
 Comme le code calcule le score, les mêmes entrées donnent toujours le même rang. Comme le modèle ne compte jamais, aucun chiffre affiché ne vient d'un calcul de modèle.
 
 ## La chaîne du retour à la story
 
-Un retour est un message d'un client : un e-mail, un élément d'Intake, un commentaire ou un message dans l'application. René le lit en besoins, une demande regroupe les besoins qui réclament la même chose, et les thèmes regroupent les demandes voisines. Le code note chaque demande de fonctionnalité et remplit le plan. La PO valide une story avant que quoi que ce soit soit écrit dans Plane.
+Un retour est un message d'un client : un e-mail, un élément d'Intake, un commentaire ou un message dans l'application. René le lit en besoins. La PO arrête les besoins à une première étape, puis René propose où va chaque besoin à une seconde étape, et la PO valide. Une demande regroupe les besoins qui réclament la même chose, et les thèmes regroupent les demandes voisines. Le code note chaque demande de fonctionnalité et remplit le plan. Une fonctionnalité devient une story ; un bug devient une fiche de bug. La PO valide la story ou la fiche avant que quoi que ce soit soit écrit dans Plane.
+
+La PO intervient dans les deux premières étapes : elle peut reformuler, scinder, fusionner, ajouter ou supprimer un besoin, le faire juger autrement, le mettre de côté (« Plus tard » ou « Sans suite ») et choisir une autre route que celle de René. Voir [L'analyse guidée](/fr/app/guided-analysis/) et [Modifier l'analyse](/fr/app/changing-the-analysis/).
 
 <figure class="diagram">
 
 ```mermaid
 flowchart LR
-  accTitle: Du retour à une story dans Plane
-  accDescr: Un retour est lu en besoins, regroupé en demandes et en thèmes, noté avec RICE, placé dans le plan, rédigé en story, validé par la PO, puis écrit dans Plane.
+  accTitle: Du retour à Plane, pour une fonctionnalité et pour un bug
+  accDescr: Un retour est lu en besoins ; la PO arrête les besoins, René route chaque besoin vers une demande et dit pourquoi, et la PO valide. Les demandes sont regroupées en thèmes et notées ; une demande de fonctionnalité devient une story et un bug devient une fiche de bug. La PO valide l'une ou l'autre, puis elle est écrite dans Plane.
   fb[Retour]
-  needs[Besoins]
-  req[Demandes]
-  themes[Thèmes]
-  rice[Score RICE]
-  plan[Plan]
+  needs[René lit les besoins]
+  step1[La PO arrête les besoins]
+  step2[René route et dit pourquoi<br/>la PO valide]
+  plan[Demandes, thèmes<br/>RICE, plan]
   story[Brouillon de story]
-  po[La PO valide]
+  bug[Brouillon de fiche de bug<br/>le code écrit la gravité]
+  approve[La PO valide]
   plane[Élément dans Plane]
-  fb --> needs --> req --> themes
-  req --> rice --> plan --> story --> po --> plane
+  fb --> needs --> step1 --> step2 --> plan
+  plan -- fonctionnalité --> story --> approve
+  plan -- bug --> bug --> approve
+  approve --> plane
   class fb src
-  class needs,req,themes,rice,plan,story step
-  class po po
+  class needs,plan,story,bug step
+  class step1,step2,approve po
   class plane ext
 ```
 
-<figcaption>Rien n'arrive dans Plane avant la validation de la story par la PO.</figcaption>
+<figcaption>Rien n'arrive dans Plane avant la validation de la story ou de la fiche de bug par la PO.</figcaption>
 </figure>
 
 ## Les preuves partout
@@ -64,8 +70,8 @@ Chaque thème, demande, score et story garde les ids des retours qui le justifie
 | [Le score RICE](/fr/method/rice/) | Comment Reach, Impact, Confiance et Effort se combinent |
 | [Le plan : horizon, MoSCoW, réserve](/fr/method/plan/) | Comment le plan remplit l'horizon, la ligne du prochain sprint et les épingles |
 | [Les lentilles stratégiques](/fr/method/strategy-lenses/) | Comment une lentille repondère Reach |
-| [Le tri des bugs](/fr/method/bug-triage/) | Comment un bug reçoit une gravité |
-| [Les stories : INVEST, estimation, approbation](/fr/method/stories/) | Comment une story est vérifiée, estimée et approuvée |
+| [Le tri des bugs](/fr/method/bug-triage/) | Comment un bug reçoit une gravité, comment la PO la remplace, et comment une fiche de bug arrive dans Plane |
+| [Les stories : INVEST, estimation, approbation](/fr/method/stories/) | Comment une story est vérifiée, estimée, modifiée et approuvée |
 | [Référence de la méthode (générée)](/fr/method/reference/) | Chaque règle avec ses chiffres exacts, lus dans le code |
 
 ## Sous le capot

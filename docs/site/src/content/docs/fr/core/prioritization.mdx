@@ -96,6 +96,16 @@ Un jugement stocke l'**empreinte** de ce que le modèle a lu : un hachage du tit
 
 Un jugement stocke aussi les **faits** sur lesquels il a été écrit : besoins, comptes, Reach, Confidence, RICE, rang, catégorie, lentille, capacité des fonctionnalités et versions des prompts. Une justification est périmée quand l'un de ces faits diffère maintenant, les nombres étant comparés à 9 décimales ; l'écran la marque alors comme écrite avant les derniers retours. Chaque passage garde les positions de tout son plan, afin que le plan suivant puisse montrer le mouvement par rapport au passage précédent, pour le plan simple seulement (sans lentille, horizon par défaut).
 
+## La réserve de bugs
+
+Les bugs ne sont pas notés par RICE. Le code les trie par gravité, et les décisions de la PO façonnent la réserve (`api/app/changes/ops/bug_status.py`, `bug_severity.py`, `reclassify.py` ; `api/app/prioritization/bug_states.py`) :
+
+- **Le statut de la PO.** Un bug commence « à trier » (rien de décidé). La PO fixe « à corriger », qui lui donne une place dans la réserve de bugs du plan, ou « ne sera pas corrigé », qui exige une raison, gardée dans le journal des changements.
+- **La gravité de la PO.** La gravité du code (S1 à S3, comptée en comptes) reste calculée ; la PO peut fixer la sienne à côté, avec une note, et c'est la sienne qui compte. La lever rend la main à celle du code.
+- **« Ce n'est pas un bug »** (`reclassify`). La demande devient une fonctionnalité, classée par RICE dès lors, le genre de ses besoins suivant ; les faits propres au bug ne survivent pas au changement, et le journal les garde pour « Annuler ». L'inverse transforme une fonctionnalité en bug, sauf une fonctionnalité qui porte la priorité propre de la PO, ce qui est refusé (`has_po_priority`).
+- **L'envoi.** Un bug devient un work item par sa fiche de bug ([Fiches de bug](/fr/core/bugs/)). Le plan lit la fiche et, une fois envoyée, son item dans le miroir du backlog ; il n'attend jamais Plane, et un miroir qui ne répond pas laisse l'item inconnu.
+- **La vie d'un bug envoyé.** `fixed` quand son item est terminé dans Plane : il quitte la réserve. `reopened` quand un signalement compté arrive après la correction : il y revient. Quand Plane est injoignable, rien ne quitte la réserve.
+
 ## Les épingles
 
 La PO peut épingler une demande **dans** ou **hors** du prochain sprint. Une épingle est un champ de la surcharge de la demande, avec le niveau d'Impact, l'Effort et le plafond, stockée dans les `details` d'une ligne `score` de la PO et consignée comme une modification `reprioritize` avec son inverse : elle s'annule donc comme n'importe quelle modification. Une épingle n'agit que sur la ligne du prochain sprint : les fonctionnalités épinglées dedans passent d'abord au-dessus de la ligne, le code remplit la place restante dans l'ordre du plan et saute celles épinglées dehors, et MoSCoW sur l'horizon est calculé comme sans épingles. Les points épinglés dedans qui dépassent les points du sprint sont signalés, jamais supprimés. Une réinitialisation garde les surcharges des demandes que la PO a priorisées ; voir [Modifications et annulation](/fr/core/changes/).

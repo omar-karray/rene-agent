@@ -38,15 +38,15 @@ The graph named `ingest` has nine steps, drawn on the "Graph" tab. Four fetch st
 |---|---|
 | `fetch_mailpit` | Reads the support inbox of Mailpit. |
 | `fetch_plane_intake` | Reads the intake items of Plane. |
-| `fetch_plane_comments` | Reads the comments on Plane work items. |
+| `fetch_plane_comments` | Reads the comments on Plane work items, except those under René's own work items (a story or a bug sheet he sent): René does not read what is written under his own work. |
 | `fetch_storage_drops` | Reads the in-app messages dropped in storage. |
 | `normalize_messages` | Waits for the four fetches and turns every item into one feedback shape. |
-| `drop_duplicates` | Drops what is already stored. |
+| `drop_duplicates` | Drops what is already stored, then repeats of the same author's same words, in this run or against what is stored, even when they arrive on another channel. The earliest one written is kept. A dropped repeat counts as "already there". |
 | `save_feedback` | Inserts the new feedback rows. |
 | `attribute_relayed` | Links messages written by Cadenza's own staff to the one account their text names. |
 | `archive_payloads` | Archives the payload of the rows just inserted, once. |
 
-A channel that fails (Plane down, storage unreachable) records an error for that channel only; the others are still ingested and the next run picks up what was missed. The result line of the live view reads "`<n>` new, `<n>` already there, `<s>` s" followed by the per-channel counts (`email`, `intake`, `comment`, `inapp`, each "+n"), and a line in red per channel with an error. A count of staff messages linked appears as "`<n>` relayed by staff linked" when above 0.
+Comments written by the team in Plane are skipped as well. A channel that fails (Plane down, storage unreachable) records an error for that channel only; the others are still ingested and the next run picks up what was missed. The result line of the live view reads "`<n>` new, `<n>` already there, `<s>` s" followed by the per-channel counts (`email`, `intake`, `comment`, `inapp`, each "+n"), and a line in red per channel with an error. A count of staff messages linked appears as "`<n>` relayed by staff linked" when above 0.
 
 ## What each action writes
 

@@ -36,7 +36,7 @@ The block "Checks" says: "The same Python as the make targets, run inside copilo
 | "Storage" | `make storage-check` | Both backends' health, then a put, get, list and delete round trip on the active one. |
 | "Database" | `make db-check` | Schema at head, the embedding model, vectors and the HNSW index, a checkpoint paused and resumed. |
 | "Knowledge index" | `make knowledge-check` | The wiki and docs site pages read now against the index: stale, missing and orphan sections, one full-text probe. |
-| "Privacy" | `make pii-check` | Every call logged on Mistral scanned for our people's and customers' names, e-mails, phones and URLs: 0 expected. |
+| "Privacy" | `make pii-check` | Every call logged on Mistral (the cloud provider; calls on the self-hosted model are not scanned, they are not masked) scanned for our people's and customers' names, e-mails, phones and URLs: 0 expected. |
 
 Each cell has a button "Run" ("Checking" while it runs). A check answers in a few seconds.
 
@@ -60,7 +60,7 @@ The **step evals** measure each model step on fixed cases (or on the live data),
 
 A status line under the title tells whether the self-hosted model server is free: "Self-hosted server free: one local job at a time, Mistral runs are not limited." or "Self-hosted server busy: <jobs>. Local runs wait; Mistral runs go." The self-hosted server is an OpenAI-compatible model server (LM Studio on a Mac mini in the demo). While it is read, the line shows "Reading the self-hosted server's jobs…".
 
-The kinds are grouped under four headings, one card per kind, in a grid:
+The kinds are grouped under five headings (Analysis, Backlog matching, Prioritization, Stories, Assistant), one card per kind, in a grid:
 
 | Kind id | Title | Model calls | Make twin |
 |---|---|---|---|
@@ -71,15 +71,17 @@ The kinds are grouped under four headings, one card per kind, in a grid:
 | `analysis.sweep` | Theme distance sweep | 0, on the live data | `make sweep-themes` |
 | `match.shortlist` | Shortlist | 0, on the live data | `make eval-match VARIANT=shortlist` |
 | `match.v2` | Judge (production) | 1 per draft with something to show | `make eval-match VARIANT=v2` |
-| `match.v1` | An earlier judge variant, kept as a baseline | 1 per draft with something to show | `make eval-match VARIANT=v1` |
+| `match.<variant>` (second row) | A frozen earlier judge, kept as the baseline of the production one; its id and make line are on its card | 1 per draft with something to show | `make eval-match VARIANT=<variant>` |
 | `prioritization.assess` | Impact assessment | 1 per case per round | `make eval-prioritization PROVIDER=local\|mistral KIND=assess` |
 | `prioritization.moscow` | MoSCoW ceiling | 1 per case per round | `make eval-prioritization PROVIDER=local\|mistral KIND=moscow` |
 | `prioritization.explain` | « Pourquoi » rationale | 1 per case per round | `make eval-prioritization PROVIDER=local\|mistral KIND=explain` |
 | `stories.draft` | Story draft | 2 per case (draft, then critique) | `make eval-stories PROVIDER=local\|mistral KIND=draft` |
 | `stories.critic` | INVEST critic | 1 per case | `make eval-stories PROVIDER=local\|mistral KIND=critic` |
 | `stories.estimate` | Relative estimate | 1 per story per round | `make eval-stories PROVIDER=local\|mistral KIND=estimate` |
+| `assistant.intent` | Intent read (router) | At most 1 per case per round (code reads some with none; a retry is a second call) | `make eval-intent PROVIDER=local\|mistral REPEAT=n LIMIT=n` |
+| `assistant.phrasing` | Intent read on the PO's typed style | At most 1 per case per round | `make eval-phrasing PROVIDER=local\|mistral REPEAT=n LIMIT=n` |
 
-A retry adds one call. Kinds that call a model take a provider ("local" or "mistral"); the two `match` judges run on "local" only; the kinds with 0 model calls take no provider. `REPEAT=n` (rounds) is available on the three `prioritization` kinds and on `stories.estimate`; `LIMIT=n` on `analysis.read`, the three `prioritization` kinds, `stories.draft` and `stories.critic`.
+A retry adds one call. Kinds that call a model take a provider ("local" or "mistral"); the two `match` judges run on "local" only; the kinds with 0 model calls take no provider. `REPEAT=n` (rounds) is available on the three `prioritization` kinds and on `stories.estimate`; `LIMIT=n` on `analysis.read`, the three `prioritization` kinds, `stories.draft` and `stories.critic`. The two `assistant` kinds take both `REPEAT` and `LIMIT`. They measure the router that reads each message of the PO: the intent right (what-if, René's docs, change, question), a what-if's arguments, the action a change names, the share of reads that fall back to the agent loop, and the seconds per model read; the second set is typed as the PO types (no accents, abbreviations, slips).
 
 ### A kind's card
 
@@ -132,4 +134,4 @@ Writes: "Stop" writes the status `stopped` and ends the runner. It is refused (4
 
 Endpoints: `GET /console/evals/kinds`, `GET /console/evals/kinds/{kind}/cases`, `GET /console/evals/local`, `POST /console/evals/runs` with `{kind, provider?, repeat?, limit?}` (202), `POST /console/evals/runs/{id}/stop`, `GET /console/evals/runs?kind=`, `GET /console/evals/runs/{id}`, `GET /console/evals/compare?before=&after=` (422 for two kinds).
 
-Source: `web/app/console/pipeline/utilities/page.tsx`, `web/app/console/pipeline/utilities/step-evals.tsx`, `web/app/console/pipeline/utilities/evals-api.ts`, `web/app/console/_components/storage-switch.tsx`, `web/app/console/runs/checks.tsx`, `web/app/console/runs/actions.ts`, `api/app/console/checks.py`, `api/app/evalruns/kinds.py`, `api/app/evalruns/routes.py`
+Source: `web/app/console/pipeline/utilities/page.tsx`, `web/app/console/pipeline/utilities/step-evals.tsx`, `web/app/console/pipeline/utilities/evals-api.ts`, `web/app/console/_components/storage-switch.tsx`, `web/app/console/runs/checks.tsx`, `web/app/console/runs/actions.ts`, `api/app/console/checks.py`, `api/app/evalruns/kinds.py`, `api/app/evalruns/routes.py`, `api/app/console/privacy.py`
