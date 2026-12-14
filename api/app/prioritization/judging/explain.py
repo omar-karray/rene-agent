@@ -22,7 +22,16 @@ from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
 from pydantic import BaseModel, ConfigDict
 
 from app.core.llm import Check, LLMRouter
-from app.core.model_io import Answers, CallReport, Request, ask_each, check_citations, defuse
+from app.core.model_io import (
+    UNWATCHED,
+    Answers,
+    CallReport,
+    Request,
+    Watch,
+    ask_each,
+    check_citations,
+    defuse,
+)
 from app.core.prompts import load_prompt
 from app.core.text_checks import fr_number, invented_numbers, numbers_in, sentences
 from app.domain.keys import format_key
@@ -286,6 +295,7 @@ async def explain(
     items: Sequence[tuple[RequestSource, PlannedFeature, WhyLines, Sequence[ShownNeed]]],
     world: World,
     on_call: Callable[[CallReport], None] | None = None,
+    watch: Watch[str, RationaleAnswer] = UNWATCHED,
 ) -> Answers[RationaleAnswer]:
     """Each request in order, one call at a time, keyed by `str(request_id)`."""
     system = system_prompt(world)
@@ -303,4 +313,4 @@ async def explain(
                 rationale_check(allowed, len(shown)),
             )
         )
-    return await ask_each(router, RationaleAnswer, requests, on_call)
+    return await ask_each(router, RationaleAnswer, requests, on_call, watch)

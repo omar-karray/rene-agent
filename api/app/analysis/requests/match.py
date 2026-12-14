@@ -41,7 +41,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.analysis.requests.brief import render_known, render_need
 from app.connectors.plane import PlaneClient, PlaneError, html_text
 from app.core.llm import LLMOutputError, LLMRouter, LLMUnavailable
-from app.core.model_io import CallReport, defuse
+from app.core.model_io import UNWATCHED, CallReport, Watch, defuse
 from app.core.prompts import load_prompt
 from app.core.settings import Settings
 from app.domain.requests import (
@@ -350,8 +350,10 @@ async def match_needs(
     floor: float = SHORTLIST_FLOOR,
     parent_limit: int = PARENT_LIMIT,
     on_call: Callable[[CallReport], None] | None = None,
+    watch: Watch[str, BacklogMatch] = UNWATCHED,
 ) -> Matching:
-    """Candidates for each need by code, then one judge call per need with candidates, one at a time."""
+    """Candidates for each need by code, then one judge call per need with candidates, one at a time; `watch`
+    is told each need by its key, and its match (None: judged invalid twice)."""
     if len(items) != len(vectors):
         raise ValueError(f"{len(items)} work items for {len(vectors)} vectors")
     comments = [set(i.comment_ids) for i in items]
@@ -359,12 +361,14 @@ async def match_needs(
     failed: dict[str, str] = {}
     calls: list[CallReport] = []
     for need in needs:
+        watch.began(need.key)
         under = comments_under(need.comment_refs, comments)
         picked = candidates(need.centroid, vectors, under, size=size, floor=floor, parent_limit=parent_limit)
         if not picked:
             matches[need.key] = BacklogMatch(
                 shortlist=[], floor=floor, work_item_id=None, reason=NO_CANDIDATE, prompt=PROMPT.ref
             )
+            watch.ended(need.key, matches[need.key])
             continue
         shown = [items[c.index] for c in picked]
         t0 = time.monotonic()
@@ -382,6 +386,7 @@ async def match_needs(
         else:
             report = CallReport(need.key, True, result.attempts, result.seconds)
             matches[need.key] = decided(result.value, shown, picked, floor)
+        watch.ended(need.key, matches.get(need.key))
         calls.append(report)
         if on_call is not None:
             on_call(report)

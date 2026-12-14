@@ -149,6 +149,10 @@ StoryKind = Literal["story", "bug"]
 # A story's place in its graph (T6.4). A soft delete (L5, ADR-114) is not a status: `story.deleted_at`, set on
 # a draft or a rejected story only, so « Annuler » gives it back as it was.
 StoryStatus = Literal["draft", "approved", "pushed", "rejected"]
+# The run work log (R7, ADR-126, `run_work`): the object a graph step works on, and where that work stands.
+# `bug`: a bug sheet (a `story` row of kind `bug`); a bug request is a `request`.
+WorkKind = Literal["feedback", "need", "request", "theme", "story", "bug"]
+WorkPhase = Literal["start", "end", "fail"]
 
 NEED_ORIGINS: tuple[NeedOrigin, ...] = get_args(NeedOrigin)
 NEED_STATUSES: tuple[NeedStatus, ...] = get_args(NeedStatus)
@@ -160,6 +164,8 @@ BUG_STATUSES: tuple[BugStatus, ...] = get_args(BugStatus)
 BUG_LIVES: tuple[BugLife, ...] = get_args(BugLife)
 STORY_KINDS: tuple[StoryKind, ...] = get_args(StoryKind)
 STORY_STATUSES: tuple[StoryStatus, ...] = get_args(StoryStatus)
+WORK_KINDS: tuple[WorkKind, ...] = get_args(WorkKind)
+WORK_PHASES: tuple[WorkPhase, ...] = get_args(WorkPhase)
 
 SEGMENTS: tuple[Segment, ...] = get_args(Segment)
 CHANNELS: tuple[Channel, ...] = get_args(Channel)

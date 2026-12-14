@@ -28,7 +28,8 @@ grounded and placed, each placement a proposal the PO decides at an `interrupt()
   set aside, only once the new reading is whole; a failed one leaves the card waiting. A feedback holding a
   need the PO kept is not read again: its open needs are placed again, and the PO is told (`kept`).
 - `ground_needs` (model): the grounding stage's graph on that id, the same way.
-- `place_needs` (code, and the model for a new request): `requests/place.place` on the feedback's open needs;
+- `place_needs` (code, and the model for a new request): `requests/place.place` on the feedback's open needs,
+  each need and each request written told to the step's work log (ADR-126, `analysis/work.py`);
   what it would write becomes drafts (`drafts.drafts_of`), and what it leaves, notes (`queue.notes_of`). What
   it found is counted (`Seen`: needs, joins, new requests) for René to say it.
 - `propose_placement` (code): the next draft written as a proposal (`Changes.propose`, `propose_new_request`);
@@ -87,6 +88,7 @@ from app.analysis.guided.reread import DraftReadings
 from app.analysis.reading.select import Selection
 from app.analysis.requests.model import OpenNeed
 from app.analysis.requests.place import place
+from app.analysis.work import placed_needs, writing_watch
 from app.changes.service import Changes, Decision, ProposalView
 from app.domain.changes import OperationRefused, TargetNotFound
 from app.domain.vocabulary import NeedAside, NeedKind
@@ -448,6 +450,8 @@ async def place_needs(state: GuidedState, runtime: Context) -> GuidedState:
         "edited"
     ):  # after « Modifier le besoin »: the needs still in play, not those set aside
         needs = [n for n in needs if n.id in edited]
+    for need in needs:
+        ctx.work.start("place_needs", "need", need.id, {"feedback_id": feedback_id})
     placement = await place(
         store,
         ctx.router,
@@ -455,7 +459,9 @@ async def place_needs(state: GuidedState, runtime: Context) -> GuidedState:
         on_call=lambda c: ctx.log_call(
             f"write_requests {c.key} {'ok' if c.ok else 'FAILED'} {c.seconds:.1f}s"
         ),
+        watch=writing_watch(ctx.work),
     )
+    placed_needs(ctx.work, placement, feedback_id)
     if placement.stopped:
         return _pause("provider", "read_feedback", placement.stopped)
     written_by = GeneratedBy(

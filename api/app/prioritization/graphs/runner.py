@@ -48,6 +48,7 @@ from app.runtime.graph_runs import get_prioritize_runner, get_reset_runner, get_
 from app.runtime.outcome import prioritize_outcome
 from app.runtime.recorder import StepRecorder
 from app.runtime.trace import TraceHandler, TraceHub
+from app.runtime.work import work_of
 
 Trigger = Literal["console", "analysis"]
 TOP = 3  # the run line's first features
@@ -119,9 +120,10 @@ async def run_prioritization(
     inputs: PrioritizeState = {"rejudge_all": rejudge_all, "trigger": trigger}
     started = time.perf_counter()
     try:
-        state = cast(
-            PrioritizeState, await GRAPH.ainvoke(inputs, config, context=replace(context, run_id=run_id))
-        )
+        async with work_of(run_id, RUN_GRAPH, context.works, numbers) as (work, handlers):
+            callbacks.extend(handlers)  # the call that served each request, numbered as in the call log
+            ran = replace(context, run_id=run_id, work=work)
+            state = cast(PrioritizeState, await GRAPH.ainvoke(inputs, config, context=ran))
     except Exception as e:
         error = f"{type(e).__name__}: {e}"[:500]
         await context.runs.finish_run(run_id, {"error": error, "trigger": trigger, "steps": steps()})

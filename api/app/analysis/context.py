@@ -29,6 +29,7 @@ from app.db.session import get_sessionmaker
 from app.retrieval.knowledge_search import KnowledgeSearch, SqlChunkQueries
 from app.runtime.calls import CallSink, SqlCallSink
 from app.runtime.outcome import OutcomeSource, SqlOutcomeSource
+from app.runtime.work import NULL_WORK, SqlWorkSink, WorkLog, WorkSink
 from app.seed.world import Module, load_world
 
 RUN_GRAPH = "analyze"  # the `run` row's graph: the console, provenance and the call log read this name
@@ -74,7 +75,9 @@ class AnalysisContext:
     themes: ThemeStore | None = None  # lane T: the unthemed requests, the themes saved (ADR-069)
     calls: CallSink | None = None  # the LLM call log (TC.4); None: calls are not kept (tests)
     outcome: OutcomeSource | None = None  # the end-of-run summary (TC.9); None: none kept (tests)
+    works: WorkSink | None = None  # where runs' work logs go (ADR-126); None: no log kept (tests)
     run_id: int = 0  # set by the run before the graph starts (needs record the run that read them)
+    work: WorkLog = NULL_WORK  # set by the run with its id: what each step does to each object (ADR-126)
     chunk_size: int = CHUNK_SIZE
     log_call: Callable[[str], None] = field(default=lambda line: None)
 
@@ -105,5 +108,6 @@ def live_context(settings: Settings, router: LLMRouter, log_call: Callable[[str]
         knowledge=KnowledgeSearch(SqlChunkQueries(sessions), get_embedder, settings, clock),
         calls=SqlCallSink(sessions),
         outcome=SqlOutcomeSource(sessions, world.strategy.triage, clock),
+        works=SqlWorkSink(sessions),
         log_call=log_call,
     )

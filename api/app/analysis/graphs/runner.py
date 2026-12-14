@@ -1,8 +1,9 @@
 """One analysis run, recorded and followed (TC.3, TC.4, TC.9, TT.8): the plumbing v1's `run_analyze` had.
 
 The `run` row (graph `analyze`, the provider and model that read), the step stats (`StepRecorder`), the call
-log (`CallLog`), the live trace (`TraceHandler`, `POST /analysis/run` then `GET /runs/{id}/trace`), the
-end-of-run outcome (`runtime/outcome.py`). A run that crashes is still closed with its error, and its trace
+log (`CallLog`), the live trace (`TraceHandler`, `POST /analysis/run` then `GET /runs/{id}/trace`), the work
+log (`runtime/work.py`, ADR-126: what each step did to each object), the end-of-run outcome
+(`runtime/outcome.py`). A run that crashes is still closed with its error, and its trace
 ends: nothing waits on a dead run. The same for the whole pipeline and for one stage run alone.
 
 The report keeps the keys the web reads from an analysis (`pending`, `extracted`, `themes`, `joined`,
@@ -34,6 +35,7 @@ from app.runtime.graph_runs import get_prioritize_runner
 from app.runtime.outcome import analysis_outcome, s1_alarms, severities_before
 from app.runtime.recorder import StepRecorder
 from app.runtime.trace import TraceHandler, TraceHub
+from app.runtime.work import work_of
 
 # The reading loop takes five graph steps per chunk; LangGraph's default limit (25) would stop a run after
 # five chunks. This one allows ~5 000 items in one run.
@@ -152,7 +154,10 @@ async def run_analysis(
         return [step.model_dump() for step in recorder.steps()]
 
     try:
-        state = await graph.ainvoke({"selection": selection}, config, context=replace(context, run_id=run_id))
+        async with work_of(run_id, RUN_GRAPH, context.works, numbers) as (work, handlers):
+            callbacks.extend(handlers)  # the call that served each object, numbered as in the call log
+            ran = replace(context, run_id=run_id, work=work)
+            state = await graph.ainvoke({"selection": selection}, config, context=ran)
     except Exception as e:
         error = f"{type(e).__name__}: {e}"[:500]
         await context.runs.finish_run(run_id, {"error": error, "steps": steps()})

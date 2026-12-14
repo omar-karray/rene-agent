@@ -18,11 +18,11 @@ from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass, field
 
 from app.analysis.requests.group import ATTACH_SIMILARITY, NEED_DISTANCE, attach, new_groups
-from app.analysis.requests.model import OpenNeed
+from app.analysis.requests.model import NeedGroup, OpenNeed, WrittenRequest
 from app.analysis.requests.store import RequestStore, SavedRequest
 from app.analysis.requests.write import Writing, write_requests
 from app.core.llm import LLMRouter
-from app.core.model_io import CallReport
+from app.core.model_io import UNWATCHED, CallReport, Watch
 
 
 @dataclass(frozen=True)
@@ -46,11 +46,14 @@ async def placement_of(
     saved: Sequence[SavedRequest],
     *,
     on_call: Callable[[CallReport], None] | None = None,
+    watch: Watch[NeedGroup, tuple[WrittenRequest, ...]] = UNWATCHED,
 ) -> Placement:
-    """Attach, group what is left, write the new groups: the automated run's three steps on these needs."""
+    """Attach, group what is left, write the new groups: the automated run's three steps on these needs;
+    `watch` is told each group written."""
     attachment = attach(needs, saved, similarity=ATTACH_SIMILARITY)
     groups = new_groups(attachment.left, distance=NEED_DISTANCE)
-    writing = await write_requests(router, groups, taken_titles=[s.title for s in saved], on_call=on_call)
+    taken = [s.title for s in saved]
+    writing = await write_requests(router, groups, taken_titles=taken, on_call=on_call, watch=watch)
     return Placement(needs=tuple(sorted(needs, key=lambda n: n.id)), joins=attachment.joins, writing=writing)
 
 
@@ -60,6 +63,7 @@ async def place(
     need_ids: Collection[int],
     *,
     on_call: Callable[[CallReport], None] | None = None,
+    watch: Watch[NeedGroup, tuple[WrittenRequest, ...]] = UNWATCHED,
 ) -> Placement:
     """The open needs among `need_ids`, placed against every saved request. Nothing is saved: the caller
     proposes the result to the PO (`guided/graph.py`). No id: nothing to place, no model call."""
@@ -68,4 +72,4 @@ async def place(
     needs = await store.open_needs(need_ids)
     if not needs:
         return Placement()
-    return await placement_of(router, needs, await store.saved_requests(), on_call=on_call)
+    return await placement_of(router, needs, await store.saved_requests(), on_call=on_call, watch=watch)

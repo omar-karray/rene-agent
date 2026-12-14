@@ -19,6 +19,7 @@ import { formatKey } from "./keys";
 import { parseHealth, type HealthReport, type LlmHealth, type StorageBackend, type StorageHealth } from "./health";
 import type { PlanView, PreviewRequest, PreviewView, RationaleView } from "./plan";
 import type { SampleView } from "./sample";
+import { parseSnapshot, type LiveWorkSnapshot, type WorkKind } from "./live-work";
 import type { SheetAction, SheetDeletion, SheetEdit, SheetListItem, SheetOutcome, SheetView } from "./bugs";
 import type {
   BatchReport,
@@ -108,6 +109,14 @@ export const api = {
   health: async (): Promise<HealthReport> => parseHealth(await request<unknown>("/health", { dataStatuses: [503] })),
   /** Every provider's health and whether it can be chosen, and the defaults. */
   llmHealth: () => request<LlmHealth>("/health/llm"),
+  /** The run work log now (R7, ADR-126): the objects worked on, the last 30 s of results; one kind or object. */
+  liveWork: async (kind?: WorkKind, id?: number): Promise<LiveWorkSnapshot> => {
+    const query = new URLSearchParams();
+    if (kind !== undefined) query.set("kind", kind);
+    if (id !== undefined) query.set("id", String(id));
+    const search = query.size > 0 ? `?${query}` : "";
+    return parseSnapshot(await request<unknown>(`/live/work${search}`));
+  },
   /** Both storage backends and the active one. */
   storageHealth: () => request<StorageHealth>("/health/storage"),
   /** Switches the storage backend at runtime (demo fallback). */

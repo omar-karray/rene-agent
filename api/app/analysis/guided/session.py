@@ -64,11 +64,13 @@ from app.analysis.guided.graph import (
 )
 from app.analysis.guided.queue import Note, Progress, Scope, progress, queue_of
 from app.analysis.guided.states import FeedbackFacts, status_counts
+from app.runtime.call_numbers import CallNumbers
 from app.runtime.calls import CallLog
 from app.runtime.guided.status import Status, status_of, waiting_for
 from app.runtime.guided.steps import Busy, exclusive, gates_here, is_running, waits_for_model
 from app.runtime.outcome import s1_alarms, severities_before
 from app.runtime.recorder import StepRecorder
+from app.runtime.work import work_of
 
 # The shared guided loop (`app/runtime/guided/`, rev 2 layer 4b): read from here by the chat's port, the
 # Flux panel's routes and their tests, as before it moved.
@@ -239,9 +241,9 @@ async def _step_once(ctx: GuidedContext, given: Given) -> GuidedView:
     run_id = await ctx.analysis.runs.start_run(llm.provider, llm.model_name)
     recorder = StepRecorder()
     callbacks: list[BaseCallbackHandler] = [recorder]
+    numbers = CallNumbers()  # one `seq` per call, in the call log and the work log alike
     if ctx.analysis.calls is not None:
-        callbacks.append(CallLog(run_id, ctx.analysis.calls))
-    stepped = replace(ctx, analysis=replace(ctx.analysis, router=llm, run_id=run_id))
+        callbacks.append(CallLog(run_id, ctx.analysis.calls, numbers=numbers))
     before = await severities_before(ctx.analysis.outcome)  # a decision may make a bug S1 (LB.5)
     started = time.perf_counter()
 
@@ -249,7 +251,11 @@ async def _step_once(ctx: GuidedContext, given: Given) -> GuidedView:
         return [step.model_dump() for step in recorder.steps()]
 
     try:
-        await _graph(ctx).ainvoke(given, _config(ctx, callbacks), context=stepped)
+        # The step's work log: the stages it runs on its feedback tell it, under the step's own run.
+        async with work_of(run_id, GRAPH_NAME, ctx.analysis.works, numbers) as (work, handlers):
+            analysis = replace(ctx.analysis, router=llm, run_id=run_id, work=work)
+            stepped = replace(ctx, analysis=analysis)
+            await _graph(ctx).ainvoke(given, _config(ctx, [*callbacks, *handlers]), context=stepped)
     except BaseException as e:
         await ctx.analysis.runs.finish_run(
             run_id, {"error": f"{type(e).__name__}: {e}"[:500], "steps": steps(), "status": "crashed"}

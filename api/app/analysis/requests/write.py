@@ -44,7 +44,7 @@ from app.analysis.requests.model import (
     unit_mean,
 )
 from app.core.llm import LLMOutputError, LLMRouter, LLMUnavailable
-from app.core.model_io import CallReport, defuse
+from app.core.model_io import UNWATCHED, CallReport, Watch, defuse
 from app.core.prompts import load_prompt
 from app.core.text_checks import invented_numbers, numbers_in
 from app.domain.clustering import representatives
@@ -276,9 +276,11 @@ async def write_requests(
     *,
     taken_titles: Sequence[str] = (),
     on_call: Callable[[CallReport], None] | None = None,
+    watch: Watch[NeedGroup, tuple[WrittenRequest, ...]] = UNWATCHED,
 ) -> Writing:
     """One call per group with something to show, in order; an unreachable provider stops at once and keeps
-    what is written."""
+    what is written. `watch` is told each group shown to the model, and the requests written from it (by the
+    model, or by code after the retry)."""
     taken = {statement_key(t) for t in taken_titles}
     written: list[WrittenRequest] = []
     partitioned: list[str] = []
@@ -297,6 +299,7 @@ async def write_requests(
         if not buckets:
             flagged_only.append(group.key)
             continue
+        watch.began(group)
         allowed = numbers_in(shown_text(group, buckets))
         answers: list[RequestPlan] = []
         check = checked_plan(tuple(b.key for b in buckets), taken, allowed, answers)
@@ -325,6 +328,7 @@ async def write_requests(
         requests = requests_of(group, buckets, parts)
         taken |= {statement_key(r.title) for r in requests}
         written += requests
+        watch.ended(group, requests)
         calls.append(report)
         if on_call is not None:
             on_call(report)

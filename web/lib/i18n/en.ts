@@ -10,6 +10,7 @@ import { GUIDED_EN } from "./guided-en";
 import { INBOX_EN } from "./inbox-en";
 import { CLEANUP_EN } from "./cleanup-en";
 import { HEARD_EN } from "./heard-en";
+import { LIVE_EN } from "./live-en";
 import { ORGANISE_EN } from "./organise-en";
 import { MODEL_MENU_EN } from "./model-menu-en";
 import { SKILL_CHIP_EN } from "./skill-chip-en";
@@ -1925,6 +1926,8 @@ export const en = {
       reading: (key: string) => `${BRAND.name} is reading ${key}…`,
     },
   },
+  /** The run work log's lines (R7, ADR-126): a step on an object, then what it found (`live-en.ts`). */
+  live: LIVE_EN,
   auth: {
     title: "Sign in",
     tagline: BRAND.role.en, // the line under the name (lib/brand.ts)

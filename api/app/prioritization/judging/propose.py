@@ -19,7 +19,7 @@ from decimal import Decimal
 from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
 
 from app.core.llm import Check, LLMRouter
-from app.core.model_io import Answers, CallReport, Request, ask_each, defuse
+from app.core.model_io import UNWATCHED, Answers, CallReport, Request, Watch, ask_each, defuse
 from app.core.prompts import load_prompt
 from app.core.text_checks import fr_number, invented_numbers, numbers_in
 from app.domain.trends import WINDOW, trend
@@ -147,6 +147,7 @@ async def propose(
     items: Sequence[tuple[RequestSource, FeatureScore, ImpactAnswer]],
     world: World,
     on_call: Callable[[CallReport], None] | None = None,
+    watch: Watch[str, MoscowAnswer] = UNWATCHED,
     *,
     now: datetime | None = None,
 ) -> Answers[MoscowAnswer]:
@@ -159,4 +160,4 @@ async def propose(
         requests.append(
             Request(str(source.request_id), messages_for(system, source, facts), propose_check(allowed))
         )
-    return await ask_each(router, MoscowAnswer, requests, on_call)
+    return await ask_each(router, MoscowAnswer, requests, on_call, watch)

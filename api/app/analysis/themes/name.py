@@ -32,7 +32,7 @@ from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
 from app.analysis.reading.check import statement_key
 from app.analysis.themes.model import QUOTES_PER_REQUEST, ThemeGroup, ThemeName, UnthemedRequest
 from app.core.llm import LLMOutputError, LLMRouter, LLMUnavailable
-from app.core.model_io import CallReport, defuse
+from app.core.model_io import UNWATCHED, CallReport, Watch, defuse
 from app.core.prompts import load_prompt
 from app.core.text_checks import invented_numbers, numbers_in
 
@@ -169,9 +169,10 @@ async def name_groups(
     *,
     taken_labels: Sequence[str] = (),
     on_call: Callable[[CallReport], None] | None = None,
+    watch: Watch[ThemeGroup, ThemeName] = UNWATCHED,
 ) -> Naming:
     """Name each group in order; a label named here is taken for the next ones. An unreachable provider stops
-    at once and keeps what is named."""
+    at once and keeps what is named. `watch` is told each group, and its name (None: invalid twice)."""
     taken = list(taken_labels)
     names: dict[str, ThemeName] = {}
     failed: dict[str, str] = {}
@@ -179,6 +180,7 @@ async def name_groups(
     for group in groups:
         if not group.requests:
             raise ValueError(f"group {group.key}: nothing to show the model")
+        watch.began(group)
         t0 = time.monotonic()
         try:
             result = await router.structured(
@@ -193,6 +195,7 @@ async def name_groups(
             report = CallReport(group.key, True, result.attempts, result.seconds)
             names[group.key] = result.value
             taken.append(result.value.label)
+        watch.ended(group, names.get(group.key))
         calls.append(report)
         if on_call is not None:
             on_call(report)

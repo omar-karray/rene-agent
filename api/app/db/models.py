@@ -377,6 +377,26 @@ class StoryKind(StrEnum):
     BUG = "bug"
 
 
+class WorkKind(StrEnum):
+    """Mirrors `domain.vocabulary.WorkKind` (0037, ADR-126): the object a run's step works on."""
+
+    FEEDBACK = "feedback"
+    NEED = "need"
+    REQUEST = "request"
+    THEME = "theme"
+    STORY = "story"
+    BUG = "bug"
+
+
+class WorkPhase(StrEnum):
+    """Mirrors `domain.vocabulary.WorkPhase` (0037, ADR-126): a step began on the object, finished it, or
+    failed on it."""
+
+    START = "start"
+    END = "end"
+    FAIL = "fail"
+
+
 class NeedOrigin(StrEnum):
     """Mirrors `domain.vocabulary.NeedOrigin` (0028, ADR-118): René's reading, or the PO's own need."""
 
@@ -459,6 +479,36 @@ class Run(Base):
     started_at: Mapped[datetime] = mapped_column(server_default=func.now())
     finished_at: Mapped[datetime | None]
     stats: Mapped[dict[str, Any]] = mapped_column(server_default="{}")
+
+
+class RunWork(Base):
+    """What each step of a run did to each object (R7, ADR-126, `app/runtime/work.py`): the screens' live view
+    of René at work (« lit le retour », then « 1 bug trouvé »), and the record an admin agent reads to go from
+    an object to the run, the step and the model call that touched it.
+
+    Written by the graphs, one row per object as a step begins on it (`start`) and as it finishes it
+    (`end`, `fail`), batched per tick. `id` is the live stream's sequence (`GET /live/stream`). `object_id` is
+    null only for a request or theme written before it has an id: `draft` is then its run-local key, and the
+    save's row carries both, mapping the draft to its id. `outcome` is written by code: codes, numbers and
+    ids, and René's own words only (a title he wrote), never the customer's text nor a prompt. `call_seq`:
+    the `llm_call.seq` of the run that served the object. The run's own record: it goes with its run
+    (cascade), kept by « Reset analysis » like the run and its model calls, and baked by `make demo-bake` with
+    them."""
+
+    __tablename__ = "run_work"
+    __table_args__ = (Index(None, "run_id", "id"), Index(None, "kind", "object_id", "id"))
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    at: Mapped[datetime] = mapped_column(server_default=func.now())
+    run_id: Mapped[int] = mapped_column(ForeignKey("run.id", ondelete="CASCADE"))
+    graph: Mapped[str] = mapped_column(String(32))  # the run's `graph`
+    step: Mapped[str] = mapped_column(String(64))  # the graph node, verb + object (`read_feedback`)
+    kind: Mapped[WorkKind] = mapped_column(choice(WorkKind, "kind"))
+    object_id: Mapped[int | None]
+    draft: Mapped[str | None] = mapped_column(String(32))
+    phase: Mapped[WorkPhase] = mapped_column(choice(WorkPhase, "phase"))
+    outcome: Mapped[dict[str, Any]] = mapped_column(server_default="{}")
+    call_seq: Mapped[int | None]
 
 
 class LlmSystemPrompt(Base):

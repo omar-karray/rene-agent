@@ -33,6 +33,7 @@ from app.prioritization.overrides.store import OverrideStore, SqlOverrideStore
 from app.prioritization.rules.triage import BugDecisions
 from app.runtime.calls import CallSink, SqlCallSink
 from app.runtime.outcome import OutcomeSource, SqlOutcomeSource
+from app.runtime.work import NULL_WORK, SqlWorkSink, WorkLog, WorkSink
 from app.seed.world import World, load_world
 
 RUN_GRAPH = "prioritize"  # the `run` row's graph: the console, provenance and the call log read this name
@@ -130,7 +131,9 @@ class PrioritizationContext:
     clock: Callable[[], datetime]  # the demo clock (`DEMO_NOW`, rule 13)
     calls: CallSink | None = None  # the LLM call log (TC.4); None: calls are not kept (tests)
     outcome: OutcomeSource | None = None  # the end-of-run summary (TC.9); None: none kept (tests)
+    works: WorkSink | None = None  # where runs' work logs go (ADR-126); None: no log kept (tests)
     run_id: int = 0  # set by the run before the graph starts
+    work: WorkLog = NULL_WORK  # set by the run with its id: what each step does to each request (ADR-126)
     log_call: Callable[[str], None] = field(default=lambda line: None)
     bugs: BugDecisionReader | None = None  # rev 2, LB: the PO's severities, fixed bugs; None: triage alone
     bug_states: BugStateReader | None = None  # the bugs view's status and sheet; None: none shown
@@ -157,6 +160,7 @@ def live_context(
         clock=clock,
         calls=SqlCallSink(sessions),
         outcome=SqlOutcomeSource(sessions, world.strategy.triage, clock),
+        works=SqlWorkSink(sessions),
         log_call=log_call,
         bugs=live_bug_decisions(settings, sessions, world, clock),
         bug_states=live_bug_states(settings, sessions),

@@ -7,6 +7,7 @@ import { ChatDockSpace, ChatProvider } from "./_components/chat/chat-context";
 import { ChatWindow } from "./_components/chat/chat-window";
 import { ActivityPanel } from "./_components/activity/activity-window";
 import { LiveChangesStream } from "./_components/live/live-stream";
+import { LiveWorkStream } from "./_components/live/live-work";
 import { FeedbackSheetProvider } from "./_components/feedback-sheet";
 import { Credit } from "./_components/credit";
 import { DocsLink, ProductNav, ScreensMenu, SettingsLink } from "./_components/nav";
@@ -30,6 +31,8 @@ export default function ProductLayout({ children }: { children: ReactNode }) {
       <LocaleSync />
       {/* Every change the PO makes, wherever they make it, into the live memory: the screens play it as it lands. */}
       <LiveChangesStream />
+      {/* What each run does to each object, as it does it (R7): the screens show the assistant at work on it. */}
+      <LiveWorkStream />
       <ChatProvider>
         <FeedbackSheetProvider>
           <div className="product-shell flex min-h-full flex-1 flex-col bg-canvas">

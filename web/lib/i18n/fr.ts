@@ -65,6 +65,7 @@ import { GUIDED_FR } from "./guided-fr";
 import { INBOX_FR } from "./inbox-fr";
 import { CLEANUP_FR } from "./cleanup-fr";
 import { HEARD_FR } from "./heard-fr";
+import { LIVE_FR } from "./live-fr";
 import { ORGANISE_FR } from "./organise-fr";
 import type { SignInWords } from "../../components/kit/auth/words";
 import { MODEL_MENU_FR } from "./model-menu-fr";
@@ -2182,6 +2183,8 @@ export const fr = {
    * The sign-in (app/(auth)/connexion, the auth kit's screen with the product's name and words): the name as a wordmark, its
    * line, the form, and the fiction notice at the foot. The form posts to the product's own sign-in (ADR-122, lib/auth).
    */
+  /** The run work log's lines (R7, ADR-126): a step on an object, then what it found (`live-fr.ts`). */
+  live: LIVE_FR,
   auth: {
     title: "Connexion",
     tagline: BRAND.role.fr, // the line under the name (lib/brand.ts)

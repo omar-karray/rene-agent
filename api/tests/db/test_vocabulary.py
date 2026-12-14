@@ -31,6 +31,8 @@ from app.domain.activity import PROPOSAL_DONE
         (models.NeedOrigin, vocabulary.NEED_ORIGINS),
         (models.Severity, vocabulary.SEVERITIES),
         (models.BugStatus, vocabulary.BUG_STATUSES),
+        (models.WorkKind, vocabulary.WORK_KINDS),
+        (models.WorkPhase, vocabulary.WORK_PHASES),
     ],
 )
 def test_database_enum_matches_the_domain(enum: type[StrEnum], values: tuple[str, ...]) -> None:

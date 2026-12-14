@@ -72,6 +72,7 @@ from app.prioritization.rules.scoring import MoSCoW
 from app.runtime.calls import SqlCallSink
 from app.runtime.graph_runs import GraphRunner, Started, get_batch_runner, get_reset_runner, get_trace_hub
 from app.runtime.trace import TraceHub
+from app.runtime.work import SqlWorkSink
 from app.seed.world import load_world
 from app.stories.basis.select import NoNeedToShow
 from app.stories.basis.store import SqlBasisStore
@@ -179,6 +180,7 @@ async def get_stories_context(llm: Router, storage: StorageDep) -> StoriesContex
         checkpointer=await shared_checkpointer(),
         project=settings.plane_project,
         calls=SqlCallSink(sessions),
+        works=SqlWorkSink(sessions),
         category=partial(plan_category, llm),
         web_url=settings.web_public_url,
         plan=partial(plan_now, llm),

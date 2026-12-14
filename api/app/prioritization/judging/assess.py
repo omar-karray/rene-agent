@@ -17,7 +17,16 @@ from decimal import Decimal
 from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
 
 from app.core.llm import Check, LLMRouter
-from app.core.model_io import Answers, CallReport, Request, ask_each, check_citations, defuse
+from app.core.model_io import (
+    UNWATCHED,
+    Answers,
+    CallReport,
+    Request,
+    Watch,
+    ask_each,
+    check_citations,
+    defuse,
+)
 from app.core.prompts import load_prompt
 from app.core.text_checks import fr_number, invented_numbers, numbers_in
 from app.domain.vocabulary import Resolution
@@ -155,6 +164,7 @@ async def assess(
     items: Sequence[tuple[RequestSource, Sequence[ShownNeed]]],
     world: World,
     on_call: Callable[[CallReport], None] | None = None,
+    watch: Watch[str, ImpactAnswer] = UNWATCHED,
 ) -> Answers[ImpactAnswer]:
     """Each `(request, shown needs)` in order, one call at a time (`model_io.ask_each`), keyed by
     `str(request_id)`."""
@@ -172,4 +182,4 @@ async def assess(
                 assess_check(allowed, len(shown), okr_ids),
             )
         )
-    return await ask_each(router, ImpactAnswer, requests, on_call)
+    return await ask_each(router, ImpactAnswer, requests, on_call, watch)
