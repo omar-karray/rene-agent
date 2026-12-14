@@ -170,6 +170,12 @@ class MemorySheetStore:
         self.records[sheet_id] = self.records[sheet_id].model_copy(update={"sheet": sheet})
         self.events.append(("edited", sheet_id, {}))
 
+    async def take_back(self, sheet_id: int) -> None:
+        record = self.records[sheet_id]
+        if record.status == "set_aside":
+            self.records[sheet_id] = record.model_copy(update={"status": "draft"})
+            self.events.append(("taken_back", sheet_id, {}))
+
     async def delete_sheet(self, sheet_id: int) -> bool:
         record = self.records.get(sheet_id)
         if record is None or record.deleted_at is not None or record.status not in ("draft", "set_aside"):

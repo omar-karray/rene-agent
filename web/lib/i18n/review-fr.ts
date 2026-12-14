@@ -168,7 +168,6 @@ export const REVIEW_FR = {
     delete: "Supprimer",
     deleting: "Suppression…",
     setAsideLine: "De côté : reprenez-la quand vous voulez, ou supprimez-la.",
-    bugRejectedLine: "Une fiche rejetée peut être supprimée de la liste.",
     pushFailedLine: "Validée, mais l'envoi dans Plane a échoué. Rien n'a été créé en double.",
     editedCritique: "Critiquée avant vos modifications : le verdict porte sur le texte rédigé par l'agent.",
     personaNote: "La persona et les preuves ne se modifient pas : vous corrigez les mots, pas les preuves.",

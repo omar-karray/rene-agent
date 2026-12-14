@@ -211,3 +211,31 @@ def test_delete_and_restore(client: TestClient, lane: Lane) -> None:
     client.post(f"/bugs/sheets/{sid}/resume", json={"action": "approve"})
     assert client.delete(f"/bugs/sheets/{sid}").status_code == 409  # sent: the team's now
     assert lane.told() == ["drafted", "deleted", "restored", "approved", "pushed"]
+
+
+def test_set_aside_take_back_and_the_refused_moves(client: TestClient, lane: Lane) -> None:
+    sid = draft(client)["sheet_id"]
+    assert client.post(f"/bugs/sheets/{sid}/resume", json={"action": "reject"}).status_code == 422  # renamed
+    aside = client.post(f"/bugs/sheets/{sid}/resume", json={"action": "set_aside"}).json()
+    assert (aside["status"], aside["waiting"]) == ("set_aside", False)
+    view = client.get(f"/bugs/sheets/{sid}").json()
+    assert (view["status"], view["waiting"], view["preview"]) == ("set_aside", False, None)
+    assert client.post(f"/bugs/sheets/{sid}/resume", json={"action": "approve"}).status_code == 409
+
+    deleted = client.delete(f"/bugs/sheets/{sid}")  # a set-aside sheet is deleted, and comes back as it was
+    assert deleted.status_code == 200 and deleted.json()["status"] == "set_aside"
+    assert client.post(f"/bugs/sheets/{sid}/restore").json()["deleted_at"] is None
+
+    back = client.post(f"/bugs/sheets/{sid}/resume", json={"action": "take_back"}).json()
+    assert (back["status"], back["waiting"]) == ("draft", True)
+    assert lane.told() == ["drafted", "set_aside", "deleted", "restored", "taken_back"]
+    assert lane.plane.created == []
+
+
+def test_a_set_aside_sheet_is_not_taken_back_while_another_holds_the_bug(client: TestClient) -> None:
+    first = draft(client)["sheet_id"]
+    client.post(f"/bugs/sheets/{first}/resume", json={"action": "set_aside"})
+    second = draft(client)["sheet_id"]
+    refused = client.post(f"/bugs/sheets/{first}/resume", json={"action": "take_back"})
+    assert refused.status_code == 409
+    assert f"sheet {second}" in refused.json()["detail"]

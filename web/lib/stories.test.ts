@@ -14,6 +14,7 @@ import {
   editedFields,
   filterChips,
   filterFacets,
+  inView,
   landingView,
   parseStoryLayout,
   reviewItems,
@@ -114,6 +115,14 @@ test("viewGroups: « Pour vous » in its order (drafting, waiting, resend), empt
   assert.deepEqual(viewGroups([waiting], "forYou").map((g) => g.group), ["waiting"]);
   assert.deepEqual(viewGroups(ALL, "sent").map((g) => [g.group, g.items.length]), [[null, 3]]);
   assert.deepEqual(viewGroups([], "set_aside"), []);
+});
+
+test("« De côté » lists the set-aside bug sheets beside the stories (ADR-127, the stories' rule)", () => {
+  const bugAside = sheet(9, { status: "set_aside" }); // kept, waiting for « Reprendre », not for a decision
+  assert.equal(reviewState(bugAside), "set_aside");
+  assert.deepEqual(inView([...ALL, bugAside], "set_aside").map((i) => i.row.title), ["Story 5", "Bug 9"]);
+  assert.deepEqual(boardColumns([aside, bugAside]).set_aside.map((i) => i.row.title), ["Story 5", "Bug 9"]);
+  assert.equal(viewCounts([...ALL, bugAside]).set_aside, 2);
 });
 
 test("landingView: « Pour vous » while something waits there, else « Toutes »", () => {

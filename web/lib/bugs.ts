@@ -58,7 +58,11 @@ export type SendPreview = {
 
 export type LifeView = { stage: BugLife; fixed_at: string | null; new_reports: number; accounts: string[] };
 
-export type SheetAction = "approve" | "reject" | "regenerate" | "edit";
+/**
+ * The PO's decision on a sheet (ADR-127, the stories' rule): a draft is approved, set aside (« Laisser de côté »),
+ * regenerated or edited; a set-aside sheet is taken back (« Reprendre ») or edited.
+ */
+export type SheetAction = "approve" | "set_aside" | "take_back" | "regenerate" | "edit";
 
 /** `GET /bugs/sheets/{id}`. */
 export type SheetView = {

@@ -1,16 +1,17 @@
 """What the bug sheet graph reads and writes in Postgres (plan LB.2, LB.8), behind a Protocol the tests fake.
 
 A sheet is a `story` row of kind `bug` (0029, ADR-119: « the story store with a kind »), so it shares the
-story's lifecycle and its guards: `draft` → `approved` → `pushed`, or `set_aside` (the PO's « Rejeter » on a
-sheet: the status shared with the stories since 0038, ADR-127; a sheet set aside stays decided, as it was);
-a soft delete of a draft or a set-aside sheet only (`deleted_unsent`), cleared by « Annuler » while the
-request still exists. Every read
-here keeps `kind = bug`; the story store's readers keep `kind = story` (lane S, layer 4b).
+story's lifecycle and its guards: `draft` → `approved` → `pushed`, or `set_aside` (« Laisser de côté »,
+0038, ADR-127: kept and editable, and « Reprendre » (`take_back`) puts it back to `draft`, as a story); a
+soft delete of a draft or a set-aside sheet only (`deleted_unsent`), cleared by « Annuler » while the
+request still exists. Every read here keeps `kind = bug`; the story store's readers keep `kind = story`
+(lane S, layer 4b).
 
 Activity (ADR-064): a sheet tells the story events (`story.drafted`, `approved`, `pushed`, `set_aside`,
-`edited`, `deleted`, `restored`, `push_failed`: the activity vocabulary is closed for 4b, no migration) with
-`data.kind = bug` and the bug request as its only key (« la fiche du bug REQ-m »), never a story key: René's
-after-lines and the feed say « bug », not « story ». A send keeps Plane's id, its key and the priority sent.
+`taken_back`, `edited`, `deleted`, `restored`, `push_failed`) with `data.kind = bug` and the bug request as
+its only key (« la fiche du bug REQ-m »), never a story key: the activity tells the kinds apart by
+`data.kind`, so René's after-lines and the feed say « bug », not « story », with no event type of its own. A
+send keeps Plane's id, its key and the priority sent.
 
 Lists (`sheets_of`): one request's sheets or every request's, each row with what the Stories list shows of it:
 the request's shown title, when the text was drafted, code's severity as drafted, the PO's now, the accounts.
@@ -113,7 +114,12 @@ class SheetStore(Protocol):
         ...
 
     async def edit_sheet(self, sheet_id: int, sheet: dict[str, Any]) -> None:
-        """The PO's words, saved while the sheet waits, with `story.edited` staged."""
+        """The PO's words, saved while the sheet waits or stays set aside, with `story.edited` staged."""
+        ...
+
+    async def take_back(self, sheet_id: int) -> None:
+        """« Reprendre »: a set-aside sheet back to `draft`, with `story.taken_back` staged; nothing for a
+        sheet in another status."""
         ...
 
     async def delete_sheet(self, sheet_id: int) -> bool:
@@ -234,6 +240,18 @@ class SqlSheetStore:
             found = (await session.execute(saved)).one_or_none()
             if found is not None:
                 await stage(session, sheet_event("edited", sheet_id, found.request_id))
+
+    async def take_back(self, sheet_id: int) -> None:
+        taken = (
+            update(Story)
+            .where(Story.id == sheet_id, SHEETS, Story.status == StoryStatus.SET_ASIDE)
+            .values(status=StoryStatus.DRAFT)
+            .returning(Story.request_id)
+        )
+        async with self._sessions() as session, session.begin():
+            found = (await session.execute(taken)).one_or_none()
+            if found is not None:
+                await stage(session, sheet_event("taken_back", sheet_id, found.request_id))
 
     async def delete_sheet(self, sheet_id: int) -> bool:
         marked = (
