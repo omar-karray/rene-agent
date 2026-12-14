@@ -12,6 +12,7 @@ from app.core.storage import LocalBackend, Storage
 from app.ingest.graph import IngestContext, IngestReport, run_ingest
 from app.ingest.normalize import NewFeedback
 from app.ingest.store import FeedbackKey, Relayed, Unattributed
+from app.runtime.work import WorkSink
 from app.seed import load
 from app.seed.scenario import FeedbackItem, default_seed_dir
 from app.seed.world import load_world
@@ -94,6 +95,22 @@ class FakeStore:
         self.rows |= new
         return set(new)
 
+    async def ids_of(self, rows: Sequence[NewFeedback]) -> dict[FeedbackKey, int]:
+        ids = self.ids
+        by_hash: dict[str, int] = {}
+        for key, row in self.rows.items():
+            by_hash.setdefault(row.content_hash, ids[key])
+        found = {
+            (r.channel, r.source_ref): ids.get((r.channel, r.source_ref), by_hash.get(r.content_hash))
+            for r in rows
+        }
+        return {key: i for key, i in found.items() if i is not None}
+
+    @property
+    def ids(self) -> dict[FeedbackKey, int]:
+        """Each stored row's id: its place in the insertion order, from 1, as a sequence would give."""
+        return {key: i for i, key in enumerate(self.rows, start=1)}
+
     async def start_run(self, graph: str) -> int:
         run_id = len(self.runs) + 1
         self.runs[run_id] = {"graph": graph, "finished": False, "stats": {}}
@@ -114,7 +131,7 @@ class Sources:
     store: FakeStore
     root: Path
 
-    def context(self) -> IngestContext:
+    def context(self, works: WorkSink | None = None) -> IngestContext:
         return IngestContext(
             mailpit=self.mailpit,
             plane=self.plane,
@@ -123,10 +140,11 @@ class Sources:
             clock=lambda: NOW,
             support_inbox=INBOX,
             plane_project=load.PROJECT_IDENTIFIER,
+            works=works,
         )
 
-    async def ingest(self) -> IngestReport:
-        return await run_ingest(self.context())
+    async def ingest(self, works: WorkSink | None = None) -> IngestReport:
+        return await run_ingest(self.context(works))
 
     def dataset_id(self, row: NewFeedback) -> str:
         """The dataset item a stored row came from (FB-xxxx), through each channel's own id."""

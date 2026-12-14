@@ -8,7 +8,8 @@ one job of the package.
   features whose judgment is missing, changed (fingerprint) or incomplete (no ceiling) are **to judge** (all
   with `rejudge_all`, « Tout réévaluer », `judging/record.needs_judging`); the others keep their judgment.
 - `select_evidence` (code): the needs shown per feature (`evidence.select`); none: `no_scorable_evidence`.
-- `assess_impact`, `propose_moscow` (model, one call per request to judge).
+- `assess_impact`, `propose_moscow` (model, one call per request to judge), each request told to the run's
+  work log as it is judged (ADR-126), as `explain_ranks`'s.
 - `score_rice`, `rank_requests` (code): every feature scored with the v2 factors, judged now or before, the
   PO's overrides applied; the plan under the horizon, ceilings capped by code (decision 3); the facts of each
   feature now (D6). Both call the read side's pure functions (`ranking.score_features`,
@@ -54,6 +55,7 @@ from app.prioritization.rules.plan import Facts, Plan
 from app.prioritization.rules.scoring import FeatureScore
 from app.prioritization.rules.triage import triage
 from app.prioritization.views import NotRankedReason
+from app.runtime.work import watching
 
 LENS = None  # a run ranks on the plain account count; lenses are the reader's (`ranking.py`)
 
@@ -112,6 +114,21 @@ def judgment_now(state: PrioritizeState, request_id: int) -> Judgment | None:
     return None if stored is None else stored.judgment
 
 
+# What each model step tells the run's work log (ADR-126), per request: codes code stores, never the text.
+
+
+def assessed_outcome(answer: ImpactAnswer) -> dict[str, object]:
+    return {"impact": answer.impact, "effort": answer.effort}
+
+
+def proposed_outcome(answer: MoscowAnswer) -> dict[str, object]:
+    return {"category": answer.category}
+
+
+def explained_outcome(answer: RationaleAnswer) -> dict[str, object]:
+    return {"cited": len(answer.citations)}
+
+
 # ── Nodes ───────────────────────────────────────────────────────────────────────────────────────────
 
 
@@ -151,7 +168,8 @@ async def assess_impact(state: PrioritizeState, runtime: Context) -> PrioritizeS
     ctx = runtime.context
     sources, shown = _sources(state), state["shown"]
     items = [(sources[i], shown[i]) for i in state["to_judge"] if i in shown]
-    answers = await assess.assess(ctx.router, items, ctx.world, _logger(ctx, "assess_impact"))
+    told = watching(ctx.work, "assess_impact", "request", assessed_outcome, target=int)
+    answers = await assess.assess(ctx.router, items, ctx.world, _logger(ctx, "assess_impact"), told)
     return {
         "assessments": {int(k): a for k, a in answers.values.items()},
         "failed": _failed(state, "assess_impact", answers.failed),
@@ -178,8 +196,9 @@ async def propose_moscow(state: PrioritizeState, runtime: Context) -> Prioritize
         return {}
     sources, scores = _sources(state), state.get("scores", {})
     items = [(sources[i], scores[i], a) for i, a in state.get("assessments", {}).items() if i in scores]
+    told = watching(ctx.work, "propose_moscow", "request", proposed_outcome, target=int)
     answers = await propose.propose(
-        ctx.router, items, ctx.world, _logger(ctx, "propose_moscow"), now=ctx.clock()
+        ctx.router, items, ctx.world, _logger(ctx, "propose_moscow"), told, now=ctx.clock()
     )
     return {
         "proposals": {int(k): p for k, p in answers.values.items()},
@@ -247,7 +266,8 @@ async def explain_ranks(state: PrioritizeState, runtime: Context) -> PrioritizeS
         if f.moscow.category != "wont" and rationale_wanted(state, f.request_id)
     ]
     items = [(s, f, explain.why_lines(f, s, plan, ctx.world), shown[s.request_id]) for s, f in wanted]
-    answers = await explain.explain(ctx.router, items, ctx.world, _logger(ctx, "explain_ranks"))
+    told = watching(ctx.work, "explain_ranks", "request", explained_outcome, target=int)
+    answers = await explain.explain(ctx.router, items, ctx.world, _logger(ctx, "explain_ranks"), told)
     return {
         "rationales": {int(k): a for k, a in answers.values.items()},
         "failed": _failed(state, "explain_ranks", answers.failed),

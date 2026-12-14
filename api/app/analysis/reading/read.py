@@ -27,7 +27,7 @@ from app.analysis.reading.check import problems
 from app.analysis.reading.schema import FeedbackReading
 from app.analysis.reading.select import UnreadFeedback
 from app.core.llm import LLMOutputError, LLMRouter, LLMUnavailable
-from app.core.model_io import defuse
+from app.core.model_io import UNWATCHED, Watch, defuse
 from app.core.prompts import load_prompt
 from app.seed.world import Module
 
@@ -132,8 +132,10 @@ async def read_items(
     *,
     modules: Sequence[Module],
     on_call: Callable[[ReadCall], None] | None = None,
+    watch: Watch[int, FeedbackReading] = UNWATCHED,
 ) -> ReadBatch:
-    """Read every item with the active provider, one call at a time, against the canon's `modules`."""
+    """Read every item with the active provider, one call at a time, against the canon's `modules`; `watch`
+    is told each feedback by its id."""
     if len({i.id for i in items}) != len(items):
         raise ValueError("duplicate feedback ids")
     system = system_prompt(modules)
@@ -141,11 +143,13 @@ async def read_items(
     failed: dict[int, str] = {}
     calls: list[ReadCall] = []
     for item in items:
+        watch.began(item.id)
         try:
             call, answer = await read_one(router, system, item)
         except LLMUnavailable as e:
             return ReadBatch(answers, failed, tuple(calls), stopped=str(e))
         calls.append(call)
+        watch.ended(item.id, answer)
         if on_call is not None:
             on_call(call)
         if answer is None:

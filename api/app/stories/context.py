@@ -23,6 +23,7 @@ from app.core.llm import LLMRouter
 from app.prioritization.rules.plan import Plan
 from app.prioritization.rules.scoring import MoSCoW
 from app.runtime.calls import CallSink
+from app.runtime.work import NULL_WORK, WorkLog, WorkSink
 from app.stories.basis.store import BasisStore
 from app.stories.delivery.export import ExportSink
 from app.stories.delivery.plane import PlanePort
@@ -45,7 +46,9 @@ class StoriesContext:
     checkpointer: BaseCheckpointSaver[Any]
     project: str = "CAD"  # the Plane project's identifier
     calls: CallSink | None = None  # the LLM call log; None: calls are not kept (tests)
+    works: WorkSink | None = None  # where runs' work logs go (ADR-126); None: no log kept (tests)
     run_id: int = 0  # set per invocation by the runner
+    work: WorkLog = NULL_WORK  # set per invocation with `run_id`: what each step does to the story (ADR-126)
     batch_run_id: int | None = None  # set when a batch started the draft
     category: Callable[[int], Awaitable[MoSCoW | None]] | None = None  # S2: a request's plan category
     web_url: str | None = None  # S2: René's public address, for the feedback links sent to Plane

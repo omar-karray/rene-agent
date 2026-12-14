@@ -14,7 +14,7 @@ from collections.abc import Collection, Iterable, Sequence
 from typing import Any, Protocol
 
 from pydantic import BaseModel, ConfigDict
-from sqlalchemy import select, update
+from sqlalchemy import select, tuple_, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.sql.dml import ReturningInsert
@@ -69,6 +69,11 @@ class IngestStore(Protocol):
 
     async def insert(self, rows: Sequence[NewFeedback]) -> set[FeedbackKey]:
         """Inserts what is not there yet; returns the keys actually inserted."""
+        ...
+
+    async def ids_of(self, rows: Sequence[NewFeedback]) -> dict[FeedbackKey, int]:
+        """By each row's key, the id of the stored feedback that holds it: the row under its own key, else the
+        earliest stored with the same words (`content_hash`). A row held by none is left out."""
         ...
 
     async def start_run(self, graph: str) -> int: ...
@@ -136,6 +141,27 @@ class SqlIngestStore:
             if keys:
                 await stage(session, ingested_event(channel for channel, _ in keys))
             return keys
+
+    async def ids_of(self, rows: Sequence[NewFeedback]) -> dict[FeedbackKey, int]:
+        if not rows:
+            return {}
+        keys = [(r.channel, r.source_ref) for r in rows]
+        hashes = sorted({r.content_hash for r in rows})
+        query = (
+            select(Feedback.id, Feedback.channel, Feedback.source_ref, Feedback.content_hash)
+            .where(
+                tuple_(Feedback.channel, Feedback.source_ref).in_(keys) | Feedback.content_hash.in_(hashes)
+            )
+            .order_by(Feedback.id)
+        )
+        async with self._sessions() as session:
+            found = (await session.execute(query)).tuples().all()
+        by_key = {(str(channel), ref): i for i, channel, ref, _ in found}
+        by_hash: dict[str, int] = {}
+        for i, _, _, content_hash in found:
+            by_hash.setdefault(content_hash, i)  # the earliest: ids ascend
+        held = {key: by_key.get(key, by_hash.get(r.content_hash)) for key, r in zip(keys, rows, strict=True)}
+        return {key: i for key, i in held.items() if i is not None}
 
     async def start_run(self, graph: str) -> int:
         return await runs.start_run(self._sessions, graph)

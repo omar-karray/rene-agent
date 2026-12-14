@@ -43,9 +43,11 @@ from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import Command
 
 from app.connectors.plane import PlaneError
+from app.runtime.call_numbers import CallNumbers
 from app.runtime.calls import CallLog
 from app.runtime.recorder import StepRecorder
 from app.runtime.trace import TraceHandler, TraceHub
+from app.runtime.work import work_of
 from app.screens.provenance import GeneratedBy, generated_by
 from app.stories.basis.model import StoryInput
 from app.stories.batch.report import build_report, lines, report_of_run, run_stats
@@ -230,8 +232,9 @@ async def _invoke(
     run_id = await context.store.start_run(llm.provider, llm.model_name)
     recorder = StepRecorder()
     callbacks: list[BaseCallbackHandler] = [recorder, *watchers]
+    numbers = CallNumbers()  # one `seq` per call, in the call log and the work log alike
     if context.calls is not None:
-        callbacks.append(CallLog(run_id, context.calls))
+        callbacks.append(CallLog(run_id, context.calls, numbers=numbers))
     config: RunnableConfig = {**_config(thread_id), "callbacks": callbacks}
     ctx = replace(context, router=llm, run_id=run_id)
     started = time.perf_counter()
@@ -242,7 +245,10 @@ async def _invoke(
     graph = _graph(ctx)
     push_error: str | None = None
     try:
-        state = cast(StoryState, await graph.ainvoke(graph_input, config, context=ctx))
+        async with work_of(run_id, GRAPH_NAME, context.works, numbers) as (work, handlers):
+            callbacks.extend(handlers)  # the call that served the story, numbered as in the call log
+            ran = replace(ctx, work=work)
+            state = cast(StoryState, await graph.ainvoke(graph_input, config, context=ran))
     except PlaneError as e:  # the push failed after `approve`: the thread waits at `push_to_plane` (D6)
         push_error = failure_reason(e)
         state = cast(StoryState, (await graph.aget_state(config)).values)

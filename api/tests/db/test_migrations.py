@@ -324,3 +324,17 @@ def test_the_replaced_card_migration_downgrades_to_the_old_check(monkeypatch: py
     down = buffer.getvalue()
     statuses = "'waiting', 'applied', 'rejected', 'stale', 'done'"
     assert f"CONSTRAINT ck_change_proposal_status CHECK (status IN ({statuses}))" in down
+
+
+def test_the_run_work_log_is_closed_indexed_and_goes_with_its_run(offline_sql: str) -> None:
+    """0037 (R7, ADR-126): the kind and the phase are closed vocabularies; a run's rows go with it."""
+    assert (
+        "CONSTRAINT ck_run_work_kind CHECK (kind IN ('feedback', 'need', 'request', 'theme', 'story', 'bug'))"
+        in (offline_sql)
+    )
+    assert "CONSTRAINT ck_run_work_phase CHECK (phase IN ('start', 'end', 'fail'))" in offline_sql
+    assert (
+        "FOREIGN KEY(run_id) REFERENCES run (id) ON DELETE CASCADE"
+        in offline_sql.split("CREATE TABLE run_work")[1]
+    )
+    assert "CREATE INDEX ix_run_work_kind_object_id_id ON run_work (kind, object_id, id)" in offline_sql

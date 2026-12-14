@@ -11,6 +11,8 @@ prioritize files, unchanged).
   implicit ranking in a prompt). Each call carries its code check on the router's single retry (hard rule 2);
   an item whose answer fails twice is reported and the others go on; an unreachable provider stops the loop
   at once.
+- **Each item watched** (`Watch`): a loop over items tells when it begins on one and when it is done with
+  it, so the run's work log (`runtime/work.py`, ADR-126) shows René at work on that object, not on the step.
 - **Citations by index** (`check_citations`): the model cites the index of a block it was shown; code maps
   the index back to its id (hard rule 5), so a citation can only point at what the model read.
 """
@@ -19,7 +21,7 @@ import re
 import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
-from typing import Protocol
+from typing import Any, Protocol
 
 from langchain_core.messages import BaseMessage
 from pydantic import BaseModel
@@ -95,6 +97,23 @@ def check_citations(citations: Sequence[int], shown: int) -> list[int]:
 # ── One call per item ───────────────────────────────────────────────────────────────────────────────
 
 
+def _unwatched(*_: object) -> None:
+    return None
+
+
+@dataclass(frozen=True)
+class Watch[K, R]:
+    """Told as a loop begins on an item (`began`) and when it is done with it (`ended`: its result, None when
+    its answer was invalid twice). The step that runs the loop listens (its run's work log, ADR-126); an item
+    the provider stopped on is begun and never ended. Unwatched by default (`UNWATCHED`)."""
+
+    began: Callable[[K], None] = _unwatched
+    ended: Callable[[K, R | None], None] = _unwatched
+
+
+UNWATCHED: Watch[Any, Any] = Watch()
+
+
 @dataclass(frozen=True)
 class Request[V: BaseModel]:
     key: str  # the item's id
@@ -126,12 +145,15 @@ async def ask_each[V: BaseModel](
     schema: type[V],
     requests: Sequence[Request[V]],
     on_call: Callable[[CallReport], None] | None = None,
+    watch: Watch[str, V] = UNWATCHED,
 ) -> Answers[V]:
-    """Each request in order, one call at a time, with its code check on the router's single retry."""
+    """Each request in order, one call at a time, with its code check on the router's single retry; `watch`
+    is told each item by its key."""
     values: dict[str, V] = {}
     failed: dict[str, str] = {}
     calls: list[CallReport] = []
     for request in requests:
+        watch.began(request.key)
         t0 = time.monotonic()
         try:
             result = await router.structured(schema, request.messages, check=request.check)
@@ -143,6 +165,7 @@ async def ask_each[V: BaseModel](
         else:
             report = CallReport(request.key, True, result.attempts, result.seconds)
             values[request.key] = result.value
+        watch.ended(request.key, values.get(request.key))
         calls.append(report)
         if on_call is not None:
             on_call(report)

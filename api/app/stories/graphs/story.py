@@ -9,7 +9,9 @@ Plane. Wiring only; v1's shape and step names kept (ADR-038, ADR-044, ADR-053).
 
 - `load_request`: the draft's input (`basis.select.story_input`): `NotAStory` for a bug request (D4).
 - `draft`, `revise` (S1's drafter), `invest_critic` (reads the needs behind the story, D9), `estimate`: as v1;
-  a failed critique, revision or estimate never stops the graph (`StepFailure` on the row).
+  a failed critique, revision or estimate never stops the graph (`StepFailure` on the row). Each tells the
+  run's work log as it begins on the story and as it ends (ADR-126); a new draft is told under its request's
+  key until its row exists.
 - `review`: `interrupt()` and nothing else (hard rule 4): LangGraph re-runs an interrupted node from its
   start.
 - `apply_edit` (rev 2, ADR-114): the PO's words saved while the story waits (`edit`), the evidence kept as
@@ -27,6 +29,7 @@ preview (`runner.plane_preview`) and the push, from the thread's input (the cite
 backlog match the draft read) and the request's plan category at that moment.
 """
 
+from dataclasses import dataclass
 from typing import Any, TypedDict
 
 from langgraph.graph import END, START, StateGraph
@@ -36,6 +39,7 @@ from langgraph.types import interrupt
 from app.connectors.plane import PlaneError
 from app.core.embeddings import EmbeddingError
 from app.core.llm import LLMOutputError, LLMUnavailable
+from app.runtime.work import WorkLog
 from app.stories.basis import select as basis_select
 from app.stories.basis.model import StoryInput
 from app.stories.context import StoriesContext
@@ -113,6 +117,38 @@ def estimate_of(state: StoryState) -> Estimate | None:
     return None if result is None else Estimate.model_validate(result)
 
 
+# ── The work log (ADR-126): each model step on the story, told with its request ─────────────────────
+
+
+def draft_key(request_id: int) -> str:
+    """A new story's key in its run's work log until its row exists (`draft` maps it to its id)."""
+    return f"request-{request_id}"
+
+
+@dataclass(frozen=True)
+class Told:
+    """One step's work on a saved story, begun when made: `done` with what it found, or `failed` (a failure
+    that does not stop the graph, by its error's type)."""
+
+    work: WorkLog
+    step: str
+    story_id: int
+    request_id: int
+
+    def done(self, outcome: dict[str, object]) -> None:
+        self.work.end(self.step, "story", self.story_id, {**outcome, "request_id": self.request_id})
+
+    def failed(self, error: Exception) -> None:
+        told = {"reason": "step_failed", "error": type(error).__name__, "request_id": self.request_id}
+        self.work.fail(self.step, "story", self.story_id, told)
+
+
+def told_by(ctx: StoriesContext, state: StoryState, step: str) -> Told:
+    told = Told(ctx.work, step, state["story_id"], state["request_id"])
+    ctx.work.start(step, "story", told.story_id, {"request_id": told.request_id})
+    return told
+
+
 # ── Nodes ───────────────────────────────────────────────────────────────────────────────────────────
 
 
@@ -125,6 +161,9 @@ async def draft(state: StoryState, runtime: Context) -> StoryState:
     """S1's drafter. The row is created (or, on a regenerate, rewritten with its assessment cleared) with
     what the draft read (`basis`) and the run that wrote it (`drafted_run_id`)."""
     ctx = runtime.context
+    request = {"request_id": state["request_id"]}
+    target = state.get("story_id") or draft_key(state["request_id"])  # a new story has no id yet
+    ctx.work.start("draft", "story", target, request)
     story_input = StoryInput.model_validate(state["input"])
     drafted = await ctx.drafter.draft(ctx.router, story_input)
     story = drafted.story
@@ -155,6 +194,10 @@ async def draft(state: StoryState, runtime: Context) -> StoryState:
             drafted_run_id=ctx.run_id,
             batch_run_id=state.get("batch_run_id"),
         )
+    if isinstance(target, str):
+        ctx.work.map_draft("draft", "story", target, story_id, request)
+    else:
+        ctx.work.end("draft", "story", story_id, request)
     return {
         "story_id": story_id,
         "story": story.model_dump(mode="json"),
@@ -175,10 +218,12 @@ async def invest_critic(state: StoryState, runtime: Context) -> StoryState:
     story = UserStory.model_validate(state["story"])
     needs = cited_statements(story, StoryInput.model_validate(state["input"]))
     siblings = await sibling_titles(state, runtime)
+    told = told_by(ctx, state, "invest_critic")
     try:
         critiqued = await ctx.critic.critique(ctx.router, story, needs, siblings)
     except STEP_ERRORS as e:
         reason = failure_reason(e)
+        told.failed(e)
         await ctx.store.update_story(state["story_id"], invest=StepFailure(failure=reason))
         return {"critique": None, "invest_failure": reason}
     verdict = InvestVerdict(
@@ -188,6 +233,7 @@ async def invest_critic(state: StoryState, runtime: Context) -> StoryState:
         criteria=critiqued.criteria,
     )
     await ctx.store.update_story(state["story_id"], invest=verdict)
+    told.done({"passed": verdict.passed})
     return {"critique": verdict.model_dump(mode="json"), "invest_failure": None}
 
 
@@ -200,17 +246,21 @@ async def revise(state: StoryState, runtime: Context) -> StoryState:
     ctx = runtime.context
     verdict = InvestVerdict.model_validate(state["critique"])  # `after_critic` sends only a verdict here
     story_input = StoryInput.model_validate(state["input"])
+    told = told_by(ctx, state, "revise")
     try:
         revised = await ctx.drafter.revise(
             ctx.router, story_input, UserStory.model_validate(state["story"]), verdict.criteria
         )
     except STEP_ERRORS as e:  # the text stays as critiqued; the verdict says the revision failed
         reason = failure_reason(e)
+        told.failed(e)
         kept = verdict.model_copy(update={"revise_failure": reason})
         await ctx.store.update_story(state["story_id"], invest=kept)
         return {"critique": kept.model_dump(mode="json"), "revise_failure": reason}
     await ctx.store.update_story(state["story_id"], story=revised.story)
-    return {"story": revised.story.model_dump(mode="json"), "revisions": state.get("revisions", 0) + 1}
+    revisions = state.get("revisions", 0) + 1
+    told.done({"revisions": revisions})
+    return {"story": revised.story.model_dump(mode="json"), "revisions": revisions}
 
 
 def after_revise(state: StoryState) -> str:
@@ -220,14 +270,17 @@ def after_revise(state: StoryState) -> str:
 
 async def estimate(state: StoryState, runtime: Context) -> StoryState:
     ctx = runtime.context
+    told = told_by(ctx, state, "estimate")
     try:
         estimated = await ctx.estimator.estimate(ctx.router, UserStory.model_validate(state["story"]))
     except STEP_ERRORS as e:
         reason = failure_reason(e)
+        told.failed(e)
         await ctx.store.update_story(state["story_id"], estimate=StepFailure(failure=reason))
         return {"estimate": None, "estimate_failure": reason}
     result = estimated.estimate
     await ctx.store.update_story(state["story_id"], estimate=result, points=result.points)
+    told.done({"points": result.points})
     return {"estimate": result.model_dump(mode="json"), "estimate_failure": None}
 
 

@@ -15,6 +15,9 @@
   `feedback_theme`, the centroids (feedback space) of the themes whose members changed. It runs even when
   nothing is new: a request that grew brings its new feedback into its theme.
 
+Each theme is told to the run's work log (ADR-126): a saved one by its id as requests join it, a new one under
+its group's key (a `draft`) while it is grouped and named, then by its id from its save on.
+
 A re-run with nothing new calls no model and writes nothing. Compiled as `group_themes`, it is the last node
 of the `analyze` run (`pipeline.py`) and runs alone too: `python -m app.analysis.graphs.group_themes`.
 """
@@ -33,6 +36,7 @@ from app.analysis.themes.group import THEME_ATTACH_SIMILARITY, THEME_DISTANCE, a
 from app.analysis.themes.model import ThemeGroup, UnthemedRequest
 from app.analysis.themes.name import Naming, name_groups
 from app.analysis.themes.store import ThemeStore
+from app.analysis.work import assigned_themes, grouped_themes, naming_watch, saved_themes
 from app.core.embeddings import Vector
 from app.core.model_io import CallReport
 
@@ -88,6 +92,7 @@ async def assign_to_themes(state: ThemesState, runtime: Context) -> ThemesState:
     attachment = attach(
         state.get("requests", []), state.get("members", {}), similarity=THEME_ATTACH_SIMILARITY
     )
+    assigned_themes(runtime.context.work, attachment.joins)
     return {
         "joins": attachment.joins,
         "left": list(attachment.left),
@@ -98,6 +103,7 @@ async def assign_to_themes(state: ThemesState, runtime: Context) -> ThemesState:
 async def group_new_themes(state: ThemesState, runtime: Context) -> ThemesState:
     """The requests left, grouped and held to the minimum support: code only."""
     found = new_groups(state.get("left", []), distance=THEME_DISTANCE)
+    grouped_themes(runtime.context.work, found.groups)
     return {
         "groups": list(found.groups),
         "new_themes": len(found.groups),
@@ -113,6 +119,7 @@ async def name_themes(state: ThemesState, runtime: Context) -> ThemesState:
         state.get("groups", []),
         taken_labels=state.get("labels", []),
         on_call=_log(ctx, "name_themes"),
+        watch=naming_watch(ctx.work),
     )
     update: ThemesState = {"naming": naming, "name_failed": len(naming.failed)}
     if naming.stopped is not None:  # only then: an earlier stage's `stopped` is not cleared
@@ -125,7 +132,9 @@ async def save_themes(state: ThemesState, runtime: Context) -> ThemesState:
     ctx = runtime.context
     naming = state.get("naming", Naming())
     named = [(g, naming.names[g.key]) for g in state.get("groups", []) if g.key in naming.names]
-    ids = await _store(ctx).save_themes(named, state.get("joins", {}), ctx.run_id)
+    joins = state.get("joins", {})
+    ids = await _store(ctx).save_themes(named, joins, ctx.run_id)
+    saved_themes(ctx.work, [g for g, _ in named], ids, joins)
     return {"themes": ids}
 
 

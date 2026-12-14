@@ -55,6 +55,7 @@ SECTION_5 = {
     "run",
     "llm_system_prompt",
     "llm_call",
+    "run_work",  # what each step of a run did to each object (0037, ADR-126)
     "chat_thread",
     "knowledge_chunk",
     "feedback_need",
@@ -93,6 +94,11 @@ def foreign_keys(table: str) -> set[tuple[str, str]]:
 
 def test_the_tables_are_exactly_those_of_section_5() -> None:
     assert set(TABLES) == SECTION_5
+
+
+def test_a_runs_work_is_its_own_record_and_goes_with_it() -> None:
+    assert foreign_keys("run_work") == {("run_id", "run.id")}
+    assert "ON DELETE CASCADE" in ddl("run_work") and "outcome JSONB DEFAULT '{}' NOT NULL" in ddl("run_work")
 
 
 def test_a_seen_mark_is_one_person_s_on_one_feedback_and_goes_with_it() -> None:

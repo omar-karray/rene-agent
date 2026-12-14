@@ -60,6 +60,7 @@ from app.db.session import dispose_engine, get_sessionmaker
 from app.evalruns.routes import router as evalruns_router
 from app.ingest.routes import router as ingest_router
 from app.kit.console.routes import router as kit_console_router
+from app.live.routes import router as live_router
 from app.platform.health import router as health_router
 from app.platform.llm import router as llm_router
 from app.platform.storage import router as storage_router
@@ -150,6 +151,7 @@ app = FastAPI(
 app.dependency_overrides.update(LISTENERS)
 app.include_router(health_router)
 app.include_router(activity_router)  # who did what (console), run ends for the chat's notices (ADR-064)
+app.include_router(live_router)  # René live: what each run does to each object now (R7, ADR-126)
 app.include_router(me_router)  # the signed-in person, for the account menu (ADR-071)
 app.include_router(auth_router)  # René's own sign-in, and the forward-auth Traefik asks (ADR-122)
 app.include_router(webhooks_router)
